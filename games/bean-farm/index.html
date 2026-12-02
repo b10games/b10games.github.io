@@ -237,6 +237,7 @@ h3.sec { font: 18px var(--title); margin: 14px 0 4px; }
 /* ---------- tutorial ---------- */
 #tut { position: absolute; left: 50%; top: 12px; transform: translate(-50%, -160%); width: min(560px, 94vw); background: var(--paper); border: 5px solid var(--ink); border-radius: 22px; box-shadow: inset 0 0 0 4px #fff, 0 7px 0 rgba(27,34,51,.3); padding: 10px 14px 12px; z-index: 7; pointer-events: auto; transition: transform .35s cubic-bezier(.3,1.4,.5,1); }
 #tut.on { transform: translate(-50%, 0); }
+#tut.low { top: auto !important; bottom: 138px; } body.touch #tut.low { bottom: 120px; }
 #tut.pop { animation: tpop .45s cubic-bezier(.3,1.6,.5,1); }
 @keyframes tpop { 0% { transform: translate(-50%, 0) scale(.9); } 100% { transform: translate(-50%, 0) scale(1); } }
 #tut.ok { background: #e6ffd8; } #tut.ok .tut-title::after { content: ' ✔'; color: #2f9a3a; }
@@ -308,12 +309,12 @@ body.tut #banner { top: 58%; }
 .art-trophy { font-size: 44px; animation: pulse 1s infinite; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; } .art-conf { position: absolute; right: 8px; top: 4px; font-size: 22px; animation: wave .6s infinite alternate; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; }
 @media (max-width: 1180px) { #tut { top: 148px; } }
 @media (max-width: 760px) { #tut { top: 124px; } .tut-title { font-size: 18px; } .tut-text { font-size: 14px; } .tut-art { width: 86px; height: 70px; transform: scale(.9); } }
-@media (max-width: 480px) { #tut { top: 108px; left: 8px; right: 54px; width: auto; transform: translate(0, -160%); } #tut.on, #tut.pop { transform: none; animation: none; } .tut-dots { display: none; } .tut-art { display: none; } }
+@media (max-width: 480px) { body.touch #tut.low { bottom: 236px; } #tut { top: 108px; left: 8px; right: 54px; width: auto; transform: translate(0, -160%); } #tut.on, #tut.pop { transform: none; animation: none; } .tut-dots { display: none; } .tut-art { display: none; } }
 @media (max-height: 500px) {
   #tut { top: 6px; width: min(440px, calc(100vw - 470px)); min-width: 300px; padding: 6px 10px 8px; border-width: 4px; }
   .tut-art { display: none; } .tut-dots { display: none; } .tut-title { font-size: 16px; } .tut-text { font-size: 13px; line-height: 1.25; } .tut-av { width: 32px; height: 32px; margin-top: 0; }
   .tut-next { font-size: 15px; padding: 3px 12px; margin-top: 4px; } .tut-skip { font-size: 13px; padding: 2px 8px; } .tut-main { margin-top: 4px; }
-  body.tut #toasts { bottom: 74px; }
+  body.tut #toasts { bottom: 74px; } #tut.low, body.touch #tut.low { bottom: 84px; }
 }
 
 
@@ -333,7 +334,12 @@ body.tut #banner { top: 58%; }
 body.touch #hotbar { left: 50%; right: auto; transform: translateX(-50%); max-width: calc(100vw - 300px); }
 body.touch .slot { width: 58px; height: 58px; }
 body.touch #seedhint { bottom: 92px; font-size: 14px; }
-@media (max-width: 480px) { body.touch #hotbar { bottom: 150px; max-width: 96vw; } body.touch #seedhint { bottom: 236px; } }
+@media (max-width: 480px) {
+  body.touch #hotbar { bottom: 0; max-width: 98vw; padding-bottom: 12px; } body.touch #seedhint { bottom: 232px; font-size: 13px; }
+  body.touch #joy { bottom: 96px; } body.touch #tbtns { bottom: 96px; } body.touch #prompt { bottom: 236px; }
+}
+body.tut #seedhint { display: none; }
+@media (max-width: 560px) { .row { flex-wrap: wrap; } .rb { width: 100%; justify-content: flex-end; } }
 @media (max-height: 500px) { #seedhint { bottom: 66px; font-size: 13px; } body.touch #hotbar { max-width: calc(100vw - 280px); padding-top: 14px; } }
 .art-grass { position: absolute; left: 10px; right: 10px; bottom: 6px; height: 22px; border-radius: 10px; background: #8fd46a; border: 3px solid var(--ink); }
 .art-mouse { font-size: 30px; animation: tap 1s infinite; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; }

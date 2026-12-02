@@ -228,6 +228,21 @@ export class Tutorial {
       if (!domOn) edgeOn = this.pointEdge(c.x, 0.5, c.z, edge);
     }
     edge.classList.toggle('on', edgeOn && !G.ui.panel && !G.ui.dlg);
+    // never cover the thing to tap: move the card to the other end of the screen when it would
+    let spot = null;
+    if (domOn) { const r = hlEl.getBoundingClientRect(); spot = { l: r.left, t: r.top, r: r.right, b: r.bottom }; }
+    else if (tg && (tg.world || (tg.tiles && tg.tiles.length))) {
+      const w = tg.world || (() => { const c = tileCenter(...tg.tiles[0]); return { x: c.x, z: c.z }; })(), y = G.world.groundY(w.x, w.z);
+      const a = this.tmp.set(w.x, y + (tg.h || 1.5), w.z).project(G.camera), b = new THREE.Vector3(w.x, y, w.z).project(G.camera);
+      const ax = (a.x + 1) / 2 * innerWidth, ay = (1 - a.y) / 2 * innerHeight, by = (1 - b.y) / 2 * innerHeight;
+      spot = { l: ax - 90, r: ax + 90, t: Math.min(ay, by) - 40, b: Math.max(ay, by) + 40 };
+    }
+    this.moveT = (this.moveT || 0) - dt;
+    if (spot && !this.doneT && this.moveT <= 0) {
+      const c = this.el.getBoundingClientRect(), hit = !(spot.r < c.left || spot.l > c.right || spot.b < c.top || spot.t > c.bottom);
+      if (hit) { this.el.classList.toggle('low'); this.moveT = 1.2; }
+    }
+    if (!spot && this.el.classList.contains('low') && this.moveT <= 0) this.el.classList.remove('low');
     if (edgeOn && !G.ui.panel && !G.ui.dlg && !this.doneT) this.el.querySelector('.tut-prog').innerHTML = '<span class="follow">➜ Follow the yellow arrow!</span>';
   }
   // an arrow on the screen edge pointing at something that is off-screen
