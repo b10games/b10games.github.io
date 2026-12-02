@@ -63,7 +63,7 @@ export class Tutorial {
         done() { return this.dist >= 8; }, target: () => null },
       { id: 'interact', title: () => tu.useMail ? 'Check your mail' : 'Say hello', text: () => tu.useMail ? (tu.touch ? '*Tap the blue mailbox* to read your mail.' : '*Click the blue mailbox* to read your mail.') : (tu.touch ? '*Tap me* (Old Pinto) to talk. You can tap on lots of things!' : '*Click on me* (Old Pinto) to talk. You can click on lots of things!'),
         art: () => tu.touch ? '<div class="art-face pinto"></div><div class="art-finger tap">👆</div>' : '<div class="art-face pinto"></div><div class="art-mouse">🖱️</div>',
-        enter() { const v = G.npcs.get('pinto'); tu.useMail = !(v && !v.hidden && !S.unlocked.village && Math.hypot(v.pos.x, v.pos.z) < 30); this.opened = false; },
+        enter() { const v = G.npcs.get('pinto'); tu.useMail = false; this.opened = false; },
         done() {
           if (tu.useMail) { if (panelIs('Mailbox')) this.opened = true; return this.opened && !G.ui.panel; }
           if (G.talkingTo && G.talkingTo.id === 'pinto') this.opened = true; return this.opened && !G.ui.dlg;
@@ -132,7 +132,7 @@ export class Tutorial {
     if (G.builder.ghost) G.builder.cancel();
     this.active = true; this.i = 0; this.tiles = [];
     this.savedEvT = G.events.t; G.events.t = 1e9;
-    document.body.classList.add('tut');
+    document.body.classList.add('tut'); this.el.style.display = '';
     if (!this.av) { this.av = G.faceCanvas({ variety: 'pinto', look: { hat: 'straw', scarf: 'red', boots: 'rain' }, mustache: true }); this.el.querySelector('.tut-av').append(this.av); }
     this.enter(0);
   }
@@ -160,7 +160,7 @@ export class Tutorial {
     const G = this.G, st = this.step;
     if (st && st.leave) st.leave.call(st);
     this.active = false; this.step = null; this.doneT = 0;
-    document.body.classList.remove('tut'); this.el.classList.remove('on', 'ok');
+    document.body.classList.remove('tut'); this.el.classList.remove('on', 'ok', 'pop', 'low', 'compact'); this.el.style.display = 'none';
     this.hideMarks(); $('#tut-hl').classList.remove('on'); $('#tut-point').classList.remove('on'); $('#tut-edge').classList.remove('on');
     G.events.t = 40; G.S.flags.tutorial = 1; G.save(); G.cam.unframe();
     if (skipped) G.ui.toast('Tutorial skipped. You can replay it any time in *⚙️ Settings*.', 'info');

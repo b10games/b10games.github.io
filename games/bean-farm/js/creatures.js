@@ -143,7 +143,7 @@ export class Creatures {
     return o;
   }
   removeDrop(o) { o.m.removeFromParent(); this.drops.splice(this.drops.indexOf(o), 1); const i = this.S.drops.indexOf(o.d); if (i >= 0) this.S.drops.splice(i, 1); }
-  pet(o) { o.happy = 2; o.c.pet = this.S.day; o.c.hap = Math.min(100, (o.c.hap || 50) + 10); this.fx.burst('heart', o.pos.x, o.pos.y + 0.8, o.pos.z, 5); o.hop = 1; }
+  pet(o) { o.happy = 2; o.c.hap = Math.min(100, (o.c.hap || 50) + 10); this.fx.burst('heart', o.pos.x, o.pos.y + 0.8, o.pos.z, 5); o.hop = 1; }
   nearest(x, z, r = 1.8) { let b = null, bd = r; for (const o of this.list) { const d = Math.hypot(o.pos.x - x, o.pos.z - z); if (d < bd) { bd = d; b = o; } } return b; }
   get spirits() { return this.list.filter(o => o.c.type === 'spirit').map(o => o.pos); }
 
@@ -151,7 +151,7 @@ export class Creatures {
     const S = this.S;
     for (const o of this.list) {
       const C = CREATURES[o.c.type], M = o.M; o.t += dt;
-      const asleep = C.night ? !ctx.night && ctx.hours > 7 && ctx.hours < 18 : ctx.night && ctx.hours > 21 || ctx.hours < 5;
+      const asleep = false;
       // wander
       let speed = 0;
       if (asleep) { o.target = null; }
@@ -185,8 +185,8 @@ export class Creatures {
       if (o.c.type === 'quack' && speed && Math.random() < dt * 3) this.fx.burst('splash', o.pos.x, -0.3, o.pos.z, 1);
       // products: faster when fed today and petted
       if (C.product && !asleep) {
-        const fed = S.fedDay === S.day, mine = this.drops.filter(d => d.d.from === o.c.id).length;
-        o.c.prod = (o.c.prod || 0) + dt * (fed ? 1 : 0.5) * (o.c.pet === S.day ? 1.25 : 1);
+        const fed = (S.fedUntil || 0) > (S.playT || 0), mine = this.drops.filter(d => d.d.from === o.c.id).length;
+        o.c.prod = (o.c.prod || 0) + dt * (fed ? 1 : 0.5) * ((S.playT || 0) - (o.c.petT ?? -999) < 300 ? 1.25 : 1);
         if (o.c.prod >= C.every && mine < 3) {
           o.c.prod = 0;
           const a = rand(0, 6.28), x = o.pos.x + Math.cos(a) * 0.6, z = o.pos.z + Math.sin(a) * 0.6;

@@ -118,9 +118,8 @@ export class Game {
     if (it.gate) { if (this.world.gateOpen(it.gate)) return REGIONS[it.gate].name; const R = REGIONS[it.gate]; return R.quest ? '🔒 The bridge is broken. Finish *' + QUESTS[R.quest].title + '*' : '🔒 ' + R.name + ' · reach *level ' + R.lvl + '*'; }
     if (it.id === 'buy') return 'BUY seeds';
     if (it.id === 'sell') return 'SELL crops';
-    if (it.id === 'mailbox') { const n = S.mail.filter(m => !m.read).length; return 'Mailbox' + (n ? ' (' + n + ' new!)' : ''); }
-    if (it.id === 'trough') return S.fedDay === S.day ? 'Trough (creatures are fed today)' : 'Fill the Feed Trough';
-    if (it.id === 'home') return 'Go inside (Sleep / Wardrobe)';
+    if (it.id === 'trough') return this.fed() ? 'Trough (your creatures are full)' : 'Fill the Feed Trough';
+    if (it.id === 'home') return 'Go inside (Wardrobe)';
     if (it.shop) return 'Enter ' + it.label;
     return it.label;
   }
@@ -191,14 +190,14 @@ export class Game {
   }
   harvestAt(i, j) {
     const S = this.S, P = this.player, F = this.farm;
-    const luck = (S.rainbowDay === S.day ? 2 : 1) * (S.look.variety === 'rainbow' ? 2 : 1);
+    const luck = ((S.rainbowUntil || 0) > (S.playT || 0) ? 2 : 1) * (S.look.variety === 'rainbow' ? 2 : 1);
     const r = F.harvest(i, j, luck); if (!r) return;
     this.give(r.id, r.n); S.stats.harvested += r.n; bus.emit('harvest', { crop: r.id, n: r.n });
     this.addXP((CROPS[r.id]?.xp || 4) * r.n); sfx.harvest(r.rare); this.cam.pulse(0.4);
     const pm = produceModel(r.id); if (pm) { P.bean.carry(pm); pm.scale.setScalar(r.rare ? 1.6 : 1.3); }
     P.bean.play('carry', { dur: 0.55, onEnd: () => P.bean.carry(null) }); P.lock = 0.35;
     const p = P.pos; this.ui.float(`+${r.n} ${ITEMS[r.id].icon}`, p.x, p.y + 2.6, p.z, r.rare ? 'rare' : '');
-    if (r.rare) { S.stats.rare++; this.ui.banner('RARE CROP!', 'You found a *' + ITEMS[r.id].name + '*!', 'rare'); this.fx.burst('confetti', p.x, p.y, p.z, 30); }
+    if (r.rare) { S.stats.rare++; bus.emit('rare', { n: 1 }); this.ui.banner('RARE CROP!', 'You found a *' + ITEMS[r.id].name + '*!', 'rare'); this.fx.burst('confetti', p.x, p.y, p.z, 30); }
   }
 
   // ---------- clicking and tapping in the world ----------
@@ -226,7 +225,11 @@ export class Game {
     const gx = o.x + d.x * t, gz = o.z + d.z * t;
     for (const it of this.world.inter) if (Math.hypot(gx - it.x, gz - it.z) < Math.min(it.r, 2.2) || (!it.obj && near(it.x, 1.2, it.z, rr * 1.2))) return itHit(it);
     const g = gridAt(gx, gz);
-    if (this.region === 'farm' && this.farm.inField(g.i, g.j)) { const a = this.plotAction(g.i, g.j); return { kind: 'plot', i: g.i, j: g.j, a, x: gx, z: gz, label: (a.icon ? a.icon + ' ' : '') + a.label.replace(/\*/g, '') }; }
+    if (this.region === 'farm' && this.farm.inField(g.i, g.j)) {
+      const a = this.plotAction(g.i, g.j), p = this.farm.plot(g.i, g.j), C = p && p.c ? CROPS[p.c] : null;
+      const crop = C ? { icon: C.icon, name: C.name, pct: Math.min(100, Math.floor(p.g / C.grow * 100)), ready: this.farm.ready(p) } : null;
+      return { kind: 'plot', i: g.i, j: g.j, a, crop, x: gx, z: gz, label: (a.icon ? a.icon + ' ' : '') + a.label.replace(/\*/g, '') };
+    }
     if (!this.world.walkable(gx, gz)) return { kind: 'none', x: gx, z: gz };
     return { kind: 'ground', x: gx, z: gz, label: '' };
   }
@@ -242,7 +245,11 @@ export class Game {
     if (!h || h.kind === 'none') return;
     P.cancelWalk();
     if (P.emoting) { P.bean.stop(); P.emoting = null; }
-    if (h.kind === 'plot') { this.jobs = []; this.job = null; P.cancelWalk(); this.dragKind = this.addJob(h.i, h.j, true) ? 'plot' : null; return; }
+    if (h.kind === 'plot') {
+      this.jobs = []; this.job = null; P.cancelWalk();
+      if (h.crop && !h.crop.ready && h.a.name === 'none') { this.tipFor = { i: h.i, j: h.j, t: 2.5 }; sfx.click(); return; }
+      this.dragKind = this.addJob(h.i, h.j, true) ? 'plot' : null; return;
+    }
     this.jobs = []; this.job = null;
     if (h.kind === 'ground') { P.walkTo(h.x, h.z, 0.25); this.fx.burst('sparkle', h.x, 0.1, h.z, 3, { color: '#ffffff' }); return; }
     const f = h.kind === 'npc' ? { kind: 'npc', v: h.v } : h.kind === 'creature' ? { kind: 'creature', o: h.o } : { kind: 'inter', it: h.it };
@@ -252,13 +259,12 @@ export class Game {
   }
   pet(o) {
     const S = this.S, P = this.player; P.faceTo(o.pos.x, o.pos.z); P.lock = 0.9;
-    P.bean.play('pet', { onHit: () => { const first = o.c.pet !== S.day; this.creatures.pet(o); sfx.pet(); sfx.creature(o.c.type); if (first) this.addXP(5); } });
+    P.bean.play('pet', { onHit: () => { const first = (S.playT || 0) - (o.c.petT ?? -999) > 180; o.c.petT = S.playT || 0; this.creatures.pet(o); sfx.pet(); sfx.creature(o.c.type); if (first) this.addXP(5); } });
   }
   emote(name) {
     const P = this.player; if (P.lock > 0) return;
     P.bean.stop(); P.bean.play(name, { loop: name === 'dance' || name === 'sleep' }); P.emoting = name;
     if (name === 'laugh') sfx.laugh();
-    if (name === 'dance' && this.party && Math.hypot(P.pos.x - 76, P.pos.z - 7.5) < 12 && this.S.flags.danced !== this.S.day) { this.S.flags.danced = this.S.day; this.addXP(40); this.ui.toast('💃 You joined the dance party! The village loves it.', 'good'); for (const id of Object.keys(NPCS)) this.friend(id, 3); }
   }
 
   useInter(it) {
@@ -269,9 +275,7 @@ export class Game {
       case 'buy': this.menus.shop('buy'); return;
       case 'shed': this.menus.storage(); return;
       case 'home': this.menus.home(); return;
-      case 'mailbox': this.menus.mail(); return;
       case 'sign': this.menus.rename(); return;
-      case 'board': this.menus.board(); return;
       case 'compost': this.menus.compost('farm'); return;
       case 'trough': this.feed(); return;
     }
@@ -284,15 +288,16 @@ export class Game {
       if (b.type === 'beehive') this.ui.toast('🐝 The bee beans are busy. Honey drops next to the hive now and then.', 'info');
     }
   }
+  fed() { return (this.S.fedUntil || 0) > (this.S.playT || 0); }
   feed() {
     const S = this.S;
-    if (S.fedDay === S.day) { this.ui.toast('The trough is full. Your creatures are happy!', 'info'); return; }
+    if (this.fed()) { this.ui.toast('The trough is still full. Your creatures are happy!', 'info'); return; }
     if (!S.creatures.length) { this.ui.toast('You have no creatures yet. Adopt one at *Mungo\'s Store*!', 'info'); return; }
     let used = null;
     if (this.take('creature_food', 1)) used = 'Bean Feed';
     else { const crop = BASIC_CROPS.find(c => this.bagCount(c) >= 2); if (crop && this.take(crop, 2)) used = '2 ' + CROPS[crop].name; }
     if (!used) { sfx.error(); this.ui.toast('You need *Bean Feed* (Mungo\'s Store) or 2 crops to fill the trough.', 'bad'); return; }
-    S.fedDay = S.day; this.world.trough.userData.food.visible = true; this.player.bean.play('plant'); sfx.plant();
+    S.fedUntil = (S.playT || 0) + 300; this.world.trough.userData.food.visible = true; this.player.bean.play('plant'); sfx.plant();
     this.fx.burst('heart', FARM.trough.x, 1, FARM.trough.z, 6); this.ui.toast('🥣 Trough filled with ' + used + '. Fed creatures make twice as much!', 'good');
     bus.emit('feed', { n: 1 }); this.addXP(5);
     for (const o of this.creatures.list) if (CREATURES[o.c.type].home === 'pen') { o.target = { x: FARM.trough.x + rand(-1, 1), z: FARM.trough.z + 1.2 }; o.mode = 'walk'; }
@@ -382,7 +387,7 @@ export class Game {
     if (NPCS[id]) { S.met[id] = 1; Q.refresh(); }
     if (id === 'snoozy' && v.act === 'sleep' && !Q.active.s_lazy && !Q.offers('snoozy').length) return { text: 'Zzz... zzz... *snort*... five more minutes, mom... zzz...', choices: [{ label: 'Poke him', fn: () => { v.bean.play('surprised'); return { text: 'WAH! Oh. It\'s you. I was just... *resting my eyes*. Zzz...' }; } }, bye] };
     // first chat of the day: friendship
-    const f = this.friend(id, 0); if (NPCS[id] && f.last !== S.day) { f.last = S.day; this.friend(id, 2); }
+    const f = this.friend(id, 0); if (NPCS[id] && (S.playT || 0) - (f.lastT ?? -999) > 300) { f.lastT = S.playT || 0; this.friend(id, 2); }
     const wasMet = S.met[id]; Q.talked(id);
     if (!wasMet && NPCS[id] && id !== 'pinto') this.addXP(8);
     let text = '';
@@ -407,10 +412,10 @@ export class Game {
   }
   giftNode(v) {
     const S = this.S, f = this.friend(v.id, 0);
-    if (f.gift === S.day) return { text: 'You already gave me something today. You\'re *too kind*!' };
+    if ((S.playT || 0) - (f.giftT ?? -999) < 300) return { text: 'You just gave me something. You\'re *too kind*!' };
     const items = Object.keys(S.inv).filter(k => ITEMS[k] && ['crop', 'animal', 'forage'].includes(ITEMS[k].cat)).sort((a, b) => ITEMS[b].sell - ITEMS[a].sell).slice(0, 4);
     if (!items.length) return { text: 'That\'s sweet, but your backpack has no crops or goodies to give.' };
-    return { text: 'A gift? For *me*? What is it?', choices: items.map(k => ({ label: ITEMS[k].icon + ' ' + ITEMS[k].name, fn: () => { this.take(k, 1); f.gift = S.day; const pts = Math.min(15, 4 + Math.round(ITEMS[k].sell / 30)); this.friend(v.id, pts); v.bean.play('celebrate'); this.fx.burst('heart', v.pos.x, 2, v.pos.z, 8); sfx.pet(); this.addXP(5); return { text: ITEMS[k].sell > 150 ? 'WOW! A *' + ITEMS[k].name + '*?! This is the best day ever!' : 'Aww, a ' + ITEMS[k].name + '! Thank you, friend!' }; } })).concat([{ label: 'Never mind', fn: () => null }]) };
+    return { text: 'A gift? For *me*? What is it?', choices: items.map(k => ({ label: ITEMS[k].icon + ' ' + ITEMS[k].name, fn: () => { this.take(k, 1); f.giftT = S.playT || 0; const pts = Math.min(15, 4 + Math.round(ITEMS[k].sell / 30)); this.friend(v.id, pts); v.bean.play('celebrate'); this.fx.burst('heart', v.pos.x, 2, v.pos.z, 8); sfx.pet(); this.addXP(5); return { text: ITEMS[k].sell > 150 ? 'WOW! A *' + ITEMS[k].name + '*?! This is the best day ever!' : 'Aww, a ' + ITEMS[k].name + '! Thank you, friend!' }; } })).concat([{ label: 'Never mind', fn: () => null }]) };
   }
   questDone(id, Q) {
     sfx.quest();
@@ -429,7 +434,7 @@ export class Game {
     if (r === 'village') { this.ui.banner('The bridge is fixed!', 'Cross the river east of your farm to visit *Beanbury Village*.', 'good'); sfx.build(); this.npcs.settle(this.hours); setTimeout(() => this.checkRegions(), 4000); }
     else { this.ui.toast('🗺️ Navy opened the gate to *' + REGIONS[r].name + '*!', 'quest'); sfx.alert(); }
   }
-  checkRegions() { for (const [r, R] of Object.entries(REGIONS)) if (R.lvl && this.S.level >= R.lvl && this.S.unlocked.village) this.unlockRegion(r); }
+  checkRegions() { }
   regionSnow() { return this.region === 'crystal'; }
   travel(r) {
     if (!this.S.unlocked[r] && r !== 'farm') return;
@@ -437,61 +442,20 @@ export class Game {
     setTimeout(() => { const [x, z] = TRAVEL[r]; this.player.teleport(x, z); this.cam.update(0, this.player.pos, this.player.vel, true); this.ui.fade(false); this.fx.burst('dust', x, 0, z, 10); }, 450);
   }
 
-  // ---------- time ----------
+  // ---------- time (no days: it is always a nice day on the farm, only the weather changes) ----------
   tickTime(dt) {
-    const S = this.S, before = S.time;
-    S.time += dt * 1440 / DAY_LEN;
-    const h = S.time / 60;
-    // the rain stops in the afternoon sometimes, and a rainbow follows
-    if ((S.weather.today === 'rain' || S.weather.today === 'storm') && S.weather.clearAt && h >= S.weather.clearAt) {
-      S.weather.today = 'cloudy'; S.weather.clearAt = 0; S.rainbowDay = S.day; this.sky.wx.rainbow = 1;
-      this.ui.toast('🌈 The rain stopped and a *rainbow* appeared! Rare crops are 2x more likely today.', 'good');
-      for (const v of this.npcs.list) if (!v.hidden && Math.random() < 0.6) v.bean.play('celebrate');
-    }
-    // the village dance party, every third evening
-    const party = S.unlocked.village && S.day % 3 === 0 && h >= 19.5 && h < 22.5;
-    if (party !== this.party) { this.party = party; if (party) { this.ui.toast('🎶 Dance party in the village square tonight! Go dance (T)!', 'quest'); sfx.alert(); } }
-    if (h >= 22.5 && before / 60 < 22.5) this.ui.toast('😴 It\'s getting late. Go home to sleep (or you\'ll faint at 2 AM).', 'info');
-    if (h >= 26) { this.ui.toast('😵 You fell asleep outside! Old Pinto carried you home.', 'bad'); this.player.bean.play('fall'); this.sleep(true); }
-  }
-  sleep(fainted) {
-    if (this.sleeping) return; this.sleeping = true;
-    this.ui.close(); this.ui.fade(true);
-    setTimeout(() => {
-      this.newDay();
-      this.player.teleport(FARM.spawn.x, FARM.spawn.z); this.player.yaw = 0;
-      this.cam.update(0, this.player.pos, this.player.vel, true);
-      this.ui.fade(false); this.sleeping = false;
-      this.player.bean.play(fainted ? 'sad' : 'wave');
-      const W = WEATHER[this.S.weather.today];
-      this.ui.banner('Day ' + this.S.day, W.icon + ' ' + W.name + (this.S.weather.today === 'rain' || this.S.weather.today === 'storm' ? ' · your crops get watered!' : ''), 'day');
-      this.save();
-    }, 900);
-  }
-  newDay() {
     const S = this.S;
-    S.day++; S.time = 6 * 60;
-    S.weather.today = S.weather.tomorrow; S.weather.tomorrow = rollWeather(S.weather.today);
-    S.weather.clearAt = (S.weather.today === 'rain' || S.weather.today === 'storm') && Math.random() < 0.5 ? 12 + Math.random() * 5 : 0;
-    S.forage = {}; S.forageDay = S.day; this.world.setForage(S.forage);
-    this.world.trough.userData.food.visible = false;
-    this.farm.runSprinklers(false);
-    this.quests.dailyRequests();
-    this.npcs.settle(this.hours);
-    // mail: tomorrow's weather and maybe a present from a friend
-    const W = WEATHER[S.weather.tomorrow];
-    S.mail = S.mail.filter(m => !m.read || m.gift).slice(-14);
-    S.mail.push({ id: 'wx' + S.day, from: 'Beanbury Weather Bean', title: 'Forecast for tomorrow: ' + W.name, text: 'Tomorrow will be ' + W.name.toLowerCase() + ' ' + W.icon + '. ' + (S.weather.tomorrow === 'rain' || S.weather.tomorrow === 'storm' ? 'No need to water! The sky will do it for you.' : 'Don\'t forget to water your crops!'), read: false });
-    const friends = Object.entries(S.npcs).filter(([id, f]) => f.f >= 20 && NPCS[id]);
-    if (friends.length && Math.random() < 0.5) {
-      const [id, f] = pick(friends), gifts = { pinto: 'fertilizer', mungo: 'creature_food', lima: 'super_fert', fava: 'tomato_seed', navy: 'magic_acorn', jelly: 'golden_carrot_seed', snoozy: 'coffee_bean' };
-      const g = f.f >= 60 ? gifts[id] : 'fertilizer', n = g.endsWith('_seed') && f.f < 60 ? 3 : 1;
-      if (ITEMS[g]) S.mail.push({ id: 'g' + S.day, from: NPCS[id].name, title: 'A little something for you', text: 'Hi friend! I thought you might like this. Thanks for being so nice to me! - ' + NPCS[id].name, gift: { [g]: n }, read: false });
+    S.playT = (S.playT || 0) + dt; S.time = 10.5 * 60;
+    S.wxT = (S.wxT ?? 240) - dt;
+    if (S.wxT <= 0) {
+      const was = S.weather.today; S.weather.today = rollWeather(was); S.wxT = 180 + Math.random() * 240;
+      this.sky.setWeather(S.weather.today, false);
+      if ((was === 'rain' || was === 'storm') && S.weather.today !== 'rain' && S.weather.today !== 'storm') {
+        S.rainbowUntil = S.playT + 150; this.sky.wx.rainbow = 1;
+        this.ui.toast('🌈 The rain stopped and a *rainbow* appeared! Rare crops are 2x more likely for a while.', 'good');
+      }
     }
-    if (S.weather.today === 'rain' || S.weather.today === 'storm') for (const p of Object.values(S.plots)) if (p.t) p.m = MOIST_TIME;
-    this.sky.setWeather(S.weather.today, this.regionSnow());
   }
-
   save() { this.S.px = this.player.pos.x; this.S.pz = this.player.pos.z; return saveState(this.S); }
   project(x, y, z) { const v = this.tmpV.set(x, y, z).project(this.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
 
@@ -510,7 +474,6 @@ export class Game {
         if (I.hit('Tab') && ui.panel.title.includes('Backpack')) ui.close();
         else if (I.hit('KeyJ') && ui.panel.title.includes('Quest')) ui.close();
         else if (I.hit('KeyB') && ui.panel.title.includes('Build')) ui.close();
-        else if (I.hit('KeyM') && ui.panel.title.includes('Map')) ui.close();
       } else {
         const list = this.selectable();
         for (let k = 1; k <= 9; k++) if (I.hit('Digit' + k) && list[k - 1]) this.select(list[k - 1]);
@@ -518,7 +481,6 @@ export class Game {
         if (I.hit('Tab')) this.menus.inventory();
         if (I.hit('KeyJ')) this.menus.journal();
         if (I.hit('KeyB')) { if (this.builder.ghost) { this.builder.cancel(); this.farm.showTargets(null); } else this.menus.build(); }
-        if (I.hit('KeyM')) this.menus.map();
         if (I.hit('KeyT')) ui.toggleEmotes();
         if (I.hit('KeyR') && this.builder.ghost) this.builder.rotate();
         if (I.hit('KeyE') || I.hit('Enter')) { this.jobs = []; this.job = null; P.cancelWalk(); this.act(); }
@@ -550,8 +512,7 @@ export class Game {
     const reg = regionAt(P.pos.x, P.pos.z);
     if (reg !== this.region) {
       this.region = reg; const R = REGIONS[reg];
-      if (!S.visited[reg]) { S.visited[reg] = 1; if (reg !== 'village') this.addXP(25); this.quests.refresh(); }
-      ui.banner(R.name, reg === 'crystal' ? 'Brr! It\'s *snowing* here.' : '', 'region');
+      if (!S.visited[reg]) { S.visited[reg] = 1; this.quests.refresh(); }
       this.sky.setWeather(S.weather.today, this.regionSnow());
       setMusic({ mood: MOOD[reg] ?? 0 });
     }
@@ -571,31 +532,36 @@ export class Game {
       const ax = h && Math.hypot(h.x - P.pos.x, h.z - P.pos.z) < 10 ? h.x : P.pos.x + P.aim.x * 2.2, az = h && Math.hypot(h.x - P.pos.x, h.z - P.pos.z) < 10 ? h.z : P.pos.z + P.aim.z * 2.2;
       this.builder.aim(ax, az);
       ui.buildHint(`<b>${BUILDS[this.builder.type].icon} ${BUILDS[this.builder.type].name}</b> · ${BUILDS[this.builder.type].cost} 🪙 · <span class="${this.builder.valid ? 'ok' : 'no'}">${this.builder.valid ? 'Fits here!' : this.builder.reason}</span><br>Click to build · <kbd>R</kbd> rotate · <kbd>Esc</kbd> cancel`);
-      ui.prompt(''); ui.cursor(null);
+      ui.prompt(''); ui.cursor(null); ui.cropTip(null);
     } else {
       ui.buildHint('');
       // what the pointer is over (desktop): a square on the plot and a little label by the cursor
       let hov = null;
-      if (I.mouse.on && !I.mouse.touch && !blocked && performance.now() - I.mouse.moved < 4000) hov = this.pickAt(I.mouse.x, I.mouse.y);
+      if (I.mouse.on && !I.mouse.touch && !blocked) hov = this.pickAt(I.mouse.x, I.mouse.y);
       const queued = this.jobs.map(j => [j.i, j.j]);
-      if (hov && hov.kind === 'plot') { this.farm.showTargets([[hov.i, hov.j], ...queued].slice(0, 9), !hov.a.ok ? 'bad' : hov.a.name === 'harvest' ? 'harvest' : 'ok'); }
+      if (hov && hov.kind === 'plot') { this.farm.showTargets([[hov.i, hov.j], ...queued].slice(0, 9), hov.crop && !hov.crop.ready ? 'ok' : !hov.a.ok ? 'bad' : hov.a.name === 'harvest' ? 'harvest' : 'ok'); }
       else this.farm.showTargets(queued.length ? queued.slice(0, 9) : null, this.jobs[0]?.name === 'harvest' ? 'harvest' : 'ok');
-      ui.cursor(hov && hov.label ? hov : null);
+      // a crop under the mouse (or just tapped) shows how far it has grown
+      if (this.tipFor) { this.tipFor.t -= dt; if (this.tipFor.t <= 0) this.tipFor = null; }
+      const tip = hov && hov.kind === 'plot' && hov.crop ? { i: hov.i, j: hov.j } : this.tipFor;
+      const tp = tip && this.farm.plot(tip.i, tip.j);
+      if (tp && tp.c) { const C = CROPS[tp.c], c = tileCenter(tip.i, tip.j); ui.cropTip({ icon: C.icon, name: C.name, pct: Math.min(100, Math.floor(tp.g / C.grow * 100)), ready: this.farm.ready(tp), touch: !hov }, c.x, c.z); }
+      else ui.cropTip(null);
+      ui.cursor(hov && hov.label && !(hov.kind === 'plot' && hov.crop) ? hov : null);
       // keyboard prompt for E
       const f = blocked ? null : this.focus();
       ui.prompt(f && f.kind !== 'plot' ? f.label : f && f.kind === 'plot' && f.a.ok ? f.a.label : '');
     }
     // systems
-    const ctx = { hours: hrs, night: this.night, rain: this.sky.wx.rain > 0.5 && this.region !== 'crystal', player: { pos: P.pos, jumped: this.jumped }, marks: this.quests.marks(), speaking: this.speaking, party: this.party, bolt: this.bolt };
+    const ctx = { hours: hrs, night: 0, rain: this.sky.wx.rain > 0.5, player: { pos: P.pos, jumped: this.jumped }, marks: this.quests.marks(), speaking: this.speaking, party: false, bolt: this.bolt };
     this.npcs.update(dt, ctx); this.bolt = false; this.jumped = false;
-    this.creatures.update(dt, { night: this.night > 0.5, hours: hrs, player: P.pos });
-    this.farm.update(dt, { night: this.night > 0.5, moonBean: S.look.variety === 'moon', spirits: this.creatures.spirits });
+    this.creatures.update(dt, { night: false, hours: hrs, player: P.pos });
+    this.farm.update(dt, { night: false, moonBean: false, spirits: this.creatures.spirits });
     this.builder.update(dt, this.night);
     this.events.update(dt, { hours: hrs, night: this.night });
     for (const [id, c] of Object.entries(S.compost || {})) if (c.n >= 3 && c.t > 0) { c.t -= dt; if (c.t <= 0) { c.t = 0; c.ready = (c.ready || 0) + 1; c.n -= 3; if (c.n >= 3) c.t = 45; } }
     for (const b of S.builds) if (b.type === 'beehive') { b.t = (b.t || 0) + dt; if (b.t > 150) { b.t = 0; const c = tileCenter(b.i, b.j); if (this.creatures.drops.filter(d => d.d.from === b.id).length < 2) this.creatures.addDrop({ item: 'honey', x: c.x + 1, z: c.z + 1, from: b.id }); } }
-    this.world.mailbox.userData.flag.rotation.z = S.mail.some(m => !m.read) ? 0 : -Math.PI / 2;
-    setMusic({ night: this.night, party: this.party && this.region === 'village' });
+    setMusic({ night: 0, party: false });
     setAmbience({ rain: this.region === 'crystal' ? 0 : this.sky.wx.rain, nightK: this.night });
     this.saveT -= dt; if (this.saveT <= 0) { this.saveT = 20; this.save(); }
     ui.update(dt);

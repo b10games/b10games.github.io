@@ -28,11 +28,11 @@ export const CROPS = {
   pumpkin:    { name: 'Pumpkin', icon: '🎃', seed: 80, sell: 260, grow: 280, xp: 18, lvl: 7, kind: 'gourd', col: '#ff8a1a', leaf: '#4f9e36', rare: 'giant_pumpkin' },
   watermelon: { name: 'Watermelon', icon: '🍉', seed: 90, sell: 300, grow: 300, xp: 20, lvl: 8, kind: 'gourd', col: '#3aa03a', leaf: '#4f9e36', stripes: true },
   // the rare crops: seeds come from the regions, and they can pop out of a normal harvest
-  glowing_blueberry:  { name: 'Glowing Blueberry', icon: '🫐', seed: 160, sell: 480, grow: 200, xp: 30, lvl: 5, kind: 'berry', col: '#5fe8ff', leaf: '#2f6f6a', glow: '#38d8ff', rarity: 'rare', region: 'mushroom' },
-  giant_pumpkin:      { name: 'Giant Pumpkin', icon: '🎃', seed: 240, sell: 1400, grow: 420, xp: 60, lvl: 7, kind: 'gourd', col: '#ff7a00', leaf: '#4f9e36', giant: true, rarity: 'epic', region: 'pumpkin' },
-  crystal_potato:     { name: 'Crystal Potato', icon: '💠', seed: 300, sell: 900, grow: 260, xp: 45, lvl: 10, kind: 'tuber', col: '#9be8ff', leaf: '#6aa6c9', crystal: true, rarity: 'epic', region: 'crystal' },
+  glowing_blueberry:  { name: 'Glowing Blueberry', icon: '🫐', seed: 160, sell: 480, grow: 200, xp: 30, lvl: 6, kind: 'berry', col: '#5fe8ff', leaf: '#2f6f6a', glow: '#38d8ff', rarity: 'rare', region: 'mushroom' },
+  giant_pumpkin:      { name: 'Giant Pumpkin', icon: '🎃', seed: 240, sell: 1400, grow: 420, xp: 60, lvl: 9, kind: 'gourd', col: '#ff7a00', leaf: '#4f9e36', giant: true, rarity: 'epic', region: 'pumpkin' },
+  crystal_potato:     { name: 'Crystal Potato', icon: '💠', seed: 300, sell: 900, grow: 260, xp: 45, lvl: 11, kind: 'tuber', col: '#9be8ff', leaf: '#6aa6c9', crystal: true, rarity: 'epic', region: 'crystal' },
   rainbow_strawberry: { name: 'Rainbow Strawberry', icon: '🍓', seed: 280, sell: 620, grow: 220, xp: 40, lvl: 12, kind: 'berry', col: '#ff5ac8', leaf: '#3fa84a', rainbow: true, rarity: 'epic', region: 'rainbow' },
-  moon_flower:        { name: 'Moon Flower', icon: '🌙', seed: 400, sell: 1200, grow: 240, xp: 70, lvl: 3, kind: 'flower', col: '#cfd8ff', leaf: '#3f6f8a', glow: '#9fb4ff', night: true, rarity: 'legendary', region: 'meadow' },
+  moon_flower:        { name: 'Moon Flower', icon: '🌙', seed: 400, sell: 1200, grow: 240, xp: 70, lvl: 13, kind: 'flower', col: '#cfd8ff', leaf: '#3f6f8a', glow: '#9fb4ff', rarity: 'legendary', region: 'meadow' },
   golden_carrot:      { name: 'Golden Carrot', icon: '🥕', seed: 350, sell: 420, grow: 150, xp: 35, lvl: 15, kind: 'root', col: '#ffcc33', leaf: '#e8c440', gold: true, rarity: 'legendary', region: 'woods' }
 };
 export const BASIC_CROPS = Object.keys(CROPS).filter(k => !CROPS[k].rarity);
@@ -141,24 +141,16 @@ export const ACC_SLOTS = ['hat', 'glasses', 'scarf', 'boots', 'backpack', 'glove
 
 // ---------- regions ----------
 export const REGIONS = {
-  farm:     { name: 'Bean Farm', lvl: 0, music: 0 },
-  village:  { name: 'Beanbury Village', lvl: 0, quest: 'm4', music: 1 },
-  meadow:   { name: 'Flower Meadow', lvl: 3, music: 2, seed: 'moon_flower', forage: ['wildflower', 'wildflower', 'honey'] },
-  mushroom: { name: 'Mushroom Forest', lvl: 5, music: 3, seed: 'glowing_blueberry', forage: ['mushroom', 'mushroom', 'coffee_bean'] },
-  pumpkin:  { name: 'Pumpkin Hills', lvl: 7, music: 2, seed: 'giant_pumpkin', forage: ['wild_pumpkin', 'wild_pumpkin', 'mushroom'] },
-  crystal:  { name: 'Crystal Garden', lvl: 10, music: 3, seed: 'crystal_potato', forage: ['crystal_shard', 'snowflake', 'snowflake'], snow: true },
-  rainbow:  { name: 'Rainbow Fields', lvl: 12, music: 2, seed: 'rainbow_strawberry', forage: ['rainbow_petal', 'wildflower', 'rainbow_petal'] },
-  woods:    { name: 'Magical Bean Woods', lvl: 15, music: 3, seed: 'golden_carrot', forage: ['magic_acorn', 'mushroom', 'magic_acorn'] }
+  farm: { name: 'Bean Farm', lvl: 0, music: 0 }
 };
 
 // ---------- levels ----------
 export const xpFor = l => Math.round(70 + 45 * (l - 1) + 11 * (l - 1) * (l - 1));   // xp from level l to l+1
 export const LEVEL_UNLOCKS = {
-  2: 'Potatoes, Wheat and the Compost Bin', 3: 'Tomatoes, Strawberries, the Scare-Bean and the Flower Meadow',
-  4: 'Onions, Corn, a bigger field and Cluck Beans', 5: 'Blueberries, the Coop, Quack Beans and the Mushroom Forest',
-  6: 'Peppers, Sunflowers, Moo & Fluff Beans and the Bee-Bean Hive', 7: 'Eggplants, Pumpkins and Pumpkin Hills',
-  8: 'Watermelons, the Big Barn and Oink Beans', 9: 'Glow-Bug Beans', 10: 'The Crystal Garden and the Golden Bean Statue',
-  11: 'The Sprout Spirit', 12: 'Rainbow Fields', 15: 'The Magical Bean Woods'
+  2: 'Potatoes, Wheat and the Compost Bin', 3: 'Tomatoes, Strawberries and the Scare-Bean', 4: 'Onions, Corn, a bigger field and Cluck Beans',
+  5: 'Blueberries, the Coop and Quack Beans', 6: 'Peppers, Sunflowers, Moo & Fluff Beans, Glowing Blueberries', 7: 'Eggplants and Pumpkins',
+  8: 'Watermelons, the Big Barn and Oink Beans', 9: 'Giant Pumpkins and Glow-Bug Beans', 10: 'The Golden Bean Statue', 11: 'Crystal Potatoes and the Sprout Spirit',
+  12: 'Rainbow Strawberries', 13: 'Moon Flowers', 15: 'Golden Carrots'
 };
 
 // ---------- villagers ----------
@@ -187,26 +179,18 @@ export const QUESTS = {
   m1: { main: true, title: 'A New Sprout', giver: 'pinto', desc: 'Old Pinto is waiting by the BUY stand. Click on him to say hello!', goals: [{ t: 'talk', npc: 'pinto', n: 1, label: 'Talk to Old Pinto' }], reward: { coins: 50, xp: 15, items: { carrot_seed: 6 } }, next: 'm2' },
   m2: { main: true, title: 'Plant Some Seeds', giver: 'pinto', desc: 'Pick a seed at the bottom of the screen, then click on the brown field to plant it.', goals: [{ t: 'plant', n: 6, label: 'Plant 6 seeds' }], reward: { xp: 25, coins: 20 }, next: 'm3' },
   m3: { main: true, title: 'First Harvest', giver: 'pinto', desc: 'Crops grow all by themselves. When they sparkle, click them to harvest!', goals: [{ t: 'harvest', n: 5, label: 'Harvest 5 crops' }], reward: { xp: 30, coins: 30 }, next: 'm4' },
-  m4: { main: true, title: 'Market Day', giver: 'pinto', desc: 'Click the green SELL stand and sell your crops for coins.', goals: [{ t: 'sell', n: 100, label: 'Earn 100 coins at the SELL stand' }], reward: { xp: 50, coins: 50 }, next: 'm5', unlock: 'village' },
+  m4: { main: true, title: 'Market Day', giver: 'pinto', desc: 'Click the green SELL stand and sell your crops for coins.', goals: [{ t: 'sell', n: 100, label: 'Earn 100 coins at the SELL stand' }], reward: { xp: 50, coins: 50 }, next: 'm5' },
   m5: { main: true, title: 'Shopping Time', giver: 'pinto', desc: 'Click the blue BUY stand and buy new seeds to plant.', goals: [{ t: 'buy', n: 5, label: 'Buy 5 seeds at the BUY stand' }], reward: { xp: 40, coins: 40 }, next: 'm6' },
-  m6: { main: true, title: 'Meet the Neighbors', giver: 'pinto', desc: 'The bridge east of your farm is fixed! Cross it and meet the beans of Beanbury Village.', goals: [{ t: 'meet', n: 6, label: 'Talk to 6 villagers' }], reward: { xp: 60, coins: 100 }, next: 'm7' },
-  m7: { main: true, title: 'Growing Ambitions', giver: 'navy', desc: 'Reach level 3, then the gate to the Flower Meadow opens (north of your farm).', goals: [{ t: 'level', n: 3, label: 'Reach level 3' }, { t: 'visit', region: 'meadow', n: 1, label: 'Visit the Flower Meadow' }], reward: { xp: 60, coins: 150 }, next: 'm8' },
-  m8: { main: true, title: 'Tomato Time', giver: 'fava', desc: 'Buy tomato seeds at the BUY stand, plant them and harvest 5 tomatoes.', goals: [{ t: 'harvest', crop: 'tomato', n: 5, label: 'Harvest 5 tomatoes' }], reward: { xp: 80, coins: 150, items: { fertilizer: 5 } }, next: 'm9' },
-  m9: { main: true, title: 'A Bigger Field', giver: 'mungo', desc: 'Reach level 4 and buy a field expansion at Mungo\'s Store in the village.', goals: [{ t: 'level', n: 4, label: 'Reach level 4' }, { t: 'expand', n: 1, label: 'Make your field bigger' }], reward: { xp: 100, coins: 200 }, next: 'm10' },
-  m10: { main: true, title: 'Creature Comforts', giver: 'mungo', desc: 'Adopt a bean creature at Mungo\'s Store. It will live in the pen on your farm.', goals: [{ t: 'adopt', n: 1, label: 'Adopt a bean creature' }], reward: { xp: 100, items: { creature_food: 5 } }, next: 'm11' },
-  m11: { main: true, title: 'Into the Mushroom Forest', giver: 'navy', desc: 'Something glows in the forest west of your farm.', goals: [{ t: 'level', n: 5, label: 'Reach level 5' }, { t: 'visit', region: 'mushroom', n: 1, label: 'Visit the Mushroom Forest' }, { t: 'collect', item: 'mushroom', n: 3, label: 'Pick 3 mushrooms' }], reward: { xp: 150, coins: 300 }, next: 'm12' },
-  m12: { main: true, title: 'Pumpkin Pride', giver: 'fava', desc: 'Chef Fava wants a real pumpkin for the Harvest Soup.', goals: [{ t: 'level', n: 7, label: 'Reach level 7' }, { t: 'visit', region: 'pumpkin', n: 1, label: 'Visit Pumpkin Hills' }, { t: 'deliver', item: 'pumpkin', npc: 'fava', n: 1, label: 'Give Chef Fava a pumpkin' }], reward: { xp: 250, coins: 600 }, next: 'm13' },
-  m13: { main: true, title: 'Crystal Clear', giver: 'lima', desc: 'Dr. Lima needs crystal shards from the snowy Crystal Garden.', goals: [{ t: 'level', n: 10, label: 'Reach level 10' }, { t: 'visit', region: 'crystal', n: 1, label: 'Visit the Crystal Garden' }, { t: 'deliver', item: 'crystal_shard', npc: 'lima', n: 3, label: 'Give Dr. Lima 3 crystal shards' }], reward: { xp: 400, coins: 1000, items: { crystal_potato_seed: 3 } }, next: 'm14' },
-  m14: { main: true, title: 'Over the Rainbow', giver: 'navy', desc: 'Grow a Rainbow Strawberry from the Rainbow Fields.', goals: [{ t: 'level', n: 12, label: 'Reach level 12' }, { t: 'visit', region: 'rainbow', n: 1, label: 'Visit the Rainbow Fields' }, { t: 'harvest', crop: 'rainbow_strawberry', n: 1, label: 'Harvest a Rainbow Strawberry' }], reward: { xp: 600, coins: 1500, variety: 'rainbow' }, next: 'm15' },
-  m15: { main: true, title: 'The Ancient Bean', giver: 'navy', desc: 'Bring a Moon Flower to the Ancient Bean deep in the Magical Bean Woods.', goals: [{ t: 'level', n: 15, label: 'Reach level 15' }, { t: 'visit', region: 'woods', n: 1, label: 'Enter the Magical Bean Woods' }, { t: 'deliver', item: 'moon_flower', npc: 'ancient', n: 1, label: 'Give the Ancient Bean a Moon Flower' }], reward: { xp: 1500, coins: 5000, acc: ['hat', 'crown'] }, next: null },
-  // side quests (offered by villagers: a ! bubble over their head)
-  s_lazy: { title: 'Wake Up, Snoozy!', giver: 'snoozy', min: 'm4', desc: 'Snoozy needs a wild coffee bean from the Mushroom Forest to wake up.', goals: [{ t: 'deliver', item: 'coffee_bean', npc: 'snoozy', n: 1, label: 'Give Snoozy a Wild Coffee Bean' }], reward: { xp: 120, acc: ['hat', 'sleepy'], items: { super_fert: 2 } } },
-  s_chef: { title: 'Soup of the Day', giver: 'fava', min: 'm4', desc: 'Chef Fava is cooking veggie soup and needs ingredients.', goals: [{ t: 'deliver', item: 'carrot', npc: 'fava', n: 4, label: 'Give 4 carrots' }, { t: 'deliver', item: 'potato', npc: 'fava', n: 3, label: 'Give 3 potatoes' }], reward: { xp: 100, coins: 350, acc: ['hat', 'chef'] } },
-  s_sci: { title: 'For Science!', giver: 'lima', min: 'm4', desc: 'Dr. Lima wants to study wild mushrooms.', goals: [{ t: 'deliver', item: 'mushroom', npc: 'lima', n: 3, label: 'Give 3 mushrooms' }], reward: { xp: 120, acc: ['glasses', 'goggles'], items: { glowing_blueberry_seed: 2 } } },
-  s_rich: { title: 'Fancy Feast', giver: 'jelly', min: 'm4', desc: 'Sir Jellybean only eats the finest food: a Golden Carrot!', goals: [{ t: 'deliver', item: 'golden_carrot', npc: 'jelly', n: 1, label: 'Give a Golden Carrot' }], reward: { xp: 300, coins: 1200, acc: ['glasses', 'monocle'] } },
-  s_explore: { title: 'Explorer\'s Badge', giver: 'navy', min: 'm7', desc: 'Visit 4 different regions outside the farm and village.', goals: [{ t: 'regions', n: 4, label: 'Visit 4 wild regions' }], reward: { xp: 250, acc: ['hat', 'explorer'], coins: 500 } },
-  s_merchant: { title: 'Big Seller', giver: 'mungo', min: 'm4', desc: 'Sell 60 crops at your SELL stand.', goals: [{ t: 'sellCount', n: 60, label: 'Sell 60 crops' }], reward: { xp: 200, coins: 400, slots: 8 } },
-  s_pinto: { title: 'Bean Feed', giver: 'pinto', min: 'm10', desc: 'Feed your creatures at the trough 3 times.', goals: [{ t: 'feed', n: 3, label: 'Fill the trough 3 times' }], reward: { xp: 120, items: { creature_food: 10 } } }
+  m6: { main: true, title: 'Growing Up', giver: 'pinto', desc: 'Keep planting, harvesting and selling to reach level 3.', goals: [{ t: 'level', n: 3, label: 'Reach level 3' }], reward: { xp: 40, coins: 100 }, next: 'm7' },
+  m7: { main: true, title: 'Tomato Time', giver: 'pinto', desc: 'Buy tomato seeds at the BUY stand, plant them and harvest 5 tomatoes.', goals: [{ t: 'harvest', crop: 'tomato', n: 5, label: 'Harvest 5 tomatoes' }], reward: { xp: 80, coins: 150, items: { fertilizer: 5 } }, next: 'm8' },
+  m8: { main: true, title: 'A Bigger Field', giver: 'pinto', desc: 'Reach level 4, then make your field bigger at the BUY stand (Farm tab).', goals: [{ t: 'level', n: 4, label: 'Reach level 4' }, { t: 'expand', n: 1, label: 'Make your field bigger' }], reward: { xp: 100, coins: 200 }, next: 'm9' },
+  m9: { main: true, title: 'Creature Comforts', giver: 'pinto', desc: 'Buy a bean creature at the BUY stand (Animals tab). It lives in the pen on your farm.', goals: [{ t: 'adopt', n: 1, label: 'Get a bean creature' }], reward: { xp: 100, items: { creature_food: 5 } }, next: 'm10' },
+  m10: { main: true, title: 'Feeding Time', giver: 'pinto', desc: 'Fill the trough in the pen so your creatures make more goodies.', goals: [{ t: 'feed', n: 2, label: 'Fill the trough 2 times' }], reward: { xp: 120, coins: 200 }, next: 'm11' },
+  m11: { main: true, title: 'Pumpkin Patch', giver: 'pinto', desc: 'Pumpkins sell for lots of coins! Reach level 7 and harvest 3 pumpkins.', goals: [{ t: 'level', n: 7, label: 'Reach level 7' }, { t: 'harvest', crop: 'pumpkin', n: 3, label: 'Harvest 3 pumpkins' }], reward: { xp: 250, coins: 600 }, next: 'm12' },
+  m12: { main: true, title: 'Big Money', giver: 'pinto', desc: 'Sell crops worth 3000 coins in total.', goals: [{ t: 'sell', n: 3000, label: 'Earn 3000 coins at the SELL stand' }], reward: { xp: 300, coins: 500 }, next: 'm13' },
+  m13: { main: true, title: 'Lucky Find', giver: 'pinto', desc: 'Sometimes a harvest turns into a RARE crop. Fertilizer makes it more likely!', goals: [{ t: 'rare', n: 1, label: 'Harvest a rare crop' }], reward: { xp: 400, coins: 1000 }, next: 'm14' },
+  m14: { main: true, title: 'Over the Rainbow', giver: 'pinto', desc: 'Reach level 12, buy Rainbow Strawberry seeds and grow one.', goals: [{ t: 'level', n: 12, label: 'Reach level 12' }, { t: 'harvest', crop: 'rainbow_strawberry', n: 1, label: 'Harvest a Rainbow Strawberry' }], reward: { xp: 600, coins: 1500, variety: 'rainbow' }, next: 'm15' },
+  m15: { main: true, title: 'Bean Legend', giver: 'pinto', desc: 'Reach level 15 and grow a Golden Carrot. You are the best bean farmer ever!', goals: [{ t: 'level', n: 15, label: 'Reach level 15' }, { t: 'harvest', crop: 'golden_carrot', n: 1, label: 'Harvest a Golden Carrot' }], reward: { xp: 1500, coins: 5000 }, next: null }
 };
 export const MAIN_ORDER = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'm12', 'm13', 'm14', 'm15'];
 
@@ -215,7 +199,7 @@ export const REQUESTERS = ['fava', 'mungo', 'lima', 'jelly', 'pinto', 'navy'];
 
 // shop stock: which seeds each shop sells
 export const SHOPS = {
-  buy: { title: 'BUY', owner: 'pinto', seeds: BASIC_CROPS, items: ['fertilizer'] },
+  buy: { title: 'BUY', owner: 'pinto', seeds: [...BASIC_CROPS, 'glowing_blueberry', 'giant_pumpkin', 'crystal_potato', 'rainbow_strawberry', 'moon_flower', 'golden_carrot'], items: ['fertilizer', 'super_fert', 'creature_food'] },
   seeds: { title: 'Pinto\'s Seed Barn', owner: 'pinto', seeds: BASIC_CROPS, items: ['fertilizer'] },
   store: { title: 'Mungo\'s General Store', owner: 'mungo', items: ['fertilizer', 'super_fert', 'creature_food'], tools: true, creatures: true, expand: true, backpack: true },
   boutique: { title: 'Jellybean Boutique', owner: 'jelly', fashion: true },

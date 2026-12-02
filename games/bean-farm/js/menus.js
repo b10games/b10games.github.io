@@ -80,11 +80,26 @@ export class Menus {
     if (id === 'lab') return this.lab();
     if (id === 'boutique') return this.boutique();
     if (id === 'buy' || id === 'seeds') {
-      return this.ui.open(id === 'buy' ? '🌱 BUY seeds' : '🌱 Pinto\'s Seed Barn', [], body => {
+      return this.ui.open('🌱 BUY', ['🌱 Seeds', '🐮 Animals', '🟫 Farm'], (body, tab) => {
         this.coinsLine(body);
-        body.append(this.el('<div class="sub">Buy a seed, then <b>click the brown field</b> to plant it. It grows all by itself!</div>'));
-        for (const c of SH.seeds) this.seedRow(body, c);
-        for (const it of SH.items) this.itemRow(body, it);
+        if (tab === 0) {
+          body.append(this.el('<div class="sub">Buy a seed, then <b>click the brown field</b> to plant it. It grows all by itself!</div>'));
+          for (const c of SH.seeds) this.seedRow(body, c);
+          for (const it of SH.items) this.itemRow(body, it);
+        }
+        if (tab === 1) {
+          body.append(this.el(`<div class="sub">Bean creatures live in the pen and drop goodies you can sell. Pen: ${S.creatures.filter(c => CREATURES[c.type].home === 'pen').length}/${G.penCap()} (build a Coop or Barn with 🔨 for more room)</div>`));
+          for (const [k, C] of Object.entries(CREATURES)) {
+            const lock = S.level < C.lvl;
+            body.append(this.row(`<div class="emo">${C.icon}</div>`, C.name, lock ? `🔒 Unlocks at level ${C.lvl}` : `${C.desc}${C.product ? ' · makes ' + ITEMS[C.product].icon : ''}`, [this.btn(`Buy ${this.price(C.price)}`, () => G.adopt(k), 'blue', lock || S.coins < C.price)], { cls: lock ? 'locked' : '' }));
+          }
+        }
+        if (tab === 2) {
+          const nl = (S.fieldLvl || 0) + 1;
+          if (nl < FIELD_SIZES.length) body.append(this.row('<div class="emo">🟫</div>', 'Bigger Field', `Make your field <b>${FIELD_SIZES[nl].join(' x ')}</b> plots (now ${FIELD_SIZES[nl - 1].join(' x ')}). Needs level ${nl === 1 ? 4 : 9}.`, [this.btn(`Buy ${this.price(FIELD_COST[nl])}`, () => G.expandField(), 'blue', S.coins < FIELD_COST[nl])]));
+          else body.append(this.row('<div class="emo">🟫</div>', 'Bigger Field', 'Your field is as big as it gets!', []));
+          if (S.slots < 48) body.append(this.row('<div class="emo">🎒</div>', 'Bigger Backpack', `+8 item slots (now ${S.slots}).`, [this.btn(`Buy ${this.price(S.slots * 40)}`, () => G.buyBackpack(), 'blue', S.coins < S.slots * 40)]));
+        }
       }, { cls: 'buy-panel' });
     }
     if (id === 'store') {
@@ -185,7 +200,8 @@ export class Menus {
   // ---------- quest journal ----------
   journal() {
     const G = this.G, S = G.S, Q = G.quests;
-    this.ui.open('📜 Quest Journal', ['Active', 'Requests', 'Done'], (body, tab) => {
+    this.ui.open('📜 Quest Journal', ['Active', 'Done'], (body, tab0) => {
+      const tab = tab0 === 1 ? 2 : 0;
       if (tab === 0) {
         const ids = Object.keys(Q.active).sort((a, b) => (QUESTS[b].main ? 1 : 0) - (QUESTS[a].main ? 1 : 0));
         if (!ids.length) body.append(this.el('<div class="empty-msg">No quests right now. Talk to villagers with a <b>!</b> over their head.</div>'));
@@ -250,8 +266,7 @@ export class Menus {
   home() {
     const G = this.G, h = G.hours;
     this.ui.open('🏠 Your Farmhouse', [], body => {
-      body.append(this.el(`<div class="sub">It's ${h >= 24 ? 'very late' : h >= 18 ? 'evening' : 'daytime'}. Sleeping skips to the next morning and saves your farm.</div>`));
-      body.append(this.row('<div class="emo">🛏️</div>', 'Sleep', 'Rest until 6:00 AM tomorrow.', [this.btn('Sleep', () => G.sleep(), 'green')]));
+
       body.append(this.row('<div class="emo">👕</div>', 'Wardrobe', 'Change your bean variety and accessories.', [this.btn('Open', () => this.wardrobe())]));
       body.append(this.row('<div class="emo">💾</div>', 'Save', 'Your farm also saves by itself every 20 seconds.', [this.btn('Save now', () => { G.save(); G.ui.toast('💾 Saved!', 'good'); })]));
     });
@@ -259,7 +274,7 @@ export class Menus {
   wardrobe() {
     const G = this.G, S = G.S;
     G.cam.frame(G.player.pos.x, G.player.pos.z + 0.01, 9);
-    this.ui.open('👕 Wardrobe', ['Color', ...ACC_SLOTS.map(s => s[0].toUpperCase() + s.slice(1))], (body, tab) => {
+    this.ui.open('👕 Pick your color', [], (body, tab) => {
       const grid = this.el('<div class="cards"></div>');
       if (tab === 0) {
         for (const [k, V] of Object.entries(VARIETIES)) {
@@ -362,7 +377,7 @@ export class Menus {
           <div><b>Click</b> beans to talk, click the <b>BUY</b> and <b>SELL</b> stands to shop</div>
           <div><kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · <kbd>E</kbd> use what's in front of you</div>
           <div><kbd>1</kbd>–<kbd>9</kbd> pick a seed · <kbd>Q</kbd> next seed</div>
-          <div><kbd>Tab</kbd> backpack · <kbd>J</kbd> quests · <kbd>B</kbd> build · <kbd>M</kbd> map · <kbd>T</kbd> emotes</div>
+          <div><kbd>Tab</kbd> backpack · <kbd>J</kbd> quests · <kbd>B</kbd> build · <kbd>T</kbd> emotes</div>
           <div><kbd>Z</kbd> wave · <kbd>X</kbd> dance · <kbd>C</kbd> laugh · <kbd>R</kbd> rotate building</div>
           <div>Mouse wheel zoom · right-drag to turn the camera a little · <kbd>Esc</kbd> menu</div></div>`));
         body.append(this.btn('🎓 Replay Tutorial', () => { this.ui.close(); G.tutorial.start(); }, 'green'));

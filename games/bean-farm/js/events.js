@@ -30,8 +30,7 @@ export class Events {
       if (this.onFarm() && plots.some(o => G.farm.ready(o.p))) list.push(['runaway', 2]);
       if (day && this.onFarm()) list.push(['bounce', 1.5]);
       if (this.onFarm() && Object.values(S.plots).some(p => p.t)) list.push(['mole', 1.5]);
-      if (S.unlocked.village && this.onFarm() && !G.npcs.get('snoozy').talking) list.push(['sleepwalk', 0.8]);
-      if (night) list.push(['star', 3]);
+      if (this.onFarm()) list.push(['star', 0.8]);
       if (!list.length || Math.random() < 0.35) return;
       let r = rand(0, list.reduce((a, b) => a + b[1], 0));
       for (const [k, w] of list) { r -= w; if (r <= 0) { this.start(k); break; } }

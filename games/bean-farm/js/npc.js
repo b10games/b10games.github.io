@@ -84,11 +84,8 @@ class Villager {
 export class NPCs {
   constructor(scene, world, S, fx) {
     this.scene = scene; this.world = world; this.S = S; this.fx = fx; this.list = []; this.by = {};
-    for (const [id, def] of Object.entries(NPCS)) this.add(id, def);
-    EXTRAS.forEach((d, i) => { const v = this.add('extra' + i, Object.assign({ role: 'Villager', extra: true }, d)); v.speed = 1.8; });
-    for (const [reg, st] of Object.entries(STALLS)) { const v = this.add('stall_' + reg, { name: st.name, role: 'Seed Seller', variety: st.variety, look: st.look, c1: st.c1, mustache: st.mustache, stall: reg, lines: STALL_LINES }); v.place(st.x, st.z - 1.15, world.groundY(st.x, st.z)); v.yaw = 0; }
-    const an = this.add('ancient', { name: 'Ancient Bean', role: 'Spirit of the Woods', variety: 'edamame', c1: '#bff5e6', look: { hat: 'flower' }, mustache: true, sleepy: true, scale: 3.2, lines: ['...the soil remembers every seed...'] });
-    an.place(ANCIENT.x, ANCIENT.z, world.groundY(ANCIENT.x, ANCIENT.z)); an.bean.mat.emissive.set('#3a9a8a'); an.bean.mat.emissiveIntensity = 0.35;
+    // only Old Pinto lives on the farm
+    this.add('pinto', NPCS.pinto);
     this.t = 0; this.party = false;
   }
   add(id, def) { const v = new Villager(id, def, this.scene); this.list.push(v); this.by[id] = v; return v; }
@@ -104,9 +101,7 @@ export class NPCs {
   }
   target(v, h) {
     const S = this.S;
-    if (v.id === 'pinto' && !S.unlocked.village) {
-      const [x, z] = SPOTS.crate; return { x, z, act: h >= 21 || h < 6 ? 'inside' : 'work' };
-    }
+    if (v.id === 'pinto') { const [x, z] = SPOTS.crate; return { x, z, act: 'work' }; }
     if (v.def.extra) {
       const i = +v.id.slice(5);
       if (h < 7 + i * 0.3 || h >= 20.5 + (i % 3) * 0.4) { const d = ['barnDoor', 'storeDoor', 'cafeDoor', 'hutDoor', 'boutiqueDoor', 'labDoor'][i]; return { x: SPOTS[d][0], z: SPOTS[d][1], act: 'inside' }; }

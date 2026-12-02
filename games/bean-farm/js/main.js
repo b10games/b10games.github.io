@@ -96,11 +96,11 @@ async function boot() {
   setVolumes({ master: S.settings.master, music: S.settings.music, sfx: S.settings.sfx });
 
   // ---- world state ----
-  G.quests.dailyRequests();
   npcs.settle(G.hours);
   sky.setWeather(S.weather.today, false);
   fx.setGlows(world.lights.map(l => ({ x: l.x, y: l.y, z: l.z, size: 7 })), scene);
-  if (S.fedDay === S.day) world.trough.userData.food.visible = true;
+  if ((S.fedUntil || 0) > (S.playT || 0)) world.trough.userData.food.visible = true;
+  S.time = 10.5 * 60;
   sky.onBolt = () => { if (G.region === 'crystal') return; sfx.thunder(); G.bolt = true; cam.shake(0.25); G.events.zap(); };
   // offline growth
   let away = null;
@@ -131,7 +131,7 @@ async function boot() {
   const drawQ = () => { qBox.innerHTML = '<span>Graphics:</span>'; for (const [k, l] of [['high', '🌟 Normal'], ['low', '⚡ Fast'], ['ultra', '🚀 Ultra Fast']]) { const b = document.createElement('button'); b.textContent = l; b.className = S.settings.quality === k ? 'on' : ''; b.onclick = () => { G.setQuality(k, true, true); drawQ(); }; qBox.append(b); } };
   drawQ();
   const playBtn = $('#play'); playBtn.disabled = false; playBtn.textContent = isNew ? 'PLAY' : 'CONTINUE';
-  $('#loading').textContent = isNew ? '' : `Day ${S.day} · Level ${S.level} · ${S.coins} coins`;
+  $('#loading').textContent = isNew ? '' : `Level ${S.level} · ${S.coins} coins`;
   const start = () => {
     if (playing) return; playing = true; unlock(); sfx.quest();
     document.body.classList.remove('title');

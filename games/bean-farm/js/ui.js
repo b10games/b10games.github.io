@@ -25,14 +25,15 @@ export class UI {
       <div id="hud">
         <div id="me"><canvas id="face" width="128" height="128"></canvas><div id="lvl">1</div></div>
         <div id="bars"><div class="bar xp"><i></i><span></span></div><div id="coins"><b class="coin"></b><span>0</span></div></div>
-        <div id="clock"><div id="day"></div><div id="time"></div></div>
+
         <div id="menubtns">
-          <button data-k="Tab" title="Backpack (Tab)">🎒</button><button data-k="KeyJ" title="Quests (J)">📜</button><button data-k="KeyB" title="Build (B)">🔨</button><button data-k="KeyM" title="Map (M)">🗺️</button><button data-k="KeyT" title="Emotes (T)">😄</button><button data-k="Escape" title="Menu (Esc)">⚙️</button>
+          <button data-k="Tab" title="Backpack (Tab)">🎒</button><button data-k="KeyJ" title="Quests (J)">📜</button><button data-k="KeyB" title="Build (B)">🔨</button><button data-k="KeyT" title="Emotes (T)">😄</button><button data-k="Escape" title="Menu (Esc)">⚙️</button>
         </div>
         <div id="track"></div>
         <div id="seedhint"></div>
         <div id="hotbar"></div>
         <div id="cursor"></div>
+        <div id="croptip"></div>
         <div id="prompt"></div>
         <div id="buildhint"></div>
         <div id="banner"></div>
@@ -69,9 +70,6 @@ export class UI {
     $('.bar.xp i').style.width = Math.min(100, S.xp / need * 100) + '%'; $('.bar.xp span').textContent = `LV ${S.level} · ${S.xp}/${need} XP`;
     this.coinShow = this.coinShow ?? S.coins; this.coinShow += (S.coins - this.coinShow) * Math.min(1, dt * 8); if (Math.abs(S.coins - this.coinShow) < 1) this.coinShow = S.coins;
     $('#coins span').textContent = fmt(Math.round(this.coinShow));
-    const h = G.hours, hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10, ampm = hh < 12 ? 'AM' : 'PM', h12 = (hh % 12) || 12;
-    const reg = REGIONS[G.region] || REGIONS.farm, wx = G.regionSnow() ? { icon: '❄️', name: 'Snow' } : WEATHER[S.weather.today];
-    $('#day').innerHTML = `Day ${S.day} <span>${wx.icon}</span>`; $('#time').textContent = `${h12}:${String(mm).padStart(2, '0')} ${ampm}`;
     // seed bar
     const list = G.selectable(), sig = list.map(id => id + G.count(id)).join('|') + '|' + S.sel;
     if (sig !== this.lastHud) {
@@ -111,10 +109,24 @@ export class UI {
   cursor(h) {
     const c = $('#cursor'), canvas = document.querySelector('canvas#c');
     if (!h) { c.style.display = 'none'; canvas.style.cursor = ''; return; }
-    const I = this.G.input; c.style.display = ''; c.style.transform = `translate(${I.mouse.x + 18}px, ${I.mouse.y + 14}px)`;
+    const I = this.G.input; c.style.display = 'block'; c.style.transform = `translate(${I.mouse.x + 18}px, ${I.mouse.y + 14}px)`;
     if (c.dataset.l !== h.label) { c.dataset.l = h.label; c.textContent = h.label; }
     c.classList.toggle('bad', h.kind === 'plot' && !h.a.ok);
     canvas.style.cursor = h.kind === 'ground' ? '' : 'pointer';
+  }
+  // the growth bubble over a crop: name, a bar and the percent (or "Ready!")
+  cropTip(info, x, z) {
+    const el = $('#croptip');
+    if (!info) { el.style.display = 'none'; this.tipKey = ''; return; }
+    const key = info.icon + info.name + info.pct + info.ready + info.touch;
+    if (key !== this.tipKey) {
+      this.tipKey = key;
+      el.className = info.ready ? 'ready' : '';
+      el.innerHTML = info.ready ? `<div class="ct-n"><span class="emo">${info.icon}</span> ${esc(info.name)}</div><div class="ct-r">✨ Ready! ${info.touch ? 'Tap' : 'Click'} to harvest</div>`
+        : `<div class="ct-n"><span class="emo">${info.icon}</span> ${esc(info.name)} <b>${info.pct}%</b></div><div class="ct-bar"><i style="width:${info.pct}%"></i></div>`;
+    }
+    const p = this.G.project(x, 1.7, z);
+    el.style.display = 'block'; el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
   }
   setFace(canvas) { const c = $('#face'), g = c.getContext('2d'); g.clearRect(0, 0, 128, 128); g.drawImage(canvas, 0, 0, 128, 128); }
 

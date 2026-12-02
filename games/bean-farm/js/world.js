@@ -6,26 +6,11 @@ import * as P from './props.js';
 import { REGIONS } from './data.js';
 
 export const AREAS = {
-  farm:     { x0: -28, x1: 28, z0: -26, z1: 26, amp: 0, col: '#7ccb58' },
-  village:  { x0: 50, x1: 108, z0: -26, z1: 26, amp: 0, col: '#86d062' },
-  meadow:   { x0: -32, x1: 32, z0: -98, z1: -34, amp: 0.8, col: '#9cd966' },
-  mushroom: { x0: -108, x1: -36, z0: -26, z1: 26, amp: 0.6, col: '#5a9a62' },
-  pumpkin:  { x0: -32, x1: 32, z0: 34, z1: 100, amp: 2.6, col: '#bccb5e' },
-  crystal:  { x0: 50, x1: 108, z0: -98, z1: -34, amp: 0.9, col: '#eaf2fc' },
-  rainbow:  { x0: 50, x1: 108, z0: 34, z1: 100, amp: 0.8, col: '#a8e27e' },
-  woods:    { x0: -108, x1: -40, z0: -98, z1: -34, amp: 0.6, col: '#46917a' }
+  farm: { x0: -28, x1: 28, z0: -26, z1: 26, amp: 0, col: '#7ccb58' }
 };
-export const CORRIDORS = [
-  { to: 'village', x0: 28, x1: 50, z0: -2.6, z1: 2.6, gate: { x: 40, z: 0, axis: 'x', kind: 'bridge' } },
-  { to: 'meadow', x0: -3, x1: 3, z0: -35, z1: -25, gate: { x: 0, z: -30, axis: 'z' } },
-  { to: 'mushroom', x0: -37, x1: -27, z0: -3, z1: 3, gate: { x: -32, z: 0, axis: 'x' } },
-  { to: 'pumpkin', x0: -3, x1: 3, z0: 25, z1: 35, gate: { x: 0, z: 30, axis: 'z' } },
-  { to: 'crystal', x0: 82, x1: 88, z0: -35, z1: -25, gate: { x: 85, z: -30, axis: 'z' } },
-  { to: 'rainbow', x0: 82, x1: 88, z0: 25, z1: 35, gate: { x: 85, z: 30, axis: 'z' } },
-  { to: 'woods', x0: -41, x1: -31, z0: -68, z1: -62, gate: { x: -36, z: -65, axis: 'x' } }
-];
+export const CORRIDORS = [];
 export const POND = { x: -20, z: 10, rx: 6, rz: 4.5 };
-export const LAKE = { x: 12, z: -74, rx: 8, rz: 5.5 };
+export const LAKE = { x: 0, z: -500, rx: 0.01, rz: 0.01 };
 export const PEN = { x0: 8, x1: 24, z0: 12.5, z1: 25, gate: 16 };
 export const FIELD0 = { x: -10, z: -8 };
 export const FARM = {
@@ -50,21 +35,11 @@ export const STALLS = {
 export const ANCIENT = { x: -84, z: -80 };
 
 const PATHS = [
-  { w: 2.4, p: [[-16, -12.5], [-16, -10.5], [26, -10.5], [26, 0], [52, 0]] },
-  { w: 2.0, p: [[0, -10.5], [0, -36], [0, -48], [12, -52]] },
+  { w: 2.4, p: [[-16, -12.5], [-16, -10.5], [24, -10.5], [24, 2]] },
   { w: 1.8, p: [[-11.5, -10.5], [-11.5, 9.5], [16, 9.5], [16, -10.5]] },
-  { w: 2.0, p: [[-11.5, 0], [-38, 0], [-60, -4]] },
-  { w: 2.0, p: [[0, 9.5], [0, 36], [0, 50], [12, 52]] },
-  { w: 1.6, p: [[16, 9.5], [16, 13.5]] },
-  { w: 2.2, p: [[56, 7], [56, 21], [100, 21]] },
-  { w: 2.2, p: [[70.5, 7], [70.5, 21]] },
-  { w: 2.0, p: [[85, -10], [85, -36], [80, -48], [72, -50]] },
-  { w: 2.0, p: [[85, 21], [85, 36], [80, 48], [72, 52]] },
-  { w: 2.0, p: [[0, -48], [-20, -62], [-42, -65], [-62, -62], [-78, -74]] },
-  { w: 1.8, p: [[-38, 0], [-40, 12], [-70, 14]] },
-  { w: 1.8, p: [[0, 50], [-14, 66], [-16, 82]] }
+  { w: 1.6, p: [[16, 9.5], [16, 13.5]] }
 ];
-const PLAZA = { x0: 52, x1: 104, z0: -11, z1: 7 };
+const PLAZA = { x0: 900, x1: 901, z0: 900, z1: 901 };
 
 // ---------- shape helpers ----------
 function sd(r, x, z) {
@@ -101,7 +76,6 @@ export function height(x, z) {
   let h = 0;
   if (inA && inA.amp) h += inA.amp * (fbm(x * 0.045, z * 0.045, 3) - 0.42) * 2 * smooth(0, 8, -sIn) * clamp(pathDist(x, z) / 3 + 0.25, 0.25, 1);
   if (e > 0) h += smooth(0, 16, e) * (4 + 6 * fbm(x * 0.035 + 7, z * 0.035, 3));
-  const ds = Math.abs(x - 40); if (ds < 4) h -= 1.3 * smooth(3.4, 1.3, ds);
   const q = ell(POND, x, z); if (q < 1.5) h -= 1.1 * smooth(1.3, 0.55, q);
   const q2 = ell(LAKE, x, z); if (q2 < 1.5) h -= 1.2 * smooth(1.3, 0.55, q2);
   return h;
@@ -119,11 +93,7 @@ export class World {
     this.buildPaths();
     this.buildWater();
     this.buildFarm();
-    this.buildVillage();
-    this.buildRegions();
-    this.buildGates();
     this.scatter();
-    this.buildForage();
   }
 
   // ---------- collisions ----------
@@ -150,7 +120,6 @@ export class World {
       if (sd(c, x, z) < 0.5 && Math.abs((g.axis === 'x' ? x - g.x : z - g.z)) < band) return false;
     }
     if (ell(POND, x, z) < 0.85 || ell(LAKE, x, z) < 0.85) return false;
-    if (Math.abs(x - 40) < 2.6 && Math.abs(z) > 2.3) return false;
     return true;
   }
   gateOpen(region) { const s = this.S; return region === 'village' ? !!s.unlocked.village : !!s.unlocked[region]; }
@@ -175,17 +144,16 @@ export class World {
     }
   }
   groundY(x, z) {
-    if (Math.abs(x - 40) < 3.8 && Math.abs(z) < 2.4 && this.gateOpen('village')) return 0.33;
     return height(x, z);
   }
 
   // ---------- terrain ----------
   buildTerrain() {
-    const S = 260, N = 200, g = new THREE.PlaneGeometry(S, S, N, N); g.rotateX(-Math.PI / 2);
+    const S = 160, N = 140, g = new THREE.PlaneGeometry(S, S, N, N); g.rotateX(-Math.PI / 2);
     const pos = g.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color(), tmp = new THREE.Color();
     const dirt = new THREE.Color('#dcb67c'), dirtEdge = new THREE.Color('#c79a5e'), stone = new THREE.Color('#e6dcc6'), forest = new THREE.Color('#5b9b48'), water = new THREE.Color('#3f8fa8');
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i) + 10, z = pos.getZ(i) - 0;
+      const x = pos.getX(i), z = pos.getZ(i);
       pos.setX(i, x); pos.setZ(i, z);
       const h = height(x, z); pos.setY(i, h);
       const reg = regionAt(x, z), A = AREAS[reg], e = edgeDist(x, z);
@@ -263,8 +231,7 @@ export class World {
     const mk = (geo, y) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = y; fxLayer(m); this.root.add(m); return m; };
     const ellGeo = (e) => { const g = new THREE.CircleGeometry(1, 40); g.scale(e.rx * 1.02, e.rz * 1.02, 1); return g; };
     const p = mk(ellGeo(POND), -0.28); p.position.x = POND.x; p.position.z = POND.z; tex.repeat.set(2, 2);
-    const l = mk(ellGeo(LAKE), -0.3); l.position.x = LAKE.x; l.position.z = LAKE.z;
-    const s = mk(new THREE.PlaneGeometry(4.2, 140), -0.55); s.position.set(40, -0.55, 0);
+
     // lily pads and reeds
     for (let i = 0; i < 7; i++) {
       const a = i * 2.4, r = 0.3 + (i % 3) * 0.22;
@@ -314,8 +281,7 @@ export class World {
     this.interact({ id: 'sell', x: F.sell.x, z: F.sell.z, r: 2.4, label: 'SELL crops', icon: '🪙' });
     this.put(P.compostBin(), -8.8, -17.5, { w: 1.5, d: 1.5 });
     this.interact({ id: 'compost', x: F.compost.x, z: F.compost.z, r: 1.6, label: 'Compost Bin', icon: '♻️', building: 'farmCompost' });
-    this.mailbox = this.put(P.mailbox(), F.mailbox.x, F.mailbox.z, { r: 0.35 });
-    this.interact({ id: 'mailbox', x: F.mailbox.x, z: F.mailbox.z + 0.9, r: 1.7, label: 'Mailbox', icon: '✉️' });
+
     this.signObj = this.put(P.farmSign(this.S.farmName || 'Bean Farm'), F.sign.x, F.sign.z, {});
     for (const s of [-1, 1]) this.circle(F.sign.x + s * 1.5, F.sign.z, 0.25);
     this.interact({ id: 'sign', x: F.sign.x, z: F.sign.z + 1.1, r: 1.7, label: 'Farm Sign', icon: '🪧' });
@@ -429,10 +395,9 @@ export class World {
     const R = rng(1234), kinds = {}, push = (kind, x, z, s, ry, col) => { (kinds[kind] = kinds[kind] || []).push({ x, z, s, ry, col }); };
     const forestKind = (reg, r) => ({ farm: r < 0.6 ? 'round' : 'pine', village: r < 0.7 ? 'round' : 'fruit', meadow: r < 0.55 ? 'round' : 'pine', mushroom: r < 0.55 ? 'mushroomTree' : 'pine', pumpkin: 'autumn', crystal: r < 0.75 ? 'snowPine' : 'crystalTree', rainbow: 'candy', woods: r < 0.7 ? 'magic' : 'pine' })[reg];
     // forests around every area (outside where you can walk)
-    for (let x = -118; x < 138; x += 3.6) for (let z = -128; z < 128; z += 3.6) {
+    for (let x = -78; x < 78; x += 3.4) for (let z = -76; z < 76; z += 3.4) {
       const jx = x + (R() - 0.5) * 3, jz = z + (R() - 0.5) * 3, e = edgeDist(jx, jz);
-      if (e < 1.2 || e > 34) continue;
-      if (Math.abs(jx - 40) < 4 && Math.abs(jz) < 60) continue;
+      if (e < 1.2 || e > 40) continue;
       const reg = regionAt(jx, jz);
       if (R() < 0.12) { push(R() < 0.5 ? 'bush' : 'rock', jx, jz, 0.8 + R() * 0.6, R() * 6); continue; }
       push(forestKind(reg, R()), jx, jz, 0.85 + R() * 0.6, R() * 6);
@@ -454,7 +419,7 @@ export class World {
       crystal: [['snowPine', 16], ['crystalTree', 10], ['crystal', 26], ['rock', 8]], rainbow: [['candy', 22], ['bush', 10], ['rock', 3]], woods: [['magic', 26], ['glowShroom', 18], ['stump', 6], ['pine', 6]] };
     this.treeCols = [];
     for (const [reg, list] of Object.entries(inner)) {
-      const A = AREAS[reg];
+      const A = AREAS[reg]; if (!A) continue;
       for (const [kind, n] of list) for (let i = 0, tries = 0; i < n && tries < n * 30; tries++) {
         const x = lerp(A.x0 + 2, A.x1 - 2, R()), z = lerp(A.z0 + 2, A.z1 - 2, R());
         const big = !['bush', 'rock', 'crystal', 'pumpkin', 'stump', 'glowShroom'].includes(kind);
@@ -473,7 +438,7 @@ export class World {
       for (let i = 0, t = 0; i < grassN[reg] && t < grassN[reg] * 3; t++) { const x = lerp(A.x0, A.x1, R()), z = lerp(A.z0, A.z1, R()); if (!this.walkable(x, z) || pathDist(x, z) < 0.3 || sd(PLAZA, x, z) < 0.3 || (x > -11 && x < 15 && z > -9 && z < 8)) continue; push('grass', x, z, 0.7 + R() * 0.8, R() * 6, reg === 'pumpkin' ? '#c9c45a' : reg === 'woods' ? '#5ad8a0' : reg === 'mushroom' ? '#6aa860' : null); i++; }
     }
     for (let i = 0; i < 30; i++) { const a = R() * 6.28, r = 1.3 + R() * 0.8, x = POND.x + Math.cos(a) * POND.rx * r, z = POND.z + Math.sin(a) * POND.rz * r; if (free(x, z, 0.3)) push('mushroom', x, z, 0.9 + R() * 0.6, R() * 6); }
-    for (let i = 0; i < 40; i++) { const A = AREAS.mushroom, x = lerp(A.x0, A.x1, R()), z = lerp(A.z0, A.z1, R()); if (free(x, z, 0.3)) push('mushroom', x, z, 1 + R() * 0.8, R() * 6); }
+    if (AREAS.mushroom) for (let i = 0; i < 40; i++) { const A = AREAS.mushroom, x = lerp(A.x0, A.x1, R()), z = lerp(A.z0, A.z1, R()); if (free(x, z, 0.3)) push('mushroom', x, z, 1 + R() * 0.8, R() * 6); }
     // build chunked instanced meshes
     const geos = {}, mats = {};
     const sway = this.uTime;

@@ -233,7 +233,7 @@ export class Bean {
     this.hold = null; this.holdName = ''; this.carryObj = null;
     // animation state
     this.t = Math.random() * 10; this.phase = 0; this.sq = 1; this.sqV = 0; this.wasGround = true;
-    this.blinkT = 1 + Math.random() * 3; this.lookT = 0; this.look = new THREE.Vector2(); this.lookTo = new THREE.Vector2();
+    this.blinkT = 1 + Math.random() * 3; this.lookT = 0; this.gaze = new THREE.Vector2(); this.lookTo = new THREE.Vector2();
     this.act = null; this.actT = 0; this.actW = 0; this.expr = 'smile'; this.exprT = 0; this.talk = 0; this.idleT = 0; this.fidget = null;
     this.cur = { aLx: 0, aLz: 0.15, aRx: 0, aRz: 0.15, lL: 0, lR: 0, lean: 0, roll: 0, twist: 0, bob: 0, py: 0 };
     if (o.scale) this.root.scale.setScalar(o.scale);
@@ -479,7 +479,7 @@ export class Bean {
     // look around now and then
     this.lookT -= dt;
     if (this.lookT < 0) { this.lookT = 0.7 + Math.random() * 2.5; this.lookTo.set(Math.random() < 0.5 ? 0 : (Math.random() - 0.5) * 0.05, (Math.random() - 0.5) * 0.03); }
-    this.look.x = damp(this.look.x, this.lookTo.x, 12, dt); this.look.y = damp(this.look.y, ex === 'sad' ? -0.03 : this.lookTo.y, 12, dt);
+    this.gaze.x = damp(this.gaze.x, this.lookTo.x, 12, dt || 0); this.gaze.y = damp(this.gaze.y, ex === 'sad' ? -0.03 : this.lookTo.y, 12, dt || 0);
     for (const e of this.eyes) {
       const u = e.userData;
       u.open.visible = !closed; u.closed.visible = closed;
@@ -487,7 +487,7 @@ export class Bean {
       u.closed.position.y = ex === 'sleepy' ? 0.01 : 0;
       const big = ex === 'surprised' ? 1.22 : ex === 'determined' ? 0.85 : 1;
       u.open.scale.set(big, blink ? 0.1 : big * (ex === 'determined' ? 0.72 : 1), 1);
-      u.iris.position.x = this.look.x; u.iris.position.y = this.look.y;
+      u.iris.position.x = this.gaze.x; u.iris.position.y = this.gaze.y;
       // brows
       const s = u.s;
       u.brow.position.y = ex === 'surprised' ? 0.225 : ex === 'sad' ? 0.185 : 0.19;
