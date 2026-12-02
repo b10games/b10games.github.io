@@ -1,0 +1,569 @@
+// The world: Bean Farm in the middle, Beanbury Village to the east over a little river, and six wild
+// regions behind gates (Flower Meadow, Mushroom Forest, Pumpkin Hills, Crystal Garden, Rainbow Fields,
+// Magical Bean Woods). Areas are rectangles joined by short corridors; forests and hills fill the rest.
+import { THREE, T, clamp, lerp, smooth, fbm, vnoise, hash2, rng, fxLayer, LAYER_FX, canvasTex } from './engine.js';
+import * as P from './props.js';
+import { REGIONS } from './data.js';
+
+export const AREAS = {
+  farm:     { x0: -28, x1: 28, z0: -26, z1: 26, amp: 0, col: '#7ccb58' },
+  village:  { x0: 50, x1: 108, z0: -26, z1: 26, amp: 0, col: '#86d062' },
+  meadow:   { x0: -32, x1: 32, z0: -98, z1: -34, amp: 0.8, col: '#9cd966' },
+  mushroom: { x0: -108, x1: -36, z0: -26, z1: 26, amp: 0.6, col: '#5a9a62' },
+  pumpkin:  { x0: -32, x1: 32, z0: 34, z1: 100, amp: 2.6, col: '#bccb5e' },
+  crystal:  { x0: 50, x1: 108, z0: -98, z1: -34, amp: 0.9, col: '#eaf2fc' },
+  rainbow:  { x0: 50, x1: 108, z0: 34, z1: 100, amp: 0.8, col: '#a8e27e' },
+  woods:    { x0: -108, x1: -40, z0: -98, z1: -34, amp: 0.6, col: '#46917a' }
+};
+export const CORRIDORS = [
+  { to: 'village', x0: 28, x1: 50, z0: -2.6, z1: 2.6, gate: { x: 40, z: 0, axis: 'x', kind: 'bridge' } },
+  { to: 'meadow', x0: -3, x1: 3, z0: -35, z1: -25, gate: { x: 0, z: -30, axis: 'z' } },
+  { to: 'mushroom', x0: -37, x1: -27, z0: -3, z1: 3, gate: { x: -32, z: 0, axis: 'x' } },
+  { to: 'pumpkin', x0: -3, x1: 3, z0: 25, z1: 35, gate: { x: 0, z: 30, axis: 'z' } },
+  { to: 'crystal', x0: 82, x1: 88, z0: -35, z1: -25, gate: { x: 85, z: -30, axis: 'z' } },
+  { to: 'rainbow', x0: 82, x1: 88, z0: 25, z1: 35, gate: { x: 85, z: 30, axis: 'z' } },
+  { to: 'woods', x0: -41, x1: -31, z0: -68, z1: -62, gate: { x: -36, z: -65, axis: 'x' } }
+];
+export const POND = { x: -20, z: 10, rx: 6, rz: 4.5 };
+export const LAKE = { x: 12, z: -74, rx: 8, rz: 5.5 };
+export const PEN = { x0: 8, x1: 24, z0: 12.5, z1: 25, gate: 16 };
+export const FIELD0 = { x: -10, z: -8 };
+export const FARM = {
+  spawn: { x: -16, z: -10.6 }, door: { x: -16, z: -11.4 }, shed: { x: -4, z: -15.2 }, crate: { x: 4, z: -15.6 }, well: { x: 9, z: -15 },
+  stand: { x: 19, z: -12.3 }, compost: { x: -8.8, z: -16.1 }, mailbox: { x: 24, z: -7 }, sign: { x: 26.5, z: 4.5 }, trough: { x: 10.5, z: 14.5 }
+};
+// named places villagers walk between
+export const SPOTS = {
+  crate: [6.6, -15.2], farmsign: [24.5, 2], barn: [61.9, -11.2], barnDoor: [60, -11.4], store: [77.2, -12.2], storeDoor: [75, -12.4], lab: [94, -11.6], labDoor: [92, -11.6],
+  cafe: [64.2, 18.9], cafeDoor: [62, 18.8], hut: [80.2, 18.3], hutDoor: [78, 18.2], boutique: [97.2, 18.9], boutiqueDoor: [95, 18.8],
+  plaza: [76, 5], bench1: [70, 4.6], bench2: [82, 4.6], fountain: [76, -5.2], board: [68, -2.2], hammock: [103, -1.8], tables: [58, 21.5],
+  gate_meadow: [0, -24], street_w: [56, -6], street_e: [100, -5], lane: [70.5, 21], lane2: [86, 21], dance: [76, 7.5]
+};
+export const STALLS = {
+  meadow: { x: 14, z: -52, name: 'Daisy', variety: 'lima', col: '#ff7ab6', look: { hat: 'flower' } },
+  mushroom: { x: -62, z: -8, name: 'Morel', variety: 'cocoa', col: '#4ad8ff', look: { hat: 'beanie', glasses: 'round' } },
+  pumpkin: { x: 14, z: 54, name: 'Gourdon', variety: 'chickpea', col: '#ff8a1a', look: { hat: 'cowboy', boots: 'cowboy' } },
+  crystal: { x: 70, z: -52, name: 'Quartz', variety: 'navy', col: '#9fe8ff', look: { hat: 'beanie', scarf: 'striped', boots: 'rain' } },
+  rainbow: { x: 70, z: 54, name: 'Prism', variety: 'jelly', col: '#ff5ac8', look: { hat: 'party', glasses: 'star' }, c1: '#7ad8ff' },
+  woods: { x: -60, z: -56, name: 'Elder Sprout', variety: 'edamame', col: '#3fbfa8', look: { hat: 'flower' }, mustache: true }
+};
+export const ANCIENT = { x: -84, z: -80 };
+
+const PATHS = [
+  { w: 2.4, p: [[-16, -12.5], [-16, -10.5], [26, -10.5], [26, 0], [52, 0]] },
+  { w: 2.0, p: [[0, -10.5], [0, -36], [0, -48], [12, -52]] },
+  { w: 1.8, p: [[-11.5, -10.5], [-11.5, 9.5], [16, 9.5], [16, -10.5]] },
+  { w: 2.0, p: [[-11.5, 0], [-38, 0], [-60, -4]] },
+  { w: 2.0, p: [[0, 9.5], [0, 36], [0, 50], [12, 52]] },
+  { w: 1.6, p: [[16, 9.5], [16, 13.5]] },
+  { w: 2.2, p: [[56, 7], [56, 21], [100, 21]] },
+  { w: 2.2, p: [[70.5, 7], [70.5, 21]] },
+  { w: 2.0, p: [[85, -10], [85, -36], [80, -48], [72, -50]] },
+  { w: 2.0, p: [[85, 21], [85, 36], [80, 48], [72, 52]] },
+  { w: 2.0, p: [[0, -48], [-20, -62], [-42, -65], [-62, -62], [-78, -74]] },
+  { w: 1.8, p: [[-38, 0], [-40, 12], [-70, 14]] },
+  { w: 1.8, p: [[0, 50], [-14, 66], [-16, 82]] }
+];
+const PLAZA = { x0: 52, x1: 104, z0: -11, z1: 7 };
+
+// ---------- shape helpers ----------
+function sd(r, x, z) {
+  const dx = Math.max(r.x0 - x, x - r.x1), dz = Math.max(r.z0 - z, z - r.z1);
+  return dx > 0 || dz > 0 ? Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) : Math.max(dx, dz);
+}
+function segDist(x, z, a, b) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1;
+  const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / L, 0, 1);
+  return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+}
+export function pathDist(x, z) {
+  let d = Infinity;
+  for (const pa of PATHS) for (let i = 0; i < pa.p.length - 1; i++) d = Math.min(d, segDist(x, z, pa.p[i], pa.p[i + 1]) - pa.w / 2);
+  return d;
+}
+const ell = (e, x, z) => ((x - e.x) / e.rx) ** 2 + ((z - e.z) / e.rz) ** 2;
+
+export function edgeDist(x, z) {
+  let e = Infinity;
+  for (const k in AREAS) e = Math.min(e, sd(AREAS[k], x, z));
+  for (const c of CORRIDORS) e = Math.min(e, sd(c, x, z));
+  return e;
+}
+export function regionAt(x, z) {
+  let best = 'farm', bd = Infinity;
+  for (const k in AREAS) { const s = sd(AREAS[k], x, z); if (s < bd) { bd = s; best = k; } }
+  return best;
+}
+export function height(x, z) {
+  let e = Infinity, inA = null, sIn = 0;
+  for (const k in AREAS) { const s = sd(AREAS[k], x, z); if (s < e) e = s; if (s < 0) { inA = AREAS[k]; sIn = s; } }
+  for (const c of CORRIDORS) e = Math.min(e, sd(c, x, z));
+  let h = 0;
+  if (inA && inA.amp) h += inA.amp * (fbm(x * 0.045, z * 0.045, 3) - 0.42) * 2 * smooth(0, 8, -sIn) * clamp(pathDist(x, z) / 3 + 0.25, 0.25, 1);
+  if (e > 0) h += smooth(0, 16, e) * (4 + 6 * fbm(x * 0.035 + 7, z * 0.035, 3));
+  const ds = Math.abs(x - 40); if (ds < 4) h -= 1.3 * smooth(3.4, 1.3, ds);
+  const q = ell(POND, x, z); if (q < 1.5) h -= 1.1 * smooth(1.3, 0.55, q);
+  const q2 = ell(LAKE, x, z); if (q2 < 1.5) h -= 1.2 * smooth(1.3, 0.55, q2);
+  return h;
+}
+
+// ---------- the World ----------
+export class World {
+  constructor(scene, state) {
+    this.scene = scene; this.S = state;
+    this.colliders = []; this.grid = new Map(); this.inter = []; this.lights = []; this.windows = [];
+    this.uTime = { value: 0 };
+    this.gates = {}; this.forage = []; this.fadeables = []; this.chimneys = [];
+    this.root = new THREE.Group(); scene.add(this.root);
+    this.buildTerrain();
+    this.buildPaths();
+    this.buildWater();
+    this.buildFarm();
+    this.buildVillage();
+    this.buildRegions();
+    this.buildGates();
+    this.scatter();
+    this.buildForage();
+  }
+
+  // ---------- collisions ----------
+  addCol(c) {
+    this.colliders.push(c);
+    const b = c.r ? [c.x - c.r, c.x + c.r, c.z - c.r, c.z + c.r] : c.rx ? [c.x - c.rx, c.x + c.rx, c.z - c.rz, c.z + c.rz] : [c.x0, c.x1, c.z0, c.z1];
+    for (let i = Math.floor(b[0] / 8); i <= Math.floor(b[1] / 8); i++) for (let j = Math.floor(b[2] / 8); j <= Math.floor(b[3] / 8); j++) {
+      const k = i + ',' + j; if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(c);
+    }
+    return c;
+  }
+  removeCol(c) { c.dead = true; }
+  box(x, z, w, d, rot = 0, pad = 0) {
+    const sw = (rot % 2) ? d : w, sd2 = (rot % 2) ? w : d;
+    return this.addCol({ x0: x - sw / 2 - pad, x1: x + sw / 2 + pad, z0: z - sd2 / 2 - pad, z1: z + sd2 / 2 + pad });
+  }
+  circle(x, z, r) { return this.addCol({ x, z, r }); }
+  // can a bean of radius r stand here?
+  walkable(x, z) {
+    if (edgeDist(x, z) > -0.5) return false;
+    for (const c of CORRIDORS) {
+      const g = c.gate; if (this.gateOpen(c.to)) continue;
+      const band = g.kind === 'bridge' ? 2.6 : 0.9;
+      if (sd(c, x, z) < 0.5 && Math.abs((g.axis === 'x' ? x - g.x : z - g.z)) < band) return false;
+    }
+    if (ell(POND, x, z) < 0.85 || ell(LAKE, x, z) < 0.85) return false;
+    if (Math.abs(x - 40) < 2.6 && Math.abs(z) > 2.3) return false;
+    return true;
+  }
+  gateOpen(region) { const s = this.S; return region === 'village' ? !!s.unlocked.village : !!s.unlocked[region]; }
+  // push a circle out of everything it overlaps
+  collide(p, r) {
+    const i = Math.floor(p.x / 8), j = Math.floor(p.z / 8);
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
+      const list = this.grid.get(a + ',' + b); if (!list) continue;
+      for (const c of list) {
+        if (c.dead || c.off) continue;
+        if (c.r !== undefined) {
+          const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), m = c.r + r;
+          if (d < m && d > 1e-5) { p.x = c.x + dx / d * m; p.z = c.z + dz / d * m; }
+        } else if (c.x0 !== undefined) {
+          const cx = clamp(p.x, c.x0, c.x1), cz = clamp(p.z, c.z0, c.z1), dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
+          if (d < r) {
+            if (d > 1e-5) { p.x = cx + dx / d * r; p.z = cz + dz / d * r; }
+            else { const l = p.x - c.x0, rr = c.x1 - p.x, t = p.z - c.z0, bb = c.z1 - p.z, m = Math.min(l, rr, t, bb); if (m === l) p.x = c.x0 - r; else if (m === rr) p.x = c.x1 + r; else if (m === t) p.z = c.z0 - r; else p.z = c.z1 + r; }
+          }
+        }
+      }
+    }
+  }
+  groundY(x, z) {
+    if (Math.abs(x - 40) < 3.8 && Math.abs(z) < 2.4 && this.gateOpen('village')) return 0.33;
+    return height(x, z);
+  }
+
+  // ---------- terrain ----------
+  buildTerrain() {
+    const S = 260, N = 200, g = new THREE.PlaneGeometry(S, S, N, N); g.rotateX(-Math.PI / 2);
+    const pos = g.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color(), tmp = new THREE.Color();
+    const dirt = new THREE.Color('#dcb67c'), dirtEdge = new THREE.Color('#c79a5e'), stone = new THREE.Color('#e6dcc6'), forest = new THREE.Color('#5b9b48'), water = new THREE.Color('#3f8fa8');
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) + 10, z = pos.getZ(i) - 0;
+      pos.setX(i, x); pos.setZ(i, z);
+      const h = height(x, z); pos.setY(i, h);
+      const reg = regionAt(x, z), A = AREAS[reg], e = edgeDist(x, z);
+      c.set(A.col);
+      if (reg === 'rainbow') c.lerp(tmp.setHSL(((x + z) * 0.012) % 1, 0.55, 0.72), 0.35);
+      if (reg === 'meadow') c.lerp(tmp.set('#c6ea7a'), smooth(0.45, 0.75, vnoise(x * 0.12, z * 0.12)) * 0.5);
+      if (reg === 'pumpkin') c.lerp(tmp.set('#d8c46a'), smooth(0.4, 0.8, vnoise(x * 0.08, z * 0.08)) * 0.6);
+      const outC = reg === 'crystal' ? tmp.set('#dfe9f6') : reg === 'mushroom' || reg === 'woods' ? tmp.set('#3f7f52') : reg === 'pumpkin' ? tmp.set('#a8a24a') : forest;
+      c.lerp(outC, smooth(0, 6, e));
+      // paths and the village square
+      const pd = pathDist(x, z);
+      if (pd < 0.4) c.lerp(dirtEdge, smooth(0.4, -0.6, pd) * 0.7);
+      const ps = sd(PLAZA, x, z); if (ps < 0.5) c.lerp(stone, smooth(0.5, -0.6, ps) * 0.7);
+      if (h < -0.35) c.lerp(water, smooth(-0.35, -0.9, h));
+      const n = 0.9 + 0.2 * fbm(x * 0.15, z * 0.15, 2);
+      col[i * 3] = c.r * n; col[i * 3 + 1] = c.g * n; col[i * 3 + 2] = c.b * n;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, T('#ffffff', { vc: true })); m.receiveShadow = true; this.root.add(m); this.terrain = m;
+  }
+
+  // dirt paths and the village square as crisp flat shapes on top of the grass
+  buildPaths() {
+    const pos = [], col = [], idx = [], c0 = new THREE.Color('#e0bb80'), c1 = new THREE.Color('#c99c60');
+    const vtx = (x, z, c, lift = 0.07) => { pos.push(x, height(x, z) + lift, z); col.push(c.r, c.g, c.b); return pos.length / 3 - 1; };
+    for (const pa of PATHS) {
+      const pts = [];
+      for (let i = 0; i < pa.p.length - 1; i++) {
+        const [ax, az] = pa.p[i], [bx, bz] = pa.p[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 0.9));
+        for (let k = 0; k < n; k++) pts.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n, (bx - ax) / L, (bz - az) / L]);
+      }
+      const last = pa.p[pa.p.length - 1], prev = pa.p[pa.p.length - 2], LL = Math.hypot(last[0] - prev[0], last[1] - prev[1]);
+      pts.push([last[0], last[1], (last[0] - prev[0]) / LL, (last[1] - prev[1]) / LL]);
+      const h = pa.w / 2, offs = [-h, -h * 0.72, h * 0.72, h], cols = [c1, c0, c0, c1];
+      let prevRow = null;
+      for (const [x, z, dx, dz] of pts) {
+        const row = offs.map((o, k) => vtx(x - dz * o, z + dx * o, cols[k]));
+        if (prevRow) for (let k = 0; k < 3; k++) idx.push(prevRow[k], row[k], prevRow[k + 1], row[k], row[k + 1], prevRow[k + 1]);
+        prevRow = row;
+      }
+      // round joints and ends
+      for (const [x, z] of pa.p) {
+        const ctr = vtx(x, z, c0, 0.075), ring = [];
+        for (let k = 0; k <= 16; k++) { const a = k / 16 * Math.PI * 2; ring.push(vtx(x + Math.cos(a) * h * 0.99, z + Math.sin(a) * h * 0.99, k % 2 ? c1 : c1, 0.065)); }
+        for (let k = 0; k < 16; k++) idx.push(ctr, ring[k + 1], ring[k]);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const n = g.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+    const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: T('#fff').gradientMap, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; this.root.add(m);
+    // village square: cobbles
+    const tex = canvasTex(128, 128, (cg, w, hh) => {
+      cg.fillStyle = '#d9ccb2'; cg.fillRect(0, 0, w, hh);
+      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { cg.fillStyle = ['#e9dfca', '#e2d6bd', '#efe6d4'][(x + y * 3) % 3]; cg.beginPath(); cg.roundRect(x * 32 + (y % 2) * 16 + 2, y * 32 + 2, 28, 28, 7); cg.fill(); }
+    });
+    tex.repeat.set((PLAZA.x1 - PLAZA.x0) / 4, (PLAZA.z1 - PLAZA.z0) / 4);
+    const sq = new THREE.Shape(), r = 3, A = PLAZA;
+    sq.moveTo(A.x0 + r, A.z0); sq.lineTo(A.x1 - r, A.z0); sq.quadraticCurveTo(A.x1, A.z0, A.x1, A.z0 + r); sq.lineTo(A.x1, A.z1 - r); sq.quadraticCurveTo(A.x1, A.z1, A.x1 - r, A.z1); sq.lineTo(A.x0 + r, A.z1); sq.quadraticCurveTo(A.x0, A.z1, A.x0, A.z1 - r); sq.lineTo(A.x0, A.z0 + r); sq.quadraticCurveTo(A.x0, A.z0, A.x0 + r, A.z0);
+    const pg = new THREE.ShapeGeometry(sq, 6); pg.rotateX(Math.PI / 2);
+    const uv = pg.attributes.uv, pp = pg.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (pp.getX(i) - A.x0) / (A.x1 - A.x0), (pp.getZ(i) - A.z0) / (A.z1 - A.z0));
+    const plaza = new THREE.Mesh(pg, new THREE.MeshToonMaterial({ map: tex, gradientMap: T('#fff').gradientMap, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide }));
+    plaza.position.y = 0.08; plaza.receiveShadow = true; this.root.add(plaza);
+  }
+
+  buildWater() {
+    const tex = canvasTex(128, 128, (g, w, h) => {
+      g.fillStyle = '#5cc3ea'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 3; g.lineCap = 'round';
+      for (let i = 0; i < 9; i++) { const x = (i * 47) % w, y = (i * 83) % h; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 10, y - 5, x + 22, y); g.stroke(); }
+    }, [1, 1]);
+    this.waterTex = tex;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.9 });
+    const mk = (geo, y) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = y; fxLayer(m); this.root.add(m); return m; };
+    const ellGeo = (e) => { const g = new THREE.CircleGeometry(1, 40); g.scale(e.rx * 1.02, e.rz * 1.02, 1); return g; };
+    const p = mk(ellGeo(POND), -0.28); p.position.x = POND.x; p.position.z = POND.z; tex.repeat.set(2, 2);
+    const l = mk(ellGeo(LAKE), -0.3); l.position.x = LAKE.x; l.position.z = LAKE.z;
+    const s = mk(new THREE.PlaneGeometry(4.2, 140), -0.55); s.position.set(40, -0.55, 0);
+    // lily pads and reeds
+    for (let i = 0; i < 7; i++) {
+      const a = i * 2.4, r = 0.3 + (i % 3) * 0.22;
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(0.45, 12, 0.4, Math.PI * 1.8), T('#4fae4a'));
+      pad.rotation.x = -Math.PI / 2; pad.position.set(POND.x + Math.cos(a) * POND.rx * r, -0.24, POND.z + Math.sin(a) * POND.rz * r); this.root.add(pad);
+      if (i % 3 === 0) { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), T('#ff9ac8')); fl.position.copy(pad.position).add(new THREE.Vector3(0.1, 0.1, 0)); this.root.add(fl); }
+    }
+    for (let i = 0; i < 14; i++) {
+      const a = i / 14 * Math.PI * 2 + 0.3, x = POND.x + Math.cos(a) * POND.rx * 1.05, z = POND.z + Math.sin(a) * POND.rz * 1.05;
+      if (z > POND.z + 2 && Math.abs(x - POND.x) < 3) continue;
+      const reed = new THREE.Group(); reed.position.set(x, height(x, z), z); this.root.add(reed);
+      for (let k = 0; k < 3; k++) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.3, 4), T('#5a9a3a')); st.position.set(k * 0.15 - 0.15, 0.65, (k % 2) * 0.1); reed.add(st); if (k === 1) { const top = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.25, 3, 6), T('#8a5530')); top.position.set(0, 1.3, 0.1); reed.add(top); } }
+    }
+  }
+
+  // place a model; col: 'box' (w,d) or 'circle' r
+  put(obj, x, z, o = {}) {
+    obj.position.set(x, o.y ?? this.groundY(x, z), z); obj.rotation.y = o.ry || 0;
+    obj.traverse(m => { if (m.isMesh && m.layers.mask === 1) { m.castShadow = o.shadow !== false; m.receiveShadow = true; } });
+    this.root.add(obj);
+    if (o.w) this.box(x, z, o.w, o.d, 0, o.pad || 0);
+    if (o.r) this.circle(x, z, o.r);
+    if (o.fade) this.fadeables.push({ obj, x, z, w: o.w, d: o.d, h: o.fade });
+    return obj;
+  }
+  interact(o) { this.inter.push(o); return o; }
+
+  // ---------- the farm ----------
+  buildFarm() {
+    const F = FARM;
+    const house = this.put(P.farmhouse(), -16, -17, { w: 10.2, d: 7.2, fade: 6 });
+    this.chimneys.push(house.localToWorld(house.userData.chimney.clone()));
+    for (const s of [-1, 1]) this.circle(-16 + s * 2.8, -11.7, 0.2);
+    this.interact({ id: 'home', x: F.door.x, z: F.door.z, r: 1.8, label: 'Go Home', icon: '🏠' });
+    this.put(P.shed(), -4, -18, { w: 5.2, d: 4.2, fade: 4 });
+    this.interact({ id: 'shed', x: F.shed.x, z: F.shed.z, r: 1.8, label: 'Storage Shed', icon: '📦' });
+    this.put(P.seedHut(), 4, -17.5, { w: 3.2, d: 1.8 });
+    this.interact({ id: 'crate', x: F.crate.x, z: F.crate.z, r: 1.8, label: 'Seed Crate', icon: '🌱' });
+    this.put(P.well(), F.well.x, F.well.z, { r: 1.2 });
+    this.interact({ id: 'well', x: F.well.x, z: F.well.z, r: 2.4, label: 'Refill Can', icon: '💧' });
+    this.put(P.veggieStand(), 19, -14, { w: 4.6, d: 1.6 });
+    this.interact({ id: 'stand', x: F.stand.x, z: F.stand.z, r: 2.0, label: 'Veggie Stand', icon: '🪙' });
+    this.put(P.compostBin(), -8.8, -17.5, { w: 1.5, d: 1.5 });
+    this.interact({ id: 'compost', x: F.compost.x, z: F.compost.z, r: 1.6, label: 'Compost Bin', icon: '♻️', building: 'farmCompost' });
+    this.mailbox = this.put(P.mailbox(), F.mailbox.x, F.mailbox.z, { r: 0.35 });
+    this.interact({ id: 'mailbox', x: F.mailbox.x, z: F.mailbox.z + 0.9, r: 1.7, label: 'Mailbox', icon: '✉️' });
+    this.signObj = this.put(P.farmSign(this.S.farmName || 'Bean Farm'), F.sign.x, F.sign.z, {});
+    for (const s of [-1, 1]) this.circle(F.sign.x + s * 1.5, F.sign.z, 0.25);
+    this.interact({ id: 'sign', x: F.sign.x, z: F.sign.z + 1.1, r: 1.7, label: 'Farm Sign', icon: '🪧' });
+    // the creature pen with its trough
+    const pen = PEN, fc = '#f4ead2';
+    this.root.add(P.fenceLine(pen.x0, pen.z0, pen.gate - 1.3, pen.z0, fc), P.fenceLine(pen.gate + 1.3, pen.z0, pen.x1, pen.z0, fc), P.fenceLine(pen.x0, pen.z1, pen.x1, pen.z1, fc), P.fenceLine(pen.x0, pen.z0, pen.x0, pen.z1, fc), P.fenceLine(pen.x1, pen.z0, pen.x1, pen.z1, fc));
+    this.addCol({ x0: pen.x0 - 0.15, x1: pen.gate - 1.3, z0: pen.z0 - 0.15, z1: pen.z0 + 0.15 }); this.addCol({ x0: pen.gate + 1.3, x1: pen.x1 + 0.15, z0: pen.z0 - 0.15, z1: pen.z0 + 0.15 });
+    this.addCol({ x0: pen.x0 - 0.15, x1: pen.x1 + 0.15, z0: pen.z1 - 0.15, z1: pen.z1 + 0.15 });
+    this.addCol({ x0: pen.x0 - 0.15, x1: pen.x0 + 0.15, z0: pen.z0, z1: pen.z1 }); this.addCol({ x0: pen.x1 - 0.15, x1: pen.x1 + 0.15, z0: pen.z0, z1: pen.z1 });
+    this.trough = this.put(P.trough(), F.trough.x, F.trough.z, { w: 2.2, d: 0.8 });
+    this.interact({ id: 'trough', x: F.trough.x, z: F.trough.z + 1.1, r: 1.7, label: 'Feed Trough', icon: '🥣' });
+    const ps = P.signBoard('CREATURES', 2.2, 0.5); ps.position.set(pen.gate, 1.4, pen.z0 - 0.1); this.root.add(ps);
+    const hut = P.house({ w: 4, d: 3, h: 2.0, wall: '#e8c896', roof: '#c94a3a', roofH: 1.0, windows: 0, door: '#7a4a2a' }); this.put(hut, 20.5, 22.2, { w: 4.2, d: 3.2 });
+    // lamps, benches, a few fences and flowers
+    for (const [x, z] of [[-13, -11.6], [13.8, -11.7], [27.6, -2.2], [-13, 10.8], [18, 11.2], [1.6, -26]]) this.lamp(x, z);
+    this.put(P.bench(), -22, 2.2, { w: 2.2, d: 0.7 });
+    this.root.add(P.fenceLine(-26, -24, -21.5, -24), P.fenceLine(-10.5, -24, 26, -24));
+    for (const [x, z] of [[-11.6, -13.8], [-20.6, -13.8], [10.6, -13.2], [7.4, -13.2]]) this.put(P.flowerPot(), x, z, { r: 0.3 });
+  }
+  lamp(x, z) {
+    const l = this.put(P.lampPost(), x, z, { r: 0.22 });
+    this.lights.push(new THREE.Vector3(x, this.groundY(x, z) + 2.55, z));
+    return l;
+  }
+
+  // ---------- the village ----------
+  buildVillage() {
+    const B = (o, x, z, id, door, label) => { const h = this.put(P.house(o), x, z, { w: o.w + 0.2, d: o.d + 0.2, fade: o.h + 2 }); if (id) this.interact({ id, x: door[0], z: door[1], r: 1.6, label, icon: '🛒', shop: id }); return h; };
+    B({ w: 9, d: 7, h: 3.6, wall: '#d9543a', roof: '#7a3a2a', trim: '#ffffff', roofH: 2.6, door: '#7a3a2a', barn: true, doorW: 2.2, windows: 2, sign: 'SEED BARN', signBg: '#fff7e0', signFg: '#2f6f3a' }, 60, -16, 'seeds', SPOTS.barnDoor, 'Seed Barn');
+    B({ w: 9, d: 7, h: 3.4, wall: '#fff0d2', roof: '#3f9a5a', awning: '#3f9a5a', windows: 2, sign: 'MUNGO\'S STORE', signBg: '#fff7e0', signFg: '#2f6f3a', flowerbox: true }, 75, -17, 'store', SPOTS.storeDoor, 'General Store');
+    const lab = B({ w: 8, d: 7, h: 3.6, wall: '#e8eef4', roof: '#3a7bd5', windows: 2, sign: 'LAB', signBg: '#e8f6ff', signFg: '#1f5fae', base: '#8a96a8' }, 92, -16, 'lab', SPOTS.labDoor, 'Laboratory');
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), T('#c9d3de')); dome.position.set(2.2, 4.4, -1.2); lab.add(dome);
+    const tele = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 1.6, 10), T('#5a6a7a')); tele.position.set(2.6, 5.3, -1.0); tele.rotation.z = -0.7; lab.add(tele);
+    for (let i = 0; i < 3; i++) { const tb = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.7, 8), T(['#5cf08a', '#ff5ab0', '#5ad1ff'][i], { emissive: ['#2a8a4a', '#8a2a60', '#2a6a8a'][i], ei: 0.6 })); tb.position.set(-3 + i * 0.5, 0.35, 3.8); lab.add(tb); }
+    B({ w: 9, d: 7, h: 3.3, wall: '#ffe08a', roof: '#e8743a', awning: '#e8743a', windows: 2, sign: 'CAFÉ FAVA', signBg: '#fff7e0', signFg: '#c4362a', flowerbox: true }, 62, 14, 'cafe', SPOTS.cafeDoor, 'Café');
+    for (const x of [57.5, 66.5]) { const tb = new THREE.Group(); tb.add(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.08, 14), T('#ffffff'))); tb.children[0].position.y = 0.8; const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.8, 6), T('#3a4250')); leg.position.y = 0.4; tb.add(leg); const um = new THREE.Mesh(new THREE.ConeGeometry(1.3, 0.6, 8), T('#e8743a')); um.position.y = 2.3; tb.add(um); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 4), T('#ddd')); pole.position.y = 1.5; tb.add(pole); this.put(tb, x, 21.8, { r: 0.75 }); }
+    B({ w: 7, d: 6, h: 3.0, wall: '#b98a5a', roof: '#5a7a3a', windows: 1, doorX: -1.4, sign: 'EXPLORER', signBg: '#f0e4c8', signFg: '#5a3a1a' }, 78, 14, 'explore', SPOTS.hutDoor, 'Explorer\'s Hut');
+    B({ w: 9, d: 7, h: 3.8, wall: '#ffc0dd', roof: '#9b5ad8', trim: '#ffe08a', roofTrim: '#ffcc33', windows: 2, sign: 'BOUTIQUE', signBg: '#fff0f8', signFg: '#9b3ad8', base: '#c9a0b8' }, 95, 14, 'boutique', SPOTS.boutiqueDoor, 'Boutique');
+    // square: fountain, request board, benches, lamps, flower beds
+    this.put(P.fountain(), 76, -1, { r: 3.3 });
+    this.put(P.requestBoard(), 68, -3.4, { w: 2.6, d: 0.4 });
+    this.interact({ id: 'board', x: SPOTS.board[0], z: SPOTS.board[1], r: 1.7, label: 'Request Board', icon: '📋' });
+    this.put(P.bench(), 70, 5.4, { w: 2.2, d: 0.7, ry: Math.PI }); this.put(P.bench(), 82, 5.4, { w: 2.2, d: 0.7, ry: Math.PI });
+    for (const [x, z] of [[54, -9], [66, -9], [86, -9], [100, -9], [54, 6], [86, 6], [100, 6], [70.5, 22.5], [100, 22.5], [44.5, 3.2], [35.5, 3.2]]) this.lamp(x, z);
+    this.put(P.hammock(), 103, -1.8, {});
+    const s = P.signBoard('BEANBURY', 2.6, 0.7, '#fff0c8', '#2f6f3a'); const sg = new THREE.Group(); sg.add(s); s.position.y = 1.8; for (const k of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2, 6), T('#8a5530')); p.position.set(k * 1.1, 1.1, -0.05); sg.add(p); } this.put(sg, 51.5, -4.2, { w: 2.6, d: 0.3 });
+    for (const [x, z] of [[58, 4], [94, 4], [62, -9.3], [88, -9.3]]) { const bed = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(3, 0.35, 1.2), T('#a8643a')); b.position.y = 0.17; bed.add(b); for (let i = 0; i < 6; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), T(['#ff6fa8', '#ffd23a', '#ffffff', '#b98cff', '#ff8a3a', '#ff4a5a'][i])); f.position.set(-1.2 + i * 0.48, 0.5, (i % 2) * 0.3 - 0.15); bed.add(f); } this.put(bed, x, z, { w: 3, d: 1.2 }); }
+  }
+
+  // ---------- regions ----------
+  buildRegions() {
+    for (const [reg, st] of Object.entries(STALLS)) {
+      this.put(P.stall(st.col), st.x, st.z, { w: 2.7, d: 1.3 });
+      this.interact({ id: 'stall_' + reg, x: st.x, z: st.z + 1.6, r: 1.8, label: st.name + '\'s Stall', icon: '🌟', stall: reg, region: reg });
+    }
+    // windmill in Pumpkin Hills
+    const wm = new THREE.Group(); const tw = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.8, 6, 8), T('#f4ead2')); tw.position.y = 3; wm.add(tw);
+    const rf = new THREE.Mesh(new THREE.ConeGeometry(1.6, 1.6, 8), T('#c94a3a')); rf.position.y = 6.8; wm.add(rf);
+    const blades = new THREE.Group(); blades.position.set(0, 5.6, 1.5); wm.add(blades); this.blades = blades;
+    for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.2, 0.08), T('#fff4dc')); b.position.y = 1.6; const h = new THREE.Group(); h.rotation.z = i * Math.PI / 2; h.add(b); blades.add(h); }
+    this.put(wm, -16, 72, { r: 1.8 });
+    // rainbow arch
+    const arch = new THREE.Group(); ['#ff4d6d', '#ff9f1c', '#ffe14d', '#5ce07a', '#4dc3ff', '#9b6bff'].forEach((c, i) => { const t = new THREE.Mesh(new THREE.TorusGeometry(9 - i * 0.55, 0.28, 8, 40, Math.PI), T(c, { emissive: c, ei: 0.15 })); arch.add(t); });
+    this.put(arch, 86, 78, { y: 0, shadow: false });
+    // crystal formations and a frozen pond feel
+    for (const [x, z, s] of [[95, -80, 2.2], [62, -84, 1.6], [100, -50, 1.4], [58, -64, 1.8]]) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(1), T('#bfe8ff', { emissive: '#5ab0ff', ei: 0.25 })); c.scale.set(s * 0.8, s * 2.2, s * 0.8); c.position.y = s * 1.6; const g = new THREE.Group(); g.add(c); this.put(g, x, z, { r: s * 0.9 }); }
+    // the Ancient Bean's giant tree in the woods
+    const at = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.4, 9, 10), T('#6a5a7a')); trunk.position.y = 4.5; at.add(trunk);
+    for (const [x, y, z, r] of [[0, 10, 0, 5], [3.5, 8.5, 1, 3.5], [-3.6, 8.8, -0.5, 3.6], [0.5, 12.5, -1, 3.2]]) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), T('#3fbfa8', { emissive: '#1a6a5a', ei: 0.3 })); b.position.set(x, y, z); at.add(b); }
+    this.put(at, ANCIENT.x, ANCIENT.z - 4, { r: 2.4 });
+    // gate signs for the regions
+  }
+
+  buildGates() {
+    for (const c of CORRIDORS) {
+      const g = c.gate, kind = g.kind || 'gate', m = P.gateModel(kind);
+      m.position.set(g.x, this.groundY(g.x, g.z), g.z); m.rotation.y = g.axis === 'x' ? Math.PI / 2 : 0;
+      if (kind === 'bridge') m.position.y = 0.05;
+      m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      this.root.add(m);
+      if (kind !== 'bridge') { for (const s of [-1, 1]) this.circle(g.axis === 'x' ? g.x : g.x + s * 3.4, g.axis === 'x' ? g.z + s * 3.4 : g.z, 0.6); }
+      const R = REGIONS[c.to];
+      const sg = P.signBoard(R.name.toUpperCase(), 3, 0.55); sg.position.set(0, 3.2, 0.5);
+      if (kind !== 'bridge') m.add(sg);
+      // which side of the gate is "home": the label stands on the near side
+      const nx = g.axis === 'x' ? (c.to === 'mushroom' || c.to === 'woods' ? 1 : -1) * 2.2 : 0, nz = g.axis === 'z' ? ((c.to === 'meadow' || c.to === 'crystal') ? 2.2 : -2.2) : 0;
+      this.gates[c.to] = { c, m, open: false, k: 0 };
+      this.interact({ id: 'gate_' + c.to, x: g.x + nx, z: g.z + nz, r: 2.4, label: R.name, icon: '🚪', gate: c.to });
+      this.setGate(c.to, this.gateOpen(c.to), true);
+    }
+  }
+  setGate(region, open, instant) {
+    const G = this.gates[region]; if (!G) return;
+    G.open = open; if (instant) G.k = open ? 1 : 0;
+    this.applyGate(G);
+  }
+  applyGate(G) {
+    const m = G.m, k = G.k;
+    if (m.userData.deck) {
+      // the bridge: planks drop into place one by one
+      m.userData.deck.children.forEach((p, i) => { const t = clamp(k * 8 - i, 0, 1); p.visible = i === 0 || i === 6 || t > 0; p.position.y = 0.27 + (1 - t) * 3; });
+    } else {
+      for (const d of m.userData.doors) d.rotation.y = d.userData.s * k * 1.7;
+      m.userData.lock.visible = k < 0.5;
+    }
+  }
+
+  // ---------- scenery scatter ----------
+  scatter() {
+    const R = rng(1234), kinds = {}, push = (kind, x, z, s, ry, col) => { (kinds[kind] = kinds[kind] || []).push({ x, z, s, ry, col }); };
+    const forestKind = (reg, r) => ({ farm: r < 0.6 ? 'round' : 'pine', village: r < 0.7 ? 'round' : 'fruit', meadow: r < 0.55 ? 'round' : 'pine', mushroom: r < 0.55 ? 'mushroomTree' : 'pine', pumpkin: 'autumn', crystal: r < 0.75 ? 'snowPine' : 'crystalTree', rainbow: 'candy', woods: r < 0.7 ? 'magic' : 'pine' })[reg];
+    // forests around every area (outside where you can walk)
+    for (let x = -118; x < 138; x += 3.6) for (let z = -128; z < 128; z += 3.6) {
+      const jx = x + (R() - 0.5) * 3, jz = z + (R() - 0.5) * 3, e = edgeDist(jx, jz);
+      if (e < 1.2 || e > 34) continue;
+      if (Math.abs(jx - 40) < 4 && Math.abs(jz) < 60) continue;
+      const reg = regionAt(jx, jz);
+      if (R() < 0.12) { push(R() < 0.5 ? 'bush' : 'rock', jx, jz, 0.8 + R() * 0.6, R() * 6); continue; }
+      push(forestKind(reg, R()), jx, jz, 0.85 + R() * 0.6, R() * 6);
+    }
+    // inside the areas: trees with colliders, bushes, flowers, grass
+    const free = (x, z, pad = 1.5) => {
+      if (!this.walkable(x, z) || pathDist(x, z) < pad) return false;
+      if (sd(PLAZA, x, z) < pad) return false;
+      if (x > -12 && x < 26 && z > -11 && z < 12) return false;          // the field and its paths
+      if (x > PEN.x0 - 1 && x < PEN.x1 + 1 && z > PEN.z0 - 1 && z < PEN.z1 + 1) return false;
+      if (ell(POND, x, z) < 1.6 || ell(LAKE, x, z) < 1.6) return false;
+      for (const s of Object.values(STALLS)) if (Math.abs(x - s.x) < 4 && Math.abs(z - s.z) < 4) return false;
+      if (Math.hypot(x - ANCIENT.x, z - ANCIENT.z) < 9) return false;
+      for (const c of this.colliders) { if (c.x0 !== undefined && x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad) return false; if (c.r && Math.hypot(x - c.x, z - c.z) < c.r + pad) return false; }
+      return true;
+    };
+    const inner = { farm: [['round', 6], ['fruit', 4], ['bush', 8], ['rock', 3]], village: [['round', 10], ['fruit', 4], ['bush', 10]], meadow: [['round', 10], ['bush', 12], ['rock', 5], ['stump', 3]],
+      mushroom: [['mushroomTree', 22], ['glowShroom', 30], ['stump', 6], ['pine', 6]], pumpkin: [['autumn', 14], ['pumpkin', 40], ['hay', 12], ['rock', 4]],
+      crystal: [['snowPine', 16], ['crystalTree', 10], ['crystal', 26], ['rock', 8]], rainbow: [['candy', 22], ['bush', 10], ['rock', 3]], woods: [['magic', 26], ['glowShroom', 18], ['stump', 6], ['pine', 6]] };
+    this.treeCols = [];
+    for (const [reg, list] of Object.entries(inner)) {
+      const A = AREAS[reg];
+      for (const [kind, n] of list) for (let i = 0, tries = 0; i < n && tries < n * 30; tries++) {
+        const x = lerp(A.x0 + 2, A.x1 - 2, R()), z = lerp(A.z0 + 2, A.z1 - 2, R());
+        const big = !['bush', 'rock', 'crystal', 'pumpkin', 'stump', 'glowShroom'].includes(kind);
+        if (!free(x, z, big ? 3 : 1.8)) continue;
+        const s = 0.8 + R() * 0.5; push(kind, x, z, s, R() * 6); i++;
+        this.circle(x, z, (kind === 'mushroomTree' ? 0.7 : big ? 0.5 : kind === 'hay' ? 0.9 : kind === 'pumpkin' ? 0.55 : 0.45) * s);
+      }
+    }
+    // flowers and grass tufts (no colliders, never outlined)
+    const flowerCols = { farm: ['#ffffff', '#ffd23a', '#ff8ac8'], village: ['#ff6fa8', '#ffd23a', '#ffffff'], meadow: ['#ff6fa8', '#ffd23a', '#ffffff', '#b98cff', '#ff8a3a', '#7ad8ff'], mushroom: ['#9fe8ff', '#ffffff'], pumpkin: ['#ffd23a', '#ff8a3a'], crystal: ['#cfe0ff', '#ffffff'], rainbow: ['#ff4d6d', '#ff9f1c', '#ffe14d', '#5ce07a', '#4dc3ff', '#9b6bff'], woods: ['#7a6aff', '#5ad8c0', '#ffffff'] };
+    const flowerN = { farm: 90, village: 70, meadow: 700, mushroom: 60, pumpkin: 120, crystal: 40, rainbow: 600, woods: 160 };
+    const grassN = { farm: 500, village: 300, meadow: 700, mushroom: 300, pumpkin: 500, crystal: 0, rainbow: 500, woods: 400 };
+    for (const reg in AREAS) {
+      const A = AREAS[reg];
+      for (let i = 0, t = 0; i < flowerN[reg] && t < flowerN[reg] * 4; t++) { const x = lerp(A.x0, A.x1, R()), z = lerp(A.z0, A.z1, R()); if (!free(x, z, 0.4)) continue; push('flower', x, z, 0.8 + R() * 0.7, R() * 6, flowerCols[reg][(R() * flowerCols[reg].length) | 0]); i++; }
+      for (let i = 0, t = 0; i < grassN[reg] && t < grassN[reg] * 3; t++) { const x = lerp(A.x0, A.x1, R()), z = lerp(A.z0, A.z1, R()); if (!this.walkable(x, z) || pathDist(x, z) < 0.3 || sd(PLAZA, x, z) < 0.3 || (x > -11 && x < 15 && z > -9 && z < 8)) continue; push('grass', x, z, 0.7 + R() * 0.8, R() * 6, reg === 'pumpkin' ? '#c9c45a' : reg === 'woods' ? '#5ad8a0' : reg === 'mushroom' ? '#6aa860' : null); i++; }
+    }
+    for (let i = 0; i < 30; i++) { const a = R() * 6.28, r = 1.3 + R() * 0.8, x = POND.x + Math.cos(a) * POND.rx * r, z = POND.z + Math.sin(a) * POND.rz * r; if (free(x, z, 0.3)) push('mushroom', x, z, 0.9 + R() * 0.6, R() * 6); }
+    for (let i = 0; i < 40; i++) { const A = AREAS.mushroom, x = lerp(A.x0, A.x1, R()), z = lerp(A.z0, A.z1, R()); if (free(x, z, 0.3)) push('mushroom', x, z, 1 + R() * 0.8, R() * 6); }
+    // build chunked instanced meshes
+    const geos = {}, mats = {};
+    const sway = this.uTime;
+    const mkMat = (kind) => {
+      const glow = kind === 'glowShroom' || kind === 'crystal' || kind === 'crystalTree';
+      const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: T('#fff').gradientMap });
+      if (glow) { m.emissive = new THREE.Color('#2a7aa8'); m.emissiveIntensity = 0.5; }
+      const swayK = kind === 'grass' ? 0.12 : kind === 'flower' ? 0.06 : ['round', 'pine', 'fruit', 'autumn', 'candy', 'magic', 'snowPine'].includes(kind) ? 0.05 : 0;
+      if (swayK) m.onBeforeCompile = sh => {
+        sh.uniforms.uTime = sway;
+        sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+          float ph = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.23;
+          float hk = max(0., position.y - ${kind === 'grass' || kind === 'flower' ? '0.0' : '1.6'});
+          transformed.x += sin(uTime * 1.7 + ph) * ${swayK} * hk; transformed.z += cos(uTime * 1.3 + ph) * ${swayK * 0.6} * hk;
+          #endif`);
+      };
+      return m;
+    };
+    const dummy = new THREE.Object3D(), CH = 48;
+    for (const [kind, list] of Object.entries(kinds)) {
+      const geo = kind === 'grass' ? P.grassGeo() : kind === 'flower' ? P.flowerGeo() : kind === 'mushroom' ? P.mushroomGeo() : P.treeGeo(kind);
+      const mat = mkMat(kind), chunks = new Map();
+      for (const it of list) { const k = Math.floor(it.x / CH) + ',' + Math.floor(it.z / CH); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(it); }
+      for (const items of chunks.values()) {
+        const im = new THREE.InstancedMesh(geo, mat, items.length);
+        items.forEach((it, i) => {
+          dummy.position.set(it.x, height(it.x, it.z) - 0.05, it.z); dummy.rotation.set(0, it.ry, 0); dummy.scale.setScalar(it.s); dummy.updateMatrix();
+          im.setMatrixAt(i, dummy.matrix);
+          if (it.col || kind === 'flower' || kind === 'grass') im.setColorAt(i, new THREE.Color(it.col || '#ffffff'));
+        });
+        im.computeBoundingSphere();
+        const small = kind === 'grass' || kind === 'flower' || kind === 'mushroom';
+        im.castShadow = !small; im.receiveShadow = true;
+        if (kind === 'grass') fxLayer(im);
+        this.root.add(im);
+      }
+    }
+  }
+
+  // ---------- forage: things to pick up in the wild, back every morning ----------
+  buildForage() {
+    const R = rng(777), FORAGE_MODEL = {
+      wildflower: () => { const g = new THREE.Group(); for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), T(['#ffd23a', '#ff6fa8', '#ffffff'][i])); f.position.set((i - 1) * 0.15, 0.35, (i % 2) * 0.1); g.add(f); const s = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.35, 4), T('#4f9e3a')); s.position.set((i - 1) * 0.15, 0.17, (i % 2) * 0.1); g.add(s); } return g; },
+      honey: () => { const g = new THREE.Group(); const j = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.3, 10), T('#ffb21a', { emissive: '#7a4a00', ei: 0.3 })); j.position.y = 0.15; g.add(j); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 10), T('#c98a52')); l.position.y = 0.32; g.add(l); return g; },
+      mushroom: () => { const g = new THREE.Group(); const s = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.25, 6), T('#f6ecdc')); s.position.y = 0.12; g.add(s); const c = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), T('#c94a3a')); c.position.y = 0.22; c.scale.y = 0.8; g.add(c); return g; },
+      coffee_bean: () => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 1), T('#3f8a3a')); b.position.y = 0.35; g.add(b); for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), T('#c4362a')); c.position.set(Math.sin(i) * 0.35, 0.35 + Math.cos(i * 2) * 0.2, Math.cos(i) * 0.35); g.add(c); } return g; },
+      wild_pumpkin: () => { const g = new THREE.Group(); const p = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), T('#ff8a1a')); p.scale.set(1.15, 0.85, 1.15); p.position.y = 0.25; g.add(p); const s = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.15, 5), T('#5a7a2a')); s.position.y = 0.55; g.add(s); return g; },
+      crystal_shard: () => { const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.25), T('#9fe8ff', { emissive: '#3a9aff', ei: 0.5 })); c.scale.y = 1.8; c.position.y = 0.4; g.add(c); return g; },
+      snowflake: () => { const g = new THREE.Group(); for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.06), T('#e8f6ff', { emissive: '#8ac8ff', ei: 0.4 })); b.rotation.z = i * Math.PI / 3; b.position.y = 0.45; g.add(b); } return g; },
+      rainbow_petal: () => { const g = new THREE.Group(); ['#ff4d6d', '#ffe14d', '#4dc3ff'].forEach((c, i) => { const p = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), T(c, { emissive: c, ei: 0.25 })); p.scale.set(1, 0.4, 1.6); p.position.set((i - 1) * 0.18, 0.2 + i * 0.04, 0); p.rotation.y = i; g.add(p); }); return g; },
+      magic_acorn: () => { const g = new THREE.Group(); const a = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), T('#c98a52', { emissive: '#5ad8c0', ei: 0.35 })); a.scale.y = 1.25; a.position.y = 0.22; g.add(a); const c = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), T('#6a4a2a')); c.position.y = 0.32; g.add(c); return g; }
+    };
+    for (const [reg, Rg] of Object.entries(REGIONS)) {
+      if (!Rg.forage) continue;
+      const A = AREAS[reg];
+      for (let i = 0, t = 0; i < 14 && t < 400; t++) {
+        const x = lerp(A.x0 + 4, A.x1 - 4, R()), z = lerp(A.z0 + 4, A.z1 - 4, R());
+        if (!this.walkable(x, z) || pathDist(x, z) < 0.5) continue;
+        let ok = true; for (const c of this.colliders) if (c.r && Math.hypot(x - c.x, z - c.z) < c.r + 1) { ok = false; break; }
+        if (!ok) continue;
+        const item = Rg.forage[i % Rg.forage.length], mesh = FORAGE_MODEL[item]();
+        mesh.position.set(x, height(x, z), z); mesh.traverse(m => { if (m.isMesh) m.castShadow = true; });
+        this.root.add(mesh);
+        this.forage.push({ id: reg + i, reg, x, z, item, mesh, taken: false });
+        i++;
+      }
+    }
+  }
+  setForage(takenIds) { for (const f of this.forage) { f.taken = !!takenIds[f.id]; f.mesh.visible = !f.taken; } }
+
+  rename(name) {
+    const b = this.signObj.userData.board;
+    b.material.map = P.signTex(name.toUpperCase(), '#fff0c8', '#2f6f3a', 256, Math.round(256 * 1.1 / 3.6)); b.material.needsUpdate = true;
+  }
+
+  // things that hide the player (roofs) fade when the player walks behind them
+  fadeFor(px, pz) {
+    for (const f of this.fadeables) {
+      const behind = px > f.x - f.w / 2 - 0.5 && px < f.x + f.w / 2 + 0.5 && pz < f.z + f.d / 2 - 0.2 && pz > f.z - f.d / 2 - f.h;
+      const want = behind ? 0.35 : 1;
+      if (f.k === undefined) { f.k = 1; f.mats = []; f.obj.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; f.mats.push(m.material); } }); }
+      if (Math.abs(f.k - want) > 0.01) { f.k += (want - f.k) * 0.15; for (const m of f.mats) { m.opacity = f.k; m.depthWrite = f.k > 0.95; } }
+    }
+  }
+
+  update(dt, night) {
+    this.uTime.value += dt;
+    this.waterTex.offset.x = (this.waterTex.offset.x + dt * 0.02) % 1; this.waterTex.offset.y = Math.sin(this.uTime.value * 0.4) * 0.03;
+    if (this.blades) this.blades.rotation.z += dt * 0.6;
+    for (const G of Object.values(this.gates)) {
+      const want = G.open ? 1 : 0;
+      if (G.k !== want) { G.k = clamp(G.k + (want > G.k ? dt : -dt) * 0.6, 0, 1); this.applyGate(G); }
+    }
+    P.WINDOW.emissiveIntensity = night * 1.1;
+    for (const f of this.forage) if (!f.taken) f.mesh.rotation.y += dt * 0.6;
+  }
+}
