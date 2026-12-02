@@ -98,34 +98,43 @@ export function merge(list) {
 }
 
 // ---------- renderer + comic outline post-process ----------
-// quality: 'high' (shadows + outlines from depth and normals), 'low' (outlines from depth only, no
-// shadows), 'ultra' (no outlines, fewer pixels: old tablets)
-export const LAYER_FX = 1;     // particles, sprites, water, grass: drawn but never outlined
+// Three graphics modes. Every mode keeps all gameplay, characters and animations; only looks change.
+//  high  = NORMAL: soft detailed shadows, outlines from depth + normals, every particle, all grass, far view
+//  low   = FAST: simpler smaller shadows, outlines from depth, fewer particles, less grass, a bit shorter view
+//  ultra = ULTRA FAST (old iPads, tablets, phones): no shadow maps (beans keep their round shadow),
+//          a lighter outline pass at fewer pixels, few particles, little grass, short view, lighter bean models
+export const GFX = {
+  high:  { name: 'Normal', pr: 2, shadows: true, shadowSize: 2048, soft: true, normals: true, taps: 8, particles: 1, grass: 1, flowers: 1, draw: 160, detail: 80, lantern: true, beanDetail: 2, fog: 1 },
+  low:   { name: 'Fast', pr: 1.25, shadows: true, shadowSize: 1024, soft: false, normals: false, taps: 8, particles: 0.6, grass: 0.5, flowers: 0.7, draw: 125, detail: 55, lantern: true, beanDetail: 2, fog: 0.85 },
+  ultra: { name: 'Ultra Fast', pr: 0.9, shadows: false, shadowSize: 512, soft: false, normals: false, taps: 4, particles: 0.35, grass: 0.18, flowers: 0.4, draw: 90, detail: 36, lantern: false, beanDetail: 1, fog: 0.62 }
+};
+export const LAYER_FX = 1;     // particles, sprites, water, grass: drawn after solid things, never outlined
 export function createRenderer(canvas, quality) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   r.outputColorSpace = THREE.SRGBColorSpace;
   r.toneMapping = THREE.NoToneMapping;
   r.shadowMap.type = THREE.PCFSoftShadowMap;
-  r.shadowMap.enabled = quality === 'high';
+  r.shadowMap.enabled = GFX[quality].shadows;
   r.setPixelRatio(pixelRatio(quality));
   r.setSize(window.innerWidth, window.innerHeight, false);
   return r;
 }
-export function pixelRatio(q) { const d = window.devicePixelRatio || 1; return q === 'ultra' ? Math.min(d, 0.8) : q === 'low' ? Math.min(d, 1.25) : Math.min(d, 2); }
+export function pixelRatio(q) { const d = window.devicePixelRatio || 1; return Math.min(d, GFX[q].pr); }
 
 const POST_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 const POST_FS = `
 uniform sampler2D tColor; uniform sampler2D tNormal; uniform sampler2D tDepth;
-uniform vec2 px; uniform float cnear; uniform float cfar; uniform vec3 ink; uniform float useNormal; uniform float inkK;
+uniform vec2 px; uniform float cnear; uniform float cfar; uniform vec3 ink; uniform float useNormal; uniform float inkK; uniform int taps;
 varying vec2 vUv;
 float lin(float d){ float z = d * 2. - 1.; return 2. * cnear * cfar / (cfar + cnear - z * (cfar - cnear)); }
 void main(){
   vec4 col = texture2D(tColor, vUv);
   float d0 = lin(texture2D(tDepth, vUv).x);
   vec3 n0 = texture2D(tNormal, vUv).xyz * 2. - 1.;
-  float e = 0.;
+  float e = 0., step_ = 6.283185 / float(taps);
   for (int i = 0; i < 8; i++) {
-    float a = float(i) * 0.785398;
+    if (i >= taps) break;
+    float a = float(i) * step_ + 0.3926;
     vec2 o = vec2(cos(a), sin(a)) * px;
     float d = lin(texture2D(tDepth, vUv + o).x);
     // the near side of a depth jump gets the line (so lines have one even width)
@@ -142,58 +151,71 @@ void main(){
 
 export class ComicRenderer {
   constructor(renderer, scene, camera, quality) {
-    this.r = renderer; this.scene = scene; this.cam = camera; this.setQuality(quality);
+    this.r = renderer; this.scene = scene; this.cam = camera;
     this.normalMat = new THREE.MeshNormalMaterial();
     this.post = new THREE.ShaderMaterial({
       vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false,
-      uniforms: { tColor: { value: null }, tNormal: { value: null }, tDepth: { value: null }, px: { value: new THREE.Vector2() }, cnear: { value: 1 }, cfar: { value: 100 }, ink: { value: new THREE.Color('#1b2233') }, useNormal: { value: 1 }, inkK: { value: 0.92 } }
+      uniforms: { tColor: { value: null }, tNormal: { value: null }, tDepth: { value: null }, px: { value: new THREE.Vector2() }, cnear: { value: 1 }, cfar: { value: 100 }, ink: { value: new THREE.Color('#1b2233') }, useNormal: { value: 1 }, inkK: { value: 0.92 }, taps: { value: 8 } }
     });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.post); this.quad.frustumCulled = false;
     this.postScene = new THREE.Scene(); this.postScene.add(this.quad);
     this.postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.setQuality(quality);
   }
   setQuality(q) {
-    this.q = q;
-    this.r.shadowMap.enabled = q === 'high';
+    this.q = q; this.cfg = GFX[q];
     this.r.setPixelRatio(pixelRatio(q));
-    this.resize();
+    this.resize(true);
   }
-  resize() {
-    const w = Math.max(1, Math.floor(window.innerWidth * this.r.getPixelRatio())), h = Math.max(1, Math.floor(window.innerHeight * this.r.getPixelRatio()));
+  resize(force) {
+    const pr = this.r.getPixelRatio(), w = Math.max(1, Math.floor(window.innerWidth * pr)), h = Math.max(1, Math.floor(window.innerHeight * pr));
     this.r.setSize(window.innerWidth, window.innerHeight, false);
     this.cam.aspect = window.innerWidth / window.innerHeight; this.cam.updateProjectionMatrix();
-    if (this.q === 'ultra') { this.dispose(); return; }
-    if (this.color && this.color.width === w && this.color.height === h) return;
+    const wantNormal = this.cfg.normals;
+    if (!force && this.color && this.color.width === w && this.color.height === h && !!this.normal === wantNormal) return;
     this.dispose();
-    this.color = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace });
-    this.normal = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-    this.normal.depthTexture = new THREE.DepthTexture(w, h); this.normal.depthTexture.type = THREE.UnsignedIntType;
+    // the colour target keeps sRGB bytes (cheap on every device) and its depth for the outline pass
+    this.color = new THREE.WebGLRenderTarget(w, h, { colorSpace: THREE.SRGBColorSpace });
+    this.color.depthTexture = new THREE.DepthTexture(w, h); this.color.depthTexture.type = THREE.UnsignedIntType;
+    if (wantNormal) this.normal = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.w = w; this.h = h;
   }
-  dispose() { if (this.color) { this.color.dispose(); this.normal.depthTexture.dispose(); this.normal.dispose(); this.color = this.normal = null; } }
+  dispose() {
+    if (this.color) { this.color.depthTexture.dispose(); this.color.dispose(); this.color = null; }
+    if (this.normal) { this.normal.dispose(); this.normal = null; }
+  }
   render() {
     const r = this.r, cam = this.cam, s = this.scene;
-    cam.layers.set(0); cam.layers.enable(LAYER_FX);
-    if (this.q === 'ultra' || !this.color) { r.setRenderTarget(null); r.render(s, cam); return; }
-    r.setRenderTarget(this.color); r.render(s, cam);
-    // second pass: normals + depth of solid things only
-    const bg = s.background, fog = s.fog, sh = r.shadowMap.autoUpdate;
-    s.background = null; s.fog = null; s.overrideMaterial = this.normalMat; r.shadowMap.autoUpdate = false;
+    // 1) solid things: colour + depth
     cam.layers.set(0);
-    const cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
-    r.setClearColor(0x8080ff, 1);
-    r.setRenderTarget(this.normal); r.render(s, cam);
-    r.setClearColor(cc, ca);
-    s.background = bg; s.fog = fog; s.overrideMaterial = null; r.shadowMap.autoUpdate = sh;
+    r.setRenderTarget(this.color); r.render(s, cam);
+    // 2) effects on top (they test depth but never write it, so they get no outlines)
+    // (a colour background makes three.js clear the screen, so it is taken away for this pass)
+    const ac = r.autoClear, su = r.shadowMap.autoUpdate, bg0 = s.background;
+    r.autoClear = false; r.shadowMap.autoUpdate = false; cam.layers.set(LAYER_FX); s.background = null;
+    r.render(s, cam);
+    s.background = bg0; cam.layers.set(0);
+    // 3) NORMAL mode: a normals pass too, for the inner ink lines
+    if (this.normal) {
+      const bg = s.background, fog = s.fog;
+      s.background = null; s.fog = null; s.overrideMaterial = this.normalMat;
+      const cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
+      r.setClearColor(0x8080ff, 1); r.autoClear = true;
+      r.setRenderTarget(this.normal); r.render(s, cam);
+      r.setClearColor(cc, ca);
+      s.background = bg; s.fog = fog; s.overrideMaterial = null;
+    }
+    r.autoClear = ac; r.shadowMap.autoUpdate = su;
     cam.layers.enable(LAYER_FX);
+    // 4) ink
     const u = this.post.uniforms, pr = r.getPixelRatio();
-    u.tColor.value = this.color.texture; u.tNormal.value = this.normal.texture; u.tDepth.value = this.normal.depthTexture;
+    u.tColor.value = this.color.texture; u.tDepth.value = this.color.depthTexture; u.tNormal.value = this.normal ? this.normal.texture : this.color.texture;
     const thick = Math.max(1, Math.round(1.25 * pr));
     u.px.value.set(thick / this.w, thick / this.h); u.cnear.value = cam.near; u.cfar.value = cam.far;
-    u.useNormal.value = this.q === 'high' ? 1 : 0;
+    u.useNormal.value = this.normal ? 1 : 0; u.taps.value = this.cfg.taps;
     r.setRenderTarget(null); r.render(this.postScene, this.postCam);
   }
 }
 
 // mark an object (and its children) as an effect: drawn, but never outlined or casting shadows
-export function fxLayer(o) { o.traverse(c => { c.layers.set(LAYER_FX); c.castShadow = false; }); return o; }
+export function fxLayer(o) { o.traverse(c => { c.layers.set(LAYER_FX); c.castShadow = false; if (c.material) for (const m of [].concat(c.material)) m.depthWrite = false; }); return o; }

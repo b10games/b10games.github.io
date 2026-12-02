@@ -187,6 +187,14 @@ function buildHat(type, c) {
 
 // ---------- the Bean ----------
 let NEXT_ID = 1;
+// shared body shapes: 2 = full detail, 1 = lighter (Ultra Fast)
+const BODY_GEO = {}; let DETAIL = 2;
+const bodyGeo = l => BODY_GEO[l] || (BODY_GEO[l] = l === 2 ? beanGeometry({}) : beanGeometry({}, 18, 13));
+const ALL = new Set();
+export function setBeanDetail(l) {
+  DETAIL = l;
+  for (const b of [...ALL]) { let o = b.root; while (o.parent) o = o.parent; if (!o.isScene) { ALL.delete(b); continue; } b.mesh.geometry = bodyGeo(l); }
+}
 export class Bean {
   // o: { variety, look:{hat,glasses,scarf,boots,backpack,gloves}, scale, mustache, coat, sleepy, ring, c1, c2 }
   constructor(o = {}) {
@@ -194,7 +202,7 @@ export class Bean {
     this.root = new THREE.Group();                 // feet on the ground, rotation.y = facing
     this.pivot = new THREE.Group(); this.pivot.position.y = 0.2; this.root.add(this.pivot);
     this.body = new THREE.Group(); this.pivot.add(this.body);   // origin at the bottom of the bean, squashes
-    const geo = beanGeometry({}), pf = geo.userData.pf; this.pf = pf;
+    const geo = bodyGeo(DETAIL), pf = geo.userData.pf; this.pf = pf; ALL.add(this);
     this.mat = new THREE.MeshToonMaterial({ gradientMap: toonGradient() });
     this.limbMat = new THREE.MeshToonMaterial({ gradientMap: toonGradient() });
     this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.castShadow = true; this.body.add(this.mesh);
@@ -272,13 +280,21 @@ export class Bean {
     const V = VARIETIES[variety] || VARIETIES.pinto;
     this.variety = variety; this.look = Object.assign({ hat: 'none', glasses: 'none', scarf: 'none', boots: 'none', backpack: 'none', gloves: 'none' }, look);
     const c1 = this.o.c1 || V.c1, c2 = this.o.c2 || V.c2;
-    this.mat.map = skinTexture(variety, c1, c2); this.mat.needsUpdate = true;
-    this.mat.emissive.set(V.pattern === 'gold' ? '#5a3a00' : V.pattern === 'stars' ? '#1a2a6a' : '#000000');
-    this.mat.emissiveIntensity = V.pattern === 'gold' ? 0.35 : 0.2;
-    if (V.pattern === 'stars') { this.mat.emissiveMap = this.mat.map; this.mat.emissive.set('#ffffff'); this.mat.emissiveIntensity = 0; } else this.mat.emissiveMap = null;
-    this.limbBase = shade(V.pattern === 'rainbow' ? '#ff7aa8' : V.pattern === 'stars' ? '#27306a' : c1, -0.1);
-    this.limbMat.color.copy(this.limbBase);
     this.glowy = V.pattern === 'stars'; this.rainbowy = V.pattern === 'rainbow'; this.goldy = V.pattern === 'gold';
+    if (this.o.solid) {
+      // the player: one clean colour, arms and legs too
+      this.mat.map = null; this.mat.emissiveMap = null; this.mat.color.set(c1); this.mat.needsUpdate = true;
+      this.mat.emissive.set(this.goldy ? '#5a3a00' : this.glowy ? '#3a4aa8' : '#000000'); this.mat.emissiveIntensity = this.goldy ? 0.35 : 0;
+      this.limbBase = new THREE.Color(c1); this.limbMat.color.copy(this.limbBase);
+    } else {
+      this.mat.color.set('#ffffff');
+      this.mat.map = skinTexture(variety, c1, c2); this.mat.needsUpdate = true;
+      this.mat.emissive.set(V.pattern === 'gold' ? '#5a3a00' : V.pattern === 'stars' ? '#1a2a6a' : '#000000');
+      this.mat.emissiveIntensity = V.pattern === 'gold' ? 0.35 : 0.2;
+      if (V.pattern === 'stars') { this.mat.emissiveMap = this.mat.map; this.mat.emissive.set('#ffffff'); this.mat.emissiveIntensity = 0; } else this.mat.emissiveMap = null;
+      this.limbBase = shade(V.pattern === 'rainbow' ? '#ff7aa8' : V.pattern === 'stars' ? '#27306a' : c1, -0.1);
+      this.limbMat.color.copy(this.limbBase);
+    }
     // clear old accessories
     for (const c of [...this.hatSlot.children]) c.removeFromParent();
     for (const c of [...this.acc.children]) c.removeFromParent();
@@ -441,7 +457,7 @@ export class Bean {
     if (this.flop) this.flop.rotation.z = -0.9 + Math.sin(this.t * 3) * 0.08 + C.roll * 1.5;
     if (this.rocket) { this.rocket.visible = sp > 5; this.rocket.scale.y = 0.8 + Math.random() * 0.5; }
     if (this.scarfTail) this.scarfTail.rotation.x = 0.2 + clamp(sp * 0.08, 0, 0.8) + Math.sin(this.t * 8) * 0.05 * run;
-    if (this.rainbowy) this.mat.map.offset.y = (this.t * 0.15) % 1;
+    if (this.rainbowy) { if (this.o.solid) { this.mat.color.setHSL((this.t * 0.08) % 1, 0.75, 0.62); this.limbMat.color.copy(this.mat.color); } else this.mat.map.offset.y = (this.t * 0.15) % 1; }
     if (this.glowy) this.mat.emissiveIntensity = st.night ? 0.8 : 0.15;
     if (this.carryObj) this.carryObj.rotation.y += dt * 2;
   }
@@ -479,7 +495,7 @@ export class Bean {
     }
   }
 
-  dispose() { this.root.removeFromParent(); }
+  dispose() { this.root.removeFromParent(); ALL.delete(this); }
 }
 
 // ---------- the actions ----------

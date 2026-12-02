@@ -13,15 +13,18 @@ export class Input {
     });
     addEventListener('keyup', e => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
-    canvas.addEventListener('mousemove', e => {
-      this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.on = true; this.mouse.moved = performance.now();
-      this.mouse.nx = e.clientX / innerWidth * 2 - 1; this.mouse.ny = -(e.clientY / innerHeight) * 2 + 1;
-      if (e.buttons & 2) this.drag += e.movementX;
+    // one set of pointer events for mouse, pen and finger: tap/click = act, hold and drag = paint the field
+    const pos = e => { this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.on = true; this.mouse.moved = performance.now(); this.mouse.touch = e.pointerType === 'touch'; this.mouse.nx = e.clientX / innerWidth * 2 - 1; this.mouse.ny = -(e.clientY / innerHeight) * 2 + 1; };
+    canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && (e.buttons & 2)) this.drag += e.movementX; pos(e); });
+    canvas.addEventListener('pointerdown', e => {
+      pos(e);
+      if (e.button === 0) { this.clicks.push({ x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' }); this.held = true; this.heldId = e.pointerId; }
     });
-    canvas.addEventListener('mousedown', e => { if (e.button === 0) this.clicks.push({ x: e.clientX, y: e.clientY }); });
+    const up = e => { if (e.pointerId === this.heldId) this.held = false; if (e.pointerType === 'touch') this.mouse.on = false; };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up);
     canvas.addEventListener('contextmenu', e => e.preventDefault());
     canvas.addEventListener('wheel', e => { this.wheel += e.deltaY; e.preventDefault(); }, { passive: false });
-    canvas.addEventListener('mouseleave', () => { this.mouse.on = false; });
+    canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') this.mouse.on = false; });
   }
   down(c) { return this.keys.has(c); }
   hit(c) { return this.hits.has(c); }

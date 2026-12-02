@@ -24,13 +24,15 @@ export class UI {
     this.root.innerHTML = `
       <div id="hud">
         <div id="me"><canvas id="face" width="128" height="128"></canvas><div id="lvl">1</div></div>
-        <div id="bars"><div class="bar xp"><i></i><span></span></div><div class="bar water"><i></i><span></span></div><div id="coins"><b class="coin"></b><span>0</span></div></div>
+        <div id="bars"><div class="bar xp"><i></i><span></span></div><div id="coins"><b class="coin"></b><span>0</span></div></div>
         <div id="clock"><div id="day"></div><div id="time"></div></div>
         <div id="menubtns">
           <button data-k="Tab" title="Backpack (Tab)">🎒</button><button data-k="KeyJ" title="Quests (J)">📜</button><button data-k="KeyB" title="Build (B)">🔨</button><button data-k="KeyM" title="Map (M)">🗺️</button><button data-k="KeyT" title="Emotes (T)">😄</button><button data-k="Escape" title="Menu (Esc)">⚙️</button>
         </div>
         <div id="track"></div>
+        <div id="seedhint"></div>
         <div id="hotbar"></div>
+        <div id="cursor"></div>
         <div id="prompt"></div>
         <div id="buildhint"></div>
         <div id="banner"></div>
@@ -40,11 +42,15 @@ export class UI {
       <div id="dialog"><div class="tab"></div><div class="text"></div><div class="choices"></div><div class="next">▼</div></div>
       <div id="panel"><div class="box"><div class="head"><h2></h2><button class="x">✕</button></div><div class="tabs"></div><div class="body"></div></div></div>
       <div id="emotes"></div>
-      <div id="touch"><div id="joy"><div id="knob"></div></div><div id="tbtns"><button id="tb-act">E</button><button id="tb-jump">⤒</button><button id="tb-run">🏃</button><button id="tb-tool">⇄</button></div></div>
+      <div id="touch"><div id="joy"><div id="knob"></div></div><div id="tbtns"><button id="tb-act">E</button><button id="tb-jump">⤒</button><button id="tb-run">🏃</button></div></div>
       <div id="fade"></div>`;
     this.hot = $('#hotbar');
-    this.hot.innerHTML = TOOLS.map((t, i) => `<div class="slot" data-i="${i}"><div class="key">${i + 1}</div><div class="ic">${TOOL_SVG[t.id]}</div><div class="pill"></div><div class="lv"></div></div>`).join('');
-    this.hot.querySelectorAll('.slot').forEach(s => s.addEventListener('click', () => { G.sfx.click(); if (+s.dataset.i === 2 && G.S.tool === 2) G.cycleSeed(1); else G.selectTool(+s.dataset.i); }));
+    // the seed bar: tap a seed, then tap the field
+    this.hot.addEventListener('click', e => {
+      const sl = e.target.closest('.slot'); if (!sl) return;
+      if (sl.dataset.id === 'shop') { G.sfx.click(); G.goShop(); return; }
+      G.select(sl.dataset.id);
+    });
     this.root.querySelectorAll('#menubtns button').forEach(b => b.addEventListener('click', () => G.input.press(b.dataset.k)));
     $('#panel .x').addEventListener('click', () => this.close());
     $('#panel').addEventListener('mousedown', e => { if (e.target.id === 'panel') this.close(); });
@@ -58,31 +64,25 @@ export class UI {
   // ---------- HUD ----------
   update(dt) {
     const G = this.G, S = G.S;
-    const need = xpFor(S.level), cap = G.canCap();
+    const need = xpFor(S.level);
     $('#lvl').textContent = S.level;
     $('.bar.xp i').style.width = Math.min(100, S.xp / need * 100) + '%'; $('.bar.xp span').textContent = `LV ${S.level} · ${S.xp}/${need} XP`;
-    $('.bar.water i').style.width = Math.min(100, S.water / cap * 100) + '%'; $('.bar.water span').textContent = `💧 ${S.water}/${cap}`;
     this.coinShow = this.coinShow ?? S.coins; this.coinShow += (S.coins - this.coinShow) * Math.min(1, dt * 8); if (Math.abs(S.coins - this.coinShow) < 1) this.coinShow = S.coins;
     $('#coins span').textContent = fmt(Math.round(this.coinShow));
     const h = G.hours, hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10, ampm = hh < 12 ? 'AM' : 'PM', h12 = (hh % 12) || 12;
     const reg = REGIONS[G.region] || REGIONS.farm, wx = G.regionSnow() ? { icon: '❄️', name: 'Snow' } : WEATHER[S.weather.today];
     $('#day').innerHTML = `Day ${S.day} <span>${wx.icon}</span>`; $('#time').textContent = `${h12}:${String(mm).padStart(2, '0')} ${ampm}`;
-    // hotbar
-    const sig = S.tool + '|' + S.seed + '|' + G.count(S.seed + '_seed') + '|' + JSON.stringify(S.tools) + '|' + S.water + '|' + G.count('fertilizer') + G.count('super_fert');
+    // seed bar
+    const list = G.selectable(), sig = list.map(id => id + G.count(id)).join('|') + '|' + S.sel;
     if (sig !== this.lastHud) {
       this.lastHud = sig;
-      this.hot.querySelectorAll('.slot').forEach((s, i) => {
-        const T = TOOLS[i], lv = S.tools[T.id];
-        s.classList.toggle('on', S.tool === i);
-        s.querySelector('.lv').textContent = '★'.repeat(lv - 1);
-        const pill = s.querySelector('.pill'); let txt = '';
-        if (T.id === 'can') txt = S.water + '/' + cap;
-        if (T.id === 'seeds') { const c = CROPS[S.seed]; s.querySelector('.ic').innerHTML = `<div class="emo">${c ? c.icon : '🌱'}</div>`; txt = c ? G.count(S.seed + '_seed') + '' : '0'; }
-        if (T.id === 'fert') txt = (G.count('fertilizer') + G.count('super_fert')) + '';
-        pill.textContent = txt; pill.style.display = txt ? '' : 'none';
-        pill.classList.toggle('low', (T.id === 'can' && S.water === 0) || (T.id === 'seeds' && txt === '0'));
-      });
+      this.hot.innerHTML = list.slice(0, 9).map((id, i) => { const I = ITEMS[id]; return `<div class="slot ${S.sel === id ? 'on' : ''}" data-id="${id}" title="${esc(I.name)}"><div class="key">${i + 1}</div><div class="ic"><div class="emo">${I.icon}</div></div>${I.seedOf ? '' : '<div class="tag">✨</div>'}<div class="pill">${G.count(id)}</div></div>`; }).join('')
+        + `<div class="slot shop" data-id="shop" title="Buy seeds"><div class="ic"><div class="emo">🛒</div></div><div class="pill buy">BUY</div></div>`;
+      const sel = S.sel && ITEMS[S.sel];
+      const hint = !list.length ? 'No seeds left! Tap 🛒 to buy more.' : sel && sel.seedOf ? `${sel.icon} Click the brown field to plant a ${CROPS[sel.seedOf].name}` : 'Pick a seed below, then click the field';
+      $('#seedhint').textContent = hint;
     }
+    $('#seedhint').style.display = S.stats.planted < 15 || !list.length ? '' : 'none';
     // quest tracker
     const tq = G.quests.tracked();
     const tsig = tq ? tq.id + tq.goals.map(g => g.p).join(',') : '';
@@ -106,6 +106,15 @@ export class UI {
       if (Math.floor(this.dlg.shown) !== before) { this.renderText(); if (before % 3 === 0) G.sfx.talk(this.dlg.pitch || 1); }
       G.speaking = true;
     } else G.speaking = false;
+  }
+  // a little label by the mouse that says what a click will do
+  cursor(h) {
+    const c = $('#cursor'), canvas = document.querySelector('canvas#c');
+    if (!h) { c.style.display = 'none'; canvas.style.cursor = ''; return; }
+    const I = this.G.input; c.style.display = ''; c.style.transform = `translate(${I.mouse.x + 18}px, ${I.mouse.y + 14}px)`;
+    if (c.dataset.l !== h.label) { c.dataset.l = h.label; c.textContent = h.label; }
+    c.classList.toggle('bad', h.kind === 'plot' && !h.a.ok);
+    canvas.style.cursor = h.kind === 'ground' ? '' : 'pointer';
   }
   setFace(canvas) { const c = $('#face'), g = c.getContext('2d'); g.clearRect(0, 0, 128, 128); g.drawImage(canvas, 0, 0, 128, 128); }
 
@@ -211,7 +220,7 @@ export class UI {
     const I = ITEMS[id]; if (!I) return '<div class="info muted">Pick an item to see it here.</div>';
     const R = RARITY[I.rarity], C = I.crop ? CROPS[I.crop] : I.seedOf ? CROPS[I.seedOf] : null;
     let d = I.desc || '';
-    if (I.seedOf) d = `Grows in ${Math.round(C.grow)} s of wet soil${C.regrow ? `, then fruits again every ${C.regrow} s` : ''}. Sells for ${C.sell} 🪙.${C.night ? ' Only grows at night!' : ''}`;
+    if (I.seedOf) d = `Grows all by itself in ${Math.round(C.grow)} s${C.regrow ? `, then fruits again every ${C.regrow} s` : ''}. Sells for ${C.sell} 🪙.${C.night ? ' Only grows at night!' : ''}`;
     if (I.cat === 'crop') d = d || `Fresh from the farm. ${C && C.rarity ? 'A very rare crop!' : ''}`;
     return `<div class="info"><div class="big emo">${I.icon}</div><div><div class="iname">${esc(I.name)}</div><div class="rar" style="color:${R.col}">${R.name}</div><div class="idesc">${esc(d)}</div><div class="iprice">Sells for <b>${I.sell}</b> 🪙</div>${extra}</div></div>`;
   }
@@ -230,7 +239,7 @@ export class UI {
     tap('#tb-act', () => G.input.press('KeyE'));
     tap('#tb-jump', () => G.input.press('Space'));
     tap('#tb-run', b => { G.player.runToggle = !G.player.runToggle; b.classList.toggle('on', G.player.runToggle); });
-    tap('#tb-tool', () => G.selectTool((G.S.tool + 1) % 5));
+
   }
 }
 

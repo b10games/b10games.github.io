@@ -30,23 +30,15 @@ export class Menus {
   // ---------- backpack ----------
   inventory() {
     const G = this.G, S = G.S;
-    this.ui.open('🎒 Backpack', ['Backpack', 'Tools'], (body, tab) => {
-      if (tab === 1) return this.toolsInfo(body);
+    this.ui.open('🎒 Backpack', [], (body) => {
       const list = Object.keys(S.inv).filter(k => S.inv[k] > 0).sort((a, b) => (ITEMS[a].cat > ITEMS[b].cat ? 1 : -1)).map(id => ({ id, n: S.inv[id] }));
       body.append(this.el(`<div class="sub">${list.length}/${S.slots} slots · extra items go to the storage shed (${Object.keys(S.shed).length} kinds stored)</div>`));
       const wrap = this.el('<div class="split"></div>');
       wrap.append(this.ui.itemGrid(list, id => { this.sel = id; this.ui.refresh(); }, { slots: S.slots, sel: this.sel }));
       const info = this.el(`<div class="side">${this.ui.itemInfo(this.sel)}</div>`);
-      if (this.sel && ITEMS[this.sel]?.seedOf && S.inv[this.sel]) info.append(this.btn('🌱 Plant these', () => { S.seed = ITEMS[this.sel].seedOf; G.selectTool(2); this.ui.close(); }, 'green'));
+      if (this.sel && (ITEMS[this.sel]?.seedOf || this.sel.includes('fert')) && S.inv[this.sel]) info.append(this.btn(ITEMS[this.sel].seedOf ? '🌱 Plant these' : '✨ Use this', () => { G.select(this.sel); this.ui.close(); }, 'green'));
       wrap.append(info); body.append(wrap);
     });
-  }
-  toolsInfo(body) {
-    const S = this.G.S;
-    for (const [i, T] of TOOLS.entries()) {
-      const lv = S.tools[T.id];
-      body.append(this.row(`<div class="tsvg">${TOOL_SVG[T.id]}</div>`, `<kbd>${i + 1}</kbd> ${T.name} <span class="stars">${'★'.repeat(lv)}${'☆'.repeat(T.max - lv)}</span>`, T.desc[lv - 1] + (lv < T.max ? ` · <i>Next: ${T.desc[lv]} (upgrade at Mungo's Store)</i>` : ' · <b>MAX</b>'), []));
-    }
   }
   // ---------- storage shed ----------
   storage() {
@@ -63,10 +55,11 @@ export class Menus {
   }
 
   // ---------- selling ----------
-  sell(mult = 1, title = '🪙 Veggie Stand', filter = null) {
+  sell(mult = 1, title = '🪙 SELL your crops', filter = null) {
     const G = this.G, S = G.S;
     this.ui.open(title, [], body => {
       this.coinsLine(body);
+      if (mult === 1) body.append(this.el('<div class="sub">Tap <b>Sell all</b> next to a crop, or sell everything at once. More coins = more seeds!</div>'));
       const ids = [...new Set([...Object.keys(S.inv), ...Object.keys(S.shed)])].filter(id => ITEMS[id] && ['crop', 'animal', 'forage'].includes(ITEMS[id].cat) && G.count(id) > 0 && (!filter || filter(id))).sort((a, b) => ITEMS[b].sell - ITEMS[a].sell);
       if (!ids.length) { body.append(this.el('<div class="empty-msg">Nothing to sell yet! Harvest some crops first. 🥕</div>')); return; }
       const total = ids.reduce((a, id) => a + G.priceOf(id, mult) * G.count(id), 0);
@@ -86,19 +79,20 @@ export class Menus {
     if (id === 'explore') return this.explorer();
     if (id === 'lab') return this.lab();
     if (id === 'boutique') return this.boutique();
-    if (id === 'crate' || id === 'seeds') {
-      return this.ui.open(id === 'crate' ? '🌱 Seed Crate' : '🌱 Pinto\'s Seed Barn', [], body => {
+    if (id === 'buy' || id === 'seeds') {
+      return this.ui.open(id === 'buy' ? '🌱 BUY seeds' : '🌱 Pinto\'s Seed Barn', [], body => {
         this.coinsLine(body);
-        if (id === 'crate') body.append(this.el('<div class="sub">Old Pinto\'s honesty box: leave the coins in the jar! More seeds at the Seed Barn in the village.</div>'));
+        body.append(this.el('<div class="sub">Buy a seed, then <b>click the brown field</b> to plant it. It grows all by itself!</div>'));
         for (const c of SH.seeds) this.seedRow(body, c);
         for (const it of SH.items) this.itemRow(body, it);
-      });
+      }, { cls: 'buy-panel' });
     }
     if (id === 'store') {
-      return this.ui.open('🛒 Mungo\'s General Store', ['Supplies', 'Tool Upgrades', 'Creatures', 'Farm'], (body, tab) => {
+      return this.ui.open('🛒 Mungo\'s General Store', ['Supplies', 'Creatures', 'Farm'], (body, tab0) => {
+        const tab = tab0 === 0 ? 0 : tab0 + 1;
         this.coinsLine(body);
         if (tab === 0) for (const it of SH.items) this.itemRow(body, it);
-        if (tab === 1) for (const [i, T] of TOOLS.entries()) {
+        if (tab === 1) for (const [i, T] of [].entries()) {
           const lv = S.tools[T.id], max = lv >= T.max, cost = T.cost[lv], mats = T.mats && T.mats[lv];
           body.append(this.row(`<div class="tsvg">${TOOL_SVG[T.id]}</div>`, `${T.name} <span class="stars">${'★'.repeat(lv)}${'☆'.repeat(T.max - lv)}</span>`, max ? 'Fully upgraded!' : `Next: <b>${T.desc[lv]}</b>${mats ? ' · needs ' + this.list(mats) : ''}`,
             max ? [] : [this.btn(`Upgrade ${this.price(cost)}`, () => G.upgradeTool(i), 'gold', S.coins < cost)]));
@@ -121,9 +115,10 @@ export class Menus {
   }
   seedRow(body, c) {
     const G = this.G, S = G.S, C = CROPS[c], lock = S.level < C.lvl, id = c + '_seed';
-    body.append(this.row(`<div class="emo">${C.icon}</div><div class="sd">SEED</div>`, `${C.name} Seeds <span class="cnt">have ${G.count(id)}</span>`,
-      lock ? `🔒 Level ${C.lvl}` : `Grows in ${C.grow} s · sells for ${this.price(C.sell)}${C.regrow ? ' · regrows!' : ''}`,
-      [this.btn(`1 · ${this.price(C.seed)}`, () => G.buy(id, 1, C.seed), '', lock || S.coins < C.seed), this.btn(`5 · ${this.price(C.seed * 5)}`, () => G.buy(id, 5, C.seed), 'gold', lock || S.coins < C.seed * 5)], { cls: lock ? 'locked' : '', rar: ITEMS[id].rarity }));
+    const bought = n => { if (G.buy(id, n, C.seed)) G.ui.toast(C.icon + ' You bought ' + n + ' *' + C.name + '*! Now *click the brown field* to plant it.', 'good'); };
+    body.append(this.row(`<div class="emo">${C.icon}</div>`, `${C.name} <span class="cnt">you have ${G.count(id)}</span>`,
+      lock ? `🔒 Unlocks at level ${C.lvl}` : `Grows in ${C.grow} s by itself · sells for ${this.price(C.sell)}${C.regrow ? ' · grows again after picking!' : ''}`,
+      [this.btn(`Buy 1 · ${this.price(C.seed)}`, () => bought(1), 'blue', lock || S.coins < C.seed), this.btn(`Buy 5 · ${this.price(C.seed * 5)}`, () => bought(5), 'blue', lock || S.coins < C.seed * 5)], { cls: lock ? 'locked' : '', rar: ITEMS[id].rarity }));
   }
   itemRow(body, it) {
     const G = this.G, I = ITEMS[it];
@@ -264,12 +259,12 @@ export class Menus {
   wardrobe() {
     const G = this.G, S = G.S;
     G.cam.frame(G.player.pos.x, G.player.pos.z + 0.01, 9);
-    this.ui.open('👕 Wardrobe', ['Bean', ...ACC_SLOTS.map(s => s[0].toUpperCase() + s.slice(1))], (body, tab) => {
+    this.ui.open('👕 Wardrobe', ['Color', ...ACC_SLOTS.map(s => s[0].toUpperCase() + s.slice(1))], (body, tab) => {
       const grid = this.el('<div class="cards"></div>');
       if (tab === 0) {
         for (const [k, V] of Object.entries(VARIETIES)) {
           const u = V.unlock, own = (u.lvl && S.level >= u.lvl) || S.owned.variety[k];
-          const c = this.el(`<button class="card ${S.look.variety === k ? 'on' : ''} ${own ? '' : 'locked'}"><div class="swatch" style="background:linear-gradient(135deg,${V.c1},${V.c2})"></div><div class="cn">${V.name}</div><div class="cd">${own ? (V.effect || '') : u.lvl ? '🔒 Level ' + u.lvl : u.price ? '🔒 Boutique' : '🔒 Quest reward'}</div></button>`);
+          const c = this.el(`<button class="card ${S.look.variety === k ? 'on' : ''} ${own ? '' : 'locked'}"><div class="swatch" style="background:${V.pattern === 'rainbow' ? 'linear-gradient(135deg,#ff5a8a,#ffd23a,#5ad1ff)' : V.c1}"></div><div class="cn">${V.name}</div><div class="cd">${own ? (V.effect || '') : u.lvl ? '🔒 Level ' + u.lvl : u.price ? '🔒 Boutique' : '🔒 Quest reward'}</div></button>`);
           if (V.rare) c.classList.add('rare');
           c.addEventListener('click', () => { if (!own) { G.sfx.error(); return; } S.look.variety = k; G.refreshLook(); G.player.bean.play('celebrate'); G.sfx.buy(); this.ui.refresh(); });
           grid.append(c);
@@ -340,38 +335,73 @@ export class Menus {
   }
 
   // ---------- pause / settings ----------
-  pause() {
+  pause(tab = 0) {
     const G = this.G, S = G.S, st = S.settings;
-    this.ui.open('⚙️ Menu', ['Settings', 'Controls', 'Farm'], (body, tab) => {
-      if (tab === 0) {
+    this.ui.open('⚙️ Menu', ['🎨 Graphics', '⚙️ Settings', '🎮 Controls', '🏡 Farm'], (body, tab) => {
+      if (tab === 0) return this.graphics(body);
+      if (tab === 1) {
+        body.append(this.row('<div class="emo">🎓</div>', 'Replay Tutorial', 'Learn the basics again, step by step, with Old Pinto.', [this.btn('▶ Replay Tutorial', () => { this.ui.close(); G.tutorial.start(); }, 'green big tut-replay')]));
+        body.append(this.el('<h3 class="sec">🔊 Sound</h3>'));
         for (const [k, l] of [['master', 'Master volume'], ['music', 'Music'], ['sfx', 'Sound effects']]) {
           const r = this.el(`<label class="slider"><span>${l}</span><input type="range" min="0" max="1" step="0.05" value="${st[k]}"></label>`);
           r.querySelector('input').addEventListener('input', e => { st[k] = +e.target.value; setVolumes({ [k]: st[k] }); });
+          r.querySelector('input').addEventListener('change', () => G.save());
           body.append(r);
         }
-        const q = this.el(`<div class="opts"><span>Graphics</span></div>`);
-        for (const [k, l] of [['high', 'Quality'], ['low', 'Fast'], ['ultra', 'Ultra Fast']]) q.append(this.btn(l, () => G.setQuality(k), st.quality === k ? 'green' : ''));
-        body.append(q);
+        body.append(this.el('<h3 class="sec">🧑‍🌾 Playing</h3>'));
         const sm = this.el(`<div class="opts"><span>Smart tools <i>(E picks the right tool for you)</i></span></div>`);
-        sm.append(this.btn(st.smart ? 'ON' : 'OFF', () => { st.smart = !st.smart; }, st.smart ? 'green' : ''));
+        sm.append(this.btn(st.smart ? 'ON' : 'OFF', () => { st.smart = !st.smart; G.save(); }, st.smart ? 'green' : ''));
         body.append(sm);
       }
-      if (tab === 1) {
+      if (tab === 2) {
+        const touch = G.input.touch;
         body.append(this.el(`<div class="keys">
-          <div><kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump</div>
-          <div><kbd>E</kbd> or click: use tool / talk / interact</div>
-          <div><kbd>1</kbd>–<kbd>5</kbd> tools (Hoe, Can, Seeds, Basket, Fertilizer) · <kbd>3</kbd> again or <kbd>Q</kbd> changes seed</div>
+          ${touch ? '<div><b>On a touch screen:</b> tap anywhere to walk, tap the field to plant, tap sparkling crops to harvest, tap beans to talk. You can also use the joystick. Tap a seed at the bottom to pick it.</div>' : ''}
+          <div><b>Click</b> anywhere to walk there · click the <b>field</b> to plant · click <b>sparkling crops</b> to harvest</div>
+          <div>Hold the mouse and drag over the field to plant a whole row!</div>
+          <div><b>Click</b> beans to talk, click the <b>BUY</b> and <b>SELL</b> stands to shop</div>
+          <div><kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · <kbd>E</kbd> use what's in front of you</div>
+          <div><kbd>1</kbd>–<kbd>9</kbd> pick a seed · <kbd>Q</kbd> next seed</div>
           <div><kbd>Tab</kbd> backpack · <kbd>J</kbd> quests · <kbd>B</kbd> build · <kbd>M</kbd> map · <kbd>T</kbd> emotes</div>
           <div><kbd>Z</kbd> wave · <kbd>X</kbd> dance · <kbd>C</kbd> laugh · <kbd>R</kbd> rotate building</div>
-          <div>Mouse wheel zoom · right-drag to turn the camera a little · <kbd>Esc</kbd> menu</div>
-          <div>On phones: joystick on the left, buttons on the right.</div></div>`));
+          <div>Mouse wheel zoom · right-drag to turn the camera a little · <kbd>Esc</kbd> menu</div></div>`));
+        body.append(this.btn('🎓 Replay Tutorial', () => { this.ui.close(); G.tutorial.start(); }, 'green'));
       }
-      if (tab === 2) {
+      if (tab === 3) {
         body.append(this.row('<div class="emo">💾</div>', 'Save', 'Saves automatically every 20 s and when you sleep.', [this.btn('Save now', () => { G.save(); G.ui.toast('💾 Saved!', 'good'); }, 'green')]));
         body.append(this.row('<div class="emo">🏠</div>', 'B10GAMES', 'Back to all the games.', [this.btn('Exit', () => { G.save(); location.href = '/'; })]));
         body.append(this.row('<div class="emo">🧨</div>', 'Start over', 'Delete this farm and start a new one. Can\'t be undone!', [this.btn('Reset farm', () => { if (confirm('Really delete your farm and start over?')) { G.resetting = true; wipe(); location.reload(); } }, 'red')]));
       }
-    });
+    }, { tab });
+  }
+  // the three graphics modes as big friendly cards
+  graphics(body) {
+    const G = this.G, S = G.S, cur = S.settings.quality;
+    const art = q => {
+      const grass = { high: 9, low: 5, ultra: 2 }[q], sh = q === 'high' ? '<ellipse cx="44" cy="62" rx="22" ry="5" fill="#1b2233" opacity=".28"/><ellipse cx="44" cy="62" rx="14" ry="3" fill="#1b2233" opacity=".25"/>' : q === 'low' ? '<ellipse cx="44" cy="62" rx="18" ry="4" fill="#1b2233" opacity=".3"/>' : '';
+      let g = ''; for (let i = 0; i < grass; i++) { const x = 8 + i * (104 / grass); g += `<path d="M${x} 66 l2 -7 l2 7" fill="#4fae3a" stroke="#1b2233" stroke-width="1.2"/>`; }
+      const sp = q === 'high' ? '<path d="M92 14 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2z" fill="#fff07a"/><path d="M20 22 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 l4 -1.5z" fill="#fff07a"/>' : q === 'low' ? '<path d="M92 14 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2z" fill="#fff07a"/>' : '';
+      const far = q === 'high' ? '<circle cx="100" cy="40" r="7" fill="#5cb84a" stroke="#1b2233" stroke-width="1.5"/><circle cx="112" cy="44" r="5" fill="#5cb84a" stroke="#1b2233" stroke-width="1.5"/>' : q === 'low' ? '<circle cx="100" cy="42" r="6" fill="#5cb84a" stroke="#1b2233" stroke-width="1.5"/>' : '';
+      return `<svg viewBox="0 0 120 72"><rect x="0" y="0" width="120" height="72" rx="10" fill="#bfe6ff"/><rect x="0" y="56" width="120" height="16" fill="#8fd46a"/>${far}${sh}<rect x="41" y="34" width="6" height="26" fill="#8a5a34" stroke="#1b2233" stroke-width="1.5"/><circle cx="44" cy="28" r="14" fill="#5cb84a" stroke="#1b2233" stroke-width="2"/><ellipse cx="70" cy="52" rx="7" ry="9" fill="#e0b083" stroke="#1b2233" stroke-width="2"/><circle cx="68" cy="50" r="1.6" fill="#1b2233"/><circle cx="73" cy="50" r="1.6" fill="#1b2233"/>${g}${sp}</svg>`;
+    };
+    const MODES = [
+      { q: 'high', icon: '🌟', name: 'NORMAL', who: 'Best looks · for computers and new devices', looks: 100, speed: 45, pts: ['Soft, detailed shadows', 'All the sparkles and effects', 'Lots of grass and flowers', 'See far across the land'] },
+      { q: 'low', icon: '⚡', name: 'FAST', who: 'A little simpler · smoother FPS', looks: 72, speed: 72, pts: ['Simpler shadows', 'Fewer effects', 'Less grass, same plants', 'A bit shorter view'] },
+      { q: 'ultra', icon: '🚀', name: 'ULTRA FAST', who: 'For older iPads, tablets and phones', looks: 45, speed: 100, pts: ['No heavy shadows', 'Only the important effects', 'Light grass, lighter models', 'Short view, max FPS'] }
+    ];
+    body.append(this.el('<div class="sub">Pick how the game should look. It changes <b>right away</b> and is <b>remembered</b> next time. Everything in the game works in every mode!</div>'));
+    const wrap = this.el('<div class="gfx-cards"></div>');
+    for (const m of MODES) {
+      const c = this.el(`<button class="gfx-card ${cur === m.q ? 'on' : ''}"><div class="gfx-art">${art(m.q)}</div><div class="gfx-name"><span class="emo">${m.icon}</span> ${m.name}</div><div class="gfx-who">${m.who}</div>
+        <div class="gfx-meter"><span>Looks</span><b><i style="width:${m.looks}%"></i></b></div><div class="gfx-meter sp"><span>Speed</span><b><i style="width:${m.speed}%"></i></b></div>
+        <ul>${m.pts.map(p => `<li>${p}</li>`).join('')}</ul><div class="gfx-sel">${cur === m.q ? '✔ Selected' : 'Choose'}</div></button>`);
+      c.addEventListener('click', () => { if (S.settings.quality !== m.q) { G.sfx.click(); G.setQuality(m.q); } });
+      wrap.append(c);
+    }
+    body.append(wrap);
+    const live = this.el(`<div class="gfx-live"><span class="dot"></span> Running at <b class="fps">${Math.round(window.__fps || 60)}</b> FPS right now${S.settings.qualityManual ? '' : ' · picked automatically for this device'}</div>`);
+    body.append(live);
+    const iv = setInterval(() => { if (!live.isConnected) return clearInterval(iv); live.querySelector('.fps').textContent = Math.round(window.__fps || 60); }, 700);
   }
   welcomeBack(o) {
     this.ui.open('🌅 Welcome back!', [], body => {

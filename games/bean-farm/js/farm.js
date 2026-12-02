@@ -69,8 +69,7 @@ export class Farm {
   }
   colorSoil() {
     for (const [k, n] of this.soilIdx) {
-      const p = this.S.plots[k], c = new THREE.Color().copy(p.f === 2 ? SUPER : p.f === 1 ? FERT : DRY);
-      if (p.m > 0) c.lerp(WET, clamp(p.m / 30, 0.35, 1));
+      const p = this.S.plots[k], c = new THREE.Color().copy(p.f === 2 ? SUPER : p.f === 1 ? FERT : DRY).lerp(WET, 0.6);
       this.soil.setColorAt(n, c);
     }
     if (this.soil.instanceColor) this.soil.instanceColor.needsUpdate = true;
@@ -95,7 +94,10 @@ export class Farm {
     return true;
   }
   plant(i, j, crop) {
-    const p = this.plot(i, j); if (!p || !p.t || p.c) return false;
+    if (!this.inField(i, j) || this.blockedBy(i, j)) return false;
+    let p = this.plot(i, j);
+    if (!p || !p.t) { this.S.plots[key(i, j)] = p = { t: 1, m: 0, c: null, g: 0, f: 0 }; this.rebuildSoil(); }
+    if (p.c) return false;
     p.c = crop; p.g = 0; p.h = 0;
     const c = tileCenter(i, j); this.fx.burst('soil', c.x, 0, c.z, 4); this.fx.burst('leaf', c.x, 0, c.z, 3);
     return true;
@@ -148,28 +150,19 @@ export class Farm {
   // ctx: { night, rain, moonBean, spirits:[{x,z}], sprinklers }
   update(dt, ctx) {
     this.t += dt;
-    const S = this.S; let soilDirty = false;
-    // sprinklers water their neighbours every 60 s
-    this.sprinkT -= dt;
-    if (this.sprinkT <= 0) { this.sprinkT = 60; this.runSprinklers(); soilDirty = true; }
-    for (const [k, p] of Object.entries(S.plots)) {
-      if (!p.t) continue;
-      const wasWet = p.m > 0;
-      if (ctx.rain) p.m = MOIST_TIME;
-      if (p.c) {
-        const C = CROPS[p.c];
-        if (p.m > 0 && p.g < C.grow) {
-          let r = p.f === 2 ? 1.8 : p.f === 1 ? 1.4 : 1;
-          if (C.night && !ctx.night) r = 0;
-          if (ctx.moonBean && ctx.night) r *= 1.2;
-          if (ctx.spirits.length) { const c = tileCenter(...k.split(',').map(Number)); if (ctx.spirits.some(s => Math.hypot(s.x - c.x, s.z - c.z) < 7)) r *= 1.25; }
-          p.g = Math.min(C.grow, p.g + dt * r);
-        }
+    for (const [k, p] of Object.entries(this.S.plots)) {
+      if (!p.t || !p.c) continue;
+      const C = CROPS[p.c];
+      if (p.g < C.grow) {
+        // crops grow all by themselves (no watering needed)
+        let r = p.f === 2 ? 1.8 : p.f === 1 ? 1.4 : 1;
+        if (C.night && !ctx.night) r = 0;
+        if (ctx.moonBean && ctx.night) r *= 1.2;
+        if (ctx.spirits.length) { const c = tileCenter(...k.split(',').map(Number)); if (ctx.spirits.some(s => Math.hypot(s.x - c.x, s.z - c.z) < 7)) r *= 1.25; }
+        p.g = Math.min(C.grow, p.g + dt * r);
       }
-      if (p.m > 0) { p.m = Math.max(0, p.m - dt); }
-      if (wasWet !== p.m > 0 || (p.m > 0 && p.m < 30)) soilDirty = true;
     }
-    if (soilDirty || Math.floor(this.t * 2) !== Math.floor((this.t - dt) * 2)) this.colorSoil();
+    if (Math.floor(this.t * 2) !== Math.floor((this.t - dt) * 2)) this.colorSoil();
     this.syncCrops(dt, ctx);
   }
   runSprinklers(fx = true) {
@@ -202,20 +195,17 @@ export class Farm {
       const bob = st === 4 ? 1 + Math.sin(this.t * 4 + v.mesh.position.x) * 0.04 : 1;
       v.mesh.scale.set(s, s * bob, s);
       if (st === 4 && Math.random() < dt * 0.9) this.fx.burst('sparkle', v.mesh.position.x, 0.3, v.mesh.position.z, 1, { color: p.gold ? '#ffcc33' : '#fff3a8' });
-      if (st < 4 && p.m <= 0 && Math.random() < dt * 0.35) this.fx.spawn({ x: v.mesh.position.x, y: 0.9, z: v.mesh.position.z, vy: 0.35, life: 1.3, size: 0.3, color: '#59c7ff', frame: 2, rot: 0, a: 0.85 });
     }
     for (const [k, v] of this.vis) if (!seen.has(k)) { v.mesh.removeFromParent(); this.vis.delete(k); }
     GLOW_MAT.emissiveIntensity = 0.15 + ctx.night * 1.1;
   }
   // grow everything as if `sec` seconds passed (offline growth)
   fastForward(sec, nightFrac = 0.3) {
-    const covered = new Set();
-    for (const b of this.S.builds) if (b.type === 'sprinkler' || b.type === 'super_sprinkler') for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) covered.add(key(b.i + di, b.j + dj));
     let grown = 0;
-    for (const [k, p] of Object.entries(this.S.plots)) {
+    for (const p of Object.values(this.S.plots)) {
       if (!p.c) continue;
-      const C = CROPS[p.c], wetT = covered.has(k) ? sec : Math.min(sec, p.m), r = (p.f === 2 ? 1.8 : p.f === 1 ? 1.4 : 1) * (C.night ? nightFrac : 1);
-      const before = p.g; p.g = Math.min(C.grow, p.g + wetT * r); p.m = Math.max(0, p.m - sec);
+      const C = CROPS[p.c], r = (p.f === 2 ? 1.8 : p.f === 1 ? 1.4 : 1) * (C.night ? nightFrac : 1);
+      const before = p.g; p.g = Math.min(C.grow, p.g + sec * r);
       if (p.g >= C.grow && before < C.grow) grown++;
     }
     return grown;

@@ -1,5 +1,5 @@
 // Bean Farm: start-up, the title screen and the main loop.
-import { THREE, createRenderer, ComicRenderer, bus } from './engine.js';
+import { THREE, createRenderer, ComicRenderer, bus, GFX } from './engine.js';
 import { World, FARM } from './world.js';
 import { Sky } from './sky.js';
 import { FarmCam } from './camera.js';
@@ -15,10 +15,11 @@ import { Events } from './events.js';
 import { UI } from './ui.js';
 import { Menus } from './menus.js';
 import { Game } from './game.js';
-import { Bean } from './bean.js';
+import { Bean, setBeanDetail } from './bean.js';
+import { Tutorial } from './tutorial.js';
 import { load, newState, save } from './save.js';
 import { unlock, setVolumes, sfx } from './audio.js';
-import { CREATURES } from './data.js';
+import { CREATURES, QUESTS, BUILDS } from './data.js';
 
 const $ = s => document.querySelector(s);
 function fail(e) { console.error(e); const el = $('#err'); el.style.display = 'block'; el.innerHTML = 'Oops! Bean Farm could not start on this device.<br><small>' + String(e && e.message || e) + '</small>'; }
@@ -36,6 +37,8 @@ async function boot() {
   const comic = new ComicRenderer(renderer, scene, camera, S.settings.quality);
   const sky = new Sky(scene, S.settings.quality);
   if (S.forageDay !== S.day) { S.forage = {}; S.forageDay = S.day; }
+  // sprinklers are gone (crops don't need water now): give their coins back
+  for (const b of [...S.builds]) if (!BUILDS[b.type]) { S.coins += b.type === 'super_sprinkler' ? 1600 : 400; S.builds.splice(S.builds.indexOf(b), 1); }
   const world = new World(scene, S);
   world.setForage(S.forage);
   const fx = new FX(scene, renderer);
@@ -47,26 +50,48 @@ async function boot() {
   const creatures = new Creatures(scene, world, S, fx);
   const builder = new Builder(scene, world, farm, S, fx);
   const G = new Game({ S, scene, camera, renderer, comic, world, sky, fx, farm, player, cam, npcs, creatures, builder, input });
+  for (const id of Object.keys(S.quests.active)) if (!QUESTS[id]) delete S.quests.active[id];
+  if (S.quests.tracked && !QUESTS[S.quests.tracked]) S.quests.tracked = null;
   G.ui = new UI(G); G.menus = new Menus(G); G.quests = new Quests(S, G); G.events = new Events(G);
+  // players who already farmed before the tutorial existed don't get it forced on them
+  if (!S.flags.tutorial && !isNew && (S.level > 2 || S.stats.harvested > 5)) S.flags.tutorial = 1;
+  G.tutorial = new Tutorial(G);
   window.__G = G;
 
   // ---- look + portrait ----
   const pScene = new THREE.Scene(), pCam = new THREE.OrthographicCamera(-0.62, 0.62, 0.62, -0.62, 0.1, 10);
   pScene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.6)); const pl = new THREE.DirectionalLight(0xffffff, 2.2); pl.position.set(1, 2, 3); pScene.add(pl);
   const pRT = new THREE.WebGLRenderTarget(128, 128), pBuf = new Uint8Array(128 * 128 * 4), pCanvas = document.createElement('canvas'); pCanvas.width = pCanvas.height = 128;
-  let pBean = null;
-  G.portrait = () => {
-    if (pBean) pBean.dispose();
-    pBean = new Bean({ variety: S.look.variety, look: S.look }); pBean.blob.visible = false; pScene.add(pBean.root);
-    pBean.update(0.016, { speed: 0 }); pBean.setExpr('happy', 0);
+  // draw a bean's face into a small canvas (the HUD portrait, the tutorial guide)
+  G.faceCanvas = (o, out) => {
+    const b = new Bean({ variety: o.variety, look: o.look || {}, mustache: o.mustache, solid: o.solid }); b.blob.visible = false; pScene.add(b.root);
+    b.update(0.016, { speed: 0 }); b.setExpr('happy', 0);
     pCam.position.set(0, 1.05, 3); pCam.lookAt(0, 0.98, 0);
     const old = renderer.getRenderTarget(); renderer.setRenderTarget(pRT); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(pScene, pCam); renderer.readRenderTargetPixels(pRT, 0, 0, 128, 128, pBuf); renderer.setRenderTarget(old); renderer.setClearColor(0x000000, 1);
-    const g = pCanvas.getContext('2d'), img = g.createImageData(128, 128);
+    b.dispose();
+    if (!out) { out = document.createElement('canvas'); out.width = out.height = 128; }
+    const g = out.getContext('2d'), img = g.createImageData(128, 128);
     for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const s = ((127 - y) * 128 + x) * 4, d = (y * 128 + x) * 4; for (let k = 0; k < 3; k++) img.data[d + k] = Math.round(Math.pow(pBuf[s + k] / 255, 1 / 2.2) * 255); img.data[d + 3] = pBuf[s + 3]; }
-    g.putImageData(img, 0, 0); G.ui.setFace(pCanvas);
+    g.putImageData(img, 0, 0);
+    return out;
   };
-  G.refreshLook = () => { player.bean.setLook(S.look.variety, S.look); player.bean.setHold(['hoe', 'can', 'seeds', 'basket', 'fert'][S.tool], S.tools[['hoe', 'can', 'seeds', 'basket', 'fert'][S.tool]]); G.portrait(); };
-  G.setQuality = q => { S.settings.quality = q; comic.setQuality(q); G.ui.toast('Graphics: *' + ({ high: 'Quality', low: 'Fast', ultra: 'Ultra Fast' })[q] + '*', 'info'); G.ui.refresh(); };
+  G.portrait = () => { G.faceCanvas({ variety: S.look.variety, look: S.look, solid: true }, pCanvas); G.ui.setFace(pCanvas); };
+  G.refreshLook = () => { player.bean.setLook(S.look.variety, S.look); G.portrait(); };
+  // graphics modes: everything changes at once, right away, and is remembered
+  G.applyGraphics = q => {
+    const cfg = GFX[q];
+    comic.setQuality(q); sky.setGfx(cfg, renderer, scene); world.setDetail(cfg); fx.density = cfg.particles; setBeanDetail(cfg.beanDetail);
+    camera.far = cfg.draw + 70; camera.updateProjectionMatrix();
+    document.body.dataset.gfx = q;
+  };
+  G.setQuality = (q, manual = true, silent = false) => {
+    if (!GFX[q]) return;
+    S.settings.quality = q; if (manual) S.settings.qualityManual = true;
+    G.applyGraphics(q); G.save();
+    if (!silent) G.ui.toast('🎨 Graphics: *' + GFX[q].name + '*', 'info');
+    G.ui.refresh();
+  };
+  G.applyGraphics(S.settings.quality);
   G.refreshLook();
   setVolumes({ master: S.settings.master, music: S.settings.music, sfx: S.settings.sfx });
 
@@ -93,7 +118,7 @@ async function boot() {
       away = { time: h ? `${h} h ${m} min` : `${m} min`, grown, drops };
     }
   }
-  G.selectTool(S.tool || 0);
+  G.jobs = []; G.fixSelection(); G.select(S.sel, true);
   cam.update(0, player.pos, player.vel, true);
   addEventListener('resize', () => { comic.resize(); });
   const saveNow = () => { if (!G.resetting) G.save(); };
@@ -103,7 +128,7 @@ async function boot() {
   // ---- title ----
   let playing = false, t0 = performance.now();
   const qBox = $('#quality');
-  const drawQ = () => { qBox.innerHTML = ''; for (const [k, l] of [['high', 'Quality'], ['low', 'Fast'], ['ultra', 'Ultra Fast']]) { const b = document.createElement('button'); b.textContent = l; b.className = S.settings.quality === k ? 'on' : ''; b.onclick = () => { S.settings.quality = k; comic.setQuality(k); drawQ(); }; qBox.append(b); } };
+  const drawQ = () => { qBox.innerHTML = '<span>Graphics:</span>'; for (const [k, l] of [['high', '🌟 Normal'], ['low', '⚡ Fast'], ['ultra', '🚀 Ultra Fast']]) { const b = document.createElement('button'); b.textContent = l; b.className = S.settings.quality === k ? 'on' : ''; b.onclick = () => { G.setQuality(k, true, true); drawQ(); }; qBox.append(b); } };
   drawQ();
   const playBtn = $('#play'); playBtn.disabled = false; playBtn.textContent = isNew ? 'PLAY' : 'CONTINUE';
   $('#loading').textContent = isNew ? '' : `Day ${S.day} · Level ${S.level} · ${S.coins} coins`;
@@ -111,12 +136,29 @@ async function boot() {
     if (playing) return; playing = true; unlock(); sfx.quest();
     document.body.classList.remove('title');
     cam.distT = 23; cam.yawT = 0;
-    if (isNew) { G.ui.banner('Welcome to Bean Farm!', 'Talk to *Old Pinto* by the seed crate (walk with *WASD*, talk with *E*)', 'good'); }
+    if (!S.flags.tutorial) setTimeout(() => G.tutorial.start(), 600);
     else if (away) G.menus.welcomeBack(away);
     else G.ui.toast('Welcome back to *' + S.farmName + '*!', 'good');
   };
   playBtn.addEventListener('click', start);
   addEventListener('keydown', e => { if (!playing && (e.code === 'Enter' || e.code === 'Space')) start(); });
+
+  // ---- if a device struggles (and the player never picked a mode), step down once in a while ----
+  let wdT = 0, wdFrames = 0, wdSlow = 0, wdWait = 8;
+  function watchdog(dt) {
+    if (S.settings.qualityManual || S.settings.quality === 'ultra' || document.hidden) return;
+    wdT += dt; wdFrames++; wdWait -= dt;
+    if (wdT < 4) return;
+    const fps = wdFrames / wdT; wdT = 0; wdFrames = 0;
+    if (wdWait > 0) return;
+    wdSlow = fps < 26 ? wdSlow + 1 : 0;
+    if (wdSlow >= 2) {
+      wdSlow = 0; wdWait = 12;
+      const next = S.settings.quality === 'high' ? 'low' : 'ultra';
+      G.setQuality(next, false, true);
+      G.ui.toast('🎨 Switched to *' + GFX[next].name + '* graphics so the game runs smoother. You can change it in ⚙️ Settings.', 'info');
+    }
+  }
 
   // ---- loop ----
   let last = performance.now(), fpsT = 0, frames = 0;
@@ -133,13 +175,14 @@ async function boot() {
         creatures.update(dt, { night: sky.night > 0.5, hours: G.hours % 24, player: player.pos });
         farm.update(dt, { night: sky.night > 0.5, rain: false, spirits: [] });
         input.endFrame();
-      } else G.update(dt);
+      } else { G.update(dt); G.tutorial.update(dt); watchdog(dt); }
       cam.update(dt, player.pos, player.vel);
       sky.update(dt, G.hours % 24, cam.look, camera.position);
       world.update(dt, sky.night);
       fx.setScale(innerHeight * renderer.getPixelRatio());
       fx.update(dt, sky.night, player.pos);
       world.fadeFor(player.pos.x, player.pos.z);
+      world.updateDraw(dt, cam.look.x, cam.look.z);
       if (Math.random() < dt * 1.2) for (const c of world.chimneys) fx.burst('smoke', c.x, c.y, c.z, 1);
       comic.render();
       input.endFrame();

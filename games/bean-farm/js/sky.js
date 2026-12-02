@@ -2,7 +2,7 @@
 // noons bright, evenings orange and nights a cozy blue (still easy to see). Weather: sunny, cloudy,
 // rain (waters every crop), thunderstorms (lightning!), fog, and snow in the Crystal Garden. A rainbow
 // can follow the rain.
-import { THREE, clamp, lerp, smooth, rand, fxLayer } from './engine.js';
+import { THREE, clamp, lerp, smooth, rand, fxLayer, LAYER_FX } from './engine.js';
 
 const KEYS = [   // hour, sun colour, sun power, sky light, ground light, hemi power, fog/background
   [0, '#8f9fe6', 0.7, '#7a8ad0', '#34405a', 1.4, '#243262'],
@@ -40,6 +40,8 @@ export class Sky {
     this.amb = new THREE.AmbientLight(0xffffff, 0.25); scene.add(this.amb);
     // a warm little lantern glow around the player after dark
     this.lantern = new THREE.PointLight(0xffd9a0, 0, 11, 1.4); scene.add(this.lantern);
+    // lights shine on the effects layer too (grass is drawn in the effects pass)
+    for (const l of [this.hemi, this.sun, this.amb, this.lantern]) l.layers.enable(LAYER_FX);
     this.night = 0; this.flash = 0; this.nextBolt = 5;
     this.wx = { rain: 0, storm: 0, fog: 0, cloud: 0, snow: 0, rainbow: 0 };
     this.want = { rain: 0, storm: 0, fog: 0, cloud: 0, snow: 0 };
@@ -47,7 +49,7 @@ export class Sky {
     const RN = 1100, rg = new THREE.BufferGeometry(), rp = new Float32Array(RN * 6);
     this.rainD = []; for (let i = 0; i < RN; i++) this.rainD.push({ x: rand(-30, 30), y: rand(0, 26), z: rand(-24, 24), s: rand(22, 30) });
     rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
-    this.rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xbfd8ff, transparent: true, opacity: 0.55 })); this.rain.frustumCulled = false; fxLayer(this.rain); scene.add(this.rain);
+    this.rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xdbe9ff, transparent: true, opacity: 0.6, depthWrite: false })); this.rain.frustumCulled = false; fxLayer(this.rain); scene.add(this.rain);
     // snow: soft flakes
     const SN = 700, sg = new THREE.BufferGeometry(), sp = new Float32Array(SN * 3);
     this.snowD = []; for (let i = 0; i < SN; i++) this.snowD.push({ x: rand(-30, 30), y: rand(0, 22), z: rand(-24, 24), s: rand(1.2, 2.4), p: rand(0, 6) });
@@ -65,7 +67,20 @@ export class Sky {
     this.cloudTex = ctex;
     this.clouds = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshBasicMaterial({ map: ctex, transparent: true, opacity: 0.0, depthWrite: false, color: 0x1a2a40 }));
     this.clouds.rotation.x = -Math.PI / 2; this.clouds.renderOrder = 2; fxLayer(this.clouds); scene.add(this.clouds);
-    this.onBolt = null;
+    this.onBolt = null; this.density = 1; this.fogK = 1;
+  }
+  // graphics mode: shadows, how far the fog starts, how much rain/snow, the lantern light
+  setGfx(cfg, renderer, scene) {
+    this.density = cfg.particles; this.fogK = cfg.fog;
+    const S = this.sun.shadow, changed = renderer.shadowMap.enabled !== cfg.shadows || S.mapSize.x !== cfg.shadowSize || (renderer.shadowMap.type === THREE.PCFSoftShadowMap) !== cfg.soft || this.lantern.visible !== cfg.lantern;
+    renderer.shadowMap.enabled = cfg.shadows; this.sun.castShadow = cfg.shadows;
+    renderer.shadowMap.type = cfg.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    if (S.mapSize.x !== cfg.shadowSize) { S.mapSize.set(cfg.shadowSize, cfg.shadowSize); if (S.map) { S.map.dispose(); S.map = null; } }
+    const box = cfg.shadowSize >= 2048 ? 34 : 26; const c = S.camera; c.left = -box; c.right = box; c.top = box; c.bottom = -box; c.updateProjectionMatrix();
+    this.lantern.visible = cfg.lantern;
+    renderer.shadowMap.needsUpdate = true;
+    // materials have to be rebuilt once when shadows or lights change
+    if (changed) { const seen = new Set(); scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) if (!seen.has(m)) { seen.add(m); m.needsUpdate = true; } }); }
   }
   // which weather now (for the day) + whether we are in snow land
   setWeather(name, snowy) {
@@ -96,11 +111,11 @@ export class Sky {
     const grey = c2.set('#9aa8b8'); fogC.lerp(grey, wx.cloud * 0.35 + wx.rain * 0.15);
     fogC.lerp(c2.set('#e8eef4'), wx.fog * 0.75 + wx.snow * 0.4);
     this.scene.fog.color.copy(fogC); this.scene.background.copy(fogC);
-    this.scene.fog.near = lerp(60, 14, wx.fog) - wx.snow * 20; this.scene.fog.far = lerp(150, 70, wx.fog) - wx.snow * 40;
+    this.scene.fog.near = (lerp(60, 14, wx.fog) - wx.snow * 20) * this.fogK; this.scene.fog.far = (lerp(150, 70, wx.fog) - wx.snow * 40) * this.fogK;
     this.amb.intensity = 0.22 + wx.cloud * 0.12 + this.night * 0.18;
     this.night = 1 - smooth(5.2, 6.6, hours) + smooth(18.6, 20.2, hours);
     this.night = clamp(this.night, 0, 1);
-    this.lantern.intensity = this.night * 9; this.lantern.position.set(focus.x, focus.y + 2.6, focus.z + 0.6);
+    this.lantern.intensity = this.lantern.visible ? this.night * 9 : 0; this.lantern.position.set(focus.x, focus.y + 2.6, focus.z + 0.6);
     // the sun moves across the sky (the moon at night)
     const day = clamp((hours - 6) / 13, 0, 1), ang = lerp(-1.1, 1.1, day);
     const dir = this.night > 0.5 ? new THREE.Vector3(-0.4, 0.85, 0.35) : new THREE.Vector3(Math.sin(ang) * 0.75, 0.55 + Math.cos(ang) * 0.35, 0.42);
@@ -113,7 +128,7 @@ export class Sky {
     const rk = clamp(wx.rain, 0, 1.4);
     this.rain.visible = rk > 0.03;
     if (this.rain.visible) {
-      const p = this.rain.geometry.attributes.position, n = Math.floor(this.rainD.length * Math.min(1, rk));
+      const p = this.rain.geometry.attributes.position, n = Math.floor(this.rainD.length * Math.min(1, rk) * Math.max(0.35, this.density));
       for (let i = 0; i < this.rainD.length; i++) {
         const d = this.rainD[i];
         d.y -= d.s * dt; d.x -= d.s * dt * 0.12;
@@ -127,7 +142,7 @@ export class Sky {
     if (this.snow.visible) {
       const p = this.snow.geometry.attributes.position, T0 = performance.now() / 1000;
       this.snowD.forEach((d, i) => { d.y -= d.s * dt; if (d.y < 0) { d.y = 22; d.x = rand(-30, 30); d.z = rand(-24, 24); } p.setXYZ(i, focus.x + d.x + Math.sin(T0 + d.p) * 0.6, focus.y + d.y, focus.z + d.z); });
-      p.needsUpdate = true; this.snow.material.opacity = wx.snow;
+      p.needsUpdate = true; this.snow.material.opacity = wx.snow; this.snow.geometry.setDrawRange(0, Math.round(this.snowD.length * Math.max(0.35, this.density)));
     }
     // lightning
     this.flash = Math.max(0, this.flash - dt * 3);

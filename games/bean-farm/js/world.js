@@ -29,12 +29,12 @@ export const LAKE = { x: 12, z: -74, rx: 8, rz: 5.5 };
 export const PEN = { x0: 8, x1: 24, z0: 12.5, z1: 25, gate: 16 };
 export const FIELD0 = { x: -10, z: -8 };
 export const FARM = {
-  spawn: { x: -16, z: -10.6 }, door: { x: -16, z: -11.4 }, shed: { x: -4, z: -15.2 }, crate: { x: 4, z: -15.6 }, well: { x: 9, z: -15 },
-  stand: { x: 19, z: -12.3 }, compost: { x: -8.8, z: -16.1 }, mailbox: { x: 24, z: -7 }, sign: { x: 26.5, z: 4.5 }, trough: { x: 10.5, z: 14.5 }
+  spawn: { x: -16, z: -10.6 }, door: { x: -16, z: -11.4 }, shed: { x: -4, z: -15.2 }, buy: { x: 4.5, z: -12.6 }, sell: { x: 14, z: -12.6 },
+  compost: { x: -8.8, z: -16.1 }, mailbox: { x: 24, z: -7 }, sign: { x: 26.5, z: 4.5 }, trough: { x: 10.5, z: 14.5 }
 };
 // named places villagers walk between
 export const SPOTS = {
-  crate: [6.6, -15.2], farmsign: [24.5, 2], barn: [61.9, -11.2], barnDoor: [60, -11.4], store: [77.2, -12.2], storeDoor: [75, -12.4], lab: [94, -11.6], labDoor: [92, -11.6],
+  crate: [8.2, -12.4], farmsign: [24.5, 2], barn: [61.9, -11.2], barnDoor: [60, -11.4], store: [77.2, -12.2], storeDoor: [75, -12.4], lab: [94, -11.6], labDoor: [92, -11.6],
   cafe: [64.2, 18.9], cafeDoor: [62, 18.8], hut: [80.2, 18.3], hutDoor: [78, 18.2], boutique: [97.2, 18.9], boutiqueDoor: [95, 18.8],
   plaza: [76, 5], bench1: [70, 4.6], bench2: [82, 4.6], fountain: [76, -5.2], board: [68, -2.2], hammock: [103, -1.8], tables: [58, 21.5],
   gate_meadow: [0, -24], street_w: [56, -6], street_e: [100, -5], lane: [70.5, 21], lane2: [86, 21], dance: [76, 7.5]
@@ -288,9 +288,15 @@ export class World {
     if (o.w) this.box(x, z, o.w, o.d, 0, o.pad || 0);
     if (o.r) this.circle(x, z, o.r);
     if (o.fade) this.fadeables.push({ obj, x, z, w: o.w, d: o.d, h: o.fade });
+    this.lastPut = obj;
     return obj;
   }
-  interact(o) { this.inter.push(o); return o; }
+  // something you can click or use with E; it remembers the model just placed so clicks on it count
+  interact(o) {
+    const L = this.lastPut;
+    if (!o.obj && L && Math.hypot(L.position.x - o.x, L.position.z - o.z) < 6) o.obj = L;
+    this.inter.push(o); return o;
+  }
 
   // ---------- the farm ----------
   buildFarm() {
@@ -301,12 +307,11 @@ export class World {
     this.interact({ id: 'home', x: F.door.x, z: F.door.z, r: 1.8, label: 'Go Home', icon: '🏠' });
     this.put(P.shed(), -4, -18, { w: 5.2, d: 4.2, fade: 4 });
     this.interact({ id: 'shed', x: F.shed.x, z: F.shed.z, r: 1.8, label: 'Storage Shed', icon: '📦' });
-    this.put(P.seedHut(), 4, -17.5, { w: 3.2, d: 1.8 });
-    this.interact({ id: 'crate', x: F.crate.x, z: F.crate.z, r: 1.8, label: 'Seed Crate', icon: '🌱' });
-    this.put(P.well(), F.well.x, F.well.z, { r: 1.2 });
-    this.interact({ id: 'well', x: F.well.x, z: F.well.z, r: 2.4, label: 'Refill Can', icon: '💧' });
-    this.put(P.veggieStand(), 19, -14, { w: 4.6, d: 1.6 });
-    this.interact({ id: 'stand', x: F.stand.x, z: F.stand.z, r: 2.0, label: 'Veggie Stand', icon: '🪙' });
+    // the two market stands: blue BUY (seeds) and green SELL (crops)
+    this.put(P.marketStand('buy'), 4.5, -14.4, { w: 4.8, d: 1.8 });
+    this.interact({ id: 'buy', x: F.buy.x, z: F.buy.z, r: 2.4, label: 'BUY seeds', icon: '🌱' });
+    this.put(P.marketStand('sell'), 14, -14.4, { w: 4.8, d: 1.8 });
+    this.interact({ id: 'sell', x: F.sell.x, z: F.sell.z, r: 2.4, label: 'SELL crops', icon: '🪙' });
     this.put(P.compostBin(), -8.8, -17.5, { w: 1.5, d: 1.5 });
     this.interact({ id: 'compost', x: F.compost.x, z: F.compost.z, r: 1.6, label: 'Compost Bin', icon: '♻️', building: 'farmCompost' });
     this.mailbox = this.put(P.mailbox(), F.mailbox.x, F.mailbox.z, { r: 0.35 });
@@ -325,10 +330,10 @@ export class World {
     const ps = P.signBoard('CREATURES', 2.2, 0.5); ps.position.set(pen.gate, 1.4, pen.z0 - 0.1); this.root.add(ps);
     const hut = P.house({ w: 4, d: 3, h: 2.0, wall: '#e8c896', roof: '#c94a3a', roofH: 1.0, windows: 0, door: '#7a4a2a' }); this.put(hut, 20.5, 22.2, { w: 4.2, d: 3.2 });
     // lamps, benches, a few fences and flowers
-    for (const [x, z] of [[-13, -11.6], [13.8, -11.7], [27.6, -2.2], [-13, 10.8], [18, 11.2], [1.6, -26]]) this.lamp(x, z);
+    for (const [x, z] of [[-13, -11.6], [9.3, -12.4], [27.6, -2.2], [-13, 10.8], [18, 11.2], [1.6, -26]]) this.lamp(x, z);
     this.put(P.bench(), -22, 2.2, { w: 2.2, d: 0.7 });
     this.root.add(P.fenceLine(-26, -24, -21.5, -24), P.fenceLine(-10.5, -24, 26, -24));
-    for (const [x, z] of [[-11.6, -13.8], [-20.6, -13.8], [10.6, -13.2], [7.4, -13.2]]) this.put(P.flowerPot(), x, z, { r: 0.3 });
+    for (const [x, z] of [[-11.6, -13.8], [-20.6, -13.8], [19.2, -13.4], [21, -13.4]]) this.put(P.flowerPot(), x, z, { r: 0.3 });
   }
   lamp(x, z) {
     const l = this.put(P.lampPost(), x, z, { r: 0.22 });
@@ -488,7 +493,7 @@ export class World {
       };
       return m;
     };
-    const dummy = new THREE.Object3D(), CH = 48;
+    const dummy = new THREE.Object3D(), CH = 48; this.chunks = [];
     for (const [kind, list] of Object.entries(kinds)) {
       const geo = kind === 'grass' ? P.grassGeo() : kind === 'flower' ? P.flowerGeo() : kind === 'mushroom' ? P.mushroomGeo() : P.treeGeo(kind);
       const mat = mkMat(kind), chunks = new Map();
@@ -505,6 +510,9 @@ export class World {
         im.castShadow = !small; im.receiveShadow = true;
         if (kind === 'grass') fxLayer(im);
         this.root.add(im);
+        let cx = 0, cz = 0; for (const it of items) { cx += it.x; cz += it.z; } cx /= items.length; cz /= items.length;
+        let r = 0; for (const it of items) r = Math.max(r, Math.hypot(it.x - cx, it.z - cz));
+        this.chunks.push({ im, kind, x: cx, z: cz, r: r + 6, total: items.length, small });
       }
     }
   }
@@ -543,6 +551,21 @@ export class World {
   rename(name) {
     const b = this.signObj.userData.board;
     b.material.map = P.signTex(name.toUpperCase(), '#fff0c8', '#2f6f3a', 256, Math.round(256 * 1.1 / 3.6)); b.material.needsUpdate = true;
+  }
+
+  // graphics mode: how much grass and how many flowers, and how far to draw
+  setDetail(cfg) {
+    this.gfx = cfg;
+    for (const c of this.chunks) {
+      const k = c.kind === 'grass' ? cfg.grass : c.kind === 'flower' ? cfg.flowers : c.kind === 'mushroom' ? Math.max(0.5, cfg.flowers) : 1;
+      c.im.count = Math.max(1, Math.round(c.total * k));
+    }
+    this.drawT = 0;
+  }
+  updateDraw(dt, x, z) {
+    if (!this.gfx) return;
+    this.drawT -= dt; if (this.drawT > 0) return; this.drawT = 0.3;
+    for (const c of this.chunks) { const d = Math.hypot(c.x - x, c.z - z) - c.r; c.im.visible = d < (c.small ? this.gfx.detail : this.gfx.draw); }
   }
 
   // things that hide the player (roofs) fade when the player walks behind them

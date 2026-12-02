@@ -74,7 +74,7 @@ export class Builder {
     this.objs.push(o);
     if (animate) { this.fx.burst('dust', c.x, 0, c.z, 16); this.fx.burst('sparkle', c.x, 0.5, c.z, 10); }
     // interactions
-    if (['compost', 'bench', 'beehive'].includes(b.type)) o.inter = this.world.interact({ id: 'build_' + b.id, x: c.x, z: c.z + d * TILE / 2 + 0.6, r: 1.6, label: BUILDS[b.type].name, icon: BUILDS[b.type].icon, build: b });
+    if (['compost', 'bench', 'beehive'].includes(b.type)) o.inter = this.world.interact({ obj, id: 'build_' + b.id, x: c.x, z: c.z + d * TILE / 2 + 0.6, r: 1.6, label: BUILDS[b.type].name, icon: BUILDS[b.type].icon, build: b });
     return o;
   }
   remove(o) {

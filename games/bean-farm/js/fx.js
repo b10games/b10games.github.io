@@ -49,7 +49,7 @@ export class FX {
     // night glows (additive)
     this.glowMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: `uniform sampler2D map; varying vec4 vCol; void main(){ vec2 p = gl_PointCoord - .5; float d = length(p) * 2.; float a = smoothstep(1., 0., d); a *= a; gl_FragColor = vec4(vCol.rgb, a * vCol.a); }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { map: { value: null }, scale: { value: 400 } } });
-    this.glows = null; this.flies = null;
+    this.glows = null; this.flies = null; this.density = 1;
   }
   // spawn one particle: o = {x,y,z, vx,vy,vz, g, drag, life, size, color, frame, spin, grow, fade}
   spawn(o) {
@@ -58,6 +58,8 @@ export class FX {
     this.p.push({ i, x: o.x, y: o.y, z: o.z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, g: o.g ?? 0, drag: o.drag ?? 0, life: o.life ?? 1, t: 0, size: o.size ?? 1, grow: o.grow ?? 0, r: c.r, gg: c.g, b: c.b, a: o.a ?? 1, frame: o.frame ?? 0, rot: o.rot ?? rand(0, 6.28), spin: o.spin ?? 0, wob: o.wob || 0 });
   }
   burst(kind, x, y, z, n = 8, o = {}) {
+    // fewer particles in the faster graphics modes (feedback like coins and hearts always shows)
+    if (this.density < 1) { const keep = ['coin', 'heart', 'z', 'note', 'water'].includes(kind) ? 1 : 0, f = n * this.density; n = Math.max(keep, Math.floor(f) + (Math.random() < f % 1 ? 1 : 0)); }
     for (let k = 0; k < n; k++) {
       const a = rand(0, Math.PI * 2), s = rand(0.5, 1);
       switch (kind) {
@@ -125,6 +127,7 @@ export class FX {
         fp.setXYZ(i, f.x, f.y, f.z); fc.setW(i, night * (0.55 + 0.45 * Math.sin(t * 3 + f.ph * 5)));
       });
       fp.needsUpdate = fc.needsUpdate = true;
+      this.flies.geometry.setDrawRange(0, Math.round(this.fly.length * Math.max(0.3, this.density)));
       this.flies.visible = this.glows.visible = night > 0.02;
     }
   }
