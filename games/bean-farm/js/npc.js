@@ -101,7 +101,7 @@ export class NPCs {
   }
   target(v, h) {
     const S = this.S;
-    if (v.id === 'pinto') { const [x, z] = SPOTS.crate; return { x, z, act: 'work' }; }
+    if (v.id === 'pinto') { const [x, z] = this.pintoAt === 'sell' ? SPOTS.sellBack : SPOTS.crate; return { x, z, act: 'stand' }; }
     if (v.def.extra) {
       const i = +v.id.slice(5);
       if (h < 7 + i * 0.3 || h >= 20.5 + (i % 3) * 0.4) { const d = ['barnDoor', 'storeDoor', 'cafeDoor', 'hutDoor', 'boutiqueDoor', 'labDoor'][i]; return { x: SPOTS[d][0], z: SPOTS[d][1], act: 'inside' }; }
@@ -123,6 +123,18 @@ export class NPCs {
     const P = ctx.player.pos;
     for (const v of this.list) {
       const B = v.bean, far = Math.hypot(v.pos.x - P.x, v.pos.z - P.z);
+      // teleporting: a quick spin, a puff of grey smoke, gone... and the same in reverse over there
+      if (v.tp) {
+        const T = v.tp; T.t += dt; const R = B.root;
+        if (T.t < 0.5) { R.rotation.y += dt * 30 * (0.4 + T.t); const k = 1 - Math.max(0, T.t - 0.3) / 0.2 * 0.6; R.scale.setScalar(1.2 * k); if (!T.p1 && T.t > 0.32) { T.p1 = 1; this.fx.burst('poof', v.pos.x, v.pos.y, v.pos.z, 16); this.sfx && this.sfx.poof(); } }
+        else if (!T.moved) { T.moved = 1; R.visible = false; v.pos.set(T.x, this.world.groundY(T.x, T.z), T.z); v.goal = [T.x, T.z]; v.path = []; }
+        if (T.t > 0.62 && !T.p2) { T.p2 = 1; this.fx.burst('poof', T.x, v.pos.y, T.z, 16); this.sfx && this.sfx.poof(); }
+        if (T.t > 0.72) { R.visible = true; const u = Math.min(1, (T.t - 0.72) / 0.45); R.scale.setScalar(1.2 * (0.4 + 0.6 * u + Math.sin(u * Math.PI) * 0.15)); R.position.copy(v.pos); R.rotation.y = (1 - u) * 12; }
+        if (T.t > 1.2) { v.tp = null; R.scale.setScalar(1.2); v.yaw = 0; const cb = T.onDone; if (cb) cb(); }
+        if (R.visible) B.update(dt, { speed: 0, grounded: true });
+        v.bubble.visible = false; v.tag.visible = false;
+        continue;
+      }
       if (v.sleepwalk && !v.talking) { v.bubble.visible = far < 6; v.bubble.material.map = BUBBLES.zzz; v.bubble.position.set(v.pos.x, v.pos.y + 2.4, v.pos.z); v.tag.visible = false; continue; }
       // decide where to be (stalls and the Ancient Bean stay put)
       if (!v.def.stall && v.id !== 'ancient' && !v.talking) {
@@ -150,7 +162,7 @@ export class NPCs {
         else if (want && (!B.act || B.act.name !== want)) B.play(want, { loop: true });
         else if (!want && B.act && B.act.loop) B.stop();
         if (v.act === 'work' || v.act === 'read') v.yaw = dampAngle(v.yaw, v.act === 'read' ? Math.PI : 0, 3, dt);
-        if (v.act === 'sit') v.yaw = dampAngle(v.yaw, 0, 3, dt);
+        if (v.act === 'sit' || v.act === 'stand') v.yaw = dampAngle(v.yaw, 0, 3, dt);
       }
       if (v.hidden) continue;
       v.pos.y = damp(v.pos.y, this.world.groundY(v.pos.x, v.pos.z), 12, dt);
@@ -181,6 +193,7 @@ export class NPCs {
       if (v.tag.visible) v.tag.position.set(v.pos.x, v.pos.y + h - 0.55 + (show ? 0 : 0.4), v.pos.z);
     }
   }
+  teleport(v, x, z, onDone) { if (v.tp) return; v.talking = false; v.bean.stop(); v.tp = { t: 0, x, z, onDone }; }
   // the closest villager that can talk, within r metres
   nearest(x, z, r = 2.4) {
     let best = null, bd = r;

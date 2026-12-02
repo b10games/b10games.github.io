@@ -44,6 +44,7 @@ export class UI {
       <div id="panel"><div class="box"><div class="head"><h2></h2><button class="x">✕</button></div><div class="tabs"></div><div class="body"></div></div></div>
       <div id="emotes"></div>
       <div id="touch"><div id="joy"><div id="knob"></div></div><div id="tbtns"><button id="tb-act">E</button><button id="tb-jump">⤒</button><button id="tb-run">🏃</button></div></div>
+      <div id="cinebars"><div class="top"></div><div class="bot"><span id="cinecap"></span><button id="cineskip">Skip ⏭</button></div></div>
       <div id="fade"></div>`;
     this.hot = $('#hotbar');
     // the seed bar: tap a seed, then tap the field
@@ -54,6 +55,7 @@ export class UI {
     });
     this.root.querySelectorAll('#menubtns button').forEach(b => b.addEventListener('click', () => G.input.press(b.dataset.k)));
     $('#panel .x').addEventListener('click', () => this.close());
+    $('#cineskip').addEventListener('click', () => G.skipCine());
     $('#panel').addEventListener('mousedown', e => { if (e.target.id === 'panel') this.close(); });
     $('#dialog').addEventListener('click', e => { if (!e.target.closest('.choices')) this.advance(); });
     $('#emotes').innerHTML = [['wave', '👋 Wave'], ['dance', '💃 Dance'], ['laugh', '😂 Laugh'], ['celebrate', '🎉 Cheer'], ['sad', '😢 Sad'], ['sleep', '😴 Nap']].map(([k, l]) => `<button data-e="${k}">${l}</button>`).join('');
@@ -118,18 +120,22 @@ export class UI {
   cropTip(info, x, z) {
     const el = $('#croptip');
     if (!info) { el.style.display = 'none'; this.tipKey = ''; return; }
-    const key = info.icon + info.name + info.pct + info.ready + info.touch;
+    const key = info.icon + info.name + info.pct + info.ready + info.touch + info.i + ',' + info.j;
     if (key !== this.tipKey) {
       this.tipKey = key;
-      el.className = info.ready ? 'ready' : '';
-      el.innerHTML = info.ready ? `<div class="ct-n"><span class="emo">${info.icon}</span> ${esc(info.name)}</div><div class="ct-r">✨ Ready! ${info.touch ? 'Tap' : 'Click'} to harvest</div>`
-        : `<div class="ct-n"><span class="emo">${info.icon}</span> ${esc(info.name)} <b>${info.pct}%</b></div><div class="ct-bar"><i style="width:${info.pct}%"></i></div>`;
+      el.className = (info.ready ? 'ready' : '') + (info.touch ? ' touch' : '');
+      el.innerHTML = (info.ready ? `<div class="ct-n"><span class="emo">${info.icon}</span> ${esc(info.name)}</div><div class="ct-r">✨ Ready! ${info.touch ? 'Tap' : 'Press E or click'} to harvest</div>`
+        : `<div class="ct-n"><span class="emo">${info.icon}</span> ${esc(info.name)} <b>${info.pct}%</b></div><div class="ct-bar"><i style="width:${info.pct}%"></i></div>`)
+        + (info.touch ? '<button class="ct-del">🗑️ Remove</button>' : '<div class="ct-h">🗑️ right-click or Delete to remove</div>');
+      const del = el.querySelector('.ct-del'); if (del) del.addEventListener('pointerdown', e => { e.stopPropagation(); this.G.removeCrop(info.i, info.j); this.cropTip(null); });
     }
     const p = this.G.project(x, 1.7, z);
     el.style.display = 'block'; el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
   }
   setFace(canvas) { const c = $('#face'), g = c.getContext('2d'); g.clearRect(0, 0, 128, 128); g.drawImage(canvas, 0, 0, 128, 128); }
 
+  // cutscene subtitles in the bottom black bar
+  cineCap(txt) { const c = $('#cinecap'); c.classList.remove('on'); if (!txt) return; void c.offsetWidth; c.innerHTML = hl(txt); c.classList.add('on'); }
   prompt(txt, key = 'E') { const p = $('#prompt'); if (!txt) { p.style.display = 'none'; this.lastPrompt = ''; return; } if (txt !== this.lastPrompt) { p.innerHTML = `<b>${key}</b>${hl(txt)}`; this.lastPrompt = txt; } p.style.display = ''; }
   buildHint(txt) { const b = $('#buildhint'); b.style.display = txt ? '' : 'none'; if (txt) b.innerHTML = txt; }
   toast(text, kind = 'info') {
@@ -152,7 +158,7 @@ export class UI {
   dialog(node) {
     if (!node) return this.closeDialog();
     this.dlg = Object.assign({ shown: 0 }, node);
-    const d = $('#dialog'); d.classList.add('on');
+    const d = $('#dialog'); d.classList.add('on'); document.body.classList.add('dlg-on');
     d.querySelector('.tab').innerHTML = `${esc(node.name)}${node.role ? `<span>${esc(node.role)}</span>` : ''}`;
     d.querySelector('.tab').style.background = node.color || '#ffffff';
     this.renderText(); this.renderChoices(false);
@@ -182,7 +188,7 @@ export class UI {
     this.closeDialog();
   }
   closeDialog() {
-    const d = this.dlg; this.dlg = null; $('#dialog').classList.remove('on'); $('#dialog .choices').innerHTML = ''; $('#dialog .choices').dataset.for = '';
+    const d = this.dlg; this.dlg = null; $('#dialog').classList.remove('on'); document.body.classList.remove('dlg-on'); $('#dialog .choices').innerHTML = ''; $('#dialog .choices').dataset.for = '';
     if (d && d.onClose) d.onClose();
   }
 
@@ -241,6 +247,8 @@ export class UI {
   setupTouch() {
     const G = this.G, joy = $('#joy'), knob = $('#knob');
     if (G.input.touch) document.body.classList.add('touch');
+    // some tablets only tell us they have touch when you touch them: switch on the joystick then
+    addEventListener('touchstart', () => { if (!document.body.classList.contains('touch')) { document.body.classList.add('touch'); G.input.touch = true; } }, { passive: true });
     let id = null, cx = 0, cy = 0;
     const move = (x, y) => { let dx = x - cx, dy = y - cy; const l = Math.hypot(dx, dy), m = 46; if (l > m) { dx *= m / l; dy *= m / l; } knob.style.transform = `translate(${dx}px, ${dy}px)`; G.input.joy = { x: dx / m, y: -dy / m, on: true }; };
     joy.addEventListener('touchstart', e => { const t = e.changedTouches[0]; id = t.identifier; const r = joy.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; move(t.clientX, t.clientY); e.preventDefault(); }, { passive: false });

@@ -234,12 +234,27 @@ h3.sec { font: 18px var(--title); margin: 14px 0 4px; }
 #quality { align-items: center; flex-wrap: wrap; justify-content: center; } #quality span { font: 700 14px var(--ui); color: #fff; text-shadow: 0 2px 0 var(--ink); margin-right: 4px; }
 @media (max-width: 640px) { .gfx-cards { grid-template-columns: 1fr; } .gfx-card { display: grid; grid-template-columns: 110px 1fr; column-gap: 10px; } .gfx-art { grid-row: span 6; } .gfx-card ul { display: none; } .gfx-who { min-height: 0; } }
 
+/* ---------- cutscene: black movie bars, no HUD ---------- */
+#cinebars > div { position: fixed; left: 0; right: 0; height: 0; background: #000; z-index: 30; overflow: hidden; transition: height .7s cubic-bezier(.6,0,.2,1); }
+#cinebars .top { top: 0; } #cinebars .bot { bottom: 0; display: flex; align-items: center; justify-content: center; }
+body.cinema #cinebars > div { height: 12.5vh; }
+#cinecap { font: 400 clamp(18px, 3.4vh, 30px) 'Lilita One', sans-serif; color: #fff; letter-spacing: .06em; opacity: 0; transform: translateY(8px); transition: opacity .35s, transform .35s; text-align: center; padding: 0 110px; }
+#cinecap.on { opacity: 1; transform: none; } #cinecap b, #cinecap em { color: #ffd23a; font-style: normal; font-weight: 400; }
+#cineskip { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); font: 700 14px var(--ui); color: #fff; background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.5); border-radius: 12px; padding: 6px 12px; cursor: pointer; }
+#cineskip:hover { background: rgba(255,255,255,.25); }
+#hud, #touch { transition: opacity .4s; }
+body.cinema #hud, body.cinema #touch, body.cinema #tut, body.cinema #emotes, body.cinema #tut-edge, body.cinema #tut-point, body.cinema #tut-hl { opacity: 0 !important; pointer-events: none !important; }
+@media (max-width: 600px) { #cinecap { padding: 0 86px 0 12px; } #cineskip { right: 10px; font-size: 12px; } }
+
 /* ---------- tutorial ---------- */
-#tut { position: absolute; left: 50%; top: 12px; transform: translate(-50%, -160%); width: min(560px, 94vw); background: var(--paper); border: 5px solid var(--ink); border-radius: 22px; box-shadow: inset 0 0 0 4px #fff, 0 7px 0 rgba(27,34,51,.3); padding: 10px 14px 12px; z-index: 7; pointer-events: auto; transition: transform .35s cubic-bezier(.3,1.4,.5,1); }
+#tut { position: absolute; left: 50%; top: auto; bottom: 112px; transform: translate(-50%, 0); width: min(560px, 94vw); background: var(--paper); border: 5px solid var(--ink); border-radius: 22px; box-shadow: inset 0 0 0 4px #fff, 0 7px 0 rgba(27,34,51,.3); padding: 10px 14px 12px; z-index: 7; pointer-events: auto; transition: transform .35s cubic-bezier(.3,1.4,.5,1); }
 #tut.on { transform: translate(-50%, 0); }
-#tut.low { top: auto !important; bottom: 138px; } body.touch #tut.low { bottom: 120px; }
+#tut.compact, body.touch #tut.compact { bottom: 8px; }
+body.dlg-on #tut { visibility: hidden; }   /* never cover the speech box: it says (click to continue) itself */
+body.touch #tut { bottom: 120px; }
+body.tut #prompt { bottom: auto; top: 70px; }
 #tut.pop { animation: tpop .45s cubic-bezier(.3,1.6,.5,1); }
-@keyframes tpop { 0% { transform: translate(-50%, 0) scale(.9); } 100% { transform: translate(-50%, 0) scale(1); } }
+@keyframes tpop { 0% { transform: translate(-50%, 12px) scale(.94); opacity: .4; } 100% { transform: translate(-50%, 0) scale(1); opacity: 1; } }
 #tut.ok { background: #e6ffd8; } #tut.ok .tut-title::after { content: ' ✔'; color: #2f9a3a; }
 .tut-top { display: flex; align-items: center; gap: 8px; }
 .tut-av { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 3.5px solid var(--ink); background: radial-gradient(circle at 50% 40%, #d8f3ff, #9fd6f0); overflow: hidden; margin-top: -26px; box-shadow: 0 0 0 3px #fff; }
@@ -260,7 +275,7 @@ h3.sec { font: 18px var(--title); margin: 14px 0 4px; }
 .tut-next:hover { transform: translateY(-2px); } .tut-next kbd { font-size: 11px; vertical-align: 2px; margin-left: 4px; }
 #tut.compact { width: min(420px, 80vw); padding: 6px 12px; } #tut.compact .tut-main { margin-top: 2px; } #tut.compact .tut-art, #tut.compact .tut-dots, #tut.compact .tut-who span, #tut.compact .tut-title { display: none; } #tut.compact .tut-text { font-size: 14px; } #tut.compact .tut-av { width: 34px; height: 34px; margin-top: 0; }
 body.tut #track { display: none; }
-body.tut #toasts { top: auto; bottom: 130px; }
+body.tut #toasts { top: 140px; bottom: auto; }
 body.tut #banner { top: 58%; }
 /* highlights */
 #tut-hl { position: fixed; z-index: 8; pointer-events: none; border: 5px solid #ffe14d; box-shadow: 0 0 0 4px var(--ink), 0 0 26px 8px rgba(255,225,77,.85); opacity: 0; transition: opacity .2s; animation: hlp 1s ease-in-out infinite; }
@@ -307,14 +322,14 @@ body.tut #banner { top: 58%; }
 .art-face { width: 64px; height: 64px; border-radius: 50%; border: 3.5px solid var(--ink); overflow: hidden; background: #d8f3ff; animation: pulse 1.6s infinite; } .art-face img { width: 100%; height: 100%; }
 .art-wave { position: absolute; right: 10px; top: 6px; font-size: 24px; animation: wave .8s infinite alternate; transform-origin: 70% 90%; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; } @keyframes wave { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
 .art-trophy { font-size: 44px; animation: pulse 1s infinite; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; } .art-conf { position: absolute; right: 8px; top: 4px; font-size: 22px; animation: wave .6s infinite alternate; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; }
-@media (max-width: 1180px) { #tut { top: 148px; } }
-@media (max-width: 760px) { #tut { top: 124px; } .tut-title { font-size: 18px; } .tut-text { font-size: 14px; } .tut-art { width: 86px; height: 70px; transform: scale(.9); } }
-@media (max-width: 480px) { body.touch #tut.low { bottom: 236px; } #tut { top: 108px; left: 8px; right: 54px; width: auto; transform: translate(0, -160%); } #tut.on, #tut.pop { transform: none; animation: none; } .tut-dots { display: none; } .tut-art { display: none; } }
+
+@media (max-width: 760px) { .tut-title { font-size: 18px; } .tut-text { font-size: 14px; } .tut-art { width: 86px; height: 70px; transform: scale(.9); } }
+@media (max-width: 480px) { #tut, body.touch #tut { bottom: 230px; left: 8px; right: 8px; width: auto; transform: none; } #tut.on, #tut.pop { transform: none; animation: none; } #tut.compact { bottom: 8px; } .tut-dots { display: none; } .tut-art { display: none; } }
 @media (max-height: 500px) {
-  #tut { top: 6px; width: min(440px, calc(100vw - 470px)); min-width: 300px; padding: 6px 10px 8px; border-width: 4px; }
+  #tut, body.touch #tut { bottom: 84px; width: min(440px, calc(100vw - 280px)); min-width: 300px; padding: 6px 10px 8px; border-width: 4px; }
   .tut-art { display: none; } .tut-dots { display: none; } .tut-title { font-size: 16px; } .tut-text { font-size: 13px; line-height: 1.25; } .tut-av { width: 32px; height: 32px; margin-top: 0; }
   .tut-next { font-size: 15px; padding: 3px 12px; margin-top: 4px; } .tut-skip { font-size: 13px; padding: 2px 8px; } .tut-main { margin-top: 4px; }
-  body.tut #toasts { bottom: 74px; } #tut.low, body.touch #tut.low { bottom: 84px; }
+  body.tut #toasts { bottom: 74px; } #tut.compact { bottom: 6px; }
 }
 
 
@@ -354,6 +369,19 @@ body.tut #seedhint { display: none; }
 .tut-prog .follow { color: #c47a00; font: 15px var(--title); animation: blink 1s infinite; }
 .tut-art .kbig.small { font-size: 16px; min-width: 46px; margin-left: 6px; }
 
+/* crop bubble extras, explode farm, bigger farm row */
+#croptip .ct-h { font: 600 11px var(--ui); opacity: .6; margin-top: 3px; white-space: nowrap; }
+#croptip.touch { pointer-events: auto; } #croptip .ct-del { margin-top: 5px; border: 3px solid var(--ink); background: #ffe2dc; border-radius: 10px; font: 700 13px var(--ui); padding: 3px 10px; }
+.red-tab { color: #e8423a; font-weight: 700; }
+.boom-box { text-align: center; padding: 10px; } .boom-ic { font-size: 64px; animation: pulse 1s infinite; } .boom-t { font: 34px var(--title); color: #e8423a; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
+.boom-btn { display: block; margin: 8px auto 4px !important; font-size: 22px !important; padding: 10px 30px !important; }
+.row.big-row { background: #eef6ff; border-left-color: #3a8bff; }
+/* tablets (iPad): bigger joystick and buttons */
+@media (min-width: 700px) and (min-height: 600px) {
+  body.touch #joy { width: 160px; height: 160px; left: 34px; bottom: 34px; } body.touch #knob { width: 68px; height: 68px; margin: -34px; }
+  body.touch #tbtns { grid-template-columns: 78px 78px; gap: 12px; right: 28px; bottom: 130px; } body.touch #tbtns button { width: 78px; height: 78px; font-size: 28px; } body.touch #tbtns #tb-act { width: 92px; height: 92px; font-size: 36px; }
+  body.touch #tut { bottom: 130px; }
+}
 /* no clock any more: menu buttons and the quest card move up */
 #menubtns { top: 14px; } #track { top: 70px; }
 @media (max-width: 760px) { #menubtns { top: 10px; } #track { top: 56px; } }

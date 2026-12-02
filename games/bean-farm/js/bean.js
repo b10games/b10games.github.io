@@ -26,7 +26,7 @@ export function beanGeometry(o = {}, segs = 34, rings = 26) {
   }
   for (let i = 0; i < rings; i++) for (let j = 0; j < segs; j++) {
     const a = i * (segs + 1) + j, b = a + segs + 1;
-    idx.push(a, b, a + 1, b, b + 1, a + 1);
+    idx.push(a, a + 1, b, b, a + 1, b + 1);          // counter-clockwise from outside (so the body is solid)
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -537,6 +537,7 @@ const ACTIONS = {
   sad: { dur: 1.8, f(u, P) { const k = S(0, 0.2, u) * (1 - S(0.85, 1, u)); P.lean = 0.35 * k; P.aLz = P.aRz = 0.02; P.sq = -0.08 * k; P.expr = 'sad'; } },
   sleep: { dur: 3, loop: true, f(u, P, b, t) { P.lean = 0.12 + Math.sin(t * 1.2) * 0.04; P.roll = 0.15; P.sq = Math.sin(t * 1.2) * 0.035 - 0.04; P.aLz = P.aRz = 0.05; P.expr = 'sleep'; } },
   sleepwalk: { dur: 2, loop: true, f(u, P, b, t) { P.aLx = P.aRx = -1.55; P.aLz = P.aRz = 0.08; P.roll = Math.sin(t * 2) * 0.1; P.lean = -0.05; P.expr = 'sleep'; P.lL = Math.sin(t * 4) * 0.4; P.lR = -Math.sin(t * 4) * 0.4; } },
+  push: { dur: 0.9, f(u, P) { const k = Math.sin(Math.min(1, u * 1.6) * Math.PI * 0.5); P.lean = 0.55 * k; P.aLx = P.aRx = -1.3 + 0.6 * k; P.aLz = P.aRz = 0.1; P.sq = -0.15 * k; P.lL = -0.4 * k; P.expr = u < 0.5 ? 'determined' : 'joy'; } },
   sit: { dur: 3, loop: true, f(u, P, b, t) { P.py = -0.18; P.lL = P.lR = -1.5; P.aLx = P.aRx = -0.3; P.sq = Math.sin(t * 2) * 0.015; } },
   fall: { dur: 1.8, f(u, P) {
     const down = S(0, 0.18, u), up = S(0.65, 0.95, u), k = down * (1 - up);

@@ -183,7 +183,7 @@ export const QUESTS = {
   m5: { main: true, title: 'Shopping Time', giver: 'pinto', desc: 'Click the blue BUY stand and buy new seeds to plant.', goals: [{ t: 'buy', n: 5, label: 'Buy 5 seeds at the BUY stand' }], reward: { xp: 40, coins: 40 }, next: 'm6' },
   m6: { main: true, title: 'Growing Up', giver: 'pinto', desc: 'Keep planting, harvesting and selling to reach level 3.', goals: [{ t: 'level', n: 3, label: 'Reach level 3' }], reward: { xp: 40, coins: 100 }, next: 'm7' },
   m7: { main: true, title: 'Tomato Time', giver: 'pinto', desc: 'Buy tomato seeds at the BUY stand, plant them and harvest 5 tomatoes.', goals: [{ t: 'harvest', crop: 'tomato', n: 5, label: 'Harvest 5 tomatoes' }], reward: { xp: 80, coins: 150, items: { fertilizer: 5 } }, next: 'm8' },
-  m8: { main: true, title: 'A Bigger Field', giver: 'pinto', desc: 'Reach level 4, then make your field bigger at the BUY stand (Farm tab).', goals: [{ t: 'level', n: 4, label: 'Reach level 4' }, { t: 'expand', n: 1, label: 'Make your field bigger' }], reward: { xp: 100, coins: 200 }, next: 'm9' },
+  m8: { main: true, title: 'A Bigger Farm', giver: 'pinto', desc: 'Buy a bigger farm at the blue BUY stand.', goals: [{ t: 'expand', n: 1, label: 'Buy a bigger farm' }], reward: { xp: 100, coins: 200 }, next: 'm9' },
   m9: { main: true, title: 'Creature Comforts', giver: 'pinto', desc: 'Buy a bean creature at the BUY stand (Animals tab). It lives in the pen on your farm.', goals: [{ t: 'adopt', n: 1, label: 'Get a bean creature' }], reward: { xp: 100, items: { creature_food: 5 } }, next: 'm10' },
   m10: { main: true, title: 'Feeding Time', giver: 'pinto', desc: 'Fill the trough in the pen so your creatures make more goodies.', goals: [{ t: 'feed', n: 2, label: 'Fill the trough 2 times' }], reward: { xp: 120, coins: 200 }, next: 'm11' },
   m11: { main: true, title: 'Pumpkin Patch', giver: 'pinto', desc: 'Pumpkins sell for lots of coins! Reach level 7 and harvest 3 pumpkins.', goals: [{ t: 'level', n: 7, label: 'Reach level 7' }, { t: 'harvest', crop: 'pumpkin', n: 3, label: 'Harvest 3 pumpkins' }], reward: { xp: 250, coins: 600 }, next: 'm12' },
@@ -207,5 +207,5 @@ export const SHOPS = {
   lab: { title: 'Dr. Lima\'s Lab', owner: 'lima', research: true },
   explore: { title: 'Explorer\'s Hut', owner: 'navy', regions: true }
 };
-export const FIELD_SIZES = [[8, 6], [12, 8], [16, 10]];
-export const FIELD_COST = [0, 1500, 6000];
+export const FIELD_SIZES = [[8, 6], [10, 7], [12, 8], [14, 9], [16, 10]];
+export const FIELD_COST = [0, 250, 800, 2000, 4500];

@@ -1,8 +1,8 @@
 // The game itself: inventory and coins, XP and levels, using tools on plots, talking to beans,
 // selling and buying, time of day, weather days, regions and gates, and saving.
-import { THREE, clamp, rand, pick, bus } from './engine.js';
+import { THREE, T, clamp, rand, pick, bus } from './engine.js';
 import { CROPS, ITEMS, BUILDS, CREATURES, VARIETIES, ACCESSORIES, REGIONS, QUESTS, SHOPS, NPCS, LEVEL_UNLOCKS, FIELD_SIZES, FIELD_COST, PEN_BASE, MOIST_TIME, DAY_LEN, xpFor, BASIC_CROPS, T as TILE } from './data.js';
-import { regionAt, FARM, POND, LAKE, PEN, AREAS, STALLS, ANCIENT } from './world.js';
+import { regionAt, FARM, POND, LAKE, PEN, AREAS, STALLS, ANCIENT, SPOTS, FIELD0 } from './world.js';
 import { gridAt, tileCenter, key } from './farm.js';
 import { produceModel } from './crops.js';
 import { rollWeather, WEATHER } from './sky.js';
@@ -18,6 +18,7 @@ export class Game {
     Object.assign(this, o);       // S, scene, camera, renderer, world, sky, fx, farm, player, cam, npcs, creatures, builder, quests, events, ui, input
     this.sfx = sfx; this.region = 'farm'; this.speaking = false; this.talkingTo = null; this.saveT = 20; this.stepT = 0;
     this.tmpV = new THREE.Vector3(); this.ray = new THREE.Raycaster(); this.mouseTile = null; this.party = false;
+    this.npcs.sfx = sfx; this.flyers = []; this.npcs.pintoAt = 'buy';
     bus.on('questStart', ({ Q }) => { this.ui.toast((Q.main ? '★ New quest: ' : 'New quest: ') + '*' + Q.title + '*', 'quest'); sfx.alert(); });
     bus.on('questDone', ({ id, Q }) => this.questDone(id, Q));
   }
@@ -105,7 +106,16 @@ export class Game {
     if (npc && (!inF || Math.hypot(npc.pos.x - P.x, npc.pos.z - P.z) < 1.7)) return { kind: 'npc', v: npc, label: (npc.sleepwalk ? 'Wake up ' : 'Talk to ') + npc.name };
     const mole = this.events.cur.find(e => e.kind === 'mole');
     if (mole) { const c = mole.pos(); if (Math.hypot(c.x - P.x, c.z - P.z) < 2) return { kind: 'mole', e: mole, label: 'Bonk the Mole Bean!' }; }
-    if (inF) return { kind: 'plot', i: t.i, j: t.j, a: this.plotAction(t.i, t.j) };
+    if (this.region === 'farm') {
+      // the plot in front, the one under the bean, or the closest one around it that has something to do
+      const fx = P.x + this.player.aim.x * 1.15, fz = P.z + this.player.aim.z * 1.15, g0 = gridAt(P.x, P.z), cand = [];
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const i = g0.i + di, j = g0.j + dj; if (!this.farm.inField(i, j)) continue; const c = tileCenter(i, j); cand.push({ i, j, d: Math.hypot(c.x - fx, c.z - fz) }); }
+      if (inF && !cand.some(c => c.i === t.i && c.j === t.j)) cand.push({ i: t.i, j: t.j, d: 0 });
+      cand.sort((a, b) => a.d - b.d);
+      const good = cand.find(c => c.d < 1.9 && this.plotAction(c.i, c.j).ok);
+      if (good) return { kind: 'plot', i: good.i, j: good.j, a: this.plotAction(good.i, good.j) };
+      if (inF) return { kind: 'plot', i: t.i, j: t.j, a: this.plotAction(t.i, t.j) };
+    }
     let best = null, bd = 99;
     for (const it of this.world.inter) { const d = Math.hypot(it.x - P.x, it.z - P.z); if (d < it.r && d < bd) { bd = d; best = it; } }
     const cr = this.creatures.nearest(P.x, P.z, 1.9);
@@ -127,7 +137,7 @@ export class Game {
   // ---------- doing things ----------
   act() {
     const f = this.focus(), P = this.player;
-    if (P.lock > 0 || P.bean.busy || !f) return;
+    if (P.lock > 0 || !f || this.cine) return;
     this.doFocus(f);
   }
   doFocus(f) {
@@ -137,7 +147,7 @@ export class Game {
     if (f.kind === 'mole') { P.faceTo(f.e.pos().x, f.e.pos().z); P.bean.play('till'); P.lock = 0.6; f.e.whack(); return; }
     if (f.kind === 'creature') { this.pet(f.o); return; }
     if (f.kind === 'inter') { this.useInter(f.it); return; }
-    if (f.kind === 'plot') { this.jobs = []; this.addJob(f.i, f.j, true); return; }
+    if (f.kind === 'plot') { this.jobs = []; if (f.a.ok) this.doPlot(f.i, f.j, f.a); else this.addJob(f.i, f.j, true); return; }
   }
   // field jobs: each clicked plot is visited in turn (drag over the field to queue many)
   addJob(i, j, single) {
@@ -151,7 +161,7 @@ export class Game {
   }
   runJobs() {
     const P = this.player;
-    if (!this.jobs.length || this.job || P.lock > 0 || P.bean.busy) return;
+    if (!this.jobs.length || this.job || P.lock > 0 || this.cine) return;
     const jb = this.job = this.jobs[0], c = tileCenter(jb.i, jb.j);
     const go = () => {
       const a = this.plotAction(jb.i, jb.j);
@@ -168,37 +178,152 @@ export class Game {
     }
   }
   doPlot(i, j, a) {
-    const S = this.S, P = this.player, F = this.farm, c = tileCenter(i, j);
-    P.faceTo(c.x, c.z);
+    const S = this.S, F = this.farm;
     if (a.name === 'plant') {
-      const seed = S.sel; P.lock = 0.45; P.bean.setHold('seeds');
-      P.bean.play('plant', { onEnd: () => P.bean.setHold(''), onHit: () => {
-        if (!this.count(seed) || !F.plant(i, j, ITEMS[seed].seedOf)) return;
-        this.take(seed); sfx.plant(); S.stats.planted++; bus.emit('plant', { n: 1, crop: ITEMS[seed].seedOf }); this.addXP(1);
-        this.fixSelection(); this.ui.lastHud = '';
-        if (!this.count(seed) && !this.seedsOwned().length) this.ui.toast('That was your last seed! Buy more at the blue *BUY* stand.', 'info');
-      } });
+      const seed = S.sel;
+      if (!this.count(seed) || !F.plant(i, j, ITEMS[seed].seedOf)) return;
+      this.take(seed); sfx.plant(); S.stats.planted++; bus.emit('plant', { n: 1, crop: ITEMS[seed].seedOf }); this.addXP(1);
+      this.fixSelection(); this.ui.lastHud = '';
+      if (!this.count(seed) && !this.seedsOwned().length) this.ui.toast('That was your last seed! Buy more at the blue *BUY* stand.', 'info');
     }
-    if (a.name === 'fert') {
-      const id = S.sel; P.lock = 0.5;
-      P.bean.play('fert', { onHit: () => { if (this.count(id) && F.fertilize(i, j, id === 'super_fert' ? 2 : 1)) { this.take(id); sfx.plant(); this.addXP(1); this.fixSelection(); } } });
-    }
-    if (a.name === 'harvest') {
-      P.lock = 0.55;
-      P.bean.play('harvest', { onHit: () => this.harvestAt(i, j) });
-    }
+    if (a.name === 'fert') { const id = S.sel; if (this.count(id) && F.fertilize(i, j, id === 'super_fert' ? 2 : 1)) { this.take(id); sfx.plant(); this.addXP(1); this.fixSelection(); } }
+    if (a.name === 'harvest') this.harvestAt(i, j);
   }
   harvestAt(i, j) {
     const S = this.S, P = this.player, F = this.farm;
     const luck = ((S.rainbowUntil || 0) > (S.playT || 0) ? 2 : 1) * (S.look.variety === 'rainbow' ? 2 : 1);
     const r = F.harvest(i, j, luck); if (!r) return;
     this.give(r.id, r.n); S.stats.harvested += r.n; bus.emit('harvest', { crop: r.id, n: r.n });
-    this.addXP((CROPS[r.id]?.xp || 4) * r.n); sfx.harvest(r.rare); this.cam.pulse(0.4);
-    const pm = produceModel(r.id); if (pm) { P.bean.carry(pm); pm.scale.setScalar(r.rare ? 1.6 : 1.3); }
-    P.bean.play('carry', { dur: 0.55, onEnd: () => P.bean.carry(null) }); P.lock = 0.35;
-    const p = P.pos; this.ui.float(`+${r.n} ${ITEMS[r.id].icon}`, p.x, p.y + 2.6, p.z, r.rare ? 'rare' : '');
-    if (r.rare) { S.stats.rare++; bus.emit('rare', { n: 1 }); this.ui.banner('RARE CROP!', 'You found a *' + ITEMS[r.id].name + '*!', 'rare'); this.fx.burst('confetti', p.x, p.y, p.z, 30); }
+    this.addXP((CROPS[r.id]?.xp || 4) * r.n); sfx.harvest(r.rare);
+    const c = tileCenter(i, j); this.flyProduce(r.id, c.x, c.z, r.rare);
+    this.ui.float(`+${r.n} ${ITEMS[r.id].icon}`, c.x, 1.6, c.z, r.rare ? 'rare' : '');
+    if (r.rare) { S.stats.rare++; bus.emit('rare', { n: 1 }); this.ui.banner('RARE CROP!', 'You found a *' + ITEMS[r.id].name + '*!', 'rare'); this.fx.burst('confetti', c.x, 0.3, c.z, 30); }
   }
+  // the produce jumps out of the soil and flies into the bean's pocket
+  flyProduce(id, x, z, big, delay = 0) {
+    const m = produceModel(id); if (!m) return;
+    m.scale.setScalar(big ? 1.5 : 1.2); m.position.set(x, 0.2, z); m.visible = delay <= 0; this.scene.add(m);
+    this.flyers.push({ m, x, z, t: -delay, spin: (Math.random() - 0.5) * 12 });
+  }
+  updateFlyers(dt) {
+    const P = this.player.pos;
+    for (let k = this.flyers.length - 1; k >= 0; k--) {
+      const f = this.flyers[k]; f.t += dt; if (f.t < 0) continue; f.m.visible = true;
+      if (f.t < 0.35) { const u = f.t / 0.35; f.m.position.set(f.x, 0.2 + Math.sin(u * Math.PI * 0.5) * 1.6, f.z); }
+      else { const u = Math.min(1, (f.t - 0.35) / 0.35), e = u * u; f.m.position.set(f.x + (P.x - f.x) * e, 1.8 + (P.y + 1.2 - 1.8) * e + Math.sin(u * Math.PI) * 0.6, f.z + (P.z - f.z) * e); f.m.scale.multiplyScalar(1 - dt * 1.6); }
+      f.m.rotation.y += f.spin * dt;
+      if (f.t > 0.7) { f.m.removeFromParent(); this.flyers.splice(k, 1); }
+    }
+  }
+  // remove a crop (right-click, Delete key, or the bin button on a touch screen)
+  removeCrop(i, j) {
+    const p = this.farm.plot(i, j); if (!p || !p.c) return false;
+    const c = tileCenter(i, j); p.c = null; p.g = 0; p.f = 0; p.gold = false;
+    this.fx.burst('poof', c.x, 0, c.z, 6); this.fx.burst('soil', c.x, 0, c.z, 8); sfx.pop();
+    this.tipFor = null; return true;
+  }
+
+  // ---------- EXPLODE FARM: dynamite, run, plunger, BOOM, and every crop comes back ----------
+  // ---------- Explode Farm: a little movie with black bars ----------
+  // shot 1 is seen from down between the crops (a crop's view), shot 2 from behind the detonator
+  async explodeFarm() {
+    if (this.cine) return;
+    const S = this.S, P = this.player, F = this.farm, [w, h] = F.size, V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const cx = FIELD0.x + w * 0.75, cz = FIELD0.z + h * 0.75, fz1 = FIELD0.z + h * 1.5;   // field middle, field front edge
+    this.ui.close(); this.ui.closeDialog(); this.ui.toggleEmotes(false); this.jobs = []; this.job = null; this.builder.cancel(); P.cancelWalk(); P.emoting = null; P.bean.stop();
+    // the props: a bundle of dynamite, a detonator box with a T-handle, and a wire between them
+    const dyn = new THREE.Group();
+    for (let k = 0; k < 3; k++) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.75, 10), T('#e8423a')); st.position.set((k - 1) * 0.24, 0.38, (k % 2) * 0.12); st.castShadow = true; dyn.add(st); }
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 14), T('#2b2a36')); band.position.y = 0.4; band.scale.z = 0.6; dyn.add(band);
+    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 5), T('#3a3440')); fuse.position.set(0, 0.95, 0); fuse.rotation.z = 0.5; dyn.add(fuse);
+    const dx = cx - 0.6, dz = cz + 0.1;                // a little to the side, so it never hides the bean
+    dyn.position.set(dx, 0.05, dz); dyn.visible = false; this.scene.add(dyn);
+    const px = cx + 3, pz = fz1 + 2.6, plg = new THREE.Group();
+    const bx = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.6), T('#b07a45')); bx.position.y = 0.25; bx.castShadow = true; plg.add(bx);
+    const tnt = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.22, 0.02), T('#e8423a')); tnt.position.set(0, 0.27, 0.31); plg.add(tnt);
+    const handle = new THREE.Group(); handle.position.y = 0.5; plg.add(handle);       // a short handle, so it never hides the bean's face
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.45, 6), T('#9aa6b2')); rod.position.y = 0.22; handle.add(rod);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 8), T('#2b2a36')); bar.rotation.z = Math.PI / 2; bar.position.y = 0.45; handle.add(bar);
+    plg.position.set(px, 0, pz); plg.visible = false; this.scene.add(plg);
+    const curve = new THREE.CatmullRomCurve3([V(px - 0.3, 0.06, pz - 0.2), V(px - 0.6, 0.05, pz - 1.6), V((px + dx) / 2 + 0.4, 0.05, (pz + dz) / 2), V(dx + 0.5, 0.05, dz + 0.7), V(dx, 0.12, dz)]);
+    const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.035, 5), T('#2b2a36')); wire.visible = false; this.scene.add(wire);
+    const c = this.cine = { time: 0, waits: [], skip: false, dyn, plg, wire, handle, shotUpdate: null };
+    P.noInput = true; document.body.classList.add('cinema'); sfx.click2(); if (P.bean.ring) P.bean.ring.visible = false;
+    const wait = s2 => this.cineWait(s2), damp3 = (v, x, y, z, k, dt) => { v.x += (x - v.x) * (1 - Math.exp(-k * dt)); v.y += (y - v.y) * (1 - Math.exp(-k * dt)); v.z += (z - v.z) * (1 - Math.exp(-k * dt)); };
+
+    // ---- shot 1: down between the crops. Your bean walks up and plants the dynamite right in front of us
+    const z0 = Math.min(fz1 + 1.5, cz + 6);
+    P.teleport(cx, z0); P.yaw = P.yawT = Math.PI;
+    const p1 = V(cx + 0.25, 0.8, cz - 3.0), l1 = V(cx, 1.0, z0);
+    this.cam.shoot({ pos: p1, look: l1, fov: 44 });
+    c.shotUpdate = dt => { damp3(l1, P.pos.x - 0.3, P.pos.y + 0.95, P.pos.z, 3, dt); p1.x += dt * 0.05; };   // follow the bean with a slow drift
+    await wait(0.7);
+    this.ui.cineCap('Step 1: plant the *dynamite*');
+    P.slow = 0.45; await this.cineWalk(cx, cz + 0.95); P.slow = 1;
+    P.faceTo(dx, dz); await wait(0.25);
+    P.bean.play('plant', { onHit: () => { dyn.visible = true; sfx.fuse(); this.fx.burst('sparkle', dx, 1, dz, 10, { color: '#ffd23a' }); } });
+    await wait(0.9); P.faceTo(cx + 0.1, cz - 5);       // and grins at us
+    c.spark = true;                                    // the fuse fizzes from now on
+    P.bean.play('laugh'); sfx.laugh(); await wait(1.3);
+    this.ui.cineCap('Step 2: *RUN!*');
+    P.bean.play('surprised'); await wait(0.45);
+    this.cineWalk(cx, z0 + 3, true); await wait(0.8);
+
+    // ---- shot 2: from behind the detonator. The bean runs to it, grins at us and pushes the handle
+    P.cancelWalk(); P.teleport(px - 0.4, fz1 - 0.8); P.yaw = P.yawT = 0;
+    plg.visible = true; wire.visible = true;
+    const p2 = V(px + 1.5, 1.7, pz + 4.6), l2 = V(px - 1.5, 1.05, pz - 2.4);
+    this.cam.shoot({ pos: p2, look: l2, fov: 40 });
+    c.shotUpdate = dt => { p2.x -= dt * 0.08; };       // a slow sideways drift
+    await this.cineWalk(px, pz - 0.75, true);
+    P.faceTo(px, pz + 6); await wait(0.5);
+    this.ui.cineCap('Step 3: push the *handle*...');
+    P.bean.play('push'); await wait(0.22);
+    const t0 = c.time; c.shotUpdate = dt => { p2.x -= dt * 0.08; handle.position.y = 0.5 - Math.min(1, (c.time - t0) / 0.35) * 0.3; };
+    await wait(0.4); sfx.click2(); await wait(0.35);
+
+    // ---- KA-BOOM: every crop comes back to the backpack (ripe ones as crops, the rest as their seeds)
+    c.spark = false; sfx.boom(); this.cam.shake(1.6); this.sky.flash = 1; this.ui.cineCap('*KA-BOOM!*');
+    this.fx.burst('boom', dx, 0.3, dz, 50); this.fx.burst('boom', dx, 1.6, dz, 30); this.fx.burst('dirt', dx, 0, dz, 50); this.fx.burst('poof', dx, 0, dz, 30); this.fx.burst('confetti', dx, 1, dz, 40); this.fx.burst('sparkle', dx, 1, dz, 30);
+    dyn.removeFromParent(); wire.removeFromParent();
+    const got = {}; let k = 0;
+    for (const [key2, p] of Object.entries(S.plots)) {
+      if (!p.c) continue;
+      const id = F.ready(p) ? p.c : p.c + '_seed'; got[id] = (got[id] || 0) + 1;
+      const [i, j] = key2.split(',').map(Number), tc = tileCenter(i, j);
+      if (k++ < 40) this.flyProduce(p.c, tc.x, tc.z, false, 0.35 + k * 0.03);
+    }
+    for (const [id, n] of Object.entries(got)) this.give(id, n, true);
+    for (const k2 of Object.keys(S.plots)) delete S.plots[k2];
+    F.rebuildSoil();
+    await wait(0.12); P.bean.play('surprised');
+    await wait(1.6); P.bean.play('laugh'); sfx.laugh();
+    await wait(1.6);
+
+    // ---- back to the game
+    this.ui.cineCap(''); document.body.classList.remove('cinema');
+    plg.removeFromParent(); this.cam.endShot(); P.noInput = false; P.slow = 1; this.cine = null; if (P.bean.ring) P.bean.ring.visible = true;
+    const list = Object.entries(got).map(([id, n]) => n + ' ' + ITEMS[id].icon + (id.endsWith('_seed') ? ' seeds' : '')).join(', ');
+    this.ui.banner('KA-BOOM!', list ? 'Everything is back in your backpack: ' + list : 'The field was empty, but that was *fun!*', 'level');
+    this.fixSelection(); this.ui.lastHud = ''; this.save();
+  }
+  // cutscene helpers: wait in game time, walk somewhere (skipping jumps straight to the end)
+  cineWait(sec) { const c = this.cine; return new Promise(res => { if (!c || c.skip) return res(); c.waits.push({ t: c.time + sec, res }); }); }
+  cineWalk(x, z, fast = false) {
+    const c = this.cine, P = this.player;
+    return new Promise(res => {
+      if (!c || c.skip) { P.cancelWalk(); P.teleport(x, z); return res(); }
+      c.walkRes = res; P.walkTo(x, z, 0.3, () => { if (c.walkRes === res) c.walkRes = null; res(); }, fast);
+    });
+  }
+  updateCine(dt) {
+    const c = this.cine; c.time += dt;
+    if (c.shotUpdate) c.shotUpdate(dt);
+    if (c.spark && Math.random() < dt * 14) { const d = c.dyn.position; this.fx.burst('sparkle', d.x + 0.2, 1.2, d.z, 1, { color: Math.random() < 0.5 ? '#ffd23a' : '#ff8a26' }); }
+    if (c.skip && c.walkRes) { const r = c.walkRes, g = this.player.goal; c.walkRes = null; this.player.cancelWalk(); if (g) this.player.teleport(g.x, g.z); r(); }
+    const due = c.waits.filter(w => c.skip || c.time >= w.t); c.waits = c.waits.filter(w => !due.includes(w)); due.forEach(w => w.res());
+  }
+  skipCine() { if (this.cine && !this.cine.skip) { this.cine.skip = true; this.ui.cineCap(''); } }
 
   // ---------- clicking and tapping in the world ----------
   // what is under a screen point: a villager, a stand, a creature, a plot or just ground
@@ -247,12 +372,14 @@ export class Game {
     if (P.emoting) { P.bean.stop(); P.emoting = null; }
     if (h.kind === 'plot') {
       this.jobs = []; this.job = null; P.cancelWalk();
-      if (h.crop && !h.crop.ready && h.a.name === 'none') { this.tipFor = { i: h.i, j: h.j, t: 2.5 }; sfx.click(); return; }
+      if (h.crop && !h.crop.ready && h.a.name === 'none') { this.tipFor = { i: h.i, j: h.j, t: 3.5 }; sfx.click(); return; }
       this.dragKind = this.addJob(h.i, h.j, true) ? 'plot' : null; return;
     }
     this.jobs = []; this.job = null;
     if (h.kind === 'ground') { P.walkTo(h.x, h.z, 0.25); this.fx.burst('sparkle', h.x, 0.1, h.z, 3, { color: '#ffffff' }); return; }
     const f = h.kind === 'npc' ? { kind: 'npc', v: h.v } : h.kind === 'creature' ? { kind: 'creature', o: h.o } : { kind: 'inter', it: h.it };
+    // Old Pinto stands behind his counter: walk up to the front of that stand, then chat
+    if (h.kind === 'npc' && h.v.id === 'pinto') { const it = this.world.inter.find(i => i.id === this.npcs.pintoAt); if (it) { if (Math.hypot(it.x - P.pos.x, it.z - P.pos.z) <= 1.4) this.doFocus(f); else P.walkTo(it.x, it.z, 0.5, () => this.doFocus(f)); return; } }
     const dist = Math.hypot(h.x - P.pos.x, h.z - P.pos.z);
     if (dist <= h.r + 0.3) this.doFocus(f);
     else { const dx = P.pos.x - h.x, dz = P.pos.z - h.z, d = Math.hypot(dx, dz) || 1; P.walkTo(h.x + dx / d * h.r * 0.8, h.z + dz / d * h.r * 0.8, 0.3, () => this.doFocus(f)); }
@@ -271,8 +398,8 @@ export class Game {
     const S = this.S, P = this.player; P.faceTo(it.x, it.z);
     if (it.gate) { if (!this.world.gateOpen(it.gate)) { sfx.error(); this.ui.toast(this.interLabel(it), 'bad'); P.bean.play('sad'); } return; }
     switch (it.id) {
-      case 'sell': this.menus.sell(); return;
-      case 'buy': this.menus.shop('buy'); return;
+      case 'sell': this.atStand('sell'); return;
+      case 'buy': this.atStand('buy'); return;
       case 'shed': this.menus.storage(); return;
       case 'home': this.menus.home(); return;
       case 'sign': this.menus.rename(); return;
@@ -289,6 +416,25 @@ export class Game {
     }
   }
   fed() { return (this.S.fedUntil || 0) > (this.S.playT || 0); }
+  // the BUY and SELL stands: Old Pinto pops over (spin + smoke), says something silly, then the shop opens
+  atStand(kind) {
+    const v = this.npcs.get('pinto'), P = this.player, it = this.world.inter.find(i => i.id === kind);
+    if (!v || v.tp) return;
+    const LINES = {
+      buy: ['Seeds! Fresh seeds! Some of them even grow!', 'These carrot seeds are so fresh, they still have their *alarm clocks* set!', 'Buy one seed, get... one seed! *What a deal!*', 'I talk to my seeds every morning. They never answer. *Rude.*', 'Plant a seed, grow a snack. That\'s the *bean way!*', 'Careful, the pumpkin seeds bite. Just kidding! *Mostly.*'],
+      sell: ['Ooh, shiny veggies! I\'ll give you *shiny coins!*', 'Is that a tomato or a very red potato? Either way, *I\'m buying!*', 'My wallet is ready. Is your *basket* ready?', 'Coins for crops! Crops for coins! *I love this job!*', 'I\'d buy that carrot even if it was wearing a *tiny hat.*', 'Phew, that teleport made me dizzy. *Let\'s trade!*']
+    };
+    const talk = () => {
+      v.talking = true; this.talkingTo = v; P.faceTo(it.x, it.z - 1.6);
+      this.ui.dialog({ name: 'Old Pinto', role: kind === 'buy' ? 'BUY stand' : 'SELL stand', color: kind === 'buy' ? '#a9d0ff' : '#b8f0b0', text: pick(LINES[kind]) + ' (click to continue)',
+        onClose: () => { v.talking = false; this.talkingTo = null; this.cam.unframe(); if (kind === 'buy') this.menus.shop('buy'); else this.menus.sell(); } });
+    };
+    this.cam.frame(it.x, it.z - 1.4, 15);
+    if (this.npcs.pintoAt !== kind) {
+      this.npcs.pintoAt = kind; const [x, z] = kind === 'sell' ? SPOTS.sellBack : SPOTS.crate;
+      this.npcs.teleport(v, x, z, talk);
+    } else talk();
+  }
   feed() {
     const S = this.S;
     if (this.fed()) { this.ui.toast('The trough is still full. Your creatures are happy!', 'info'); return; }
@@ -340,9 +486,8 @@ export class Game {
   }
   expandField() {
     const S = this.S, nl = (S.fieldLvl || 0) + 1; if (nl >= FIELD_SIZES.length) return;
-    if (S.level < (nl === 1 ? 4 : 9)) { sfx.error(); this.ui.toast('Reach level ' + (nl === 1 ? 4 : 9) + ' to expand your field.', 'bad'); return; }
     if (!this.spend(FIELD_COST[nl])) return;
-    S.fieldLvl = nl; this.farm.buildZone(); sfx.build(); bus.emit('expand', { n: 1 }); this.ui.banner('Field expanded!', 'Your field is now *' + FIELD_SIZES[nl].join(' x ') + '* plots.', 'good');
+    S.fieldLvl = nl; this.farm.buildZone(); sfx.build(); bus.emit('expand', { n: 1 }); this.ui.banner('Bigger farm!', 'Your field is now *' + FIELD_SIZES[nl].join(' x ') + '* plots.', 'good'); this.fx.burst('dust', FIELD0.x + FIELD_SIZES[nl][0] * 0.75, 0, FIELD0.z + FIELD_SIZES[nl][1] * 0.75, 30);
   }
   buyBackpack() { if (this.S.slots >= 48) return; if (!this.spend(this.S.slots * 40)) return; this.S.slots += 8; this.ui.toast('🎒 Your backpack now holds *' + this.S.slots + '* kinds of items!', 'good'); }
 
@@ -465,8 +610,9 @@ export class Game {
     const blocked = ui.blocking() || this.sleeping;
     this.jobs = this.jobs || [];
     // keys
-    if (I.hit('Escape')) { if (this.builder.ghost) { this.builder.cancel(); this.farm.showTargets(null); ui.buildHint(''); } else if (ui.dlg) ui.closeDialog(); else if (ui.panel) ui.close(); else this.menus.pause(); }
-    if (!this.sleeping) {
+    if (I.hit('Escape')) { if (this.cine) this.skipCine(); else if (this.builder.ghost) { this.builder.cancel(); this.farm.showTargets(null); ui.buildHint(''); } else if (ui.dlg) ui.closeDialog(); else if (ui.panel) ui.close(); else this.menus.pause(); }
+    if (this.cine) this.updateCine(dt);   // the bean is busy blowing things up
+    else if (!this.sleeping) {
       if (ui.dlg) {
         if (I.hit('KeyE') || I.hit('Space') || I.hit('Enter')) ui.advance();
         for (let k = 1; k <= 5; k++) if (I.hit('Digit' + k)) ui.choose(k - 1);
@@ -489,6 +635,9 @@ export class Game {
         // drag over the field to plant (or harvest) a whole row
         if (I.held && this.dragKind === 'plot' && !this.builder.ghost) { const h = this.pickAt(I.mouse.x, I.mouse.y); if (h && h.kind === 'plot') this.addJob(h.i, h.j, false); }
         if (!I.held) this.dragKind = null;
+        // remove a crop: right-click it, or press Delete while the mouse is over it
+        for (const c of I.rclicks) { const h = this.pickAt(c.x, c.y); if (h && h.kind === 'plot' && h.crop) this.removeCrop(h.i, h.j); }
+        if ((I.hit('Delete') || I.hit('Backspace')) && I.mouse.on) { const h = this.pickAt(I.mouse.x, I.mouse.y); if (h && h.kind === 'plot' && h.crop) this.removeCrop(h.i, h.j); }
         if (I.hit('Space') && P.jump()) { sfx.jump(); P.bean.stop(); this.jumped = true; }
         if (I.hit('KeyZ')) this.emote('wave'); if (I.hit('KeyX')) this.emote('dance'); if (I.hit('KeyC')) this.emote('laugh');
       }
@@ -527,7 +676,8 @@ export class Game {
     }
     this.fixSelection();
     // build mode preview
-    if (this.builder.ghost) {
+    if (this.cine) { ui.prompt(''); ui.cursor(null); ui.cropTip(null); this.farm.showTargets(null); }
+    else if (this.builder.ghost) {
       const h = I.mouse.on && performance.now() - I.mouse.moved < 2500 ? this.pickAt(I.mouse.x, I.mouse.y) : null;
       const ax = h && Math.hypot(h.x - P.pos.x, h.z - P.pos.z) < 10 ? h.x : P.pos.x + P.aim.x * 2.2, az = h && Math.hypot(h.x - P.pos.x, h.z - P.pos.z) < 10 ? h.z : P.pos.z + P.aim.z * 2.2;
       this.builder.aim(ax, az);
@@ -545,7 +695,7 @@ export class Game {
       if (this.tipFor) { this.tipFor.t -= dt; if (this.tipFor.t <= 0) this.tipFor = null; }
       const tip = hov && hov.kind === 'plot' && hov.crop ? { i: hov.i, j: hov.j } : this.tipFor;
       const tp = tip && this.farm.plot(tip.i, tip.j);
-      if (tp && tp.c) { const C = CROPS[tp.c], c = tileCenter(tip.i, tip.j); ui.cropTip({ icon: C.icon, name: C.name, pct: Math.min(100, Math.floor(tp.g / C.grow * 100)), ready: this.farm.ready(tp), touch: !hov }, c.x, c.z); }
+      if (tp && tp.c) { const C = CROPS[tp.c], c = tileCenter(tip.i, tip.j); ui.cropTip({ icon: C.icon, name: C.name, pct: Math.min(100, Math.floor(tp.g / C.grow * 100)), ready: this.farm.ready(tp), touch: !hov, i: tip.i, j: tip.j }, c.x, c.z); }
       else ui.cropTip(null);
       ui.cursor(hov && hov.label && !(hov.kind === 'plot' && hov.crop) ? hov : null);
       // keyboard prompt for E
@@ -558,6 +708,7 @@ export class Game {
     this.creatures.update(dt, { night: false, hours: hrs, player: P.pos });
     this.farm.update(dt, { night: false, moonBean: false, spirits: this.creatures.spirits });
     this.builder.update(dt, this.night);
+    this.updateFlyers(dt);
     this.events.update(dt, { hours: hrs, night: this.night });
     for (const [id, c] of Object.entries(S.compost || {})) if (c.n >= 3 && c.t > 0) { c.t -= dt; if (c.t <= 0) { c.t = 0; c.ready = (c.ready || 0) + 1; c.n -= 3; if (c.n >= 3) c.t = 45; } }
     for (const b of S.builds) if (b.type === 'beehive') { b.t = (b.t || 0) + dt; if (b.t > 150) { b.t = 0; const c = tileCenter(b.i, b.j); if (this.creatures.drops.filter(d => d.d.from === b.id).length < 2) this.creatures.addDrop({ item: 'honey', x: c.x + 1, z: c.z + 1, from: b.id }); } }

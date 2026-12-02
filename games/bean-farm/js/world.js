@@ -19,7 +19,7 @@ export const FARM = {
 };
 // named places villagers walk between
 export const SPOTS = {
-  crate: [8.2, -12.4], farmsign: [24.5, 2], barn: [61.9, -11.2], barnDoor: [60, -11.4], store: [77.2, -12.2], storeDoor: [75, -12.4], lab: [94, -11.6], labDoor: [92, -11.6],
+  crate: [4.5, -16.0], sellBack: [14, -16.0], farmsign: [24.5, 2], barn: [61.9, -11.2], barnDoor: [60, -11.4], store: [77.2, -12.2], storeDoor: [75, -12.4], lab: [94, -11.6], labDoor: [92, -11.6],
   cafe: [64.2, 18.9], cafeDoor: [62, 18.8], hut: [80.2, 18.3], hutDoor: [78, 18.2], boutique: [97.2, 18.9], boutiqueDoor: [95, 18.8],
   plaza: [76, 5], bench1: [70, 4.6], bench2: [82, 4.6], fountain: [76, -5.2], board: [68, -2.2], hammock: [103, -1.8], tables: [58, 21.5],
   gate_meadow: [0, -24], street_w: [56, -6], street_e: [100, -5], lane: [70.5, 21], lane2: [86, 21], dance: [76, 7.5]

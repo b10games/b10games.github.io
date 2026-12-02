@@ -67,6 +67,10 @@ export const sfx = {
   pop() { tone(700, now(), 0.06, { vol: 0.1, slide: 0.4 }); },
   fall() { const t = now(); tone(500, t, 0.4, { type: 'triangle', vol: 0.12, slide: 0.3 }); noise(t + 0.35, 0.15, { vol: 0.25, freq: 300, type: 'lowpass' }); },
   laugh() { const t = now(); for (let i = 0; i < 4; i++) tone(520 - i * 30, t + i * 0.1, 0.07, { type: 'triangle', vol: 0.08, slide: 1.3 }); },
+  poof() { const t = now(); noise(t, 0.35, { vol: 0.25, freq: 900, q: 0.6, slide: 0.3 }); tone(500, t, 0.25, { type: 'triangle', vol: 0.1, slide: 2.2 }); },
+  boom() { const t = now(); noise(t, 2.2, { vol: 0.9, freq: 160, type: 'lowpass', attack: 0.005 }); noise(t, 0.6, { vol: 0.5, freq: 1200, type: 'lowpass' }); tone(70, t, 1.2, { type: 'sawtooth', vol: 0.3, slide: 0.4 }); },
+  fuse() { const t = now(); for (let i = 0; i < 10; i++) noise(t + i * 0.08, 0.06, { vol: 0.08, freq: 5000 + Math.random() * 2000, q: 2 }); },
+  click2() { tone(240, now(), 0.08, { type: 'square', vol: 0.08, slide: 0.6 }); },
   zap() { const t = now(); noise(t, 0.5, { vol: 0.3, freq: 3000, q: 0.6, slide: 0.2 }); tone(80, t, 0.6, { type: 'sawtooth', vol: 0.12, slide: 0.5 }); }
 };
 

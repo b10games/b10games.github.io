@@ -22,14 +22,14 @@ export class Player {
     this.yawT = Math.atan2(dx, dz); this.aim.set(dx, 0, dz).normalize(); this.idle = 0;
   }
   // click-to-walk: go to (x, z), stop within r metres, then call onArrive
-  walkTo(x, z, r = 0.3, onArrive = null) { this.goal = { x, z, r, onArrive, best: Infinity, stuck: 0 }; }
+  walkTo(x, z, r = 0.3, onArrive = null, fast = false) { this.goal = { x, z, r, onArrive, best: Infinity, stuck: 0, fast }; }
   cancelWalk() { this.goal = null; }
   jump() { if (this.grounded && this.lock <= 0) { this.vy = 7.4; this.grounded = false; return true; } return false; }
 
   update(dt, input, cam, blocked, st = {}) {
     const W = this.world;
     this.lock = Math.max(0, this.lock - dt);
-    const m = blocked || this.lock > 0 ? { x: 0, y: 0 } : input.move();
+    const m = blocked || this.lock > 0 || this.noInput ? { x: 0, y: 0 } : input.move();
     const f = cam.forward(), r = cam.right();
     let dx = f.x * m.y + r.x * m.x, dz = f.z * m.y + r.z * m.x, ml = Math.hypot(dx, dz);
     let auto = false;
@@ -40,11 +40,11 @@ export class Player {
       else {
         dx = gx / d; dz = gz / d; ml = 1; auto = true;
         // give up when stuck behind something
-        if (d < g.best - 0.05) { g.best = d; g.stuck = 0; } else if ((g.stuck += dt) > 1.2) { this.goal = null; ml = 0; dx = dz = 0; }
+        if (d < g.best - 0.05) { g.best = d; g.stuck = 0; } else if ((g.stuck += dt) > 1.2) { const cb = this.noInput ? g.onArrive : null; this.goal = null; ml = 0; dx = dz = 0; if (cb) cb(); }
       }
     }
     const running = !blocked && (input.down('ShiftLeft') || input.down('ShiftRight') || this.runToggle);
-    const maxS = (auto ? 5.4 : running ? 7.4 : 4.4) * this.slow;
+    const maxS = (auto ? (this.goal && this.goal.fast ? 8 : 5.4) : running ? 7.4 : 4.4) * this.slow;
     const tx = ml > 0.05 ? dx / Math.max(1, ml) * maxS : 0, tz = ml > 0.05 ? dz / Math.max(1, ml) * maxS : 0;
     const acc = ml > 0.05 ? 18 : 14, air = this.grounded ? 1 : 0.4;
     this.vel.x = damp(this.vel.x, tx, acc * air, dt); this.vel.z = damp(this.vel.z, tz, acc * air, dt);
@@ -71,7 +71,7 @@ export class Player {
     }
     // facing: the walking direction; when idle, slowly turn a bit toward the camera
     let want = this.yawT ?? 0;
-    if (this.idle > 1.4 && this.lock <= 0 && !this.bean.act) {
+    if (this.idle > 1.4 && this.lock <= 0 && !this.bean.act && !this.noInput) {
       const camYaw = cam.yaw, d = wrapAngle(want - camYaw);
       want = camYaw + clamp(d, -0.55, 0.55);
     }

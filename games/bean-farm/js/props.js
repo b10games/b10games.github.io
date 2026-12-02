@@ -146,11 +146,10 @@ export function veggieStand() {
 // the big market stands on the farm: green SELL and blue BUY
 export function marketStand(kind) {
   const g = new THREE.Group(), sell = kind === 'sell', col = sell ? '#3fbf4a' : '#3a8bff', dark = sell ? '#2a8a34' : '#2560c9';
-  add(g, box(4.6, 1.15, 1.6), T(dark), 0, 0.58, 0);
-  add(g, box(4.8, 0.14, 1.8), T('#fff4dc'), 0, 1.2, 0);
-  for (const s2 of [-1, 1]) { add(g, cyl(0.1, 0.1, 2.0, 8), T('#fff4dc'), s2 * 2.2, 2.2, -0.6); add(g, cyl(0.1, 0.1, 1.6, 8), T('#fff4dc'), s2 * 2.2, 2.0, 0.7); }
-  const aw = new THREE.Group(); aw.position.set(0, 3.1, 0.05); g.add(aw);
-  for (let i = 0; i < 8; i++) add(aw, box(0.6, 0.09, 2.0), T(i % 2 ? '#ffffff' : col), -2.1 + i * 0.6, 0, 0, 0.22);
+  add(g, box(4.6, 0.8, 1.6), T(dark), 0, 0.4, 0);          // a low counter, so Old Pinto shows above it
+  add(g, box(4.8, 0.14, 1.8), T('#fff4dc'), 0, 0.85, 0);
+  // no roof: just a big sign on two poles at the back, so you can see Old Pinto behind the counter
+  for (const s2 of [-1, 1]) add(g, cyl(0.1, 0.12, 4.2, 8), T('#8a5530'), s2 * 1.85, 2.1, -1.9);
   // big sign with a picture on it
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.2), new THREE.MeshToonMaterial({ map: canvasTex(320, 112, (c, w, h) => {
     c.fillStyle = col; c.beginPath(); c.roundRect(4, 4, w - 8, h - 8, 26); c.fill(); c.lineWidth = 8; c.strokeStyle = '#1b2233'; c.stroke();
@@ -159,14 +158,15 @@ export function marketStand(kind) {
     c.font = '60px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif'; c.fillText(sell ? '🪙' : '🌱', 64, h / 2 + 4);
   }), gradientMap: T('#fff').gradientMap }));
   sg.material.map.wrapS = sg.material.map.wrapT = THREE.ClampToEdgeWrapping;
-  sg.position.set(0, 3.75, 1.1); sg.rotation.x = -0.35; g.add(sg);
+  sg.position.set(0, 3.55, -1.82); sg.rotation.x = -0.12; g.add(sg);
+  add(g, box(3.6, 1.35, 0.1), T('#8a5530'), 0, 3.55, -1.92, -0.12);
   if (sell) {
     const vc = [['#ff8a26', '#5cc94a'], ['#ff4a3a', '#3f9e3a'], ['#9ee05a', '#6cc947'], ['#ffd23a', '#5db83e']];
-    vc.forEach(([c], i) => { const x = -1.6 + i * 1.05; add(g, box(0.9, 0.35, 0.8), T('#b07a45'), x, 1.42, 0.05); for (let k = 0; k < 4; k++) add(g, new THREE.SphereGeometry(0.15, 8, 6), T(c), x - 0.22 + (k % 2) * 0.44, 1.66, -0.15 + (k >> 1) * 0.32); });
-    add(g, cyl(0.18, 0.18, 0.34, 10), T('#cfeaff', { opacity: 0.7 }), 2.0, 1.45, 0.55); add(g, cyl(0.14, 0.14, 0.14, 10), T('#ffcc33'), 2.0, 1.36, 0.55);
+    vc.forEach(([c], i) => { const x = -1.6 + i * 1.05; add(g, box(0.9, 0.35, 0.8), T('#b07a45'), x, 1.07, 0.05); for (let k = 0; k < 4; k++) add(g, new THREE.SphereGeometry(0.15, 8, 6), T(c), x - 0.22 + (k % 2) * 0.44, 1.31, -0.15 + (k >> 1) * 0.32); });
+    add(g, cyl(0.18, 0.18, 0.34, 10), T('#cfeaff', { opacity: 0.7 }), 2.0, 1.1, 0.55); add(g, cyl(0.14, 0.14, 0.14, 10), T('#ffcc33'), 2.0, 1.01, 0.55);
   } else {
     const cols = ['#ff8a26', '#9ee05a', '#c9995a', '#f0c75a', '#ff4a3a', '#4a63ff', '#ffd23a'];
-    for (let i = 0; i < 7; i++) { add(g, box(0.42, 0.56, 0.06), T(cols[i]), -1.8 + i * 0.6, 1.55, 0.35, -0.2); add(g, box(0.26, 0.16, 0.07), T('#ffffff'), -1.8 + i * 0.6, 1.6, 0.38, -0.2); }
+    for (let i = 0; i < 7; i++) { add(g, box(0.42, 0.56, 0.06), T(cols[i]), -1.8 + i * 0.6, 1.2, 0.35, -0.2); add(g, box(0.26, 0.16, 0.07), T('#ffffff'), -1.8 + i * 0.6, 1.25, 0.38, -0.2); }
   }
   return g;
 }

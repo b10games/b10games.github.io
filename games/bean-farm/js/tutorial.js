@@ -69,7 +69,7 @@ export class Tutorial {
           if (G.talkingTo && G.talkingTo.id === 'pinto') this.opened = true; return this.opened && !G.ui.dlg;
         },
         target: () => tu.useMail ? { world: new THREE.Vector3(FARM.mailbox.x, 0, FARM.mailbox.z), h: 2.6, ring: true } : { world: G.npcs.get('pinto').pos, h: 2.9, ring: true } },
-      { id: 'buy', title: 'Buy a seed', text: () => panelIs('BUY') ? (tu.cnt.buy > tu.buy0 ? 'You got it! Now close the shop with *✕*.' : 'Tap *Buy 1* next to the *Carrot*.') : (tu.touch ? 'Tap the blue *BUY* stand. That\'s where you buy seeds!' : 'Click the blue *BUY* stand. That\'s where you buy seeds!'),
+      { id: 'buy', title: 'Buy a seed', text: () => panelIs('BUY') ? (tu.cnt.buy > tu.buy0 ? 'You got it! Now close the shop with *✕*.' : 'Tap *Buy 1* next to the *Carrot*.') : G.ui.dlg ? (tu.touch ? 'Tap the speech box to see the shop.' : 'Click the speech box (or press E) to see the shop.') : (tu.touch ? 'Tap the *BUY* stand. That\'s where I sell seeds!' : 'Click the *BUY* stand (or walk there and press E). That\'s where I sell seeds!'),
         art: () => '<div class="art-stand blue">BUY</div><span class="emo art-veg">🥕</span>',
         enter() { tu.buy0 = tu.cnt.buy; if (S.coins < 10) { G.addCoins(20, true); G.ui.toast('🪙 Old Pinto gave you some coins!', 'good'); } },
         done() { return tu.cnt.buy > tu.buy0 && !G.ui.panel; },
@@ -77,7 +77,7 @@ export class Tutorial {
           if (panelIs('BUY')) return { dom: tu.cnt.buy > tu.buy0 ? '#panel .x' : '#panel .row .btn.blue' };
           return { world: new THREE.Vector3(FARM.buy.x, 0, FARM.buy.z - 1.6), h: 4.7, ring: true };
         } },
-      { id: 'plant', title: 'Plant it!', text: k('*Click a glowing plot* on the brown field to plant your seed. Your bean walks there by itself!', '*Tap a glowing plot* on the brown field to plant your seed. Your bean walks there by itself!'),
+      { id: 'plant', title: 'Plant it!', text: k('Walk to a *glowing plot* and press *E* to plant your seed (or just click the plot).', 'Walk to a *glowing plot* and tap the yellow *E* (or just tap the plot).'),
         art: () => '<div class="art-soil"></div><div class="art-seed">🌰</div><div class="art-sprout">🌱</div>',
         enter() { tu.pickTiles(); tu.ensureSeeds(); },
         tick() { const n = tu.tiles.length; return n ? Math.min(1, tu.planted().length / Math.min(n, tu.seedCount)) : 1; },
@@ -91,12 +91,12 @@ export class Tutorial {
           return t.length ? sum / t.length : 1;
         },
         done() { const t = tu.planted(); return t.every(([i, j]) => G.farm.ready(G.farm.plot(i, j))); }, target: () => ({ tiles: tu.planted() }) },
-      { id: 'harvest', title: 'Harvest time!', text: k('When crops *sparkle* they are ready. *Click them* to pick them!', 'When crops *sparkle* they are ready. *Tap them* to pick them!'),
+      { id: 'harvest', title: 'Harvest time!', text: k('When crops *sparkle* they are ready. Stand next to them and press *E* (or click them)!', 'When crops *sparkle* they are ready. Stand next to them and tap *E* (or tap them)!'),
         art: () => '<div class="art-soil"></div><div class="art-pop emo">🥕</div><div class="art-spark">✨</div>',
         enter() { this.c0 = tu.cnt.harvest; this.need = Math.max(1, tu.planted().length); },
         tick(dt) { for (const [i, j] of tu.planted()) { const p = G.farm.plot(i, j), C = CROPS[p.c]; if (p.g < C.grow) p.g = Math.min(C.grow, p.g + dt * C.grow / 3); } return Math.min(1, (tu.cnt.harvest - this.c0) / this.need); },
         done() { return tu.cnt.harvest - this.c0 >= this.need || !tu.planted().length; }, target: () => ({ tiles: tu.planted().filter(([i, j]) => G.farm.ready(G.farm.plot(i, j))) }) },
-      { id: 'sell', title: 'Sell your veggies', text: () => panelIs('SELL') ? (tu.cnt.sell > tu.sell0 ? 'Cha-ching! Close the stand with *✕*.' : 'Tap *Sell everything* to get coins!') : (tu.touch ? 'Tap the green *SELL* stand to sell your veggies.' : 'Click the green *SELL* stand to sell your veggies.'),
+      { id: 'sell', title: 'Sell your veggies', text: () => panelIs('SELL') ? (tu.cnt.sell > tu.sell0 ? 'Cha-ching! Close the stand with *✕*.' : 'Tap *Sell everything* to get coins!') : G.ui.dlg ? (tu.touch ? 'Tap the speech box to see the shop.' : 'Click the speech box (or press E) to see the shop.') : (tu.touch ? 'Tap the *SELL* stand. Watch me teleport!' : 'Click the *SELL* stand. Watch me teleport over there!'),
         art: () => '<div class="art-stand green">SELL</div><span class="art-coins"><b class="coin"></b><b class="coin"></b><b class="coin"></b></span>',
         enter() { tu.sell0 = tu.cnt.sell; if (!Object.keys(S.inv).some(id => ['crop', 'animal', 'forage'].includes(ITEMS[id]?.cat))) G.give('carrot', 3, true); },
         done() { return tu.cnt.sell > tu.sell0 && !G.ui.panel; },
@@ -228,21 +228,7 @@ export class Tutorial {
       if (!domOn) edgeOn = this.pointEdge(c.x, 0.5, c.z, edge);
     }
     edge.classList.toggle('on', edgeOn && !G.ui.panel && !G.ui.dlg);
-    // never cover the thing to tap: move the card to the other end of the screen when it would
-    let spot = null;
-    if (domOn) { const r = hlEl.getBoundingClientRect(); spot = { l: r.left, t: r.top, r: r.right, b: r.bottom }; }
-    else if (tg && (tg.world || (tg.tiles && tg.tiles.length))) {
-      const w = tg.world || (() => { const c = tileCenter(...tg.tiles[0]); return { x: c.x, z: c.z }; })(), y = G.world.groundY(w.x, w.z);
-      const a = this.tmp.set(w.x, y + (tg.h || 1.5), w.z).project(G.camera), b = new THREE.Vector3(w.x, y, w.z).project(G.camera);
-      const ax = (a.x + 1) / 2 * innerWidth, ay = (1 - a.y) / 2 * innerHeight, by = (1 - b.y) / 2 * innerHeight;
-      spot = { l: ax - 90, r: ax + 90, t: Math.min(ay, by) - 40, b: Math.max(ay, by) + 40 };
-    }
-    this.moveT = (this.moveT || 0) - dt;
-    if (spot && !this.doneT && this.moveT <= 0) {
-      const c = this.el.getBoundingClientRect(), hit = !(spot.r < c.left || spot.l > c.right || spot.b < c.top || spot.t > c.bottom);
-      if (hit) { this.el.classList.toggle('low'); this.moveT = 1.2; }
-    }
-    if (!spot && this.el.classList.contains('low') && this.moveT <= 0) this.el.classList.remove('low');
+
     if (edgeOn && !G.ui.panel && !G.ui.dlg && !this.doneT) this.el.querySelector('.tut-prog').innerHTML = '<span class="follow">➜ Follow the yellow arrow!</span>';
   }
   // an arrow on the screen edge pointing at something that is off-screen

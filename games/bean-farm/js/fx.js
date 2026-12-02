@@ -77,6 +77,9 @@ export class FX {
         case 'z': this.spawn({ x: x + 0.2, y, z, vx: 0.25, vy: 0.45, life: 2, size: 0.32, grow: 0.25, color: '#cfe0ff', frame: F.z, rot: 0, wob: 1 }); break;
         case 'note': this.spawn({ x: x + rand(-0.3, 0.3), y, z, vx: rand(-0.3, 0.3), vy: rand(0.7, 1.1), life: 1.6, size: 0.35, color: ['#ff7ab6', '#7ad8ff', '#ffd23a'][k % 3], frame: F.note, rot: 0, wob: 2 }); break;
         case 'snowpuff': this.spawn({ x, y: y + 0.1, z, vx: Math.cos(a) * 1.4 * s, vy: rand(0.5, 1.5), vz: Math.sin(a) * 1.4 * s, drag: 3, life: 0.7, size: rand(0.4, 0.7), grow: 0.6, color: '#ffffff', frame: F.soft }); break;
+        case 'poof': this.spawn({ x: x + Math.cos(a) * 0.25, y: y + rand(0.2, 1.4), z: z + Math.sin(a) * 0.25, vx: Math.cos(a) * 2.2 * s, vy: rand(0.2, 1.4), vz: Math.sin(a) * 2.2 * s, drag: 4, life: rand(0.55, 0.85), size: rand(0.9, 1.5), grow: 0.9, color: ['#9aa0a8', '#b8bec6', '#7f858e'][k % 3], frame: F.soft, a: 0.95 }); break;
+        case 'boom': this.spawn({ x: x + rand(-0.5, 0.5), y: y + rand(0, 0.6), z: z + rand(-0.5, 0.5), vx: Math.cos(a) * 9 * s, vy: rand(3, 11), vz: Math.sin(a) * 9 * s, g: 6, drag: 1.6, life: rand(0.8, 1.6), size: rand(1.2, 2.6), grow: 1.2, color: ['#ffd23a', '#ff8a26', '#ff4a3a', '#5a5f68', '#8a8f98'][k % 5], frame: F.soft, a: 0.95 }); break;
+        case 'dirt': this.spawn({ x: x + rand(-1, 1), y: y + 0.2, z: z + rand(-1, 1), vx: Math.cos(a) * 6 * s, vy: rand(5, 12), vz: Math.sin(a) * 6 * s, g: 16, life: rand(0.8, 1.4), size: rand(0.35, 0.7), color: ['#6a4428', '#8a5a36', '#4f3320'][k % 3], frame: F.soft }); break;
         case 'magic': this.spawn({ x: x + rand(-0.6, 0.6), y: y + rand(0, 1.2), z: z + rand(-0.6, 0.6), vy: rand(0.4, 1.2), life: rand(0.8, 1.4), size: rand(0.2, 0.4), color: o.color || ['#9fe8ff', '#ff9ae0', '#fff07a'][k % 3], frame: F.star, spin: rand(-3, 3) }); break;
       }
     }

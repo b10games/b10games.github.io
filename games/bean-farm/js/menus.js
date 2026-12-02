@@ -80,12 +80,18 @@ export class Menus {
     if (id === 'lab') return this.lab();
     if (id === 'boutique') return this.boutique();
     if (id === 'buy' || id === 'seeds') {
-      return this.ui.open('🌱 BUY', ['🌱 Seeds', '🐮 Animals', '🟫 Farm'], (body, tab) => {
+      return this.ui.open('🌱 BUY', ['🌱 Seeds', '🐮 Animals', '🟫 Bigger Farm'], (body, tab) => {
         this.coinsLine(body);
+        const nl0 = (S.fieldLvl || 0) + 1;
+        // the next bigger farm: on top when you can pay for it, otherwise at the bottom of the list
+        const bigRow = () => this.row('<div class="emo">🟫</div>', '<b>Bigger farm!</b>', `More room to plant: <b>${FIELD_SIZES[nl0].join(' x ')}</b> plots (now ${FIELD_SIZES[nl0 - 1].join(' x ')}).`, [this.btn(`Buy ${this.price(FIELD_COST[nl0])}`, () => G.expandField(), 'blue', S.coins < FIELD_COST[nl0])], { cls: 'big-row' });
+        const canBig = nl0 < FIELD_SIZES.length, richBig = canBig && S.coins >= FIELD_COST[nl0] && !(G.tutorial && G.tutorial.active);
         if (tab === 0) {
-          body.append(this.el('<div class="sub">Buy a seed, then <b>click the brown field</b> to plant it. It grows all by itself!</div>'));
+          if (richBig) body.append(bigRow());
+          body.append(this.el('<div class="sub">Buy a seed, then walk to the brown field and <b>press E</b> (or click a plot) to plant it. It grows all by itself!</div>'));
           for (const c of SH.seeds) this.seedRow(body, c);
           for (const it of SH.items) this.itemRow(body, it);
+          if (canBig && !richBig) body.append(bigRow());
         }
         if (tab === 1) {
           body.append(this.el(`<div class="sub">Bean creatures live in the pen and drop goodies you can sell. Pen: ${S.creatures.filter(c => CREATURES[c.type].home === 'pen').length}/${G.penCap()} (build a Coop or Barn with 🔨 for more room)</div>`));
@@ -96,8 +102,10 @@ export class Menus {
         }
         if (tab === 2) {
           const nl = (S.fieldLvl || 0) + 1;
-          if (nl < FIELD_SIZES.length) body.append(this.row('<div class="emo">🟫</div>', 'Bigger Field', `Make your field <b>${FIELD_SIZES[nl].join(' x ')}</b> plots (now ${FIELD_SIZES[nl - 1].join(' x ')}). Needs level ${nl === 1 ? 4 : 9}.`, [this.btn(`Buy ${this.price(FIELD_COST[nl])}`, () => G.expandField(), 'blue', S.coins < FIELD_COST[nl])]));
-          else body.append(this.row('<div class="emo">🟫</div>', 'Bigger Field', 'Your field is as big as it gets!', []));
+          for (let k = 1; k < FIELD_SIZES.length; k++) {
+            const have = (S.fieldLvl || 0) >= k, next = k === nl;
+            body.append(this.row('<div class="emo">🟫</div>', `Farm size ${k + 1}: ${FIELD_SIZES[k].join(' x ')} plots`, have ? '✔ You have this' : next ? 'Your next bigger farm!' : '🔒 Buy the one before first', [have ? this.btn('Owned ✔', () => {}, '', true) : this.btn(`Buy ${this.price(FIELD_COST[k])}`, () => G.expandField(), 'blue', !next || S.coins < FIELD_COST[k])], { cls: have ? '' : next ? 'big-row' : 'locked' }));
+          }
           if (S.slots < 48) body.append(this.row('<div class="emo">🎒</div>', 'Bigger Backpack', `+8 item slots (now ${S.slots}).`, [this.btn(`Buy ${this.price(S.slots * 40)}`, () => G.buyBackpack(), 'blue', S.coins < S.slots * 40)]));
         }
       }, { cls: 'buy-panel' });
@@ -352,7 +360,13 @@ export class Menus {
   // ---------- pause / settings ----------
   pause(tab = 0) {
     const G = this.G, S = G.S, st = S.settings;
-    this.ui.open('⚙️ Menu', ['🎨 Graphics', '⚙️ Settings', '🎮 Controls', '🏡 Farm'], (body, tab) => {
+    this.ui.open('⚙️ Menu', ['🎨 Graphics', '⚙️ Settings', '🎮 Controls', '🏡 Farm', '<span class="red-tab">💥 Explode Farm</span>'], (body, tab) => {
+      if (tab === 4) {
+        const n = Object.values(S.plots).filter(p => p.c).length;
+        body.append(this.el(`<div class="boom-box"><div class="boom-ic emo">🧨</div><div class="boom-t">EXPLODE FARM</div><div class="sub big">Your bean puts <b>dynamite</b> in the field, runs away and pushes the plunger. <b>KA-BOOM!</b><br>All your crops (${n}) fly back into your backpack: ripe ones as crops, the rest as seeds.</div></div>`));
+        body.append(this.btn('💥 EXPLODE FARM', () => { this.ui.close(); setTimeout(() => G.explodeFarm(), 200); }, 'red big boom-btn'));
+        return;
+      }
       if (tab === 0) return this.graphics(body);
       if (tab === 1) {
         body.append(this.row('<div class="emo">🎓</div>', 'Replay Tutorial', 'Learn the basics again, step by step, with Old Pinto.', [this.btn('▶ Replay Tutorial', () => { this.ui.close(); G.tutorial.start(); }, 'green big tut-replay')]));

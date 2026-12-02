@@ -16,6 +16,9 @@ export class FarmCam {
   frame(x, z, dist = 13) { this.frameT = new THREE.Vector3(x, 0, z); this.frameDist = dist; }
   unframe() { this.frameT = null; }
   shake(k) { this.shakeK = Math.max(this.shakeK, k); }
+  // cutscenes: a movie shot { pos, look, fov } instead of the follow camera (pos/look may be moved every frame)
+  shoot(s) { this.shot = s; }
+  endShot() { this.shot = null; this.has = false; this.cam.fov = 30; this.cam.near = 1; this.cam.updateProjectionMatrix(); }
   pulse(k = 1) { this.punch = Math.max(this.punch, k); }
   // the ground direction the camera looks (for camera-relative walking)
   forward() { return new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); }
@@ -23,6 +26,14 @@ export class FarmCam {
 
   update(dt, pos, vel, instant = false) {
     this.t += dt;
+    if (this.shot) {
+      // keep the same sideways view on tall phone screens (so the bean is never cut off)
+      const s = this.shot, asp = this.cam.aspect || 1.6, f0 = s.fov || 40;
+      const fov = asp >= 1.6 ? f0 : Math.min(85, 2 * Math.atan(Math.tan(f0 * Math.PI / 360) * 1.6 / asp) * 180 / Math.PI);
+      if (this.cam.fov !== fov || this.cam.near !== 0.12) { this.cam.fov = fov; this.cam.near = 0.12; this.cam.updateProjectionMatrix(); }
+      this.cam.position.copy(s.pos); this.look.copy(s.look);
+      this.addShake(dt); this.cam.lookAt(this.look); return;
+    }
     instant = instant || !this.has; this.has = true;
     // lead: look a little ahead of where the bean walks
     const want = new THREE.Vector3(vel.x * 0.32, 0, vel.z * 0.26);
@@ -44,7 +55,8 @@ export class FarmCam {
     const pitch = lerp(0.72, 0.92, clamp((this.dist - 13) / 33, 0, 1));
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     this.cam.position.set(this.look.x + Math.sin(this.yaw) * cp * this.dist, this.look.y + sp * this.dist, this.look.z + Math.cos(this.yaw) * cp * this.dist);
-    if (this.shakeK > 0) { this.shakeK = Math.max(0, this.shakeK - dt * 2.5); const a = this.shakeK * this.shakeK * 0.35; this.cam.position.x += Math.sin(this.t * 41) * a; this.cam.position.y += Math.sin(this.t * 37 + 1) * a; }
+    this.addShake(dt);
     this.cam.lookAt(this.look);
   }
+  addShake(dt) { if (this.shakeK > 0) { this.shakeK = Math.max(0, this.shakeK - dt * 2.5); const a = this.shakeK * this.shakeK * (this.shot ? 0.12 : 0.35); this.cam.position.x += Math.sin(this.t * 41) * a; this.cam.position.y += Math.sin(this.t * 37 + 1) * a; } }
 }
