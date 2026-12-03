@@ -76,7 +76,7 @@ export class Tutorial {
           if (panelIs('BUY')) return { dom: tu.cnt.buy > tu.buy0 ? '#panel .x' : '#panel .row .btn.blue' };
           return { world: new THREE.Vector3(FARM.buy.x, 0, FARM.buy.z - 1.6), h: 4.7, ring: true };
         } },
-      { id: 'plant', title: 'Plant it!', text: k('Click *anywhere on the brown garden* to plant a seed. The *glowing circles* are good spots! (Or walk there and press *E*.)', 'Tap *anywhere on the brown garden* to plant a seed. The *glowing circles* are good spots! (Or walk there and tap *E*.)'),
+      { id: 'plant', title: 'Plant it!', text: k('Click a *square in the brown field* to plant a seed. The *glowing squares* are good spots! (Or walk there and press *E*.)', 'Tap a *square in the brown field* to plant a seed. The *glowing squares* are good spots! (Or walk there and tap *E*.)'),
         art: () => '<div class="art-soil"></div><div class="art-seed">🌰</div><div class="art-sprout">🌱</div>',
         enter() { tu.pickSpots(); tu.ensureSeeds(); },
         tick() { return Math.min(1, tu.planted().length / Math.min(3, tu.seedCount)); },

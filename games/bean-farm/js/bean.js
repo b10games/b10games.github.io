@@ -119,6 +119,16 @@ export function makeProp(name, lvl = 1) {
     add(new THREE.SphereGeometry(0.17, 12, 10), T('#8a6a48'), 0, -0.14, 0.1).scale.set(1, 1.2, 0.85);
     add(new THREE.CylinderGeometry(0.05, 0.09, 0.08, 10), T('#6e5236'), 0, 0.04, 0.1);
     add(new THREE.CircleGeometry(0.07, 5), T('#ffd23a'), 0, -0.12, 0.245);
+  } else if (name === 'pickaxe' || name === 'hammer') {
+    // lvl: a colour for the pickaxe head (from the blacksmith), or 1
+    const head = T(typeof lvl === 'string' ? lvl : '#9aa6b2', typeof lvl === 'string' && /9a6aff|8af0ff|ff2a55/.test(lvl) ? { emissive: lvl, ei: 0.35 } : {});
+    add(new THREE.CylinderGeometry(0.028, 0.03, 0.8, 6), wood, 0, 0.12, 0.05);
+    if (name === 'hammer') add(new THREE.BoxGeometry(0.3, 0.15, 0.15), T('#4a4f5a'), 0, 0.5, 0.05);
+    else {
+      const pk = new THREE.Group(); pk.position.set(0, 0.5, 0.05); g.add(pk);
+      for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.34, 6), head); m.rotation.z = -s * (Math.PI / 2 + 0.25); m.position.set(s * 0.17, -0.03, 0); m.castShadow = true; pk.add(m); }
+      const c = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.1), head); pk.add(c);
+    }
   } else if (name === 'umbrella') {
     add(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), T('#6a4a2a'), 0, 0.35, 0);
     const top = add(new THREE.SphereGeometry(0.62, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.6), T('#5cc94a', { double: true }), 0, 0.72, 0);

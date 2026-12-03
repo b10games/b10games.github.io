@@ -365,3 +365,130 @@ export function flowerGeo() {
 export function mushroomGeo() {
   return merge([tint(place(cyl(0.05, 0.07, 0.22, 6), 0, 0.11, 0), '#f6ecdc'), tint(place(new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0.2, 0, 0, 0, 0, 1, 0.75, 1), '#e84a4a'), tint(place(ico(0.035, 0), 0.06, 0.3, 0.05), '#ffffff'), tint(place(ico(0.03, 0), -0.07, 0.28, -0.03), '#ffffff')]);
 }
+
+// ---------- Bean City ----------
+// a low shop counter with things on display (Old Pinto stands behind it at the clothes shop)
+export function shopCounter(col, kind = 'clothes') {
+  const g = new THREE.Group();
+  add(g, box(4.4, 0.8, 1.4), T(col), 0, 0.4, 0);
+  add(g, box(4.6, 0.14, 1.6), T('#fff4dc'), 0, 0.85, 0);
+  for (let i = 0; i < 9; i++) add(g, box(0.06, 0.7, 0.04), T('#ffffff'), -2 + i * 0.5, 0.4, 0.71);
+  if (kind === 'clothes') {
+    // little hat stands and a stack of folded shirts
+    const hats = [['#f0cf6e', 'straw'], ['#24242e', 'top'], ['#b46bff', 'party'], ['#ffcc33', 'crown']];
+    hats.forEach(([c, h], i) => {
+      const x = -1.7 + i * 0.85; add(g, cyl(0.03, 0.03, 0.4, 6), T('#8a5530'), x, 1.1, 0.1); add(g, new THREE.SphereGeometry(0.16, 10, 8), T('#f6e8d8'), x, 1.38, 0.1);
+      if (h === 'straw') { add(g, cyl(0.3, 0.32, 0.03, 16), T(c), x, 1.5, 0.1); add(g, new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), T(c), x, 1.5, 0.1); }
+      if (h === 'top') { add(g, cyl(0.24, 0.24, 0.03, 14), T(c), x, 1.5, 0.1); add(g, cyl(0.14, 0.14, 0.3, 12), T(c), x, 1.65, 0.1); add(g, cyl(0.145, 0.145, 0.06, 12), T('#d43a6a'), x, 1.55, 0.1); }
+      if (h === 'party') { add(g, new THREE.ConeGeometry(0.13, 0.36, 12), T(c), x, 1.68, 0.1); add(g, new THREE.SphereGeometry(0.04, 6, 6), T('#ffd23a'), x, 1.87, 0.1); }
+      if (h === 'crown') { add(g, cyl(0.15, 0.14, 0.12, 12, 1), T(c, { emissive: '#7a5200', ei: 0.35 }), x, 1.55, 0.1); for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; add(g, new THREE.ConeGeometry(0.035, 0.1, 5), T(c), x + Math.sin(a) * 0.14, 1.65, 0.1 + Math.cos(a) * 0.14); } }
+    });
+    ['#3a7bd5', '#e8523a', '#5cbf4a'].forEach((c, i) => add(g, box(0.5, 0.09, 0.4), T(c), 1.75, 0.97 + i * 0.09, 0.2, 0, 0.1 * i));
+  }
+  return g;
+}
+// the clothes shop: a pink house with big shop windows (bean mannequins wearing outfits)
+export function clothesShop() {
+  const g = house({ w: 10, d: 7, h: 3.8, wall: '#ffc8e0', roof: '#9b5ad8', trim: '#ffffff', roofTrim: '#ffe08a', windows: 0, door: '#9b3ad8', sign: 'BEAN STYLE', signBg: '#fff0f8', signFg: '#9b3ad8', base: '#c9a0b8', awning: '#e86ab0' });
+  for (const s of [-1, 1]) {
+    add(g, box(2.8, 2.0, 0.12), T('#ffffff'), s * 3.0, 1.45, 3.53);
+    add(g, box(2.5, 1.75, 0.14), WINDOW, s * 3.0, 1.45, 3.55);
+    // a mannequin bean in each window
+    const b = add(g, new THREE.CapsuleGeometry(0.32, 0.45, 6, 12), T(s < 0 ? '#ffd23a' : '#8ad8ff'), s * 3.0, 1.25, 3.2); b.scale.z = 0.8;
+    if (s < 0) { add(g, cyl(0.42, 0.42, 0.03, 16), T('#24242e'), s * 3.0, 1.85, 3.2); add(g, cyl(0.24, 0.24, 0.36, 14), T('#24242e'), s * 3.0, 2.03, 3.2); }
+    else { add(g, new THREE.ConeGeometry(0.22, 0.5, 12), T('#ff6fb5'), s * 3.0, 2.05, 3.2); }
+  }
+  return g;
+}
+// the blacksmith: a stone workshop with a glowing forge, an anvil and a rack of pickaxes
+export function forge() {
+  const g = house({ w: 10, d: 7, h: 3.4, wall: '#9aa0aa', roof: '#4a4f5a', trim: '#d8d2c4', roofTrim: '#ffb04a', windows: 1, doorX: -2.6, door: '#5a4030', sign: 'BLACKSMITH', signBg: '#2b2a36', signFg: '#ffb04a', base: '#6a6e78', chimney: true });
+  // stone blocks on the walls
+  for (let i = 0; i < 10; i++) add(g, box(0.9, 0.4, 0.08), T(i % 2 ? '#8a909a' : '#b0b6c0'), -4.2 + (i % 5) * 2.1 + (i > 4 ? 1 : 0), 0.7 + (i > 4 ? 1.6 : 0), 3.53);
+  // the forge: a stone hearth with hot coals
+  add(g, box(2.0, 1.0, 1.4), T('#6a6e78'), 2.6, 0.5, 4.2);
+  const coals = add(g, box(1.6, 0.12, 1.0), T('#ff7a1a', { emissive: '#ff5a00', ei: 1.2 }), 2.6, 1.02, 4.2); g.userData.coals = coals;
+  add(g, box(2.2, 0.5, 1.6), T('#4a4f5a'), 2.6, 2.6, 4.1);
+  add(g, box(1.0, 1.2, 0.8), T('#4a4f5a'), 2.6, 1.95, 3.8);
+  // the anvil
+  add(g, box(0.5, 0.5, 0.4), T('#3a3e48'), -0.6, 0.25, 5.1);
+  add(g, box(1.1, 0.25, 0.45), T('#4a4f5a'), -0.6, 0.62, 5.1);
+  add(g, new THREE.ConeGeometry(0.2, 0.45, 8), T('#4a4f5a'), -1.35, 0.62, 5.1, 0, 0, Math.PI / 2);
+  // a rack of pickaxes
+  add(g, box(2.2, 0.12, 0.2), T('#8a5530'), -3.6, 1.9, 3.75);
+  ['#b07a45', '#9a968e', '#d8dde4', '#ffcc33'].forEach((c, i) => {
+    const x = -4.4 + i * 0.55; add(g, cyl(0.03, 0.03, 1.2, 6), T('#8a5530'), x, 1.3, 3.8);
+    add(g, box(0.5, 0.09, 0.08), T(c), x, 1.88, 3.86, 0, 0, 0.12);
+  });
+  // a water barrel
+  add(g, cyl(0.4, 0.4, 0.9, 12), T('#a8643a'), 4.4, 0.45, 4.6); add(g, cyl(0.36, 0.36, 0.05, 12), new THREE.MeshBasicMaterial({ color: '#5bc0eb' }), 4.4, 0.88, 4.6);
+  return g;
+}
+// the city hall with a clock tower and a flag
+export function cityHall() {
+  const g = house({ w: 11, d: 7, h: 4.2, wall: '#f4ead2', roof: '#3a6bb0', trim: '#ffffff', roofTrim: '#ffe08a', windows: 2, door: '#3a6bb0', doorW: 1.6, sign: 'CITY HALL', signBg: '#ffffff', signFg: '#3a6bb0', base: '#a89a88', flowerbox: true });
+  add(g, box(2.6, 4.0, 2.6), T('#f4ead2'), 0, 6.0, -0.6);
+  add(g, new THREE.ConeGeometry(2.1, 2.0, 4), T('#3a6bb0'), 0, 9.0, -0.6, 0, Math.PI / 4);
+  add(g, cyl(0.9, 0.9, 0.1, 24), T('#ffffff'), 0, 6.6, 0.76, Math.PI / 2);
+  add(g, box(0.08, 0.6, 0.05), T('#1b2233'), 0, 6.78, 0.83); add(g, box(0.45, 0.08, 0.05), T('#1b2233'), 0.18, 6.6, 0.83);
+  add(g, cyl(0.04, 0.04, 2.0, 6), T('#cfc8b8'), 0, 10.6, -0.6);
+  const flag = add(g, box(1.0, 0.6, 0.04), T('#5cbf4a'), 0.5, 11.2, -0.6); g.userData.flag = flag;
+  for (const s of [-1, 1]) add(g, cyl(0.2, 0.22, 3.6, 10), T('#ffffff'), s * 1.3, 1.8, 3.9);
+  add(g, box(3.6, 0.3, 1.2), T('#3a6bb0'), 0, 3.7, 3.9);
+  return g;
+}
+// a little park table with an umbrella
+export function cafeTable(col = '#e8743a') {
+  const g = new THREE.Group();
+  add(g, cyl(0.7, 0.7, 0.08, 14), T('#ffffff'), 0, 0.8, 0); add(g, cyl(0.06, 0.06, 0.8, 6), T('#3a4250'), 0, 0.4, 0);
+  add(g, new THREE.ConeGeometry(1.3, 0.6, 8), T(col), 0, 2.3, 0); add(g, cyl(0.03, 0.03, 1.6, 4), T('#dddddd'), 0, 1.5, 0);
+  for (const s of [-1, 1]) { add(g, cyl(0.22, 0.22, 0.06, 10), T(col), s * 0.95, 0.5, 0); add(g, cyl(0.04, 0.04, 0.5, 5), T('#3a4250'), s * 0.95, 0.25, 0); }
+  return g;
+}
+// a big wooden arch with a sign over a road
+export function archSign(text, w = 7, bg = '#fff0c8', fg = '#2f6f3a', post = '#8a5530') {
+  const g = new THREE.Group();
+  for (const s of [-1, 1]) { add(g, cyl(0.16, 0.2, 4.2, 8), T(post), s * w / 2, 2.1, 0); add(g, new THREE.SphereGeometry(0.24, 8, 6), T(post), s * w / 2, 4.3, 0); }
+  add(g, box(w + 0.4, 0.22, 0.22), T(post), 0, 3.9, 0);
+  const sg = signBoard(text, Math.min(w - 0.6, 4.6), 0.9, bg, fg); sg.position.set(0, 3.25, 0.13); g.add(sg);
+  add(g, box(Math.min(w - 0.4, 4.8), 1.05, 0.1), T(post), 0, 3.25, 0.06);
+  return g;
+}
+
+// ---------- the mine ----------
+// a rocky hill with a timbered tunnel and rails going in
+export function caveMouth() {
+  const g = new THREE.Group(), rock = ['#8f877a', '#a39a8c', '#7d7568'];
+  [[0, 2.6, -1.5, 5.2], [-4.8, 1.8, -0.6, 3.4], [4.6, 2.0, -0.8, 3.6], [-2.6, 4.6, -2.2, 3.4], [2.8, 4.8, -2.0, 3.2], [0, 6.4, -3.0, 3.6], [-7.4, 1.2, 0.2, 2.4], [7.2, 1.3, 0.2, 2.5]]
+    .forEach(([x, y, z, r], i) => add(g, new THREE.DodecahedronGeometry(r, 0), T(rock[i % 3]), x, y, z, i * 0.7, i * 1.3, 0).scale.set(1.15, 0.85, 1));
+  add(g, new THREE.CircleGeometry(1.6, 20, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#15121a' }), 0, 0.02, 1.95, 0, 0, 0, false).scale.y = 1.45;
+  add(g, box(3.2, 0.02, 2.0), new THREE.MeshBasicMaterial({ color: '#15121a' }), 0, 0.03, 1.0, 0, 0, 0, false);
+  const wood = T('#8a5a34');
+  for (const s of [-1, 1]) add(g, box(0.35, 2.6, 0.35), wood, s * 1.75, 1.3, 2.05);
+  add(g, box(4.2, 0.4, 0.4), wood, 0, 2.7, 2.05);
+  const sg = signBoard('MINE', 1.6, 0.5, '#f0e4c8', '#5a3a1a'); sg.position.set(0, 3.25, 2.1); g.add(sg);
+  add(g, cyl(0.06, 0.06, 0.4, 6), T('#3a4250'), 1.5, 2.3, 2.3);
+  add(g, cyl(0.14, 0.16, 0.3, 6), LAMP, 1.5, 2.0, 2.3, 0, 0, 0, false);
+  return g;
+}
+// rails with wooden sleepers from (0,0,0) towards -z, `len` metres long
+export function rails(len) {
+  const g = new THREE.Group();
+  for (const s of [-1, 1]) add(g, box(0.08, 0.08, len), T('#7a8290'), s * 0.45, 0.1, -len / 2);
+  for (let i = 0; i < len / 0.8; i++) add(g, box(1.3, 0.08, 0.26), T('#7a5232'), 0, 0.04, -0.4 - i * 0.8, 0, 0, 0, false);
+  return g;
+}
+export function mineCart(ore = '#ffcc33') {
+  const g = new THREE.Group();
+  add(g, box(1.1, 0.6, 1.5), T('#6a6e78'), 0, 0.6, 0);
+  add(g, box(1.2, 0.08, 1.6), T('#8a909a'), 0, 0.92, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(g, cyl(0.18, 0.18, 0.1, 10), T('#3a3e48'), sx * 0.5, 0.22, sz * 0.5, 0, 0, Math.PI / 2);
+  for (let i = 0; i < 6; i++) add(g, new THREE.DodecahedronGeometry(0.22, 0), T(i % 2 ? ore : '#9a958c'), -0.3 + (i % 3) * 0.3, 1.0 + (i > 2 ? 0.12 : 0), -0.3 + (i % 2) * 0.5);
+  return g;
+}
+export function crate() {
+  const g = new THREE.Group();
+  add(g, box(0.9, 0.9, 0.9), T('#b07a45'), 0, 0.45, 0);
+  for (const s of [-1, 1]) add(g, box(0.95, 0.12, 0.95), T('#8a5530'), 0, 0.45 + s * 0.38, 0);
+  return g;
+}

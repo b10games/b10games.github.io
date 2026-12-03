@@ -72,9 +72,39 @@ for (const [id, c] of Object.entries(CROPS)) {
   TIERS.forEach((t, i) => { if (i) ITEMS[tierItem(id, i)] = { name: RARITY[t.id].name + ' ' + nm, icon: c.icon, sell: Math.round(c.sell * t.mult), cat: 'crop', rarity: t.id, crop: id, tier: i }; });
   ITEMS[id + '_seed'] = { name: c.name + ' Seeds', icon: c.icon, sell: Math.max(1, Math.round(c.seed / 2)), cat: 'seed', rarity: seedRarity(id), seedOf: id, price: c.seed };
 }
+// ---------- sprinklers: put them anywhere on your farm; crops in the blue square around them grow faster ----------
+// r = how many squares they reach on every side (1 = a 3x3 square), speed = growth, luck = better rarities
+export const SPRINKLERS = {
+  sprinkler:        { name: 'Sprinkler', icon: '💧', price: 2500, r: 1, speed: 1.5, luck: 1, rarity: 'uncommon', col: '#5ab0ff', desc: 'Waters a 3x3 square. Crops there grow 1.5x faster.' },
+  big_sprinkler:    { name: 'Big Sprinkler', icon: '💦', price: 25000, r: 2, speed: 1.75, luck: 1.25, rarity: 'rare', col: '#3a8aff', desc: 'Waters a 5x5 square. Crops grow 1.75x faster and are a bit luckier.' },
+  super_sprinkler:  { name: 'Super Sprinkler', icon: '🌊', price: 200000, r: 3, speed: 2, luck: 1.6, rarity: 'epic', col: '#b46bff', desc: 'Waters a 7x7 square. Crops grow 2x faster, better rarities 1.6x likelier.' },
+  golden_sprinkler: { name: 'Golden Sprinkler', icon: '⛲', price: 1500000, r: 4, speed: 2.5, luck: 2.5, rarity: 'legendary', col: '#ffcc33', desc: 'Waters a 9x9 square. Crops grow 2.5x faster, better rarities 2.5x likelier!' }
+};
+// ---------- the mine: rocks with ore in them, and the pickaxes from the blacksmith ----------
+// hard = the pickaxe power you need, hp = hits with a pickaxe that is just strong enough, back = seconds until a new rock grows
+export const ORES = {
+  stone:   { name: 'Stone', icon: '🪨', sell: 10, hard: 1, hp: 3, col: '#a8a49c', back: 20, xp: 1 },
+  copper:  { name: 'Copper Ore', icon: '🟠', sell: 45, hard: 1, hp: 4, col: '#e8813a', back: 30, xp: 2 },
+  iron:    { name: 'Iron Ore', icon: '🔩', sell: 220, hard: 2, hp: 6, col: '#d8dde4', back: 40, xp: 4 },
+  gold:    { name: 'Gold Ore', icon: '🟡', sell: 1200, hard: 3, hp: 8, col: '#ffcc33', back: 55, xp: 8 },
+  ruby:    { name: 'Ruby', icon: '🔴', sell: 6500, hard: 4, hp: 10, col: '#ff2a55', back: 75, xp: 15 },
+  diamond: { name: 'Diamond', icon: '💠', sell: 32000, hard: 5, hp: 12, col: '#8af0ff', back: 100, xp: 30 },
+  galaxy:  { name: 'Galaxy Crystal', icon: '🌌', sell: 180000, hard: 6, hp: 16, col: '#9a6aff', back: 150, xp: 60 }
+};
+export const PICKAXES = {
+  wood:    { name: 'Wooden Pickaxe', power: 1, price: 0, col: '#b07a45', rarity: 'common', desc: 'Breaks Stone and Copper.' },
+  stone:   { name: 'Stone Pickaxe', power: 2, price: 2000, col: '#9a968e', rarity: 'common', desc: 'Breaks Iron. Faster on Stone and Copper.' },
+  iron:    { name: 'Iron Pickaxe', power: 3, price: 15000, col: '#d8dde4', rarity: 'uncommon', desc: 'Breaks Gold.' },
+  gold:    { name: 'Gold Pickaxe', power: 4, price: 90000, col: '#ffcc33', rarity: 'rare', desc: 'Breaks Rubies.' },
+  ruby:    { name: 'Ruby Pickaxe', power: 5, price: 500000, col: '#ff2a55', rarity: 'epic', desc: 'Breaks Diamonds.' },
+  diamond: { name: 'Diamond Pickaxe', power: 6, price: 3000000, col: '#8af0ff', rarity: 'legendary', desc: 'Breaks Galaxy Crystals.' },
+  galaxy:  { name: 'Galaxy Pickaxe', power: 8, price: 20000000, col: '#9a6aff', rarity: 'mythical', desc: 'Smashes everything in 1-2 hits. It sparkles!' }
+};
+for (const [id, W] of Object.entries(SPRINKLERS)) ITEMS[id] = { name: W.name, icon: W.icon, sell: 0, cat: 'sprinkler', rarity: W.rarity, price: W.price, desc: W.desc, build: id };
+for (const [id, O] of Object.entries(ORES)) ITEMS[id] = { name: O.name, icon: O.icon, sell: O.sell, cat: 'ore', rarity: { stone: 'common', copper: 'common', iron: 'uncommon', gold: 'rare', ruby: 'epic', diamond: 'legendary', galaxy: 'mythical' }[id] };
 Object.assign(ITEMS, {
-  fertilizer:   { name: 'Fertilizer', icon: '🟤', sell: 10, cat: 'tool', rarity: 'common', price: 100, desc: 'Crops grow 40% faster and Rare, Epic, Legendary and Mythical crops are 2x more likely.' },
-  super_fert:   { name: 'Super Fertilizer', icon: '🌟', sell: 40, cat: 'tool', rarity: 'rare', price: 1500, desc: 'Grows 80% faster, 4x the chance of a better rarity and +1 harvest.' },
+  fertilizer:   { name: 'Fertilizer', icon: '🟤', sell: 10, cat: 'tool', rarity: 'common', price: 100, desc: 'Old fertilizer.' },
+  super_fert:   { name: 'Super Fertilizer', icon: '🌟', sell: 40, cat: 'tool', rarity: 'rare', price: 1500, desc: 'Old super fertilizer.' },
   creature_food:{ name: 'Bean Feed', icon: '🥣', sell: 5, cat: 'tool', rarity: 'common', price: 15, desc: 'Fill the trough so your creatures are fed.' },
   egg:          { name: 'Bean Egg', icon: '🥚', sell: 60, cat: 'animal', rarity: 'common' },
   milk:         { name: 'Bean Milk', icon: '🥛', sell: 110, cat: 'animal', rarity: 'uncommon' },
@@ -108,10 +138,7 @@ export const TOOLS = [
 // ---------- buildings ----------
 export const BUILDS = {
   scarecrow:      { name: 'Scare-Bean', icon: '🎎', cost: 250, lvl: 3, w: 1, d: 1, field: true, desc: 'A scarecrow bean. Crow beans stay away (7 m).' },
-  compost:        { name: 'Compost Bin', icon: '🗑️', cost: 300, lvl: 2, w: 1, d: 1, desc: 'Turns 3 crops into fertilizer.' },
   beehive:        { name: 'Bee-Bean Hive', icon: '🐝', cost: 800, lvl: 6, w: 1, d: 1, desc: 'Bee beans make honey. Faster near flowers.' },
-  coop:           { name: 'Bean Coop', icon: '🛖', cost: 1500, lvl: 5, w: 3, d: 2, desc: 'Room for 4 more creatures.' },
-  barn:           { name: 'Big Barn', icon: '🏚️', cost: 4000, lvl: 8, w: 4, d: 3, desc: 'Room for 6 more creatures.' },
   lamp:           { name: 'Lamp Post', icon: '🏮', cost: 80, lvl: 1, w: 1, d: 1, deco: true, desc: 'Glows at night. Fireflies love it.' },
   fence:          { name: 'Fence', icon: '🪵', cost: 15, lvl: 1, w: 1, d: 1, deco: true, desc: 'A little wooden fence.' },
   flowerpot:      { name: 'Flower Pot', icon: '🌷', cost: 30, lvl: 1, w: 1, d: 1, deco: true, desc: 'Pretty flowers.' },
@@ -119,6 +146,8 @@ export const BUILDS = {
   statue:         { name: 'Golden Bean Statue', icon: '🗿', cost: 2500, lvl: 10, w: 1, d: 1, deco: true, desc: 'A shiny monument to beans. +5% sell price.' },
   path:           { name: 'Stone Path', icon: '🪨', cost: 5, lvl: 1, w: 1, d: 1, deco: true, flat: true, desc: 'A stepping stone.' }
 };
+// sprinklers are placed from the backpack (they go in the field or anywhere around it)
+for (const [id, W] of Object.entries(SPRINKLERS)) BUILDS[id] = { name: W.name, icon: W.icon, cost: 0, lvl: 1, w: 1, d: 1, any: true, item: id, desc: W.desc };
 
 // ---------- bean creatures ----------
 export const CREATURES = {
@@ -178,21 +207,25 @@ export const ACC_TABS = { hat: '🎩 Hats', glasses: '🕶️ Glasses', scarf: '
 
 // ---------- regions ----------
 export const REGIONS = {
-  farm: { name: 'Bean Farm', lvl: 0, music: 0 }
+  farm: { name: 'Bean Farm', lvl: 0, music: 0, icon: '🏡' },
+  city: { name: 'Bean City', lvl: 0, music: 1, icon: '🏙️' },
+  mine: { name: 'Bean Mine', lvl: 0, music: 2, icon: '⛏️' }
 };
 
 // ---------- levels ----------
 export const xpFor = l => Math.round(70 + 45 * (l - 1) + 11 * (l - 1) * (l - 1));   // xp from level l to l+1
 export const LEVEL_UNLOCKS = {
-  2: 'Potatoes, Wheat and the Compost Bin', 3: 'Tomatoes, Cauliflower, Strawberries and the Scare-Bean', 4: 'Onions, Corn, a bigger field and Cluck Beans',
-  5: 'Blueberries, Grapes, the Coop and Quack Beans', 6: 'Peppers, Sunflowers, Moo & Fluff Beans', 7: 'Eggplants and Pumpkins',
-  8: 'Watermelons, Pineapples, the Big Barn and Oink Beans', 9: 'Apple Trees, Giant Pumpkins and Glow-Bug Beans', 10: 'Glowing Blueberries, Dragon Fruit and the Golden Bean Statue',
-  11: 'Crystal Potatoes, Coconut Palms and the Sprout Spirit', 12: 'Rainbow Strawberries and Star Fruit Trees', 13: 'Moon Flowers', 14: 'Dragon Peppers', 15: 'Golden Carrots and Galaxy Melons'
+  2: 'Potatoes and Wheat', 3: 'Tomatoes, Cauliflower, Strawberries and the Scare-Bean', 4: 'Onions, Corn and a bigger field',
+  5: 'Blueberries and Grapes', 6: 'Peppers, Sunflowers and the Bee-Bean Hive', 7: 'Eggplants and Pumpkins',
+  8: 'Watermelons and Pineapples', 9: 'Apple Trees and Giant Pumpkins', 10: 'Glowing Blueberries, Dragon Fruit and the Golden Bean Statue',
+  11: 'Crystal Potatoes and Coconut Palms', 12: 'Rainbow Strawberries and Star Fruit Trees', 13: 'Moon Flowers', 14: 'Dragon Peppers', 15: 'Golden Carrots and Galaxy Melons'
 };
 
 // ---------- villagers ----------
 // look: variety + accessories; spots are named places in world.js
 export const NPCS = {
+  flint: { name: 'Flint', role: 'Blacksmith', variety: 'black', hold: 'hammer', look: { glasses: 'goggles', gloves: 'garden', boots: 'cowboy' }, mustache: true, voice: 0.75, shop: 'smith', color: '#ff8a3a', c1: '#5a5560',
+    lines: ['*CLANG!* Oh, hello! Need a better pickaxe?', 'A good pickaxe makes rocks go *crumble*.', 'I made a pickaxe out of a diamond once. Then I made ten more.', 'The mine is up north, behind your farmhouse. Bring me stories!', 'Hot forge, warm heart. That\'s the smith way.'] },
   pinto: { name: 'Old Pinto', role: 'Farmer', variety: 'pinto', look: { hat: 'straw', scarf: 'red', boots: 'rain' }, mustache: true, voice: 0.8,
     shop: 'seeds', color: '#e0b083',
     lines: ['Back in my day, we grew beans uphill both ways!', 'Water early, harvest happy. That\'s the bean way.', 'Them carrots look *mighty fine*, sprout.', 'My knees creak like an old barn door. Heh!', 'A bean without a farm is just a snack.'] },
@@ -211,21 +244,21 @@ export const NPCS = {
 };
 
 // ---------- quests ----------
-// goal types: talk, till, plant, water, harvest, sell(coins), meet(n villagers), level, upgrade, adopt, visit, deliver, build, collect
+// goal types: talk, plant, harvest, sell(coins), meet(n villagers), level, visit, deliver, build, collect, sprinkler, mine, rare
 export const QUESTS = {
   m1: { main: true, title: 'A New Sprout', giver: 'pinto', desc: 'Old Pinto is waiting by the BUY stand. Click on him to say hello!', goals: [{ t: 'talk', npc: 'pinto', n: 1, label: 'Talk to Old Pinto' }], reward: { coins: 50, xp: 15, items: { carrot_seed: 6 } }, next: 'm2' },
-  m2: { main: true, title: 'Plant Some Seeds', giver: 'pinto', desc: 'Pick a seed at the bottom of the screen, then click anywhere on the brown garden to plant it.', goals: [{ t: 'plant', n: 6, label: 'Plant 6 seeds' }], reward: { xp: 25, coins: 20 }, next: 'm3' },
+  m2: { main: true, title: 'Plant Some Seeds', giver: 'pinto', desc: 'Pick a seed at the bottom of the screen, then click a square in the brown field to plant it.', goals: [{ t: 'plant', n: 6, label: 'Plant 6 seeds' }], reward: { xp: 25, coins: 20 }, next: 'm3' },
   m3: { main: true, title: 'First Harvest', giver: 'pinto', desc: 'Crops grow all by themselves. When they sparkle, click them to harvest!', goals: [{ t: 'harvest', n: 5, label: 'Harvest 5 crops' }], reward: { xp: 30, coins: 30 }, next: 'm4' },
   m4: { main: true, title: 'Market Day', giver: 'pinto', desc: 'Click the green SELL stand and sell your crops for coins.', goals: [{ t: 'sell', n: 100, label: 'Earn 100 coins at the SELL stand' }], reward: { xp: 50, coins: 50 }, next: 'm5' },
   m5: { main: true, title: 'Shopping Time', giver: 'pinto', desc: 'Click the blue BUY stand and buy new seeds to plant.', goals: [{ t: 'buy', n: 5, label: 'Buy 5 seeds at the BUY stand' }], reward: { xp: 40, coins: 40 }, next: 'm6' },
   m6: { main: true, title: 'Growing Up', giver: 'pinto', desc: 'Keep planting, harvesting and selling to reach level 3.', goals: [{ t: 'level', n: 3, label: 'Reach level 3' }], reward: { xp: 40, coins: 100 }, next: 'm7' },
-  m7: { main: true, title: 'Tomato Time', giver: 'pinto', desc: 'Buy tomato seeds at the BUY stand, plant them and harvest 5 tomatoes.', goals: [{ t: 'harvest', crop: 'tomato', n: 5, label: 'Harvest 5 tomatoes' }], reward: { xp: 80, coins: 500, items: { fertilizer: 5 } }, next: 'm8' },
+  m7: { main: true, title: 'Tomato Time', giver: 'pinto', desc: 'Buy tomato seeds at the BUY stand, plant them and harvest 5 tomatoes.', goals: [{ t: 'harvest', crop: 'tomato', n: 5, label: 'Harvest 5 tomatoes' }], reward: { xp: 80, coins: 500, items: { sprinkler: 1 } }, next: 'm8' },
   m8: { main: true, title: 'A Bigger Farm', giver: 'pinto', desc: 'Buy a bigger farm at the blue BUY stand.', goals: [{ t: 'expand', n: 1, label: 'Buy a bigger farm' }], reward: { xp: 100, coins: 1000 }, next: 'm9' },
-  m9: { main: true, title: 'Creature Comforts', giver: 'pinto', desc: 'Buy a bean creature at the BUY stand (Animals tab). It lives in the pen on your farm.', goals: [{ t: 'adopt', n: 1, label: 'Get a bean creature' }], reward: { xp: 100, items: { creature_food: 5 } }, next: 'm10' },
-  m10: { main: true, title: 'Feeding Time', giver: 'pinto', desc: 'Fill the trough in the pen so your creatures make more goodies.', goals: [{ t: 'feed', n: 2, label: 'Fill the trough 2 times' }], reward: { xp: 120, coins: 1500 }, next: 'm11' },
+  m9: { main: true, title: 'Splash Zone', giver: 'pinto', desc: 'Pick the 💧 Sprinkler at the bottom of the screen and put it in your field. Crops in its blue square grow faster! (More sprinklers at the BUY stand.)', goals: [{ t: 'sprinkler', n: 1, label: 'Put down a sprinkler' }], reward: { xp: 100, coins: 1500 }, next: 'm10' },
+  m10: { main: true, title: 'Rock and Roll', giver: 'pinto', desc: 'Walk up the path behind your farmhouse to the mine. Click a rock to mine it with your pickaxe, then sell what you find!', goals: [{ t: 'mine', n: 5, label: 'Mine 5 rocks' }], reward: { xp: 120, coins: 2500 }, next: 'm11' },
   m11: { main: true, title: 'Pumpkin Patch', giver: 'pinto', desc: 'Pumpkins sell for lots of coins! Reach level 7 and harvest 3 pumpkins.', goals: [{ t: 'level', n: 7, label: 'Reach level 7' }, { t: 'harvest', crop: 'pumpkin', n: 3, label: 'Harvest 3 pumpkins' }], reward: { xp: 250, coins: 15000 }, next: 'm12' },
   m12: { main: true, title: 'Big Money', giver: 'pinto', desc: 'Sell crops worth 100,000 coins in total.', goals: [{ t: 'sell', n: 100000, label: 'Earn 100k coins at the SELL stand' }], reward: { xp: 300, coins: 25000 }, next: 'm13' },
-  m13: { main: true, title: 'Lucky Find', giver: 'pinto', desc: 'When a crop gets ripe it can turn Rare (blue glow), Epic, Legendary or even Mythical! Fertilizer makes it more likely.', goals: [{ t: 'rare', n: 1, label: 'Harvest a Rare (or better) crop' }], reward: { xp: 400, coins: 40000 }, next: 'm14' },
+  m13: { main: true, title: 'Lucky Find', giver: 'pinto', desc: 'When a crop gets ripe it can turn Rare (blue glow), Epic, Legendary or even Mythical! Good sprinklers make it more likely.', goals: [{ t: 'rare', n: 1, label: 'Harvest a Rare (or better) crop' }], reward: { xp: 400, coins: 40000 }, next: 'm14' },
   m14: { main: true, title: 'Over the Rainbow', giver: 'pinto', desc: 'Reach level 12, buy Rainbow Strawberry seeds and grow one.', goals: [{ t: 'level', n: 12, label: 'Reach level 12' }, { t: 'harvest', crop: 'rainbow_strawberry', n: 1, label: 'Harvest a Rainbow Strawberry' }], reward: { xp: 600, coins: 300000, variety: 'rainbow' }, next: 'm15' },
   m15: { main: true, title: 'Bean Legend', giver: 'pinto', desc: 'Reach level 15 and grow a Golden Carrot. You are the best bean farmer ever!', goals: [{ t: 'level', n: 15, label: 'Reach level 15' }, { t: 'harvest', crop: 'golden_carrot', n: 1, label: 'Harvest a Golden Carrot' }], reward: { xp: 1500, coins: 2000000, acc: ['hat', 'crown'] }, next: null }
 };
@@ -236,7 +269,7 @@ export const REQUESTERS = ['fava', 'mungo', 'lima', 'jelly', 'pinto', 'navy'];
 
 // shop stock: which seeds each shop sells
 export const SHOPS = {
-  buy: { title: 'BUY', owner: 'pinto', seeds: Object.keys(CROPS).sort((a, b) => CROPS[a].seed - CROPS[b].seed), items: ['fertilizer', 'super_fert', 'creature_food'] },
+  buy: { title: 'BUY', owner: 'pinto', seeds: Object.keys(CROPS).sort((a, b) => CROPS[a].seed - CROPS[b].seed), items: Object.keys(SPRINKLERS) },
   seeds: { title: 'Pinto\'s Seed Barn', owner: 'pinto', seeds: BASIC_CROPS, items: ['fertilizer'] },
   store: { title: 'Mungo\'s General Store', owner: 'mungo', items: ['fertilizer', 'super_fert', 'creature_food'], tools: true, creatures: true, expand: true, backpack: true },
   boutique: { title: 'Jellybean Boutique', owner: 'jelly', fashion: true },

@@ -6,7 +6,7 @@ export function newState() {
   return {
     v: 1, farmName: 'Bean Farm', coins: 120, xp: 0, level: 1, day: 1, time: 6.5 * 60,
     inv: { carrot_seed: 6, lettuce_seed: 3 }, shed: {}, slots: 24, tools: { hoe: 1, can: 1, seeds: 1, basket: 1, fert: 1 }, water: 8, tool: 0, seed: 'carrot', sel: 'carrot_seed',
-    fieldLvl: 0, plots: {}, builds: [], creatures: [], drops: [], fedDay: 0, compost: {},
+    fieldLvl: 0, plots: {}, builds: [], creatures: [], drops: [], fedDay: 0, compost: {}, pick: 'wood', picks: { wood: 1 },
     quests: { active: {}, done: {}, tracked: 'm1' }, met: {}, visited: { farm: 1 }, reqs: [], reqDay: 0,
     npcs: {}, mail: [{ id: 'welcome', from: 'Old Pinto', title: 'Welcome to Bean Farm!', text: 'Howdy, sprout! This old farm is yours now. Grab your hoe, plant some seeds, and come say hello by the seed crate. - Pinto', gift: { carrot_seed: 4 }, read: false }],
     unlocked: { farm: true }, flags: {}, forage: {}, forageDay: 0,

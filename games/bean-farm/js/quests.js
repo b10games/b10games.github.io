@@ -1,13 +1,13 @@
 // Quests: the main story (15 steps from your first carrot to the Ancient Bean), side quests from the
 // villagers, and daily requests on the village board. Progress comes from game events.
-import { QUESTS, MAIN_ORDER, CROPS, ITEMS, REQUESTERS, NPCS, REGIONS, BASIC_CROPS } from './data.js';
+import { QUESTS, MAIN_ORDER, CROPS, ITEMS, REQUESTERS, NPCS, REGIONS, BASIC_CROPS, BUILDS } from './data.js';
 import { bus, pick } from './engine.js';
 
 export class Quests {
   constructor(S, G) {
     this.S = S; this.G = G;
     if (!Object.keys(S.quests.active).length && !S.quests.done.m1) this.start('m1', true);
-    for (const [ev, type] of [['till', 'till'], ['plant', 'plant'], ['water', 'water'], ['harvest', 'harvest'], ['sell', 'sell'], ['collect', 'collect'], ['feed', 'feed'], ['build', 'build'], ['buy', 'buy'], ['expand', 'expand']]) bus.on(ev, d => this.progress(type, d || {}));
+    for (const [ev, type] of [['till', 'till'], ['plant', 'plant'], ['water', 'water'], ['harvest', 'harvest'], ['sell', 'sell'], ['collect', 'collect'], ['feed', 'feed'], ['build', 'build'], ['buy', 'buy'], ['expand', 'expand'], ['sprinkler', 'sprinkler'], ['mine', 'mine']]) bus.on(ev, d => this.progress(type, d || {}));
   }
   get active() { return this.S.quests.active; }
   isDone(id) { return !!this.S.quests.done[id]; }
@@ -43,6 +43,7 @@ export class Quests {
         if (g.t === 'visit') st.p[i] = S.visited[g.region] ? 1 : 0;
         if (g.t === 'upgrade') st.p[i] = Math.min(g.n, S.tools[g.tool]);
         if (g.t === 'adopt') st.p[i] = Math.min(g.n, S.creatures.length);
+        if (g.t === 'sprinkler') st.p[i] = Math.min(g.n, S.builds.filter(b => BUILDS[b.type]?.item).length);
         if (g.t === 'meet') st.p[i] = Math.min(g.n, Object.keys(S.met).filter(k => NPCS[k]).length);
         if (g.t === 'regions') st.p[i] = Math.min(g.n, Object.keys(S.visited).filter(k => !['farm', 'village'].includes(k)).length);
       });

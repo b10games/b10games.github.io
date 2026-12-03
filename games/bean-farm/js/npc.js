@@ -5,10 +5,12 @@ import { THREE, clamp, damp, dampAngle, rand, pick, canvasTex, fxLayer } from '.
 import { Bean } from './bean.js';
 import { NPCS } from './data.js';
 import { SPOTS, STALLS, ANCIENT } from './world.js';
+// where Old Pinto stands at each of his three counters
+export const PINTO_AT = { buy: SPOTS.crate, sell: SPOTS.sellBack, clothes: SPOTS.clothesBack };
 
-// village walking network
-const NODES = { A: [56, -6], B: [66, -6], C: [76, -7.5], D: [86, -6], E: [100, -5], F: [56, 6.5], G: [70.5, 8.5], H: [76, 7], I: [86, 7.5], J: [100, 7], K: [56, 21.5], L: [70.5, 21.5], M: [85.5, 21.5], N: [100, 21.5], O: [52, 0] };
-const EDGES = 'AB BC CD DE AF FG GH HI IJ EJ DI BG AO FO FK GL IM JN KL LM MN'.split(' ');
+// Bean City walking network (the main street, the square and the paths to the homes)
+const NODES = { A: [39, -10.5], B: [52, -10.5], C: [62, -10.5], D: [78, -10.5], E: [89, -10.5], F: [99, -10.5], G: [62, -6.5], H: [78, -6.5], I: [70, 4], J: [52, -3], K: [89, -3], L: [58, 3], M: [82, 3] };
+const EDGES = 'AB BC CD DE EF CG DH GH GL HM LI MI BJ JL EK KM'.split(' ');
 const ADJ = {}; for (const e of EDGES) { (ADJ[e[0]] = ADJ[e[0]] || []).push(e[1]); (ADJ[e[1]] = ADJ[e[1]] || []).push(e[0]); }
 function nearestNode(x, z) { let b = 'A', bd = 1e9; for (const [k, [nx, nz]] of Object.entries(NODES)) { const d = Math.hypot(nx - x, nz - z); if (d < bd) { bd = d; b = k; } } return b; }
 function route(x0, z0, x1, z1) {
@@ -20,21 +22,18 @@ function route(x0, z0, x1, z1) {
 }
 
 const SCHEDULES = {
-  pinto: [[6, 'barn', 'work'], [12, 'tables', 'sit'], [13, 'barn', 'work'], [18, 'plaza', 'idle'], [21, 'barnDoor', 'inside']],
-  mungo: [[7, 'store', 'work'], [12, 'board', 'read'], [13, 'store', 'work'], [19, 'bench1', 'sit'], [22, 'storeDoor', 'inside']],
-  lima: [[8, 'lab', 'work'], [11, 'fountain', 'idle'], [13, 'lab', 'work'], [17, 'plaza', 'wander'], [20, 'labDoor', 'inside']],
-  fava: [[6, 'cafe', 'work'], [10, 'board', 'read'], [11, 'cafe', 'work'], [20, 'bench2', 'sit'], [22, 'cafeDoor', 'inside']],
-  navy: [[7, 'hut', 'work'], [10, 'street_e', 'wander'], [14, 'hut', 'work'], [18, 'fountain', 'idle'], [21, 'hutDoor', 'inside']],
-  jelly: [[9, 'boutique', 'work'], [12, 'tables', 'sit'], [14, 'boutique', 'work'], [17, 'plaza', 'wander'], [21, 'boutiqueDoor', 'inside']],
-  snoozy: [[0, 'hammock', 'sleep'], [12, 'tables', 'sit'], [13.5, 'hammock', 'sleep']]
+  flint: [[0, 'anvil', 'work']]
 };
+// the beans who live in Bean City
 const EXTRAS = [
-  { name: 'Lil Lentil', variety: 'lima', c1: '#e8a04a', look: { hat: 'cap' }, lines: ['Have you seen my kite? It was bean-shaped.', 'I\'m gonna be a farmer like you one day!'] },
-  { name: 'Garbanzo Gary', variety: 'chickpea', look: { glasses: 'round', scarf: 'striped' }, lines: ['Nice weather for beans, huh?', 'I counted 1,000 beans today. Then I lost count.'] },
-  { name: 'Pea-Nut', variety: 'edamame', look: { hat: 'party' }, lines: ['Party at the fountain? Any day now!', 'I\'m not a pea. I\'m a BEAN.'] },
-  { name: 'Edda Mame', variety: 'mung', look: { hat: 'flower', boots: 'rain' }, lines: ['My garden is tiny but my dreams are huge.', 'Did you know beans can dance? I can!'] },
-  { name: 'Baked Ben', variety: 'kidney', look: { hat: 'beanie' }, lines: ['I\'m toasty. Literally.', 'Mungo sold me a "slightly used" rock.'] },
-  { name: 'Coco', variety: 'cocoa', look: { glasses: 'sun', backpack: 'leaf' }, lines: ['Chillin\'.', 'The fountain is the best spot in town.'] }
+  { name: 'Lil Lentil', variety: 'lima', c1: '#e8a04a', look: { hat: 'cap' }, lines: ['Have you seen my kite? It was bean-shaped.', 'I\'m gonna be a farmer like you one day!', 'Old Pinto sells hats now! He is *everywhere*.'] },
+  { name: 'Garbanzo Gary', variety: 'chickpea', look: { glasses: 'round', scarf: 'striped' }, lines: ['Nice weather for beans, huh?', 'I counted 1,000 beans today. Then I lost count.', 'Flint made me a pickaxe. I use it to stir soup.'] },
+  { name: 'Pea-Nut', variety: 'edamame', look: { hat: 'party' }, lines: ['Party at the fountain? Any day now!', 'I\'m not a pea. I\'m a BEAN.', 'The mine is spooky. And *sparkly*.'] },
+  { name: 'Edda Mame', variety: 'mung', look: { hat: 'flower', boots: 'rain' }, lines: ['My garden is tiny but my dreams are huge.', 'Did you know beans can dance? I can!', 'Welcome to Bean City, neighbour!'] },
+  { name: 'Baked Ben', variety: 'kidney', look: { hat: 'beanie' }, lines: ['I\'m toasty. Literally.', 'The café makes the best bean-ccino.', 'I found a diamond once. It was a sugar cube.'] },
+  { name: 'Coco', variety: 'cocoa', look: { glasses: 'sun', backpack: 'leaf' }, lines: ['Chillin\'.', 'The fountain is the best spot in town.', 'Nice outfit! Bean Style?'] },
+  { name: 'Navy', variety: 'navy', look: { hat: 'explorer', backpack: 'leaf', boots: 'cowboy' }, lines: ['The deeper you dig in the mine, the rarer the rocks!', 'I mapped the whole city. It took 5 minutes.'] },
+  { name: 'Mayor Mungo', variety: 'mung', look: { hat: 'top', scarf: 'bowtie', glasses: 'monocle' }, lines: ['Welcome to *Bean City*, the finest city in all of Beanland!', 'I voted for myself. Twice.', 'The city hall clock is always right. Twice a day.'] }
 ];
 const STALL_LINES = ['Rare seeds! Rarest in all of Beanland!', 'You found me! Want to see my seeds?', 'The wild is beautiful today.'];
 
@@ -84,8 +83,10 @@ class Villager {
 export class NPCs {
   constructor(scene, world, S, fx) {
     this.scene = scene; this.world = world; this.S = S; this.fx = fx; this.list = []; this.by = {};
-    // only Old Pinto lives on the farm
+    // Old Pinto runs the BUY and SELL stands and the clothes shop; Flint is the blacksmith; beans live in the city
     this.add('pinto', NPCS.pinto);
+    this.add('flint', NPCS.flint);
+    EXTRAS.forEach((e, i) => this.add('extra' + i, { ...e, extra: true }));
     this.t = 0; this.party = false;
   }
   add(id, def) { const v = new Villager(id, def, this.scene); this.list.push(v); this.by[id] = v; return v; }
@@ -101,12 +102,12 @@ export class NPCs {
   }
   target(v, h) {
     const S = this.S;
-    if (v.id === 'pinto') { const [x, z] = this.pintoAt === 'sell' ? SPOTS.sellBack : SPOTS.crate; return { x, z, act: 'stand' }; }
+    if (v.id === 'pinto') { const [x, z] = PINTO_AT[this.pintoAt] || SPOTS.crate; return { x, z, act: 'stand' }; }
     if (v.def.extra) {
       const i = +v.id.slice(5);
-      if (h < 7 + i * 0.3 || h >= 20.5 + (i % 3) * 0.4) { const d = ['barnDoor', 'storeDoor', 'cafeDoor', 'hutDoor', 'boutiqueDoor', 'labDoor'][i]; return { x: SPOTS[d][0], z: SPOTS[d][1], act: 'inside' }; }
-      const spots = ['plaza', 'fountain', 'bench1', 'board', 'tables', 'street_w', 'street_e', 'bench2', 'lane', 'lane2'];
-      const slot = Math.floor(h * 1.5 + i * 3) % spots.length, sp = SPOTS[spots[slot]];
+      if (h < 7 + i * 0.3 || h >= 20.5 + (i % 3) * 0.4) { const D = ['barnDoor', 'storeDoor', 'cafeDoor', 'hutDoor', 'boutiqueDoor', 'labDoor'], d = D[i % D.length]; return { x: SPOTS[d][0], z: SPOTS[d][1], act: 'inside' }; }
+      const spots = ['plaza', 'fountain', 'bench1', 'board', 'tables', 'street_w', 'street_e', 'bench2', 'lane', 'lane2', 'park'];
+      const slot = Math.floor((h * 1.5 + this.t / 40) + i * 3) % spots.length, sp = SPOTS[spots[slot]];
       return { x: sp[0] + Math.sin(i * 2.3) * 2.2, z: sp[1] + Math.cos(i * 1.7) * 1.6, act: spots[slot].startsWith('bench') ? 'sit' : (slot + i) % 3 === 0 ? 'wander' : 'idle' };
     }
     const sch = SCHEDULES[v.id] || [[0, 'plaza', 'idle']];
@@ -177,7 +178,7 @@ export class NPCs {
       if (ctx.bolt && far < 30 && !sleeping && !B.busy) { B.stop(); B.play('surprised'); }
       if (v.talking) { v.yaw = dampAngle(v.yaw, Math.atan2(P.x - v.pos.x, P.z - v.pos.z), 8, dt); if (!B.act || B.act.name !== 'talk') { B.stop(); B.play('talk', { loop: true }); } }
       // umbrellas in the rain, snores at night
-      B.setHold(ctx.rain && !sleeping && v.act !== 'dance' && v.act !== 'work' ? 'umbrella' : '');
+      B.setHold(ctx.rain && !sleeping && v.act !== 'dance' && v.act !== 'work' ? 'umbrella' : v.def.hold || '');
       if (sleeping && Math.random() < dt * 0.5) this.fx.burst('z', v.pos.x, v.pos.y + 1.6 * (v.def.scale || 1.2), v.pos.z, 1);
       if (v.act === 'dance' && Math.random() < dt * 1.2) this.fx.burst('note', v.pos.x, v.pos.y + 1.8, v.pos.z, 1);
       B.root.position.copy(v.pos); B.root.rotation.set(0, v.yaw, 0);

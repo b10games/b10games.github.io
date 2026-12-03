@@ -73,16 +73,16 @@ export class UI {
     this.coinShow = this.coinShow ?? S.coins; this.coinShow += (S.coins - this.coinShow) * Math.min(1, dt * 8); if (Math.abs(S.coins - this.coinShow) < 1) this.coinShow = S.coins;
     $('#coins span').textContent = fmt(Math.round(this.coinShow));
     // seed bar
-    const list = G.selectable(), sig = list.map(id => id + G.count(id)).join('|') + '|' + S.sel;
+    const list = G.selectable(), bi = G.builder.item, sig = list.map(id => id + G.count(id)).join('|') + '|' + S.sel + '|' + bi;
     if (sig !== this.lastHud) {
       this.lastHud = sig;
-      this.hot.innerHTML = list.slice(0, 9).map((id, i) => { const I = ITEMS[id]; return `<div class="slot ${S.sel === id ? 'on' : ''}" data-id="${id}" title="${esc(I.name)}"><div class="key">${i + 1}</div><div class="ic"><div class="emo">${I.icon}</div></div>${I.seedOf ? '' : '<div class="tag">✨</div>'}<div class="pill">${G.count(id)}</div></div>`; }).join('')
+      this.hot.innerHTML = list.slice(0, 9).map((id, i) => { const I = ITEMS[id]; return `<div class="slot ${(bi ? bi === id : S.sel === id) ? 'on' : ''}" data-id="${id}" title="${esc(I.name)}"><div class="key">${i + 1}</div><div class="ic"><div class="emo">${I.icon}</div></div>${I.seedOf ? '' : '<div class="tag">💧</div>'}<div class="pill">${G.count(id)}</div></div>`; }).join('')
         + `<div class="slot shop" data-id="shop" title="Buy seeds"><div class="ic"><div class="emo">🛒</div></div><div class="pill buy">BUY</div></div>`;
       const sel = S.sel && ITEMS[S.sel];
-      const hint = !list.length ? 'No seeds left! Tap 🛒 to buy more.' : sel && sel.seedOf ? `${sel.icon} Click anywhere on the garden to plant a ${CROPS[sel.seedOf].name} (drag for a line)` : 'Pick a seed below, then click the garden';
+      const hint = bi ? `${ITEMS[bi].icon} Click where your ${ITEMS[bi].name} should go (right-click to stop)` : !list.length ? 'No seeds left! Tap 🛒 to buy more.' : sel && sel.seedOf ? `${sel.icon} Click a square in the field to plant a ${CROPS[sel.seedOf].name} (drag for a row)` : 'Pick a seed below, then click the field';
       $('#seedhint').textContent = hint;
     }
-    $('#seedhint').style.display = S.stats.planted < 15 || !list.length ? '' : 'none';
+    $('#seedhint').style.display = G.region === 'farm' && (S.stats.planted < 15 || !list.length || bi) ? '' : 'none';
     // quest tracker
     const tq = G.quests.tracked();
     const tsig = tq ? tq.id + tq.goals.map(g => g.p).join(',') : '';
@@ -139,7 +139,7 @@ export class UI {
   prompt(txt, key = 'E') { const p = $('#prompt'); if (!txt) { p.style.display = 'none'; this.lastPrompt = ''; return; } if (txt !== this.lastPrompt) { p.innerHTML = `<b>${key}</b>${hl(txt)}`; this.lastPrompt = txt; } p.style.display = ''; }
   buildHint(txt) { const b = $('#buildhint'); b.style.display = txt ? '' : 'none'; if (txt) b.innerHTML = txt; }
   toast(text, kind = 'info') {
-    const el = document.createElement('div'); el.className = 'toast ' + kind; el.innerHTML = hl(text);
+    const el = document.createElement('div'); el.className = 'toast ' + (kind === 'info' ? 'note' : kind); el.innerHTML = hl(text);
     $('#toasts').prepend(el); setTimeout(() => el.classList.add('out'), 3800); setTimeout(() => el.remove(), 4300);
     const all = $('#toasts').children; if (all.length > 4) all[all.length - 1].remove();
   }

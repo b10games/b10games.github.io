@@ -1,5 +1,5 @@
 // All the menus. Each opens a panel (ui.open) and talks to the game (G).
-import { ITEMS, CROPS, TOOLS, BUILDS, CREATURES, VARIETIES, ACCESSORIES, ACC_SLOTS, ACC_TABS, RARITY, QUESTS, MAIN_ORDER, REGIONS, SHOPS, FIELD_SIZES, FIELD_COST, NPCS, BASIC_CROPS, xpFor } from './data.js';
+import { ITEMS, CROPS, TOOLS, BUILDS, CREATURES, VARIETIES, ACCESSORIES, ACC_SLOTS, ACC_TABS, RARITY, QUESTS, MAIN_ORDER, REGIONS, SHOPS, FIELD_SIZES, FIELD_COST, NPCS, BASIC_CROPS, SPRINKLERS, PICKAXES, ORES, xpFor } from './data.js';
 import { TOOL_SVG, esc, hl, fmt } from './ui.js';
 import { AREAS, CORRIDORS, STALLS } from './world.js';
 import { setVolumes } from './audio.js';
@@ -36,7 +36,7 @@ export class Menus {
       const wrap = this.el('<div class="split"></div>');
       wrap.append(this.ui.itemGrid(list, id => { this.sel = id; this.ui.refresh(); }, { slots: S.slots, sel: this.sel }));
       const info = this.el(`<div class="side">${this.ui.itemInfo(this.sel)}</div>`);
-      if (this.sel && (ITEMS[this.sel]?.seedOf || this.sel.includes('fert')) && S.inv[this.sel]) info.append(this.btn(ITEMS[this.sel].seedOf ? '🌱 Plant these' : '✨ Use this', () => { G.select(this.sel); this.ui.close(); }, 'green'));
+      if (this.sel && (ITEMS[this.sel]?.seedOf || ITEMS[this.sel]?.cat === 'sprinkler') && S.inv[this.sel]) info.append(this.btn(ITEMS[this.sel].seedOf ? '🌱 Plant these' : '💧 Put it on your farm', () => { this.ui.close(); G.select(this.sel); }, 'green'));
       wrap.append(info); body.append(wrap);
     });
   }
@@ -50,18 +50,18 @@ export class Menus {
       const a = this.el(`<div><h3>Backpack (${bag.length}/${S.slots})</h3></div>`); a.append(this.ui.itemGrid(bag, (id, e) => { const n = e.shiftKey ? 1 : S.inv[id]; S.inv[id] -= n; if (!S.inv[id]) delete S.inv[id]; S.shed[id] = (S.shed[id] || 0) + n; G.sfx.click(); this.ui.refresh(); }, { small: true, slots: S.slots }));
       const b = this.el(`<div><h3>Shed (no limit)</h3></div>`); b.append(this.ui.itemGrid(shed, (id, e) => { if (!S.inv[id] && G.slotsUsed() >= S.slots) { G.sfx.error(); return; } const n = e.shiftKey ? 1 : S.shed[id]; S.shed[id] -= n; if (!S.shed[id]) delete S.shed[id]; S.inv[id] = (S.inv[id] || 0) + n; G.sfx.click(); this.ui.refresh(); }, { small: true, slots: 12 }));
       two.append(a, b); body.append(two);
-      body.append(this.btn('Store all crops & goodies', () => { for (const id of Object.keys(S.inv)) if (['crop', 'animal', 'forage'].includes(ITEMS[id].cat)) { S.shed[id] = (S.shed[id] || 0) + S.inv[id]; delete S.inv[id]; } G.sfx.click(); }));
+      body.append(this.btn('Store all crops & goodies', () => { for (const id of Object.keys(S.inv)) if (['crop', 'animal', 'forage', 'ore'].includes(ITEMS[id].cat)) { S.shed[id] = (S.shed[id] || 0) + S.inv[id]; delete S.inv[id]; } G.sfx.click(); }));
     });
   }
 
   // ---------- selling ----------
-  sell(mult = 1, title = '🪙 SELL your crops', filter = null) {
+  sell(mult = 1, title = '🪙 SELL your crops & ores', filter = null) {
     const G = this.G, S = G.S;
     this.ui.open(title, [], body => {
       this.coinsLine(body);
-      if (mult === 1) body.append(this.el('<div class="sub">Tap <b>Sell all</b> next to a crop, or sell everything at once. More coins = more seeds!</div>'));
-      const ids = [...new Set([...Object.keys(S.inv), ...Object.keys(S.shed)])].filter(id => ITEMS[id] && ['crop', 'animal', 'forage'].includes(ITEMS[id].cat) && G.count(id) > 0 && (!filter || filter(id))).sort((a, b) => ITEMS[b].sell - ITEMS[a].sell);
-      if (!ids.length) { body.append(this.el('<div class="empty-msg">Nothing to sell yet! Harvest some crops first. 🥕</div>')); return; }
+      if (mult === 1) body.append(this.el('<div class="sub">Tap <b>Sell all</b> next to a crop or ore, or sell everything at once. More coins = more seeds!</div>'));
+      const ids = [...new Set([...Object.keys(S.inv), ...Object.keys(S.shed)])].filter(id => ITEMS[id] && ['crop', 'animal', 'forage', 'ore'].includes(ITEMS[id].cat) && G.count(id) > 0 && (!filter || filter(id))).sort((a, b) => ITEMS[b].sell - ITEMS[a].sell);
+      if (!ids.length) { body.append(this.el('<div class="empty-msg">Nothing to sell yet! Harvest some crops or mine some rocks first. 🥕⛏️</div>')); return; }
       const total = ids.reduce((a, id) => a + G.priceOf(id, mult) * G.count(id), 0);
       body.append(this.btn(`Sell everything · ${this.price(total)}`, () => { let n = 0; for (const id of ids) n += G.sell(id, G.count(id), mult, mult === 1 ? 'stand' : 'here'); G.ui.toast('🪙 Sold everything for *' + n + '* coins!', 'good'); }, 'gold big'));
       for (const id of ids) {
@@ -78,69 +78,45 @@ export class Menus {
     if (id === 'cafe') return this.sell(1.25, '🍲 Café Fava · Chef pays 25% more!', k => ITEMS[k].cat !== 'crop' || CROPS[k]?.lvl >= 3);
     if (id === 'explore') return this.explorer();
     if (id === 'lab') return this.lab();
-    if (id === 'boutique') return this.boutique();
+    if (id === 'boutique' || id === 'clothes') return this.clothes();
+    if (id === 'smith') return this.smith();
     if (id === 'buy' || id === 'seeds') {
-      return this.ui.open('🌱 BUY', ['🌱 Seeds', '🐮 Animals', '🎩 Bean Gear', '🟫 Bigger Farm'], (body, tab) => {
-        this.gearMode(tab === 2);
+      return this.ui.open('🌱 BUY', ['🌱 Seeds', '💧 Sprinklers', '🟫 Bigger Farm'], (body, tab) => {
         this.coinsLine(body);
-        if (tab === 2) return this.gearTab(body);
         const nl0 = (S.fieldLvl || 0) + 1;
         // the next bigger farm: on top when you can pay for it, otherwise at the bottom of the list
-        const bigRow = () => this.row('<div class="emo">🟫</div>', '<b>Bigger farm!</b>', `A bigger garden: <b>${FIELD_SIZES[nl0].join(' x ')} m</b> (now ${FIELD_SIZES[nl0 - 1].join(' x ')} m). Room for lots more crops!`, [this.btn(`Buy ${this.price(FIELD_COST[nl0])}`, () => G.expandField(), 'blue', S.coins < FIELD_COST[nl0])], { cls: 'big-row' });
+        const bigRow = () => this.row('<div class="emo">🟫</div>', '<b>Bigger farm!</b>', `A bigger field: <b>${FIELD_SIZES[nl0].join(' x ')} m</b> (now ${FIELD_SIZES[nl0 - 1].join(' x ')} m). Room for lots more crops!`, [this.btn(`Buy ${this.price(FIELD_COST[nl0])}`, () => G.expandField(), 'blue', S.coins < FIELD_COST[nl0])], { cls: 'big-row' });
         const canBig = nl0 < FIELD_SIZES.length, richBig = canBig && S.coins >= FIELD_COST[nl0] && !(G.tutorial && G.tutorial.active);
         if (tab === 0) {
           if (richBig) body.append(bigRow());
-          body.append(this.el('<div class="sub">Buy a seed, then click <b>anywhere on the brown garden</b> (or walk there and press <b>E</b>) to plant it. Hold and drag to plant a whole line! It grows all by itself.</div>'));
+          body.append(this.el('<div class="sub">Buy a seed, then click a <b>square in the brown field</b> (or walk there and press <b>E</b>) to plant it. Hold and drag to plant a whole row! It grows all by itself.</div>'));
           for (const c of SH.seeds) this.seedRow(body, c);
-          for (const it of SH.items) this.itemRow(body, it);
           if (canBig && !richBig) body.append(bigRow());
         }
         if (tab === 1) {
-          body.append(this.el(`<div class="sub">Bean creatures live in the pen and drop goodies you can sell. Pen: ${S.creatures.filter(c => CREATURES[c.type].home === 'pen').length}/${G.penCap()} (build a Coop or Barn with 🔨 for more room)</div>`));
-          for (const [k, C] of Object.entries(CREATURES)) {
-            const lock = S.level < C.lvl;
-            body.append(this.row(`<div class="emo">${C.icon}</div>`, C.name, lock ? `🔒 Unlocks at level ${C.lvl}` : `${C.desc}${C.product ? ' · makes ' + ITEMS[C.product].icon : ''}`, [this.btn(`Buy ${this.price(C.price)}`, () => G.adopt(k), 'blue', lock || S.coins < C.price)], { cls: lock ? 'locked' : '' }));
+          body.append(this.el('<div class="sub">Put a sprinkler <b>anywhere on your farm</b>. Every crop in its <b>blue square</b> grows faster, and the better ones make rare crops more likely too!</div>'));
+          for (const [k, W] of Object.entries(SPRINKLERS)) {
+            const I = ITEMS[k], n = W.r * 2 + 1, lock = S.level < (W.lvl || 1);
+            const got = () => { G.ui.toast(`${I.icon} You got a *${I.name}*! Pick it at the bottom of the screen, then click where it should go.`, 'good'); };
+            body.append(this.row(`<div class="emo">${I.icon}</div>`, `${I.name} <span class="cnt">have ${G.count(k)} · placed ${G.builder.objs.filter(o => o.b.type === k).length}</span>`,
+              lock ? `🔒 Unlocks at level ${W.lvl}` : `Waters a <b>${n}x${n}</b> square · crops grow <b>${W.speed}x</b> faster${W.luck > 1 ? ' · <b>' + W.luck + 'x</b> rare crops' : ''}`,
+              [this.btn(`Buy ${this.price(I.price)}`, () => { if (G.buy(k, 1, I.price)) got(); }, 'blue', lock || S.coins < I.price)], { cls: lock ? 'locked' : '', rar: I.rarity }));
           }
         }
-        if (tab === 3) {
+        if (tab === 2) {
           const nl = (S.fieldLvl || 0) + 1;
           for (let k = 1; k < FIELD_SIZES.length; k++) {
             const have = (S.fieldLvl || 0) >= k, next = k === nl;
-            body.append(this.row('<div class="emo">🟫</div>', `Garden size ${k + 1}: ${FIELD_SIZES[k].join(' x ')} m`, have ? '✔ You have this' : next ? 'Your next bigger farm!' : '🔒 Buy the one before first', [have ? this.btn('Owned ✔', () => {}, '', true) : this.btn(`Buy ${this.price(FIELD_COST[k])}`, () => G.expandField(), 'blue', !next || S.coins < FIELD_COST[k])], { cls: have ? '' : next ? 'big-row' : 'locked' }));
+            body.append(this.row('<div class="emo">🟫</div>', `Field size ${k + 1}: ${FIELD_SIZES[k].join(' x ')} m`, have ? '✔ You have this' : next ? 'Your next bigger farm!' : '🔒 Buy the one before first', [have ? this.btn('Owned ✔', () => {}, '', true) : this.btn(`Buy ${this.price(FIELD_COST[k])}`, () => G.expandField(), 'blue', !next || S.coins < FIELD_COST[k])], { cls: have ? '' : next ? 'big-row' : 'locked' }));
           }
           if (S.slots < 48) body.append(this.row('<div class="emo">🎒</div>', 'Bigger Backpack', `+8 item slots (now ${S.slots}).`, [this.btn(`Buy ${this.price(S.slots * 40)}`, () => G.buyBackpack(), 'blue', S.coins < S.slots * 40)]));
         }
       }, { cls: 'buy-panel' });
     }
-    if (id === 'store') {
-      return this.ui.open('🛒 Mungo\'s General Store', ['Supplies', 'Creatures', 'Farm'], (body, tab0) => {
-        const tab = tab0 === 0 ? 0 : tab0 + 1;
-        this.coinsLine(body);
-        if (tab === 0) for (const it of SH.items) this.itemRow(body, it);
-        if (tab === 1) for (const [i, T] of [].entries()) {
-          const lv = S.tools[T.id], max = lv >= T.max, cost = T.cost[lv], mats = T.mats && T.mats[lv];
-          body.append(this.row(`<div class="tsvg">${TOOL_SVG[T.id]}</div>`, `${T.name} <span class="stars">${'★'.repeat(lv)}${'☆'.repeat(T.max - lv)}</span>`, max ? 'Fully upgraded!' : `Next: <b>${T.desc[lv]}</b>${mats ? ' · needs ' + this.list(mats) : ''}`,
-            max ? [] : [this.btn(`Upgrade ${this.price(cost)}`, () => G.upgradeTool(i), 'gold', S.coins < cost)]));
-        }
-        if (tab === 2) {
-          body.append(this.el(`<div class="sub">Pen: ${S.creatures.filter(c => CREATURES[c.type].home === 'pen').length}/${G.penCap()} creatures · build a Coop or Barn for more room</div>`));
-          for (const [k, C] of Object.entries(CREATURES)) {
-            const lock = S.level < C.lvl;
-            body.append(this.row(`<div class="emo">${C.icon}</div>`, C.name, lock ? `🔒 Level ${C.lvl}` : `${C.desc}${C.product ? ' · makes ' + ITEMS[C.product].icon : ''}`, [this.btn(`Adopt ${this.price(C.price)}`, () => G.adopt(k), 'gold', lock || S.coins < C.price)], { cls: lock ? 'locked' : '' }));
-          }
-        }
-        if (tab === 3) {
-          const nl = (S.fieldLvl || 0) + 1;
-          if (nl < FIELD_SIZES.length) body.append(this.row('<div class="emo">🟫</div>', 'Bigger Garden', `Grow your garden to <b>${FIELD_SIZES[nl].join(' x ')} m</b> (now ${FIELD_SIZES[nl - 1].join(' x ')} m).`, [this.btn(`Expand ${this.price(FIELD_COST[nl])}`, () => G.expandField(), 'gold', S.coins < FIELD_COST[nl])]));
-          else body.append(this.row('<div class="emo">🟫</div>', 'Field Expansion', 'Your field is as big as it gets!', []));
-          if (S.slots < 48) body.append(this.row('<div class="emo">🎒</div>', 'Bigger Backpack', `+8 item slots (now ${S.slots}).`, [this.btn(`Buy ${this.price(S.slots * 40)}`, () => G.buyBackpack(), 'gold', S.coins < S.slots * 40)]));
-        }
-      }, { onClose: () => this.gearMode(false) });
-    }
   }
   seedRow(body, c) {
     const G = this.G, S = G.S, C = CROPS[c], lock = S.level < C.lvl, id = c + '_seed';
-    const bought = n => { if (G.buy(id, n, C.seed)) G.ui.toast(C.icon + ' You bought ' + n + ' *' + C.name + '*! Now *click anywhere on the brown garden* to plant it.', 'good'); };
+    const bought = n => { if (G.buy(id, n, C.seed)) G.ui.toast(C.icon + ' You bought ' + n + ' *' + C.name + '*! Now *click a square in the brown field* to plant it.', 'good'); };
     body.append(this.row(`<div class="emo">${C.icon}</div>`, `${C.name} <span class="cnt">you have ${G.count(id)}</span>`,
       lock ? `🔒 Unlocks at level ${C.lvl}` : `Grows in ${C.grow} s by itself · sells for ${this.price(C.sell)}${C.regrow ? ' · grows again after picking!' : ''}`,
       [this.btn(`Buy 1 · ${this.price(C.seed)}`, () => bought(1), 'blue', lock || S.coins < C.seed), this.btn(`Buy 5 · ${this.price(C.seed * 5)}`, () => bought(5), 'blue', lock || S.coins < C.seed * 5)], { cls: lock ? 'locked' : '', rar: ITEMS[id].rarity }));
@@ -171,28 +147,41 @@ export class Menus {
       }
     });
   }
-  boutique() {
+  // ---------- Bean Style: Old Pinto's clothes shop in Bean City ----------
+  clothes() {
     const G = this.G, S = G.S;
-    this.ui.open('👒 Jellybean Boutique', ['Bean Varieties', ...ACC_SLOTS.map(s => s[0].toUpperCase() + s.slice(1))], (body, tab) => {
+    this.ui.open('👒 Bean Style', ['🎩 Clothes', '🫘 Bean Colors'], (body, tab) => {
+      this.gearMode(tab === 0);
       this.coinsLine(body);
-      if (tab === 0) {
-        for (const [k, V] of Object.entries(VARIETIES)) {
-          if (!V.unlock.price) continue;
-          const own = S.owned.variety[k];
-          body.append(this.row(`<div class="swatch" style="background:linear-gradient(135deg,${V.c1},${V.c2})"></div>`, V.name, V.effect || '', [own ? this.btn('Owned ✔', () => {}, '', true) : this.btn(`Buy ${this.price(V.unlock.price)}`, () => { if (G.spend(V.unlock.price)) { S.owned.variety[k] = 1; G.ui.toast('🫘 *' + V.name + '* is in your wardrobe now!', 'good'); } }, 'gold', S.coins < V.unlock.price)], { rar: 'legendary' }));
-        }
-        body.append(this.el('<div class="sub">More varieties unlock as you level up. Change your look in your farmhouse wardrobe.</div>'));
-        return;
+      if (tab === 0) return this.gearTab(body);
+      body.append(this.el('<div class="sub">A whole new color for your bean! Some unlock as you level up, the fancy ones you can buy. Change color any time in your farmhouse.</div>'));
+      const grid = this.el('<div class="cards"></div>');
+      for (const [k, V] of Object.entries(VARIETIES)) {
+        const u = V.unlock, own = (u.lvl && S.level >= u.lvl) || S.owned.variety[k], on = S.look.variety === k;
+        const c = this.el(`<div class="card ${on ? 'on' : ''}"><div class="swatch" style="background:${V.pattern === 'rainbow' ? 'linear-gradient(135deg,#ff5a8a,#ffd23a,#5ad1ff)' : `linear-gradient(135deg,${V.c1},${V.c2 || V.c1})`}"></div><div class="cn">${V.name}</div><div class="cd">${on ? '✔ Your color' : own ? (V.effect || 'Yours!') : u.lvl ? '🔒 Level ' + u.lvl : u.price ? (V.effect || '') : '🏆 Quest reward'}</div></div>`);
+        if (own) c.append(this.btn(on ? 'Wearing' : 'Use', () => { S.look.variety = k; G.refreshLook(); G.player.bean.play('celebrate'); G.sfx.buy(); }, 'green small', on));
+        else if (u.price) c.append(this.btn(`Buy ${this.price(u.price)}`, () => { if (G.spend(u.price)) { S.owned.variety[k] = 1; S.look.variety = k; G.refreshLook(); G.player.bean.play('celebrate'); G.ui.toast('🫘 You are a *' + V.name + '* now!', 'good'); } }, 'gold small', S.coins < u.price));
+        grid.append(c);
       }
-      const slot = ACC_SLOTS[tab - 1];
-      for (const [k, A] of Object.entries(ACCESSORIES[slot])) {
-        if (k === 'none') continue;
-        const own = S.owned[slot][k];
-        const b = own ? this.btn(S.look[slot] === k ? 'Wearing' : 'Wear', () => G.menus.equip(slot, k), 'green', S.look[slot] === k)
-          : A.price ? this.btn(`Buy ${this.price(A.price)}`, () => { if (G.spend(A.price)) { S.owned[slot][k] = 1; this.equip(slot, k); } }, 'gold', S.coins < A.price) : this.btn('🔒 Quest reward', () => {}, '', true);
-        body.append(this.row(`<div class="emo">${{ hat: '🎩', glasses: '👓', scarf: '🧣', boots: '👢', backpack: '🎒', gloves: '🧤' }[slot]}</div>`, A.name, A.quest ? 'From the quest: <i>' + QUESTS[A.quest].title + '</i>' : '', [b], { rar: A.rarity || (A.price > 600 ? 'rare' : 'common') }));
+      body.append(grid);
+    }, { cls: 'buy-panel', onClose: () => this.gearMode(false) });
+  }
+  // ---------- Flint the blacksmith: pickaxes ----------
+  smith() {
+    const G = this.G, S = G.S;
+    S.picks = S.picks || { wood: 1 };
+    this.ui.open('⛏️ Blacksmith', [], body => {
+      this.coinsLine(body);
+      body.append(this.el('<div class="sub">A stronger pickaxe can break <b>harder rocks</b> (gold, rubies, diamonds...) and breaks every rock <b>faster</b>. Find the mine north of your farm!</div>'));
+      const hard = p => Object.values(ORES).filter(O => O.hard <= p.power).map(O => O.icon).join('');
+      for (const [k, P] of Object.entries(PICKAXES)) {
+        const own = S.picks[k], using = (S.pick || 'wood') === k;
+        const b = using ? this.btn('Using ✔', () => {}, '', true)
+          : own ? this.btn('Use', () => { S.pick = k; G.sfx.buy(); G.ui.toast(`⛏️ You are using the *${P.name}* now.`, 'good'); }, 'green')
+          : this.btn(`Buy ${this.price(P.price)}`, () => { if (!G.spend(P.price)) return; S.picks[k] = 1; S.pick = k; G.sfx.buy(); G.player.bean.play('celebrate'); const q = G.player.pos; G.fx.burst('confetti', q.x, q.y + 0.6, q.z, 26); G.ui.toast(`⛏️ You got the *${P.name}*! It breaks ${hard(P)}`, 'good'); }, 'gold', S.coins < P.price);
+        body.append(this.row(`<div class="emo" style="color:${P.col}">⛏️</div>`, `${P.name} <span class="cnt">power ${P.power}</span>`, `${P.desc || ''}<br>Breaks: ${hard(P)}`, [b], { rar: P.rarity, cls: using ? 'big-row' : '' }));
       }
-    }, { onClose: () => G.refreshLook() });
+    });
   }
   // ---------- bean gear (a tab in the BUY shop): try things on, buy them, wear them ----------
   // the shop slides to the side and the camera looks at your bean while this tab is open
@@ -248,7 +237,7 @@ export class Menus {
       body.append(this.el('<div class="sub">Gates open as you level up. Once you have visited a place, Navy\'s balloon can take you there for free!</div>'));
       for (const [k, R] of Object.entries(REGIONS)) {
         const open = k === 'farm' || S.unlocked[k], seen = S.visited[k];
-        body.append(this.row(`<div class="emo">${{ farm: '🏡', village: '🏘️', meadow: '🌼', mushroom: '🍄', pumpkin: '🎃', crystal: '💎', rainbow: '🌈', woods: '🌳' }[k]}</div>`, R.name, open ? (seen ? 'Visited ✔' + (R.seed ? ' · rare seeds: ' + CROPS[R.seed].name : '') : 'Open! Go explore.') : R.quest ? '🔒 Finish ' + QUESTS[R.quest].title : `🔒 Level ${R.lvl}`,
+        body.append(this.row(`<div class="emo">$${R.icon || '📍'}</div>`, R.name, open ? (seen ? 'Visited ✔' + (R.seed ? ' · rare seeds: ' + CROPS[R.seed].name : '') : 'Open! Go explore.') : R.quest ? '🔒 Finish ' + QUESTS[R.quest].title : `🔒 Level ${R.lvl}`,
           [this.btn('🎈 Travel', () => G.travel(k), 'green', !(open && seen) || G.region === k)], { cls: open ? '' : 'locked' }));
       }
     });
@@ -308,11 +297,11 @@ export class Menus {
       if (tab === 2) {
         body.append(this.el('<div class="sub">Pick up a building to get your coins back (you can build it again anywhere).</div>'));
         if (!G.builder.objs.length) body.append(this.el('<div class="empty-msg">You haven\'t built anything yet.</div>'));
-        for (const o of G.builder.objs) { const B = BUILDS[o.b.type]; body.append(this.row(`<div class="emo">${B.icon}</div>`, B.name, `at ${Math.round(o.c.x)}, ${Math.round(o.c.z)}`, [this.btn(`Pick up (+${this.price(B.cost)})`, () => { G.builder.remove(o); S.coins += B.cost; G.sfx.coin(2); })])); }
+        for (const o of G.builder.objs) { const B = BUILDS[o.b.type]; body.append(this.row(`<div class="emo">${B.icon}</div>`, B.name, `at ${Math.round(o.c.x)}, ${Math.round(o.c.z)}`, [B.item ? this.btn('Pick up (back to backpack)', () => G.pickUpSprinkler(o)) : this.btn(`Pick up (+${this.price(B.cost)})`, () => { G.builder.remove(o); S.coins += B.cost; G.sfx.coin(2); })])); }
         return;
       }
       for (const [k, B] of Object.entries(BUILDS)) {
-        if (!!B.deco !== (tab === 1)) continue;
+        if (!!B.deco !== (tab === 1) || B.item) continue;
         const lock = S.level < B.lvl;
         body.append(this.row(`<div class="emo">${B.icon}</div>`, `${B.name} <span class="cnt">${B.w}x${B.d}</span>`, lock ? `🔒 Level ${B.lvl}` : B.desc + (B.mats ? ' · needs ' + this.list(B.mats) : ''), [this.btn(`Build ${this.price(B.cost)}`, () => G.startBuild(k), 'gold', lock || S.coins < B.cost)], { cls: lock ? 'locked' : '' }));
       }
@@ -345,7 +334,7 @@ export class Menus {
         const slot = ACC_SLOTS[tab - 1];
         for (const [k, A] of Object.entries(ACCESSORIES[slot])) {
           const own = S.owned[slot][k];
-          const c = this.el(`<button class="card ${S.look[slot] === k ? 'on' : ''} ${own ? '' : 'locked'}"><div class="cn">${A.name}</div><div class="cd">${own ? '' : A.price ? '🔒 BUY stand · ' + A.price + ' 🪙' : '🔒 ' + (A.quest ? QUESTS[A.quest].title : '')}</div></button>`);
+          const c = this.el(`<button class="card ${S.look[slot] === k ? 'on' : ''} ${own ? '' : 'locked'}"><div class="cn">${A.name}</div><div class="cd">${own ? '' : A.price ? '🔒 Bean Style · ' + A.price + ' 🪙' : '🔒 ' + (A.quest ? QUESTS[A.quest].title : '')}</div></button>`);
           c.addEventListener('click', () => { if (!own) { G.sfx.error(); return; } this.equip(slot, k); this.ui.refresh(); });
           grid.append(c);
         }
@@ -388,21 +377,19 @@ export class Menus {
   map() {
     const G = this.G, S = G.S;
     this.ui.open('🗺️ Map of Beanland', [], body => {
-      const cv = document.createElement('canvas'); cv.width = 640; cv.height = 560; cv.className = 'map'; body.append(cv);
-      const g = cv.getContext('2d'), X = x => (x + 115) / 230 * 640, Z = z => (z + 105) / 210 * 560;
-      g.fillStyle = '#3f7f4a'; g.fillRect(0, 0, 640, 560);
-      const col = { farm: '#8fd46a', village: '#e6dcc6', meadow: '#b8e67a', mushroom: '#5a9a62', pumpkin: '#d8c46a', crystal: '#eaf2fc', rainbow: '#ffb8e0', woods: '#46917a' };
+      const cv = document.createElement('canvas'); cv.width = 640; cv.height = 500; cv.className = 'map'; body.append(cv);
+      const g = cv.getContext('2d'), X = x => (x + 42) / 152 * 640, Z = z => (z + 82) / 118 * 500;
+      g.fillStyle = '#3f7f4a'; g.fillRect(0, 0, 640, 500);
+      const col = { farm: '#8fd46a', city: '#e6dcc6', mine: '#b9ad98' };
       for (const c of CORRIDORS) { g.fillStyle = '#e0bb80'; g.fillRect(X(c.x0), Z(c.z0), X(c.x1) - X(c.x0), Z(c.z1) - Z(c.z0)); }
       for (const [k, A] of Object.entries(AREAS)) {
-        const open = k === 'farm' || S.unlocked[k];
-        g.fillStyle = col[k]; g.globalAlpha = open ? 1 : 0.45; g.beginPath(); g.roundRect(X(A.x0), Z(A.z0), X(A.x1) - X(A.x0), Z(A.z1) - Z(A.z0), 14); g.fill(); g.globalAlpha = 1;
+        g.fillStyle = col[k] || '#8fd46a'; g.beginPath(); g.roundRect(X(A.x0), Z(A.z0), X(A.x1) - X(A.x0), Z(A.z1) - Z(A.z0), 14); g.fill();
         g.strokeStyle = '#1b2233'; g.lineWidth = 4; g.stroke();
-        g.fillStyle = '#1b2233'; g.font = '18px "Lilita One", Arial Black, sans-serif'; g.textAlign = 'center';
-        g.fillText((open ? '' : '🔒 ') + REGIONS[k].name, X((A.x0 + A.x1) / 2), Z((A.z0 + A.z1) / 2) + (k === 'farm' ? -40 : 0));
-        if (!open) { g.font = '16px Fredoka, sans-serif'; g.fillText(REGIONS[k].quest ? 'Finish ' + QUESTS[REGIONS[k].quest].title : 'Level ' + REGIONS[k].lvl, X((A.x0 + A.x1) / 2), Z((A.z0 + A.z1) / 2) + 22); }
+        g.fillStyle = '#1b2233'; g.font = '22px "Lilita One", Arial Black, sans-serif'; g.textAlign = 'center';
+        g.fillText((REGIONS[k].icon || '') + ' ' + REGIONS[k].name, X((A.x0 + A.x1) / 2), Z((A.z0 + A.z1) / 2) + 8);
       }
       const p = G.player.pos; g.fillStyle = '#ff4d6d'; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(X(p.x), Z(p.z), 9, 0, 7); g.fill(); g.stroke();
-      body.append(this.el('<div class="sub">The red dot is you. Visit Navy\'s Explorer Hut to travel by balloon.</div>'));
+      body.append(this.el('<div class="sub">The red dot is you. Bean City is east of your farm (past BUY and SELL), the mine is north.</div>'));
     });
   }
 

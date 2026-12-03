@@ -19,7 +19,8 @@ import { Bean, setBeanDetail } from './bean.js';
 import { Tutorial } from './tutorial.js';
 import { load, newState, save } from './save.js';
 import { unlock, setVolumes, sfx } from './audio.js';
-import { CREATURES, QUESTS, BUILDS } from './data.js';
+import { CREATURES, QUESTS, BUILDS, ITEMS } from './data.js';
+import { Mine } from './mine.js';
 
 const $ = s => document.querySelector(s);
 function fail(e) { console.error(e); const el = $('#err'); el.style.display = 'block'; el.innerHTML = 'Oops! Bean Farm could not start on this device.<br><small>' + String(e && e.message || e) + '</small>'; }
@@ -37,8 +38,15 @@ async function boot() {
   const comic = new ComicRenderer(renderer, scene, camera, S.settings.quality);
   const sky = new Sky(scene, S.settings.quality);
   if (S.forageDay !== S.day) { S.forage = {}; S.forageDay = S.day; }
-  // sprinklers are gone (crops don't need water now): give their coins back
-  for (const b of [...S.builds]) if (!BUILDS[b.type]) { S.coins += b.type === 'super_sprinkler' ? 1600 : 400; S.builds.splice(S.builds.indexOf(b), 1); }
+  // buildings that are gone now (coops, barns, compost bins): give their coins back
+  const GONE = { coop: 1500, barn: 4000, compost: 300 };
+  for (const b of [...S.builds]) if (!BUILDS[b.type] || BUILDS[b.type].item && !ITEMS[b.type]) { S.coins += GONE[b.type] ?? 400; S.builds.splice(S.builds.indexOf(b), 1); }
+  // the animal pen is gone: creatures go back for their full price; fertilizer and feed become coins
+  for (const c of S.creatures || []) S.coins += CREATURES[c.type]?.price || 500;
+  S.creatures = [];
+  for (const [id, v] of [['fertilizer', 100], ['super_fert', 1500], ['creature_food', 15]]) for (const bag of [S.inv, S.shed]) if (bag[id]) { S.coins += bag[id] * v; delete bag[id]; }
+  if (S.sel && !S.inv[S.sel]) S.sel = null;
+  S.picks = S.picks || { wood: 1 }; S.pick = S.pick || 'wood';
   const world = new World(scene, S);
   world.setForage(S.forage);
   const fx = new FX(scene, renderer);
@@ -49,10 +57,11 @@ async function boot() {
   const npcs = new NPCs(scene, world, S, fx);
   const creatures = new Creatures(scene, world, S, fx);
   const builder = new Builder(scene, world, farm, S, fx);
-  const G = new Game({ S, scene, camera, renderer, comic, world, sky, fx, farm, player, cam, npcs, creatures, builder, input });
+  const mine = new Mine(scene, world, S, fx);
+  const G = new Game({ S, scene, camera, renderer, comic, world, sky, fx, farm, player, cam, npcs, creatures, builder, mine, input });
   for (const id of Object.keys(S.quests.active)) if (!QUESTS[id]) delete S.quests.active[id];
   if (S.quests.tracked && !QUESTS[S.quests.tracked]) S.quests.tracked = null;
-  G.ui = new UI(G); G.menus = new Menus(G); G.quests = new Quests(S, G); G.events = new Events(G);
+  G.ui = new UI(G); G.menus = new Menus(G); G.quests = new Quests(S, G); G.events = new Events(G); G.quests.refresh();
   // players who already farmed before the tutorial existed don't get it forced on them
   if (!S.flags.tutorial && !isNew && (S.level > 2 || S.stats.harvested > 5)) S.flags.tutorial = 1;
   G.tutorial = new Tutorial(G);
@@ -100,7 +109,6 @@ async function boot() {
   npcs.settle(G.hours);
   sky.setWeather(S.weather.today, false);
   fx.setGlows(world.lights.map(l => ({ x: l.x, y: l.y, z: l.z, size: 7 })), scene);
-  if ((S.fedUntil || 0) > (S.playT || 0)) world.trough.userData.food.visible = true;
   S.time = 10.5 * 60;
   sky.onBolt = () => { if (G.region === 'crystal') return; sfx.thunder(); G.bolt = true; cam.shake(0.25); G.events.zap(); };
   // offline growth
