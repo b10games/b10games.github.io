@@ -1,19 +1,23 @@
 // The garden: one big soft patch of soil where you can put a crop anywhere you like (not on a grid).
 // Every crop is its own little mound with an x/z position; crops just need a bit of room between them.
 // Wet plots grow through 5 visible stages; ready crops sparkle and bob; harvests can be rare.
-import { THREE, T, clamp, rand, tint, place, merge, fxLayer } from './engine.js';
-import { T as TILE, CROPS, FIELD_SIZES, MOIST_TIME, BUILDS } from './data.js';
+import { THREE, T, clamp, rand, tint, place, merge, fxLayer, LAYER_MASK } from './engine.js';
+import { T as TILE, CROPS, FIELD_SIZES, MOIST_TIME, BUILDS, TIERS, RARITY, tierItem } from './data.js';
 import { FIELD0 } from './world.js';
 import { getCropGeo } from './crops.js';
 
 const MAXN = 420;
 export const PICK_LAYER = 3;   // seen by clicks (the raycaster), never drawn
+const MASK_MATS = TIERS.map(t => new THREE.MeshBasicMaterial({ color: RARITY[t.id].col, fog: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
 export const SPACING = 1.15;                    // two crops need this much room between their middles
 const CROP_MAT = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: T('#fff').gradientMap });
 const GLOW_MAT = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: T('#fff').gradientMap, emissive: new THREE.Color('#6ab8ff'), emissiveIntensity: 0.2 });
+const GLOWS = new Map();   // one glowing material per glow colour
+const glowMat = col => GLOWS.get(col) || GLOWS.set(col, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: T('#fff').gradientMap, emissive: new THREE.Color(col), emissiveIntensity: 0.3 })).get(col);
+const matOf = C => C.glow ? glowMat(C.glow) : C.gold ? GOLD_MAT : CROP_MAT;
 const GOLD_MAT = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: T('#fff').gradientMap, emissive: new THREE.Color('#6a4a00'), emissiveIntensity: 0.35 });
 const DRY = new THREE.Color('#7a5232'), FERT = new THREE.Color('#8a6a3a'), SUPER = new THREE.Color('#6a4a62');
-const roomOf = c => (CROPS[c]?.giant ? 0.9 : 0) + SPACING / 2;
+const roomOf = c => (CROPS[c]?.big ? 0.9 : 0) + SPACING / 2;   // big = giant pumpkins and trees
 
 export const key = (i, j) => i + ',' + j;
 export const gridAt = (x, z) => ({ i: Math.floor((x - FIELD0.x) / TILE), j: Math.floor((z - FIELD0.z) / TILE) });
@@ -108,7 +112,7 @@ export class Farm {
     this.soilIdx = new Map();
     for (const [k, p] of Object.entries(this.S.plots)) {
       if (!p.c || n >= MAXN) continue;
-      const big = CROPS[p.c]?.giant ? 1.7 : 1;
+      const big = CROPS[p.c]?.big ? 1.7 : 1;
       m.makeScale(big, 1, big).setPosition(p.x, 0, p.z); this.soil.setMatrixAt(n, m); this.soilIdx.set(k, n); n++;
     }
     this.soil.count = n; this.soil.instanceMatrix.needsUpdate = true;
@@ -139,22 +143,28 @@ export class Farm {
     return true;
   }
   // rareMul: luck from fertilizer, rainbows and the rainbow bean
-  harvest(k, rareMul = 1) {
+  harvest(k) {
     const p = this.plot(k); if (!this.ready(p)) return null;
-    const C = CROPS[p.c]; let id = p.c, n = 1 + (p.f === 2 ? 1 : 0) + (Math.random() < (p.f ? 0.25 : 0.1) ? 1 : 0);
-    let rare = false;
-    if (p.gold && C.rare) { id = C.rare; rare = true; n = 1; }
-    else if (C.rare && Math.random() < 0.025 * rareMul * (p.f === 2 ? 5 : p.f === 1 ? 3 : 1)) { id = C.rare; rare = true; n = 1; }
-    if (C.giant || C.rarity) n = 1;
-    p.h = (p.h || 0) + 1; p.gold = false;
-    this.fx.burst('leaf', p.x, 0.2, p.z, 7, { color: C.leaf }); this.fx.burst('sparkle', p.x, 0.4, p.z, rare ? 18 : 6, { color: rare ? '#ff9ae0' : '#ffe680' });
+    const C = CROPS[p.c], t = p.r ?? this.rollTier(p);
+    let n = 1 + (p.f === 2 ? 1 : 0) + (Math.random() < (p.f ? 0.25 : 0.1) ? 1 : 0);
+    if (C.giant || C.special) n = 1 + (p.f === 2 ? 1 : 0);
+    p.h = (p.h || 0) + 1; p.gold = false; p.r = null;
+    const tc = t ? RARITY[TIERS[t].id].col : '#ffe680';
+    this.fx.burst('leaf', p.x, 0.2, p.z, 7, { color: C.leaf }); this.fx.burst('sparkle', p.x, 0.4, p.z, 6 + t * 5, { color: tc });
     if (C.regrow) { p.g = C.grow - C.regrow; this.colorSoil(); }
     else this.remove(k);
-    return { id, n, rare, crop: C, x: p.x, z: p.z };
+    return { id: tierItem(p.c, t), crop: p.c, n, tier: t, rare: t >= 2, C, x: p.x, z: p.z };
+  }
+  // the rarity a crop gets when it is ripe: fertilizer, a rainbow bean and lucky events make the good ones likelier
+  rollTier(p) {
+    const S = this.S, luck = (p.f === 2 ? 4 : p.f === 1 ? 2 : 1) * ((S.rainbowUntil || 0) > (S.playT || 0) ? 2 : 1) * (S.look && S.look.variety === 'rainbow' ? 1.5 : 1);
+    let u = Math.random(), t = 0;
+    for (let i = TIERS.length - 1; i > 0; i--) { const c = Math.min(0.45, TIERS[i].chance * (i >= 2 ? luck : Math.sqrt(luck))); if (u < c) { t = i; break; } u -= c; }
+    return p.gold ? Math.max(4, t) : t;
   }
   // a crow bean nibbles a crop: it loses some growth
   nibble(k, f = 0.35) { const p = this.plot(k); if (!p || !p.c) return false; p.g = Math.max(0, p.g - CROPS[p.c].grow * f); return true; }
-  zap(k) { const p = this.plot(k); if (!p || !p.c || !CROPS[p.c].rare) return false; p.gold = true; p.g = CROPS[p.c].grow; return true; }
+  zap(k) { const p = this.plot(k); if (!p || !p.c) return false; p.gold = true; p.g = CROPS[p.c].grow; p.r = Math.max(4, p.r || 0); return true; }   // lightning: Legendary (or better)
 
   // ---------- markers ----------
   // squares for building (Scare-Bean) tiles
@@ -173,7 +183,7 @@ export class Farm {
     this.sMat.color.setHex(col); this.sFill.color.setHex(col);
     this.spots.forEach((m, k) => {
       const s = spots && spots[k]; m.visible = !!s;
-      if (s) { const big = s.crop && CROPS[s.crop]?.giant ? 1.7 : 1; m.position.set(s.x, 0.2, s.z); m.scale.setScalar(big); }
+      if (s) { const big = s.crop && CROPS[s.crop]?.big ? 1.7 : 1; m.position.set(s.x, 0.2, s.z); m.scale.setScalar(big); }
     });
   }
 
@@ -204,10 +214,15 @@ export class Farm {
       let v = this.vis.get(k);
       if (!v || v.crop !== p.c || v.stage !== st) {
         const isNew = !v || v.crop !== p.c;
-        if (!v) { v = { mesh: new THREE.Mesh(getCropGeo(p.c, st), C.glow ? GLOW_MAT : C.gold ? GOLD_MAT : CROP_MAT), pop: 0 }; v.mesh.layers.set(PICK_LAYER); this.group.add(v.mesh); this.vis.set(k, v); v.mesh.userData.k = k; v.mesh.position.set(p.x, 0.1, p.z); v.mesh.rotation.y = (Math.sin(p.x * 3.1 + p.z * 1.7) * 2.5); }
-        else { v.mesh.geometry = getCropGeo(p.c, st); v.mesh.material = C.glow ? GLOW_MAT : C.gold ? GOLD_MAT : CROP_MAT; }
+        if (!v) { v = { mesh: new THREE.Mesh(getCropGeo(p.c, st), matOf(C)), pop: 0 }; v.mesh.layers.set(PICK_LAYER); this.group.add(v.mesh); this.vis.set(k, v); v.mesh.userData.k = k; v.mesh.position.set(p.x, 0.1, p.z); v.mesh.rotation.y = (Math.sin(p.x * 3.1 + p.z * 1.7) * 2.5); }
+        else { v.mesh.geometry = getCropGeo(p.c, st); v.mesh.material = matOf(C); }
         if (!isNew && st > v.stage) { v.pop = 1; const c = v.mesh.position; this.fx.burst('leaf', c.x, 0.2, c.z, st === 4 ? 6 : 3, { color: C.leaf }); if (st === 4) this.fx.burst('sparkle', c.x, 0.5, c.z, 8); }
         v.crop = p.c; v.stage = st;
+      }
+      // ripe: it gets its rarity now (a little show for the good ones)
+      if (st === 4 && p.r == null) {
+        p.r = this.rollTier(p);
+        if (this.t > 2 && p.r) { const c = RARITY[TIERS[p.r].id].col; this.fx.burst('sparkle', p.x, 0.5, p.z, 6 + p.r * 6, { color: c }); if (p.r >= 3) this.fx.burst('confetti', p.x, 0.4, p.z, p.r * 6); if (this.onTier) this.onTier(p, p.r); }
       }
       // grow inside a stage, pop when a stage is reached, bob when ready
       const C2 = C, within = st === 4 ? 1 : (p.g / C2.grow * 4) - st;
@@ -216,16 +231,17 @@ export class Farm {
       const s = (st === 4 ? 1 : 0.78 + within * 0.22) * popS;
       const bob = st === 4 ? 1 + Math.sin(this.t * 4 + v.mesh.position.x) * 0.04 : 1;
       v.mesh.scale.set(s, s * bob, s);
-      if (st === 4 && Math.random() < dt * 0.9) this.fx.burst('sparkle', v.mesh.position.x, 0.3, v.mesh.position.z, 1, { color: p.gold ? '#ffcc33' : '#fff3a8' });
+      if (st === 4 && Math.random() < dt * (0.9 + (p.r || 0) * 0.5)) this.fx.burst('sparkle', v.mesh.position.x, 0.3 + (p.r || 0) * 0.08, v.mesh.position.z, 1, { color: p.r ? RARITY[TIERS[p.r].id].col : p.gold ? '#ffcc33' : '#fff3a8' });
+      v.tier = st === 4 ? p.r || 0 : 0;
     }
     for (const [k, v] of this.vis) if (!seen.has(k)) { v.mesh.removeFromParent(); this.vis.delete(k); }
-    GLOW_MAT.emissiveIntensity = 0.15 + ctx.night * 1.1;
+    for (const m of GLOWS.values()) m.emissiveIntensity = 0.3 + ctx.night * 1.0;
     this.drawCrops();
   }
   // Crops are drawn with one instanced mesh per (shape, material): a big garden costs a few draw calls instead of
   // hundreds. Each crop's own mesh stays (unseen, on the pick layer) for clicks and for hiding in cutscenes.
   drawCrops() {
-    const B = this.cropIM || (this.cropIM = new Map());
+    const B = this.cropIM || (this.cropIM = new Map()); if (!this.maskIM) this.maskIM = new Map();
     for (const b of B.values()) b.n = 0;
     for (const v of this.vis.values()) {
       const m = v.mesh; if (!m.visible) continue;
@@ -238,8 +254,25 @@ export class Farm {
         b = { im, n: old ? old.n : 0 }; B.set(key, b);
       }
       m.updateMatrix(); b.im.setMatrixAt(b.n++, m.matrix);
+      if (v.tier) this.addMask(m, v.tier);
     }
     for (const b of B.values()) { b.im.count = b.n; b.im.visible = b.n > 0; if (b.n) b.im.instanceMatrix.needsUpdate = true; }
+    // rarity outlines: Legendary pulses, Mythical shifts through pink, purple and gold
+    this.maskN = 0;
+    for (const b of this.maskIM.values()) { b.im.count = b.n; b.im.visible = b.n > 0; this.maskN += b.n; if (b.n) b.im.instanceMatrix.needsUpdate = true; b.n = 0; }
+    MASK_MATS[4].color.set(RARITY.legendary.col).multiplyScalar(1 + Math.sin(this.t * 4) * 0.25);
+    MASK_MATS[5].color.setHSL((0.86 + Math.sin(this.t * 1.5) * 0.12 + 1) % 1, 1, 0.62);
+  }
+  addMask(m, t) {
+    const B = this.maskIM, key = m.geometry.id + ':' + t;
+    let b = B.get(key);
+    if (!b || b.n >= b.im.instanceMatrix.count) {
+      const old = b, im = new THREE.InstancedMesh(m.geometry, MASK_MATS[t], old ? old.im.instanceMatrix.count * 2 : 8);
+      im.frustumCulled = false; im.layers.set(LAYER_MASK); this.group.add(im);
+      if (old) { im.instanceMatrix.array.set(old.im.instanceMatrix.array.subarray(0, old.n * 16)); old.im.removeFromParent(); old.im.dispose(); }
+      b = { im, n: old ? old.n : 0 }; B.set(key, b);
+    }
+    b.im.setMatrixAt(b.n++, m.matrix);
   }
   // grow everything as if `sec` seconds passed (offline growth)
   fastForward(sec, nightFrac = 0.3) {

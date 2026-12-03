@@ -57,6 +57,7 @@ async function boot() {
   if (!S.flags.tutorial && !isNew && (S.level > 2 || S.stats.harvested > 5)) S.flags.tutorial = 1;
   G.tutorial = new Tutorial(G);
   window.__G = G;
+  farm.onTier = (p, t) => G.tierShow(p, t);
 
   // ---- look + portrait ----
   const pScene = new THREE.Scene(), pCam = new THREE.OrthographicCamera(-0.62, 0.62, 0.62, -0.62, 0.1, 10);
@@ -185,7 +186,7 @@ async function boot() {
       world.fadeFor(player.pos.x, player.pos.z);
       world.updateDraw(dt, cam.look.x, cam.look.z);
       if (Math.random() < dt * 1.2) for (const c of world.chimneys) fx.burst('smoke', c.x, c.y, c.z, 1);
-      comic.render(); comic.adapt(now);
+      comic.useMask = farm.maskN > 0; comic.render(); comic.adapt(now);
       input.endFrame();
     } catch (e) { if (!frame.err) { frame.err = true; console.error(e); } }
     frames++; fpsT += dt; if (fpsT > 1) {

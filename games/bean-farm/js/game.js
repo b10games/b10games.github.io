@@ -1,7 +1,7 @@
 // The game itself: inventory and coins, XP and levels, using tools on plots, talking to beans,
 // selling and buying, time of day, weather days, regions and gates, and saving.
 import { THREE, T, clamp, rand, pick, bus } from './engine.js';
-import { CROPS, ITEMS, BUILDS, CREATURES, VARIETIES, ACCESSORIES, REGIONS, QUESTS, SHOPS, NPCS, LEVEL_UNLOCKS, FIELD_SIZES, FIELD_COST, PEN_BASE, MOIST_TIME, DAY_LEN, xpFor, BASIC_CROPS, T as TILE } from './data.js';
+import { CROPS, ITEMS, BUILDS, CREATURES, VARIETIES, ACCESSORIES, REGIONS, QUESTS, SHOPS, NPCS, LEVEL_UNLOCKS, FIELD_SIZES, FIELD_COST, PEN_BASE, MOIST_TIME, DAY_LEN, xpFor, BASIC_CROPS, T as TILE, RARITY, TIERS, tierItem } from './data.js';
 import { regionAt, FARM, POND, LAKE, PEN, AREAS, STALLS, ANCIENT, SPOTS, FIELD0 } from './world.js';
 import { gridAt, tileCenter, key, PICK_LAYER } from './farm.js';
 import { produceModel } from './crops.js';
@@ -208,13 +208,21 @@ export class Game {
   }
   harvestAt(k) {
     const S = this.S, F = this.farm;
-    const luck = ((S.rainbowUntil || 0) > (S.playT || 0) ? 2 : 1) * (S.look.variety === 'rainbow' ? 2 : 1);
-    const r = F.harvest(k, luck); if (!r) return;
-    this.give(r.id, r.n); S.stats.harvested += r.n; bus.emit('harvest', { crop: r.id, n: r.n });
-    this.addXP((CROPS[r.id]?.xp || 4) * r.n); sfx.harvest(r.rare);
-    this.flyProduce(r.id, r.x, r.z, r.rare);
-    this.ui.float(`+${r.n} ${ITEMS[r.id].icon}`, r.x, 1.6, r.z, r.rare ? 'rare' : '');
-    if (r.rare) { S.stats.rare++; bus.emit('rare', { n: 1 }); this.ui.banner('RARE CROP!', 'You found a *' + ITEMS[r.id].name + '*!', 'rare'); this.fx.burst('confetti', r.x, 0.3, r.z, 30); }
+    const r = F.harvest(k); if (!r) return;
+    const name = ITEMS[r.id].name, tc = RARITY[ITEMS[r.id].rarity].col;
+    this.give(r.id, r.n); S.stats.harvested += r.n; bus.emit('harvest', { crop: r.crop, n: r.n, tier: r.tier });
+    this.addXP(Math.round((r.C.xp || 4) * r.n * (1 + r.tier * 0.5))); sfx.harvest(r.tier >= 2);
+    this.flyProduce(r.crop, r.x, r.z, r.tier >= 2);
+    this.ui.float(`+${r.n} ${r.tier ? name : ITEMS[r.id].icon}`, r.x, 1.6, r.z, r.tier >= 2 ? 'rare' : '', r.tier ? tc : null);
+    if (r.tier >= 2) { S.stats.rare++; bus.emit('rare', { n: 1 }); }
+    if (r.tier >= 4) { this.ui.banner(r.tier === 5 ? 'MYTHICAL!!' : 'LEGENDARY!', 'You picked a *' + name + '*! It sells for ' + this.priceOf(r.id) + ' coins!', 'rare'); this.fx.burst('confetti', r.x, 0.3, r.z, 40); this.cam.pulse(1); }
+    else if (r.tier === 3) this.fx.burst('confetti', r.x, 0.3, r.z, 20);
+  }
+  // a crop just got ripe with a good rarity
+  tierShow(p, t) {
+    const C = CROPS[p.c], nm = RARITY[TIERS[t].id].name;
+    if (t >= 4) { this.ui.toast(`${t === 5 ? '🌈' : '🌟'} WOW! A *${nm.toUpperCase()} ${C.short || C.name}* grew in your garden!`, 'good'); sfx.quest(); this.cam.shake(0.25); }
+    else if (t === 3) this.ui.toast(`💜 An *Epic ${C.short || C.name}* grew!`, 'good');
   }
   // the produce jumps out of the soil and flies into the bean's pocket
   flyProduce(id, x, z, big, delay = 0) {
@@ -306,7 +314,7 @@ export class Game {
     dyn.removeFromParent(); wire.removeFromParent();
     const got = {}; let k = 0;
     for (const [, p] of F.plants()) {
-      const id = F.ready(p) ? p.c : p.c + '_seed'; got[id] = (got[id] || 0) + 1;
+      const id = F.ready(p) ? tierItem(p.c, p.r || 0) : p.c + '_seed'; got[id] = (got[id] || 0) + 1;
       if (k++ < 40) this.flyProduce(p.c, p.x, p.z, false, 0.35 + k * 0.03);
     }
     for (const [id, n] of Object.entries(got)) this.give(id, n, true);
@@ -350,7 +358,8 @@ export class Game {
     const crHit = o => ({ kind: 'creature', o, x: o.pos.x, z: o.pos.z, label: '💗 Pet ' + o.c.name, r: 1.5 });
     const plotHit = (k, x, z) => {
       const F = this.farm, p = k && F.plot(k), s = p ? { k, x: p.x, z: p.z } : { x, z }, a = this.plotAction(s), C = p ? CROPS[p.c] : null;
-      const crop = C ? { icon: C.icon, name: C.name, pct: Math.min(100, Math.floor(p.g / C.grow * 100)), ready: F.ready(p) } : null;
+      const tr = p && F.ready(p) && p.r ? TIERS[p.r].id : null;
+      const crop = C ? { icon: C.icon, name: (tr ? RARITY[tr].name + ' ' : '') + (C.short || C.name), col: tr ? RARITY[tr].col : null, pct: Math.min(100, Math.floor(p.g / C.grow * 100)), ready: F.ready(p) } : null;
       return { kind: 'plot', s, a, crop, x: s.x, z: s.z, label: (a.icon ? a.icon + ' ' : '') + a.label.replace(/\*/g, '') };
     };
     const itHit = it => ({ kind: 'inter', it, x: it.x, z: it.z, label: (it.icon ? it.icon + ' ' : '') + this.interLabel(it).replace(/\*/g, ''), r: Math.max(1.2, it.r - 0.5) });
@@ -736,7 +745,7 @@ export class Game {
       if (this.tipFor) { this.tipFor.t -= dt; if (this.tipFor.t <= 0) this.tipFor = null; }
       const tipK = hov && hov.kind === 'plot' && hov.crop ? hov.s.k : this.tipFor && this.tipFor.k;
       const tp = tipK && this.farm.plot(tipK);
-      if (tp && tp.c) { const C = CROPS[tp.c]; ui.cropTip({ icon: C.icon, name: C.name, pct: Math.min(100, Math.floor(tp.g / C.grow * 100)), ready: this.farm.ready(tp), touch: !hov, k: tipK }, tp.x, tp.z); }
+      if (tp && tp.c) { const C = CROPS[tp.c], rd = this.farm.ready(tp), tr = rd && tp.r ? TIERS[tp.r].id : null; ui.cropTip({ icon: C.icon, name: (tr ? RARITY[tr].name + ' ' : '') + (C.short || C.name), col: tr ? RARITY[tr].col : null, sell: rd ? this.priceOf(tierItem(tp.c, tp.r || 0)) : 0, pct: Math.min(100, Math.floor(tp.g / C.grow * 100)), ready: rd, touch: !hov, k: tipK }, tp.x, tp.z); }
       else ui.cropTip(null);
       ui.cursor(hov && hov.label && !(hov.kind === 'plot' && hov.crop) ? hov : null);
       // keyboard prompt for E

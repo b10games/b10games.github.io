@@ -139,6 +139,22 @@ function buildHat(type, c) {
       add(new THREE.CylinderGeometry(0.56, 0.6, 0.04, 28), T('#f0cf6e'), 0, 0.02, 0);
       add(new THREE.SphereGeometry(0.3, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), T('#f0cf6e'), 0, 0.02, 0).scale.y = 0.75;
       add(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 20), T('#d9453a'), 0, 0.07, 0); break;
+    case 'farmer': {
+      // a wide, slightly floppy work hat with a denim band and a wheat sprig + little carrot tucked in
+      const tan = '#d6a456', brim = new THREE.LatheGeometry([0.27, 0.34, 0.42, 0.5, 0.56, 0.6].map((r, i) => new THREE.Vector2(r, 0.03 - i * i * 0.0022)), 30);
+      add(brim, T(tan, { double: true }), 0, 0.02, 0).scale.z = 0.94;
+      add(new THREE.CylinderGeometry(0.25, 0.31, 0.22, 20), T(tan), 0, 0.13, 0);
+      const top = add(new THREE.SphereGeometry(0.25, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), T('#c99446'), 0, 0.24, 0); top.scale.y = 0.3;
+      add(new THREE.CylinderGeometry(0.312, 0.31, 0.08, 20), T('#3a6bb0'), 0, 0.07, 0);
+      for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(0.012, 0.081, 0.02), T('#e8e0cc'), Math.sin(0.9 + i * 0.5) * 0.312, 0.07, Math.cos(0.9 + i * 0.5) * 0.312, 0, 0.9 + i * 0.5);
+      const wheat = new THREE.Group(); wheat.position.set(0.25, 0.1, 0.16); wheat.rotation.set(-0.25, 0.6, -0.55); g.add(wheat);
+      for (let k = -1; k <= 1; k++) {
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 4), T('#c9a63a')); st.position.set(k * 0.03, 0.15, 0); st.rotation.z = k * 0.18; wheat.add(st);
+        for (let j = 0; j < 4; j++) { const gr = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), T('#f2c64a')); gr.scale.y = 1.7; gr.position.set(k * 0.03 - Math.sin(k * 0.18) * (0.2 + j * 0.035) + (j % 2 ? 0.014 : -0.014), 0.2 + j * 0.035, 0); wheat.add(gr); }
+      }
+      const car = add(new THREE.ConeGeometry(0.045, 0.2, 8), T('#ff8a2a'), -0.29, 0.1, 0.12, 0.3, 0, 2.3);
+      car.castShadow = false;
+      add(new THREE.ConeGeometry(0.03, 0.07, 5), T('#4fb04a'), -0.37, 0.17, 0.1, 0, 0, 0.7); break; }
     case 'cap':
       add(new THREE.SphereGeometry(0.33, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), T('#3a7bd5'), 0, 0, 0).scale.y = 0.8;
       add(new THREE.CylinderGeometry(0.26, 0.26, 0.03, 16, 1, false, -Math.PI / 2, Math.PI), T('#2a5fae'), 0, 0.01, 0.2, 0.15);

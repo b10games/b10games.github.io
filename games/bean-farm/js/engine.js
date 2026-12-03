@@ -113,6 +113,7 @@ export const GFX = {
   low:   { name: 'Fast', pr: 1.25, prMin: 0.85, tapsTouch: 6, shadowEvery: 2, shadows: true, shadowSize: 1024, soft: false, normals: false, taps: 8, particles: 0.6, grass: 0.5, flowers: 0.7, draw: 125, detail: 55, lantern: true, beanDetail: 2, fog: 0.85 },
   ultra: { name: 'Ultra Fast', pr: 0.9, prMin: 0.7, shadows: false, shadowSize: 512, soft: false, normals: false, taps: 4, particles: 0.35, grass: 0.18, flowers: 0.4, draw: 90, detail: 36, lantern: false, beanDetail: 1, fog: 0.62 }
 };
+export const LAYER_MASK = 4;   // rarity outlines: crops drawn flat in their rarity colour into a small mask
 export const LAYER_FX = 1;     // particles, sprites, water, grass: drawn after solid things, never outlined
 export function createRenderer(canvas, quality) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -130,6 +131,7 @@ const POST_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(pos
 const POST_FS = `
 uniform sampler2D tColor; uniform sampler2D tNormal; uniform sampler2D tDepth;
 uniform vec2 px; uniform float cnear; uniform float cfar; uniform vec3 ink; uniform float useNormal; uniform float inkK; uniform int taps;
+uniform sampler2D tMask; uniform float useMask; uniform vec2 mpx;
 varying vec2 vUv;
 float lin(float d){ float z = d * 2. - 1.; return 2. * cnear * cfar / (cfar + cnear - z * (cfar - cnear)); }
 void main(){
@@ -150,6 +152,22 @@ void main(){
     }
   }
   col.rgb = mix(col.rgb, ink, e * inkK);
+  // rarity outline: a coloured ring just outside crops in the mask (Rare = blue, Legendary = gold...)
+  if (useMask > 0.5) {
+    vec4 m0 = texture2D(tMask, vUv);
+    if (m0.a < 0.5) {
+      vec4 best = vec4(0.); vec2 bo = vec2(0.);
+      for (int i = 0; i < 8; i++) {
+        float a = float(i) * 0.785398;
+        vec2 o1 = vec2(cos(a), sin(a)) * mpx, o2 = vec2(cos(a + 0.39), sin(a + 0.39)) * mpx * 0.55;
+        vec4 m = texture2D(tMask, vUv + o1); if (m.a > best.a) { best = m; bo = o1; }
+        m = texture2D(tMask, vUv + o2); if (m.a > best.a) { best = m; bo = o2; }
+      }
+      // ...but never on something in front of the crop (the bean walking past)
+      float dc = lin(texture2D(tDepth, vUv + bo).x);
+      col.rgb = mix(col.rgb, best.rgb / max(best.a, 0.001), smoothstep(0.25, 0.6, best.a) * step(dc * 0.97, d0));
+    }
+  }
   gl_FragColor = col;
   #include <colorspace_fragment>
 }`;
@@ -160,7 +178,7 @@ export class ComicRenderer {
     this.normalMat = new THREE.MeshNormalMaterial();
     this.post = new THREE.ShaderMaterial({
       vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false,
-      uniforms: { tColor: { value: null }, tNormal: { value: null }, tDepth: { value: null }, px: { value: new THREE.Vector2() }, cnear: { value: 1 }, cfar: { value: 100 }, ink: { value: new THREE.Color('#1b2233') }, useNormal: { value: 1 }, inkK: { value: 0.92 }, taps: { value: 8 } }
+      uniforms: { tMask: { value: null }, useMask: { value: 0 }, mpx: { value: new THREE.Vector2() }, tColor: { value: null }, tNormal: { value: null }, tDepth: { value: null }, px: { value: new THREE.Vector2() }, cnear: { value: 1 }, cfar: { value: 100 }, ink: { value: new THREE.Color('#1b2233') }, useNormal: { value: 1 }, inkK: { value: 0.92 }, taps: { value: 8 } }
     });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.post); this.quad.frustumCulled = false;
     this.postScene = new THREE.Scene(); this.postScene.add(this.quad);
@@ -201,11 +219,14 @@ export class ComicRenderer {
     this.color = new THREE.WebGLRenderTarget(w, h, { colorSpace: THREE.SRGBColorSpace });
     this.color.depthTexture = new THREE.DepthTexture(w, h); this.color.depthTexture.type = THREE.UnsignedIntType;
     if (wantNormal) this.normal = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    // the rarity mask shares the scene's depth, so crops hidden behind something leave no outline
+    this.mask = new THREE.WebGLRenderTarget(w, h); this.mask.depthTexture = this.color.depthTexture;
     this.w = w; this.h = h;
   }
   dispose() {
     if (this.color) { this.color.depthTexture.dispose(); this.color.dispose(); this.color = null; }
     if (this.normal) { this.normal.dispose(); this.normal = null; }
+    if (this.mask) { this.mask.dispose(); this.mask = null; }
   }
   render() {
     const r = this.r, cam = this.cam, s = this.scene;
@@ -232,6 +253,13 @@ export class ComicRenderer {
       r.setClearColor(cc, ca);
       s.background = bg; s.fog = fog; s.overrideMaterial = null;
     }
+    // 3b) crops with a rarity, flat in their colour, into the mask (tested against the scene depth)
+    if (this.useMask) {
+      const bg = s.background, fog = s.fog, cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
+      s.background = null; s.fog = null; cam.layers.set(LAYER_MASK);
+      r.setClearColor(0x000000, 0); r.autoClear = false; r.setRenderTarget(this.mask); r.clear(true, false, false); r.render(s, cam);
+      r.setClearColor(cc, ca); s.background = bg; s.fog = fog; cam.layers.set(0);
+    }
     r.autoClear = ac; r.shadowMap.autoUpdate = su;
     cam.layers.enable(LAYER_FX);
     // 4) ink
@@ -240,6 +268,7 @@ export class ComicRenderer {
     const thick = Math.max(1, Math.round(1.25 * pr));
     u.px.value.set(thick / this.w, thick / this.h); u.cnear.value = cam.near; u.cfar.value = cam.far;
     u.useNormal.value = this.normal ? 1 : 0; u.taps.value = this.taps;
+    u.useMask.value = this.useMask ? 1 : 0; u.tMask.value = this.mask.texture; const mk = Math.max(2, 2.6 * pr); u.mpx.value.set(mk / this.w, mk / this.h);
     r.setRenderTarget(null); r.render(this.postScene, this.postCam);
   }
 }

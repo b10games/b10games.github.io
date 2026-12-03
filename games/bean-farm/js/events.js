@@ -213,11 +213,11 @@ export class Events {
   // ---------- lightning zaps a crop ----------
   zap() {
     const G = this.G; if (!this.onFarm() || Math.random() > 0.35) return;
-    const list = this.planted().filter(o => CROPS[o.p.c].rare); if (!list.length) return;
+    const list = this.planted().filter(o => (o.p.r || 0) < 4); if (!list.length) return;
     const o = pick(list), c = { x: o.p.x, z: o.p.z };
     G.farm.zap(o.k); G.sfx.zap(); G.cam.shake(0.8);
     G.fx.burst('sparkle', c.x, 0.5, c.z, 30, { color: '#fff07a' });
-    G.ui.toast('⚡ ZAP! Lightning hit your ' + CROPS[o.p.c].name + '... it turned GOLDEN!', 'good');
+    G.ui.toast('⚡ ZAP! Lightning hit your ' + (CROPS[o.p.c].short || CROPS[o.p.c].name) + '... it turned *LEGENDARY*!', 'good');
     G.player.bean.play('surprised');
   }
 }

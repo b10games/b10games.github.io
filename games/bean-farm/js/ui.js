@@ -8,7 +8,7 @@ import { AREAS, CORRIDORS } from './world.js';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const hl = s => esc(s).replace(/\*(.+?)\*/g, '<em>$1</em>');
-const fmt = n => n >= 10000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + 'k' : String(n);
+const fmt = n => n >= 1e9 ? +(n / 1e9).toFixed(n >= 1e10 ? 1 : 2) + 'B' : n >= 1e6 ? +(n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + 'M' : n >= 10000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + 'k' : String(n);
 export const TOOL_SVG = {
   hoe: '<svg viewBox="0 0 64 64"><path d="M14 54 L44 18" stroke="#8a5530" stroke-width="7" stroke-linecap="round"/><path d="M36 10 L56 14 L52 26 L40 22 Z" fill="#c9d3de" stroke="#1b2233" stroke-width="4" stroke-linejoin="round"/><path d="M14 54 L44 18" stroke="#1b2233" stroke-width="2" fill="none" opacity=".3"/></svg>',
   can: '<svg viewBox="0 0 64 64"><path d="M14 26 h28 v24 a4 4 0 0 1 -4 4 h-20 a4 4 0 0 1 -4 -4 z" fill="#5aa7d8" stroke="#1b2233" stroke-width="4" stroke-linejoin="round"/><path d="M42 32 L58 20" stroke="#5aa7d8" stroke-width="7" stroke-linecap="round"/><path d="M42 32 L58 20" stroke="#1b2233" stroke-width="2"/><path d="M20 26 a8 8 0 0 1 16 0" fill="none" stroke="#1b2233" stroke-width="4"/><circle cx="58" cy="17" r="4" fill="#59c7ff"/></svg>',
@@ -120,11 +120,11 @@ export class UI {
   cropTip(info, x, z) {
     const el = $('#croptip');
     if (!info) { el.style.display = 'none'; this.tipKey = ''; return; }
-    const key = info.icon + info.name + info.pct + info.ready + info.touch + info.k;
+    const key = info.icon + info.name + info.pct + info.ready + info.touch + info.k + info.sell;
     if (key !== this.tipKey) {
       this.tipKey = key;
       el.className = (info.ready ? 'ready' : '') + (info.touch ? ' touch' : '');
-      el.innerHTML = (info.ready ? `<div class="ct-n"><span class="emo">${info.icon}</span> ${esc(info.name)}</div><div class="ct-r">✨ Ready! ${info.touch ? 'Tap' : 'Press E or click'} to harvest</div>`
+      el.innerHTML = (info.ready ? `<div class="ct-n"><span class="emo">${info.icon}</span> <span${info.col ? ` class="ct-tier" style="color:${info.col}"` : ''}>${esc(info.name)}</span></div><div class="ct-r">✨ Ready! ${info.touch ? 'Tap' : 'Press E or click'} to harvest${info.sell ? ` · <b>${fmt(info.sell)}</b> 🪙` : ''}</div>`
         : `<div class="ct-n"><span class="emo">${info.icon}</span> ${esc(info.name)} <b>${info.pct}%</b></div><div class="ct-bar"><i style="width:${info.pct}%"></i></div>`)
         + (info.touch ? '<button class="ct-del">🗑️ Remove</button>' : '<div class="ct-h">🗑️ right-click or Delete to remove</div>');
       const del = el.querySelector('.ct-del'); if (del) del.addEventListener('pointerdown', e => { e.stopPropagation(); this.G.removeCrop(info.k); this.cropTip(null); });
@@ -143,7 +143,7 @@ export class UI {
     $('#toasts').prepend(el); setTimeout(() => el.classList.add('out'), 3800); setTimeout(() => el.remove(), 4300);
     const all = $('#toasts').children; if (all.length > 4) all[all.length - 1].remove();
   }
-  float(text, x, y, z, cls = '') { const el = document.createElement('div'); el.className = 'float ' + cls; el.innerHTML = text; $('#floats').append(el); this.floats.push({ el, x, y, z, t: 0 }); }
+  float(text, x, y, z, cls = '', col = null) { const el = document.createElement('div'); el.className = 'float ' + cls; el.innerHTML = text; if (col) el.style.color = col; $('#floats').append(el); this.floats.push({ el, x, y, z, t: 0 }); }
   banner(title, sub = '', cls = '') {
     const b = $('#banner'); b.className = cls; b.innerHTML = `<div class="b1">${esc(title)}</div>${sub ? `<div class="b2">${hl(sub)}</div>` : ''}`;
     b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
