@@ -1,15 +1,19 @@
-// The field: a grid of plots. Each plot can be tilled, planted, watered and fertilized; wet plots grow
-// through 5 visible stages; ready crops sparkle and bob; harvests pop out with a chance of a rare crop.
+// The garden: one big soft patch of soil where you can put a crop anywhere you like (not on a grid).
+// Every crop is its own little mound with an x/z position; crops just need a bit of room between them.
+// Wet plots grow through 5 visible stages; ready crops sparkle and bob; harvests can be rare.
 import { THREE, T, clamp, rand, tint, place, merge, fxLayer } from './engine.js';
 import { T as TILE, CROPS, FIELD_SIZES, MOIST_TIME, BUILDS } from './data.js';
 import { FIELD0 } from './world.js';
 import { getCropGeo } from './crops.js';
 
-const MAXN = 16 * 10;
+const MAXN = 420;
+export const PICK_LAYER = 3;   // seen by clicks (the raycaster), never drawn
+export const SPACING = 1.15;                    // two crops need this much room between their middles
 const CROP_MAT = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: T('#fff').gradientMap });
 const GLOW_MAT = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: T('#fff').gradientMap, emissive: new THREE.Color('#6ab8ff'), emissiveIntensity: 0.2 });
 const GOLD_MAT = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: T('#fff').gradientMap, emissive: new THREE.Color('#6a4a00'), emissiveIntensity: 0.35 });
-const DRY = new THREE.Color('#a8774a'), WET = new THREE.Color('#5d3c24'), FERT = new THREE.Color('#7a5a3a'), SUPER = new THREE.Color('#6a4a62');
+const DRY = new THREE.Color('#7a5232'), FERT = new THREE.Color('#8a6a3a'), SUPER = new THREE.Color('#6a4a62');
+const roomOf = c => (CROPS[c]?.giant ? 0.9 : 0) + SPACING / 2;
 
 export const key = (i, j) => i + ',' + j;
 export const gridAt = (x, z) => ({ i: Math.floor((x - FIELD0.x) / TILE), j: Math.floor((z - FIELD0.z) / TILE) });
@@ -17,36 +21,79 @@ export const tileCenter = (i, j) => ({ x: FIELD0.x + (i + 0.5) * TILE, z: FIELD0
 
 export class Farm {
   constructor(scene, S, fx) {
-    this.scene = scene; this.S = S; this.fx = fx; this.vis = new Map(); this.t = 0; this.sprinkT = 0;
+    this.scene = scene; this.S = S; this.fx = fx; this.vis = new Map(); this.t = 0;
     this.group = new THREE.Group(); scene.add(this.group);
-    // tilled soil: one instanced mesh
-    const parts = [tint(new THREE.BoxGeometry(1.38, 0.12, 1.38).translate(0, 0.04, 0), '#ffffff')];
-    for (let k = -1; k <= 1; k++) parts.push(tint(place(new THREE.CapsuleGeometry(0.09, 1.05, 3, 6), 0, 0.1, k * 0.42, 0, 0, Math.PI / 2, 1, 1, 0.7), '#d8d0c8'));
+    this.migrate();
+    // a little round mound of dark soil under every crop: one instanced mesh
+    const parts = [tint(new THREE.CylinderGeometry(0.46, 0.56, 0.12, 16).translate(0, 0.05, 0), '#ffffff')];
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + 0.4; parts.push(tint(place(new THREE.SphereGeometry(0.11, 6, 4), Math.cos(a) * 0.42, 0.08, Math.sin(a) * 0.42, 0, 0, 0, 1, 0.55, 1), '#d8d0c8')); }
     this.soil = new THREE.InstancedMesh(merge(parts), new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: T('#fff').gradientMap }), MAXN);
     this.soil.receiveShadow = true; this.soil.count = 0; this.soil.frustumCulled = false; this.group.add(this.soil);
     for (let i = 0; i < MAXN; i++) this.soil.setColorAt(i, DRY);
-    // target squares
+    // build preview squares (for the Scare-Bean) and round spot markers (where a crop would go)
     const sq = new THREE.Shape(); sq.moveTo(-0.72, -0.72); sq.lineTo(0.72, -0.72); sq.lineTo(0.72, 0.72); sq.lineTo(-0.72, 0.72); sq.closePath();
     const hole = new THREE.Path(); hole.moveTo(-0.6, -0.6); hole.lineTo(-0.6, 0.6); hole.lineTo(0.6, 0.6); hole.lineTo(0.6, -0.6); hole.closePath(); sq.holes.push(hole);
     const sqGeo = new THREE.ShapeGeometry(sq); sqGeo.rotateX(-Math.PI / 2);
     this.tMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false });
     this.targets = []; for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(sqGeo, this.tMat); m.visible = false; m.renderOrder = 3; fxLayer(m); this.group.add(m); this.targets.push(m); }
+    const ringGeo = new THREE.RingGeometry(0.42, 0.56, 32); ringGeo.rotateX(-Math.PI / 2);
+    const dotGeo = new THREE.CircleGeometry(0.42, 32); dotGeo.rotateX(-Math.PI / 2);
+    this.sMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false });
+    this.sFill = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false });
+    this.spots = []; for (let i = 0; i < 14; i++) { const g = new THREE.Group(); g.add(new THREE.Mesh(ringGeo, this.sMat), new THREE.Mesh(dotGeo, this.sFill)); g.visible = false; g.renderOrder = 3; fxLayer(g); this.group.add(g); this.spots.push(g); }
     this.buildZone();
     this.rebuildSoil();
   }
-  get size() { return FIELD_SIZES[this.S.fieldLvl || 0]; }
-  inField(i, j) { const [w, h] = this.size; return i >= 0 && j >= 0 && i < w && j < h; }
-  plot(i, j) { return this.S.plots[key(i, j)]; }
-  blockedBy(i, j) { return this.S.builds.find(b => BUILDS[b.type].field && b.i === i && b.j === j); }
+  // old saves had a grid of plots ("i,j"): give every crop its own spot in the middle of its old square
+  migrate() {
+    const S = this.S, old = Object.keys(S.plots).filter(k => /^-?\d+,-?\d+$/.test(k));
+    if (!old.length) return;
+    for (const k of old) {
+      const p = S.plots[k]; delete S.plots[k]; if (!p.c) continue;
+      const [i, j] = k.split(',').map(Number), c = tileCenter(i, j);
+      S.plots[this.newKey()] = { x: c.x, z: c.z, c: p.c, g: p.g || 0, f: p.f || 0, h: p.h || 0, gold: !!p.gold };
+    }
+  }
+  newKey() { this.S.plotN = (this.S.plotN || 0) + 1; return 'p' + this.S.plotN; }
+  get size() { return FIELD_SIZES[this.S.fieldLvl || 0]; }           // width x depth in metres
+  get rect() { const [w, h] = this.size; return { x0: FIELD0.x, z0: FIELD0.z, x1: FIELD0.x + w, z1: FIELD0.z + h }; }
+  get center() { const r = this.rect; return { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 }; }
+  inGarden(x, z, pad = 0.5) { const r = this.rect; return x > r.x0 + pad && x < r.x1 - pad && z > r.z0 + pad && z < r.z1 - pad; }
+  // a build tile (Scare-Bean) is in the garden when its middle is
+  inField(i, j) { const c = tileCenter(i, j); return this.inGarden(c.x, c.z, 0.3); }
+  plot(k) { return k ? this.S.plots[k] : null; }
+  plants() { return Object.entries(this.S.plots).filter(([, p]) => p.c); }
+  // the crop closest to (x, z) within r metres (its key), or null
+  plantNear(x, z, r = 0.7) { let best = null, bd = r; for (const [k, p] of Object.entries(this.S.plots)) { if (!p.c) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = k; } } return best; }
+  blockedAt(x, z) { return this.S.builds.find(b => BUILDS[b.type].field && (() => { const c = tileCenter(b.i, b.j); return Math.hypot(c.x - x, c.z - z) < 0.95; })()); }
+  // can a crop go here? '' if yes, else why not ('outside', 'crowded', 'build'); extra = other spots to keep clear
+  spotCheck(x, z, crop, extra = []) {
+    if (!this.inGarden(x, z, 0.45)) return 'outside';
+    if (this.blockedAt(x, z)) return 'build';
+    const r = roomOf(crop);
+    for (const p of Object.values(this.S.plots)) if (p.c && Math.hypot(p.x - x, p.z - z) < r + roomOf(p.c)) return 'crowded';
+    for (const e of extra) if (Math.hypot(e.x - x, e.z - z) < r + roomOf(e.crop)) return 'crowded';
+    return '';
+  }
+  // the free spot closest to (x, z), looking up to `reach` metres away (for pressing E)
+  freeSpotNear(x, z, crop, reach = 1.3) {
+    if (!this.spotCheck(x, z, crop)) return { x, z };
+    let best = null, bd = 1e9;
+    for (const rr of [0.35, 0.7, 1.05, 1.4]) { if (rr > reach) break;
+      for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, px = x + Math.cos(a) * rr, pz = z + Math.sin(a) * rr; if (!this.spotCheck(px, pz, crop) && rr < bd) { bd = rr; best = { x: px, z: pz }; } }
+      if (best) return best; }
+    return null;
+  }
 
-  // the field zone: soft soil inside a little wooden frame
+  // the garden: one big patch of soft soil inside a little wooden frame
   buildZone() {
     if (this.zone) this.zone.removeFromParent();
-    const [w, h] = this.size, g = new THREE.Group(), W = w * TILE, H = h * TILE, cx = FIELD0.x + W / 2, cz = FIELD0.z + H / 2;
-    const tex = document.createElement('canvas'); tex.width = 64; tex.height = 64; const c = tex.getContext('2d');
-    c.fillStyle = '#b7955e'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#a7854f'; for (let i = 0; i < 40; i++) c.fillRect((i * 37) % 64, (i * 53) % 64, 3, 2);
-    c.fillStyle = 'rgba(120,170,80,.35)'; for (let i = 0; i < 18; i++) c.fillRect((i * 29) % 64, (i * 41) % 64, 2, 4);
-    const t = new THREE.CanvasTexture(tex); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w, h); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter;
+    const [W, H] = this.size, g = new THREE.Group(), cx = FIELD0.x + W / 2, cz = FIELD0.z + H / 2;
+    const tex = document.createElement('canvas'); tex.width = 128; tex.height = 128; const c = tex.getContext('2d');
+    c.fillStyle = '#a07648'; c.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 160; i++) { c.fillStyle = i % 3 ? '#8f6840' : '#b08556'; c.fillRect((i * 37) % 128, (i * 53 + (i >> 3)) % 128, 3 + (i % 3), 2); }
+    c.fillStyle = 'rgba(110,160,70,.35)'; for (let i = 0; i < 14; i++) c.fillRect((i * 29) % 128, (i * 41) % 128, 2, 4);
+    const t = new THREE.CanvasTexture(tex); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(W / 3, H / 3); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter;
     const base = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshToonMaterial({ map: t, gradientMap: T('#fff').gradientMap }));
     base.rotation.x = -Math.PI / 2; base.position.set(cx, 0.015, cz); base.receiveShadow = true; g.add(base);
     const wood = T('#b07a45');
@@ -60,82 +107,57 @@ export class Farm {
     let n = 0; const m = new THREE.Matrix4();
     this.soilIdx = new Map();
     for (const [k, p] of Object.entries(this.S.plots)) {
-      if (!p.t) continue;
-      const [i, j] = k.split(',').map(Number), c = tileCenter(i, j);
-      m.makeTranslation(c.x, 0, c.z); this.soil.setMatrixAt(n, m); this.soilIdx.set(k, n); n++;
+      if (!p.c || n >= MAXN) continue;
+      const big = CROPS[p.c]?.giant ? 1.7 : 1;
+      m.makeScale(big, 1, big).setPosition(p.x, 0, p.z); this.soil.setMatrixAt(n, m); this.soilIdx.set(k, n); n++;
     }
     this.soil.count = n; this.soil.instanceMatrix.needsUpdate = true;
     this.colorSoil();
   }
   colorSoil() {
-    for (const [k, n] of this.soilIdx) {
-      const p = this.S.plots[k], c = new THREE.Color().copy(p.f === 2 ? SUPER : p.f === 1 ? FERT : DRY).lerp(WET, 0.6);
-      this.soil.setColorAt(n, c);
-    }
+    for (const [k, n] of this.soilIdx) { const p = this.S.plots[k]; if (p) this.soil.setColorAt(n, p.f === 2 ? SUPER : p.f === 1 ? FERT : DRY); }
     if (this.soil.instanceColor) this.soil.instanceColor.needsUpdate = true;
   }
-
-  // tiles a tool covers: area 1 = one, 2 = a row of 3 across the facing direction, 3 = 3x3
-  area(i, j, a, dir) {
-    if (a <= 1) return [[i, j]];
-    if (a === 2) return Math.abs(dir.x) > Math.abs(dir.z) ? [[i, j - 1], [i, j], [i, j + 1]] : [[i - 1, j], [i, j], [i + 1, j]];
-    const r = []; for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) r.push([i + x, j + z]); return r;
-  }
   stageOf(p) { if (!p || !p.c) return -1; const C = CROPS[p.c]; return p.g >= C.grow ? 4 : Math.min(3, Math.floor(p.g / C.grow * 4)); }
-  ready(p) { return p && p.c && p.g >= CROPS[p.c].grow; }
+  ready(p) { return !!(p && p.c && p.g >= CROPS[p.c].grow); }
 
-  // ---------- actions (return true when something happened) ----------
-  till(i, j) {
-    if (!this.inField(i, j) || this.blockedBy(i, j)) return false;
-    const k = key(i, j); if (this.S.plots[k]?.t) return false;
-    this.S.plots[k] = { t: 1, m: 0, c: null, g: 0, f: 0 };
+  // ---------- actions ----------
+  // plant a crop at (x, z); returns its key (or null when there is no room)
+  plant(x, z, crop) {
+    if (this.spotCheck(x, z, crop)) return null;
+    const k = this.newKey();
+    this.S.plots[k] = { x, z, c: crop, g: 0, f: 0, h: 0 };
     this.rebuildSoil();
-    const c = tileCenter(i, j); this.fx.burst('soil', c.x, 0, c.z, 10); this.fx.burst('dust', c.x, 0, c.z, 5);
-    return true;
+    this.fx.burst('soil', x, 0, z, 6); this.fx.burst('leaf', x, 0, z, 3);
+    return k;
   }
-  plant(i, j, crop) {
-    if (!this.inField(i, j) || this.blockedBy(i, j)) return false;
-    let p = this.plot(i, j);
-    if (!p || !p.t) { this.S.plots[key(i, j)] = p = { t: 1, m: 0, c: null, g: 0, f: 0 }; this.rebuildSoil(); }
-    if (p.c) return false;
-    p.c = crop; p.g = 0; p.h = 0;
-    const c = tileCenter(i, j); this.fx.burst('soil', c.x, 0, c.z, 4); this.fx.burst('leaf', c.x, 0, c.z, 3);
-    return true;
-  }
-  water(i, j) {
-    const p = this.plot(i, j); if (!p || !p.t) return false;
-    const was = p.m; p.m = MOIST_TIME;
-    const c = tileCenter(i, j); this.fx.burst('water', c.x, 0.6, c.z, 10); this.fx.burst('splash', c.x, 0.1, c.z, 5);
-    this.colorSoil();
-    return was < MOIST_TIME - 5;
-  }
-  fertilize(i, j, level) {
-    const p = this.plot(i, j); if (!p || !p.t || (p.f || 0) >= level) return false;
-    p.f = level; const c = tileCenter(i, j); this.fx.burst('sparkle', c.x, 0.2, c.z, 8, { color: level === 2 ? '#d8a0ff' : '#ffe680' });
+  remove(k) { if (!this.S.plots[k]) return; delete this.S.plots[k]; this.rebuildSoil(); }
+  fertilize(k, level) {
+    const p = this.plot(k); if (!p || !p.c || (p.f || 0) >= level) return false;
+    p.f = level; this.fx.burst('sparkle', p.x, 0.2, p.z, 8, { color: level === 2 ? '#d8a0ff' : '#ffe680' });
     this.colorSoil();
     return true;
   }
   // rareMul: luck from fertilizer, rainbows and the rainbow bean
-  harvest(i, j, rareMul = 1) {
-    const p = this.plot(i, j); if (!this.ready(p)) return null;
+  harvest(k, rareMul = 1) {
+    const p = this.plot(k); if (!this.ready(p)) return null;
     const C = CROPS[p.c]; let id = p.c, n = 1 + (p.f === 2 ? 1 : 0) + (Math.random() < (p.f ? 0.25 : 0.1) ? 1 : 0);
     let rare = false;
     if (p.gold && C.rare) { id = C.rare; rare = true; n = 1; }
     else if (C.rare && Math.random() < 0.025 * rareMul * (p.f === 2 ? 5 : p.f === 1 ? 3 : 1)) { id = C.rare; rare = true; n = 1; }
     if (C.giant || C.rarity) n = 1;
     p.h = (p.h || 0) + 1; p.gold = false;
-    if (C.regrow) { p.g = C.grow - C.regrow; }
-    else { p.c = null; p.g = 0; p.f = 0; }
-    const c = tileCenter(i, j);
-    this.fx.burst('leaf', c.x, 0.2, c.z, 7, { color: C.leaf }); this.fx.burst('sparkle', c.x, 0.4, c.z, rare ? 18 : 6, { color: rare ? '#ff9ae0' : '#ffe680' });
-    this.colorSoil();
-    return { id, n, rare, crop: C };
+    this.fx.burst('leaf', p.x, 0.2, p.z, 7, { color: C.leaf }); this.fx.burst('sparkle', p.x, 0.4, p.z, rare ? 18 : 6, { color: rare ? '#ff9ae0' : '#ffe680' });
+    if (C.regrow) { p.g = C.grow - C.regrow; this.colorSoil(); }
+    else this.remove(k);
+    return { id, n, rare, crop: C, x: p.x, z: p.z };
   }
-  // a crow bean or a mole bean nibbles a crop: it loses some growth
-  nibble(i, j, k = 0.35) { const p = this.plot(i, j); if (!p || !p.c) return false; p.g = Math.max(0, p.g - CROPS[p.c].grow * k); return true; }
-  zap(i, j) { const p = this.plot(i, j); if (!p || !p.c || !CROPS[p.c].rare) return false; p.gold = true; p.g = CROPS[p.c].grow; return true; }
+  // a crow bean nibbles a crop: it loses some growth
+  nibble(k, f = 0.35) { const p = this.plot(k); if (!p || !p.c) return false; p.g = Math.max(0, p.g - CROPS[p.c].grow * f); return true; }
+  zap(k) { const p = this.plot(k); if (!p || !p.c || !CROPS[p.c].rare) return false; p.gold = true; p.g = CROPS[p.c].grow; return true; }
 
-  // ---------- target highlight ----------
+  // ---------- markers ----------
+  // squares for building (Scare-Bean) tiles
   showTargets(tiles, kind) {
     const col = kind === 'bad' ? 0xff5a5a : kind === 'harvest' ? 0xffe14d : kind === 'build' ? 0x7dff8a : 0xffffff;
     this.tMat.color.setHex(col);
@@ -145,33 +167,33 @@ export class Farm {
       if (m.visible) { const c = tileCenter(t[0], t[1]); m.position.set(c.x, 0.2, c.z); }
     });
   }
+  // round markers where crops would go (or which crop the pointer is on)
+  showSpots(spots, kind) {
+    const col = kind === 'bad' ? 0xff5a5a : kind === 'harvest' ? 0xffe14d : 0xffffff;
+    this.sMat.color.setHex(col); this.sFill.color.setHex(col);
+    this.spots.forEach((m, k) => {
+      const s = spots && spots[k]; m.visible = !!s;
+      if (s) { const big = s.crop && CROPS[s.crop]?.giant ? 1.7 : 1; m.position.set(s.x, 0.2, s.z); m.scale.setScalar(big); }
+    });
+  }
 
   // ---------- growth + visuals ----------
   // ctx: { night, rain, moonBean, spirits:[{x,z}], sprinklers }
   update(dt, ctx) {
     this.t += dt;
     for (const [k, p] of Object.entries(this.S.plots)) {
-      if (!p.t || !p.c) continue;
+      if (!p.c) continue;
       const C = CROPS[p.c];
       if (p.g < C.grow) {
         // crops grow all by themselves (no watering needed)
         let r = p.f === 2 ? 1.8 : p.f === 1 ? 1.4 : 1;
         if (C.night && !ctx.night) r = 0;
         if (ctx.moonBean && ctx.night) r *= 1.2;
-        if (ctx.spirits.length) { const c = tileCenter(...k.split(',').map(Number)); if (ctx.spirits.some(s => Math.hypot(s.x - c.x, s.z - c.z) < 7)) r *= 1.25; }
+        if (ctx.spirits.length && ctx.spirits.some(s => Math.hypot(s.x - p.x, s.z - p.z) < 7)) r *= 1.25;
         p.g = Math.min(C.grow, p.g + dt * r);
       }
     }
-    if (Math.floor(this.t * 2) !== Math.floor((this.t - dt) * 2)) this.colorSoil();
     this.syncCrops(dt, ctx);
-  }
-  runSprinklers(fx = true) {
-    for (const b of this.S.builds) {
-      if (b.type !== 'sprinkler' && b.type !== 'super_sprinkler') continue;
-      const R = b.type === 'super_sprinkler' ? [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] : [[0, -1], [-1, 0], [1, 0], [0, 1]];
-      for (const [di, dj] of R) { const p = this.plot(b.i + di, b.j + dj); if (p && p.t) p.m = MOIST_TIME; }
-      if (fx) { const c = tileCenter(b.i, b.j); for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; this.fx.spawn({ x: c.x, y: 0.9, z: c.z, vx: Math.cos(a) * 2.2, vy: 2.5, vz: Math.sin(a) * 2.2, g: 9, life: 0.6, size: 0.25, color: '#59c7ff', frame: 2, rot: 0 }); } }
-    }
   }
   syncCrops(dt, ctx) {
     const seen = new Set();
@@ -182,7 +204,7 @@ export class Farm {
       let v = this.vis.get(k);
       if (!v || v.crop !== p.c || v.stage !== st) {
         const isNew = !v || v.crop !== p.c;
-        if (!v) { v = { mesh: new THREE.Mesh(getCropGeo(p.c, st), C.glow ? GLOW_MAT : C.gold ? GOLD_MAT : CROP_MAT), pop: 0 }; v.mesh.castShadow = true; this.group.add(v.mesh); this.vis.set(k, v); const c = tileCenter(...k.split(',').map(Number)); v.mesh.position.set(c.x, 0.1, c.z); v.mesh.rotation.y = (Math.sin(c.x * 3.1 + c.z * 1.7) * 0.5); }
+        if (!v) { v = { mesh: new THREE.Mesh(getCropGeo(p.c, st), C.glow ? GLOW_MAT : C.gold ? GOLD_MAT : CROP_MAT), pop: 0 }; v.mesh.layers.set(PICK_LAYER); this.group.add(v.mesh); this.vis.set(k, v); v.mesh.userData.k = k; v.mesh.position.set(p.x, 0.1, p.z); v.mesh.rotation.y = (Math.sin(p.x * 3.1 + p.z * 1.7) * 2.5); }
         else { v.mesh.geometry = getCropGeo(p.c, st); v.mesh.material = C.glow ? GLOW_MAT : C.gold ? GOLD_MAT : CROP_MAT; }
         if (!isNew && st > v.stage) { v.pop = 1; const c = v.mesh.position; this.fx.burst('leaf', c.x, 0.2, c.z, st === 4 ? 6 : 3, { color: C.leaf }); if (st === 4) this.fx.burst('sparkle', c.x, 0.5, c.z, 8); }
         v.crop = p.c; v.stage = st;
@@ -198,6 +220,26 @@ export class Farm {
     }
     for (const [k, v] of this.vis) if (!seen.has(k)) { v.mesh.removeFromParent(); this.vis.delete(k); }
     GLOW_MAT.emissiveIntensity = 0.15 + ctx.night * 1.1;
+    this.drawCrops();
+  }
+  // Crops are drawn with one instanced mesh per (shape, material): a big garden costs a few draw calls instead of
+  // hundreds. Each crop's own mesh stays (unseen, on the pick layer) for clicks and for hiding in cutscenes.
+  drawCrops() {
+    const B = this.cropIM || (this.cropIM = new Map());
+    for (const b of B.values()) b.n = 0;
+    for (const v of this.vis.values()) {
+      const m = v.mesh; if (!m.visible) continue;
+      const key = m.geometry.id + ':' + m.material.id;
+      let b = B.get(key);
+      if (!b || b.n >= b.im.instanceMatrix.count) {
+        const old = b, im = new THREE.InstancedMesh(m.geometry, m.material, old ? old.im.instanceMatrix.count * 2 : 16);
+        im.castShadow = true; im.frustumCulled = false; this.group.add(im);
+        if (old) { im.instanceMatrix.array.set(old.im.instanceMatrix.array.subarray(0, old.n * 16)); old.im.removeFromParent(); old.im.dispose(); }
+        b = { im, n: old ? old.n : 0 }; B.set(key, b);
+      }
+      m.updateMatrix(); b.im.setMatrixAt(b.n++, m.matrix);
+    }
+    for (const b of B.values()) { b.im.count = b.n; b.im.visible = b.n > 0; if (b.n) b.im.instanceMatrix.needsUpdate = true; }
   }
   // grow everything as if `sec` seconds passed (offline growth)
   fastForward(sec, nightFrac = 0.3) {

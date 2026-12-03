@@ -48,7 +48,7 @@ export class FarmCam {
     if (instant) { this.look.copy(tgt); this.dist = dist; this.yaw = this.yawT; }
     else {
       const k = this.frameT ? 3 : 4.5;
-      this.look.x = damp(this.look.x, tgt.x, k, dt); this.look.z = damp(this.look.z, tgt.z, k, dt); this.look.y = damp(this.look.y, tgt.y, 3, dt);
+      if (!this.hold) { this.look.x = damp(this.look.x, tgt.x, k, dt); this.look.z = damp(this.look.z, tgt.z, k, dt); this.look.y = damp(this.look.y, tgt.y, 3, dt); }   // hold: keep still while you drag a line of crops
       this.dist = damp(this.dist, dist, 3, dt); this.yaw = dampAngle(this.yaw, this.yawT, 5, dt);
     }
     // closer = a little lower so faces read better

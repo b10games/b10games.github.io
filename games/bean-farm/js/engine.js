@@ -103,10 +103,15 @@ export function merge(list) {
 //  low   = FAST: simpler smaller shadows, outlines from depth, fewer particles, less grass, a bit shorter view
 //  ultra = ULTRA FAST (old iPads, tablets, phones): no shadow maps (beans keep their round shadow),
 //          a lighter outline pass at fewer pixels, few particles, little grass, short view, lighter bean models
+// On touch screens (iPads, phones) a few things are lighter so Normal can still run at 60 FPS: at most 1.5x the
+// pixels, 6 outline taps instead of 8, and the sun's shadow map is redrawn every second frame.
+// Every mode also has dynamic resolution: when frames get slow it draws fewer pixels (down to prMin) and
+// sharpens again when there is room.
+export const TOUCH = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
 export const GFX = {
-  high:  { name: 'Normal', pr: 2, shadows: true, shadowSize: 2048, soft: true, normals: true, taps: 8, particles: 1, grass: 1, flowers: 1, draw: 160, detail: 80, lantern: true, beanDetail: 2, fog: 1 },
-  low:   { name: 'Fast', pr: 1.25, shadows: true, shadowSize: 1024, soft: false, normals: false, taps: 8, particles: 0.6, grass: 0.5, flowers: 0.7, draw: 125, detail: 55, lantern: true, beanDetail: 2, fog: 0.85 },
-  ultra: { name: 'Ultra Fast', pr: 0.9, shadows: false, shadowSize: 512, soft: false, normals: false, taps: 4, particles: 0.35, grass: 0.18, flowers: 0.4, draw: 90, detail: 36, lantern: false, beanDetail: 1, fog: 0.62 }
+  high:  { name: 'Normal', pr: 2, prTouch: 1.5, prMin: 1, tapsTouch: 6, shadowEvery: 2, shadows: true, shadowSize: 2048, soft: true, normals: true, taps: 8, particles: 1, grass: 1, flowers: 1, draw: 160, detail: 80, lantern: true, beanDetail: 2, fog: 1 },
+  low:   { name: 'Fast', pr: 1.25, prMin: 0.85, tapsTouch: 6, shadowEvery: 2, shadows: true, shadowSize: 1024, soft: false, normals: false, taps: 8, particles: 0.6, grass: 0.5, flowers: 0.7, draw: 125, detail: 55, lantern: true, beanDetail: 2, fog: 0.85 },
+  ultra: { name: 'Ultra Fast', pr: 0.9, prMin: 0.7, shadows: false, shadowSize: 512, soft: false, normals: false, taps: 4, particles: 0.35, grass: 0.18, flowers: 0.4, draw: 90, detail: 36, lantern: false, beanDetail: 1, fog: 0.62 }
 };
 export const LAYER_FX = 1;     // particles, sprites, water, grass: drawn after solid things, never outlined
 export function createRenderer(canvas, quality) {
@@ -119,7 +124,7 @@ export function createRenderer(canvas, quality) {
   r.setSize(window.innerWidth, window.innerHeight, false);
   return r;
 }
-export function pixelRatio(q) { const d = window.devicePixelRatio || 1; return Math.min(d, GFX[q].pr); }
+export function pixelRatio(q) { const d = window.devicePixelRatio || 1, c = GFX[q]; return Math.min(d, TOUCH && c.prTouch ? c.prTouch : c.pr); }
 
 const POST_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 const POST_FS = `
@@ -164,9 +169,27 @@ export class ComicRenderer {
   }
   setQuality(q) {
     this.q = q; this.cfg = GFX[q];
-    this.r.setPixelRatio(pixelRatio(q));
+    this.prMax = pixelRatio(q); this.prMin = Math.min(this.prMax, this.cfg.prMin || this.prMax);
+    this.taps = TOUCH && this.cfg.tapsTouch ? this.cfg.tapsTouch : this.cfg.taps;
+    this.shadowEvery = TOUCH ? (this.cfg.shadowEvery || 1) : 1; this.fN = 0;
+    this.ad = null;
+    this.r.setPixelRatio(this.prMax);
     this.resize(true);
   }
+  // dynamic resolution: call every frame with the real time; slow frames -> fewer pixels, steady fast frames -> sharper
+  adapt(now) {
+    const A = this.ad || (this.ad = { t0: now, last: now, n: 0, slow: 0, good: 0, ceil: Infinity, ceilT: 0 });
+    if (now - A.last > 1500) { A.t0 = now; A.n = 0; }   // the tab was hidden or the game paused: start over
+    A.last = now; A.n++;
+    const span = now - A.t0; if (span < 1000) return;
+    const fps = A.n * 1000 / span; A.t0 = now; A.n = 0; this.fps = fps;
+    A.ceilT = Math.max(0, A.ceilT - 1);
+    const cur = this.r.getPixelRatio();
+    if (fps < 52) { A.good = 0; if (++A.slow >= 2 && cur > this.prMin + 0.01) { A.slow = 0; A.ceil = cur; A.ceilT = 40; this.setPR(Math.max(this.prMin, cur - 0.15)); } }
+    else if (fps > 57) { A.slow = 0; if (++A.good >= 5 && cur < this.prMax - 0.01 && (cur + 0.1 < A.ceil - 0.01 || A.ceilT <= 0)) { A.good = 0; this.setPR(Math.min(this.prMax, cur + 0.1)); } }
+    else { A.slow = 0; A.good = 0; }
+  }
+  setPR(pr) { this.r.setPixelRatio(Math.round(pr * 100) / 100); this.resize(); }
   resize(force) {
     const pr = this.r.getPixelRatio(), w = Math.max(1, Math.floor(window.innerWidth * pr)), h = Math.max(1, Math.floor(window.innerHeight * pr));
     this.r.setSize(window.innerWidth, window.innerHeight, false);
@@ -186,6 +209,10 @@ export class ComicRenderer {
   }
   render() {
     const r = this.r, cam = this.cam, s = this.scene;
+    // 0) touch screens: the sun's shadow map is redrawn every second frame (its matrix only changes when it is drawn,
+    //    so still shadows stay exactly in place; moving ones are at most one frame behind)
+    if (this.shadowEvery > 1) r.shadowMap.autoUpdate = (this.fN = (this.fN + 1) % this.shadowEvery) === 0 || r.shadowMap.needsUpdate;
+    else r.shadowMap.autoUpdate = true;
     // 1) solid things: colour + depth
     cam.layers.set(0);
     r.setRenderTarget(this.color); r.render(s, cam);
@@ -212,7 +239,7 @@ export class ComicRenderer {
     u.tColor.value = this.color.texture; u.tDepth.value = this.color.depthTexture; u.tNormal.value = this.normal ? this.normal.texture : this.color.texture;
     const thick = Math.max(1, Math.round(1.25 * pr));
     u.px.value.set(thick / this.w, thick / this.h); u.cnear.value = cam.near; u.cfar.value = cam.far;
-    u.useNormal.value = this.normal ? 1 : 0; u.taps.value = this.cfg.taps;
+    u.useNormal.value = this.normal ? 1 : 0; u.taps.value = this.taps;
     r.setRenderTarget(null); r.render(this.postScene, this.postCam);
   }
 }

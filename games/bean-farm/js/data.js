@@ -126,18 +126,25 @@ export const VARIETIES = {
 // ---------- accessories ----------
 export const ACCESSORIES = {
   hat: {
-    none: { name: 'No Hat', price: 0 }, straw: { name: 'Straw Hat', price: 0 }, cap: { name: 'Farm Cap', price: 150 },
-    beanie: { name: 'Cozy Beanie', price: 200 }, cowboy: { name: 'Cowboy Hat', price: 450 }, flower: { name: 'Flower Crown', price: 350 },
-    party: { name: 'Party Hat', price: 120 }, top: { name: 'Top Hat', price: 900 }, sleepy: { name: 'Sleepy Cap', quest: 's_lazy' },
-    explorer: { name: 'Explorer Hat', quest: 's_explore' }, chef: { name: 'Chef Hat', quest: 's_chef' }, crown: { name: 'Bean Crown', quest: 'm15', rarity: 'legendary' }
+    none: { name: 'No Hat', price: 0, icon: '🚫' }, straw: { name: 'Straw Hat', price: 0, icon: '👒' }, party: { name: 'Party Hat', price: 120, icon: '🥳' },
+    cap: { name: 'Farm Cap', price: 150, icon: '🧢' }, beanie: { name: 'Cozy Beanie', price: 200, icon: '🧶' }, sleepy: { name: 'Sleepy Cap', price: 280, icon: '😴' },
+    flower: { name: 'Flower Crown', price: 350, icon: '🌸' }, bunny: { name: 'Bunny Ears', price: 380, icon: '🐰' }, explorer: { name: 'Explorer Hat', price: 400, icon: '🧭' },
+    cowboy: { name: 'Cowboy Hat', price: 450, icon: '🤠' }, propeller: { name: 'Propeller Cap', price: 500, icon: '🚁', desc: 'It spins!' }, chef: { name: 'Chef Hat', price: 550, icon: '👨‍🍳' },
+    pirate: { name: 'Pirate Hat', price: 650, icon: '🏴‍☠️' }, viking: { name: 'Viking Helmet', price: 800, icon: '🪖' }, top: { name: 'Top Hat', price: 900, icon: '🎩' },
+    halo: { name: 'Golden Halo', price: 1500, icon: '😇', desc: 'It glows and floats!', rarity: 'epic' }, crown: { name: 'Bean Crown', quest: 'm15', icon: '👑', rarity: 'legendary' }
   },
-  glasses: { none: { name: 'None', price: 0 }, round: { name: 'Round Glasses', price: 180 }, sun: { name: 'Sunglasses', price: 300 }, star: { name: 'Star Glasses', price: 420 }, monocle: { name: 'Monocle', quest: 's_rich' }, goggles: { name: 'Lab Goggles', quest: 's_sci' } },
-  scarf: { none: { name: 'None', price: 0 }, red: { name: 'Red Scarf', price: 140 }, striped: { name: 'Striped Scarf', price: 220 }, rainbow: { name: 'Rainbow Scarf', price: 700 } },
-  boots: { none: { name: 'None', price: 0 }, rain: { name: 'Rain Boots', price: 160 }, sneakers: { name: 'Sneakers', price: 260 }, cowboy: { name: 'Cowboy Boots', price: 400 } },
-  backpack: { none: { name: 'None', price: 0 }, leaf: { name: 'Leaf Pack', price: 200 }, bean: { name: 'Bean Pack', price: 350 }, rocket: { name: 'Toy Rocket', price: 1200 } },
-  gloves: { none: { name: 'None', price: 0 }, garden: { name: 'Garden Gloves', price: 100 }, golden: { name: 'Golden Gloves', price: 2000 } }
+  glasses: {
+    none: { name: 'No Glasses', price: 0, icon: '🚫' }, round: { name: 'Round Glasses', price: 180, icon: '👓' }, threed: { name: '3D Glasses', price: 250, icon: '🎬' },
+    sun: { name: 'Sunglasses', price: 300, icon: '🕶️', desc: 'Super cool.' }, heart: { name: 'Heart Glasses', price: 350, icon: '💖' }, star: { name: 'Star Glasses', price: 420, icon: '⭐' },
+    disguise: { name: 'Disguise Glasses', price: 550, icon: '🥸', desc: 'Nobody will know it is you.' }, goggles: { name: 'Lab Goggles', price: 600, icon: '🥽' }, monocle: { name: 'Fancy Monocle', price: 750, icon: '🧐' }
+  },
+  scarf: { none: { name: 'Nothing', price: 0, icon: '🚫' }, red: { name: 'Red Scarf', price: 140, icon: '🧣' }, striped: { name: 'Striped Scarf', price: 220, icon: '🧣' }, bowtie: { name: 'Bow Tie', price: 260, icon: '🎀' }, rainbow: { name: 'Rainbow Scarf', price: 700, icon: '🌈' } },
+  boots: { none: { name: 'No Boots', price: 0, icon: '🚫' }, rain: { name: 'Rain Boots', price: 160, icon: '👢' }, sneakers: { name: 'Sneakers', price: 260, icon: '👟' }, cowboy: { name: 'Cowboy Boots', price: 400, icon: '🤠' } },
+  backpack: { none: { name: 'Nothing', price: 0, icon: '🚫' }, leaf: { name: 'Leaf Pack', price: 200, icon: '🍃' }, bean: { name: 'Bean Pack', price: 350, icon: '🫘' }, wings: { name: 'Butterfly Wings', price: 900, icon: '🦋', desc: 'They flap!', rarity: 'epic' }, rocket: { name: 'Toy Rocket', price: 1200, icon: '🚀', desc: 'Flames when you run!' } },
+  gloves: { none: { name: 'No Gloves', price: 0, icon: '🚫' }, garden: { name: 'Garden Gloves', price: 100, icon: '🧤' }, golden: { name: 'Golden Gloves', price: 2000, icon: '✨', rarity: 'legendary' } }
 };
 export const ACC_SLOTS = ['hat', 'glasses', 'scarf', 'boots', 'backpack', 'gloves'];
+export const ACC_TABS = { hat: '🎩 Hats', glasses: '🕶️ Glasses', scarf: '🧣 Neck', boots: '👢 Boots', backpack: '🎒 Back', gloves: '🧤 Gloves' };
 
 // ---------- regions ----------
 export const REGIONS = {
@@ -177,7 +184,7 @@ export const NPCS = {
 // goal types: talk, till, plant, water, harvest, sell(coins), meet(n villagers), level, upgrade, adopt, visit, deliver, build, collect
 export const QUESTS = {
   m1: { main: true, title: 'A New Sprout', giver: 'pinto', desc: 'Old Pinto is waiting by the BUY stand. Click on him to say hello!', goals: [{ t: 'talk', npc: 'pinto', n: 1, label: 'Talk to Old Pinto' }], reward: { coins: 50, xp: 15, items: { carrot_seed: 6 } }, next: 'm2' },
-  m2: { main: true, title: 'Plant Some Seeds', giver: 'pinto', desc: 'Pick a seed at the bottom of the screen, then click on the brown field to plant it.', goals: [{ t: 'plant', n: 6, label: 'Plant 6 seeds' }], reward: { xp: 25, coins: 20 }, next: 'm3' },
+  m2: { main: true, title: 'Plant Some Seeds', giver: 'pinto', desc: 'Pick a seed at the bottom of the screen, then click anywhere on the brown garden to plant it.', goals: [{ t: 'plant', n: 6, label: 'Plant 6 seeds' }], reward: { xp: 25, coins: 20 }, next: 'm3' },
   m3: { main: true, title: 'First Harvest', giver: 'pinto', desc: 'Crops grow all by themselves. When they sparkle, click them to harvest!', goals: [{ t: 'harvest', n: 5, label: 'Harvest 5 crops' }], reward: { xp: 30, coins: 30 }, next: 'm4' },
   m4: { main: true, title: 'Market Day', giver: 'pinto', desc: 'Click the green SELL stand and sell your crops for coins.', goals: [{ t: 'sell', n: 100, label: 'Earn 100 coins at the SELL stand' }], reward: { xp: 50, coins: 50 }, next: 'm5' },
   m5: { main: true, title: 'Shopping Time', giver: 'pinto', desc: 'Click the blue BUY stand and buy new seeds to plant.', goals: [{ t: 'buy', n: 5, label: 'Buy 5 seeds at the BUY stand' }], reward: { xp: 40, coins: 40 }, next: 'm6' },
@@ -190,7 +197,7 @@ export const QUESTS = {
   m12: { main: true, title: 'Big Money', giver: 'pinto', desc: 'Sell crops worth 3000 coins in total.', goals: [{ t: 'sell', n: 3000, label: 'Earn 3000 coins at the SELL stand' }], reward: { xp: 300, coins: 500 }, next: 'm13' },
   m13: { main: true, title: 'Lucky Find', giver: 'pinto', desc: 'Sometimes a harvest turns into a RARE crop. Fertilizer makes it more likely!', goals: [{ t: 'rare', n: 1, label: 'Harvest a rare crop' }], reward: { xp: 400, coins: 1000 }, next: 'm14' },
   m14: { main: true, title: 'Over the Rainbow', giver: 'pinto', desc: 'Reach level 12, buy Rainbow Strawberry seeds and grow one.', goals: [{ t: 'level', n: 12, label: 'Reach level 12' }, { t: 'harvest', crop: 'rainbow_strawberry', n: 1, label: 'Harvest a Rainbow Strawberry' }], reward: { xp: 600, coins: 1500, variety: 'rainbow' }, next: 'm15' },
-  m15: { main: true, title: 'Bean Legend', giver: 'pinto', desc: 'Reach level 15 and grow a Golden Carrot. You are the best bean farmer ever!', goals: [{ t: 'level', n: 15, label: 'Reach level 15' }, { t: 'harvest', crop: 'golden_carrot', n: 1, label: 'Harvest a Golden Carrot' }], reward: { xp: 1500, coins: 5000 }, next: null }
+  m15: { main: true, title: 'Bean Legend', giver: 'pinto', desc: 'Reach level 15 and grow a Golden Carrot. You are the best bean farmer ever!', goals: [{ t: 'level', n: 15, label: 'Reach level 15' }, { t: 'harvest', crop: 'golden_carrot', n: 1, label: 'Harvest a Golden Carrot' }], reward: { xp: 1500, coins: 5000, acc: ['hat', 'crown'] }, next: null }
 };
 export const MAIN_ORDER = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'm12', 'm13', 'm14', 'm15'];
 
@@ -207,5 +214,5 @@ export const SHOPS = {
   lab: { title: 'Dr. Lima\'s Lab', owner: 'lima', research: true },
   explore: { title: 'Explorer\'s Hut', owner: 'navy', regions: true }
 };
-export const FIELD_SIZES = [[8, 6], [10, 7], [12, 8], [14, 9], [16, 10]];
+export const FIELD_SIZES = [[12, 9], [15, 10.5], [18, 12], [21, 13.5], [24, 15]];   // the garden, width x depth in metres
 export const FIELD_COST = [0, 250, 800, 2000, 4500];

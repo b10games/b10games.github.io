@@ -71,6 +71,7 @@ export class Player {
     }
     // facing: the walking direction; when idle, slowly turn a bit toward the camera
     let want = this.yawT ?? 0;
+    if (this.faceCam) { want = cam.yaw + 0.35; this.yawT = want; }   // the gear shop: show your bean's face
     if (this.idle > 1.4 && this.lock <= 0 && !this.bean.act && !this.noInput) {
       const camYaw = cam.yaw, d = wrapAngle(want - camYaw);
       want = camYaw + clamp(d, -0.55, 0.55);

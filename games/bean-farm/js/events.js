@@ -13,7 +13,7 @@ export class Events {
   constructor(G) { this.G = G; this.cur = []; this.t = 20; this.lastHour = -1; }
   has(kind) { return this.cur.some(e => e.kind === kind); }
   onFarm() { const p = this.G.player.pos; return p.x > AREAS.farm.x0 - 4 && p.x < AREAS.farm.x1 + 8 && p.z > AREAS.farm.z0 - 4 && p.z < AREAS.farm.z1 + 4; }
-  planted() { return Object.entries(this.G.S.plots).filter(([k, p]) => p.c).map(([k, p]) => ({ k, p, i: +k.split(',')[0], j: +k.split(',')[1] })); }
+  planted() { return this.G.farm.plants().map(([k, p]) => ({ k, p })); }
   protectedAt(x, z) { return this.G.S.builds.some(b => b.type === 'scarecrow' && (() => { const c = tileCenter(b.i, b.j); return Math.hypot(c.x - x, c.z - z) < 7; })()); }
 
   update(dt, ctx) {
@@ -29,7 +29,7 @@ export class Events {
       if (day && this.onFarm() && plots.length >= 3) list.push(['crows', 3]);
       if (this.onFarm() && plots.some(o => G.farm.ready(o.p))) list.push(['runaway', 2]);
       if (day && this.onFarm()) list.push(['bounce', 1.5]);
-      if (this.onFarm() && Object.values(S.plots).some(p => p.t)) list.push(['mole', 1.5]);
+      if (this.onFarm() && this.planted().length) list.push(['mole', 1.5]);
       if (this.onFarm()) list.push(['star', 0.8]);
       if (!list.length || Math.random() < 0.35) return;
       let r = rand(0, list.reduce((a, b) => a + b[1], 0));
@@ -45,12 +45,12 @@ export class Events {
 
   // ---------- crow beans ----------
   ev_crows() {
-    const G = this.G, targets = this.planted().filter(o => { const c = tileCenter(o.i, o.j); return !this.protectedAt(c.x, c.z); });
+    const G = this.G, targets = this.planted().filter(o => !this.protectedAt(o.p.x, o.p.z));
     if (!targets.length) { G.ui.toast('🎎 Your Scare-Bean kept the crow beans away!', 'good'); return null; }
     G.ui.toast('🐦 Crow Beans are raiding your crops! Run at them to chase them off!', 'alert'); G.sfx.alert();
     const crows = [];
     for (let k = 0; k < Math.min(3 + Math.floor(G.S.level / 4), targets.length, 6); k++) {
-      const o = pick(targets), c = tileCenter(o.i, o.j), M = creatureModel('crow');
+      const o = pick(targets), c = { x: o.p.x, z: o.p.z }, M = creatureModel('crow');
       M.root.scale.setScalar(1.15); G.scene.add(M.root);
       crows.push({ M, o, x: c.x + rand(-0.3, 0.3), z: c.z + rand(-0.3, 0.3), y: 14 + rand(0, 6), t: rand(0, 2), state: 'in', eat: 0, fx: rand(-1, 1) });
     }
@@ -65,7 +65,7 @@ export class Events {
           if (c.state === 'eat') {
             c.eat += dt;
             M.body.rotation.x = Math.max(0, Math.sin(c.t * 9)) * 0.6;
-            if (c.eat > 14) { G.farm.nibble(c.o.i, c.o.j, 0.3); G.ui.toast('🐦 A crow bean nibbled your ' + (CROPS[c.o.p.c]?.name || 'crop') + '!', 'bad'); c.state = 'out'; }
+            if (c.eat > 14) { G.farm.nibble(c.o.k, 0.3); G.ui.toast('🐦 A crow bean nibbled your ' + (CROPS[c.o.p.c]?.name || 'crop') + '!', 'bad'); c.state = 'out'; }
             if (Math.hypot(P.x - c.x, P.z - c.z) < 1.9) {
               c.state = 'out'; G.fx.burst('feather', c.x, 0.4, c.z, 6); G.sfx.creature('crow'); G.addXP(4);
               if (Math.random() < 0.6) G.creatures.addDrop({ item: 'feather', x: c.x, z: c.z, from: 'event' });
@@ -86,8 +86,8 @@ export class Events {
   ev_runaway() {
     const G = this.G, ready = this.planted().filter(o => G.farm.ready(o.p));
     if (!ready.length) return null;
-    const o = pick(ready), crop = o.p.c, c = tileCenter(o.i, o.j);
-    const saved = { ...o.p }; o.p.c = null; o.p.g = 0;
+    const o = pick(ready), crop = o.p.c, c = { x: o.p.x, z: o.p.z };
+    const saved = { ...o.p }; G.farm.remove(o.k);          // it hops out of the soil
     const g = new THREE.Group(), pm = produceModel(crop); pm.scale.setScalar(1.8); pm.position.y = 0.7; g.add(pm);
     for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.25, 3, 6), T('#5cc94a')); l.position.set(s * 0.12, 0.2, 0); g.add(l); g.userData['l' + s] = l; }
     for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), T('#ffffff')); e.position.set(s * 0.12, 0.85, 0.3); g.add(e); const i2 = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), T('#1b2233')); i2.position.set(s * 0.12, 0.85, 0.37); g.add(i2); }
@@ -109,10 +109,10 @@ export class Events {
         if (d < 1.3) {
           g.removeFromParent(); const n = 3; G.give(crop, n); G.addXP(15); G.sfx.harvest(true); G.fx.burst('confetti', st.x, 0.3, st.z, 18);
           G.ui.toast('🎉 Caught it! +' + n + ' ' + CROPS[crop].name, 'good'); G.player.bean.play('celebrate'); G.player.lock = 1.2;
-          o.p.c = saved.c; o.p.g = 0; o.p.h = 0; if (!CROPS[crop].regrow) o.p.c = null;
+          if (CROPS[crop].regrow && !G.farm.spotCheck(saved.x, saved.z, crop)) { G.S.plots[o.k] = { ...saved, g: 0 }; G.farm.rebuildSoil(); }
           bus.emit('harvest', { crop, n }); return false;
         }
-        if (st.t > 40) { g.removeFromParent(); Object.assign(o.p, saved); G.ui.toast('The ' + CROPS[crop].name + ' got tired and hopped back into its plot.', 'info'); return false; }
+        if (st.t > 40) { g.removeFromParent(); if (!G.farm.spotCheck(saved.x, saved.z, crop)) { G.S.plots[o.k] = saved; G.farm.rebuildSoil(); } G.ui.toast('The ' + CROPS[crop].name + ' got tired and hopped back into its plot.', 'info'); return false; }
       }
     };
   }
@@ -144,16 +144,17 @@ export class Events {
 
   // ---------- the mole bean ----------
   ev_mole() {
-    const G = this.G, tiles = Object.entries(G.S.plots).filter(([k, p]) => p.t && (!p.c || G.farm.stageOf(p) < 2)).map(([k]) => k.split(',').map(Number));
-    if (!tiles.length) return null;
+    // it pops up next to young crops (or anywhere in the garden)
+    const G = this.G, F = G.farm, young = this.planted().filter(o => F.stageOf(o.p) < 2), r = F.rect;
+    const tiles = young.length ? young.map(o => ({ x: o.p.x + 0.6, z: o.p.z + 0.3 })) : Array.from({ length: 6 }, () => ({ x: rand(r.x0 + 1, r.x1 - 1), z: rand(r.z0 + 1, r.z1 - 1) }));
     const M = creatureModel('mole'); G.scene.add(M.root); M.root.scale.setScalar(1.3);
     const st = { t: 0, up: 0, hops: 0, tile: pick(tiles), whacked: false, stole: false };
     G.ui.toast('🕳️ A Mole Bean is digging in your field! Bonk it (E) when it pops up!', 'alert');
     return {
       whack: () => { if (st.up > 0.5 && !st.whacked) { st.whacked = true; return true; } return false; },
-      pos: () => { const c = tileCenter(...st.tile); return c; },
+      pos: () => st.tile,
       update: (dt) => {
-        st.t += dt; const c = tileCenter(...st.tile), cyc = st.t % 4;
+        st.t += dt; const c = st.tile, cyc = st.t % 4;
         st.up = cyc < 0.4 ? cyc / 0.4 : cyc < 2.6 ? 1 : cyc < 3 ? 1 - (cyc - 2.6) / 0.4 : 0;
         M.root.position.set(c.x, -0.9 + st.up * 0.9, c.z); M.root.rotation.y = Math.atan2(G.player.pos.x - c.x, G.player.pos.z - c.z);
         if (cyc > 3.0 && cyc - dt <= 3.0) { st.hops++; G.fx.burst('soil', c.x, 0, c.z, 6); if (!st.stole && st.hops === 2) { const seeds = Object.keys(G.S.inv).filter(k => k.endsWith('_seed')); if (seeds.length) { const s = pick(seeds); G.take(s, 1); st.stole = true; G.ui.toast('🕳️ The mole bean stole a ' + ITEMS[s].name.replace(' Seeds', '') + ' seed!', 'bad'); } } st.tile = pick(tiles); }
@@ -213,8 +214,8 @@ export class Events {
   zap() {
     const G = this.G; if (!this.onFarm() || Math.random() > 0.35) return;
     const list = this.planted().filter(o => CROPS[o.p.c].rare); if (!list.length) return;
-    const o = pick(list), c = tileCenter(o.i, o.j);
-    G.farm.zap(o.i, o.j); G.sfx.zap(); G.cam.shake(0.8);
+    const o = pick(list), c = { x: o.p.x, z: o.p.z };
+    G.farm.zap(o.k); G.sfx.zap(); G.cam.shake(0.8);
     G.fx.burst('sparkle', c.x, 0.5, c.z, 30, { color: '#fff07a' });
     G.ui.toast('⚡ ZAP! Lightning hit your ' + CROPS[o.p.c].name + '... it turned GOLDEN!', 'good');
     G.player.bean.play('surprised');

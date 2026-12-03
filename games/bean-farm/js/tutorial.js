@@ -15,7 +15,7 @@ export class Tutorial {
   constructor(G) {
     this.G = G; this.active = false; this.i = 0; this.touch = !!G.input.touch; this.t = 0;
     this.cnt = { plant: 0, buy: 0, harvest: 0, sell: 0, tool: 0 };
-    bus.on('plant', d => this.cnt.plant += d.n || 1); bus.on('buy', d => this.cnt.buy += d.n || 1);
+    bus.on('plant', d => { this.cnt.plant += d.n || 1; if (this.active && d.k) this.mine.push(d.k); }); bus.on('buy', d => this.cnt.buy += d.n || 1);
     bus.on('harvest', d => this.cnt.harvest += d.n || 1); bus.on('sell', d => this.cnt.sell += d.n || 1);
     bus.on('tool', d => { if (d.i === 2) this.cnt.tool++; });
     addEventListener('keydown', e => { if (this.touch && !['Escape'].includes(e.code)) { this.touch = false; this.render(); } if (this.active && e.code === 'Enter' && this.step && this.step.next) { e.preventDefault(); this.advance(); } });
@@ -37,10 +37,9 @@ export class Tutorial {
     arrow.visible = false; G.scene.add(arrow);
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.2, 40), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.85 }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.visible = false; fxLayer(this.ring); G.scene.add(this.ring);
-    const sq = new THREE.Shape(); sq.moveTo(-0.7, -0.7); sq.lineTo(0.7, -0.7); sq.lineTo(0.7, 0.7); sq.lineTo(-0.7, 0.7); sq.closePath();
-    const hole = new THREE.Path(); hole.moveTo(-0.55, -0.55); hole.lineTo(-0.55, 0.55); hole.lineTo(0.55, 0.55); hole.lineTo(0.55, -0.55); hole.closePath(); sq.holes.push(hole);
-    const sqGeo = new THREE.ShapeGeometry(sq); sqGeo.rotateX(-Math.PI / 2);
-    const fill = new THREE.PlaneGeometry(1.3, 1.3); fill.rotateX(-Math.PI / 2);
+    // glowing circles: good spots to plant (or the lesson's crops)
+    const sqGeo = new THREE.RingGeometry(0.46, 0.62, 32); sqGeo.rotateX(-Math.PI / 2);
+    const fill = new THREE.CircleGeometry(0.46, 32); fill.rotateX(-Math.PI / 2);
     this.tileMat = new THREE.MeshBasicMaterial({ color: 0xffe14d, transparent: true, opacity: 0.95 });
     this.fillMat = new THREE.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: 0.25 });
     this.tileMarks = [0, 1, 2].map(() => { const g = new THREE.Group(); g.add(new THREE.Mesh(sqGeo, this.tileMat), new THREE.Mesh(fill, this.fillMat)); g.visible = false; fxLayer(g); g.renderOrder = 4; G.scene.add(g); return g; });
@@ -77,25 +76,25 @@ export class Tutorial {
           if (panelIs('BUY')) return { dom: tu.cnt.buy > tu.buy0 ? '#panel .x' : '#panel .row .btn.blue' };
           return { world: new THREE.Vector3(FARM.buy.x, 0, FARM.buy.z - 1.6), h: 4.7, ring: true };
         } },
-      { id: 'plant', title: 'Plant it!', text: k('Walk to a *glowing plot* and press *E* to plant your seed (or just click the plot).', 'Walk to a *glowing plot* and tap the yellow *E* (or just tap the plot).'),
+      { id: 'plant', title: 'Plant it!', text: k('Click *anywhere on the brown garden* to plant a seed. The *glowing circles* are good spots! (Or walk there and press *E*.)', 'Tap *anywhere on the brown garden* to plant a seed. The *glowing circles* are good spots! (Or walk there and tap *E*.)'),
         art: () => '<div class="art-soil"></div><div class="art-seed">🌰</div><div class="art-sprout">🌱</div>',
-        enter() { tu.pickTiles(); tu.ensureSeeds(); },
-        tick() { const n = tu.tiles.length; return n ? Math.min(1, tu.planted().length / Math.min(n, tu.seedCount)) : 1; },
-        done() { return !tu.tiles.length || tu.planted().length >= Math.min(tu.tiles.length, tu.seedCount) || (!G.seedsOwned().length && tu.planted().length > 0); },
-        target: () => ({ tiles: tu.tiles.filter(([i, j]) => !G.farm.plot(i, j)?.c) }) },
+        enter() { tu.pickSpots(); tu.ensureSeeds(); },
+        tick() { return Math.min(1, tu.planted().length / Math.min(3, tu.seedCount)); },
+        done() { return tu.planted().length >= Math.min(3, tu.seedCount) || (!G.seedsOwned().length && tu.planted().length > 0); },
+        target: () => ({ tiles: tu.spots.filter(c => !G.farm.plantNear(c.x, c.z, 0.9)).slice(0, Math.max(0, Math.min(3, tu.seedCount) - tu.planted().length)) }) },
       { id: 'grow', title: 'Watch it grow', text: () => 'Crops grow *all by themselves*. No watering needed! I\'ll make yours grow super fast this time.',
         art: () => '<div class="art-soil"></div><div class="art-grow">🌱</div>',
         tick(dt) {
           const t = tu.planted(); let sum = 0;
-          for (const [i, j] of t) { const p = G.farm.plot(i, j), C = CROPS[p.c]; if (p.g < C.grow) p.g = Math.min(C.grow, p.g + dt * C.grow / 4); sum += p.g / C.grow; }
+          for (const k2 of t) { const p = G.farm.plot(k2), C = CROPS[p.c]; if (p.g < C.grow) p.g = Math.min(C.grow, p.g + dt * C.grow / 4); sum += p.g / C.grow; }
           return t.length ? sum / t.length : 1;
         },
-        done() { const t = tu.planted(); return t.every(([i, j]) => G.farm.ready(G.farm.plot(i, j))); }, target: () => ({ tiles: tu.planted() }) },
+        done() { const t = tu.planted(); return t.every(k2 => G.farm.ready(G.farm.plot(k2))); }, target: () => ({ tiles: tu.spotsOf(tu.planted()) }) },
       { id: 'harvest', title: 'Harvest time!', text: k('When crops *sparkle* they are ready. Stand next to them and press *E* (or click them)!', 'When crops *sparkle* they are ready. Stand next to them and tap *E* (or tap them)!'),
         art: () => '<div class="art-soil"></div><div class="art-pop emo">🥕</div><div class="art-spark">✨</div>',
         enter() { this.c0 = tu.cnt.harvest; this.need = Math.max(1, tu.planted().length); },
-        tick(dt) { for (const [i, j] of tu.planted()) { const p = G.farm.plot(i, j), C = CROPS[p.c]; if (p.g < C.grow) p.g = Math.min(C.grow, p.g + dt * C.grow / 3); } return Math.min(1, (tu.cnt.harvest - this.c0) / this.need); },
-        done() { return tu.cnt.harvest - this.c0 >= this.need || !tu.planted().length; }, target: () => ({ tiles: tu.planted().filter(([i, j]) => G.farm.ready(G.farm.plot(i, j))) }) },
+        tick(dt) { for (const k2 of tu.planted()) { const p = G.farm.plot(k2), C = CROPS[p.c]; if (p.g < C.grow) p.g = Math.min(C.grow, p.g + dt * C.grow / 3); } return Math.min(1, (tu.cnt.harvest - this.c0) / this.need); },
+        done() { return tu.cnt.harvest - this.c0 >= this.need || !tu.planted().length; }, target: () => ({ tiles: tu.spotsOf(tu.planted().filter(k2 => G.farm.ready(G.farm.plot(k2)))) }) },
       { id: 'sell', title: 'Sell your veggies', text: () => panelIs('SELL') ? (tu.cnt.sell > tu.sell0 ? 'Cha-ching! Close the stand with *✕*.' : 'Tap *Sell everything* to get coins!') : G.ui.dlg ? (tu.touch ? 'Tap the speech box to see the shop.' : 'Click the speech box (or press E) to see the shop.') : (tu.touch ? 'Tap the *SELL* stand. Watch me teleport!' : 'Click the *SELL* stand. Watch me teleport over there!'),
         art: () => '<div class="art-stand green">SELL</div><span class="art-coins"><b class="coin"></b><b class="coin"></b><b class="coin"></b></span>',
         enter() { tu.sell0 = tu.cnt.sell; if (!Object.keys(S.inv).some(id => ['crop', 'animal', 'forage'].includes(ITEMS[id]?.cat))) G.give('carrot', 3, true); },
@@ -109,13 +108,14 @@ export class Tutorial {
         enter() { const p = P.pos; G.fx.burst('confetti', p.x, p.y, p.z, 40); P.bean.play('celebrate'); sfx.levelup(); } }
     ];
   }
-  // three free plots near the top of the field for the lesson
-  pickTiles() {
-    const G = this.G, F = G.farm, [w, h] = F.size, free = [];
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const p = F.plot(i, j); if ((!p || !p.c) && !F.blockedBy(i, j)) { const c = tileCenter(i, j); free.push({ i, j, d: Math.hypot(c.x - 1, c.z + 7.2) }); } }
+  // three good free spots near the top right of the garden (close to the BUY stand) for the lesson
+  pickSpots() {
+    const F = this.G.farm, r = F.rect, free = [];
+    for (let z = r.z0 + 1.2; z < r.z1 - 0.8; z += 1.5) for (let x = r.x0 + 1.2; x < r.x1 - 0.8; x += 1.5) if (!F.spotCheck(x, z, 'carrot')) free.push({ x, z, d: Math.hypot(x - 1, z + 7.2) });
     free.sort((a, b) => a.d - b.d);
-    this.tiles = free.slice(0, 3).map(f => [f.i, f.j]);
+    this.spots = free.slice(0, 3);
   }
+  spotsOf(keys) { return keys.map(k => this.G.farm.plot(k)).filter(Boolean).map(p => ({ x: p.x, z: p.z })); }
   ensureSeeds() {
     const G = this.G;
     if (!G.seedsOwned().length) { G.give('carrot_seed', 3, true); G.ui.toast('🥕 Old Pinto gave you *3 Carrot seeds*!', 'good'); }
@@ -123,14 +123,14 @@ export class Tutorial {
     G.select(G.count(sel) ? sel : G.seedsOwned()[0] + '_seed', true);
     this.seedCount = Math.max(1, G.seedsOwned().reduce((a, c) => a + G.count(c + '_seed'), 0));
   }
-  planted() { return (this.tiles || []).filter(([i, j]) => this.G.farm.plot(i, j)?.c); }
+  planted() { return (this.mine || []).filter(k => this.G.farm.plot(k)?.c); }
 
   // ---------- flow ----------
   start() {
     const G = this.G;
     if (G.ui.panel) G.ui.close(); if (G.ui.dlg) G.ui.closeDialog();
     if (G.builder.ghost) G.builder.cancel();
-    this.active = true; this.i = 0; this.tiles = [];
+    this.active = true; this.i = 0; this.spots = []; this.mine = [];
     this.savedEvT = G.events.t; G.events.t = 1e9;
     document.body.classList.add('tut'); this.el.style.display = '';
     if (!this.av) { this.av = G.faceCanvas({ variety: 'pinto', look: { hat: 'straw', scarf: 'red', boots: 'rain' }, mustache: true }); this.el.querySelector('.tut-av').append(this.av); }
@@ -221,9 +221,9 @@ export class Tutorial {
       edgeOn = this.pointEdge(w.x, y + 1, w.z, edge);
     }
     if (tg && tg.tiles && tg.tiles.length) {
-      tg.tiles.slice(0, 3).forEach(([i, j], k) => { const c = tileCenter(i, j), m = this.tileMarks[k]; m.visible = true; m.position.set(c.x, 0.22 + Math.abs(Math.sin(this.t * 4 + k)) * 0.08, c.z); });
+      tg.tiles.slice(0, 3).forEach((c, k) => { const m = this.tileMarks[k]; m.visible = true; m.position.set(c.x, 0.22 + Math.abs(Math.sin(this.t * 4 + k)) * 0.08, c.z); });
       this.tileMat.opacity = 0.7 + Math.sin(this.t * 6) * 0.3;
-      const [i, j] = tg.tiles[0], c = tileCenter(i, j);
+      const c = tg.tiles[0];
       if (!G.ui.panel) { this.arrow.visible = true; this.arrow.position.set(c.x, 2.3 + Math.abs(Math.sin(this.t * 4)) * 0.4, c.z); this.arrow.rotation.y += dt * 2; }
       if (!domOn) edgeOn = this.pointEdge(c.x, 0.5, c.z, edge);
     }

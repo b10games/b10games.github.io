@@ -161,6 +161,7 @@ async function boot() {
   }
 
   // ---- loop ----
+  const fpsEl = document.createElement('div'); fpsEl.id = 'fpsm'; fpsEl.style.display = 'none'; document.body.append(fpsEl);
   let last = performance.now(), fpsT = 0, frames = 0;
   function frame() {
     requestAnimationFrame(frame);
@@ -184,10 +185,14 @@ async function boot() {
       world.fadeFor(player.pos.x, player.pos.z);
       world.updateDraw(dt, cam.look.x, cam.look.z);
       if (Math.random() < dt * 1.2) for (const c of world.chimneys) fx.burst('smoke', c.x, c.y, c.z, 1);
-      comic.render();
+      comic.render(); comic.adapt(now);
       input.endFrame();
     } catch (e) { if (!frame.err) { frame.err = true; console.error(e); } }
-    frames++; fpsT += dt; if (fpsT > 1) { window.__fps = frames / fpsT; frames = 0; fpsT = 0; }
+    frames++; fpsT += dt; if (fpsT > 1) {
+      window.__fps = frames / fpsT; frames = 0; fpsT = 0;
+      fpsEl.style.display = S.settings.showFps ? '' : 'none';
+      if (S.settings.showFps) fpsEl.textContent = Math.round(comic.fps || window.__fps) + ' FPS · ' + renderer.getPixelRatio().toFixed(2).replace(/0$/, '') + 'x';
+    }
   }
   frame();
 }

@@ -94,6 +94,61 @@ export class World {
     this.buildWater();
     this.buildFarm();
     this.scatter();
+    this.mergeStatic();
+  }
+
+  // Many small things that never move (fences, houses, stands, rocks...) become a few big meshes, one per
+  // material in each 24 m square. Far fewer draw calls in every pass (shadows, colour, outlines): that is what
+  // makes iPads and phones slow. Things that move, fade, change or can be clicked stay as they are.
+  mergeStatic() {
+    if (/nomerge/.test(location.search)) return;   // (for comparing)
+    const roots = [...this.fadeables.map(f => f.obj), ...this.inter.map(i => i.obj)].filter(Boolean);
+    const keep = new Set([this.blades, this.signObj, this.trough, ...roots, ...this.forage.map(f => f.mesh), ...Object.values(this.gates).map(g => g.m)].filter(Boolean));
+    this.root.updateMatrixWorld(true);
+    this.merged = { before: 0, after: 0 };
+    // the open world: one mesh per material in each 24 m square
+    this.mergeIn(this.root, keep, 24);
+    // houses and stands you can click: their own parts merge inside them (so clicks and fading still work),
+    // except parts the game moves or changes later (anything a model remembers in its userData)
+    for (const o of new Set(roots)) {
+      if (o === this.trough || o === this.signObj) continue;
+      const own = new Set();
+      o.traverse(n => { for (const v of Object.values(n.userData)) for (const x of [].concat(v)) if (x && x.isObject3D) own.add(x); });
+      this.mergeIn(o, own, 0);
+    }
+  }
+  mergeIn(root, keep, cell) {
+    const groups = new Map(), wp = new THREE.Vector3(), inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), mat = new THREE.Matrix4();
+    const ok = o => o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.children.length && o.layers.mask === 1 && o.frustumCulled && !Array.isArray(o.material) && !o.material.transparent
+      && !o.customDepthMaterial && !o.userData.keep && o.geometry.attributes.position && o.geometry.attributes.position.count < 4000 && !o.geometry.morphAttributes.position && o.matrixWorld.determinant() > 0;
+    const walk = (o, top) => {
+      if ((keep.has(o) && !top) || !o.visible) return;
+      if (ok(o)) {
+        o.getWorldPosition(wp);
+        const key = o.material.uuid + '|' + o.castShadow + '|' + o.receiveShadow + (cell ? '|' + Math.floor(wp.x / cell) + ',' + Math.floor(wp.z / cell) : '');
+        if (!groups.has(key)) groups.set(key, []); groups.get(key).push(o);
+      }
+      for (const c of [...o.children]) walk(c, false);
+    };
+    walk(root, true);
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      const m0 = list[0].material, geos = list.map(o => { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(mat.multiplyMatrices(inv, o.matrixWorld)); return g; });
+      const names = ['position', 'normal', 'uv', 'color'].filter(n => geos.every(g => g.attributes[n] && g.attributes[n].itemSize === geos[0].attributes[n].itemSize));
+      if (!names.includes('normal') || (m0.map && !names.includes('uv')) || (m0.vertexColors && !names.includes('color'))) { geos.forEach(g => g.dispose()); continue; }
+      const out = new THREE.BufferGeometry();
+      for (const n of names) {
+        const size = geos[0].attributes[n].itemSize, arr = new Float32Array(geos.reduce((a, g) => a + g.attributes[n].count * size, 0));
+        let off = 0; for (const g of geos) { const a = g.attributes[n]; for (let i = 0; i < a.count; i++) for (let c = 0; c < size; c++) arr[off++] = a.getComponent(i, c); }
+        out.setAttribute(n, new THREE.BufferAttribute(arr, size));
+      }
+      out.computeBoundingSphere(); out.computeBoundingBox();
+      const m = new THREE.Mesh(out, m0); m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow; m.name = 'merged';
+      root.add(m); m.updateMatrixWorld(true);
+      for (const o of list) o.removeFromParent();
+      geos.forEach(g => g.dispose());
+      this.merged.before += list.length; this.merged.after++;
+    }
   }
 
   // ---------- collisions ----------

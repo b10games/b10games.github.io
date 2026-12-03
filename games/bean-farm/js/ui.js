@@ -79,7 +79,7 @@ export class UI {
       this.hot.innerHTML = list.slice(0, 9).map((id, i) => { const I = ITEMS[id]; return `<div class="slot ${S.sel === id ? 'on' : ''}" data-id="${id}" title="${esc(I.name)}"><div class="key">${i + 1}</div><div class="ic"><div class="emo">${I.icon}</div></div>${I.seedOf ? '' : '<div class="tag">✨</div>'}<div class="pill">${G.count(id)}</div></div>`; }).join('')
         + `<div class="slot shop" data-id="shop" title="Buy seeds"><div class="ic"><div class="emo">🛒</div></div><div class="pill buy">BUY</div></div>`;
       const sel = S.sel && ITEMS[S.sel];
-      const hint = !list.length ? 'No seeds left! Tap 🛒 to buy more.' : sel && sel.seedOf ? `${sel.icon} Click the brown field to plant a ${CROPS[sel.seedOf].name}` : 'Pick a seed below, then click the field';
+      const hint = !list.length ? 'No seeds left! Tap 🛒 to buy more.' : sel && sel.seedOf ? `${sel.icon} Click anywhere on the garden to plant a ${CROPS[sel.seedOf].name} (drag for a line)` : 'Pick a seed below, then click the garden';
       $('#seedhint').textContent = hint;
     }
     $('#seedhint').style.display = S.stats.planted < 15 || !list.length ? '' : 'none';
@@ -120,14 +120,14 @@ export class UI {
   cropTip(info, x, z) {
     const el = $('#croptip');
     if (!info) { el.style.display = 'none'; this.tipKey = ''; return; }
-    const key = info.icon + info.name + info.pct + info.ready + info.touch + info.i + ',' + info.j;
+    const key = info.icon + info.name + info.pct + info.ready + info.touch + info.k;
     if (key !== this.tipKey) {
       this.tipKey = key;
       el.className = (info.ready ? 'ready' : '') + (info.touch ? ' touch' : '');
       el.innerHTML = (info.ready ? `<div class="ct-n"><span class="emo">${info.icon}</span> ${esc(info.name)}</div><div class="ct-r">✨ Ready! ${info.touch ? 'Tap' : 'Press E or click'} to harvest</div>`
         : `<div class="ct-n"><span class="emo">${info.icon}</span> ${esc(info.name)} <b>${info.pct}%</b></div><div class="ct-bar"><i style="width:${info.pct}%"></i></div>`)
         + (info.touch ? '<button class="ct-del">🗑️ Remove</button>' : '<div class="ct-h">🗑️ right-click or Delete to remove</div>');
-      const del = el.querySelector('.ct-del'); if (del) del.addEventListener('pointerdown', e => { e.stopPropagation(); this.G.removeCrop(info.i, info.j); this.cropTip(null); });
+      const del = el.querySelector('.ct-del'); if (del) del.addEventListener('pointerdown', e => { e.stopPropagation(); this.G.removeCrop(info.k); this.cropTip(null); });
     }
     const p = this.G.project(x, 1.7, z);
     el.style.display = 'block'; el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;

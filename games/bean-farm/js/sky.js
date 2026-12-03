@@ -76,12 +76,15 @@ export class Sky {
     renderer.shadowMap.enabled = cfg.shadows; this.sun.castShadow = cfg.shadows;
     renderer.shadowMap.type = cfg.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     if (S.mapSize.x !== cfg.shadowSize) { S.mapSize.set(cfg.shadowSize, cfg.shadowSize); if (S.map) { S.map.dispose(); S.map = null; } }
-    const box = cfg.shadowSize >= 2048 ? 34 : 26; const c = S.camera; c.left = -box; c.right = box; c.top = box; c.bottom = -box; c.updateProjectionMatrix();
+    this.boxMax = cfg.shadowSize >= 2048 ? 34 : 26; this.setBox(this.boxMax);
     this.lantern.visible = cfg.lantern;
     renderer.shadowMap.needsUpdate = true;
     // materials have to be rebuilt once when shadows or lights change
     if (changed) { const seen = new Set(); scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) if (!seen.has(m)) { seen.add(m); m.needsUpdate = true; } }); }
   }
+  // the sun's shadow covers only what the camera can see (bigger when zoomed out): fewer things to draw
+  // into the shadow map, and sharper shadows up close
+  setBox(b) { if (this.box === b) return; this.box = b; const c = this.sun.shadow.camera; c.left = -b; c.right = b; c.top = b; c.bottom = -b; c.updateProjectionMatrix(); }
   // which weather now (for the day) + whether we are in snow land
   setWeather(name, snowy) {
     const w = this.want;
@@ -120,6 +123,7 @@ export class Sky {
     const day = clamp((hours - 6) / 13, 0, 1), ang = lerp(-1.1, 1.1, day);
     const dir = this.night > 0.5 ? new THREE.Vector3(-0.4, 0.85, 0.35) : new THREE.Vector3(Math.sin(ang) * 0.75, 0.55 + Math.cos(ang) * 0.35, 0.42);
     dir.normalize();
+    if (camPos && this.boxMax) { const d = camPos.distanceTo(focus), low = camPos.y - focus.y < d * 0.5; this.setBox(low ? this.boxMax : clamp(Math.ceil(d * 0.9 / 2) * 2, 18, this.boxMax)); }   // low movie shots see far: full size
     this.sun.position.copy(focus).addScaledVector(dir, 80); this.sun.target.position.copy(focus);
     // keep the shadow map steady (snap to texels)
     const snap = 68 / 2048; this.sun.target.position.x = Math.round(focus.x / snap) * snap; this.sun.target.position.z = Math.round(focus.z / snap) * snap;

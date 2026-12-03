@@ -96,7 +96,7 @@ export class Builder {
       if (Math.abs(c.x) > 26.5 || c.z < -24 || c.z > 24.5) return 'Only on your farm';
       if (B.field) {
         if (!this.farm.inField(ti, tj)) return 'Put it in the field';
-        const p = this.farm.plot(ti, tj); if (p && p.c) return 'A crop is growing there';
+        if (this.farm.plantNear(c.x, c.z, 1.0)) return 'A crop is growing there';
       } else {
         if (c.x > FIELD0.x - 0.5 && c.x < FIELD0.x + 24.5 && c.z > FIELD0.z - 0.5 && c.z < FIELD0.z + 15.5) return 'Keep the field free';
         if (type !== 'path' && pathDist(c.x, c.z) < -0.3) return 'Not on the path';
@@ -129,8 +129,7 @@ export class Builder {
   place() {
     if (!this.ghost || !this.valid) return null;
     const B = BUILDS[this.type];
-    if (B.field) for (const [ti, tj] of this.tilesOf(this.type, this.i, this.j, this.rot)) { delete this.S.plots[ti + ',' + tj]; }
-    if (B.field) this.farm.rebuildSoil();
+    if (B.field) for (const [ti, tj] of this.tilesOf(this.type, this.i, this.j, this.rot)) { const c = tileCenter(ti, tj); for (const [k, p] of this.farm.plants()) if (Math.hypot(p.x - c.x, p.z - c.z) < 1.0) this.farm.remove(k); }
     const b = { id: Date.now().toString(36) + Math.floor(Math.random() * 99), type: this.type, i: this.i, j: this.j, rot: this.rot, t: 0 };
     this.S.builds.push(b);
     return this.spawn(b, true);

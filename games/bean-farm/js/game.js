@@ -3,7 +3,7 @@
 import { THREE, T, clamp, rand, pick, bus } from './engine.js';
 import { CROPS, ITEMS, BUILDS, CREATURES, VARIETIES, ACCESSORIES, REGIONS, QUESTS, SHOPS, NPCS, LEVEL_UNLOCKS, FIELD_SIZES, FIELD_COST, PEN_BASE, MOIST_TIME, DAY_LEN, xpFor, BASIC_CROPS, T as TILE } from './data.js';
 import { regionAt, FARM, POND, LAKE, PEN, AREAS, STALLS, ANCIENT, SPOTS, FIELD0 } from './world.js';
-import { gridAt, tileCenter, key } from './farm.js';
+import { gridAt, tileCenter, key, PICK_LAYER } from './farm.js';
 import { produceModel } from './crops.js';
 import { rollWeather, WEATHER } from './sky.js';
 import { randomName } from './creatures.js';
@@ -17,7 +17,7 @@ export class Game {
   constructor(o) {
     Object.assign(this, o);       // S, scene, camera, renderer, world, sky, fx, farm, player, cam, npcs, creatures, builder, quests, events, ui, input
     this.sfx = sfx; this.region = 'farm'; this.speaking = false; this.talkingTo = null; this.saveT = 20; this.stepT = 0;
-    this.tmpV = new THREE.Vector3(); this.ray = new THREE.Raycaster(); this.mouseTile = null; this.party = false;
+    this.tmpV = new THREE.Vector3(); this.ray = new THREE.Raycaster(); this.ray.layers.enable(PICK_LAYER); this.mouseTile = null; this.party = false;
     this.npcs.sfx = sfx; this.flyers = []; this.npcs.pintoAt = 'buy';
     bus.on('questStart', ({ Q }) => { this.ui.toast((Q.main ? '★ New quest: ' : 'New quest: ') + '*' + Q.title + '*', 'quest'); sfx.alert(); });
     bus.on('questDone', ({ id, Q }) => this.questDone(id, Q));
@@ -81,40 +81,52 @@ export class Game {
   }
   cycleSeed(d) { const list = this.selectable(); if (!list.length) return; const i = list.indexOf(this.S.sel); this.select(list[(i + d + list.length) % list.length]); }
 
-  // what clicking (or pressing E on) a plot would do
-  plotAction(i, j) {
-    const F = this.farm, S = this.S, p = F.plot(i, j), C = p && p.c ? CROPS[p.c] : null, sel = S.sel, I = sel ? ITEMS[sel] : null;
+  // what clicking (or pressing E on) a spot in the garden would do. s = { k } for a crop, or { x, z } for bare soil
+  plotAction(s) {
+    const F = this.farm, S = this.S, p = s.k ? F.plot(s.k) : null, C = p && p.c ? CROPS[p.c] : null, sel = S.sel, I = sel ? ITEMS[sel] : null;
     const A = (name, label, ok = true, icon = '') => ({ name, label, ok, icon });
-    if (F.blockedBy(i, j)) return A('none', BUILDS[F.blockedBy(i, j).type].name, false);
     if (F.ready(p)) return A('harvest', 'Harvest ' + C.name, true, '🧺');
     if (C) {
       if (I && !I.seedOf && (p.f || 0) < (sel === 'super_fert' ? 2 : 1)) return A('fert', 'Use ' + I.name + ' on ' + C.name, true, '✨');
       return A('none', C.name + ' is growing · ' + Math.floor(p.g / C.grow * 100) + '%' + (C.night && !this.night ? ' (grows at night)' : ''), false, '🌱');
     }
-    if (I && I.seedOf) return A('plant', 'Plant ' + CROPS[I.seedOf].name, true, CROPS[I.seedOf].icon);
+    if (I && I.seedOf) {
+      const why = F.spotCheck(s.x, s.z, I.seedOf);
+      if (why === 'crowded') return A('crowded', 'Too close to another crop', false, '🚫');
+      if (why === 'build') return A('crowded', 'Something is in the way', false, '🚫');
+      if (why) return A('crowded', 'Plant inside the brown garden', false, '🚫');
+      return A('plant', 'Plant ' + CROPS[I.seedOf].name, true, CROPS[I.seedOf].icon);
+    }
     if (!this.seedsOwned().length) return A('noseeds', 'No seeds! Buy some at the blue *BUY* stand', false, '🌱');
     return A('noseeds', 'Pick a seed at the bottom first', false, '🌱');
   }
-  // the tile in front of the bean (for the E key)
-  aimTile() { const P = this.player; return gridAt(P.pos.x + P.aim.x * 1.15, P.pos.z + P.aim.z * 1.15); }
+  spotPos(s) { const p = s.k && this.farm.plot(s.k); return p ? { x: p.x, z: p.z } : { x: s.x, z: s.z }; }
   // the thing E would use
   focus() {
-    const P = this.player.pos;
+    const P = this.player.pos, F = this.farm;
     if (this.builder.ghost) return { kind: 'build' };
     const npc = this.npcs.nearest(P.x, P.z, 2.3);
-    const t = this.aimTile(), inF = this.farm.inField(t.i, t.j) && this.region === 'farm';
+    const fx = P.x + this.player.aim.x * 1.0, fz = P.z + this.player.aim.z * 1.0, inF = this.region === 'farm' && F.inGarden(fx, fz, -0.4);
     if (npc && (!inF || Math.hypot(npc.pos.x - P.x, npc.pos.z - P.z) < 1.7)) return { kind: 'npc', v: npc, label: (npc.sleepwalk ? 'Wake up ' : 'Talk to ') + npc.name };
     const mole = this.events.cur.find(e => e.kind === 'mole');
     if (mole) { const c = mole.pos(); if (Math.hypot(c.x - P.x, c.z - P.z) < 2) return { kind: 'mole', e: mole, label: 'Bonk the Mole Bean!' }; }
     if (this.region === 'farm') {
-      // the plot in front, the one under the bean, or the closest one around it that has something to do
-      const fx = P.x + this.player.aim.x * 1.15, fz = P.z + this.player.aim.z * 1.15, g0 = gridAt(P.x, P.z), cand = [];
-      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const i = g0.i + di, j = g0.j + dj; if (!this.farm.inField(i, j)) continue; const c = tileCenter(i, j); cand.push({ i, j, d: Math.hypot(c.x - fx, c.z - fz) }); }
-      if (inF && !cand.some(c => c.i === t.i && c.j === t.j)) cand.push({ i: t.i, j: t.j, d: 0 });
-      cand.sort((a, b) => a.d - b.d);
-      const good = cand.find(c => c.d < 1.9 && this.plotAction(c.i, c.j).ok);
-      if (good) return { kind: 'plot', i: good.i, j: good.j, a: this.plotAction(good.i, good.j) };
-      if (inF) return { kind: 'plot', i: t.i, j: t.j, a: this.plotAction(t.i, t.j) };
+      // 1) a crop near the front of the bean that has something to do (harvest, fertilize)
+      let best = null, bd = 1.6, near = null, nd = 1.3;
+      for (const [k, p] of F.plants()) {
+        const d = Math.hypot(p.x - fx, p.z - fz); if (d >= bd && d >= nd) continue;
+        const s = { k, x: p.x, z: p.z }, a = this.plotAction(s);
+        if (a.ok && d < bd) { bd = d; best = { kind: 'plot', s, a }; }
+        if (d < nd) { nd = d; near = { kind: 'plot', s, a }; }
+      }
+      if (best) return best;
+      // 2) bare soil in front: the free spot closest to it
+      if (inF) {
+        const crop = ITEMS[this.S.sel]?.seedOf, spot = crop && F.freeSpotNear(fx, fz, crop, 1.4);
+        if (spot) { const s = { x: spot.x, z: spot.z }, a = this.plotAction(s); if (a.ok) return { kind: 'plot', s, a }; }
+      }
+      if (near) return near;
+      if (inF) return { kind: 'plot', s: { x: fx, z: fz }, a: this.plotAction({ x: fx, z: fz }) };
     }
     let best = null, bd = 99;
     for (const it of this.world.inter) { const d = Math.hypot(it.x - P.x, it.z - P.z); if (d < it.r && d < bd) { bd = d; best = it; } }
@@ -147,57 +159,62 @@ export class Game {
     if (f.kind === 'mole') { P.faceTo(f.e.pos().x, f.e.pos().z); P.bean.play('till'); P.lock = 0.6; f.e.whack(); return; }
     if (f.kind === 'creature') { this.pet(f.o); return; }
     if (f.kind === 'inter') { this.useInter(f.it); return; }
-    if (f.kind === 'plot') { this.jobs = []; if (f.a.ok) this.doPlot(f.i, f.j, f.a); else this.addJob(f.i, f.j, true); return; }
+    if (f.kind === 'plot') { this.jobs = []; if (f.a.ok) this.doPlot(f.s, f.a); else this.addJob(f.s, true); return; }
   }
-  // field jobs: each clicked plot is visited in turn (drag over the field to queue many)
-  addJob(i, j, single) {
-    if (!this.farm.inField(i, j)) return false;
-    if (this.jobs.some(o => o.i === i && o.j === j)) return false;
-    const a = this.plotAction(i, j);
-    if (!a.ok) { if (single || !this.jobs.length) { if (a.name === 'noseeds' || a.name === 'none') { sfx.error(); this.ui.toast(a.label, a.name === 'noseeds' ? 'alert' : 'info'); } } return false; }
+  // garden jobs: each clicked spot is visited in turn (drag over the garden to plant a whole line)
+  addJob(s, single) {
+    const a = this.plotAction(s);
+    if (!a.ok) { if (single || !this.jobs.length) { if (['noseeds', 'none', 'crowded'].includes(a.name) && single) { sfx.error(); this.ui.toast(a.label, a.name === 'noseeds' ? 'alert' : 'info'); } } return false; }
     if (this.jobs.length && this.jobs[0].name !== a.name) return false;
-    this.jobs.push({ i, j, name: a.name });
+    if (s.k && this.jobs.some(o => o.s.k === s.k)) return false;
+    if (a.name === 'plant') {
+      // keep room for the spots already waiting in the line
+      const crop = ITEMS[this.S.sel].seedOf, extra = this.jobs.filter(o => o.name === 'plant').map(o => ({ x: o.s.x, z: o.s.z, crop }));
+      if (this.farm.spotCheck(s.x, s.z, crop, extra)) return false;
+      if (this.count(this.S.sel) <= this.jobs.length) return false;
+    }
+    this.jobs.push({ s: s.k ? { k: s.k } : { x: s.x, z: s.z }, name: a.name });
     return true;
   }
   runJobs() {
     const P = this.player;
     if (!this.jobs.length || this.job || P.lock > 0 || this.cine) return;
-    const jb = this.job = this.jobs[0], c = tileCenter(jb.i, jb.j);
+    const jb = this.job = this.jobs[0], c = this.spotPos(jb.s);
     const go = () => {
-      const a = this.plotAction(jb.i, jb.j);
+      const a = this.plotAction(jb.s);
       this.jobs.shift(); this.job = null;
       if (!a.ok || a.name !== jb.name) return;
-      this.doPlot(jb.i, jb.j, a);
+      this.doPlot(jb.s, a);
     };
-    if (Math.hypot(c.x - P.pos.x, c.z - P.pos.z) <= 1.65) go();
+    if (Math.hypot(c.x - P.pos.x, c.z - P.pos.z) <= 1.5) go();
     else {
-      // stand next to the plot, on the side we come from
+      // stand next to the spot, on the side we come from
       const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || 1;
-      P.walkTo(c.x + dx / d * 1.1, c.z + dz / d * 1.1, 0.35, go);
+      P.walkTo(c.x + dx / d * 0.9, c.z + dz / d * 0.9, 0.35, go);
       setTimeout(() => { if (this.job === jb && !P.goal) { this.jobs.shift(); this.job = null; } }, 0);
     }
   }
-  doPlot(i, j, a) {
+  doPlot(s, a) {
     const S = this.S, F = this.farm;
     if (a.name === 'plant') {
-      const seed = S.sel;
-      if (!this.count(seed) || !F.plant(i, j, ITEMS[seed].seedOf)) return;
-      this.take(seed); sfx.plant(); S.stats.planted++; bus.emit('plant', { n: 1, crop: ITEMS[seed].seedOf }); this.addXP(1);
+      const seed = S.sel, crop = ITEMS[seed].seedOf, k = this.count(seed) && F.plant(s.x, s.z, crop);
+      if (!k) return;
+      this.take(seed); sfx.plant(); S.stats.planted++; bus.emit('plant', { n: 1, crop, k }); this.addXP(1);
       this.fixSelection(); this.ui.lastHud = '';
       if (!this.count(seed) && !this.seedsOwned().length) this.ui.toast('That was your last seed! Buy more at the blue *BUY* stand.', 'info');
     }
-    if (a.name === 'fert') { const id = S.sel; if (this.count(id) && F.fertilize(i, j, id === 'super_fert' ? 2 : 1)) { this.take(id); sfx.plant(); this.addXP(1); this.fixSelection(); } }
-    if (a.name === 'harvest') this.harvestAt(i, j);
+    if (a.name === 'fert') { const id = S.sel; if (this.count(id) && F.fertilize(s.k, id === 'super_fert' ? 2 : 1)) { this.take(id); sfx.plant(); this.addXP(1); this.fixSelection(); } }
+    if (a.name === 'harvest') this.harvestAt(s.k);
   }
-  harvestAt(i, j) {
-    const S = this.S, P = this.player, F = this.farm;
+  harvestAt(k) {
+    const S = this.S, F = this.farm;
     const luck = ((S.rainbowUntil || 0) > (S.playT || 0) ? 2 : 1) * (S.look.variety === 'rainbow' ? 2 : 1);
-    const r = F.harvest(i, j, luck); if (!r) return;
+    const r = F.harvest(k, luck); if (!r) return;
     this.give(r.id, r.n); S.stats.harvested += r.n; bus.emit('harvest', { crop: r.id, n: r.n });
     this.addXP((CROPS[r.id]?.xp || 4) * r.n); sfx.harvest(r.rare);
-    const c = tileCenter(i, j); this.flyProduce(r.id, c.x, c.z, r.rare);
-    this.ui.float(`+${r.n} ${ITEMS[r.id].icon}`, c.x, 1.6, c.z, r.rare ? 'rare' : '');
-    if (r.rare) { S.stats.rare++; bus.emit('rare', { n: 1 }); this.ui.banner('RARE CROP!', 'You found a *' + ITEMS[r.id].name + '*!', 'rare'); this.fx.burst('confetti', c.x, 0.3, c.z, 30); }
+    this.flyProduce(r.id, r.x, r.z, r.rare);
+    this.ui.float(`+${r.n} ${ITEMS[r.id].icon}`, r.x, 1.6, r.z, r.rare ? 'rare' : '');
+    if (r.rare) { S.stats.rare++; bus.emit('rare', { n: 1 }); this.ui.banner('RARE CROP!', 'You found a *' + ITEMS[r.id].name + '*!', 'rare'); this.fx.burst('confetti', r.x, 0.3, r.z, 30); }
   }
   // the produce jumps out of the soil and flies into the bean's pocket
   flyProduce(id, x, z, big, delay = 0) {
@@ -216,20 +233,18 @@ export class Game {
     }
   }
   // remove a crop (right-click, Delete key, or the bin button on a touch screen)
-  removeCrop(i, j) {
-    const p = this.farm.plot(i, j); if (!p || !p.c) return false;
-    const c = tileCenter(i, j); p.c = null; p.g = 0; p.f = 0; p.gold = false;
-    this.fx.burst('poof', c.x, 0, c.z, 6); this.fx.burst('soil', c.x, 0, c.z, 8); sfx.pop();
-    this.tipFor = null; return true;
+  removeCrop(k) {
+    const p = this.farm.plot(k); if (!p || !p.c) return false;
+    this.fx.burst('poof', p.x, 0, p.z, 6); this.fx.burst('soil', p.x, 0, p.z, 8); sfx.pop();
+    this.farm.remove(k); this.tipFor = null; return true;
   }
 
-  // ---------- EXPLODE FARM: dynamite, run, plunger, BOOM, and every crop comes back ----------
   // ---------- Explode Farm: a little movie with black bars ----------
   // shot 1 is seen from down between the crops (a crop's view), shot 2 from behind the detonator
   async explodeFarm() {
     if (this.cine) return;
     const S = this.S, P = this.player, F = this.farm, [w, h] = F.size, V = (x, y, z) => new THREE.Vector3(x, y, z);
-    const cx = FIELD0.x + w * 0.75, cz = FIELD0.z + h * 0.75, fz1 = FIELD0.z + h * 1.5;   // field middle, field front edge
+    const cx = FIELD0.x + w / 2, cz = FIELD0.z + h / 2, fz1 = FIELD0.z + h;   // garden middle, garden front edge
     this.ui.close(); this.ui.closeDialog(); this.ui.toggleEmotes(false); this.jobs = []; this.job = null; this.builder.cancel(); P.cancelWalk(); P.emoting = null; P.bean.stop();
     // the props: a bundle of dynamite, a detonator box with a T-handle, and a wire between them
     const dyn = new THREE.Group();
@@ -256,6 +271,9 @@ export class Game {
     P.teleport(cx, z0); P.yaw = P.yawT = Math.PI;
     const p1 = V(cx + 0.25, 0.8, cz - 3.0), l1 = V(cx, 1.0, z0);
     this.cam.shoot({ pos: p1, look: l1, fov: 44 });
+    // crops sit anywhere now: hide the few that would be inside the camera, on the bean's path or under the dynamite
+    const segD = (x, z, ax, az, bx, bz) => { const vx = bx - ax, vz = bz - az, t = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1), 0, 1); return Math.hypot(x - ax - vx * t, z - az - vz * t); };
+    for (const v of F.vis.values()) { const m = v.mesh.position; if (Math.hypot(m.x - p1.x, m.z - p1.z) < 0.8 || segD(m.x, m.z, p1.x, p1.z, cx, cz + 0.95) < 0.55 || segD(m.x, m.z, cx, z0, cx, cz + 0.95) < 0.6 || Math.hypot(m.x - dx, m.z - dz) < 0.75) v.mesh.visible = false; }
     c.shotUpdate = dt => { damp3(l1, P.pos.x - 0.3, P.pos.y + 0.95, P.pos.z, 3, dt); p1.x += dt * 0.05; };   // follow the bean with a slow drift
     await wait(0.7);
     this.ui.cineCap('Step 1: plant the *dynamite*');
@@ -287,11 +305,9 @@ export class Game {
     this.fx.burst('boom', dx, 0.3, dz, 50); this.fx.burst('boom', dx, 1.6, dz, 30); this.fx.burst('dirt', dx, 0, dz, 50); this.fx.burst('poof', dx, 0, dz, 30); this.fx.burst('confetti', dx, 1, dz, 40); this.fx.burst('sparkle', dx, 1, dz, 30);
     dyn.removeFromParent(); wire.removeFromParent();
     const got = {}; let k = 0;
-    for (const [key2, p] of Object.entries(S.plots)) {
-      if (!p.c) continue;
+    for (const [, p] of F.plants()) {
       const id = F.ready(p) ? p.c : p.c + '_seed'; got[id] = (got[id] || 0) + 1;
-      const [i, j] = key2.split(',').map(Number), tc = tileCenter(i, j);
-      if (k++ < 40) this.flyProduce(p.c, tc.x, tc.z, false, 0.35 + k * 0.03);
+      if (k++ < 40) this.flyProduce(p.c, p.x, p.z, false, 0.35 + k * 0.03);
     }
     for (const [id, n] of Object.entries(got)) this.give(id, n, true);
     for (const k2 of Object.keys(S.plots)) delete S.plots[k2];
@@ -332,6 +348,11 @@ export class Game {
     const zoom = 23 / this.cam.dist, rr = 46 * zoom;
     const npcHit = v => ({ kind: 'npc', v, x: v.pos.x, z: v.pos.z, label: '💬 Talk to ' + v.name, r: v.def.scale > 2 ? 3 : 1.8 });
     const crHit = o => ({ kind: 'creature', o, x: o.pos.x, z: o.pos.z, label: '💗 Pet ' + o.c.name, r: 1.5 });
+    const plotHit = (k, x, z) => {
+      const F = this.farm, p = k && F.plot(k), s = p ? { k, x: p.x, z: p.z } : { x, z }, a = this.plotAction(s), C = p ? CROPS[p.c] : null;
+      const crop = C ? { icon: C.icon, name: C.name, pct: Math.min(100, Math.floor(p.g / C.grow * 100)), ready: F.ready(p) } : null;
+      return { kind: 'plot', s, a, crop, x: s.x, z: s.z, label: (a.icon ? a.icon + ' ' : '') + a.label.replace(/\*/g, '') };
+    };
     const itHit = it => ({ kind: 'inter', it, x: it.x, z: it.z, label: (it.icon ? it.icon + ' ' : '') + this.interLabel(it).replace(/\*/g, ''), r: Math.max(1.2, it.r - 0.5) });
     // 1) what the pointer really touches: villagers, creatures, stands, shops, mailbox...
     this.ray.setFromCamera({ x: sx / innerWidth * 2 - 1, y: -(sy / innerHeight) * 2 + 1 }, this.camera);
@@ -339,6 +360,7 @@ export class Game {
     for (const v of this.npcs.list) if (!v.hidden) { owner.set(v.bean.root, () => npcHit(v)); roots.push(v.bean.root); }
     for (const o of this.creatures.list) { owner.set(o.M.root, () => crHit(o)); roots.push(o.M.root); }
     for (const it of this.world.inter) if (it.obj) { owner.set(it.obj, () => itHit(it)); roots.push(it.obj); }
+    if (this.region === 'farm') for (const [k, v] of this.farm.vis) { owner.set(v.mesh, () => plotHit(k)); roots.push(v.mesh); }
     const hits = this.ray.intersectObjects(roots, true);
     for (const h of hits) { let o = h.object; while (o && !owner.has(o)) o = o.parent; if (o) return owner.get(o)(); }
     // 2) close enough on screen (easy on touch screens)
@@ -349,12 +371,7 @@ export class Game {
     let t = -o.y / d.y; for (let k = 0; k < 4; k++) { const x = o.x + d.x * t, z = o.z + d.z * t; t = (this.world.groundY(x, z) - o.y) / d.y; }
     const gx = o.x + d.x * t, gz = o.z + d.z * t;
     for (const it of this.world.inter) if (Math.hypot(gx - it.x, gz - it.z) < Math.min(it.r, 2.2) || (!it.obj && near(it.x, 1.2, it.z, rr * 1.2))) return itHit(it);
-    const g = gridAt(gx, gz);
-    if (this.region === 'farm' && this.farm.inField(g.i, g.j)) {
-      const a = this.plotAction(g.i, g.j), p = this.farm.plot(g.i, g.j), C = p && p.c ? CROPS[p.c] : null;
-      const crop = C ? { icon: C.icon, name: C.name, pct: Math.min(100, Math.floor(p.g / C.grow * 100)), ready: this.farm.ready(p) } : null;
-      return { kind: 'plot', i: g.i, j: g.j, a, crop, x: gx, z: gz, label: (a.icon ? a.icon + ' ' : '') + a.label.replace(/\*/g, '') };
-    }
+    if (this.region === 'farm' && this.farm.inGarden(gx, gz, -0.2)) return plotHit(this.farm.plantNear(gx, gz, 0.55), gx, gz);
     if (!this.world.walkable(gx, gz)) return { kind: 'none', x: gx, z: gz };
     return { kind: 'ground', x: gx, z: gz, label: '' };
   }
@@ -372,8 +389,8 @@ export class Game {
     if (P.emoting) { P.bean.stop(); P.emoting = null; }
     if (h.kind === 'plot') {
       this.jobs = []; this.job = null; P.cancelWalk();
-      if (h.crop && !h.crop.ready && h.a.name === 'none') { this.tipFor = { i: h.i, j: h.j, t: 3.5 }; sfx.click(); return; }
-      this.dragKind = this.addJob(h.i, h.j, true) ? 'plot' : null; return;
+      if (h.crop && !h.crop.ready && h.a.name === 'none') { this.tipFor = { k: h.s.k, t: 3.5 }; sfx.click(); return; }
+      this.dragKind = this.addJob(h.s, true) ? 'plot' : null; return;
     }
     this.jobs = []; this.job = null;
     if (h.kind === 'ground') { P.walkTo(h.x, h.z, 0.25); this.fx.burst('sparkle', h.x, 0.1, h.z, 3, { color: '#ffffff' }); return; }
@@ -419,7 +436,8 @@ export class Game {
   // the BUY and SELL stands: Old Pinto pops over (spin + smoke), says something silly, then the shop opens
   atStand(kind) {
     const v = this.npcs.get('pinto'), P = this.player, it = this.world.inter.find(i => i.id === kind);
-    if (!v || v.tp) return;
+    if (!v) return;
+    if (v.tp) { this.pendingStand = kind; this.cam.frame(it.x, it.z - 1.4, 15); return; }   // he is still on his way: wait for him
     const LINES = {
       buy: ['Seeds! Fresh seeds! Some of them even grow!', 'These carrot seeds are so fresh, they still have their *alarm clocks* set!', 'Buy one seed, get... one seed! *What a deal!*', 'I talk to my seeds every morning. They never answer. *Rude.*', 'Plant a seed, grow a snack. That\'s the *bean way!*', 'Careful, the pumpkin seeds bite. Just kidding! *Mostly.*'],
       sell: ['Ooh, shiny veggies! I\'ll give you *shiny coins!*', 'Is that a tomato or a very red potato? Either way, *I\'m buying!*', 'My wallet is ready. Is your *basket* ready?', 'Coins for crops! Crops for coins! *I love this job!*', 'I\'d buy that carrot even if it was wearing a *tiny hat.*', 'Phew, that teleport made me dizzy. *Let\'s trade!*']
@@ -434,6 +452,23 @@ export class Game {
       this.npcs.pintoAt = kind; const [x, z] = kind === 'sell' ? SPOTS.sellBack : SPOTS.crate;
       this.npcs.teleport(v, x, z, talk);
     } else talk();
+  }
+  // Old Pinto pops over to the other stand as soon as you head for it, so he is already there when you arrive
+  pintoAhead() {
+    const v = this.npcs.get('pinto');
+    if (!v || this.region !== 'farm') return;
+    if (this.pendingStand && !v.tp) { const k = this.pendingStand; this.pendingStand = null; this.atStand(k); return; }
+    this.pintoCD = Math.max(0, (this.pintoCD || 0) - this.lastDt);
+    if (v.tp || v.talking || this.cine || this.ui.dlg || this.ui.panel || this.pintoCD > 0) return;
+    const P = this.player, p = P.pos, cur = this.npcs.pintoAt, other = cur === 'buy' ? 'sell' : 'buy';
+    const a = this.world.inter.find(i => i.id === cur), b = this.world.inter.find(i => i.id === other); if (!a || !b) return;
+    const dA = Math.hypot(a.x - p.x, a.z - p.z), dB = Math.hypot(b.x - p.x, b.z - p.z);
+    const g = P.goal, goingB = g && Math.hypot(g.x - b.x, g.z - b.z) < 3.2;
+    const sp = Math.hypot(P.vel.x, P.vel.z), towards = sp > 1.2 && ((b.x - p.x) * P.vel.x + (b.z - p.z) * P.vel.z) / (dB * sp) > 0.8;
+    if (goingB || dB < 3.2 || (towards && dB < 9 && dB < dA - 1.5)) {
+      this.npcs.pintoAt = other; const [x, z] = other === 'sell' ? SPOTS.sellBack : SPOTS.crate;
+      this.npcs.teleport(v, x, z); this.pintoCD = 2.5;
+    }
   }
   feed() {
     const S = this.S;
@@ -487,7 +522,7 @@ export class Game {
   expandField() {
     const S = this.S, nl = (S.fieldLvl || 0) + 1; if (nl >= FIELD_SIZES.length) return;
     if (!this.spend(FIELD_COST[nl])) return;
-    S.fieldLvl = nl; this.farm.buildZone(); sfx.build(); bus.emit('expand', { n: 1 }); this.ui.banner('Bigger farm!', 'Your field is now *' + FIELD_SIZES[nl].join(' x ') + '* plots.', 'good'); this.fx.burst('dust', FIELD0.x + FIELD_SIZES[nl][0] * 0.75, 0, FIELD0.z + FIELD_SIZES[nl][1] * 0.75, 30);
+    S.fieldLvl = nl; this.farm.buildZone(); sfx.build(); bus.emit('expand', { n: 1 }); this.ui.banner('Bigger farm!', 'Your garden is now *' + FIELD_SIZES[nl].join(' x ') + ' m*. More room for crops!', 'good'); this.fx.burst('dust', FIELD0.x + FIELD_SIZES[nl][0] / 2, 0, FIELD0.z + FIELD_SIZES[nl][1] / 2, 30);
   }
   buyBackpack() { if (this.S.slots >= 48) return; if (!this.spend(this.S.slots * 40)) return; this.S.slots += 8; this.ui.toast('🎒 Your backpack now holds *' + this.S.slots + '* kinds of items!', 'good'); }
 
@@ -606,11 +641,12 @@ export class Game {
 
   // ---------- the frame ----------
   update(dt) {
-    const S = this.S, P = this.player, I = this.input, ui = this.ui;
+    const S = this.S, P = this.player, I = this.input, ui = this.ui; this.lastDt = dt;
     const blocked = ui.blocking() || this.sleeping;
     this.jobs = this.jobs || [];
     // keys
     if (I.hit('Escape')) { if (this.cine) this.skipCine(); else if (this.builder.ghost) { this.builder.cancel(); this.farm.showTargets(null); ui.buildHint(''); } else if (ui.dlg) ui.closeDialog(); else if (ui.panel) ui.close(); else this.menus.pause(); }
+    this.cam.hold = false;
     if (this.cine) this.updateCine(dt);   // the bean is busy blowing things up
     else if (!this.sleeping) {
       if (ui.dlg) {
@@ -633,11 +669,12 @@ export class Game {
         // click / tap: walk, plant, harvest, talk, shop
         for (const c of I.clicks) { if (this.builder.ghost) this.placeBuild(); else this.clickAt(c.x, c.y); }
         // drag over the field to plant (or harvest) a whole row
-        if (I.held && this.dragKind === 'plot' && !this.builder.ghost) { const h = this.pickAt(I.mouse.x, I.mouse.y); if (h && h.kind === 'plot') this.addJob(h.i, h.j, false); }
+        if (I.held && this.dragKind === 'plot' && !this.builder.ghost) { const h = this.pickAt(I.mouse.x, I.mouse.y); if (h && h.kind === 'plot') this.addJob(h.s, false); }
         if (!I.held) this.dragKind = null;
+        this.cam.hold = !!(I.held && this.dragKind === 'plot');
         // remove a crop: right-click it, or press Delete while the mouse is over it
-        for (const c of I.rclicks) { const h = this.pickAt(c.x, c.y); if (h && h.kind === 'plot' && h.crop) this.removeCrop(h.i, h.j); }
-        if ((I.hit('Delete') || I.hit('Backspace')) && I.mouse.on) { const h = this.pickAt(I.mouse.x, I.mouse.y); if (h && h.kind === 'plot' && h.crop) this.removeCrop(h.i, h.j); }
+        for (const c of I.rclicks) { const h = this.pickAt(c.x, c.y); if (h && h.kind === 'plot' && h.crop) this.removeCrop(h.s.k); }
+        if ((I.hit('Delete') || I.hit('Backspace')) && I.mouse.on) { const h = this.pickAt(I.mouse.x, I.mouse.y); if (h && h.kind === 'plot' && h.crop) this.removeCrop(h.s.k); }
         if (I.hit('Space') && P.jump()) { sfx.jump(); P.bean.stop(); this.jumped = true; }
         if (I.hit('KeyZ')) this.emote('wave'); if (I.hit('KeyX')) this.emote('dance'); if (I.hit('KeyC')) this.emote('laugh');
       }
@@ -676,35 +713,38 @@ export class Game {
     }
     this.fixSelection();
     // build mode preview
-    if (this.cine) { ui.prompt(''); ui.cursor(null); ui.cropTip(null); this.farm.showTargets(null); }
+    if (this.cine) { ui.prompt(''); ui.cursor(null); ui.cropTip(null); this.farm.showSpots(null); }
     else if (this.builder.ghost) {
       const h = I.mouse.on && performance.now() - I.mouse.moved < 2500 ? this.pickAt(I.mouse.x, I.mouse.y) : null;
       const ax = h && Math.hypot(h.x - P.pos.x, h.z - P.pos.z) < 10 ? h.x : P.pos.x + P.aim.x * 2.2, az = h && Math.hypot(h.x - P.pos.x, h.z - P.pos.z) < 10 ? h.z : P.pos.z + P.aim.z * 2.2;
       this.builder.aim(ax, az);
       ui.buildHint(`<b>${BUILDS[this.builder.type].icon} ${BUILDS[this.builder.type].name}</b> · ${BUILDS[this.builder.type].cost} 🪙 · <span class="${this.builder.valid ? 'ok' : 'no'}">${this.builder.valid ? 'Fits here!' : this.builder.reason}</span><br>Click to build · <kbd>R</kbd> rotate · <kbd>Esc</kbd> cancel`);
-      ui.prompt(''); ui.cursor(null); ui.cropTip(null);
+      ui.prompt(''); ui.cursor(null); ui.cropTip(null); this.farm.showSpots(null);
     } else {
       ui.buildHint('');
       // what the pointer is over (desktop): a square on the plot and a little label by the cursor
       let hov = null;
       if (I.mouse.on && !I.mouse.touch && !blocked) hov = this.pickAt(I.mouse.x, I.mouse.y);
-      const queued = this.jobs.map(j => [j.i, j.j]);
-      if (hov && hov.kind === 'plot') { this.farm.showTargets([[hov.i, hov.j], ...queued].slice(0, 9), hov.crop && !hov.crop.ready ? 'ok' : !hov.a.ok ? 'bad' : hov.a.name === 'harvest' ? 'harvest' : 'ok'); }
-      else this.farm.showTargets(queued.length ? queued.slice(0, 9) : null, this.jobs[0]?.name === 'harvest' ? 'harvest' : 'ok');
+      // round markers: the spot under the mouse, the spots waiting in line, or where E would plant
+      const crop = ITEMS[this.S.sel]?.seedOf, queued = this.jobs.map(j => ({ ...this.spotPos(j.s), crop: j.s.k ? this.farm.plot(j.s.k)?.c : crop }));
+      const f = blocked ? null : this.focus();
+      if (hov && hov.kind === 'plot') this.farm.showSpots([{ x: hov.s.x, z: hov.s.z, crop: hov.crop ? this.farm.plot(hov.s.k)?.c : crop }, ...queued], hov.crop && !hov.crop.ready && hov.a.name !== 'fert' ? 'ok' : !hov.a.ok ? 'bad' : hov.a.name === 'harvest' ? 'harvest' : 'ok');
+      else if (queued.length) this.farm.showSpots(queued, this.jobs[0]?.name === 'harvest' ? 'harvest' : 'ok');
+      else if (f && f.kind === 'plot' && f.a.ok) this.farm.showSpots([{ ...this.spotPos(f.s), crop: f.s.k ? this.farm.plot(f.s.k)?.c : crop }], f.a.name === 'harvest' ? 'harvest' : 'ok');
+      else this.farm.showSpots(null);
       // a crop under the mouse (or just tapped) shows how far it has grown
       if (this.tipFor) { this.tipFor.t -= dt; if (this.tipFor.t <= 0) this.tipFor = null; }
-      const tip = hov && hov.kind === 'plot' && hov.crop ? { i: hov.i, j: hov.j } : this.tipFor;
-      const tp = tip && this.farm.plot(tip.i, tip.j);
-      if (tp && tp.c) { const C = CROPS[tp.c], c = tileCenter(tip.i, tip.j); ui.cropTip({ icon: C.icon, name: C.name, pct: Math.min(100, Math.floor(tp.g / C.grow * 100)), ready: this.farm.ready(tp), touch: !hov, i: tip.i, j: tip.j }, c.x, c.z); }
+      const tipK = hov && hov.kind === 'plot' && hov.crop ? hov.s.k : this.tipFor && this.tipFor.k;
+      const tp = tipK && this.farm.plot(tipK);
+      if (tp && tp.c) { const C = CROPS[tp.c]; ui.cropTip({ icon: C.icon, name: C.name, pct: Math.min(100, Math.floor(tp.g / C.grow * 100)), ready: this.farm.ready(tp), touch: !hov, k: tipK }, tp.x, tp.z); }
       else ui.cropTip(null);
       ui.cursor(hov && hov.label && !(hov.kind === 'plot' && hov.crop) ? hov : null);
       // keyboard prompt for E
-      const f = blocked ? null : this.focus();
       ui.prompt(f && f.kind !== 'plot' ? f.label : f && f.kind === 'plot' && f.a.ok ? f.a.label : '');
     }
     // systems
     const ctx = { hours: hrs, night: 0, rain: this.sky.wx.rain > 0.5, player: { pos: P.pos, jumped: this.jumped }, marks: this.quests.marks(), speaking: this.speaking, party: false, bolt: this.bolt };
-    this.npcs.update(dt, ctx); this.bolt = false; this.jumped = false;
+    this.npcs.update(dt, ctx); this.bolt = false; this.jumped = false; this.pintoAhead();
     this.creatures.update(dt, { night: false, hours: hrs, player: P.pos });
     this.farm.update(dt, { night: false, moonBean: false, spirits: this.creatures.spirits });
     this.builder.update(dt, this.night);
