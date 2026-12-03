@@ -129,6 +129,13 @@ export function makeProp(name, lvl = 1) {
       for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.34, 6), head); m.rotation.z = -s * (Math.PI / 2 + 0.25); m.position.set(s * 0.17, -0.03, 0); m.castShadow = true; pk.add(m); }
       const c = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.1), head); pk.add(c);
     }
+  } else if (name === 'axe') {
+    // a red-handled axe with a shiny blade
+    add(new THREE.CylinderGeometry(0.03, 0.034, 0.82, 6), T('#c4462a'), 0, 0.12, 0.05);
+    const bl = new THREE.Group(); bl.position.set(0, 0.46, 0.05); g.add(bl);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.2, 0.04), T('#dfe6ee')); blade.position.set(0.13, 0, 0); blade.castShadow = true; bl.add(blade);
+    const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.045, 12, 1, false, 0, Math.PI), T('#f4f8ff')); edge.rotation.set(Math.PI / 2, 0, 0); edge.position.set(0.25, 0, 0); bl.add(edge);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.07), T('#4a4f5a')); back.position.set(-0.03, 0, 0); bl.add(back);
   } else if (name === 'umbrella') {
     add(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), T('#6a4a2a'), 0, 0.35, 0);
     const top = add(new THREE.SphereGeometry(0.62, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.6), T('#5cc94a', { double: true }), 0, 0.72, 0);

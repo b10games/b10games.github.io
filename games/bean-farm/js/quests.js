@@ -7,7 +7,7 @@ export class Quests {
   constructor(S, G) {
     this.S = S; this.G = G;
     if (!Object.keys(S.quests.active).length && !S.quests.done.m1) this.start('m1', true);
-    for (const [ev, type] of [['till', 'till'], ['plant', 'plant'], ['water', 'water'], ['harvest', 'harvest'], ['sell', 'sell'], ['collect', 'collect'], ['feed', 'feed'], ['build', 'build'], ['buy', 'buy'], ['expand', 'expand'], ['sprinkler', 'sprinkler'], ['mine', 'mine']]) bus.on(ev, d => this.progress(type, d || {}));
+    for (const [ev, type] of [['till', 'till'], ['plant', 'plant'], ['water', 'water'], ['harvest', 'harvest'], ['sell', 'sell'], ['collect', 'collect'], ['feed', 'feed'], ['build', 'build'], ['buy', 'buy'], ['expand', 'expand'], ['sprinkler', 'sprinkler'], ['mine', 'mine'], ['chop', 'chop'], ['house', 'house']]) bus.on(ev, d => this.progress(type, d || {}));
   }
   get active() { return this.S.quests.active; }
   isDone(id) { return !!this.S.quests.done[id]; }

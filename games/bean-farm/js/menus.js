@@ -1,5 +1,5 @@
 // All the menus. Each opens a panel (ui.open) and talks to the game (G).
-import { ITEMS, CROPS, TOOLS, BUILDS, CREATURES, VARIETIES, ACCESSORIES, ACC_SLOTS, ACC_TABS, RARITY, QUESTS, MAIN_ORDER, REGIONS, SHOPS, FIELD_SIZES, FIELD_COST, NPCS, BASIC_CROPS, SPRINKLERS, PICKAXES, ORES, xpFor } from './data.js';
+import { ITEMS, CROPS, TOOLS, BUILDS, CREATURES, VARIETIES, ACCESSORIES, ACC_SLOTS, ACC_TABS, RARITY, QUESTS, MAIN_ORDER, REGIONS, SHOPS, FIELD_SIZES, FIELD_COST, NPCS, BASIC_CROPS, SPRINKLERS, PICKAXES, ORES, HOUSE_LEVELS, xpFor } from './data.js';
 import { TOOL_SVG, esc, hl, fmt } from './ui.js';
 import { AREAS, CORRIDORS, STALLS } from './world.js';
 import { setVolumes } from './audio.js';
@@ -50,7 +50,7 @@ export class Menus {
       const a = this.el(`<div><h3>Backpack (${bag.length}/${S.slots})</h3></div>`); a.append(this.ui.itemGrid(bag, (id, e) => { const n = e.shiftKey ? 1 : S.inv[id]; S.inv[id] -= n; if (!S.inv[id]) delete S.inv[id]; S.shed[id] = (S.shed[id] || 0) + n; G.sfx.click(); this.ui.refresh(); }, { small: true, slots: S.slots }));
       const b = this.el(`<div><h3>Shed (no limit)</h3></div>`); b.append(this.ui.itemGrid(shed, (id, e) => { if (!S.inv[id] && G.slotsUsed() >= S.slots) { G.sfx.error(); return; } const n = e.shiftKey ? 1 : S.shed[id]; S.shed[id] -= n; if (!S.shed[id]) delete S.shed[id]; S.inv[id] = (S.inv[id] || 0) + n; G.sfx.click(); this.ui.refresh(); }, { small: true, slots: 12 }));
       two.append(a, b); body.append(two);
-      body.append(this.btn('Store all crops & goodies', () => { for (const id of Object.keys(S.inv)) if (['crop', 'animal', 'forage', 'ore'].includes(ITEMS[id].cat)) { S.shed[id] = (S.shed[id] || 0) + S.inv[id]; delete S.inv[id]; } G.sfx.click(); }));
+      body.append(this.btn('Store all crops & goodies', () => { for (const id of Object.keys(S.inv)) if (['crop', 'animal', 'forage', 'ore', 'wood'].includes(ITEMS[id].cat)) { S.shed[id] = (S.shed[id] || 0) + S.inv[id]; delete S.inv[id]; } G.sfx.click(); }));
     });
   }
 
@@ -60,10 +60,11 @@ export class Menus {
     this.ui.open(title, [], body => {
       this.coinsLine(body);
       if (mult === 1) body.append(this.el('<div class="sub">Tap <b>Sell all</b> next to a crop or ore, or sell everything at once. More coins = more seeds!</div>'));
-      const ids = [...new Set([...Object.keys(S.inv), ...Object.keys(S.shed)])].filter(id => ITEMS[id] && ['crop', 'animal', 'forage', 'ore'].includes(ITEMS[id].cat) && G.count(id) > 0 && (!filter || filter(id))).sort((a, b) => ITEMS[b].sell - ITEMS[a].sell);
+      const ids = [...new Set([...Object.keys(S.inv), ...Object.keys(S.shed)])].filter(id => ITEMS[id] && ['crop', 'animal', 'forage', 'ore', 'wood'].includes(ITEMS[id].cat) && G.count(id) > 0 && (!filter || filter(id))).sort((a, b) => ITEMS[b].sell - ITEMS[a].sell);
       if (!ids.length) { body.append(this.el('<div class="empty-msg">Nothing to sell yet! Harvest some crops or mine some rocks first. 🥕⛏️</div>')); return; }
-      const total = ids.reduce((a, id) => a + G.priceOf(id, mult) * G.count(id), 0);
-      body.append(this.btn(`Sell everything · ${this.price(total)}`, () => { let n = 0; for (const id of ids) n += G.sell(id, G.count(id), mult, mult === 1 ? 'stand' : 'here'); G.ui.toast('🪙 Sold everything for *' + n + '* coins!', 'good'); }, 'gold big'));
+      const most = ids.filter(id => ITEMS[id].cat !== 'wood');   // wood is kept for your house (sell it on its own row)
+      const total = most.reduce((a, id) => a + G.priceOf(id, mult) * G.count(id), 0);
+      if (most.length) body.append(this.btn(`Sell everything${ids.length > most.length ? ' (not wood)' : ''} · ${this.price(total)}`, () => { let n = 0; for (const id of most) n += G.sell(id, G.count(id), mult, mult === 1 ? 'stand' : 'here'); G.ui.toast('🪙 Sold everything for *' + n + '* coins!', 'good'); }, 'gold big'));
       for (const id of ids) {
         const I = ITEMS[id], n = G.count(id), p = G.priceOf(id, mult);
         body.append(this.row(`<div class="emo">${I.icon}</div>`, `${esc(I.name)} <span class="cnt">×${n}</span>`, `<span style="color:${RARITY[I.rarity].col}">${RARITY[I.rarity].name}</span> · ${this.price(p)} each`,
@@ -165,6 +166,24 @@ export class Menus {
       }
       body.append(grid);
     }, { cls: 'buy-panel', onClose: () => this.gearMode(false) });
+  }
+  // ---------- your house: upgrade it at the mailbox ----------
+  house() {
+    const G = this.G, S = G.S;
+    this.ui.open('🏠 Your House', [], body => {
+      const lvl = S.houseLvl || 1, L = HOUSE_LEVELS[lvl], N = HOUSE_LEVELS[lvl + 1], wood = G.count('wood');
+      body.append(this.el(`<div class="wallet">You have ${this.price(S.coins)} · 🪵 <b>${fmt(wood)}</b> wood</div>`));
+      body.append(this.el(`<div class="sub">Level <b>${lvl}</b>: <b>${L.name}</b>. ${N ? 'Make it bigger! Get 🪵 wood by chopping trees in the <b>forest</b> (walk down past your field).' : 'This is the biggest house there is. Wow!'}</div>`));
+      HOUSE_LEVELS.forEach((H, k) => {
+        if (!H) return;
+        const have = k <= lvl, next = k === lvl + 1, okC = S.coins >= H.coins, okW = wood >= H.wood;
+        const cost = H.coins ? `${this.price(H.coins)} + <b style="color:${okW ? 'inherit' : '#d33'}">${H.wood} 🪵</b>` : 'free';
+        const b = have ? this.btn(k === lvl ? 'Your house ✔' : 'Done ✔', () => {}, '', true)
+          : next ? this.btn(`Build it! ${this.price(H.coins)}`, () => { if (G.upgradeHouse()) this.ui.refresh(); }, 'gold', !(okC && okW))
+          : this.btn('🔒', () => {}, '', true);
+        body.append(this.row(`<div class="emo">${['', '🛖', '🏠', '🏡', '🏰', '🏯'][k]}</div>`, `${k}. ${H.name}`, `${H.desc}<br>${have ? '' : 'Costs ' + cost}`, [b], { cls: next ? 'big-row' : have ? '' : 'locked', rar: ['', 'common', 'uncommon', 'rare', 'epic', 'legendary'][k] }));
+      });
+    }, { cls: 'side-panel', onClose: () => G.houseViewEnd() });
   }
   // ---------- Flint the blacksmith: pickaxes ----------
   smith() {

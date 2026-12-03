@@ -1,6 +1,6 @@
 // The world: your farm in the middle, Bean City along the road to the east (shops, the blacksmith, the
-// city hall and beans walking about) and the Bean Mine up the lane behind the farmhouse. Areas are
-// rectangles joined by short corridors; hills and forests fill the rest.
+// city hall and beans walking about), the Bean Mine up the lane behind the farmhouse and the Bean Forest
+// down the path below the field. Areas are rectangles joined by short corridors; hills and trees fill the rest.
 import { THREE, T, clamp, lerp, smooth, fbm, vnoise, hash2, rng, fxLayer, LAYER_FX, canvasTex } from './engine.js';
 import * as P from './props.js';
 import { REGIONS } from './data.js';
@@ -8,20 +8,22 @@ import { REGIONS } from './data.js';
 export const AREAS = {
   farm: { x0: -28, x1: 28, z0: -26, z1: 26, amp: 0, col: '#7ccb58' },
   city: { x0: 36, x1: 102, z0: -32, z1: 12, amp: 0, col: '#86cf5e' },
-  mine: { x0: -34, x1: 12, z0: -74, z1: -35, amp: 0, col: '#bdb09a' }
+  mine: { x0: -34, x1: 12, z0: -74, z1: -35, amp: 0, col: '#bdb09a' },
+  forest: { x0: -32, x1: 26, z0: 36, z1: 88, amp: 0, col: '#6cbf52' }
 };
 // the road east to the city, and the lane north to the mine (between the farmhouse and the shed)
-export const CORRIDORS = [{ x0: 26, x1: 38, z0: -14.5, z1: -6.5 }, { x0: -11, x1: -5, z0: -37, z1: -24 }];
+export const CORRIDORS = [{ x0: 26, x1: 38, z0: -14.5, z1: -6.5 }, { x0: -11, x1: -5, z0: -37, z1: -24 }, { x0: -1, x1: 5, z0: 24, z1: 38 }];
 export const POND = { x: -20, z: 10, rx: 6, rz: 4.5 };
 export const LAKE = { x: 0, z: -500, rx: 0.01, rz: 0.01 };
 export const PEN = { x0: 900, x1: 901, z0: 900, z1: 901, gate: 900 };   // (the creature pen is gone)
 export const FIELD0 = { x: -10, z: -8 };
 export const FARM = {
-  spawn: { x: -16, z: -10.6 }, door: { x: -16, z: -11.4 }, shed: { x: -2.4, z: -15.2 }, buy: { x: 4.5, z: -12.6 }, sell: { x: 14, z: -12.6 },
-  compost: { x: -24.2, z: -13.6 }, sign: { x: 26.5, z: 4.5 }
+  spawn: { x: -20, z: -10.6 }, door: { x: -20, z: -11.6 }, mailbox: { x: -23.4, z: -12.0 }, shed: { x: -2.4, z: -15.2 }, buy: { x: 4.5, z: -12.6 }, sell: { x: 14, z: -12.6 },
+  sign: { x: 26.5, z: 4.5 }
 };
 export const CITY = { clothes: { x: 44, z: -12.2 }, smith: { x: 84, z: -12.4 }, fountain: { x: 70, z: -2 } };
 export const CAVE = { x: -11, z: -73 };
+export const HOUSE = { x: -20, front: -13.5 };      // your house grows backwards (and sideways) from its front wall
 // named places villagers walk between
 export const SPOTS = {
   crate: [4.5, -16.0], sellBack: [14, -16.0], clothesBack: [44, -16.0], anvil: [83.4, -16.7],
@@ -33,10 +35,11 @@ export const STALLS = {};
 export const ANCIENT = { x: 900, z: 900 };
 
 const PATHS = [
-  { w: 2.4, p: [[-16, -12.5], [-16, -10.5], [40, -10.5]] },
+  { w: 2.4, p: [[-20, -12.5], [-20, -10.5], [40, -10.5]] },
   { w: 1.8, p: [[24, -10.5], [24, 2]] },
   { w: 1.8, p: [[-11.5, -10.5], [-11.5, 9.5], [16, 9.5], [16, -10.5]] },
   { w: 2.2, p: [[-8, -10.5], [-8, -40], [-10, -54], [-11, -66]] },
+  { w: 2.2, p: [[2, 9.5], [2, 46], [-4, 60], [-6, 80]] },
   { w: 3.4, p: [[40, -10.5], [99, -10.5]] },
   { w: 1.6, p: [[52, -10.5], [52, -3], [58, 2]] }, { w: 1.6, p: [[89, -10.5], [89, -3], [82, 2]] }
 ];
@@ -70,6 +73,16 @@ export const MINE_SPOTS = (() => {
   return out;
 })();
 
+// where the trees you can chop grow in the Bean Forest (deep = 0 at the entrance .. 1 at the far end)
+export const FOREST_SPOTS = (() => {
+  const R = rng(777), A = AREAS.forest, out = [];
+  for (let t = 0; t < 3000 && out.length < 40; t++) {
+    const x = lerp(A.x0 + 2.5, A.x1 - 2.5, R()), z = lerp(A.z0 + 7, A.z1 - 2.5, R());
+    if (pathDist(x, z) < 2.2 || out.some(o => Math.hypot(o.x - x, o.z - z) < 3.6)) continue;
+    out.push({ x, z, deep: clamp((z - A.z0 - 7) / (A.z1 - A.z0 - 9.5), 0, 1), r: R() });
+  }
+  return out;
+})();
 export function edgeDist(x, z) {
   let e = Infinity;
   for (const k in AREAS) e = Math.min(e, sd(AREAS[k], x, z));
@@ -107,6 +120,7 @@ export class World {
     this.buildFarm();
     this.buildCity();
     this.buildMine();
+    this.buildForest();
     this.scatter();
     this.mergeStatic();
   }
@@ -117,7 +131,7 @@ export class World {
   mergeStatic() {
     if (/nomerge/.test(location.search)) return;   // (for comparing)
     const roots = [...this.fadeables.map(f => f.obj), ...this.inter.map(i => i.obj)].filter(Boolean);
-    const keep = new Set([this.blades, this.signObj, this.flag, this.coals, ...roots, ...this.forage.map(f => f.mesh), ...Object.values(this.gates).map(g => g.m)].filter(Boolean));
+    const keep = new Set([this.blades, this.signObj, this.flag, this.coals, this.house, this.mailbox, ...roots, ...this.forage.map(f => f.mesh), ...Object.values(this.gates).map(g => g.m)].filter(Boolean));
     this.root.updateMatrixWorld(true);
     this.merged = { before: 0, after: 0 };
     // the open world: one mesh per material in each 24 m square
@@ -218,7 +232,7 @@ export class World {
 
   // ---------- terrain ----------
   buildTerrain() {
-    const g = new THREE.PlaneGeometry(220, 184, 176, 147); g.rotateX(-Math.PI / 2); g.translate(25, 0, -27);
+    const g = new THREE.PlaneGeometry(220, 224, 176, 179); g.rotateX(-Math.PI / 2); g.translate(25, 0, -7);
     const pos = g.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color(), tmp = new THREE.Color();
     const dirt = new THREE.Color('#dcb67c'), dirtEdge = new THREE.Color('#c79a5e'), stone = new THREE.Color('#e6dcc6'), forest = new THREE.Color('#5b9b48'), water = new THREE.Color('#3f8fa8');
     for (let i = 0; i < pos.count; i++) {
@@ -231,7 +245,8 @@ export class World {
       if (reg === 'meadow') c.lerp(tmp.set('#c6ea7a'), smooth(0.45, 0.75, vnoise(x * 0.12, z * 0.12)) * 0.5);
       if (reg === 'pumpkin') c.lerp(tmp.set('#d8c46a'), smooth(0.4, 0.8, vnoise(x * 0.08, z * 0.08)) * 0.6);
       if (reg === 'mine') c.lerp(tmp.set('#a8997f'), smooth(0.35, 0.75, vnoise(x * 0.09, z * 0.09)) * 0.7);
-      const outC = reg === 'mine' ? tmp.set('#8d8476') : reg === 'crystal' ? tmp.set('#dfe9f6') : reg === 'mushroom' || reg === 'woods' ? tmp.set('#3f7f52') : reg === 'pumpkin' ? tmp.set('#a8a24a') : forest;
+      if (reg === 'forest') c.lerp(tmp.set('#4f9e44'), smooth(0.4, 0.8, vnoise(x * 0.1, z * 0.1)) * 0.6);
+      const outC = reg === 'forest' ? tmp.set('#3f7f45') : reg === 'mine' ? tmp.set('#8d8476') : reg === 'crystal' ? tmp.set('#dfe9f6') : reg === 'mushroom' || reg === 'woods' ? tmp.set('#3f7f52') : reg === 'pumpkin' ? tmp.set('#a8a24a') : forest;
       c.lerp(outC, smooth(0, 6, e));
       // paths and the village square
       const pd = pathDist(x, z);
@@ -338,10 +353,11 @@ export class World {
   // ---------- the farm ----------
   buildFarm() {
     const F = FARM;
-    const house = this.put(P.farmhouse(), -16, -17, { w: 10.2, d: 7.2, fade: 6 });
-    this.chimneys.push(house.localToWorld(house.userData.chimney.clone()));
-    for (const s of [-1, 1]) this.circle(-16 + s * 2.8, -11.7, 0.2);
-    this.interact({ id: 'home', x: F.door.x, z: F.door.z, r: 1.8, label: 'Go Home', icon: '🏠' });
+    this.setHouse(this.S.houseLvl || 1);
+    this.interact({ id: 'home', x: F.door.x, z: F.door.z, r: 1.8, label: 'Go Home', icon: '🏠', obj: this.house });
+    // the mailbox: press E here to make your house bigger
+    const mb = this.put(P.mailbox(), F.mailbox.x, F.mailbox.z, { r: 0.3 }); this.mailbox = mb; this.mailFlag = mb.userData.flag;
+    this.interact({ id: 'mailbox', x: F.mailbox.x, z: F.mailbox.z + 0.6, r: 1.6, label: 'Mailbox · house upgrades', icon: '📬', obj: mb });
     this.put(P.shed(), -2.4, -18, { w: 5.2, d: 4.2, fade: 4 });
     this.interact({ id: 'shed', x: F.shed.x, z: F.shed.z, r: 1.8, label: 'Storage Shed', icon: '📦' });
     // the two market stands: blue BUY (seeds) and green SELL (crops)
@@ -349,7 +365,6 @@ export class World {
     this.interact({ id: 'buy', x: F.buy.x, z: F.buy.z, r: 2.4, label: 'BUY seeds & sprinklers', icon: '🌱' });
     this.put(P.marketStand('sell'), 14, -14.4, { w: 4.8, d: 1.8 });
     this.interact({ id: 'sell', x: F.sell.x, z: F.sell.z, r: 2.4, label: 'SELL crops & ores', icon: '🪙' });
-    this.put(P.compostBin(), F.compost.x, F.compost.z - 1.4, { w: 1.5, d: 1.5 });
 
     this.signObj = this.put(P.farmSign(this.S.farmName || 'Bean Farm'), F.sign.x, F.sign.z, {});
     for (const s of [-1, 1]) this.circle(F.sign.x + s * 1.5, F.sign.z, 0.25);
@@ -359,11 +374,44 @@ export class World {
       const s1 = P.signBoard(a, 1.9, 0.42, '#fff0c8', '#2f6f3a'); s1.position.set(0, 1.85, 0.07); g.add(s1); if (b) { const s2 = P.signBoard(b, 1.9, 0.42, '#f0e4c8', '#5a3a1a'); s2.position.set(0, 1.35, 0.07); g.add(s2); } return this.put(g, x, z, { r: 0.2 }); };
     post(25.8, -13.4, 'BEAN CITY ➜');
     post(-4.4, -22.4, '⬆ BEAN MINE');
+    post(5.4, 21.6, 'FOREST ⬇', '🌲 chop trees 🪓');
     // lamps, benches, a few fences and flowers
-    for (const [x, z] of [[-13, -11.6], [9.3, -12.4], [27.6, -2.2], [-13, 10.8], [18, 11.2], [1.6, -26], [-4.6, -31], [-11.4, -36]]) this.lamp(x, z);
+    for (const [x, z] of [[-13, -11.6], [9.3, -12.4], [27.6, -2.2], [-13, 10.8], [18, 11.2], [1.6, -26], [-4.6, -31], [-11.4, -36], [-1.4, 18], [5.6, 30]]) this.lamp(x, z);
     this.put(P.bench(), -22, 2.2, { w: 2.2, d: 0.7 });
     this.root.add(P.fenceLine(-26, -24, -11.4, -24), P.fenceLine(-4.6, -24, 26, -24));
-    for (const [x, z] of [[-11.6, -13.8], [-20.6, -13.8], [19.2, -13.4], [21, -13.4]]) this.put(P.flowerPot(), x, z, { r: 0.3 });
+    for (const [x, z] of [[-11.6, -13.8], [-26.2, -12.4], [19.2, -13.4], [21, -13.4]]) this.put(P.flowerPot(), x, z, { r: 0.3 });
+  }
+  // your house (level 1-5). Called again when you upgrade it: the old one goes, a bigger one pops up
+  setHouse(lvl) {
+    const D = P.HOUSE_DIMS[lvl], x = HOUSE.x, z = HOUSE.front - D.d / 2, first = !this.house;
+    if (this.house) {
+      this.house.removeFromParent(); for (const c of this.houseCols) c.dead = true;
+      this.fadeables = this.fadeables.filter(f => f.obj !== this.house);
+      this.chimneys = this.chimneys.filter(c => c !== this.houseChimney);
+    }
+    const h = P.farmHouse(lvl); this.put(h, x, z, {});
+    this.house = h; this.houseLvl = lvl; this.housePop = first ? 1 : 0;
+    this.houseCols = [this.box(x, z, D.w + 0.2, D.d + 0.2)];
+    if (lvl >= 2) for (const s of [-1, 1]) this.houseCols.push(this.circle(x + s * D.w * 0.28, HOUSE.front + 1.8, 0.2));
+    this.fadeables.push({ obj: h, x, z, w: D.w + 0.2, d: D.d + 0.2, h: D.h + 1 });
+    if (h.userData.chimney) { this.houseChimney = h.localToWorld(h.userData.chimney.clone()); this.chimneys.push(this.houseChimney); }
+    const it = this.inter.find(i => i.id === 'home'); if (it) it.obj = h;
+    return h;
+  }
+  // ---------- the Bean Forest ----------
+  buildForest() {
+    this.put(P.archSign('FOREST 🌲', 5.6, '#e8f6d8', '#2f6f3a', '#6a4a2a'), 2, 37.5, {}); for (const s of [-1, 1]) this.circle(2 + s * 2.8, 37.5, 0.3);
+    for (const [x, z] of [[4.4, 44], [-3.2, 54], [-2.6, 66], [-8.6, 76]]) this.lamp(x, z);
+    // a woodcutter's corner: a chopping block, a pile of logs and a sign
+    const logs = new THREE.Group();
+    for (let i = 0; i < 6; i++) { const r = i < 3 ? 0 : i < 5 ? 1 : 2, k = i < 3 ? i : i < 5 ? i - 3 : 0, m = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 2.2, 10), T('#9a6a3e')); m.rotation.z = Math.PI / 2; m.position.set(0, 0.28 + r * 0.48, (k - (r === 0 ? 1 : r === 1 ? 0.5 : 0)) * 0.56); logs.add(m); const e = new THREE.Mesh(new THREE.CircleGeometry(0.26, 10), T('#e8c896')); e.rotation.y = Math.PI / 2; e.position.set(1.11, m.position.y, m.position.z); logs.add(e); }
+    this.put(logs, 7.2, 47.5, { w: 2.4, d: 1.8 });
+    const block = new THREE.Group(); const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.58, 0.7, 12), T('#9a6a3e')); bm.position.y = 0.35; block.add(bm);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.04, 12), T('#e8c896')); top.position.y = 0.71; block.add(top);
+    this.put(block, 5.2, 49.6, { r: 0.55 });
+    const s = P.signBoard('CHOP CHOP!', 2.0, 0.5, '#e8f6d8', '#2f6f3a'), sg = new THREE.Group(); sg.add(s); s.position.y = 1.5;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.6, 6), T('#6a4a2a')); pole.position.y = 0.8; sg.add(pole);
+    this.put(sg, -1.8, 44.5, { r: 0.2 });
   }
   // ---------- Bean City ----------
   buildCity() {
@@ -494,9 +542,9 @@ export class World {
   // ---------- scenery scatter ----------
   scatter() {
     const R = rng(1234), kinds = {}, push = (kind, x, z, s, ry, col) => { (kinds[kind] = kinds[kind] || []).push({ x, z, s, ry, col }); };
-    const forestKind = (reg, r) => ({ farm: r < 0.6 ? 'round' : 'pine', city: r < 0.7 ? 'round' : 'fruit', mine: r < 0.55 ? 'rock' : 'pine', village: r < 0.7 ? 'round' : 'fruit', meadow: r < 0.55 ? 'round' : 'pine', mushroom: r < 0.55 ? 'mushroomTree' : 'pine', pumpkin: 'autumn', crystal: r < 0.75 ? 'snowPine' : 'crystalTree', rainbow: 'candy', woods: r < 0.7 ? 'magic' : 'pine' })[reg];
+    const forestKind = (reg, r) => ({ farm: r < 0.6 ? 'round' : 'pine', city: r < 0.7 ? 'round' : 'fruit', mine: r < 0.55 ? 'rock' : 'pine', forest: r < 0.5 ? 'pine' : r < 0.85 ? 'round' : 'autumn', village: r < 0.7 ? 'round' : 'fruit', meadow: r < 0.55 ? 'round' : 'pine', mushroom: r < 0.55 ? 'mushroomTree' : 'pine', pumpkin: 'autumn', crystal: r < 0.75 ? 'snowPine' : 'crystalTree', rainbow: 'candy', woods: r < 0.7 ? 'magic' : 'pine' })[reg];
     // forests around every area (outside where you can walk)
-    for (let x = -82; x < 132; x += 3.4) for (let z = -110; z < 62; z += 3.4) {
+    for (let x = -82; x < 132; x += 3.4) for (let z = -110; z < 102; z += 3.4) {
       const jx = x + (R() - 0.5) * 3, jz = z + (R() - 0.5) * 3, e = edgeDist(jx, jz);
       if (e < 1.2 || e > 40) continue;
       const reg = regionAt(jx, jz);
@@ -510,6 +558,7 @@ export class World {
       if (sd(PLAZA, x, z) < pad) return false;
       if (x > -12 && x < 26 && z > -11 && z < 12) return false;          // the field and its paths
       for (const m of MINE_SPOTS) if (Math.hypot(x - m.x, z - m.z) < 2.2) return false;
+      for (const m of FOREST_SPOTS) if (Math.hypot(x - m.x, z - m.z) < 2.4) return false;
       if (Math.hypot(x - CAVE.x, z - CAVE.z) < 10 || (Math.abs(x - CAVE.x) < 2.5 && z < -60)) return false;
       if (ell(POND, x, z) < 1.6 || ell(LAKE, x, z) < 1.6) return false;
       for (const s of Object.values(STALLS)) if (Math.abs(x - s.x) < 4 && Math.abs(z - s.z) < 4) return false;
@@ -517,7 +566,7 @@ export class World {
       for (const c of this.colliders) { if (c.x0 !== undefined && x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad) return false; if (c.r && Math.hypot(x - c.x, z - c.z) < c.r + pad) return false; }
       return true;
     };
-    const inner = { farm: [['round', 6], ['fruit', 4], ['bush', 8], ['rock', 3]], city: [['round', 9], ['fruit', 5], ['bush', 14]], mine: [['rock', 16], ['pine', 4], ['stump', 3]], village: [['round', 10], ['fruit', 4], ['bush', 10]], meadow: [['round', 10], ['bush', 12], ['rock', 5], ['stump', 3]],
+    const inner = { farm: [['round', 6], ['fruit', 4], ['bush', 8], ['rock', 3]], city: [['round', 9], ['fruit', 5], ['bush', 14]], mine: [['rock', 16], ['pine', 4], ['stump', 3]], forest: [['bush', 16], ['stump', 8], ['rock', 4]], village: [['round', 10], ['fruit', 4], ['bush', 10]], meadow: [['round', 10], ['bush', 12], ['rock', 5], ['stump', 3]],
       mushroom: [['mushroomTree', 22], ['glowShroom', 30], ['stump', 6], ['pine', 6]], pumpkin: [['autumn', 14], ['pumpkin', 40], ['hay', 12], ['rock', 4]],
       crystal: [['snowPine', 16], ['crystalTree', 10], ['crystal', 26], ['rock', 8]], rainbow: [['candy', 22], ['bush', 10], ['rock', 3]], woods: [['magic', 26], ['glowShroom', 18], ['stump', 6], ['pine', 6]] };
     this.treeCols = [];
@@ -532,15 +581,16 @@ export class World {
       }
     }
     // flowers and grass tufts (no colliders, never outlined)
-    const flowerCols = { city: ['#ff6fa8', '#ffd23a', '#ffffff', '#b98cff'], mine: ['#ffffff', '#ffd23a'], farm: ['#ffffff', '#ffd23a', '#ff8ac8'], village: ['#ff6fa8', '#ffd23a', '#ffffff'], meadow: ['#ff6fa8', '#ffd23a', '#ffffff', '#b98cff', '#ff8a3a', '#7ad8ff'], mushroom: ['#9fe8ff', '#ffffff'], pumpkin: ['#ffd23a', '#ff8a3a'], crystal: ['#cfe0ff', '#ffffff'], rainbow: ['#ff4d6d', '#ff9f1c', '#ffe14d', '#5ce07a', '#4dc3ff', '#9b6bff'], woods: ['#7a6aff', '#5ad8c0', '#ffffff'] };
-    const flowerN = { city: 80, mine: 12, farm: 90, village: 70, meadow: 700, mushroom: 60, pumpkin: 120, crystal: 40, rainbow: 600, woods: 160 };
-    const grassN = { city: 300, mine: 90, farm: 500, village: 300, meadow: 700, mushroom: 300, pumpkin: 500, crystal: 0, rainbow: 500, woods: 400 };
+    const flowerCols = { forest: ['#ffffff', '#ffd23a', '#ff8ac8', '#b98cff'], city: ['#ff6fa8', '#ffd23a', '#ffffff', '#b98cff'], mine: ['#ffffff', '#ffd23a'], farm: ['#ffffff', '#ffd23a', '#ff8ac8'], village: ['#ff6fa8', '#ffd23a', '#ffffff'], meadow: ['#ff6fa8', '#ffd23a', '#ffffff', '#b98cff', '#ff8a3a', '#7ad8ff'], mushroom: ['#9fe8ff', '#ffffff'], pumpkin: ['#ffd23a', '#ff8a3a'], crystal: ['#cfe0ff', '#ffffff'], rainbow: ['#ff4d6d', '#ff9f1c', '#ffe14d', '#5ce07a', '#4dc3ff', '#9b6bff'], woods: ['#7a6aff', '#5ad8c0', '#ffffff'] };
+    const flowerN = { forest: 120, city: 80, mine: 12, farm: 90, village: 70, meadow: 700, mushroom: 60, pumpkin: 120, crystal: 40, rainbow: 600, woods: 160 };
+    const grassN = { forest: 450, city: 300, mine: 90, farm: 500, village: 300, meadow: 700, mushroom: 300, pumpkin: 500, crystal: 0, rainbow: 500, woods: 400 };
     for (const reg in AREAS) {
       const A = AREAS[reg];
       for (let i = 0, t = 0; i < flowerN[reg] && t < flowerN[reg] * 4; t++) { const x = lerp(A.x0, A.x1, R()), z = lerp(A.z0, A.z1, R()); if (!free(x, z, 0.4)) continue; push('flower', x, z, 0.8 + R() * 0.7, R() * 6, flowerCols[reg][(R() * flowerCols[reg].length) | 0]); i++; }
       for (let i = 0, t = 0; i < grassN[reg] && t < grassN[reg] * 3; t++) { const x = lerp(A.x0, A.x1, R()), z = lerp(A.z0, A.z1, R()); if (!this.walkable(x, z) || pathDist(x, z) < 0.3 || sd(PLAZA, x, z) < 0.3 || (x > -11 && x < 15 && z > -9 && z < 8)) continue; push('grass', x, z, 0.7 + R() * 0.8, R() * 6, reg === 'mine' ? '#a8a86a' : reg === 'pumpkin' ? '#c9c45a' : reg === 'woods' ? '#5ad8a0' : reg === 'mushroom' ? '#6aa860' : null); i++; }
     }
     for (let i = 0; i < 30; i++) { const a = R() * 6.28, r = 1.3 + R() * 0.8, x = POND.x + Math.cos(a) * POND.rx * r, z = POND.z + Math.sin(a) * POND.rz * r; if (free(x, z, 0.3)) push('mushroom', x, z, 0.9 + R() * 0.6, R() * 6); }
+    for (let i = 0; i < 50; i++) { const A = AREAS.forest, x = lerp(A.x0, A.x1, R()), z = lerp(A.z0, A.z1, R()); if (free(x, z, 0.5)) push('mushroom', x, z, 0.9 + R() * 0.7, R() * 6); }
     if (AREAS.mushroom) for (let i = 0; i < 40; i++) { const A = AREAS.mushroom, x = lerp(A.x0, A.x1, R()), z = lerp(A.z0, A.z1, R()); if (free(x, z, 0.3)) push('mushroom', x, z, 1 + R() * 0.8, R() * 6); }
     // build chunked instanced meshes
     const geos = {}, mats = {};
@@ -651,6 +701,12 @@ export class World {
     this.waterTex.offset.x = (this.waterTex.offset.x + dt * 0.02) % 1; this.waterTex.offset.y = Math.sin(this.uTime.value * 0.4) * 0.03;
     if (this.blades) this.blades.rotation.z += dt * 0.6;
     if (this.flag) this.flag.rotation.y = Math.sin(this.uTime.value * 2.2) * 0.35;
+    // a new house pops up after an upgrade; the mailbox flag is up when you can afford the next one
+    if (this.house && this.housePop < 1) {
+      const k = this.housePop = Math.min(1, this.housePop + dt * 1.4), b = Math.sin(k * Math.PI) * 0.12;
+      this.house.scale.set(0.7 + 0.3 * k + b, 0.25 + 0.75 * k + b * 1.5, 0.7 + 0.3 * k + b);
+    }
+    if (this.mailFlag) this.mailFlag.rotation.z += ((this.flagUp ? 0 : -1.45) - this.mailFlag.rotation.z) * Math.min(1, dt * 6);
     if (this.coals) this.coals.material.emissiveIntensity = 1.0 + Math.sin(this.uTime.value * 9) * 0.2 + Math.sin(this.uTime.value * 23) * 0.12;
     for (const G of Object.values(this.gates)) {
       const want = G.open ? 1 : 0;

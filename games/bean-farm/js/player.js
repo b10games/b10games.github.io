@@ -44,7 +44,7 @@ export class Player {
       }
     }
     const running = !blocked && (input.down('ShiftLeft') || input.down('ShiftRight') || this.runToggle);
-    const maxS = (auto ? (this.goal && this.goal.fast ? 8 : 5.4) : running ? 7.4 : 4.4) * this.slow;
+    const maxS = (auto ? (this.goal && this.goal.fast ? 10.5 : 7.4) : running ? 10 : 6.6) * this.slow;
     const tx = ml > 0.05 ? dx / Math.max(1, ml) * maxS : 0, tz = ml > 0.05 ? dz / Math.max(1, ml) * maxS : 0;
     const acc = ml > 0.05 ? 18 : 14, air = this.grounded ? 1 : 0.4;
     this.vel.x = damp(this.vel.x, tx, acc * air, dt); this.vel.z = damp(this.vel.z, tz, acc * air, dt);

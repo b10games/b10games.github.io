@@ -27,38 +27,50 @@ export const tierItem = (crop, t) => t > 0 ? crop + '__' + TIERS[t].id : crop;
 // kind picks the 3D model (crops.js); rare: the rare version that can pop out of a harvest
 export const CROPS = {
   // starter crops
-  carrot:     { name: 'Carrot', icon: '🥕', seed: 10, sell: 22, grow: 55, xp: 4, lvl: 1, kind: 'root', col: '#ff8a26', leaf: '#5cc94a' },
-  radish:     { name: 'Radish', icon: '🔴', seed: 25, sell: 55, grow: 60, xp: 4, lvl: 1, kind: 'root', col: '#e8364f', leaf: '#62c24a', tip: '#ffffff' },
-  lettuce:    { name: 'Lettuce', icon: '🥬', seed: 40, sell: 88, grow: 70, xp: 5, lvl: 1, kind: 'leafy', col: '#9ee05a', leaf: '#6cc947' },
-  potato:     { name: 'Potato', icon: '🥔', seed: 75, sell: 165, grow: 90, xp: 6, lvl: 2, kind: 'tuber', col: '#c9995a', leaf: '#4fa23c' },
-  wheat:      { name: 'Wheat', icon: '🌾', seed: 110, sell: 240, grow: 85, xp: 6, lvl: 2, kind: 'grain', col: '#f0c75a', leaf: '#a8c24a' },
+  carrot:     { name: 'Carrot', icon: '🥕', seed: 15, sell: 33, grow: 55, xp: 4, lvl: 1, kind: 'root', col: '#ff8a26', leaf: '#5cc94a' },
+  radish:     { name: 'Radish', icon: '🔴', seed: 38, sell: 82, grow: 60, xp: 4, lvl: 1, kind: 'root', col: '#e8364f', leaf: '#62c24a', tip: '#ffffff' },
+  lettuce:    { name: 'Lettuce', icon: '🥬', seed: 60, sell: 130, grow: 70, xp: 5, lvl: 1, kind: 'leafy', col: '#9ee05a', leaf: '#6cc947' },
+  potato:     { name: 'Potato', icon: '🥔', seed: 110, sell: 250, grow: 90, xp: 6, lvl: 2, kind: 'tuber', col: '#c9995a', leaf: '#4fa23c' },
+  beet:       { name: 'Beet', icon: '🟣', seed: 240, sell: 540, grow: 95, xp: 6, lvl: 2, kind: 'root', col: '#a0204a', leaf: '#4fa84a' },
+  wheat:      { name: 'Wheat', icon: '🌾', seed: 160, sell: 360, grow: 85, xp: 6, lvl: 2, kind: 'grain', col: '#f0c75a', leaf: '#a8c24a' },
   // regrowing and mid crops
-  tomato:     { name: 'Tomato', icon: '🍅', seed: 250, sell: 95, grow: 130, regrow: 55, xp: 7, lvl: 3, kind: 'vine', col: '#ff4a3a', leaf: '#3f9e3a', fruit: 'round' },
-  cauliflower:{ name: 'Cauliflower', icon: '🥦', seed: 320, sell: 700, grow: 120, xp: 8, lvl: 3, kind: 'leafy', col: '#f6f1df', leaf: '#5aa848', bumpy: true },
-  strawberry: { name: 'Strawberry', icon: '🍓', seed: 450, sell: 140, grow: 110, regrow: 45, xp: 8, lvl: 3, kind: 'berry', col: '#ff3a5a', leaf: '#3fa84a' },
-  onion:      { name: 'Onion', icon: '🧅', seed: 600, sell: 1300, grow: 115, xp: 9, lvl: 4, kind: 'bulb', col: '#e0a2c8', leaf: '#6fc24a' },
-  corn:       { name: 'Corn', icon: '🌽', seed: 900, sell: 1950, grow: 165, xp: 11, lvl: 4, kind: 'stalk', col: '#ffd23a', leaf: '#5db83e' },
-  blueberry:  { name: 'Blueberry', icon: '🫐', seed: 1400, sell: 400, grow: 180, regrow: 60, xp: 10, lvl: 5, kind: 'berry', col: '#4a63ff', leaf: '#3e8f45' },
-  grape:      { name: 'Grapes', icon: '🍇', seed: 2200, sell: 560, grow: 190, regrow: 65, xp: 11, lvl: 5, kind: 'vine', col: '#8a3fd0', leaf: '#4a9a3a', fruit: 'bunch' },
-  pepper:     { name: 'Hot Pepper', icon: '🌶️', seed: 3200, sell: 850, grow: 150, regrow: 60, xp: 12, lvl: 6, kind: 'vine', col: '#ff3322', leaf: '#46a63a', fruit: 'long' },
-  sunflower:  { name: 'Sunflower', icon: '🌻', seed: 4500, sell: 9800, grow: 220, xp: 15, lvl: 6, kind: 'flower', col: '#ffd000', leaf: '#5aae3c' },
-  eggplant:   { name: 'Eggplant', icon: '🍆', seed: 6500, sell: 14000, grow: 200, xp: 15, lvl: 7, kind: 'vine', col: '#7a3fb0', leaf: '#4c9a3c', fruit: 'egg' },
-  pumpkin:    { name: 'Pumpkin', icon: '🎃', seed: 9500, sell: 21000, grow: 280, xp: 19, lvl: 7, kind: 'gourd', col: '#ff8a1a', leaf: '#4f9e36' },
+  tomato:     { name: 'Tomato', icon: '🍅', seed: 380, sell: 140, grow: 78, regrow: 36, xp: 7, lvl: 3, kind: 'vine', col: '#ff4a3a', leaf: '#3f9e3a', fruit: 'round' },
+  cauliflower:{ name: 'Cauliflower', icon: '🥦', seed: 480, sell: 1000, grow: 120, xp: 8, lvl: 3, kind: 'leafy', col: '#f6f1df', leaf: '#5aa848', bumpy: true },
+  strawberry: { name: 'Strawberry', icon: '🍓', seed: 680, sell: 210, grow: 66, regrow: 29, xp: 8, lvl: 3, kind: 'berry', col: '#ff3a5a', leaf: '#3fa84a' },
+  pea:        { name: 'Pea Pod', icon: '🟢', seed: 780, sell: 260, grow: 66, regrow: 32, xp: 8, lvl: 3, kind: 'vine', col: '#6ad04a', leaf: '#3f9e3a', fruit: 'long' },
+  onion:      { name: 'Onion', icon: '🧅', seed: 900, sell: 2000, grow: 115, xp: 9, lvl: 4, kind: 'bulb', col: '#e0a2c8', leaf: '#6fc24a' },
+  garlic:     { name: 'Garlic', icon: '🧄', seed: 1600, sell: 3600, grow: 140, xp: 10, lvl: 4, kind: 'bulb', col: '#f4efe2', leaf: '#7ac24a' },
+  corn:       { name: 'Corn', icon: '🌽', seed: 1400, sell: 2900, grow: 165, xp: 11, lvl: 4, kind: 'stalk', col: '#ffd23a', leaf: '#5db83e' },
+  blueberry:  { name: 'Blueberry', icon: '🫐', seed: 2100, sell: 600, grow: 108, regrow: 39, xp: 10, lvl: 5, kind: 'berry', col: '#4a63ff', leaf: '#3e8f45' },
+  grape:      { name: 'Grapes', icon: '🍇', seed: 3300, sell: 840, grow: 114, regrow: 42, xp: 11, lvl: 5, kind: 'vine', col: '#8a3fd0', leaf: '#4a9a3a', fruit: 'bunch' },
+  cucumber:   { name: 'Cucumber', icon: '🥒', seed: 4000, sell: 1000, grow: 96, regrow: 39, xp: 11, lvl: 5, kind: 'vine', col: '#3a9a3a', leaf: '#4a9a3a', fruit: 'long' },
+  pepper:     { name: 'Hot Pepper', icon: '🌶️', seed: 4800, sell: 1300, grow: 90, regrow: 39, xp: 12, lvl: 6, kind: 'vine', col: '#ff3322', leaf: '#46a63a', fruit: 'long' },
+  sunflower:  { name: 'Sunflower', icon: '🌻', seed: 6800, sell: 15000, grow: 220, xp: 15, lvl: 6, kind: 'flower', col: '#ffd000', leaf: '#5aae3c' },
+  red_cabbage:{ name: 'Red Cabbage', icon: '🥬', seed: 7800, sell: 17000, grow: 210, xp: 15, lvl: 6, kind: 'leafy', col: '#8a3fd0', leaf: '#6a4a9a' },
+  eggplant:   { name: 'Eggplant', icon: '🍆', seed: 9800, sell: 21000, grow: 200, xp: 15, lvl: 7, kind: 'vine', col: '#7a3fb0', leaf: '#4c9a3c', fruit: 'egg' },
+  pumpkin:    { name: 'Pumpkin', icon: '🎃', seed: 14000, sell: 32000, grow: 280, xp: 19, lvl: 7, kind: 'gourd', col: '#ff8a1a', leaf: '#4f9e36' },
   // big money crops
-  watermelon: { name: 'Watermelon', icon: '🍉', seed: 15000, sell: 33000, grow: 300, xp: 21, lvl: 8, kind: 'gourd', col: '#3aa03a', leaf: '#4f9e36', stripes: true },
-  pineapple:  { name: 'Pineapple', icon: '🍍', seed: 24000, sell: 52000, grow: 320, xp: 24, lvl: 8, kind: 'pineapple', col: '#f2b632', leaf: '#3f9a4a' },
-  apple:      { name: 'Apple Tree', icon: '🍎', seed: 38000, sell: 7000, grow: 360, regrow: 90, xp: 26, lvl: 9, kind: 'tree', col: '#ff3b3b', leaf: '#4cb04a', short: 'Apple', big: true },
-  giant_pumpkin: { name: 'Giant Pumpkin', icon: '🎃', seed: 60000, sell: 135000, grow: 420, xp: 60, lvl: 9, kind: 'gourd', col: '#ff7a00', leaf: '#4f9e36', giant: true, big: true, special: true },
-  glowing_blueberry: { name: 'Glowing Blueberry', icon: '🫐', seed: 90000, sell: 22000, grow: 260, regrow: 80, xp: 32, lvl: 10, kind: 'berry', col: '#5fe8ff', leaf: '#2f6f6a', glow: '#38d8ff', special: true },
-  dragon_fruit: { name: 'Dragon Fruit', icon: '🐉', seed: 130000, sell: 30000, grow: 380, regrow: 85, xp: 36, lvl: 10, kind: 'cactus', col: '#ff3fa0', leaf: '#4caf6a', special: true },
-  crystal_potato: { name: 'Crystal Potato', icon: '💠', seed: 200000, sell: 440000, grow: 300, xp: 45, lvl: 11, kind: 'tuber', col: '#9be8ff', leaf: '#6aa6c9', crystal: true, special: true },
-  coconut:    { name: 'Coconut Palm', icon: '🥥', seed: 300000, sell: 70000, grow: 420, regrow: 100, xp: 48, lvl: 11, kind: 'tree', col: '#7a4a24', leaf: '#3fae5a', palm: true, short: 'Coconut', special: true, big: true },
-  rainbow_strawberry: { name: 'Rainbow Strawberry', icon: '🍓', seed: 450000, sell: 100000, grow: 300, regrow: 80, xp: 50, lvl: 12, kind: 'berry', col: '#ff5ac8', leaf: '#3fa84a', rainbow: true, special: true },
-  star_fruit: { name: 'Star Fruit Tree', icon: '⭐', seed: 700000, sell: 160000, grow: 450, regrow: 110, xp: 60, lvl: 12, kind: 'tree', col: '#ffe14d', leaf: '#3a9e8a', star: true, short: 'Star Fruit', special: true, big: true },
-  moon_flower: { name: 'Moon Flower', icon: '🌙', seed: 1000000, sell: 2200000, grow: 360, xp: 70, lvl: 13, kind: 'flower', col: '#cfd8ff', leaf: '#3f6f8a', glow: '#9fb4ff', special: true },
-  dragon_pepper: { name: 'Dragon Pepper', icon: '🔥', seed: 1600000, sell: 380000, grow: 420, regrow: 120, xp: 75, lvl: 14, kind: 'vine', col: '#ff5a10', leaf: '#2f6a3a', fruit: 'long', special: true },
-  golden_carrot: { name: 'Golden Carrot', icon: '🥕', seed: 2500000, sell: 5500000, grow: 400, xp: 90, lvl: 15, kind: 'root', col: '#ffcc33', leaf: '#e8c440', gold: true, special: true },
-  galaxy_melon: { name: 'Galaxy Melon', icon: '🌌', seed: 6000000, sell: 13500000, grow: 540, xp: 120, lvl: 15, kind: 'gourd', col: '#4a2a9a', leaf: '#3a3a8a', galaxy: true, glow: '#8a6aff', special: true }
+  watermelon: { name: 'Watermelon', icon: '🍉', seed: 22000, sell: 50000, grow: 300, xp: 21, lvl: 8, kind: 'gourd', col: '#3aa03a', leaf: '#4f9e36', stripes: true },
+  pineapple:  { name: 'Pineapple', icon: '🍍', seed: 36000, sell: 78000, grow: 320, xp: 24, lvl: 8, kind: 'pineapple', col: '#f2b632', leaf: '#3f9a4a' },
+  prickly_pear:{ name: 'Prickly Pear', icon: '🌵', seed: 45000, sell: 11000, grow: 204, regrow: 58, xp: 25, lvl: 8, kind: 'cactus', col: '#ff7a3a', leaf: '#5aaf6a' },
+  apple:      { name: 'Apple Tree', icon: '🍎', seed: 57000, sell: 10000, grow: 216, regrow: 58, xp: 26, lvl: 9, kind: 'tree', col: '#ff3b3b', leaf: '#4cb04a', short: 'Apple', big: true },
+  cherry:     { name: 'Cherry Tree', icon: '🍒', seed: 78000, sell: 16000, grow: 228, regrow: 62, xp: 30, lvl: 9, kind: 'tree', col: '#d8203a', leaf: '#3fa04a', short: 'Cherries', big: true },
+  giant_pumpkin: { name: 'Giant Pumpkin', icon: '🎃', seed: 90000, sell: 200000, grow: 420, xp: 60, lvl: 9, kind: 'gourd', col: '#ff7a00', leaf: '#4f9e36', giant: true, big: true, special: true },
+  glowing_blueberry: { name: 'Glowing Blueberry', icon: '🫐', seed: 140000, sell: 33000, grow: 156, regrow: 52, xp: 32, lvl: 10, kind: 'berry', col: '#5fe8ff', leaf: '#2f6f6a', glow: '#38d8ff', special: true },
+  dragon_fruit: { name: 'Dragon Fruit', icon: '🐉', seed: 200000, sell: 45000, grow: 228, regrow: 55, xp: 36, lvl: 10, kind: 'cactus', col: '#ff3fa0', leaf: '#4caf6a', special: true },
+  lemon:      { name: 'Lemon Tree', icon: '🍋', seed: 240000, sell: 54000, grow: 240, regrow: 65, xp: 40, lvl: 10, kind: 'tree', col: '#fff04a', leaf: '#4cb04a', short: 'Lemon', big: true, special: true },
+  crystal_potato: { name: 'Crystal Potato', icon: '💠', seed: 300000, sell: 660000, grow: 300, xp: 45, lvl: 11, kind: 'tuber', col: '#9be8ff', leaf: '#6aa6c9', crystal: true, special: true },
+  coconut:    { name: 'Coconut Palm', icon: '🥥', seed: 450000, sell: 100000, grow: 252, regrow: 65, xp: 48, lvl: 11, kind: 'tree', col: '#7a4a24', leaf: '#3fae5a', palm: true, short: 'Coconut', special: true, big: true },
+  rainbow_strawberry: { name: 'Rainbow Strawberry', icon: '🍓', seed: 680000, sell: 150000, grow: 180, regrow: 52, xp: 50, lvl: 12, kind: 'berry', col: '#ff5ac8', leaf: '#3fa84a', rainbow: true, special: true },
+  star_fruit: { name: 'Star Fruit Tree', icon: '⭐', seed: 1000000, sell: 240000, grow: 270, regrow: 72, xp: 60, lvl: 12, kind: 'tree', col: '#ffe14d', leaf: '#3a9e8a', star: true, short: 'Star Fruit', special: true, big: true },
+  moon_flower: { name: 'Moon Flower', icon: '🌙', seed: 1500000, sell: 3300000, grow: 360, xp: 70, lvl: 13, kind: 'flower', col: '#cfd8ff', leaf: '#3f6f8a', glow: '#9fb4ff', special: true },
+  ice_berry:  { name: 'Ice Berry', icon: '🧊', seed: 2000000, sell: 450000, grow: 228, regrow: 72, xp: 72, lvl: 13, kind: 'berry', col: '#bff8ff', leaf: '#4a8aa8', glow: '#7fe8ff', special: true },
+  dragon_pepper: { name: 'Dragon Pepper', icon: '🔥', seed: 2400000, sell: 570000, grow: 252, regrow: 78, xp: 75, lvl: 14, kind: 'vine', col: '#ff5a10', leaf: '#2f6a3a', fruit: 'long', special: true },
+  golden_carrot: { name: 'Golden Carrot', icon: '🥕', seed: 3800000, sell: 8200000, grow: 400, xp: 90, lvl: 15, kind: 'root', col: '#ffcc33', leaf: '#e8c440', gold: true, special: true },
+  galaxy_melon: { name: 'Galaxy Melon', icon: '🌌', seed: 9000000, sell: 20000000, grow: 540, xp: 120, lvl: 15, kind: 'gourd', col: '#4a2a9a', leaf: '#3a3a8a', galaxy: true, glow: '#8a6aff', special: true },
+  sun_melon:  { name: 'Sun Melon', icon: '🌞', seed: 22000000, sell: 51000000, grow: 600, xp: 150, lvl: 16, kind: 'gourd', col: '#ffb000', leaf: '#5a9e36', glow: '#ff9a00', special: true },
+  phoenix_flower: { name: 'Phoenix Flower', icon: '🔥', seed: 60000000, sell: 140000000, grow: 660, xp: 190, lvl: 17, kind: 'flower', col: '#ff5a10', leaf: '#8a3a1a', glow: '#ff6a1a', special: true },
+  magic_beanstalk: { name: 'Magic Beanstalk', icon: '🫘', seed: 180000000, sell: 400000000, grow: 720, xp: 250, lvl: 18, kind: 'stalk', col: '#7aff6a', leaf: '#3ac85a', glow: '#5aff8a', special: true }
 };
 // how fancy a seed looks in the shop: by how much it costs
 export const seedRarity = c => { const p = CROPS[c].seed; return p >= 2e6 ? 'mythical' : p >= 4e5 ? 'legendary' : p >= 6e4 ? 'epic' : p >= 8000 ? 'rare' : p >= 800 ? 'uncommon' : 'common'; };
@@ -100,9 +112,27 @@ export const PICKAXES = {
   diamond: { name: 'Diamond Pickaxe', power: 6, price: 3000000, col: '#8af0ff', rarity: 'legendary', desc: 'Breaks Galaxy Crystals.' },
   galaxy:  { name: 'Galaxy Pickaxe', power: 8, price: 20000000, col: '#9a6aff', rarity: 'mythical', desc: 'Smashes everything in 1-2 hits. It sparkles!' }
 };
+// ---------- the Bean Forest: trees you chop with your axe. They fall over, leave a stump and grow back ----------
+export const TREES = {
+  oak:    { name: 'Oak Tree', geo: 'round', hp: 4, wood: [2, 3], back: 35, xp: 3 },
+  pine:   { name: 'Pine Tree', geo: 'pine', hp: 5, wood: [3, 4], back: 45, xp: 4 },
+  maple:  { name: 'Maple Tree', geo: 'autumn', hp: 6, wood: [4, 6], back: 55, xp: 5 },
+  golden: { name: 'Golden Tree', geo: 'golden', hp: 10, wood: [1, 1], item: 'golden_wood', back: 150, xp: 30 }
+};
+// ---------- your house: upgrade it at the mailbox (coins + wood); every level is bigger ----------
+export const HOUSE_LEVELS = [
+  null,
+  { name: 'Little Cottage', coins: 0, wood: 0, desc: 'A small, cozy start.' },
+  { name: 'Farmhouse', coins: 30000, wood: 25, desc: 'A proper farmhouse with a porch and flower boxes.' },
+  { name: 'Big Farmhouse', coins: 250000, wood: 80, desc: 'Two floors! Room for the whole bean family.' },
+  { name: 'Bean Villa', coins: 2000000, wood: 200, desc: 'Two floors, a tower and a purple roof. Fancy!' },
+  { name: 'Bean Mansion', coins: 15000000, wood: 500, desc: 'Three floors, two towers and golden trim. The biggest house in Beanland!' }
+];
 for (const [id, W] of Object.entries(SPRINKLERS)) ITEMS[id] = { name: W.name, icon: W.icon, sell: 0, cat: 'sprinkler', rarity: W.rarity, price: W.price, desc: W.desc, build: id };
 for (const [id, O] of Object.entries(ORES)) ITEMS[id] = { name: O.name, icon: O.icon, sell: O.sell, cat: 'ore', rarity: { stone: 'common', copper: 'common', iron: 'uncommon', gold: 'rare', ruby: 'epic', diamond: 'legendary', galaxy: 'mythical' }[id] };
 Object.assign(ITEMS, {
+  wood:         { name: 'Wood', icon: '🪵', sell: 30, cat: 'wood', rarity: 'common', desc: 'Chopped in the Bean Forest. Sell it, or use it to make your house bigger (at your mailbox).' },
+  golden_wood:  { name: 'Golden Wood', icon: '✨', sell: 4500, cat: 'wood', rarity: 'legendary', desc: 'From a rare Golden Tree. Worth a lot of coins!' },
   fertilizer:   { name: 'Fertilizer', icon: '🟤', sell: 10, cat: 'tool', rarity: 'common', price: 100, desc: 'Old fertilizer.' },
   super_fert:   { name: 'Super Fertilizer', icon: '🌟', sell: 40, cat: 'tool', rarity: 'rare', price: 1500, desc: 'Old super fertilizer.' },
   creature_food:{ name: 'Bean Feed', icon: '🥣', sell: 5, cat: 'tool', rarity: 'common', price: 15, desc: 'Fill the trough so your creatures are fed.' },
@@ -209,7 +239,8 @@ export const ACC_TABS = { hat: '🎩 Hats', glasses: '🕶️ Glasses', scarf: '
 export const REGIONS = {
   farm: { name: 'Bean Farm', lvl: 0, music: 0, icon: '🏡' },
   city: { name: 'Bean City', lvl: 0, music: 1, icon: '🏙️' },
-  mine: { name: 'Bean Mine', lvl: 0, music: 2, icon: '⛏️' }
+  mine: { name: 'Bean Mine', lvl: 0, music: 2, icon: '⛏️' },
+  forest: { name: 'Bean Forest', lvl: 0, music: 2, icon: '🌲' }
 };
 
 // ---------- levels ----------
@@ -218,7 +249,8 @@ export const LEVEL_UNLOCKS = {
   2: 'Potatoes and Wheat', 3: 'Tomatoes, Cauliflower, Strawberries and the Scare-Bean', 4: 'Onions, Corn and a bigger field',
   5: 'Blueberries and Grapes', 6: 'Peppers, Sunflowers and the Bee-Bean Hive', 7: 'Eggplants and Pumpkins',
   8: 'Watermelons and Pineapples', 9: 'Apple Trees and Giant Pumpkins', 10: 'Glowing Blueberries, Dragon Fruit and the Golden Bean Statue',
-  11: 'Crystal Potatoes and Coconut Palms', 12: 'Rainbow Strawberries and Star Fruit Trees', 13: 'Moon Flowers', 14: 'Dragon Peppers', 15: 'Golden Carrots and Galaxy Melons'
+  11: 'Crystal Potatoes and Coconut Palms', 12: 'Rainbow Strawberries and Star Fruit Trees', 13: 'Moon Flowers and Ice Berries', 14: 'Dragon Peppers', 15: 'Golden Carrots and Galaxy Melons',
+  16: 'Sun Melons', 17: 'Phoenix Flowers', 18: 'the Magic Beanstalk'
 };
 
 // ---------- villagers ----------
@@ -255,14 +287,16 @@ export const QUESTS = {
   m7: { main: true, title: 'Tomato Time', giver: 'pinto', desc: 'Buy tomato seeds at the BUY stand, plant them and harvest 5 tomatoes.', goals: [{ t: 'harvest', crop: 'tomato', n: 5, label: 'Harvest 5 tomatoes' }], reward: { xp: 80, coins: 500, items: { sprinkler: 1 } }, next: 'm8' },
   m8: { main: true, title: 'A Bigger Farm', giver: 'pinto', desc: 'Buy a bigger farm at the blue BUY stand.', goals: [{ t: 'expand', n: 1, label: 'Buy a bigger farm' }], reward: { xp: 100, coins: 1000 }, next: 'm9' },
   m9: { main: true, title: 'Splash Zone', giver: 'pinto', desc: 'Pick the 💧 Sprinkler at the bottom of the screen and put it in your field. Crops in its blue square grow faster! (More sprinklers at the BUY stand.)', goals: [{ t: 'sprinkler', n: 1, label: 'Put down a sprinkler' }], reward: { xp: 100, coins: 1500 }, next: 'm10' },
-  m10: { main: true, title: 'Rock and Roll', giver: 'pinto', desc: 'Walk up the path behind your farmhouse to the mine. Click a rock to mine it with your pickaxe, then sell what you find!', goals: [{ t: 'mine', n: 5, label: 'Mine 5 rocks' }], reward: { xp: 120, coins: 2500 }, next: 'm11' },
+  m10: { main: true, title: 'Rock and Roll', giver: 'pinto', desc: 'Walk up the path behind your farmhouse to the mine. Click a rock to mine it with your pickaxe, then sell what you find!', goals: [{ t: 'mine', n: 5, label: 'Mine 5 rocks' }], reward: { xp: 120, coins: 2500 }, next: 'm16' },
+  m16: { main: true, title: 'Timber!', giver: 'pinto', desc: 'Walk down the path below your field to the Bean Forest. You get an axe there: click a tree to chop it!', goals: [{ t: 'chop', n: 5, label: 'Chop 5 trees' }], reward: { xp: 120, coins: 3000 }, next: 'm17' },
+  m17: { main: true, title: 'Home Sweet Home', giver: 'pinto', desc: 'Go to the blue mailbox in front of your house and press E (or click it) to make your house bigger.', goals: [{ t: 'house', n: 1, label: 'Upgrade your house' }], reward: { xp: 200, coins: 10000 }, next: 'm11' },
   m11: { main: true, title: 'Pumpkin Patch', giver: 'pinto', desc: 'Pumpkins sell for lots of coins! Reach level 7 and harvest 3 pumpkins.', goals: [{ t: 'level', n: 7, label: 'Reach level 7' }, { t: 'harvest', crop: 'pumpkin', n: 3, label: 'Harvest 3 pumpkins' }], reward: { xp: 250, coins: 15000 }, next: 'm12' },
   m12: { main: true, title: 'Big Money', giver: 'pinto', desc: 'Sell crops worth 100,000 coins in total.', goals: [{ t: 'sell', n: 100000, label: 'Earn 100k coins at the SELL stand' }], reward: { xp: 300, coins: 25000 }, next: 'm13' },
   m13: { main: true, title: 'Lucky Find', giver: 'pinto', desc: 'When a crop gets ripe it can turn Rare (blue glow), Epic, Legendary or even Mythical! Good sprinklers make it more likely.', goals: [{ t: 'rare', n: 1, label: 'Harvest a Rare (or better) crop' }], reward: { xp: 400, coins: 40000 }, next: 'm14' },
   m14: { main: true, title: 'Over the Rainbow', giver: 'pinto', desc: 'Reach level 12, buy Rainbow Strawberry seeds and grow one.', goals: [{ t: 'level', n: 12, label: 'Reach level 12' }, { t: 'harvest', crop: 'rainbow_strawberry', n: 1, label: 'Harvest a Rainbow Strawberry' }], reward: { xp: 600, coins: 300000, variety: 'rainbow' }, next: 'm15' },
   m15: { main: true, title: 'Bean Legend', giver: 'pinto', desc: 'Reach level 15 and grow a Golden Carrot. You are the best bean farmer ever!', goals: [{ t: 'level', n: 15, label: 'Reach level 15' }, { t: 'harvest', crop: 'golden_carrot', n: 1, label: 'Harvest a Golden Carrot' }], reward: { xp: 1500, coins: 2000000, acc: ['hat', 'crown'] }, next: null }
 };
-export const MAIN_ORDER = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'm12', 'm13', 'm14', 'm15'];
+export const MAIN_ORDER = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm16', 'm17', 'm11', 'm12', 'm13', 'm14', 'm15'];
 
 // the request board in the village: daily deliveries
 export const REQUESTERS = ['fava', 'mungo', 'lima', 'jelly', 'pinto', 'navy'];

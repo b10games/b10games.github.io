@@ -21,6 +21,7 @@ import { load, newState, save } from './save.js';
 import { unlock, setVolumes, sfx } from './audio.js';
 import { CREATURES, QUESTS, BUILDS, ITEMS } from './data.js';
 import { Mine } from './mine.js';
+import { Forest } from './forest.js';
 
 const $ = s => document.querySelector(s);
 function fail(e) { console.error(e); const el = $('#err'); el.style.display = 'block'; el.innerHTML = 'Oops! Bean Farm could not start on this device.<br><small>' + String(e && e.message || e) + '</small>'; }
@@ -47,6 +48,7 @@ async function boot() {
   for (const [id, v] of [['fertilizer', 100], ['super_fert', 1500], ['creature_food', 15]]) for (const bag of [S.inv, S.shed]) if (bag[id]) { S.coins += bag[id] * v; delete bag[id]; }
   if (S.sel && !S.inv[S.sel]) S.sel = null;
   S.picks = S.picks || { wood: 1 }; S.pick = S.pick || 'wood';
+  if (S.houseLvl == null) S.houseLvl = isNew ? 1 : 2;   // farmers from before house levels keep their farmhouse
   const world = new World(scene, S);
   world.setForage(S.forage);
   const fx = new FX(scene, renderer);
@@ -57,8 +59,9 @@ async function boot() {
   const npcs = new NPCs(scene, world, S, fx);
   const creatures = new Creatures(scene, world, S, fx);
   const builder = new Builder(scene, world, farm, S, fx);
-  const mine = new Mine(scene, world, S, fx);
-  const G = new Game({ S, scene, camera, renderer, comic, world, sky, fx, farm, player, cam, npcs, creatures, builder, mine, input });
+  const mine = new Mine(scene, world, S, fx), forest = new Forest(scene, world, S, fx);
+  const G = new Game({ S, scene, camera, renderer, comic, world, sky, fx, farm, player, cam, npcs, creatures, builder, mine, forest, input });
+  forest.onCrash = (n, x, z) => G.treeDown(n, x, z);
   for (const id of Object.keys(S.quests.active)) if (!QUESTS[id]) delete S.quests.active[id];
   if (S.quests.tracked && !QUESTS[S.quests.tracked]) S.quests.tracked = null;
   G.ui = new UI(G); G.menus = new Menus(G); G.quests = new Quests(S, G); G.events = new Events(G); G.quests.refresh();

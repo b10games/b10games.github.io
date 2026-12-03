@@ -1,8 +1,8 @@
 // The game itself: inventory and coins, XP and levels, using tools on plots, talking to beans,
 // selling and buying, time of day, weather days, regions and gates, and saving.
 import { THREE, T, clamp, rand, pick, bus } from './engine.js';
-import { CROPS, ITEMS, BUILDS, CREATURES, VARIETIES, ACCESSORIES, REGIONS, QUESTS, SHOPS, NPCS, LEVEL_UNLOCKS, FIELD_SIZES, FIELD_COST, xpFor, BASIC_CROPS, T as TILE, RARITY, TIERS, SPRINKLERS, ORES, PICKAXES, tierItem } from './data.js';
-import { regionAt, FARM, AREAS, SPOTS, FIELD0 } from './world.js';
+import { CROPS, ITEMS, BUILDS, CREATURES, VARIETIES, ACCESSORIES, REGIONS, QUESTS, SHOPS, NPCS, LEVEL_UNLOCKS, FIELD_SIZES, FIELD_COST, xpFor, BASIC_CROPS, T as TILE, RARITY, TIERS, SPRINKLERS, ORES, PICKAXES, TREES, HOUSE_LEVELS, tierItem } from './data.js';
+import { regionAt, FARM, AREAS, SPOTS, FIELD0, HOUSE } from './world.js';
 import { PINTO_AT } from './npc.js';
 import { fmt } from './ui.js';
 import { gridAt, tileCenter, key, PICK_LAYER } from './farm.js';
@@ -11,8 +11,8 @@ import { rollWeather, WEATHER } from './sky.js';
 import { save as saveState } from './save.js';
 import { sfx, setMusic, setAmbience } from './audio.js';
 
-const TRAVEL = { farm: [-16, -10.6], city: [40, -10.5], mine: [-8, -40] };
-const MOOD = { farm: 0, city: 1, mine: 3 };
+const TRAVEL = { farm: [-20, -10.6], city: [40, -10.5], mine: [-8, -40], forest: [2, 42] };
+const MOOD = { farm: 0, city: 1, mine: 3, forest: 2 };
 
 export class Game {
   constructor(o) {
@@ -139,6 +139,7 @@ export class Game {
       if (inF) return { kind: 'plot', s: { x: fx, z: fz }, a: this.plotAction({ x: fx, z: fz }) };
     }
     if (this.region === 'mine') { const n = this.mine.nearest(P.x + this.player.aim.x * 0.8, P.z + this.player.aim.z * 0.8, 1.9); if (n) return { kind: 'rock', n, label: this.rockLabel(n) }; }
+    if (this.region === 'forest') { const n = this.forest.nearest(P.x + this.player.aim.x * 0.8, P.z + this.player.aim.z * 0.8, 2.0); if (n) return { kind: 'tree', n, label: this.treeLabel(n) }; }
     let best = null, bd = 99;
     for (const it of this.world.inter) { const d = Math.hypot(it.x - P.x, it.z - P.z); if (d < it.r && d < bd) { bd = d; best = it; } }
     const cr = this.creatures.nearest(P.x, P.z, 1.9);
@@ -152,6 +153,7 @@ export class Game {
     if (it.id === 'buy') return 'BUY seeds & sprinklers';
     if (it.id === 'sell') return 'SELL crops & ores';
     if (it.id === 'clothes') return 'Bean Style · clothes';
+    if (it.id === 'mailbox') { const L = HOUSE_LEVELS[(S.houseLvl || 1) + 1]; return L ? '📬 Upgrade your house' : '📬 Your house (max level!)'; }
     if (it.id === 'smith') return 'Blacksmith · pickaxes';
     if (it.id === 'home') return 'Go inside (Wardrobe)';
     if (it.shop) return 'Enter ' + it.label;
@@ -171,6 +173,7 @@ export class Game {
     if (f.kind === 'mole') { P.faceTo(f.e.pos().x, f.e.pos().z); P.bean.play('till'); P.lock = 0.6; f.e.whack(); return; }
     if (f.kind === 'creature') { this.pet(f.o); return; }
     if (f.kind === 'rock') { this.mineRock(f.n); return; }
+    if (f.kind === 'tree') { this.chopTree(f.n); return; }
     if (f.kind === 'inter') { this.useInter(f.it); return; }
     if (f.kind === 'plot') { this.jobs = []; if (f.a.ok) this.doPlot(f.s, f.a); else this.addJob(f.s, true); return; }
   }
@@ -238,7 +241,8 @@ export class Game {
   }
   // the produce jumps out of the soil and flies into the bean's pocket
   flyProduce(id, x, z, big, delay = 0) {
-    const m = ORES[id] ? new THREE.Mesh(new THREE.OctahedronGeometry(0.2), T(ORES[id].col, ORES[id].hard >= 3 ? { emissive: ORES[id].col, ei: 0.4 } : {})) : produceModel(id); if (!m) return;
+    const m = ORES[id] ? new THREE.Mesh(new THREE.OctahedronGeometry(0.2), T(ORES[id].col, ORES[id].hard >= 3 ? { emissive: ORES[id].col, ei: 0.4 } : {}))
+      : ITEMS[id]?.cat === 'wood' ? new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.5, 8).rotateZ(Math.PI / 2), T(id === 'golden_wood' ? '#ffcc33' : '#9a6a3e', id === 'golden_wood' ? { emissive: '#8a6a00', ei: 0.5 } : {})) : produceModel(id); if (!m) return;
     m.scale.setScalar(big ? 1.5 : 1.2); m.position.set(x, 0.2, z); m.visible = delay <= 0; this.scene.add(m);
     this.flyers.push({ m, x, z, t: -delay, spin: (Math.random() - 0.5) * 12 });
   }
@@ -375,6 +379,7 @@ export class Game {
       return { kind: 'plot', s, a, crop, x: s.x, z: s.z, label: (a.icon ? a.icon + ' ' : '') + a.label.replace(/\*/g, '') };
     };
     const rockHit = n => ({ kind: 'rock', n, x: n.x, z: n.z, label: this.rockLabel(n), r: 1.5 });
+    const treeHit = n => ({ kind: 'tree', n, x: n.x, z: n.z, label: this.treeLabel(n), r: 1.6 });
     const sprHit = o => { const W = SPRINKLERS[o.b.type]; return { kind: 'sprinkler', o, x: o.c.x, z: o.c.z, label: `${W.icon} ${W.name} · ${W.speed}x faster in the blue square`, r: 1.4 }; };
     const itHit = it => ({ kind: 'inter', it, x: it.x, z: it.z, label: (it.icon ? it.icon + ' ' : '') + this.interLabel(it).replace(/\*/g, ''), r: Math.max(1.2, it.r - 0.5) });
     // 1) what the pointer really touches: villagers, creatures, stands, shops, mailbox...
@@ -386,6 +391,7 @@ export class Game {
     if (this.region === 'farm') for (const [k, v] of this.farm.vis) { owner.set(v.mesh, () => plotHit(k)); roots.push(v.mesh); }
     if (this.region === 'farm') for (const o of this.builder.sprinklers()) { owner.set(o.obj, () => sprHit(o)); roots.push(o.obj); }
     if (this.region === 'mine') for (const n of this.mine.nodes) if (n.back <= 0) { owner.set(n.root, () => rockHit(n)); roots.push(n.root); }
+    if (this.region === 'forest') for (const n of this.forest.nodes) if (n.back <= 0 && !n.fall && !n.see) { owner.set(n.root, () => treeHit(n)); roots.push(n.root); }
     const hits = this.ray.intersectObjects(roots, true);
     for (const h of hits) { let o = h.object; while (o && !owner.has(o)) o = o.parent; if (o) return owner.get(o)(); }
     // 2) close enough on screen (easy on touch screens)
@@ -397,6 +403,7 @@ export class Game {
     const gx = o.x + d.x * t, gz = o.z + d.z * t;
     for (const it of this.world.inter) if (Math.hypot(gx - it.x, gz - it.z) < Math.min(it.r, 2.2) || (!it.obj && near(it.x, 1.2, it.z, rr * 1.2))) return itHit(it);
     if (this.region === 'mine') { const n = this.mine.nearest(gx, gz, 1.2); if (n) return rockHit(n); }
+    if (this.region === 'forest') { const n = this.forest.nearest(gx, gz, 1.5); if (n) return treeHit(n); }
     if (this.region === 'farm') { const o = this.builder.at(gx, gz); if (o && o.area) return sprHit(o); }
     if (this.region === 'farm' && this.farm.inGarden(gx, gz, -0.2)) { const k = this.farm.cropAt(gx, gz), c = this.farm.snap(gx, gz); return plotHit(k, c.x, c.z); }
     if (!this.world.walkable(gx, gz)) return { kind: 'none', x: gx, z: gz };
@@ -412,7 +419,7 @@ export class Game {
   clickAt(sx, sy) {
     const P = this.player, h = this.pickAt(sx, sy);
     if (!h || h.kind === 'none') return;
-    P.cancelWalk(); this.mining = null;
+    P.cancelWalk(); this.mining = null; this.chopping = null;
     if (P.emoting) { P.bean.stop(); P.emoting = null; }
     if (h.kind === 'plot') {
       this.jobs = []; this.job = null; P.cancelWalk();
@@ -423,6 +430,11 @@ export class Game {
     if (h.kind === 'rock') {
       const d = Math.hypot(h.x - P.pos.x, h.z - P.pos.z);
       if (d <= 1.9) this.mineRock(h.n); else { const dx = P.pos.x - h.x, dz = P.pos.z - h.z; P.walkTo(h.x + dx / d * 1.35, h.z + dz / d * 1.35, 0.3, () => this.mineRock(h.n)); }
+      return;
+    }
+    if (h.kind === 'tree') {
+      const d = Math.hypot(h.x - P.pos.x, h.z - P.pos.z);
+      if (d <= 2.0) this.chopTree(h.n); else { const dx = P.pos.x - h.x, dz = P.pos.z - h.z; P.walkTo(h.x + dx / d * 1.45, h.z + dz / d * 1.45, 0.3, () => this.chopTree(h.n)); }
       return;
     }
     if (h.kind === 'sprinkler') { this.sprinklerInfo(h.o); return; }
@@ -456,6 +468,7 @@ export class Game {
       case 'sign': this.menus.rename(); return;
       case 'compost': this.menus.compost('farm'); return;
       case 'clothes': this.atStand('clothes'); return;
+      case 'mailbox': this.houseView(); return;
       case 'smith': this.atSmith(); return;
     }
     if (it.shop) { this.menus.shop(it.shop); return; }
@@ -552,6 +565,61 @@ export class Game {
     }
     const spd = 1 + (pk.power - 1) * 0.08;
     P.bean.play('till', { dur: 0.6 / spd, onHit: () => this.rockHit(n, pk) }); P.lock = 0.62 / spd;
+  }
+  // ---------- the forest ----------
+  treeLabel(n) { return '🪓 Chop the ' + TREES[n.id].name; }
+  chopTree(n) { if (!n || n.back > 0 || n.fall) return; this.chopping = n; this.mining = null; this.jobs = []; this.job = null; }
+  updateChopping() {
+    const n = this.chopping, P = this.player;
+    if (!n) return;
+    if (n.back > 0 || n.fall || this.region !== 'forest' || Math.hypot(n.x - P.pos.x, n.z - P.pos.z) > 2.6) { this.chopping = null; return; }
+    if (P.lock > 0 || P.goal) return;
+    P.faceTo(n.x, n.z); P.cancelWalk();
+    P.bean.play('till', { dur: 0.5, onHit: () => this.treeHit(n) }); P.lock = 0.52;
+  }
+  treeHit(n) {
+    const P = this.player, r = this.forest.hit(n, P.pos.x, P.pos.z); sfx.till(); this.cam.shake(0.05);
+    if (r !== 'fell') return;
+    this.chopping = null; this.ui.float('TIMBER!', n.x, 3.2, n.z, n.gold ? 'rare' : 'gold');
+  }
+  // the tree hit the ground: the wood flies to you
+  treeDown(n, x, z) {
+    const D = TREES[n.id], id = D.item || 'wood', cnt = D.wood[0] + Math.floor(Math.random() * (D.wood[1] - D.wood[0] + 1));
+    this.give(id, cnt); this.S.stats.chopped = (this.S.stats.chopped || 0) + 1; bus.emit('chop', { item: id, n: 1 });
+    this.addXP(D.xp); this.cam.shake(n.gold ? 0.35 : 0.22); sfx.fall(); sfx.harvest(!!n.gold);
+    this.flyProduce(id, x, z, !!n.gold);
+    this.ui.float(`+${cnt} ${ITEMS[id].icon}${n.gold ? ' Golden Wood!' : ''}`, x, 1.6, z, n.gold ? 'rare' : '', n.gold ? '#ffd23a' : '#e8c896');
+    if (n.gold) { this.ui.banner('GOLDEN TREE!', `You got *Golden Wood*! It sells for ${fmt(this.priceOf(id))} coins!`, 'rare'); this.fx.burst('confetti', x, 0.3, z, 40); }
+  }
+  // ---------- your house ----------
+  houseCost(lvl) { return HOUSE_LEVELS[lvl]; }
+  canUpgradeHouse() { const L = HOUSE_LEVELS[(this.S.houseLvl || 1) + 1]; return !!L && this.S.coins >= L.coins && this.count('wood') >= L.wood; }
+  // the mailbox: the camera swings round to look at your house, and the upgrade menu opens
+  houseView() {
+    const hz = HOUSE.front - 4;
+    this.houseShot(); this.player.faceTo(HOUSE.x, hz); sfx.mail(); this.houseCam = true;
+    this.menus.house();
+  }
+  // a camera looking at the house from the front-right, further back for the bigger houses
+  houseShot() {
+    const lvl = this.S.houseLvl || 1, hz = HOUSE.front - 4, tall = innerWidth < 760 || innerHeight > innerWidth;
+    this.cam.shoot({ pos: new THREE.Vector3(HOUSE.x + 10 + lvl * 2.6, 3.5 + lvl * 2.1, HOUSE.front + 11 + lvl * 3.6), look: new THREE.Vector3(HOUSE.x + (tall ? 0 : 3 + lvl * 0.9), 1.2 + lvl * 1.0, hz + (tall ? 3 + lvl : 0)), fov: 40 });
+  }
+  houseViewEnd() { if (!this.houseCam) return; this.houseCam = false; this.cam.endShot(); this.cam.update(0, this.player.pos, this.player.vel, true); }
+  upgradeHouse() {
+    const S = this.S, lvl = (S.houseLvl || 1) + 1, L = HOUSE_LEVELS[lvl];
+    if (!L) return false;
+    if (S.coins < L.coins || this.count('wood') < L.wood) { sfx.error(); this.ui.toast('🔒 You need *' + fmt(L.coins) + '* coins and *' + L.wood + '* 🪵 wood. Chop trees in the *forest* (south of your field)!', 'bad'); return false; }
+    if (!this.spend(L.coins)) return false;
+    this.take('wood', L.wood); S.houseLvl = lvl;
+    this.world.setHouse(lvl); this.world.flagUp = this.canUpgradeHouse();
+    if (this.houseCam) this.houseShot();
+    const x = HOUSE.x, z = HOUSE.front - 4;
+    this.fx.burst('poof', x, 0, z, 26); this.fx.burst('confetti', x, 3, z, 60); this.fx.burst('dust', x, 0, z, 20);
+    sfx.build(); sfx.quest(); this.cam.shake(0.5); this.addXP(40 * lvl); this.player.bean.play('celebrate');
+    bus.emit('house', { n: 1, lvl });
+    this.ui.banner('🏠 ' + L.name.toUpperCase() + '!', 'Your house is *bigger*! ' + L.desc, 'good');
+    return true;
   }
   rockHit(n, pk) {
     const id = n.id, O = ORES[id], r = this.mine.hit(n, pk.power); sfx.till(); this.cam.shake(0.06);
@@ -668,7 +736,7 @@ export class Game {
   giftNode(v) {
     const S = this.S, f = this.friend(v.id, 0);
     if ((S.playT || 0) - (f.giftT ?? -999) < 300) return { text: 'You just gave me something. You\'re *too kind*!' };
-    const items = Object.keys(S.inv).filter(k => ITEMS[k] && ['crop', 'animal', 'forage', 'ore'].includes(ITEMS[k].cat)).sort((a, b) => ITEMS[b].sell - ITEMS[a].sell).slice(0, 4);
+    const items = Object.keys(S.inv).filter(k => ITEMS[k] && ['crop', 'animal', 'forage', 'ore', 'wood'].includes(ITEMS[k].cat)).sort((a, b) => ITEMS[b].sell - ITEMS[a].sell).slice(0, 4);
     if (!items.length) return { text: 'That\'s sweet, but your backpack has no crops or goodies to give.' };
     return { text: 'A gift? For *me*? What is it?', choices: items.map(k => ({ label: ITEMS[k].icon + ' ' + ITEMS[k].name, fn: () => { this.take(k, 1); f.giftT = S.playT || 0; const pts = Math.min(15, 4 + Math.round(ITEMS[k].sell / 30)); this.friend(v.id, pts); v.bean.play('celebrate'); this.fx.burst('heart', v.pos.x, 2, v.pos.z, 8); sfx.pet(); this.addXP(5); return { text: ITEMS[k].sell > 150 ? 'WOW! A *' + ITEMS[k].name + '*?! This is the best day ever!' : 'Aww, a ' + ITEMS[k].name + '! Thank you, friend!' }; } })).concat([{ label: 'Never mind', fn: () => null }]) };
   }
@@ -757,7 +825,7 @@ export class Game {
     if (I.wheel && !ui.panel) this.cam.zoom(I.wheel); if (I.drag) this.cam.rotate(I.drag);
     // stop emotes when walking
     const mv = I.move();
-    if (Math.abs(mv.x) + Math.abs(mv.y) > 0.1) { this.jobs = []; this.job = null; this.mining = null; }
+    if (Math.abs(mv.x) + Math.abs(mv.y) > 0.1) { this.jobs = []; this.job = null; this.mining = null; this.chopping = null; }
     if (P.emoting && (Math.abs(mv.x) + Math.abs(mv.y) > 0.1 || this.jumped || P.goal)) { P.bean.stop(); P.emoting = null; }
     if (!blocked || ui.panel) this.tickTime(dt * (ui.panel ? 0.25 : 1));
     const hrs = this.hours % 24;
@@ -766,9 +834,9 @@ export class Game {
     P.slow = this.hours > 24 ? 0.8 : 1;
     P.update(dt, I, this.cam, blocked, { night: this.night, cold });
     this.npcs.push(P.pos);
-    if (!blocked) { this.runJobs(); this.updateMining(); }
+    if (!blocked) { this.runJobs(); this.updateMining(); this.updateChopping(); }
     // a pickaxe in your hand in the mine
-    P.bean.setHold(this.region === 'mine' && !this.cine ? 'pickaxe' : '', PICKAXES[S.pick || 'wood'].col);
+    P.bean.setHold(this.cine ? '' : this.region === 'mine' ? 'pickaxe' : this.region === 'forest' ? 'axe' : '', this.region === 'mine' ? PICKAXES[S.pick || 'wood'].col : 1);
     if (P.justLanded) { P.justLanded = false; sfx.land(); this.fx.burst(this.region === 'crystal' ? 'snowpuff' : 'dust', P.pos.x, P.pos.y, P.pos.z, 6); }
     if (P.grounded && P.speed > 1) { this.stepT -= dt * P.speed; if (this.stepT < 0) { this.stepT = 1.6; sfx.step(Math.random()); if (P.speed > 6) this.fx.burst(this.region === 'crystal' ? 'snowpuff' : 'dust', P.pos.x, P.pos.y, P.pos.z, 1); } }
     // region changes
@@ -776,7 +844,8 @@ export class Game {
     if (reg !== this.region) {
       const from = this.region; this.region = reg; const R = REGIONS[reg];
       if (this.builder.ghost && reg !== 'farm') { this.builder.cancel(); this.farm.showTargets(null); this.ui.lastHud = ''; }
-      if (!S.visited[reg] && reg !== 'farm') this.ui.banner(R.icon + ' ' + R.name.toUpperCase(), reg === 'city' ? 'Shops, the *blacksmith* and lots of beans! *Old Pinto* sells clothes here too.' : 'Click a rock to mine it. The *deeper* you go, the *rarer* the rocks!', 'good');
+      if (reg === 'forest' && !S.axe) { S.axe = 1; sfx.quest(); this.player.bean.play('celebrate'); this.ui.banner('🪓 YOU GOT AN AXE!', 'Welcome to the *Bean Forest*! Click a tree to chop it. Sell the 🪵 wood, or use it to make your *house* bigger (at your mailbox).', 'good'); }
+      else if (!S.visited[reg] && reg !== 'farm') this.ui.banner(R.icon + ' ' + R.name.toUpperCase(), reg === 'city' ? 'Shops, the *blacksmith* and lots of beans! *Old Pinto* sells clothes here too.' : reg === 'forest' ? 'Click a tree to chop it!' : 'Click a rock to mine it. The *deeper* you go, the *rarer* the rocks!', 'good');
       else if (from) this.ui.toast(R.icon + ' *' + R.name + '*', 'info');
       if (!S.visited[reg]) { S.visited[reg] = 1; this.quests.refresh(); }
       this.sky.setWeather(S.weather.today, this.regionSnow());
@@ -831,6 +900,8 @@ export class Game {
     this.builder.showAreas = !!(this.builder.ghostArea || this.hovSpr || this.sprDlg);
     this.builder.update(dt, this.night, P.pos);
     this.mine.update(dt, P.pos.z < -20);
+    this.forest.update(dt, P.pos);
+    this.mailT = (this.mailT || 0) - dt; if (this.mailT < 0) { this.mailT = 0.5; this.world.flagUp = this.canUpgradeHouse(); }
     this.updateFlyers(dt);
     this.events.update(dt, { hours: hrs, night: this.night });
     for (const [id, c] of Object.entries(S.compost || {})) if (c.n >= 3 && c.t > 0) { c.t -= dt; if (c.t <= 0) { c.t = 0; c.ready = (c.ready || 0) + 1; c.n -= 3; if (c.n >= 3) c.t = 45; } }

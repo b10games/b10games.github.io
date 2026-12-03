@@ -76,9 +76,10 @@ export function house(o) {
     for (let i = 0; i < n; i++) add(aw, box(w / n, 0.08, 1.3), T(i % 2 ? '#ffffff' : o.awning), -w / 2 + (i + 0.5) * w / n, 0, 0, 0.35);
   }
   if (o.porch) {
+    const ph = o.porchH ?? h;
     add(g, box(w * 0.6, 0.2, 2.0), T('#b98a5a'), 0, 0.1, d / 2 + 1.0);
-    for (const s of [-1, 1]) add(g, cyl(0.1, 0.1, h * 0.8, 8), T('#fff4dc'), s * w * 0.28, h * 0.4, d / 2 + 1.8);
-    add(g, box(w * 0.65, 0.15, 1.5), T(o.roof), 0, h * 0.9, d / 2 + 0.7, 0.3);
+    for (const s of [-1, 1]) add(g, cyl(0.1, 0.1, ph * 0.8, 8), T('#fff4dc'), s * w * 0.28, ph * 0.4, d / 2 + 1.8);
+    add(g, box(w * 0.65, 0.15, 1.5), T(o.roof), 0, ph * 0.9, d / 2 + 0.7, 0.3);
   }
   if (o.sign) { const s = signBoard(o.sign, Math.min(w * 0.7, 3.6), 0.8, o.signBg, o.signFg); s.position.set(0, h + 0.15, d / 2 + 0.62); s.rotation.x = -0.25; g.add(s); }
   return g;
@@ -490,5 +491,52 @@ export function crate() {
   const g = new THREE.Group();
   add(g, box(0.9, 0.9, 0.9), T('#b07a45'), 0, 0.45, 0);
   for (const s of [-1, 1]) add(g, box(0.95, 0.12, 0.95), T('#8a5530'), 0, 0.45 + s * 0.38, 0);
+  return g;
+}
+
+// ---------- your house: 5 levels, each one bigger (upgrade it at the mailbox) ----------
+const HOUSES = [
+  null,
+  { w: 7, d: 5.5, h: 2.9, wall: '#f4e2c0', roof: '#c9643a', roofH: 1.9, windows: 2, chimney: true, door: '#8a5530', base: '#a89584', flowerbox: true },
+  { w: 10, d: 7, h: 3.4, wall: '#fff0d2', roof: '#d9453a', roofH: 2.4, door: '#8a5530', windows: 3, chimney: true, porch: true, flowerbox: true, base: '#a89584', beams: true },
+  { w: 11, d: 8, h: 5.8, floors: 2, wall: '#fff6e0', roof: '#3a7bd5', roofH: 2.6, door: '#2f5fae', windows: 3, chimney: true, porch: true, flowerbox: true, base: '#9a8a78', beams: true },
+  { w: 12.5, d: 8.5, h: 6.0, floors: 2, wall: '#ffe8f0', roof: '#7a4ac8', roofH: 2.8, door: '#6a3aa8', windows: 4, chimney: true, porch: true, flowerbox: true, towers: 1, base: '#9a8a98' },
+  { w: 13, d: 9, h: 8.4, floors: 3, wall: '#fffaf0', roof: '#2f8a5a', roofTrim: '#ffcc33', trim: '#ffe08a', roofH: 3.2, door: '#c9962a', windows: 4, chimney: true, porch: true, flowerbox: true, towers: 2, gold: true, base: '#c9b48a' }
+];
+export const HOUSE_DIMS = HOUSES.map(o => o && { w: o.w, d: o.d, h: o.h + o.roofH });
+export function farmHouse(lvl) {
+  const o = HOUSES[Math.max(1, Math.min(5, lvl || 1))], fl = o.floors || 1, fh = o.h / fl;
+  const g = house({ ...o, windows: fl > 1 ? 0 : o.windows, porchH: fh * 1.05 });
+  const trim = T(o.trim || '#fff4dc');
+  if (fl > 1) {
+    // a row of windows on every floor, and a band between the floors
+    for (let f = 0; f < fl; f++) for (let i = 0; i < o.windows; i++) {
+      const x = (-o.w / 2 + (i + 0.5) * o.w / o.windows) * 0.92, y = fh * f + fh * 0.58;
+      if (f === 0 && Math.abs(x) < 1.3) continue;
+      add(g, box(1.0, 1.1, 0.12), trim, x, y, o.d / 2 + 0.03);
+      add(g, box(0.8, 0.9, 0.14), WINDOW, x, y, o.d / 2 + 0.05);
+      add(g, box(0.06, 0.9, 0.16), trim, x, y, o.d / 2 + 0.06);
+      add(g, box(0.8, 0.06, 0.16), trim, x, y, o.d / 2 + 0.06);
+      if (o.flowerbox && f > 0) { add(g, box(1.1, 0.22, 0.3), T('#a8643a'), x, y - 0.62, o.d / 2 + 0.2); for (let k = -1; k <= 1; k++) add(g, new THREE.SphereGeometry(0.11, 8, 6), T(['#ff6fa8', '#ffd23a', '#ff8a3a'][k + 1]), x + k * 0.32, y - 0.44, o.d / 2 + 0.22); }
+    }
+    for (let f = 1; f < fl; f++) add(g, box(o.w + 0.12, 0.2, o.d + 0.12), trim, 0, fh * f, 0);
+    for (const s of [-1, 1]) for (let f = 1; f < fl; f++) add(g, box(0.12, 0.8, 0.8), WINDOW, s * (o.w / 2 + 0.03), fh * f + fh * 0.55, 0);
+  }
+  if (o.beams) for (const x of [-o.w / 2 + 0.1, o.w / 2 - 0.1]) add(g, box(0.25, o.h, 0.25), T('#9a6a3e'), x, o.h / 2, o.d / 2 + 0.02);
+  // towers with pointy roofs on the front corners
+  if (o.towers) for (const s of o.towers === 2 ? [-1, 1] : [1]) {
+    const tx = s * (o.w / 2 - 0.4), tz = o.d / 2 - 0.9, th = o.h + 1.2;
+    add(g, cyl(1.15, 1.25, th, 14), T(o.wall), tx, th / 2, tz);
+    add(g, cyl(1.3, 1.3, 0.25, 14), trim, tx, th, tz);
+    add(g, new THREE.ConeGeometry(1.45, 2.6, 14), T(o.roof), tx, th + 1.4, tz);
+    add(g, new THREE.SphereGeometry(0.16, 10, 8), T(o.gold ? '#ffcc33' : '#fff4dc', o.gold ? { emissive: '#8a6a00', ei: 0.4 } : {}), tx, th + 2.8, tz);
+    for (let f = 0; f < Math.max(1, fl); f++) { add(g, box(0.6, 0.8, 0.12), WINDOW, tx, fh * f + fh * 0.6, tz + 1.2); }
+  }
+  if (o.gold) {
+    // a golden bean on the roof and golden lamps by the door
+    const bean = add(g, new THREE.CapsuleGeometry(0.4, 0.5, 6, 12), T('#ffcc33', { emissive: '#8a6a00', ei: 0.45 }), 0, o.h + o.roofH + 0.55, 0);
+    bean.rotation.z = 0.25;
+    for (const s of [-1, 1]) add(g, new THREE.SphereGeometry(0.18, 10, 8), T('#fff2a8', { emissive: '#ffcc33', ei: 0.8 }), s * 1.1, 2.1, o.d / 2 + 0.2);
+  }
   return g;
 }
