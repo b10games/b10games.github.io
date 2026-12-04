@@ -47,6 +47,7 @@ export class Sim {
   constructor(o, emit) {
     this.map = o.map; this.mapId = o.mapId || 'crystal'; this.mode = o.mode; this.D = DIFF[o.diff] || DIFF.medium; this.diffId = o.diff; this.emit = emit;
     this.projElem = { forest: 'poison', frost: 'ice', grave: 'void', lava: 'fire' }[this.mapId] || 'poison';
+    this.meleeElem = this.mapId === 'frost' ? 'chill' : undefined;     // frozen peas: every bite chills you for a moment
     this.R = rng(o.seed || 1234); this.t = 0; this.nextId = 1;
     this.enemies = []; this.proj = []; this.queue = []; this.byId = new Map();
     this.P = new Map(); for (const p of o.players) this.addPlayer(p.id);
@@ -153,10 +154,11 @@ export class Sim {
       st: 'rise', t: 0, cd: 0.9 + R() * 0.9, tgt: null, tgtT: 0, lx: 0, lz: 0,
       burn: 0, burnD: 0, poison: 0, poisonD: 0, bleed: 0, bleedD: 0, slowT: 0, slowK: 0, freezeT: 0, stunT: 0, shockT: 0, dotT: 0,
       phase: R() * 10, walk: 0, atk: 0, hit: 0, dead: 0, wob: 0, seed: R(), spawn: 0, tint: [0, 0, 0, 0], hpf: 1, bar: true, boss: false };
+    if (q.cursed) { e.cursed = true; e.max = Math.round(e.max * 0.6); }
     e.hp = e.max;
     if (this.boss && q.minion) e.minion = true;
     this.enemies.push(e); this.byId.set(e.id, e);
-    this.emit('spawn', { id: e.id, x: e.x, z: e.z, v: e.v, elite: e.elite, kind: e.kind });
+    this.emit('spawn', { id: e.id, x: e.x, z: e.z, v: e.v, elite: e.elite, kind: e.kind, cursed: e.cursed ? 1 : 0 });
     return e;
   }
   pickTarget(e) {
@@ -213,7 +215,7 @@ export class Sim {
           if (e.t <= 0) this.strike(e, p);
         } else if (e.st === 'lunge') {
           e.t -= dt; const v = K.lunge / 0.3; mx = Math.sin(e.rot); mz = Math.cos(e.rot); spd = v; e.atk = 1;
-          for (const q of this.P.values()) if (q.alive && !e.hitP && Math.hypot(q.x - e.x, q.z - e.z) < e.r + 0.75) { e.hitP = true; this.emit('phit', { pid: q.id, dmg: e.dmg, x: e.x, z: e.z, r: e.r + 0.9, kind: 'bite', id: e.id }); }
+          for (const q of this.P.values()) if (q.alive && !e.hitP && Math.hypot(q.x - e.x, q.z - e.z) < e.r + 0.75) { e.hitP = true; this.emit('phit', { pid: q.id, dmg: e.dmg, x: e.x, z: e.z, r: e.r + 0.9, kind: 'bite', id: e.id, elem: this.meleeElem }); }
           if (e.t <= 0) { e.st = 'rec'; e.t = K.rec; }
         } else if (e.st === 'rec') { e.t -= dt; e.atk = damp(e.atk, 0, 6, dt); if (e.t <= 0) { e.st = 'move'; e.cd = K.cd * this.S.cd * (0.85 + this.R() * 0.3); } }
       }
@@ -249,7 +251,7 @@ export class Sim {
     e.st = 'rec'; e.t = K.rec; e.atk = 1;
     if (K.slam) {
       this.emit('eatk', { id: e.id, kind: e.kind, phase: 'slam', x: e.lx, z: e.lz, r: K.slam });
-      for (const q of this.P.values()) if (q.alive && Math.hypot(q.x - e.lx, q.z - e.lz) < K.slam + 0.4) this.emit('phit', { pid: q.id, dmg: e.dmg, x: e.lx, z: e.lz, r: K.slam + 0.5, kind: 'slam', id: e.id, kb: 9 });
+      for (const q of this.P.values()) if (q.alive && Math.hypot(q.x - e.lx, q.z - e.lz) < K.slam + 0.4) this.emit('phit', { pid: q.id, dmg: e.dmg, x: e.lx, z: e.lz, r: K.slam + 0.5, kind: 'slam', id: e.id, kb: 9, elem: this.meleeElem });
     } else if (K.ranged) {
       const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1, sp = 12;
       const pr = { id: this.nextId++, x: e.x + dx / d * 0.7, z: e.z + dz / d * 0.7, vx: dx / d * sp, vz: dz / d * sp, t: 0, life: 1.4, dmg: e.dmg, elem: this.projElem };
@@ -259,7 +261,7 @@ export class Sim {
       const fx = Math.sin(e.rot), fz = Math.cos(e.rot);
       for (const q of this.P.values()) {
         if (!q.alive) continue; const dx = q.x - e.x, dz = q.z - e.z, d = Math.hypot(dx, dz);
-        if (d < K.reach + 0.5 && (dx * fx + dz * fz) / (d || 1) > -0.1) this.emit('phit', { pid: q.id, dmg: e.dmg, x: e.x + fx * 0.8, z: e.z + fz * 0.8, r: K.reach + 0.9, kind: 'bite', id: e.id });
+        if (d < K.reach + 0.5 && (dx * fx + dz * fz) / (d || 1) > -0.1) this.emit('phit', { pid: q.id, dmg: e.dmg, x: e.x + fx * 0.8, z: e.z + fz * 0.8, r: K.reach + 0.9, kind: 'bite', id: e.id, elem: this.meleeElem });
       }
     }
   }
@@ -294,6 +296,7 @@ export class Sim {
     else if (e.poison > 0) { t[0] = 0.45; t[1] = 1; t[2] = 0.25; t[3] = 0.3 + pulse * 0.15; }
     else if (e.bleed > 0) { t[0] = 1; t[1] = 0.12; t[2] = 0.2; t[3] = 0.25 + pulse * 0.15; }
     else if (e.slowT > 0) { t[0] = 0.55; t[1] = 0.85; t[2] = 1; t[3] = 0.3; }
+    else if (e.cursed) { t[0] = 0.45; t[1] = 1; t[2] = 0.72; t[3] = 0.2 + pulse * 0.14; }
     else if (e.elite) { t[0] = 0.72; t[1] = 0.3; t[2] = 1; t[3] = 0.22 + pulse * 0.12; }
     else t[3] = 0;
     e.hpf = Math.max(0, e.hp / e.max);
@@ -323,7 +326,7 @@ export class Sim {
       if (h.up && e.y <= 0) e.vy = h.up * (e.K.heavy ? 0.4 : 1);
       if (e.st === 'wind' && k > 4 && !e.K.slam) { e.st = 'rec'; e.t = 0.3; }
     }
-    if (!h.silent) this.emit('hit', { id: e.id, dmg: d, elem: el, crit: !!h.crit, pid: h.pid, dot: !!h.dot, u: h.ult ? 1 : 0, x: e.x, z: e.z });
+    if (!h.silent && !(e.boss && d <= 0)) this.emit('hit', { id: e.id, dmg: d, elem: el, crit: !!h.crit, pid: h.pid, dot: !!h.dot, u: h.ult ? 1 : 0, x: e.x, z: e.z });
     if (e.hp <= 0) this.kill(e, h);
     return d;
   }
@@ -331,10 +334,15 @@ export class Sim {
     e.hp = 0; e.st = 'dead'; e.dead = 0.001; e.hpf = 0;
     const k = 7 + (h.kb || 0) * 0.6; e.kvx = (h.kx || 0) * k; e.kvz = (h.kz || 0) * k; if (e.y <= 0) e.vy = Math.max(e.vy, 3 + (h.up || 0) * 0.5);
     this.kills++; const P = this.P.get(h.pid); if (P) { P.kills++; P.ultGain = (P.ultGain || 0) + 30; }
-    const coins = Math.round(e.K.coin * (e.elite ? 3 : 1) * (this.mode === 'infinity' ? 1.2 : this.D.coin) * this.S.coin);
+    const coins = Math.round(e.K.coin * (e.elite ? 3 : 1) * (e.cursed ? 0.5 : 1) * (this.mode === 'infinity' ? 1.2 : this.D.coin) * this.S.coin);
     this.coins += coins;
     this.emit('die', { id: e.id, x: e.x, z: e.z, kx: e.kvx, kz: e.kvz, elem: h.elem || 'normal', coins, total: this.coins, pid: h.pid, elite: e.elite, kind: e.kind, boss: e.boss });
     if (e.boss && this.boss) this.boss.onDeath(e);
+    // the graveyard's dead do not rest: some peas crawl back up once, weaker and glowing green
+    if (this.mapId === 'grave' && !e.cursed && !e.boss && !e.minion && (e.kind === 'walker' || e.kind === 'runner') && this.R() < 0.22) {
+      const x = e.x + e.kvx * 0.25, z = e.z + e.kvz * 0.25;
+      this.queue.push({ kind: e.kind, elite: false, x, z, t: 1.8, cursed: true }); this.emit('curse', { x, z });
+    }
   }
   // a player's whole attack (a swing or an ability hit): list of { id, ...h }
   applyHits(pid, list) { let tot = 0; for (const h of list) { const e = this.byId.get(h.id); if (e) tot += this.damage(e, { ...h, pid }); } return tot; }
@@ -345,7 +353,7 @@ export class Sim {
     const E = [];
     for (const e of this.enemies) E.push([e.id, e.v, Math.round(e.x * 100) / 100, Math.round(e.z * 100) / 100, Math.round(e.rot * 100) / 100, Math.round(e.hpf * 1000) / 1000,
       { rise: 0, move: 1, wind: 2, lunge: 3, rec: 4, dead: 5 }[e.st] ?? 1, Math.round(e.atk * 100) / 100, Math.round(e.walk * 100) / 100, e.elite ? 1 : 0,
-      (e.freezeT > 0 ? 1 : 0) | (e.burn > 0 ? 2 : 0) | (e.poison > 0 ? 4 : 0) | (e.bleed > 0 ? 8 : 0) | (e.shockT > 0 || e.stunT > 0 ? 16 : 0) | (e.slowT > 0 ? 32 : 0),
+      (e.freezeT > 0 ? 1 : 0) | (e.burn > 0 ? 2 : 0) | (e.poison > 0 ? 4 : 0) | (e.bleed > 0 ? 8 : 0) | (e.shockT > 0 || e.stunT > 0 ? 16 : 0) | (e.slowT > 0 ? 32 : 0) | (e.cursed ? 64 : 0),
       Math.round(e.scale * 100) / 100, Math.round(e.y * 100) / 100, Math.round(e.dead * 100) / 100, Math.round(e.spawn * 100) / 100, e.boss ? 1 : 0]);
     return { t: this.t, E, phase: this.phase, room: this.room, wave: this.wave, coins: this.coins };
   }

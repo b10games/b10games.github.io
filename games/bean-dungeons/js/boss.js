@@ -1,4 +1,4 @@
-// The three bosses at the end of a normal run: giant zombie peas with their own armour, attacks, phases,
+// The five bosses at the end of a normal run: giant zombie peas with their own armour, attacks, phases,
 // a minion shield that the team has to break, an enrage and a big death. The brain (decisions, hits) runs in
 // the leader's simulation; the view (armour, effects, intro and death camera, HP bar data) runs on every machine.
 import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, rand, TAU, T, G, rockGeo, merge, place, tint, fxLayer } from './engine.js';
@@ -7,13 +7,21 @@ import { KINDS } from './sim.js';
 import { ellipseSdf } from './maps.js';
 
 export const BOSSES = {
-  titan: { name: 'Pea Pod Titan', title: 'Guardian of the Crystal Cave', model: 6, scale: 3.0, hp: 7000, dmg: 34, spd: 2.4, r: 1.55, coin: 120,
-    tint: [0.78, 0.66, 1, 0.42], cols: ['#ffffff', '#c58bff', '#6a3aff'], elem: 'ice', moves: ['slam', 'line', 'rain', 'charge'], minions: ['walker', 'runner'],
+  titan: { look: 'titan', name: 'Pea Pod Titan', title: 'Guardian of the Crystal Cave', model: 6, scale: 3.0, hp: 7000, dmg: 34, spd: 2.4, r: 1.55, coin: 120,
+    tint: [0.78, 0.66, 1, 0.42], cols: ['#ffffff', '#c58bff', '#6a3aff'], elem: 'ice', spike: ['#b49aff', '#7a4aff'], moves: ['slam', 'line', 'rain', 'charge'], minions: ['walker', 'runner'],
     names: { slam: 'Crystal Slam', line: 'Crystal Rift', rain: 'Shard Rain', charge: 'Titan Charge' } },
-  rotroot: { name: 'Rotroot', title: 'The Rotten Heart of the Forest', model: 4, scale: 3.1, hp: 8000, dmg: 32, spd: 2.1, r: 1.6, coin: 150,
+  rotroot: { look: 'rotroot', name: 'Rotroot', title: 'The Rotten Heart of the Forest', model: 4, scale: 3.1, hp: 8000, dmg: 32, spd: 2.1, r: 1.6, coin: 150,
     tint: [0.45, 0.33, 0.16, 0.5], cols: ['#f4ffd0', '#9aff4a', '#2f7a1a'], elem: 'poison', moves: ['slam', 'line', 'rain', 'sweep'], minions: ['walker', 'spitter'],
     names: { slam: 'Root Slam', line: 'Root Burst', rain: 'Spore Bombs', sweep: 'Thorn Whirl' } },
-  behemoth: { name: 'Magma Pea Behemoth', title: 'Lord of the Lava Caverns', model: 7, scale: 3.2, hp: 9500, dmg: 38, spd: 2.25, r: 1.65, coin: 190,
+  // a frozen giant with a huge icy jaw. Frost Nova hits everything around it except right next to it: run IN, not away
+  chill: { look: 'chill', name: 'The Big Chill', title: 'Frozen Giant of Frost Mountain', model: 2, scale: 3.15, hp: 9000, dmg: 34, spd: 2.0, r: 1.6, coin: 165,
+    tint: [0.4, 0.66, 1, 0.42], cols: ['#ffffff', '#8ae8ff', '#2a6bff'], elem: 'ice', spike: ['#bfeaff', '#3a8aff'], moves: ['slam', 'line', 'rain', 'nova', 'charge'], minions: ['walker', 'runner'],
+    names: { slam: 'Glacier Slam', line: 'Ice Fissure', rain: 'Hailstorm', nova: 'Frost Nova', charge: 'Avalanche Charge' } },
+  // a hooded lich pea with a crown of bone and orbiting souls. Grave Step: it sinks into the ground and climbs out next to you
+  lich: { look: 'lich', name: 'Necropea', title: 'Lich of the Cursed Graveyard', model: 8, scale: 3.0, hp: 9000, dmg: 36, spd: 2.3, r: 1.5, coin: 180,
+    tint: [0.5, 0.42, 0.62, 0.28], cols: ['#effff6', '#7dffb0', '#5a2a9a'], elem: 'void', spike: ['#e6dcc4', '#2a8a5a'], moves: ['blink', 'line', 'rain', 'skulls', 'sweep'], minions: ['walker', 'spitter'],
+    names: { blink: 'Grave Step', line: 'Bone Rift', rain: 'Soul Rain', skulls: 'Soul Skulls', sweep: 'Death Whirl' } },
+  behemoth: { look: 'behemoth', name: 'Magma Pea Behemoth', title: 'Lord of the Lava Caverns', model: 7, scale: 3.2, hp: 9500, dmg: 38, spd: 2.25, r: 1.65, coin: 190,
     tint: [0.34, 0.13, 0.08, 0.55], cols: ['#fff3c0', '#ff8a1a', '#c21a0a'], elem: 'fire', moves: ['slam', 'line', 'rain', 'charge', 'spit'], minions: ['walker', 'biter'],
     names: { slam: 'Magma Slam', line: 'Lava Fissure', rain: 'Meteor Storm', charge: 'Molten Charge', spit: 'Fireballs' } }
 };
@@ -72,7 +80,12 @@ class BossBrain {
       if (this.cd <= 0) this.choose(e, p, d);
     } else if (this.st === 'wind') {
       this.T -= dt; this.walk = 0; e.atk = damp(e.atk, this.mv === 'charge' ? -0.3 : -0.65, 6, dt);
-      if (this.T <= 0) this.strike(e, p);
+      if (this.mv === 'blink') {     // sink into the grave, slide under the ground, climb out next to the target
+        const S = this.S, u = clamp(1 - this.T / S.T0, 0, 1);
+        if (u < 0.45) e.spawn = clamp(1 - u / 0.4, 0, 1);
+        else { if (!S.moved) { S.moved = true; e.x = S.x; e.z = S.z; if (p) e.rot = Math.atan2(p.x - e.x, p.z - e.z); } e.spawn = clamp((u - 0.55) / 0.4, 0, 1); }
+      }
+      if (this.T <= 0) { if (this.mv === 'blink') { e.spawn = 1; if (!this.S.moved) { e.x = this.S.x; e.z = this.S.z; } } this.strike(e, p); }
     } else if (this.st === 'charge') {
       const C = this.ch; C.t += dt; const u = Math.min(1, C.t / C.dur);
       e.x = lerp(C.x0, C.x1, u); e.z = lerp(C.z0, C.z1, u); this.walk = 1.6; e.atk = 0.8;
@@ -85,7 +98,8 @@ class BossBrain {
   }
   gap() { const base = [1.7, 1.35, 1.05][this.phase - 1]; return (base + Math.random() * 0.6) * this.gapK / (this.enraged ? 1.2 : 1); }
   choose(e, p, d) {
-    const W = { slam: d < 6.5 ? 4 : 0.4, line: 2.2, rain: this.phase > 1 ? 2.4 : 1.4, charge: d > 7 ? 3 : 0.7, sweep: d < 7.5 ? 3 : 0.5, spit: d > 5 ? 2.6 : 1 };
+    const W = { slam: d < 6.5 ? 4 : 0.4, line: 2.2, rain: this.phase > 1 ? 2.4 : 1.4, charge: d > 7 ? 3 : 0.7, sweep: d < 7.5 ? 3 : 0.5, spit: d > 5 ? 2.6 : 1,
+      nova: d < 4.5 ? 1 : 2.8, blink: d > 6 ? 3.4 : 1.1, skulls: d > 5 ? 2.6 : 1.2 };
     const opts = this.def.moves.filter(m => m !== this.last);
     let tot = 0; for (const m of opts) tot += W[m]; let r = Math.random() * tot, mv = opts[0];
     for (const m of opts) { r -= W[m]; if (r <= 0) { mv = m; break; } }
@@ -120,6 +134,17 @@ class BossBrain {
       this.sim.emit('tele', { shape: 'circle', x: e.x, z: e.z, r: 6.3, dur: this.T, col: '#ff3030' });
     } else if (mv === 'spit') {
       this.T = 0.65 / k; this.S = { n: [5, 7, 9][this.phase - 1] };
+    } else if (mv === 'nova') {     // a ring of frost: only the space right next to the giant is safe
+      this.T = 1.3 / k; const r1 = this.phase > 1 ? 10 : 8.5; this.S = { x: e.x, z: e.z, r0: 3.1, r1 };
+      this.sim.emit('tele', { shape: 'circle', x: e.x, z: e.z, r: r1, hole: 3.1, dur: this.T, col: '#4ab8ff' });
+    } else if (mv === 'blink') {
+      let tx = p.x, tz = p.z;
+      for (let i = 0; i < 8; i++) { const a = Math.random() * TAU, x = p.x + Math.sin(a) * 2.4, z = p.z + Math.cos(a) * 2.4; if (this.g.map.sample(x, z) > e.r + 0.2) { tx = x; tz = z; break; } }
+      this.T = 1.25 / k; this.S = { x: tx, z: tz, r: 4.2, T0: this.T, moved: false };
+      this.emit({ a: 'sink', x: e.x, z: e.z, tx, tz, dur: this.T });
+      this.sim.emit('tele', { shape: 'circle', x: tx, z: tz, r: 4.2, dur: this.T, col: '#b46bff' });
+    } else if (mv === 'skulls') {
+      this.T = 0.75 / k; this.S = { n: [6, 8, 10][this.phase - 1] };
     }
     this.emit({ a: 'wind', mv, dur: this.T, name: this.def.names[mv] });
   }
@@ -154,6 +179,21 @@ class BossBrain {
       }
       this.emit({ a: 'spit', x: e.x, z: e.z });
       this.T = 0.7 / k;
+    } else if (mv === 'nova') {
+      this.emit({ a: 'nova', x: S.x, z: S.z, r0: S.r0, r1: S.r1 });
+      for (const q of this.players()) { const d = Math.hypot(q.x - S.x, q.z - S.z); if (d > S.r0 - 0.25 && d < S.r1 + 0.4) this.hitP(q, this.dmg(0.9), S.x, S.z, S.r1 + 0.8, 'nova', 10); }
+    } else if (mv === 'blink') {
+      this.emit({ a: 'rise2', x: e.x, z: e.z, r: S.r });
+      for (const q of this.players()) if (Math.hypot(q.x - e.x, q.z - e.z) < S.r + 0.4) this.hitP(q, this.dmg(0.95), e.x, e.z, S.r + 0.6, 'slam', 11);
+    } else if (mv === 'skulls') {     // a wide fan of slow soul skulls
+      const n = S.n, base = p ? Math.atan2(p.x - e.x, p.z - e.z) : e.rot;
+      for (let i = 0; i < n; i++) {
+        const y = base + (i - (n - 1) / 2) * 0.24, sp = 8.5;
+        const pr = { id: this.sim.nextId++, x: e.x + Math.sin(y) * 2, z: e.z + Math.cos(y) * 2, vx: Math.sin(y) * sp, vz: Math.cos(y) * sp, t: 0, life: 2.3, dmg: this.dmg(0.42), r: 0.95, elem: 'void' };
+        this.sim.proj.push(pr); this.sim.emit('eproj', { id: pr.id, x: pr.x, z: pr.z, vx: pr.vx, vz: pr.vz, life: pr.life, src: e.id, elem: 'void', col: '#7dffb0', rim: '#effff6', big: true });
+      }
+      this.emit({ a: 'skulls', x: e.x, z: e.z });
+      this.T = 0.75 / k;
     }
   }
   // the shield: minions crawl out and the boss only takes a little damage until the team kills them all
@@ -166,6 +206,7 @@ class BossBrain {
   minionsLeft() { let n = 0; for (const e of this.sim.enemies) if (e.minion && e.st !== 'dead') n++; for (const q of this.sim.queue) if (q.minion) n++; return n; }
   onDamage(e, d, h) {
     if (this.st === 'intro' || this.dead) return 0;
+    if (e.spawn < 0.4) return 0;     // under the ground (Grave Step)
     if (this.shield) d *= 0.12;
     if (this.stunT > 0) d *= 1.5;
     const before = e.hp / e.max, after = (e.hp - d) / e.max;
@@ -219,7 +260,33 @@ class BossView {
   build(def) {
     const add = (geo, mat, glow) => { const m = new THREE.Mesh(geo, mat); m.castShadow = !glow; if (glow) fxLayer(m); this.body.add(m); this.parts.push(m); return m; };
     const along = (m, dir, dist) => { const d = new THREE.Vector3(...dir).normalize(); m.position.set(d.x * dist, 0.74 + d.y * dist, d.z * dist); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); return m; };
-    if (def.model === 6) {
+    if (def.look === 'chill') {
+      // The Big Chill: a crown of icicles, glacier chunks on the shoulders, an icy ridge down the back, icicles under the jaw
+      const ice = T('#9edcff', { emissive: '#1f5ac8', ei: 0.4 }), deep = T('#5aa8e8', { emissive: '#123a8a', ei: 0.35 }), glow = G('#e8fbff');
+      const ic = new THREE.ConeGeometry(0.05, 0.3, 6); ic.translate(0, 0.15, 0);
+      const icB = new THREE.ConeGeometry(0.075, 0.46, 6); icB.translate(0, 0.23, 0);
+      [[-0.3, 1, 0.05, 0.9], [-0.15, 1, 0.15, 1.1], [0, 1, 0.18, 1.35], [0.15, 1, 0.15, 1.1], [0.3, 1, 0.05, 0.9], [-0.1, 1, -0.2, 0.8], [0.1, 1, -0.2, 0.8]].forEach(([x, y, z, k], i) => { const m = along(add(i === 2 ? icB : ic, i === 2 ? glow : ice, i === 2), [x, y, z], 0.46); m.scale.setScalar(k); });
+      for (const sx of [-1, 1]) { const g = rockGeo(0.2, sx > 0 ? 21 : 33, 0, 0.7); const m = add(g, sx > 0 ? ice : deep); m.position.set(sx * 0.42, 0.98, -0.08); m.scale.set(1.2, 0.9, 1.1); }
+      for (let i = 0; i < 5; i++) { const m = along(add(icB, i % 2 ? deep : ice), [0, 0.8 - i * 0.3, -1], 0.47); m.scale.setScalar(0.9 - i * 0.08); }
+      const hang = new THREE.ConeGeometry(0.035, 0.2, 5); hang.rotateX(Math.PI); hang.translate(0, -0.1, 0);
+      for (let i = 0; i < 6; i++) { const a = (-38 + i * 15) * Math.PI / 180; const m = add(hang, i % 2 ? glow : ice, i % 2 === 1); m.position.set(Math.sin(a) * 0.4, 0.5, 0.1 + Math.cos(a) * 0.38); m.scale.setScalar(0.8 + (i % 3) * 0.3); }
+    } else if (def.look === 'lich') {
+      // Necropea: a ragged robe, a crown of bone, a high collar, a staff with a soul flame, and souls circling around it
+      const cloth = T('#2a1a3c'), clothD = T('#1a1026'), bone = T('#e6dcc4'), soul = G('#7dffb0'), soulW = G('#effff6');
+      const robe = new THREE.CylinderGeometry(0.47, 0.66, 0.62, 16, 1, true).toNonIndexed(), rp = robe.attributes.position;
+      for (let i = 0; i < rp.count; i++) if (rp.getY(i) < -0.2) rp.setY(i, rp.getY(i) + Math.abs(Math.sin(Math.atan2(rp.getX(i), rp.getZ(i)) * 5)) * 0.12);
+      robe.computeVertexNormals(); const rb = add(robe, new THREE.MeshToonMaterial({ color: '#2a1a3c', side: THREE.DoubleSide })); rb.position.y = 0.33;
+      const collar = new THREE.CylinderGeometry(0.62, 0.42, 0.42, 14, 1, true, Math.PI * 0.6, Math.PI * 0.8); const cl = add(collar, new THREE.MeshToonMaterial({ color: '#1a1026', side: THREE.DoubleSide })); cl.position.set(0, 1.02, -0.04); cl.rotation.y = Math.PI;
+      const sp = new THREE.ConeGeometry(0.035, 0.26, 5); sp.translate(0, 0.13, 0);
+      [[-0.24, 1, 0.1, 0.8], [-0.12, 1, 0.16, 1], [0, 1, 0.18, 1.3], [0.12, 1, 0.16, 1], [0.24, 1, 0.1, 0.8]].forEach(([x, y, z, k]) => { const m = along(add(sp, bone), [x, y, z], 0.47); m.scale.setScalar(k); });
+      const gem = along(add(new THREE.OctahedronGeometry(0.05, 0), soul, true), [0, 0.75, 0.66], 0.5);
+      const staff = add(new THREE.CylinderGeometry(0.025, 0.03, 1.5, 6), T('#3a2a22')); staff.position.set(0.62, 0.72, 0.18);
+      const skull = add(new THREE.SphereGeometry(0.075, 10, 8), bone); skull.position.set(0.62, 1.5, 0.18);
+      const flame = add(new THREE.ConeGeometry(0.07, 0.24, 7), soul, true); flame.position.set(0.62, 1.66, 0.18);
+      this.orbit = new THREE.Group(); this.orbit.position.y = 0.95; this.body.add(this.orbit);
+      for (let i = 0; i < 3; i++) { const o = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), i ? soul : soulW); fxLayer(o); const a = i * TAU / 3; o.position.set(Math.cos(a) * 0.85, Math.sin(i * 2.1) * 0.12, Math.sin(a) * 0.85); this.orbit.add(o); this.parts.push(o); }
+      void gem; void clothD; void cloth;
+    } else if (def.look === 'titan') {
       // Pea Pod Titan: crystal growths on the back and a crystal crown
       const cr = new THREE.OctahedronGeometry(1, 0); cr.scale(0.07, 0.24, 0.07); cr.translate(0, 0.16, 0);
       const crB = cr.clone(); crB.scale(1.4, 1.5, 1.4);
@@ -227,7 +294,7 @@ class BossView {
       const back = [[-0.45, 0.55, -0.7, 1], [0.4, 0.5, -0.75, 1.15], [0, 0.75, -0.65, 1.3], [-0.2, 0.3, -0.95, 0.9], [0.25, 0.2, -0.95, 0.8], [0.6, 0.62, -0.4, 0.9], [-0.62, 0.66, -0.36, 0.95]];
       back.forEach(([x, y, z, s], i) => { const m = along(add(i % 3 === 0 ? crB : cr, i % 2 ? glow : solid, i % 2 === 1), [x, y, z], 0.44); m.scale.setScalar(s); });
       [[-0.18, 1, 0.12], [0, 1, 0.18], [0.18, 1, 0.12]].forEach(([x, y, z], i) => { const m = along(add(cr, i === 1 ? glow : solid, i === 1), [x, y, z], 0.47); m.scale.setScalar(i === 1 ? 1.15 : 0.8); });
-    } else if (def.model === 4) {
+    } else if (def.look === 'rotroot') {
       // Rotroot: twisted branches, leaves and glowing spore sacs
       const br = new THREE.CylinderGeometry(0.025, 0.06, 0.5, 6); br.translate(0, 0.25, 0);
       const tw = new THREE.CylinderGeometry(0.018, 0.035, 0.3, 5); tw.translate(0, 0.15, 0);
@@ -278,6 +345,7 @@ class BossView {
       else if (t[3] < 0.2 || t[3] === base[3]) t.splice(0, 4, ...base);
       // the shield bubble
       this.shK = damp(this.shK, this.shield ? 1 : 0, 6, rdt); this.shMat.uniforms.alpha.value = this.shK * (0.8 + 0.2 * Math.sin(g.time * 6)); this.shMat.uniforms.time.value = g.time; this.shMesh.visible = this.shK > 0.01;
+      if (this.orbit) { this.orbit.rotation.y += gdt * 1.7; if (Math.random() < gdt * 12) { const o = this.orbit.children[(Math.random() * 3) | 0], wp = _p; o.getWorldPosition(wp); fx.spawn({ x: wp.x, y: wp.y, z: wp.z, vy: rand(0.2, 0.6), life: 0.6, s0: 0.35, s1: 0.05, col: '#7dffb0', f: 7 }); } }
       if (this.enraged && Math.random() < gdt * 14) fx.burst(this.def.elem === 'fire' ? 'fire' : this.def.elem === 'poison' ? 'poison' : 'magic', e.x + rand(-1, 1), rand(0.5, 3), e.z + rand(-1, 1), { cols: this.cols, n: 2 });
       if (this.stunned && Math.random() < gdt * 10) fx.burst('shock', e.x + rand(-1, 1), 3.6 + rand(0, 0.6), e.z + rand(-1, 1), { n: 2 });
     }
@@ -341,9 +409,25 @@ class BossView {
       case 'chargeend': fx.ring({ x: d.x, z: d.z, r0: 0.5, r1: d.r * 1.2, dur: 0.45, cols: C }); fx.burst('debris', d.x, 0, d.z, { n: 12, scale: 1.3 }); this.themed(d.x, d.z, 0.8); sfx('bslam', d.x, d.z, 1); g.shake(0.9, d.x, d.z, false); break;
       case 'sweep': {
         const m = fx.arc({ x: d.x, y: 0.8, z: d.z, yaw: 0, span: TAU * 0.98, r0: 1.4, r1: d.r, dur: 0.45, cols: C, a: 1.6 });
-        m.rotation.y = e ? e.rot : 0; fx.burst('petals', d.x, 1, d.z, { n: 24, cols: ['#9aff4a', '#3f8a2a', '#c8ff4a'] }); fx.burst('dust', d.x, 0, d.z, { n: 16, scale: 1.8 });
+        m.rotation.y = e ? e.rot : 0; if (el === 'void') { fx.burst('souls', d.x, 1, d.z, { n: 6 }); fx.burst('magic', d.x, 1, d.z, { n: 20, cols: C }); } else fx.burst('petals', d.x, 1, d.z, { n: 24, cols: ['#9aff4a', '#3f8a2a', '#c8ff4a'] }); fx.burst('dust', d.x, 0, d.z, { n: 16, scale: 1.8 });
         sfx('whirr', d.x, d.z, 1); sfx('heavyslash', d.x, d.z, 1); g.shake(0.8, d.x, d.z, false); break; }
       case 'spit': if (e) { fx.burst('fire', e.x, 2.5, e.z, { n: 12 }); fx.burst('smoke', e.x, 3, e.z, { n: 6 }); } sfx('explode', d.x, d.z, 0.6); break;
+      case 'skulls': if (e) { fx.burst('souls', e.x, 2.6, e.z, { n: 5 }); fx.burst('magic', e.x, 2.4, e.z, { n: 14, cols: C }); } sfx('void', d.x, d.z, 0.9); break;
+      case 'nova': {     // frost bursts out in a ring, leaving the space next to the giant untouched
+        fx.ring({ x: d.x, z: d.z, r0: d.r0, r1: d.r1 * 1.05, dur: 0.6, cols: C }); fx.ring({ x: d.x, z: d.z, r0: d.r0 * 1.4, r1: d.r1 * 0.9, dur: 0.75, cols: ['#ffffff', '#dff8ff', '#8ae8ff'], a: 0.7 });
+        for (const rr of [d.r0 + 1.2, (d.r0 + d.r1) / 2 + 0.4, d.r1 - 0.8]) { const pts = [], n = Math.round(rr * 2.1); for (let i = 0; i < n; i++) { const a = i / n * TAU + rr; pts.push([d.x + Math.cos(a) * rr, d.z + Math.sin(a) * rr]); } this.spikes(pts, 1.5 + rr * 0.06, 0.006); }
+        for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, rr = rand(d.r0 + 1, d.r1); fx.burst('ice', d.x + Math.cos(a) * rr, 0.6, d.z + Math.sin(a) * rr, { n: 4, cols: C }); }
+        fx.burst('snow', d.x, 1, d.z, { n: 30, scale: 2 }); fx.light({ x: d.x, y: 2, z: d.z, col: C[1], i: 9, d: 18, dur: 0.6 });
+        sfx('shatter', d.x, d.z, 1.2); sfx('ice', d.x, d.z, 1); sfx('bslam', d.x, d.z, 0.8); g.shake(1, d.x, d.z, false); g.flash('#bdf1ff', 0.25); break; }
+      case 'sink':     // Grave Step: the lich melts into a pool of souls; a dark puddle bubbles where it will come back up
+        fx.decal({ x: d.x, z: d.z, r: 3, dur: 0.6, col: '#5a2a9a' }); fx.burst('souls', d.x, 1.5, d.z, { n: 5 }); fx.burst('smoke', d.x, 0.6, d.z, { n: 10, scale: 1.6 }); fx.burst('magic', d.x, 1, d.z, { n: 16, cols: C });
+        for (let i = 0; i < 6; i++) this.later(i * d.dur / 6, () => { fx.burst('souls', d.tx + rand(-1.2, 1.2), 0.2, d.tz + rand(-1.2, 1.2), { n: 1 }); fx.burst('goo', d.tx + rand(-1, 1), 0.2, d.tz + rand(-1, 1), { n: 3, col: '#3a1a5a' }); });
+        sfx('void', d.x, d.z, 1); sfx('growl', d.x, d.z, 0.7); break;
+      case 'rise2':
+        fx.ring({ x: d.x, z: d.z, r0: 0.6, r1: d.r * 1.15, dur: 0.5, cols: C }); fx.dome({ x: d.x, y: 0, z: d.z, r0: 0.5, r1: d.r * 0.75, dur: 0.4, col: C[1], rim: C[0], squash: 0.45 });
+        { const pts = []; for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; pts.push([d.x + Math.cos(a) * d.r * 0.7, d.z + Math.sin(a) * d.r * 0.7]); } this.spikes(pts, 1.6); }
+        this.themed(d.x, d.z, 1.4); fx.burst('debris', d.x, 0, d.z, { n: 14, scale: 1.4 }); fx.light({ x: d.x, y: 1.5, z: d.z, col: C[1], i: 8, d: 14, dur: 0.5 });
+        sfx('bslam', d.x, d.z, 1.1); sfx('roar', d.x, d.z, 0.8); g.shake(1, d.x, d.z, false); break;
       case 'shield':
         this.shield = d.on; this.stunned = !d.on;
         if (d.on) { g.ui.announce('SHIELD UP!', `Kill all ${d.n} minions to break it`, 'boss'); sfx('roar', undefined, undefined, 1); g.shake(0.6, 0, 0, true); if (e) fx.ring({ x: e.x, z: e.z, r0: 1, r1: 9, dur: 0.7, cols: C }); }
@@ -356,13 +440,14 @@ class BossView {
   // element look for impacts
   themed(x, z, k) {
     const fx = this.g.fx, el = this.def.elem;
-    if (el === 'ice') { fx.burst('ice', x, 0.6, z, { n: Math.round(10 * k), cols: this.cols }); }
+    if (el === 'ice') { fx.burst('ice', x, 0.6, z, { n: Math.round(10 * k), cols: this.cols }); if (this.def.look === 'chill') fx.burst('snow', x, 0.5, z, { n: Math.round(8 * k) }); }
+    else if (el === 'void') { fx.burst('magic', x, 0.5, z, { n: Math.round(10 * k), cols: this.cols }); fx.burst('souls', x, 0.4, z, { n: Math.max(1, Math.round(2 * k)) }); }
     else if (el === 'poison') { fx.burst('poison', x, 0.4, z, { n: Math.round(10 * k) }); fx.burst('petals', x, 0.5, z, { n: Math.round(5 * k), cols: ['#9aff4a', '#3f8a2a', '#6a4a20'] }); }
     else { fx.burst('fire', x, 0.3, z, { n: Math.round(12 * k) }); fx.burst('embers', x, 0.3, z, { n: Math.round(8 * k) }); }
   }
   spikes(pts, h, stagger = 0.015) {
     const el = this.def.elem;
-    if (el === 'ice') this.g.fx.spikes({ pts, col: '#b49aff', glow: '#7a4aff', h, r: 0.34, dur: 1.3, stagger });
+    if (this.def.spike) this.g.fx.spikes({ pts, col: this.def.spike[0], glow: this.def.spike[1], h: h * (el === 'void' ? 0.9 : 1), r: el === 'void' ? 0.22 : 0.34, dur: 1.3, stagger });
     else if (el === 'poison') this.g.fx.spikes({ pts, col: '#4a3220', h: h * 0.9, r: 0.26, dur: 1.2, stagger });
     else this.g.fx.spikes({ pts, col: '#2a1a16', glow: '#ff5a10', h: h * 0.85, r: 0.36, dur: 1.4, stagger });
   }

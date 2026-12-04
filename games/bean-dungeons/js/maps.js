@@ -5,21 +5,32 @@
 import { THREE, T, G, clamp, lerp, rng, fbm, rockGeo, place, tint, merge, fxLayer, TAU, toonGradient } from './engine.js';
 
 export const MAPS = {
-  crystal: { name: 'Crystal Cave', seed: 7, boss: 'titan', blurb: 'Glowing crystals, mushrooms and pink pools deep under the bean fields.',
+  crystal: { name: 'Crystal Cave', seed: 7, boss: 'titan', tier: 1, blurb: 'Glowing crystals, mushrooms and pink pools deep under the bean fields.',
     th: { bg: '#0b0918', fogN: 26, fogF: 66, hemi: ['#8088ff', '#2a1838', 1.05], sun: ['#c4ccff', 1.25],
       floor: ['#3a3358', '#4b4270', '#241e3a'], rock: ['#433b6c', '#2d2749', '#5a5190'], glow: ['#3ff0ff', '#b46bff', '#ff4fd8', '#6a8aff'],
       pool: ['#ff4fd8', '#7a2aff', '#ffd0f4'], mush: ['#3ff0ff', '#ff6fd8', '#b46bff'], stem: '#d8d0ec', mote: '#8ae8ff', walls: 'rock' } },
-  forest: { name: 'Dark Forest', seed: 23, boss: 'rotroot', blurb: 'Twisted trees, swamp pools and fireflies. Something old lives in the roots.',
+  forest: { name: 'Dark Forest', seed: 23, boss: 'rotroot', tier: 2, blurb: 'Twisted trees, swamp pools and fireflies. Something old lives in the roots.',
     th: { bg: '#060d0b', fogN: 24, fogF: 62, hemi: ['#7aa6a0', '#1a2414', 1.0], sun: ['#b8d4c8', 1.15],
       floor: ['#24301f', '#33422a', '#161f12'], rock: ['#3a3f46', '#262a30', '#4f5660'], glow: ['#9dff6a', '#3ff0c8', '#e8ff6a', '#b46bff'],
       pool: ['#7dff4a', '#1f6e2a', '#e0ffd0'], mush: ['#b46bff', '#7dff9a', '#3ff0ff'], stem: '#e6dcc4', mote: '#e8ff6a', walls: 'tree',
       trunk: '#3a2a22', leaf: ['#1f3a2a', '#2a4a30', '#163024'] } },
-  lava: { name: 'Lava Caverns', seed: 37, boss: 'behemoth', blurb: 'Rivers of lava, burning rocks and heat everywhere. Watch your step.',
+  frost: { name: 'Frost Mountain', seed: 51, boss: 'chill', tier: 3, blurb: 'Snowstorms, frozen lakes and icy peas whose bites chill you to the bone.',
+    th: { bg: '#0a1322', fogN: 25, fogF: 64, hemi: ['#9ab6ee', '#141c2c', 0.95], sun: ['#dce8ff', 1.1],
+      floor: ['#3f4d68', '#4d5d7c', '#8394b4'], rock: ['#3e4a5e', '#262f3e', '#b4c4dc'], glow: ['#5ac8ff', '#8ae8ff', '#4a8aff', '#a99aff'],
+      pool: ['#4aa8e0', '#0f2f5a', '#cfefff'], mush: ['#5ac8ff', '#a99aff', '#bfeaff'], stem: '#c8d4ea', mote: '#eef6ff', walls: 'pine', snow: true,
+      trunk: '#3a2c26', leaf: ['#1f3d3a', '#16302e', '#24463f'] } },
+  grave: { name: 'Cursed Graveyard', seed: 67, boss: 'lich', tier: 4, blurb: 'Crooked gravestones, ghost lights and peas that refuse to stay dead.',
+    th: { bg: '#0c0b14', fogN: 23, fogF: 60, hemi: ['#a99ce0', '#1e241a', 1.25], sun: ['#d0d8ff', 1.4],
+      floor: ['#30352a', '#3e4633', '#1c1e19'], rock: ['#4a4a56', '#2d2d37', '#676776'], glow: ['#7dffb0', '#5affd8', '#b46bff', '#d8ff8a'],
+      pool: ['#7dffb0', '#1f6e4a', '#e0fff0'], mush: ['#7dffb0', '#b46bff', '#5affd8'], stem: '#d8d4c8', mote: '#9dffc8', walls: 'grave', wisps: true,
+      trunk: '#2c2622', stone: ['#6e6e7a', '#3e3e49', '#86869a'], hedge: ['#26301f', '#141a11', '#34402a'] } },
+  lava: { name: 'Lava Caverns', seed: 37, boss: 'behemoth', tier: 5, blurb: 'Rivers of lava, burning rocks and heat everywhere. Watch your step.',
     th: { bg: '#140604', fogN: 26, fogF: 64, hemi: ['#ff9a7a', '#2a0e08', 0.9], sun: ['#ffc8a0', 1.2],
       floor: ['#2e1d1b', '#3d2622', '#1c100e'], rock: ['#45302c', '#2a1a18', '#5e403a'], glow: ['#ff7a1a', '#ffb43a', '#ff3a10', '#ffd23a'],
       pool: ['#ffb43a', '#ff3a10', '#fff0b0'], mush: ['#ff7a1a', '#ffd23a', '#ff4fd8'], stem: '#5a4a44', mote: '#ffb43a', walls: 'rock', lava: true } }
 };
-export const MAP_ORDER = ['crystal', 'forest', 'lava'];
+// easiest first
+export const MAP_ORDER = ['crystal', 'forest', 'frost', 'grave', 'lava'];
 
 const segDist = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz; const t = L ? clamp(((px - ax) * dx + (pz - az) * dz) / L, 0, 1) : 0; return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
 export function ellipseSdf(R, x, z) {
@@ -159,12 +170,19 @@ function crystalGeo(R, h, r, col, lean) {
   g.rotateZ(lean[0]); g.rotateX(lean[1]);
   return g;
 }
-function colorRock(g, c0, c1, c2, R) {
+// flat-shaded colouring: dark at the bottom, light at the top. snow: faces that look up get the top colour (snow caps)
+function colorRock(g, c0, c1, c2, R, snow) {
   const p = g.attributes.position, n = p.count, a = new Float32Array(n * 3), A = new THREE.Color(c0), B = new THREE.Color(c1), C = new THREE.Color(c2), cc = new THREE.Color();
   g.computeBoundingBox(); const y0 = g.boundingBox.min.y, y1 = g.boundingBox.max.y;
   for (let i = 0; i < n; i += 3) {     // flat shaded: one colour per face
     const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, t = (y - y0) / (y1 - y0 || 1);
-    cc.copy(B).lerp(A, clamp(t * 1.3, 0, 1)); if (t > 0.72) cc.lerp(C, (t - 0.72) * 1.6); cc.multiplyScalar(0.9 + R() * 0.2);
+    cc.copy(B).lerp(A, clamp(t * 1.3, 0, 1));
+    if (snow) {
+      const ax = p.getX(i), ay = p.getY(i), az = p.getZ(i), ux = p.getX(i + 1) - ax, uy = p.getY(i + 1) - ay, uz = p.getZ(i + 1) - az, vx = p.getX(i + 2) - ax, vy = p.getY(i + 2) - ay, vz = p.getZ(i + 2) - az;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, up = ny / (Math.hypot(nx, ny, nz) || 1);
+      cc.lerp(C, clamp((up - 0.5) * 4, 0, 1) * clamp(t * 3 - 0.35, 0, 1));
+    } else if (t > 0.72) cc.lerp(C, (t - 0.72) * 1.6);
+    cc.multiplyScalar(0.9 + R() * 0.2);
     for (let k = 0; k < 3; k++) a.set([cc.r, cc.g, cc.b], (i + k) * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(a, 3));
@@ -229,8 +247,64 @@ export function buildMapScene(map, scene, gfx) {
     const m = new THREE.Mesh(g, T('#ffffff', { vc: true })); m.receiveShadow = true; grp.add(m);
   }
 
-  // walls: rocks (or trees) along the edge of the walkable area. South-facing (towards the camera) stays low.
-  const used = new Set(), crystalSpots = [];
+  // walls: rocks (or trees, snowy pines, gravestones) along the edge of the walkable area. South-facing (towards the camera) stays low.
+  const used = new Set(), crystalSpots = [], SN = !!th.snow, _e = new THREE.Euler(), _p = new THREE.Vector3();
+  const rockCol = (g, top = th.rock[0]) => colorRock(g, top, th.rock[1], th.rock[2], R, SN);
+  const stoneCol = g => colorRock(g, th.stone[0], th.stone[1], th.stone[2], R);
+  const barkCol = g => colorRock(g, th.trunk, '#1e1410', '#4a382c', R);
+  // a snowy pine: a trunk and three tiers of branches, each wearing a cap of snow
+  const pine = (x, z, s, L) => {
+    const h = (4.2 + R() * 2.8) * s, rot = R() * 6;
+    L.push(barkCol(place(new THREE.CylinderGeometry(0.2 * s, 0.34 * s, h * 0.45, 6, 1).toNonIndexed(), x, h * 0.22, z)));
+    for (let k = 0; k < 3; k++) {
+      const r = (2.0 - k * 0.52) * s * (0.88 + R() * 0.24), ch = (2.1 - k * 0.32) * s, y = h * (0.22 + k * 0.21);
+      L.push(colorRock(place(new THREE.ConeGeometry(r, ch, 8, 1).toNonIndexed(), x, y + ch / 2, z, 0, rot + k, 0), th.leaf[0], th.leaf[1], th.leaf[2], R));
+      L.push(colorRock(place(new THREE.ConeGeometry(r * 0.68, ch * 0.6, 8, 1).toNonIndexed(), x, y + ch * 0.7 + 0.05, z, 0, rot + k, 0), '#dfe9f7', '#a9bad4', '#eef4fc', R));
+    }
+  };
+  // a dead, leafless tree with crooked branches
+  const deadTree = (x, z, s, L) => {
+    const h = (3.4 + R() * 2.4) * s; _e.set((R() - 0.5) * 0.14, R() * 6, (R() - 0.5) * 0.14);
+    L.push(barkCol(place(new THREE.CylinderGeometry(0.14 * s, 0.4 * s, h, 7, 3).toNonIndexed(), x, h / 2, z, _e.x, _e.y, _e.z)));
+    for (let k = 0; k < 4; k++) {
+      const y = h * (0.4 + k * 0.15), bl = (1.0 + R() * 1.1) * s * (1 - k * 0.14), g = new THREE.CylinderGeometry(0.03 * s, 0.1 * s, bl, 5, 1).toNonIndexed();
+      g.translate(0, bl / 2, 0); _p.set(0, y - h / 2, 0).applyEuler(_e);
+      L.push(barkCol(place(g, x + _p.x, h / 2 + _p.y, z + _p.z, 0, R() * TAU, 0.75 + R() * 0.6)));
+    }
+  };
+  // a crooked gravestone facing the room (yaw), with a few carved lines and sometimes a dirt mound in front
+  const gravestone = (x, z, yaw, s, L, mound) => {
+    const w = (0.55 + R() * 0.25) * s, h = (0.7 + R() * 0.5) * s, d = 0.17 * s, kind = (R() * 3) | 0, parts = [], marks = [];
+    if (kind === 2) {
+      parts.push(place(new THREE.BoxGeometry(w * 1.3, 0.16 * s, d * 2.4).toNonIndexed(), 0, 0.08 * s, 0));
+      parts.push(place(new THREE.BoxGeometry(w * 0.85, h, d).toNonIndexed(), 0, 0.16 * s + h / 2, 0));
+    } else {
+      parts.push(place(new THREE.BoxGeometry(w, h, d).toNonIndexed(), 0, h / 2, 0));
+      if (kind === 0) parts.push(place(new THREE.CylinderGeometry(w / 2, w / 2, d * 0.97, 12, 1).toNonIndexed(), 0, h, 0, Math.PI / 2, 0, 0));
+      else { const c = new THREE.ConeGeometry(w * 0.707, w * 0.42, 4, 1).toNonIndexed(); c.rotateY(Math.PI / 4); c.scale(1, 1, d / w); c.translate(0, h + w * 0.21, 0); parts.push(c); }
+    }
+    for (let k = 0; k < 2 + (kind !== 2 ? 1 : 0); k++) marks.push(place(new THREE.BoxGeometry(w * (k ? 0.42 : 0.55), 0.045 * s, 0.02).toNonIndexed(), 0, h * (0.78 - k * 0.14) + (kind === 2 ? 0.16 * s : 0), d / 2 + 0.008));
+    const g = merge([colorRock(merge(parts), th.stone[0], th.stone[1], th.stone[2], R), colorRock(merge(marks), '#24242a', '#1c1c22', '#24242a', R)]);
+    L.push(place(g, x, -0.05, z, (R() - 0.5) * 0.22, yaw + (R() - 0.5) * 0.35, (R() - 0.5) * 0.22));
+    if (mound) L.push(colorRock(place(rockGeo(0.62, (R() * 99999) | 0, 0, 0.18), x + Math.sin(yaw) * 1.05, 0.0, z + Math.cos(yaw) * 1.05, 0, yaw, 0, 0.75, 1, 1.4), '#3d3328', '#2a231b', '#4a3f32', R));
+  };
+  // a ruined stone wall section facing the room (yaw): staggered blocks, some missing near the top
+  const cryptWall = (x, z, yaw, w, h, L) => {
+    const parts = [], rows = Math.max(1, Math.round(h / 0.42)), bh = h / rows, n = 3, bw = w / n;
+    for (let r = 0; r < rows; r++) for (let k = 0; k < n; k++) {
+      if (r > 0 && R() < 0.1 * r) continue;
+      parts.push(place(new THREE.BoxGeometry(bw * 0.95, bh * 0.93, 0.62 + R() * 0.1).toNonIndexed(), -w / 2 + (k + 0.5) * bw + (r % 2 ? 0.25 : -0.25) * bw, r * bh + bh / 2, (R() - 0.5) * 0.06, 0, (R() - 0.5) * 0.07, 0));
+    }
+    L.push(place(colorRock(merge(parts), th.stone[0], th.stone[1], th.stone[2], R), x, 0, z, 0, yaw, 0));
+  };
+  // a little crypt with a pointed roof and a dark doorway
+  const crypt = (x, z, yaw, s, L) => {
+    const w = 2.6 * s, d = 2.2 * s, h = 2.2 * s, roof = new THREE.CylinderGeometry(0.01, w * 0.78, 1.1 * s, 4, 1).toNonIndexed();
+    roof.rotateY(Math.PI / 4); roof.scale(1, 1, d / w); roof.translate(0, h + 0.55 * s, 0);
+    const body = colorRock(merge([place(new THREE.BoxGeometry(w, h, d).toNonIndexed(), 0, h / 2, 0), roof, place(new THREE.BoxGeometry(w * 1.12, 0.3 * s, d * 1.12).toNonIndexed(), 0, 0.15 * s, 0)]), th.stone[0], th.stone[1], th.stone[2], R);
+    const door = colorRock(place(new THREE.BoxGeometry(w * 0.34, h * 0.62, 0.06).toNonIndexed(), 0, h * 0.31 + 0.3 * s, d / 2 + 0.02), '#0e0c14', '#0a0910', '#0e0c14', R);
+    L.push(place(merge([body, door]), x, 0, z, 0, yaw, 0));
+  };
   const wallPiece = (x, z, nX, nZ, outer) => {
     const south = nZ < -0.42, Rk = R();     // the floor is north of this piece: it stands between the camera and the room
     if (th.walls === 'tree' && (outer || (!south && Rk < 0.55))) {
@@ -240,11 +314,31 @@ export function buildMapScene(map, scene, gfx) {
       for (let k = 0; k < 3; k++) { const cr = 1.5 + R() * 1.1; L.push(colorRock(place(rockGeo(cr, (R() * 9999) | 0, 1, 0.75), x + (R() - 0.5) * 1.6, h + (R() - 0.2) * 1.2, z + (R() - 0.5) * 1.6 - 0.5), th.leaf[k % 3], th.leaf[2], th.leaf[1], R)); }
       return;
     }
+    if (th.walls === 'pine' && !south && Rk < (outer ? 0.72 : 0.26)) {
+      const k = outer ? 0 : 1.4, px = x - nX * k, pz = z - nZ * k;
+      pine(px, pz, outer ? 1 + R() * 0.25 : 0.72 + R() * 0.2, chunk(pz, 'w')); return;
+    }
+    if (th.walls === 'grave') {
+      const yaw = Math.atan2(nX, nZ);
+      if (outer) {     // behind the walls: dead trees, crypts and dark hedges
+        const L = chunk(z, 'w');
+        if (Rk < 0.4) deadTree(x, z, 1 + R() * 0.3, L);
+        else if (Rk < 0.56) crypt(x, z, yaw, 0.85 + R() * 0.3, L);
+        else { const r = 1.7 + R() * 1.2, g = rockGeo(r, (R() * 99999) | 0, 1, 0.9 + R() * 0.5); place(g, x, r * 0.4, z, 0, R() * TAU, 0); L.push(colorRock(g, th.hedge[0], th.hedge[1], th.hedge[2], R)); }
+        return;
+      }
+      // the edge of the yard: a ruined stone wall (low on the camera side), gravestones in front of it
+      const wx = x - nX * 0.55, wz = z - nZ * 0.55, L = chunk(wz, 'w');
+      cryptWall(wx, wz, yaw, 2.2, south ? 0.42 + R() * 0.3 : 1.15 + R() * 1.0, L);
+      if (R() < (south ? 0.25 : 0.6)) gravestone(x + nX * 0.35, z + nZ * 0.35, yaw, south ? 0.8 : 1.15, L, !south && R() < 0.4);
+      if (!south && R() < 0.1 * decor) crystalSpots.push([x + nX * 0.45, z + nZ * 0.45, 0.7]);
+      return;
+    }
     const r = outer ? 2.0 + R() * 1.4 : 1.2 + R() * 1.3, sq = south ? 0.32 + R() * 0.22 : outer ? 1.7 + R() * 1.3 : 1.05 + R() * 1.0;
     const px = x - nX * r * 0.45, pz = z - nZ * r * 0.45, L = chunk(pz, 'w');
     const g = rockGeo(r, (R() * 99999) | 0, outer && gfx.decor < 0.6 ? 0 : 1, sq); place(g, px, r * sq * 0.42, pz, 0, R() * TAU, 0);
-    L.push(colorRock(g, outer ? th.rock[1] : th.rock[0], th.rock[1], th.rock[2], R));
-    if (!south && !outer && R() < 0.3 * decor) crystalSpots.push([x + nX * 0.35, z + nZ * 0.35, 0.9 + R() * 0.5]);
+    L.push(rockCol(g, outer ? th.rock[1] : th.rock[0]));
+    if (!south && !outer && R() < (th.walls === 'grave' ? 0.12 : SN ? 0.16 : 0.3) * decor) crystalSpots.push([x + nX * 0.35, z + nZ * 0.35, 0.9 + R() * 0.5]);
   };
   const cell = 1.9;
   for (let j = 0; j < nz; j += 2) for (let i = 0; i < nx; i += 2) {
@@ -271,10 +365,28 @@ export function buildMapScene(map, scene, gfx) {
         L.push(colorRock(place(new THREE.CylinderGeometry(o.r * 0.55, o.r * 0.95, h, 8, 3).toNonIndexed(), o.x, h / 2, o.z, 0, R() * 3, 0), th.trunk, '#1e1410', '#4a382c', R));
         for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + R(); L.push(colorRock(place(new THREE.CylinderGeometry(0.12, 0.3, o.r * 1.6, 5, 1).toNonIndexed(), o.x + Math.cos(a) * o.r * 0.9, 0.2, o.z + Math.sin(a) * o.r * 0.9, Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2), th.trunk, '#1e1410', '#4a382c', R)); }
         crystalSpots.push([o.x, o.z + o.r * 0.6, 0.7, h * 0.6]);
+      } else if (th.walls === 'grave') {
+        const yaw = R() * TAU;
+        if (R() < 0.6) {     // an obelisk on two steps, candles on the top step
+          const sh = 2.8 + R() * 1.4, w = o.r * 0.95;
+          L.push(stoneCol(place(new THREE.BoxGeometry(o.r * 1.6, 0.36, o.r * 1.6).toNonIndexed(), o.x, 0.18, o.z, 0, yaw, 0)));
+          L.push(stoneCol(place(new THREE.BoxGeometry(o.r * 1.22, 0.32, o.r * 1.22).toNonIndexed(), o.x, 0.52, o.z, 0, yaw, 0)));
+          L.push(stoneCol(place(new THREE.CylinderGeometry(w * 0.36, w * 0.56, sh, 4, 3).toNonIndexed(), o.x, 0.68 + sh / 2, o.z, 0, yaw + Math.PI / 4, 0)));
+          L.push(stoneCol(place(new THREE.ConeGeometry(w * 0.36, w * 0.5, 4, 1).toNonIndexed(), o.x, 0.68 + sh + w * 0.25, o.z, 0, yaw + Math.PI / 4, 0)));
+          crystalSpots.push([o.x + Math.sin(yaw) * o.r * 0.5, o.z + Math.cos(yaw) * o.r * 0.5, 0.65, 0.68]);
+        } else {             // a broken column with rubble around it
+          const sh = 1.6 + R() * 1.6, col = new THREE.CylinderGeometry(o.r * 0.6, o.r * 0.68, sh, 10, 4).toNonIndexed(), q = col.attributes.position;
+          for (let i = 0; i < q.count; i++) if (q.getY(i) > sh / 2 - 0.01) q.setY(i, q.getY(i) + (fbm(q.getX(i) * 2.6 + o.x, q.getZ(i) * 2.6 + o.z, 2) - 0.5) * 1.1);
+          col.computeVertexNormals();
+          L.push(stoneCol(place(new THREE.CylinderGeometry(o.r * 0.95, o.r * 1.05, 0.4, 10, 1).toNonIndexed(), o.x, 0.2, o.z, 0, yaw, 0)));
+          L.push(stoneCol(place(col, o.x, 0.4 + sh / 2, o.z, (R() - 0.5) * 0.08, yaw, (R() - 0.5) * 0.08)));
+          for (let k = 0; k < 3; k++) { const a = R() * TAU, rr = 0.25 + R() * 0.25, g2 = rockGeo(rr, (R() * 99999) | 0, 0, 0.7); place(g2, o.x + Math.cos(a) * o.r * 1.15, rr * 0.3, o.z + Math.sin(a) * o.r * 1.15, 0, R() * 6, 0); L.push(stoneCol(g2)); }
+          crystalSpots.push([o.x + Math.sin(yaw) * o.r * 1.1, o.z + Math.cos(yaw) * o.r * 1.1, 0.6, 0]);
+        }
       } else {
         const g = rockGeo(o.r * 1.05, (R() * 99999) | 0, 1, 0.95 + R() * 0.3); place(g, o.x, o.r * 0.42, o.z, 0, R() * TAU, 0);
-        L.push(colorRock(g, th.rock[0], th.rock[1], th.rock[2], R));
-        for (let k = 0; k < 2; k++) { const a = R() * TAU, rr = o.r * (0.4 + R() * 0.2), g2 = rockGeo(rr, (R() * 99999) | 0, 0, 0.8); place(g2, o.x + Math.cos(a) * o.r * 0.95, rr * 0.3, o.z + Math.sin(a) * o.r * 0.95, 0, R() * 6, 0); L.push(colorRock(g2, th.rock[0], th.rock[1], th.rock[2], R)); }
+        L.push(rockCol(g));
+        for (let k = 0; k < 2; k++) { const a = R() * TAU, rr = o.r * (0.4 + R() * 0.2), g2 = rockGeo(rr, (R() * 99999) | 0, 0, 0.8); place(g2, o.x + Math.cos(a) * o.r * 0.95, rr * 0.3, o.z + Math.sin(a) * o.r * 0.95, 0, R() * 6, 0); L.push(rockCol(g2)); }
         crystalSpots.push([o.x + (R() - 0.5) * o.r * 0.6, o.z + (R() - 0.5) * o.r * 0.6, 0.9, o.r * 0.9]);
       }
     } else {
@@ -282,20 +394,30 @@ export function buildMapScene(map, scene, gfx) {
       const m = new THREE.ShaderMaterial({ vertexShader: POOL_VS, fragmentShader: POOL_FS, transparent: true, depthWrite: false, fog: false,
         uniforms: { c0: { value: new THREE.Color(th.pool[0]) }, c1: { value: new THREE.Color(th.pool[1]) }, c2: { value: new THREE.Color(th.pool[2]) }, time: { value: 0 } } });
       const disc = new THREE.Mesh(new THREE.CircleGeometry(o.r + 0.5, 40), m); disc.rotation.x = -Math.PI / 2; disc.position.set(o.x, 0.04, o.z); disc.renderOrder = 1; grp.add(disc); pools.push(m);
-      for (let k = 0; k < 14; k++) { const a = k / 14 * TAU + R() * 0.3, rr = 0.35 + R() * 0.4, g = rockGeo(rr, (R() * 99999) | 0, 0, 0.6); place(g, o.x + Math.cos(a) * (o.r + 0.55), rr * 0.2, o.z + Math.sin(a) * (o.r + 0.55), 0, R() * 6, 0); L.push(colorRock(g, th.rock[0], th.rock[1], th.rock[2], R)); }
-      anchors.push({ x: o.x, y: 1.2, z: o.z, col: new THREE.Color(th.pool[0]), i: 7, d: o.r + 8, pool: o });
+      for (let k = 0; k < 14; k++) { const a = k / 14 * TAU + R() * 0.3, rr = 0.35 + R() * 0.4, g = rockGeo(rr, (R() * 99999) | 0, 0, 0.6); place(g, o.x + Math.cos(a) * (o.r + 0.55), rr * 0.2, o.z + Math.sin(a) * (o.r + 0.55), 0, R() * 6, 0); L.push(rockCol(g)); }
+      anchors.push({ x: o.x, y: 1.2, z: o.z, col: new THREE.Color(th.pool[0]), i: SN ? 4 : 7, d: o.r + 8, pool: o });
     }
   }
   // crystal clusters (glowing) along the walls and on pillars; they light the cave
-  const cr = [];
+  const cr = [], wax = [];
   const glowAt = (x, z, s, y = 0) => {
     const c = th.glow[(R() * th.glow.length) | 0], n = 3 + ((R() * 4) | 0);
+    if (th.walls === 'grave') {     // a cluster of candles with ghost-light flames
+      for (let k = 0; k < n; k++) {
+        const h = (0.16 + R() * 0.42) * s, r = (0.05 + R() * 0.035) * s, ox = (R() - 0.5) * 0.8 * s, oz = (R() - 0.5) * 0.8 * s;
+        wax.push(tint(place(new THREE.CylinderGeometry(r, r * 1.08, h, 7, 1), x + ox, y + h / 2, z + oz), R() < 0.5 ? '#d9d1b8' : '#b9b096'));
+        cr.push(tint(place(new THREE.ConeGeometry(r * 0.8, r * 3.4, 6, 1), x + ox, y + h + r * 1.9, z + oz), c));
+        cr.push(tint(place(new THREE.SphereGeometry(r * 0.8, 6, 4), x + ox, y + h + r * 0.55, z + oz), c));
+      }
+      anchors.push({ x, y: y + 1.3, z: z + 0.6, col: new THREE.Color(c), i: 2.6 * s, d: 7 + 3 * s });
+      return;
+    }
     for (let k = 0; k < n; k++) {
       const h = (0.5 + R() * 1.3) * s, r = (0.12 + R() * 0.12) * s, ox = (R() - 0.5) * 0.9 * s, oz = (R() - 0.5) * 0.9 * s;
       const g = crystalGeo(R, h, r, k === 0 ? c : (R() < 0.7 ? c : th.glow[(R() * th.glow.length) | 0]), [(R() - 0.5) * 0.9 + ox * 0.5, (R() - 0.5) * 0.9 + oz * 0.5]);
       g.translate(x + ox, y, z + oz); cr.push(g);
     }
-    anchors.push({ x, y: y + 1.4, z: z + 0.6, col: new THREE.Color(c), i: 5 * s, d: 8 + 3 * s });
+    anchors.push({ x, y: y + (SN && y > 0 ? 2.4 : 1.4), z: z + 0.6, col: new THREE.Color(c), i: (SN ? (y > 0 ? 1.7 : 2.6) : 5) * s, d: 8 + 3 * s });
   };
   for (const [x, z, s, y] of crystalSpots) glowAt(x, z, s, y || 0);
   // a few free-standing clusters inside rooms near the walls
@@ -304,6 +426,7 @@ export function buildMapScene(map, scene, gfx) {
     glowAt(x0 + i * step, z0 + j * step, 0.55 + R() * 0.3);
   }
   if (cr.length) { const m = new THREE.Mesh(merge(cr), G('#ffffff', { vc: true })); m.castShadow = false; grp.add(m); }
+  if (wax.length) grp.add(new THREE.Mesh(merge(wax), T('#ffffff', { vc: true })));
 
   // glowing mushrooms in little patches near the walls
   const stems = [], caps = [];
@@ -326,7 +449,7 @@ export function buildMapScene(map, scene, gfx) {
   const peb = [];
   for (let k = 0; k < 900 * decor; k++) {
     const x = x0 + R() * nx * step, z = z0 + R() * nz * step, f = S(x, z); if (f < 0.3) continue;
-    const r = 0.08 + R() * 0.22; peb.push(colorRock(place(rockGeo(r, k, 0, 0.6), x, r * 0.15, z, 0, R() * 6, 0), th.rock[0], th.rock[1], th.rock[2], R));
+    const r = 0.08 + R() * 0.22; peb.push(colorRock(place(rockGeo(r, k, 0, 0.6), x, r * 0.15, z, 0, R() * 6, 0), th.rock[0], th.rock[1], SN ? th.rock[0] : th.rock[2], R));
   }
   if (peb.length) grp.add(new THREE.Mesh(merge(peb), T('#ffffff', { vc: true })));
 

@@ -4,6 +4,7 @@ import { THREE, clamp, lerp, rand, TAU, T, G, rockGeo, merge, place, tint, fxLay
 import { Bean } from './bean.js';
 import { WEAPONS } from './weapons.js';
 import { MAPS, MAP_ORDER } from './maps.js';
+import { BOSSES } from './boss.js';
 import { DIFF } from './sim.js';
 import { COLORS } from './save.js';
 import { $, esc } from './ui.js';
@@ -175,7 +176,8 @@ export class Lobby {
     for (const id of MAP_ORDER) {
       const M = MAPS[id], b = document.createElement('button'); b.className = 'mcard ' + id + (s.map === id ? ' on' : ''); b.disabled = !canPick;
       const cl = ['easy', 'medium', 'hard'].map(d => save.cleared[id + '-' + d] ? `<i class="ok">${DIFF[d].name}</i>` : '').join('');
-      b.innerHTML = `<div class="art"></div><b>${esc(M.name)}</b><p>${esc(M.blurb)}</p><div class="meta">${save.best[id] ? `<span>Infinity best: wave ${save.best[id]}</span>` : ''}${cl}</div>`;
+      const pips = [1, 2, 3, 4, 5].map(i => `<i${i <= M.tier ? ' class="on"' : ''}></i>`).join(''), B = BOSSES[M.boss];
+      b.innerHTML = `<div class="art"></div><b>${esc(M.name)}</b><div class="danger"><span>Danger</span>${pips}</div><p>${esc(M.blurb)}</p>${B ? `<small class="bossn">Boss: ${esc(B.name)}</small>` : ''}<div class="meta">${save.best[id] ? `<span>Infinity best: wave ${save.best[id]}</span>` : ''}${cl}</div>`;
       b.addEventListener('click', () => { a.setSel({ map: id }); a.audio.ui('click'); this.renderMap(); });
       box.appendChild(b);
     }

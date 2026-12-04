@@ -79,12 +79,12 @@ function glowMat(col, rim, vfade = 0) {
 }
 // ground telegraph: a red warning area that fills up before the hit lands
 const D_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
-const D_FS = `uniform vec3 col; uniform float fill; uniform float alpha; uniform float shape; uniform float time; varying vec2 vUv;
+const D_FS = `uniform vec3 col; uniform float fill; uniform float alpha; uniform float shape; uniform float time; uniform float hole; varying vec2 vUv;
 void main(){
   float d, edge;
-  if (shape < 0.5) { d = length(vUv - 0.5) * 2.; if (d > 1.) discard; edge = smoothstep(0.86, 0.96, d) * (1. - smoothstep(0.98, 1., d)); }
+  if (shape < 0.5) { d = length(vUv - 0.5) * 2.; if (d > 1. || d < hole) discard; edge = smoothstep(0.86, 0.96, d) * (1. - smoothstep(0.98, 1., d)); if (hole > 0.) edge = max(edge, 1. - smoothstep(hole + 0.012, hole + 0.05, d)); }
   else { vec2 q = abs(vUv - 0.5) * 2.; d = vUv.y; edge = max(smoothstep(0.9, 0.97, q.x), smoothstep(0.94, 0.99, q.y)); }
-  float inner = shape < 0.5 ? step(d, fill) : step(vUv.y, fill);
+  float inner = shape < 0.5 ? step(d, hole + fill * (1. - hole)) : step(vUv.y, fill);
   float stripes = 0.5 + 0.5 * sin((vUv.x + vUv.y) * 40. - time * 6.);
   float a = (edge * 0.9 + inner * (0.22 + stripes * 0.08) + 0.08) * alpha;
   gl_FragColor = vec4(col, a);
@@ -281,6 +281,7 @@ export class FX {
         this.spawn({ x, y, z, life: 0.15, s0: 1.2 * s, s1: 1.8 * s, col: '#bfe0ff', f: PF.dot, fin: 0.01 }); break; }
       case 'bleed': for (let i = 0; i < n(o.n || 7); i++) { const a = rand(0, TAU), v = rand(1.5, 4.5) * s; this.spawn({ x, y, z, vx: Math.cos(a) * v, vy: rand(2, 5), vz: Math.sin(a) * v, life: rand(0.4, 0.7), s0: rand(0.08, 0.16), s1: 0.04, col: i % 2 ? '#c41c2a' : '#ff4a4a', f: PF.goo, add: false, g: 20, floor: 0.04, fin: 0.01 }); } break;
       case 'petals': for (let i = 0; i < n(o.n || 14); i++) { const a = rand(0, TAU), v = rand(1, 5) * s; this.spawn({ x, y: y + rand(0, 1), z, vx: Math.cos(a) * v, vy: rand(0.5, 3), vz: Math.sin(a) * v, life: rand(0.9, 1.6), s0: rand(0.14, 0.24), s1: 0.1, col: i % 3 ? '#ffb6d9' : '#ff7ab6', f: PF.petal, g: 2, drag: 1.6, vr: rand(-6, 6) }); } break;
+      case 'snow': for (let i = 0; i < n(o.n || 14); i++) { const a = rand(0, TAU), v = rand(1, 5) * s; this.spawn({ x, y: y + rand(0, 0.4), z, vx: Math.cos(a) * v, vy: rand(1, 4) * s, vz: Math.sin(a) * v, life: rand(0.8, 1.6), s0: rand(0.1, 0.22) * s, s1: 0.04, col: i % 3 ? '#ffffff' : '#dff8ff', f: i % 4 ? PF.dot : PF.snow, g: 3, drag: 2.2, vr: rand(-4, 4), add: false }); } break;
       case 'souls': for (let i = 0; i < n(o.n || 6); i++) this.spawn({ x: x + rand(-0.3, 0.3), y: y + rand(0, 0.5), z: z + rand(-0.3, 0.3), vx: rand(-0.6, 0.6), vy: rand(1, 2.5), vz: rand(-0.6, 0.6), life: rand(0.7, 1.2), s0: 0.45, s1: 0.2, col: i % 2 ? '#c98aff' : '#7dff9a', f: PF.soul, rot: 0, drag: 1 }); break;
       case 'magic': { const C = o.cols || COLS.void; for (let i = 0; i < n(o.n || 12); i++) { const a = rand(0, TAU), v = rand(1, 5) * s; this.spawn({ x, y: y + rand(0, 0.6), z, vx: Math.cos(a) * v, vy: rand(0.5, 3), vz: Math.sin(a) * v, life: rand(0.5, 1), s0: rand(0.12, 0.3), s1: 0.02, col: C[i % 3], f: i % 2 ? PF.star : PF.dot, drag: 2, vr: rand(-4, 4) }); } break; }
       case 'heal': for (let i = 0; i < n(o.n || 8); i++) this.spawn({ x: x + rand(-0.5, 0.5), y: y + rand(0, 1), z: z + rand(-0.5, 0.5), vy: rand(1, 2.2), life: rand(0.6, 1), s0: 0.22, s1: 0.1, col: '#6aff8a', f: PF.plus, rot: 0, drag: 0.5 }); break;
@@ -409,7 +410,7 @@ export class FX {
   // ground telegraph (enemy and boss warnings): { x, z, r (circle) | w,l,yaw (rectangle from x,z forward), dur, col }
   decal(o) {
     const m = new THREE.ShaderMaterial({ vertexShader: D_VS, fragmentShader: D_FS, transparent: true, depthWrite: false, blending: THREE.NormalBlending,
-      uniforms: { col: { value: new THREE.Color(o.col || '#ff3030') }, fill: { value: 0 }, alpha: { value: 0 }, shape: { value: o.r ? 0 : 1 }, time: { value: 0 } } });
+      uniforms: { col: { value: new THREE.Color(o.col || '#ff3030') }, fill: { value: 0 }, alpha: { value: 0 }, shape: { value: o.r ? 0 : 1 }, time: { value: 0 }, hole: { value: o.r && o.hole ? o.hole / o.r : 0 } } });
     const mesh = new THREE.Mesh(PLANE_GEO, m); mesh.renderOrder = 1;
     if (o.r) { mesh.position.set(o.x, 0.07, o.z); mesh.scale.set(o.r * 2, 1, o.r * 2); }
     else { const yaw = o.yaw || 0, L = o.l || 6; mesh.position.set(o.x + Math.sin(yaw) * L / 2, 0.07, o.z + Math.cos(yaw) * L / 2); mesh.rotation.y = yaw; mesh.scale.set(o.w || 2, 1, L); }

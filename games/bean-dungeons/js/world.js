@@ -3,7 +3,7 @@
 // looking down at the bean from the south, following smoothly, with screen shake and cinematic overrides.
 import { THREE, GFX, Post, clamp, damp, lerp, rand, TAU, vnoise } from './engine.js';
 import { FX } from './fx.js';
-import { Horde } from './zombies.js';
+import { Horde, ZSKIN, SKIN_OF } from './zombies.js';
 import { buildMapScene } from './maps.js';
 
 export const CAM = { fov: 30, dist: 21, min: 16, max: 32, pitch: 0.84 };
@@ -59,7 +59,7 @@ export class Stage {
     this.camT.x = damp(this.camT.x, fx + ax, 6, dt); this.camT.z = damp(this.camT.z, fz + az, 6, dt);
     this.placeCam(dt);
     if (this.mapView) this.mapView.update(gdt);
-    this.keyLight.position.set(fx, 5.5, fz + 1.5); this.keyLight.intensity = this.th ? 26 : 0;
+    this.keyLight.position.set(fx, 5.5, fz + 1.5); this.keyLight.intensity = this.th ? (this.th.snow ? 15 : 26) : 0;
     this.updateLights(dt, gdt);
     this.ambient(gdt);
     this.fx.update(gdt);
@@ -104,21 +104,31 @@ export class Stage {
     for (let i = 0; i < nd; i++, k++) { const q = dyn[i], l = L[k], e = 1 - q.t / q.dur; l.position.set(q.x, q.y, q.z); l.color.copy(q.col); l.distance = q.d; l.intensity = q.i * 5 * e * e; }
     for (; k < N; k++) L[k].intensity = 0;
   }
-  // floating motes, fireflies and lava embers around the action
+  // floating motes, fireflies and lava embers around the action; snowfall on the mountain, mist and ghosts in the graveyard
   ambient(dt) {
     if (!this.th) return;
     const fx = this.fx, f = this.focus, th = this.th;
     this.moteT -= dt * fx.q;
     while (this.moteT < 0) {
-      this.moteT += 0.07;
+      this.moteT += th.snow ? 0.024 : 0.07;
       const x = f.x + rand(-15, 15), z = f.z + rand(-13, 9);
+      if (th.snow) {
+        const y = rand(1.5, 10), vy = -rand(1.1, 1.8), big = Math.random() < 0.14;
+        fx.spawn({ x: x - 2.5, y, z, vx: rand(0.7, 1.3), vy, vz: rand(-0.2, 0.2), life: y / -vy + 0.2, s0: big ? rand(0.18, 0.26) : rand(0.09, 0.16), col: '#f4f9ff', a: 0.92, f: big ? 11 : 0, vr: rand(-2.5, 2.5), fin: 0.08, fpow: 6, add: false });
+        if (Math.random() < 0.07 && this.map && this.map.sample(x, z) > 0) fx.spawn({ x: x - 3, y: rand(0.1, 0.5), z, vx: rand(2, 3.2), vy: rand(0, 0.2), vz: rand(-0.3, 0.3), life: rand(1.6, 2.4), s0: rand(0.9, 1.4), s1: rand(2, 2.8), col: '#e8f2ff', a: 0.16, f: 3, fin: 0.25, fpow: 1.2, add: false, vr: rand(-0.4, 0.4) });   // spindrift along the floor
+        continue;
+      }
       if (this.map && this.map.sample(x, z) < -3) continue;
       fx.spawn({ x, y: rand(0.3, 3), z, vx: rand(-0.3, 0.3), vy: rand(0.1, 0.5), vz: rand(-0.3, 0.3), life: rand(2.5, 4.5), s0: rand(0.05, 0.12), s1: 0.02, col: th.mote, a: 0.85, f: 0, fin: 0.3, fpow: 1, drag: 0.2 });
+      if (th.wisps) {
+        if (Math.random() < 0.55) fx.spawn({ x: x - 1.5, y: rand(0.05, 0.35), z, vx: rand(0.15, 0.45), vy: rand(0, 0.04), vz: rand(-0.12, 0.12), life: rand(5, 8), s0: rand(2.6, 3.8), s1: rand(4, 5.5), col: '#8890a2', a: 0.15, f: 3, fin: 0.35, fpow: 1.5, add: false, vr: rand(-0.15, 0.15) });   // low ground mist
+        if (Math.random() < 0.035 && this.map.sample(x, z) > 0.5) fx.spawn({ x, y: rand(0.4, 1.2), z, vx: rand(-0.25, 0.25), vy: rand(0.25, 0.5), vz: rand(-0.1, 0.1), life: rand(3, 4.5), s0: 0.45, s1: 0.8, col: '#9dffc8', a: 0.32, f: 10, fin: 0.25, fpow: 1.3, rot: 0 });   // a little ghost drifting up
+      }
       if (th.lava && Math.random() < 0.5) for (const o of this.map.obst) if (o.kind === 'pool' && Math.hypot(o.x - f.x, o.z - f.z) < 22) { const a = rand(0, TAU), r = rand(0, o.r); fx.burst('embers', o.x + Math.cos(a) * r, 0.1, o.z + Math.sin(a) * r, { n: 2 }); }
     }
   }
   drawEnemies(list, cut) { this.horde.draw(list, this.cam, cut); }
-  render(rect) { this.post.render(this.scene, this.cam, rect); }
+  render(rect) { ZSKIN.value = this.map ? SKIN_OF[this.map.id] || 0 : 0; this.post.render(this.scene, this.cam, rect); }
   // world position -> screen pixels
   toScreen(x, y, z, out = { x: 0, y: 0, vis: true }) {
     const v = _v.set(x, y, z).project(this.cam);

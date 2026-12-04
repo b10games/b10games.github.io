@@ -16,6 +16,7 @@ import { ELEM_COLS, PF } from './fx.js';
 const ST = ['rise', 'move', 'wind', 'lunge', 'rec', 'dead'];
 // spit and boss projectiles: core colour, rim colour, trail colour per element (each map has its own spit)
 const PROJ = { poison: ['#5aff3a', '#e0ffb0', '#7dff4a'], ice: ['#7fd8ff', '#f0fcff', '#bdf1ff'], void: ['#a46bff', '#f0e0ff', '#c79bff'], fire: ['#ff8a1a', '#fff3c0', '#ffb04a'] };
+const LOCK_MSG = { crystal: 'The cave seals behind you!', forest: 'Thorny roots close the way behind you!', frost: 'Walls of ice seal the way behind you!', grave: 'The crypt gates slam shut behind you!', lava: 'Molten rock seals the way behind you!' };
 const ROOM_WORD = { crystal: 'cave room', forest: 'clearing', frost: 'ice cave', grave: 'crypt yard', lava: 'cavern' };
 const _sA = { x: 0, y: 0, vis: true }, _sB = { x: 0, y: 0, vis: true }, _gp = { x: 0, z: 0 };
 const segD = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, t = L ? clamp(((px - ax) * dx + (py - ay) * dy) / L, 0, 1) : 0; return Math.hypot(px - ax - dx * t, py - ay - dy * t); };
@@ -140,8 +141,10 @@ export class Game {
   onEvent(t, d) {
     const fx = this.fx, me = this.me;
     switch (t) {
-      case 'spawn': fx.decal({ x: d.x, z: d.z, r: 0.9 * (d.elite ? 1.4 : 1), dur: 0.8, col: d.elite ? '#b46bff' : '#5aff3a' }); fx.burst('dust', d.x, 0, d.z, { n: 5, col: '#3a4a2a' }); fx.burst('goo', d.x, 0.2, d.z, { n: 4 }); if (Math.random() < 0.3) this.sfx('spawn', d.x, d.z, 0.6); if (d.elite) fx.burst('magic', d.x, 0.3, d.z, { cols: ELEM_COLS.void, n: 8 }); break;
-      case 'tele': if (d.pid && d.pid !== me) break; if (d.shape === 'circle') fx.decal({ x: d.x, z: d.z, r: d.r, dur: d.dur, col: d.col }); else fx.decal({ x: d.x, z: d.z, w: d.w, l: d.l, yaw: d.yaw, dur: d.dur, col: d.col, a: d.soft ? 0.6 : 1 }); if (d.r > 2.5 || d.l > 6) this.sfx('warn', d.x, d.z, 0.5); break;
+      case 'curse': fx.burst('souls', d.x, 0.4, d.z, { n: 3 }); fx.decal({ x: d.x, z: d.z, r: 1.1, dur: 1.8, col: '#7dffb0' }); for (let i = 0; i < 6; i++) fx.spawn({ x: d.x + rand(-0.5, 0.5), y: rand(0.1, 0.6), z: d.z + rand(-0.5, 0.5), vy: rand(0.4, 1.2), life: rand(0.8, 1.4), s0: 0.3, s1: 0.05, col: '#7dffb0', f: PF.flame }); break;
+      case 'spawn': if (d.cursed) { fx.burst('souls', d.x, 0.6, d.z, { n: 2 }); fx.burst('magic', d.x, 0.4, d.z, { cols: ['#e0fff0', '#7dffb0', '#1f6e4a'], n: 10 }); this.sfx('void', d.x, d.z, 0.4); }
+        fx.decal({ x: d.x, z: d.z, r: 0.9 * (d.elite ? 1.4 : 1), dur: 0.8, col: d.elite ? '#b46bff' : d.cursed ? '#7dffb0' : '#5aff3a' }); fx.burst('dust', d.x, 0, d.z, { n: 5, col: '#3a4a2a' }); fx.burst('goo', d.x, 0.2, d.z, { n: 4 }); if (Math.random() < 0.3) this.sfx('spawn', d.x, d.z, 0.6); if (d.elite) fx.burst('magic', d.x, 0.3, d.z, { cols: ELEM_COLS.void, n: 8 }); break;
+      case 'tele': if (d.pid && d.pid !== me) break; if (d.shape === 'circle') fx.decal({ x: d.x, z: d.z, r: d.r, hole: d.hole, dur: d.dur, col: d.col }); else fx.decal({ x: d.x, z: d.z, w: d.w, l: d.l, yaw: d.yaw, dur: d.dur, col: d.col, a: d.soft ? 0.6 : 1 }); if (d.r > 2.5 || d.l > 6) this.sfx('warn', d.x, d.z, 0.5); break;
       case 'eatk':
         if (d.phase === 'wind' && Math.random() < 0.35) this.sfx('growl', d.x ?? this.local.x, d.z ?? this.local.z, 0.6);
         if (d.phase === 'bite') { const e = this.findE(d.id); if (e) this.sfx('bite', e.x, e.z, 0.7); }
@@ -169,7 +172,7 @@ export class Game {
       case 'coins': this.addCoins(d.n); if (d.n > 0) this.ui.coinPop(d.n); break;
       case 'wave': this.wave = d.wave; this.room = d.room; this.waveTotal = d.total === Infinity || d.total === null ? 0 : d.total; this.roomWave = d.roomWave; this.sfx('wave'); this.ui.announce(d.elite ? 'ELITE WAVE ' + d.wave : 'WAVE ' + d.wave, d.total !== null && d.total !== Infinity && d.total ? `of ${d.total}` : (this.cfg.mode === 'infinity' ? 'Infinity Mode' : ''), 'wave'); break;
       case 'wavedone': break;
-      case 'lock': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = true; this.ui.toast('The cave seals behind you!'); this.sfx('slam', this.local.x, this.local.z, 0.5); break;
+      case 'lock': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = true; this.ui.toast(LOCK_MSG[this.cfg.map] || LOCK_MSG.crystal); this.sfx('slam', this.local.x, this.local.z, 0.5); break;
       case 'clear': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = false; this.ui.announce('ROOM CLEARED', `+${d.coins} coins · the way ahead is open`, 'clear'); this.sfx('clear'); if (this.local.alive) this.local.heal(0.35); break;
       case 'tp': if (d.pid === me) this.local.teleport(d.x, d.z); break;
       case 'revive': if (d.pid === me && !this.local.alive) { this.local.revive(d.hp); this.dead = false; this.ui.hideDeath(); } break;
@@ -425,7 +428,7 @@ export class Game {
       m.y = damp(m.y, m.ty || 0, 14, dt); m.rot = dampAngle(m.rot, m.trot ?? m.rot, 12, dt); m.atk = damp(m.atk, m.tatk || 0, 14, dt);
       m.hit = Math.max(0, m.hit - dt * 5); m.phase += dt * (3 + m.walk * 4);
       const f = m.flags || 0, t = m.tint, pulse = 0.5 + 0.5 * Math.sin(this.time * 10 + m.seed * 20);
-      if (f & 1) t.splice(0, 4, 0.75, 0.93, 1, 0.7); else if (f & 16) t.splice(0, 4, 1, 1, 0.55, 0.35 + pulse * 0.4); else if (f & 2) t.splice(0, 4, 1, 0.45, 0.1, 0.25 + pulse * 0.25); else if (f & 4) t.splice(0, 4, 0.45, 1, 0.25, 0.3 + pulse * 0.15); else if (f & 8) t.splice(0, 4, 1, 0.12, 0.2, 0.3); else if (f & 32) t.splice(0, 4, 0.55, 0.85, 1, 0.3); else if (m.elite) t.splice(0, 4, 0.72, 0.3, 1, 0.22 + pulse * 0.12); else t[3] = 0;
+      if (f & 1) t.splice(0, 4, 0.75, 0.93, 1, 0.7); else if (f & 16) t.splice(0, 4, 1, 1, 0.55, 0.35 + pulse * 0.4); else if (f & 2) t.splice(0, 4, 1, 0.45, 0.1, 0.25 + pulse * 0.25); else if (f & 4) t.splice(0, 4, 0.45, 1, 0.25, 0.3 + pulse * 0.15); else if (f & 8) t.splice(0, 4, 1, 0.12, 0.2, 0.3); else if (f & 32) t.splice(0, 4, 0.55, 0.85, 1, 0.3); else if (f & 64) t.splice(0, 4, 0.45, 1, 0.72, 0.2 + pulse * 0.14); else if (m.elite) t.splice(0, 4, 0.72, 0.3, 1, 0.22 + pulse * 0.12); else t[3] = 0;
       m.wob = f & 16 ? m.wob + dt : 0;
       E[w++] = m;
     }

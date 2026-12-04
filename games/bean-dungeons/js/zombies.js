@@ -197,11 +197,20 @@ void zDeform(inout vec3 p, inout vec3 n){
   p.y *= 1. - hit * 0.14 - smoothstep(0.45, 1., dead) * 0.75; p.xz *= 1. + hit * 0.08 + smoothstep(0.45, 1., dead) * 0.35;
   p.y -= (1. - spawn) * 1.5;
 }`;
+// the dungeon dresses its peas: 0 plain, 1 mossy (forest), 2 frozen with snow on the head (frost), 3 ghoul with a hood and glowing eyes (graveyard), 4 charred with glowing cracks (lava)
+export const ZSKIN = { value: 0 };
+export const SKIN_OF = { forest: 1, frost: 2, grave: 3, lava: 4 };
 const FRAG_DECL = `
+uniform float uZSkin;
+float zH3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float zN3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(zH3(i), zH3(i + vec3(1., 0., 0.)), f.x), mix(zH3(i + vec3(0., 1., 0.)), zH3(i + vec3(1., 1., 0.)), f.x), f.y),
+             mix(mix(zH3(i + vec3(0., 0., 1.)), zH3(i + vec3(1., 0., 1.)), f.x), mix(zH3(i + vec3(0., 1., 1.)), zH3(i + vec3(1., 1., 1.)), f.x), f.y), f.z); }
 varying vec3 vZDir; varying float vZBody; varying float vZGlow; varying vec4 vZTint; varying float vZSeed; varying float vZHit;
 vec3 zBite(float seed, float k){ float a = fract(sin(seed * 91.37 + k * 17.13) * 4375.85) * 6.2832; float e = fract(sin(seed * 37.77 + k * 29.31) * 2357.31) * 1.25 - 0.3; return normalize(vec3(cos(a) * cos(e), sin(e), sin(a) * cos(e))); }
 float zBites(float seed){ return 1. + floor(fract(seed * 13.7) * 2.99); }`;
 const FRAG_BITE = `
+vec3 zEm = vec3(0.);
 if (vZBody > 0.5) {
   vec3 d = normalize(vZDir); float nb = zBites(vZSeed);
   for (int k = 0; k < 3; k++) {
@@ -213,14 +222,34 @@ if (vZBody > 0.5) {
     else if (r < R + 0.035) diffuseColor.rgb *= 0.55;
   }
 }
+if (uZSkin > 0.5) {
+  vec3 d = normalize(vZDir); vec3 c = diffuseColor.rgb; float lum = dot(c, vec3(0.3, 0.59, 0.11)), nz = zN3(d * 4.2 + vZSeed * 17.);
+  bool green = vZGlow < 0.05 && c.g > c.r * 1.15 && c.g > c.b * 1.1;
+  if (uZSkin < 1.5) {
+    if (green) diffuseColor.rgb = mix(c, vec3(0.1, 0.13, 0.03), smoothstep(0.56, 0.62, nz) * 0.8);
+  } else if (uZSkin < 2.5) {
+    if (green) diffuseColor.rgb = mix(c, vec3(0.3, 0.5, 0.6) * (0.55 + lum * 2.2), 0.6);
+    if (vZBody > 0.5) { float cap = d.y - 0.52 + (nz - 0.5) * 0.4; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.97, 1.), smoothstep(0., 0.04, cap)); }
+    zEm += vec3(0.04, 0.1, 0.18) * smoothstep(0.62, 0.72, nz);
+  } else if (uZSkin < 3.5) {
+    if (green) diffuseColor.rgb = mix(c, vec3(0.3, 0.33, 0.28) * (0.5 + lum * 2.6), 0.65);
+    if (vZBody > 0.5) { float hood = d.y + max(0., -d.z) * 0.8 + 0.07 * sin(atan(d.x, d.z) * 9. + vZSeed * 20.); if (hood > 0.48) diffuseColor.rgb = vec3(0.1, 0.075, 0.14) * (0.75 + nz * 0.5); }
+    else if (max(max(c.r, c.g), c.b) < 0.008) { diffuseColor.rgb = vec3(0.3, 1., 0.55); zEm += vec3(0.3, 1., 0.55) * 0.8; }
+  } else {
+    if (green) diffuseColor.rgb = mix(c, vec3(0.1, 0.075, 0.06) * (0.8 + lum * 3.), 0.7);
+    float cr = abs(zN3(d * 5.5 + vZSeed * 31.) - 0.5);
+    if (vZBody > 0.5 && cr < 0.04) { diffuseColor.rgb = vec3(1., 0.45, 0.1); zEm += vec3(1., 0.4, 0.06) * 1.1; }
+  }
+}
 diffuseColor.rgb = mix(diffuseColor.rgb, vZTint.rgb, vZTint.a);`;
 function patch(mat, depth) {
   mat.onBeforeCompile = sh => {
+    if (!depth) sh.uniforms.uZSkin = ZSKIN;
     sh.vertexShader = DECL + '\n' + sh.vertexShader;
     if (depth) sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', 'vec3 zN = vec3(0., 1., 0.); vec3 zPos = position; zDeform(zPos, zN); vec3 transformed = zPos;');
     else {
       sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(normal); vec3 zPos = position; zDeform(zPos, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = zPos;');
-      sh.fragmentShader = FRAG_DECL + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_BITE).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vZGlow * 1.4 + vec3(vZHit * 0.75);');
+      sh.fragmentShader = FRAG_DECL + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_BITE).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vZGlow * 1.4 + vec3(vZHit * 0.75) + zEm;');
     }
   };
   mat.customProgramCacheKey = () => depth ? 'zdepth' : 'zbody';

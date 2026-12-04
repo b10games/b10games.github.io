@@ -203,6 +203,7 @@ export class Player {
     this.g.fx.num(this.x, 2.2, this.z, dmg, 'hurt'); this.g.fx.burst('hit', this.x, 1, this.z, { cols: ['#ffffff', '#ff5050', '#8a0a1a'], scale: 0.8 });
     if (d.elem === 'poison') this.g.fx.burst('goo', this.x, 1, this.z, { n: 6 });
     if (d.elem === 'ice') { this.chillT = 1.4; this.g.fx.burst('ice', this.x, 1, this.z, { n: 6 }); }   // frost spit chills you for a moment
+    if (d.elem === 'chill') { this.chillT = Math.max(this.chillT, 0.9); this.g.fx.burst('ice', this.x, 1, this.z, { n: 4 }); }   // so does the bite of a frozen pea
     this.g.shake(0.3 + Math.min(0.5, dmg / 60), this.x, this.z, true); this.g.sfx('hurt', this.x, this.z); this.g.ui.hurt(dmg / this.maxHp);
     if (this.hp <= 0) this.die();
     return true;
