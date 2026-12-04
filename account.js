@@ -40,7 +40,6 @@
     'beans-tower-defense': 'Beans Tower Defense',
     'bean-of-legends': 'Bean of Legends',
     'wobble-dash': 'Wobble Dash',
-    'apex-horizon': 'Apex Horizon',
     'block-storm': 'Block Storm',
     'super-snake': 'Super Snake',
     'b10-words': 'B10 Words',
@@ -51,7 +50,7 @@
     'yellow-circle-clicker': 'Yellow Circle Clicker'
   };
   // Games where friends can play together with a party code.
-  var PARTY = { 'b10games-wobble-': 'wobble-dash', 'b10games-apex-party-': 'apex-horizon', 'b10games-buttcraft-': 'buttcraft', 'b10games-btd-': 'beans-tower-defense', 'b10games-peak-': 'powder-peak', 'b10games-beandis-': 'bean-disaster' };
+  var PARTY = { 'b10games-wobble-': 'wobble-dash', 'b10games-buttcraft-': 'buttcraft', 'b10games-btd-': 'beans-tower-defense', 'b10games-peak-': 'powder-peak', 'b10games-beandis-': 'bean-disaster' };
 
   // ---------- small helpers ----------
   function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
