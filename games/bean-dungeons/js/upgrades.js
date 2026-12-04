@@ -1,4 +1,4 @@
-// Upgrade picks every 10 waves. Each one really changes how your bean fights: bigger slashes and explosions,
+// Upgrade picks every 5 waves (Dungeon and Infinity). Each one really changes how your bean fights: bigger slashes and explosions,
 // longer dashes, chain lightning that jumps between peas, abilities that echo, faster swings, and so on.
 // The numbers live in the player's "mods" object, which swings, abilities and the ultimate all read.
 import { rng } from './engine.js';
@@ -17,6 +17,9 @@ export const UPGRADES = [
   { id: 'vamp', name: 'Vampiric', icon: ['fang', 'bleed'], max: 3, tag: 'Heal', desc: 'Heal 3% of all the damage you deal.', apply: m => { m.vamp += 0.03; } },
   { id: 'battery', name: 'Ult Battery', icon: ['battery', 'holy'], max: 3, tag: 'Ultimate', desc: 'Your ultimate charges 35% faster.', apply: m => { m.ultK *= 1.35; } },
   { id: 'berserk', name: 'Berserker', icon: ['boots', 'fire'], max: 3, tag: 'Speed', desc: '+20% attack speed: faster swings and combos.', apply: m => { m.atk *= 1.2; } },
+  { id: 'power', name: 'Ability Power', icon: ['nova', 'void'], max: 3, tag: 'Abilities', desc: '+30% damage for E, R and T. Their effects glow brighter.', apply: m => { m.abil *= 1.3; } },
+  { id: 'mastery', name: 'Weapon Mastery', icon: ['cuts', 'bleed'], max: 3, tag: 'Weapon', desc: '+20% damage on normal attacks and +6% critical hit chance.', apply: m => { m.swing *= 1.2; m.crit += 0.06; } },
+  { id: 'forge', name: 'Armor Forge', icon: ['shield', 'holy'], max: 2, tag: 'Armor', desc: 'The special effects of your armor (burning, chill, poison, crystal power, curses) get 50% stronger.', need: p => p && p.armorFx, apply: m => { m.armorK *= 1.5; } },
   { id: 'skin', name: 'Thick Skin', icon: ['heart', 'holy'], max: 3, tag: 'Health', desc: '+50 max HP, and heal to full right now.', apply: (m, p) => { m.hp += 50; if (p) { p.maxHp += 50; p.hp = p.maxHp; } } }
 ];
 export const UPG = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
@@ -25,7 +28,7 @@ export const level = (mods, id) => mods.picks.filter(p => p === id).length;
 // three different cards you can still take
 export function rollUpgrades(player, wave) {
   const R = rng(((Math.random() * 1e9) | 0) + wave), m = player.mods;
-  const pool = UPGRADES.filter(u => level(m, u.id) < u.max);
+  const pool = UPGRADES.filter(u => level(m, u.id) < u.max && (!u.need || u.need(player)));
   const out = [];
   while (out.length < 3 && pool.length) out.push(pool.splice((R() * pool.length) | 0, 1)[0]);
   return out.map(u => ({ id: u.id, name: u.name, icon: u.icon, desc: u.desc, tag: u.tag, lv: level(m, u.id) + 1, max: u.max }));

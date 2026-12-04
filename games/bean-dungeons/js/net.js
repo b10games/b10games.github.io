@@ -143,7 +143,7 @@ export class Net {
   broadcast(m) { if (this.leader) this.sendAll(m); }
   sendTo(id, m) { const c = this.conns.get(id); if (c && c.open) { try { c.send(m); } catch (e) {} } }
   // your bean's position, sent ~15 times a second
-  sendState(p) { this.send({ t: 'st', r: 1, s: { t: this.now(), x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, y: Math.round(p.y * 100) / 100, yaw: Math.round(p.yaw * 100) / 100, hp: Math.round(p.hp), mhp: p.maxHp, al: p.alive ? 1 : 0, ult: Math.round(p.ult * 100) / 100, w: p.wid } }); }
+  sendState(p) { this.send({ t: 'st', r: 1, s: { t: this.now(), x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, y: Math.round(p.y * 100) / 100, yaw: Math.round(p.yaw * 100) / 100, hp: Math.round(p.hp), mhp: p.maxHp, al: p.alive ? 1 : 0, ult: Math.round(p.ult * 100) / 100, w: p.wid, au: p.aura | 0 } }); }
   updateProfile() {
     if (!this.code) return;
     if (this.leader) { this.members.set(this.me.id, { ...this.profile(), leader: true }); this.sendAll({ t: 'roster', members: this.list() }); this.emit('roster'); }

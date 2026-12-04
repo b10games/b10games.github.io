@@ -97,7 +97,7 @@ export class UI {
     document.body.classList.toggle('cine', !!on);
     if (on) { $('cineWho').textContent = o.label !== undefined ? o.label : o.who ? o.who.toUpperCase() + (o.who === 'You' ? '' : ' USED') : ''; $('cineName').textContent = o.name.toUpperCase(); if (o.cols) $('cineName').style.setProperty('--c1', o.cols[1]); }
   }
-  // ---------- upgrades every 10 waves ----------
+  // ---------- upgrades every 5 waves ----------
   showUpgrades(cards, wave, onPick, multi) {
     const box = $('upCards'); box.innerHTML = ''; this.cards = cards; $('upWave').textContent = 'WAVE ' + wave + ' CLEARED';
     $('upWait').classList.add('hidden'); $('upgrades').classList.remove('hidden');

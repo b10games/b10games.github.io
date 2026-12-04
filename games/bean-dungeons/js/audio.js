@@ -147,5 +147,6 @@ export const SOUNDS = {
   win: a => { [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => a.tone(f, f, 0.35, 'triangle', 0.16, i * 0.12, 0.005, 0.5)); },
   lose: a => { [392, 349, 311, 262].forEach((f, i) => a.tone(f, f * 0.98, 0.5, 'sawtooth', 0.08, i * 0.22, 0.01, 0.5)); },
   ready: a => { a.tone(880, 1320, 0.12, 'sine', 0.12); },
+  lock: a => { a.tone(1100, 1500, 0.05, 'triangle', 0.12); a.tone(1650, 2200, 0.07, 'sine', 0.07, 0.045); },
   ultready: a => { a.tone(523, 1046, 0.4, 'sawtooth', 0.08, 0, 0.01, 0.4); a.tone(784, 1568, 0.4, 'sine', 0.1, 0.1, 0.01, 0.4); }
 };

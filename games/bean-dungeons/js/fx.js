@@ -414,7 +414,7 @@ export class FX {
     if (o.r) { mesh.position.set(o.x, 0.07, o.z); mesh.scale.set(o.r * 2, 1, o.r * 2); }
     else { const yaw = o.yaw || 0, L = o.l || 6; mesh.position.set(o.x + Math.sin(yaw) * L / 2, 0.07, o.z + Math.cos(yaw) * L / 2); mesh.rotation.y = yaw; mesh.scale.set(o.w || 2, 1, L); }
     const dur = o.dur ?? 1;
-    this.addFx(mesh, dur + 0.15, (e, k) => { const t = e.t; m.uniforms.fill.value = clamp(t / dur, 0, 1); m.uniforms.alpha.value = t < 0.1 ? t / 0.1 : t > dur ? 1 - (t - dur) / 0.15 : 1; m.uniforms.time.value = this.time; });
+    this.addFx(mesh, dur + 0.15, (e, k) => { const t = e.t; m.uniforms.fill.value = clamp(t / dur, 0, 1); m.uniforms.alpha.value = (o.a ?? 1) * (t < 0.1 ? t / 0.1 : t > dur ? 1 - (t - dur) / 0.15 : 1); m.uniforms.time.value = this.time; });
     return mesh;
   }
   // spikes bursting from the ground: { pts: [[x, z], ...], col, h, r, dur, stagger }

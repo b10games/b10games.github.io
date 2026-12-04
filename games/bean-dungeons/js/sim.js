@@ -4,34 +4,61 @@
 import { clamp, lerp, damp, dampAngle, wrapAngle, rng, TAU } from './engine.js';
 import { ellipseSdf } from './maps.js';
 
+// Easy / Medium / Hard: how many waves, how soon the nastier peas show up, coins, and a challenge factor (k)
 export const DIFF = {
-  easy:   { name: 'Easy',   waves: 20, perRoom: 4, count: 0.7,  hp: 0.75, dmg: 0.6, spd: 0.92, elite: 0,    unlock: { runner: 4, spitter: 7, biter: 10, brute: 14 }, coin: 1, bossHp: 0.7 },
-  medium: { name: 'Medium', waves: 30, perRoom: 6, count: 1.0,  hp: 1.0,  dmg: 1.0, spd: 1.0,  elite: 0.03, unlock: { runner: 3, spitter: 5, biter: 7, brute: 10 }, coin: 1.5, bossHp: 1 },
-  hard:   { name: 'Hard',   waves: 40, perRoom: 8, count: 1.45, hp: 1.55, dmg: 1.5, spd: 1.1,  elite: 0.08, unlock: { runner: 1, spitter: 2, biter: 3, brute: 5 }, coin: 2.2, bossHp: 1.5 }
+  easy:   { name: 'Easy',   k: 0.75, waves: 20, perRoom: 4, unlock: { runner: 5, spitter: 8, biter: 11, brute: 15 }, coin: 1 },
+  medium: { name: 'Medium', k: 1.0,  waves: 30, perRoom: 6, unlock: { runner: 3, spitter: 6, biter: 8, brute: 11 }, coin: 1.5 },
+  hard:   { name: 'Hard',   k: 1.15, waves: 40, perRoom: 8, unlock: { runner: 2, spitter: 3, biter: 4, brute: 6 }, coin: 2.2 }
 };
+// how dangerous each dungeon is, easiest first. Lava on Easy (2.95 x 0.75) is still harder than the Graveyard on Hard (1.85 x 1.15).
+export const MAPK = { crystal: 1, forest: 1.2, frost: 1.45, grave: 1.85, lava: 2.95 };
+// The challenge (map x difficulty) and the party size, spread over many stats so no single number explodes:
+// a party of N meets about N times the total fight (more peas, tougher peas, a bit more damage, faster spawns, more elites).
+export function scaling(mapId, diffId, mode, np = 1) {
+  const C = (MAPK[mapId] || 1) * (mode === 'infinity' ? 1 : (DIFF[diffId] || DIFF.medium).k), N = clamp(np, 1, 4);
+  return {
+    C, N,
+    hp: Math.pow(C, 0.65) * Math.pow(N, 0.4),
+    dmg: 0.85 * Math.pow(C, 0.55) * Math.pow(N, 0.3),
+    count: Math.pow(C, 0.45) * Math.pow(N, 0.6),
+    spd: clamp(0.9 + 0.08 * (C - 0.75), 0.9, 1.12),
+    gap: 1 / (Math.pow(C, 0.2) * Math.pow(N, 0.3)),
+    cd: 1 / Math.pow(C, 0.12),
+    elite: Math.max(0, 0.03 * (C - 0.9)) + 0.03 * (N - 1),
+    eliteW: C > 0.9 ? 0.0025 * Math.sqrt(C) : 0.0008,
+    bossHp: Math.pow(C, 0.75) * Math.pow(N, 0.9),
+    bossDmg: 0.85 * Math.pow(C, 0.5) * Math.pow(N, 0.25),
+    bossGap: 1 / (Math.pow(C, 0.12) * Math.pow(N, 0.15)),
+    coin: Math.sqrt(MAPK[mapId] || 1),
+    reward: 1 + 0.25 * (N - 1)
+  };
+}
 export const KINDS = {
-  walker:  { models: [0, 1, 3, 4, 7, 9], hp: 60, dmg: 12, spd: 2.35, r: 0.55, reach: 1.55, wind: 0.5, rec: 0.55, cd: 1.2, cost: 1, coin: 2, w: 10 },
-  runner:  { models: [5], hp: 34, dmg: 8, spd: 4.6, r: 0.42, reach: 1.35, wind: 0.32, rec: 0.4, cd: 0.9, cost: 1, coin: 2, w: 4 },
-  biter:   { models: [2], hp: 90, dmg: 20, spd: 2.7, r: 0.58, reach: 5.2, lunge: 6, wind: 0.7, rec: 0.9, cd: 2.6, cost: 2, coin: 4, w: 3 },
-  spitter: { models: [8], hp: 55, dmg: 14, spd: 2.1, r: 0.55, reach: 9.5, ranged: true, wind: 0.75, rec: 0.5, cd: 2.6, cost: 2, coin: 4, w: 3 },
-  brute:   { models: [6], hp: 340, dmg: 32, spd: 1.95, r: 0.82, reach: 2.7, slam: 3.3, wind: 1.05, rec: 1.0, cd: 2.8, cost: 6, coin: 12, w: 1.5, heavy: true }
+  walker:  { models: [0, 1, 3, 4, 7, 9], hp: 60, dmg: 12, spd: 2.35, r: 0.55, reach: 1.55, wind: 0.58, rec: 0.6, cd: 1.45, cost: 1, coin: 2, w: 10 },
+  runner:  { models: [5], hp: 34, dmg: 8, spd: 4.4, r: 0.42, reach: 1.35, wind: 0.38, rec: 0.45, cd: 1.1, cost: 1, coin: 2, w: 4 },
+  biter:   { models: [2], hp: 90, dmg: 18, spd: 2.7, r: 0.58, reach: 5.2, lunge: 6, wind: 0.8, rec: 0.95, cd: 2.9, cost: 2, coin: 4, w: 3 },
+  spitter: { models: [8], hp: 55, dmg: 13, spd: 2.1, r: 0.55, reach: 9.5, ranged: true, wind: 0.85, rec: 0.55, cd: 2.9, cost: 2, coin: 4, w: 3 },
+  brute:   { models: [6], hp: 340, dmg: 30, spd: 1.95, r: 0.82, reach: 2.7, slam: 3.3, wind: 1.2, rec: 1.05, cd: 3.1, cost: 6, coin: 12, w: 1.5, heavy: true }
 };
 export const ELEM = ['normal', 'fire', 'poison', 'ice', 'shock', 'bleed', 'blast', 'void', 'holy'];
-const CAP = 46;
 
 export class Sim {
   // o: { map, mode: 'normal'|'infinity', diff, seed, players: [{ id }] }, emit(type, data)
   constructor(o, emit) {
-    this.map = o.map; this.mode = o.mode; this.D = DIFF[o.diff] || DIFF.medium; this.diffId = o.diff; this.emit = emit;
+    this.map = o.map; this.mapId = o.mapId || 'crystal'; this.mode = o.mode; this.D = DIFF[o.diff] || DIFF.medium; this.diffId = o.diff; this.emit = emit;
+    this.projElem = { forest: 'poison', frost: 'ice', grave: 'void', lava: 'fire' }[this.mapId] || 'poison';
     this.R = rng(o.seed || 1234); this.t = 0; this.nextId = 1;
     this.enemies = []; this.proj = []; this.queue = []; this.byId = new Map();
     this.P = new Map(); for (const p of o.players) this.addPlayer(p.id);
     this.phase = this.mode === 'infinity' ? 'fight' : 'explore'; this.room = this.mode === 'infinity' ? 0 : 1;
     this.wave = 0; this.roomWave = 0; this.waveT = this.mode === 'infinity' ? 2.5 : -1; this.coins = 0; this.kills = 0; this.boss = null; this.paused = false;
     this.totalWaves = this.mode === 'infinity' ? Infinity : this.D.waves;
-    this.grid = new Map();
+    this.grid = new Map(); this.S = this.scale();
   }
-  addPlayer(id) { if (!this.P.has(id)) this.P.set(id, { id, x: 0, z: 0, alive: true, hp: 200, max: 200, roll: false, ult: 0, dmg: 0, kills: 0 }); }
+  // the current scaling (the party can shrink when someone leaves)
+  scale() { return scaling(this.mapId, this.diffId, this.mode, this.np); }
+  get cap() { return 40 + 6 * this.np; }
+  addPlayer(id) { if (!this.P.has(id)) this.P.set(id, { id, x: 0, z: 0, alive: true, hp: 260, max: 260, roll: false, ult: 0, dmg: 0, kills: 0 }); }
   removePlayer(id) { this.P.delete(id); }
   setPlayer(id, s) { const p = this.P.get(id); if (p) Object.assign(p, s); }
   get np() { let n = 0; for (const p of this.P.values()) n++; return Math.max(1, n); }
@@ -52,7 +79,7 @@ export class Sim {
     // the spawn queue: zombies crawl out of the ground in groups
     for (let i = this.queue.length - 1; i >= 0; i--) {
       const q = this.queue[i]; q.t -= dt;
-      if (q.t <= 0 && this.enemies.length < CAP) { this.queue.splice(i, 1); this.spawn(q); }
+      if (q.t <= 0 && this.enemies.length < this.cap) { this.queue.splice(i, 1); this.spawn(q); }
     }
     this.stepEnemies(dt);
     this.stepProj(dt);
@@ -70,34 +97,36 @@ export class Sim {
   }
   startWave() {
     this.waveT = 0; this.wave++; this.roomWave++;
-    const w = this.wave, D = this.D, inf = this.mode === 'infinity', np = this.np;
-    const pScale = 1 + 0.55 * (np - 1);
-    let budget = Math.round((inf ? 6 + w * 1.6 : 5 + w * 1.25) * (inf ? 1 : D.count) * pScale);
+    const w = this.wave, D = this.D, inf = this.mode === 'infinity', S = this.S = this.scale();
+    // early waves are small and friendly; later ones grow, and harder maps and bigger parties bring more
+    let budget = Math.round((inf ? 5 + w * 1.5 : 4 + w * 1.15) * S.count);
     if (inf && w % 10 === 0) budget = Math.round(budget * 1.25);
     const U = inf ? { runner: 2, spitter: 4, biter: 6, brute: 9 } : D.unlock, R = this.R;
     const pool = Object.keys(KINDS).filter(k => k === 'walker' || w >= U[k]);
-    const eliteP = inf ? Math.min(0.3, 0.02 + w * 0.006) : D.elite + (D.elite ? w * 0.003 : 0);
+    const eliteP = inf ? Math.min(0.32, 0.02 + w * 0.006 + S.elite) : Math.min(0.25, S.elite + w * S.eliteW);
     const list = []; let brutes = 0;
-    while (budget > 0 && list.length < 70) {
-      let tot = 0; for (const k of pool) tot += KINDS[k].w * (k === 'brute' && this.diffId === 'hard' ? 2 : 1);
+    const bruteW = S.C >= 1.15 ? 2 : 1, maxN = 70 + 10 * (S.N - 1);
+    while (budget > 0 && list.length < maxN) {
+      let tot = 0; for (const k of pool) tot += KINDS[k].w * (k === 'brute' ? bruteW : 1);
       let r = R() * tot, kind = 'walker';
-      for (const k of pool) { r -= KINDS[k].w * (k === 'brute' && this.diffId === 'hard' ? 2 : 1); if (r <= 0) { kind = k; break; } }
-      if (kind === 'brute' && brutes >= 1 + Math.floor(w / 10)) kind = 'walker';
+      for (const k of pool) { r -= KINDS[k].w * (k === 'brute' ? bruteW : 1); if (r <= 0) { kind = k; break; } }
+      if (kind === 'brute' && brutes >= Math.round((1 + Math.floor(w / 10)) * Math.sqrt(S.N))) kind = 'walker';
       if (kind === 'brute') brutes++;
       const elite = R() < eliteP && kind !== 'brute' ? true : (kind === 'brute' && inf && w > 20 && R() < 0.3);
       list.push({ kind, elite }); budget -= KINDS[kind].cost * (elite ? 3 : 1);
     }
-    // groups appear at different places, a little apart in time
+    // groups appear at different places, a little apart in time (closer together on hard maps and in big parties)
     const avoid = this.alivePlayers(), groups = Math.min(5, 1 + Math.ceil(list.length / 5)), pts = this.map.spawnPts(this.room, groups, avoid, R);
-    list.forEach((s, i) => { const g = i % groups, p = pts[g]; this.queue.push({ ...s, x: p.x + (R() - 0.5) * 2.2, z: p.z + (R() - 0.5) * 2.2, t: 0.2 + Math.floor(i / groups) * 0.55 + g * 0.35 }); });
+    list.forEach((s, i) => { const g = i % groups, p = pts[g]; this.queue.push({ ...s, x: p.x + (R() - 0.5) * 2.2, z: p.z + (R() - 0.5) * 2.2, t: (0.2 + Math.floor(i / groups) * 0.6 + g * 0.35) * S.gap }); });
     this.emit('wave', { wave: w, total: this.totalWaves, roomWave: this.roomWave, perRoom: inf ? 0 : D.perRoom, room: this.room, n: list.length, elite: inf && w % 10 === 0 });
   }
   waveDone() {
     const w = this.wave, inf = this.mode === 'infinity';
-    const bonus = Math.round((4 + w * 0.6) * (inf ? 1.2 : this.D.coin)); this.giveCoins(bonus);
+    const bonus = Math.round((4 + w * 0.6) * (inf ? 1.2 : this.D.coin) * this.S.coin * this.S.reward); this.giveCoins(bonus);
     this.emit('wavedone', { wave: w, coins: bonus });
     const roomDone = !inf && this.roomWave >= this.D.perRoom;
-    if (w % 10 === 0) { this.paused = true; this.after = roomDone ? 'clear' : 'next'; this.emit('upgrade', { wave: w }); return; }
+    // an upgrade pick every 5 waves, in both modes
+    if (w % 5 === 0) { this.paused = true; this.after = roomDone ? 'clear' : 'next'; this.emit('upgrade', { wave: w }); return; }
     roomDone ? this.clearRoom() : (this.waveT = 2.4);
   }
   // called when every player has picked an upgrade
@@ -105,7 +134,7 @@ export class Sim {
   clearRoom() {
     const map = this.map, rm = map.rooms[this.room];
     for (const gi of [rm.gIn, rm.gOut]) if (gi !== undefined) map.gates[gi].closed = false;
-    const bonus = Math.round(25 * this.D.coin * (1 + this.room * 0.3)); this.giveCoins(bonus);
+    const bonus = Math.round(25 * this.D.coin * this.S.coin * this.S.reward * (1 + this.room * 0.3)); this.giveCoins(bonus);
     this.emit('clear', { room: this.room, coins: bonus, gates: [rm.gIn, rm.gOut], next: this.room + 1 });
     this.phase = 'explore'; this.room++;
     // fallen players get back up for the next room
@@ -115,13 +144,13 @@ export class Sim {
 
   // ---------- zombies ----------
   spawn(q) {
-    const K = KINDS[q.kind], R = this.R, w = Math.max(1, this.wave), D = this.D, inf = this.mode === 'infinity', np = this.np;
-    const hpMul = (inf ? 1 + 0.14 * (w - 1) + 0.004 * (w - 1) * (w - 1) : D.hp * (1 + 0.028 * (w - 1))) * (1 + 0.3 * (np - 1)) * (q.elite ? 3 : 1);
-    const dmgMul = (inf ? 1 + 0.035 * (w - 1) : D.dmg * (1 + 0.012 * (w - 1))) * (q.elite ? 1.4 : 1);
+    const K = KINDS[q.kind], R = this.R, w = Math.max(1, this.wave), inf = this.mode === 'infinity', S = this.S;
+    const hpMul = (inf ? 1 + 0.14 * (w - 1) + 0.004 * (w - 1) * (w - 1) : 1 + 0.028 * (w - 1)) * S.hp * (q.elite ? 3 : 1);
+    const dmgMul = (inf ? 1 + 0.035 * (w - 1) : 1 + 0.012 * (w - 1)) * S.dmg * (q.elite ? 1.4 : 1);
     const e = { id: this.nextId++, kind: q.kind, K, v: K.models[(R() * K.models.length) | 0], x: q.x, y: 0, z: q.z, vy: 0, kvx: 0, kvz: 0, rot: R() * TAU,
-      max: Math.round(K.hp * hpMul), dmg: K.dmg * dmgMul, spd: K.spd * (inf ? 1 : D.spd) * (0.92 + R() * 0.16) * (q.elite ? 1.08 : 1), r: K.r * (q.elite ? 1.2 : 1),
+      max: Math.round(K.hp * hpMul), dmg: K.dmg * dmgMul, spd: K.spd * S.spd * (0.92 + R() * 0.16) * (q.elite ? 1.08 : 1), r: K.r * (q.elite ? 1.2 : 1),
       elite: !!q.elite, scale: (q.elite ? 1.25 : 1) * (0.94 + R() * 0.12) * (q.kind === 'brute' ? 1.42 : q.kind === 'runner' ? 0.78 : 1),
-      st: 'rise', t: 0, cd: 0.6 + R() * 0.8, tgt: null, tgtT: 0, lx: 0, lz: 0,
+      st: 'rise', t: 0, cd: 0.9 + R() * 0.9, tgt: null, tgtT: 0, lx: 0, lz: 0,
       burn: 0, burnD: 0, poison: 0, poisonD: 0, bleed: 0, bleedD: 0, slowT: 0, slowK: 0, freezeT: 0, stunT: 0, shockT: 0, dotT: 0,
       phase: R() * 10, walk: 0, atk: 0, hit: 0, dead: 0, wob: 0, seed: R(), spawn: 0, tint: [0, 0, 0, 0], hpf: 1, bar: true, boss: false };
     e.hp = e.max;
@@ -186,7 +215,7 @@ export class Sim {
           e.t -= dt; const v = K.lunge / 0.3; mx = Math.sin(e.rot); mz = Math.cos(e.rot); spd = v; e.atk = 1;
           for (const q of this.P.values()) if (q.alive && !e.hitP && Math.hypot(q.x - e.x, q.z - e.z) < e.r + 0.75) { e.hitP = true; this.emit('phit', { pid: q.id, dmg: e.dmg, x: e.x, z: e.z, r: e.r + 0.9, kind: 'bite', id: e.id }); }
           if (e.t <= 0) { e.st = 'rec'; e.t = K.rec; }
-        } else if (e.st === 'rec') { e.t -= dt; e.atk = damp(e.atk, 0, 6, dt); if (e.t <= 0) { e.st = 'move'; e.cd = K.cd * (0.85 + this.R() * 0.3); } }
+        } else if (e.st === 'rec') { e.t -= dt; e.atk = damp(e.atk, 0, 6, dt); if (e.t <= 0) { e.st = 'move'; e.cd = K.cd * this.S.cd * (0.85 + this.R() * 0.3); } }
       }
     }
     // separation from other zombies
@@ -210,7 +239,8 @@ export class Sim {
     const K = e.K; e.st = 'wind'; e.t = K.wind * (e.elite ? 0.85 : 1); e.rot = Math.atan2(p.x - e.x, p.z - e.z); e.hitP = false;
     if (K.lunge) this.emit('tele', { shape: 'rect', x: e.x, z: e.z, yaw: e.rot, w: 1.5, l: K.lunge + 1, dur: e.t, col: '#ff3030' });
     else if (K.slam) { e.lx = e.x + Math.sin(e.rot) * 1.3; e.lz = e.z + Math.cos(e.rot) * 1.3; this.emit('tele', { shape: 'circle', x: e.lx, z: e.lz, r: K.slam, dur: e.t, col: '#ff3030' }); }
-    else if (K.ranged) this.emit('tele', { shape: 'rect', x: e.x, z: e.z, yaw: e.rot, w: 0.9, l: Math.min(d + 1, 11), dur: e.t, col: '#7dff4a' });
+    else if (K.ranged) this.emit('tele', { shape: 'rect', x: e.x, z: e.z, yaw: e.rot, w: 0.9, l: Math.min(d + 1, 11), dur: e.t, col: { poison: '#7dff4a', ice: '#9ee8ff', void: '#c78bff', fire: '#ff9a3a' }[this.projElem] });
+    else this.emit('tele', { shape: 'rect', x: e.x, z: e.z, yaw: e.rot, w: 1.3, l: K.reach + 0.7, dur: e.t, col: '#ff5a3a', pid: p.id, soft: 1 });   // a small warning, only shown to the bean it bites
     this.emit('eatk', { id: e.id, kind: e.kind, phase: 'wind', dur: e.t });
   }
   strike(e, p) {
@@ -222,8 +252,8 @@ export class Sim {
       for (const q of this.P.values()) if (q.alive && Math.hypot(q.x - e.lx, q.z - e.lz) < K.slam + 0.4) this.emit('phit', { pid: q.id, dmg: e.dmg, x: e.lx, z: e.lz, r: K.slam + 0.5, kind: 'slam', id: e.id, kb: 9 });
     } else if (K.ranged) {
       const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1, sp = 12;
-      const pr = { id: this.nextId++, x: e.x + dx / d * 0.7, z: e.z + dz / d * 0.7, vx: dx / d * sp, vz: dz / d * sp, t: 0, life: 1.4, dmg: e.dmg };
-      this.proj.push(pr); this.emit('eproj', { id: pr.id, x: pr.x, z: pr.z, vx: pr.vx, vz: pr.vz, life: pr.life, src: e.id });
+      const pr = { id: this.nextId++, x: e.x + dx / d * 0.7, z: e.z + dz / d * 0.7, vx: dx / d * sp, vz: dz / d * sp, t: 0, life: 1.4, dmg: e.dmg, elem: this.projElem };
+      this.proj.push(pr); this.emit('eproj', { id: pr.id, x: pr.x, z: pr.z, vx: pr.vx, vz: pr.vz, life: pr.life, src: e.id, elem: pr.elem });
     } else {
       this.emit('eatk', { id: e.id, kind: e.kind, phase: 'bite' });
       const fx = Math.sin(e.rot), fz = Math.cos(e.rot);
@@ -301,7 +331,7 @@ export class Sim {
     e.hp = 0; e.st = 'dead'; e.dead = 0.001; e.hpf = 0;
     const k = 7 + (h.kb || 0) * 0.6; e.kvx = (h.kx || 0) * k; e.kvz = (h.kz || 0) * k; if (e.y <= 0) e.vy = Math.max(e.vy, 3 + (h.up || 0) * 0.5);
     this.kills++; const P = this.P.get(h.pid); if (P) { P.kills++; P.ultGain = (P.ultGain || 0) + 30; }
-    const coins = Math.round(e.K.coin * (e.elite ? 3 : 1) * (this.mode === 'infinity' ? 1.2 : this.D.coin));
+    const coins = Math.round(e.K.coin * (e.elite ? 3 : 1) * (this.mode === 'infinity' ? 1.2 : this.D.coin) * this.S.coin);
     this.coins += coins;
     this.emit('die', { id: e.id, x: e.x, z: e.z, kx: e.kvx, kz: e.kvz, elem: h.elem || 'normal', coins, total: this.coins, pid: h.pid, elite: e.elite, kind: e.kind, boss: e.boss });
     if (e.boss && this.boss) this.boss.onDeath(e);

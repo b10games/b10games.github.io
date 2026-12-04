@@ -1,7 +1,7 @@
 // One dungeon run: the map, your bean and your party, the zombies, abilities, ultimates, waves and rewards.
 // Solo or as party leader this machine runs the simulation (sim.js) and tells the others what happened;
 // as a party member it sends its own actions and shows what the leader reports.
-import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, rand, TAU, TOUCH } from './engine.js';
+import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, rand, TAU, TOUCH, fxLayer } from './engine.js';
 import { Bean } from './bean.js';
 import { WEAPONS } from './weapons.js';
 import { buildMap, CUT } from './maps.js';
@@ -14,6 +14,11 @@ import { rollUpgrades, applyUpgrade, applyMods } from './upgrades.js';
 import { ELEM_COLS, PF } from './fx.js';
 
 const ST = ['rise', 'move', 'wind', 'lunge', 'rec', 'dead'];
+// spit and boss projectiles: core colour, rim colour, trail colour per element (each map has its own spit)
+const PROJ = { poison: ['#5aff3a', '#e0ffb0', '#7dff4a'], ice: ['#7fd8ff', '#f0fcff', '#bdf1ff'], void: ['#a46bff', '#f0e0ff', '#c79bff'], fire: ['#ff8a1a', '#fff3c0', '#ffb04a'] };
+const ROOM_WORD = { crystal: 'cave room', forest: 'clearing', frost: 'ice cave', grave: 'crypt yard', lava: 'cavern' };
+const _sA = { x: 0, y: 0, vis: true }, _sB = { x: 0, y: 0, vis: true }, _gp = { x: 0, z: 0 };
+const segD = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, t = L ? clamp(((px - ax) * dx + (py - ay) * dy) / L, 0, 1) : 0; return Math.hypot(px - ax - dx * t, py - ay - dy * t); };
 const MODEL_KIND = {}; for (const k in KINDS) for (const m of KINDS[k].models) MODEL_KIND[m] = k;
 
 export class Game {
@@ -25,6 +30,7 @@ export class Game {
     this.enemies = []; this.mirror = new Map(); this.eproj = new Map(); this.state = 'play'; this.coins = 0; this.wave = 0; this.room = 0; this.kills = 0;
     this.picks = new Set(); this.boss = null; this.dead = false; this.ended = false; this.snapT = 0; this.sendT = 0; this.waveTotal = cfg.mode === 'infinity' ? 0 : (DIFF[cfg.diff] || DIFF.medium).waves; this.roomWave = 0;
     this.rmods = {}; this.ultCharge = {}; this.hitBudget = {}; this.best = cfg.mode === 'infinity' ? (app.save.d.best[cfg.map] || 0) : 0;
+    this.target = 0; this.lockE = null; this.mkMarker();
     this.abil = new AbilitySystem(this);
     this.beans = [];
     const party = cfg.party && cfg.party.length ? cfg.party : [cfg.me];
@@ -36,7 +42,7 @@ export class Game {
     });
     if (!this.remotes) this.remotes = new Map();
     if (this.host) {
-      this.sim = new Sim({ map: this.map, mode: cfg.mode, diff: cfg.diff, seed: cfg.seed, players: party }, (t, d) => this.emit(t, d));
+      this.sim = new Sim({ map: this.map, mapId: cfg.map, mode: cfg.mode, diff: cfg.diff, seed: cfg.seed, players: party }, (t, d) => this.emit(t, d));
       this.enemies = this.sim.enemies;
       for (const p of party) { const P = this.sim.P.get(p.id); if (P) Object.assign(P, { x: this.map.start.x, z: this.map.start.z }); }
     }
@@ -45,7 +51,7 @@ export class Game {
     this.aimP = { x: this.local.x, z: this.local.z - 5 };
     this.ui.startRun(this);
     if (cfg.mode === 'infinity') this.ui.announce('INFINITY', 'Survive as long as you can', 'big');
-    else this.ui.announce(this.map.name.toUpperCase(), (cfg.diffName || '') + ' · Walk into the first ' + ({ crystal: 'cave room', forest: 'clearing', lava: 'cavern' }[cfg.map] || 'room'), 'big');
+    else this.ui.announce(this.map.name.toUpperCase(), (cfg.diffName || '') + ' · Walk into the first ' + (ROOM_WORD[cfg.map] || 'room'), 'big');
     this.audio.setMenu(false);
   }
   get fx() { return this.stage.fx; }
@@ -95,7 +101,7 @@ export class Game {
   netAct(a, d) { if (this.net && this.net.active) this.net.send({ t: 'act', a, d }); }
   castAbility(p, id, P, slot) {
     this.abil.cast(p, id, P); this.ui.used(slot);
-    if (this.net && this.net.active) this.net.send({ t: 'ab', id, P: { x: P.x, z: P.z, yaw: P.yaw, ax: P.ax, az: P.az, seed: P.seed, mods: { aoe: P.mods.aoe, range: P.mods.range, echo: P.mods.echo, durK: P.mods.durK } } });
+    if (this.net && this.net.active) this.net.send({ t: 'ab', id, P: { x: P.x, z: P.z, yaw: P.yaw, ax: P.ax, az: P.az, tgt: P.tgt || 0, seed: P.seed, mods: { aoe: P.mods.aoe, range: P.mods.range, echo: P.mods.echo, durK: P.mods.durK } } });
   }
   // ---------- ultimates ----------
   requestUlt(p, yaw) {
@@ -135,7 +141,7 @@ export class Game {
     const fx = this.fx, me = this.me;
     switch (t) {
       case 'spawn': fx.decal({ x: d.x, z: d.z, r: 0.9 * (d.elite ? 1.4 : 1), dur: 0.8, col: d.elite ? '#b46bff' : '#5aff3a' }); fx.burst('dust', d.x, 0, d.z, { n: 5, col: '#3a4a2a' }); fx.burst('goo', d.x, 0.2, d.z, { n: 4 }); if (Math.random() < 0.3) this.sfx('spawn', d.x, d.z, 0.6); if (d.elite) fx.burst('magic', d.x, 0.3, d.z, { cols: ELEM_COLS.void, n: 8 }); break;
-      case 'tele': if (d.shape === 'circle') fx.decal({ x: d.x, z: d.z, r: d.r, dur: d.dur, col: d.col }); else fx.decal({ x: d.x, z: d.z, w: d.w, l: d.l, yaw: d.yaw, dur: d.dur, col: d.col }); if (d.r > 2.5 || d.l > 6) this.sfx('warn', d.x, d.z, 0.5); break;
+      case 'tele': if (d.pid && d.pid !== me) break; if (d.shape === 'circle') fx.decal({ x: d.x, z: d.z, r: d.r, dur: d.dur, col: d.col }); else fx.decal({ x: d.x, z: d.z, w: d.w, l: d.l, yaw: d.yaw, dur: d.dur, col: d.col, a: d.soft ? 0.6 : 1 }); if (d.r > 2.5 || d.l > 6) this.sfx('warn', d.x, d.z, 0.5); break;
       case 'eatk':
         if (d.phase === 'wind' && Math.random() < 0.35) this.sfx('growl', d.x ?? this.local.x, d.z ?? this.local.z, 0.6);
         if (d.phase === 'bite') { const e = this.findE(d.id); if (e) this.sfx('bite', e.x, e.z, 0.7); }
@@ -144,7 +150,13 @@ export class Game {
         break;
       case 'phit': if (d.pid === me) this.local.onHit(d); else { const r = this.remotes.get(d.pid); if (r) r.bean.hit(0.8); } break;
       case 'eproj': this.addEProj(d); this.sfx('spit', d.x, d.z, 0.7); break;
-      case 'splat': { const p = this.eproj.get(d.id); if (p) { p.dead = true; } if (p && p.col) { fx.burst('fire', d.x, 0.8, d.z, { n: 10, scale: 1.2 }); fx.burst('explosion', d.x, 0.6, d.z, { cols: ELEM_COLS.fire, scale: 0.6 }); this.sfx('explode', d.x, d.z, 0.5); } else { fx.burst('goo', d.x, 0.8, d.z, { n: 8, scale: 1.1 }); fx.burst('poison', d.x, 0.5, d.z, { n: 4 }); this.sfx('splat', d.x, d.z, 0.6); } break; }
+      case 'splat': {
+        const p = this.eproj.get(d.id); if (p) p.dead = true; const el = p ? p.el : 'poison';
+        if (el === 'fire') { fx.burst('fire', d.x, 0.8, d.z, { n: 10, scale: p && p.big ? 1.2 : 0.8 }); if (p && p.big) { fx.burst('explosion', d.x, 0.6, d.z, { cols: ELEM_COLS.fire, scale: 0.6 }); this.sfx('explode', d.x, d.z, 0.5); } else this.sfx('splat', d.x, d.z, 0.6); }
+        else if (el === 'ice') { fx.burst('ice', d.x, 0.8, d.z, { n: 9 }); this.sfx('ice', d.x, d.z, 0.5); }
+        else if (el === 'void') { fx.burst('magic', d.x, 0.8, d.z, { n: 9, cols: ELEM_COLS.void }); fx.burst('souls', d.x, 0.5, d.z, { n: 2 }); this.sfx('void', d.x, d.z, 0.45); }
+        else { fx.burst('goo', d.x, 0.8, d.z, { n: 8, scale: 1.1 }); fx.burst('poison', d.x, 0.5, d.z, { n: 4 }); this.sfx('splat', d.x, d.z, 0.6); }
+        break; }
       case 'hit': if (d.pid !== me || d.dot || d.u) { const e = this.findE(d.id); const x = e ? e.x : d.x, z = e ? e.z : d.z; fx.num(x, 1.6 + (e && e.y || 0) + (d.u ? 0.6 : 0), z, d.dmg, d.u ? d.elem + ' ult' : d.dot ? d.elem + ' dot' : d.elem + (d.pid === me ? '' : ' other'), d.crit); if (!d.dot && e) { e.hit = 1; this.elemBurst(d.elem, x, 0.9, z); } } break;
       case 'die': {
         fx.burst('goo', d.x, 0.6, d.z, { n: 14, scale: 1.3 }); fx.burst('dust', d.x, 0, d.z, { n: 4 }); fx.burst('coins', d.x, 0.6, d.z, { n: Math.min(8, 2 + d.coins) });
@@ -173,13 +185,16 @@ export class Game {
   findE(id) { if (this.host) return this.sim.byId.get(id); return this.mirror.get(id); }
   addCoins(n) { this.coins += n; this.app.save.addCoins(n); }
   // ---------- enemy goo projectiles (just visuals: the leader decides hits) ----------
-  addEProj(d) { const p = { ...d, t: 0, dead: false, orb: this.fx.orb({ x: d.x, y: 1.1, z: d.z, r: d.big ? 0.6 : 0.32, col: d.col || '#5aff3a', rim: d.rim || '#e0ffb0', dur: d.life + 0.2 }) }; this.eproj.set(d.id, p); }
+  addEProj(d) {
+    const el = PROJ[d.elem] ? d.elem : d.col ? 'fire' : 'poison', C = PROJ[el];
+    const p = { ...d, el, tc: C[2], t: 0, dead: false, orb: this.fx.orb({ x: d.x, y: 1.1, z: d.z, r: d.big ? 0.6 : 0.32, col: d.col || C[0], rim: d.rim || C[1], dur: d.life + 0.2 }) }; this.eproj.set(d.id, p);
+  }
   updateEProj(dt) {
     for (const [id, p] of this.eproj) {
       p.t += dt; p.x += p.vx * dt; p.z += p.vz * dt;
       if (p.dead || p.t > p.life) { p.orb.visible = false; this.eproj.delete(id); continue; }
       p.orb.position.set(p.x, 1.1 + Math.sin(p.t * 9) * 0.05, p.z);
-      if (Math.random() < 0.7) this.fx.spawn(p.col ? { x: p.x, y: 1.1, z: p.z, vx: rand(-0.6, 0.6), vy: rand(0, 1), vz: rand(-0.6, 0.6), life: 0.4, s0: 0.5, s1: 0.05, col: p.col, add: true } : { x: p.x, y: 1.1, z: p.z, vx: rand(-0.5, 0.5), vy: rand(-0.5, 0.5), vz: rand(-0.5, 0.5), life: 0.35, s0: 0.22, s1: 0.05, col: '#7dff4a', f: PF.goo, add: false });
+      if (Math.random() < 0.7) this.fx.spawn(p.el === 'fire' ? { x: p.x, y: 1.1, z: p.z, vx: rand(-0.6, 0.6), vy: rand(0, 1), vz: rand(-0.6, 0.6), life: 0.4, s0: p.big ? 0.5 : 0.3, s1: 0.05, col: p.tc, f: PF.flame } : p.el === 'ice' ? { x: p.x, y: 1.1, z: p.z, vx: rand(-0.5, 0.5), vy: rand(-0.5, 0.5), vz: rand(-0.5, 0.5), life: 0.45, s0: 0.2, s1: 0.03, col: p.tc, f: PF.snow, vr: rand(-4, 4) } : p.el === 'void' ? { x: p.x, y: 1.1, z: p.z, vx: rand(-0.4, 0.4), vy: rand(0, 0.8), vz: rand(-0.4, 0.4), life: 0.5, s0: 0.26, s1: 0.03, col: p.tc, f: PF.soul } : { x: p.x, y: 1.1, z: p.z, vx: rand(-0.5, 0.5), vy: rand(-0.5, 0.5), vz: rand(-0.5, 0.5), life: 0.35, s0: 0.22, s1: 0.05, col: p.tc, f: PF.goo, add: false });
     }
   }
   // ---------- boss ----------
@@ -187,7 +202,7 @@ export class Game {
     this.boss = makeBoss(this, this.map.boss, d);
     this.ui.cine(true, { label: this.boss.title.toUpperCase(), name: this.boss.name, cols: this.boss.cols });
   }
-  // ---------- upgrades every 10 waves ----------
+  // ---------- upgrades every 5 waves ----------
   openUpgrades(wave) {
     this.state = 'upgrade'; this.input.reset(); this.sfx('upgrade');
     const cards = rollUpgrades(this.local, wave);
@@ -216,7 +231,7 @@ export class Game {
   // for their weapon and upgrades, and nobody can send an endless stream of hits
   remoteHits(pid, list) {
     const pl = this.remotes.get(pid); if (!pl || !pl.alive || this.cine.active) return;
-    const W = WEAPONS[pl.wid] || WEAPONS.basic, M = this.modsOf(pid), cap = W.dmg * 16 * M.dmg * 1.8 + 40, now = this.time;
+    const W = WEAPONS[pl.wid] || WEAPONS.basic, M = this.modsOf(pid), cap = W.dmg * 16 * M.dmg * Math.max(M.abil || 1, M.swing || 1) * 1.8 * (pl.dmgK || 1.6) + 40, now = this.time;
     const B = this.hitBudget[pid] || (this.hitBudget[pid] = { t: now, n: 0 }); if (now - B.t > 1) { B.t = now; B.n = 0; }
     const ok = [];
     for (const h of list.slice(0, 40)) {
@@ -245,7 +260,7 @@ export class Game {
   allPicked() { clearTimeout(this.pickTimer); if (this.state !== 'upgrade' && !this.sim.paused) return; this.picks.clear(); this.sim.resume(); this.emit('resume', {}); }
   // ---------- death and the end ----------
   onLocalDeath() {
-    this.dead = true; this.ui.showDeath(this.cfg.party && this.cfg.party.length > 1);
+    this.dead = true; this.clearTarget(); this.ui.showDeath(this.cfg.party && this.cfg.party.length > 1);
     const P = this.sim && this.sim.P.get(this.me); if (P) P.alive = false;
     if (this.host) this.checkLose();
   }
@@ -257,9 +272,70 @@ export class Game {
     if (win) this.app.save.markCleared(this.cfg.map, this.cfg.diff);
     setTimeout(() => this.ui.results({ win, mode: this.cfg.mode, map: this.map.name, diff: this.cfg.diffName, wave: this.wave, coins: this.coins, kills: this.local.stats.kills, dmg: Math.round(this.local.stats.dmg), best }), win ? 1800 : 1200);
   }
+  // ---------- target lock: click (PC) or tap (iPad) a pea ----------
+  mkMarker() {
+    const g = new THREE.Group(), col = '#ffd84a';
+    const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.84, 1, 48), mat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.1; g.add(ring);
+    const ticks = new THREE.Group(); ticks.position.y = 0.11; g.add(ticks);
+    for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.RingGeometry(1.14, 1.32, 10, 1, i * Math.PI / 2 - 0.34, 0.68), mat); t.rotation.x = -Math.PI / 2; ticks.add(t); }
+    const chev = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.44, 4), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); chev.rotation.x = Math.PI; g.add(chev);
+    fxLayer(g); g.visible = false; this.stage.scene.add(g);
+    this.marker = { g, ring, ticks, chev, mat, pop: 0 };
+  }
+  setTarget(e) {
+    if (this.target === e.id) return;
+    if (this.lockE) this.lockE.lock = false;
+    this.target = e.id; this.lockE = e; e.lock = true; this.marker.pop = 1;
+    this.sfx('lock', e.x, e.z, 0.9);
+    this.fx.ring({ x: e.x, z: e.z, r0: 2.4, r1: Math.max(0.8, 0.6 * (e.scale || 1)), dur: 0.22, cols: ['#ffffff', '#ffd84a', '#ff9a1a'], flash: false });
+  }
+  clearTarget() { if (this.lockE) this.lockE.lock = false; this.target = 0; this.lockE = null; if (this.marker) this.marker.g.visible = false; }
+  // the pea under a screen point, measured where each pea is drawn (its body from feet to head)
+  peaAt(px, py, touch) {
+    const st = this.stage; let best = null, bd = touch ? 42 : 20;
+    for (const e of this.enemies) {
+      if (e.st === 'dead' || (e.st === 'rise' && e.spawn < 0.35)) continue;
+      const sc = e.scale || 1, y0 = e.y || 0;
+      st.toScreen(e.x, y0 + 0.15 * sc, e.z, _sA); if (!_sA.vis) continue;
+      const ax = _sA.x, ay = _sA.y; st.toScreen(e.x + 1, y0 + 0.15 * sc, e.z, _sB); const ppm = Math.abs(_sB.x - ax);
+      st.toScreen(e.x, y0 + 1.3 * sc, e.z, _sB);
+      const d = segD(px, py, ax, ay, _sB.x, _sB.y) - 0.55 * sc * ppm;
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+  updateTarget(inp) {
+    const L = this.local, pt = inp.tap || inp.click;
+    if (pt && this.state === 'play' && L.alive && !this.cine.active) {
+      const e = this.peaAt(pt.x, pt.y, !!inp.tap);
+      if (e) this.setTarget(e);
+      else if (inp.tap && !inp.tap.j) this.clearTarget();      // tapping empty ground lets go
+      else if (inp.click && this.lockE) { this.stage.groundAt(pt.x, pt.y, _gp); if (Math.hypot(_gp.x - this.lockE.x, _gp.z - this.lockE.z) > 6) this.clearTarget(); }   // so does clicking far away from it
+    }
+    if (this.target) {
+      const e = this.findE(this.target);
+      // it lets go by itself when the pea dies or gets too far away
+      if (!e || e !== this.lockE || e.st === 'dead' || e.gone || !L.alive || Math.hypot(e.x - L.x, e.z - L.z) > 18) this.clearTarget();
+      else e.lock = true;
+    }
+  }
+  updateMarker(rdt) {
+    const M = this.marker, e = this.lockE;
+    if (!e || !this.target || this.cine.active || this.state === 'over') { M.g.visible = false; return; }
+    const t = this.stage.time, sc = e.scale || 1; M.pop = Math.max(0, M.pop - rdt * 4);
+    const rr = Math.max(0.78, 0.62 * sc) * (1 + M.pop * 0.6);
+    M.g.visible = true; M.g.position.set(e.x, 0, e.z);
+    M.ring.scale.setScalar(rr * (1 + 0.05 * Math.sin(t * 7))); M.ticks.scale.setScalar(rr); M.ticks.rotation.y += rdt * 1.8;
+    M.chev.position.y = (e.y || 0) + 1.7 * sc + 0.4 + Math.sin(t * 5.5) * 0.12; M.chev.rotation.y += rdt * 3;
+    M.mat.opacity = 0.72 + 0.25 * Math.sin(t * 8);
+  }
   // ---------- per frame ----------
   aimPoint() {
-    const inp = this.input, L = this.local;
+    const inp = this.input, L = this.local, T = this.lockE;
+    // locked on: attacks, abilities and facing all go at the target
+    if (T && this.target) { this.aimP.x = T.x; this.aimP.z = T.z; this.aimP.lock = true; return this.aimP; }
+    this.aimP.lock = false;
     if (inp.lastPointer === 'mouse' && !TOUCH) { this.stage.groundAt(inp.mouse.x, inp.mouse.y, this.aimP); return this.aimP; }
     // touch: aim at the nearest zombie in front (or any close one), else straight ahead
     let best = null, bs = 1e9;
@@ -281,6 +357,7 @@ export class Game {
     this.time += gdt;
     if (inp.wheel && !cine) this.stage.dist = clamp(this.stage.dist + inp.wheel * 1.5, 16, 32);
     if (inp.pressed('pause') && this.state !== 'over') this.ui.togglePause(this);
+    this.updateTarget(inp);
     const aim = this.aimPoint();
     const intro = this.boss && this.boss.introActive;
     const L = this.local, frozen = cine || paused || this.state === 'over' || intro;
@@ -300,6 +377,7 @@ export class Game {
     // camera: follow your bean with a little look-ahead toward the aim; in a boss fight it also leans toward
     // the boss and pulls back a little, so you always see both of you
     let ax = clamp((aim.x - L.x) * 0.12, -1.6, 1.6), az = clamp((aim.z - L.z) * 0.12, -1.6, 1.6);
+    if (aim.lock) { ax = clamp((aim.x - L.x) * 0.3, -3, 3); az = clamp((aim.z - L.z) * 0.3, -3, 3); }   // keep you and your target in view
     const fxp = this.dead ? this.spectate() : L;
     const be = this.boss && !this.boss.dead && !this.boss.introActive ? this.boss.e : null; let extra = 0;
     if (be && be.st !== 'dead') {
@@ -312,6 +390,7 @@ export class Game {
     const cb = cine && this.cine.bean ? this.cine.bean.root.position : null;
     CUT.p.value.set(cb ? cb.x : fxp.x, (cb ? cb.y : (fxp.y || 0)) + 0.9, cb ? cb.z : fxp.z); CUT.c.value.copy(this.stage.cam.position); CUT.r.value = 2.6; CUT.k.value = cine ? 0.4 : 0;
     CUT.q.value.copy(cine && this.stage.cineCam ? this.stage.cineCam.look : CUT.p.value);   // films: keep what the camera looks at visible too
+    this.updateMarker(rdt);
     this.audio.listen(fxp.x, fxp.z);
     this.audio.setFight(this.enemies.length ? Math.min(1, this.enemies.length / 8) : 0);
     // screen effects fade
@@ -357,6 +436,7 @@ export class Game {
     for (const b of this.beans) { if (b.trail) this.fx.removeTrail(b.trail); b.dispose(); }
     for (const p of this.eproj.values()) p.orb.visible = false;
     if (this.boss) this.boss.dispose();
+    this.marker.g.removeFromParent(); this.marker.g.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.cine.dispose(); this.abil.clear(); this.fx.clear(); this.stage.clearMap(); this.stage.drawEnemies([]);
     const F = this.stage.post.fx; F.flash = 0; F.impact = 0; F.sat = 1; F.dark = 0; F.tintK = 0; F.aberr = 0; F.vign = 0.32;
     this.stage.cineCam = null; this.stage.extraDist = 0; CUT.r.value = 0; CUT.k.value = 0;

@@ -19,7 +19,7 @@ class Ctx {
     this.x = P.x; this.z = P.z; this.yaw = P.yaw; this.own = !!P.own; this.R = rng((P.seed || 1) * 7919 + 17);
     this.ax = P.ax ?? P.x + Math.sin(P.yaw) * 6; this.az = P.az ?? P.z + Math.cos(P.yaw) * 6;
     this.m = P.mods || NOMODS; this.W = WEAPONS[caster.wid]; this.cols = def.cols || this.W.col; this.ghost = !!P.ghost; this.dmgK = P.ghost ? 0.5 : 1;
-    this.tasks = []; this.T = 0; this.n = 0; this.id = P.cid;
+    this.tasks = []; this.T = 0; this.n = 0; this.id = P.cid; this.tgt = +P.tgt || 0;   // tgt: the pea you locked on to
   }
   // ----- time -----
   at(t, f) { this.tasks.push({ t, f, done: false }); }
@@ -42,14 +42,18 @@ class Ctx {
   circle(x, z, r) { return this.foes().filter(e => Math.hypot(e.x - x, e.z - z) < r + e.r * 0.7); }
   arc(x, z, yaw, span, r) { const h = span * DEG / 2; return this.foes().filter(e => { const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz); if (d > r + e.r * 0.7) return false; if (d < 1.2) return true; return Math.abs(wrapAngle(Math.atan2(dx, dz) - yaw)) < h + Math.asin(Math.min(1, e.r / d)); }); }
   line(x0, z0, x1, z1, w) { return this.foes().filter(e => segDist(e.x, e.z, x0, z0, x1, z1) < w / 2 + e.r * 0.7); }
-  nearest(x, z, r, n = 1, skip = null) { return this.foes().filter(e => !skip || !skip.has(e.id)).map(e => [e, Math.hypot(e.x - x, e.z - z)]).filter(a => a[1] < r).sort((a, b) => a[1] - b[1]).slice(0, n).map(a => a[0]); }
+  nearest(x, z, r, n = 1, skip = null) {
+    const L = this.foes().filter(e => !skip || !skip.has(e.id)).map(e => [e, Math.hypot(e.x - x, e.z - z)]).filter(a => a[1] < r).sort((a, b) => a[1] - b[1]);
+    if (this.tgt) { const i = L.findIndex(a => a[0].id === this.tgt); if (i > 0) L.unshift(L.splice(i, 1)[0]); }   // the locked target goes first
+    return L.slice(0, n).map(a => a[0]);
+  }
   // ----- damage (only the caster's own machine) -----
   // o: { elem, kb, up, stun, slow:[k,t], freeze, from:[x,z], crit, k(e), heavy, cols, noExtra }
   deal(list, mul, o = {}) {
     if (!this.own || !list.length) return list;
-    const m = this.m, base = this.W.dmg * mul * (m.dmg || 1) * this.dmgK, el = o.elem || this.def.elem || 'normal';
+    const m = this.m, base = this.W.dmg * mul * (m.dmg || 1) * (m.abil || 1) * this.dmgK, el = o.elem || this.def.elem || 'normal';
     const fx0 = o.from ? o.from[0] : this.cx, fz0 = o.from ? o.from[1] : this.cz;
-    const cc = (this.W.crit || 0.08) + (o.crit || 0) + (this.c.critNext ? 1 : 0);
+    const cc = (this.W.crit || 0.08) + (o.crit || 0) + (m.crit || 0) + (this.c.critNext ? 1 : 0);
     const hits = list.map(e => {
       let dx = e.x - fx0, dz = e.z - fz0, d = Math.hypot(dx, dz); if (d < 0.05) { dx = Math.sin(this.yaw); dz = Math.cos(this.yaw); d = 1; }
       const crit = this.R() < cc;

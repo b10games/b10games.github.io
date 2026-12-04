@@ -4,14 +4,39 @@ import { THREE, clamp, damp, dampAngle, wrapAngle, lerp, rand, TAU, DEG } from '
 import { WEAPONS } from './weapons.js';
 import { ABIL } from './abilities.js';
 
-export const SPEED = 6.4, ROLL_T = 0.36, ROLL_D = 5.4, ROLL_CD = 0.5, JUMP_V = 8.6, GRAV = 26;
+export const SPEED = 6.4, ROLL_T = 0.34, ROLL_D = 5.4, ROLL_CD = 0.38, JUMP_V = 8.6, GRAV = 26;
 export const ULT_NEED = 2500;            // damage dealt to fill the ultimate meter (kills add a little)
-export const BASE_HP = 200;
+export const BASE_HP = 260;
 // what a weapon's normal swings do on top of damage
 export const BASIC = { basic: { elem: 'normal', kb: 4 }, great: { elem: 'fire', kb: 7, heavy: true }, katana: { elem: 'bleed', kb: 3 }, daggers: { elem: 'poison', kb: 2 },
   axe: { elem: 'bleed', kb: 6, heavy: true }, spear: { elem: 'shock', kb: 4 }, hammer: { elem: 'normal', kb: 9, heavy: true, stun: 0.5 }, scythe: { elem: 'void', kb: 5 }, crystal: { elem: 'ice', kb: 4 }, energy: { elem: 'void', kb: 5 } };
 const HEAVY_ANIMS = { heavy: 1, slam: 1, jump: 1 };
-export const newMods = () => ({ dmg: 1, cd: 1, aoe: 1, range: 1, dotK: 1, durK: 1, atk: 1, ultK: 1, vamp: 0, hp: 0, shock: 0, chain: 0, echo: 0, burn: 0, toxic: 0, frost: 0, picks: [] });
+// mods: everything that changes how you fight (upgrade picks + armor). dmg: all damage, abil: E/R/T damage, swing: normal attacks,
+// crit: extra crit chance, armorK: armor effects, def: damage taken is cut by this share
+export const newMods = () => ({ dmg: 1, cd: 1, aoe: 1, range: 1, dotK: 1, durK: 1, atk: 1, ultK: 1, vamp: 0, hp: 0, shock: 0, chain: 0, echo: 0, burn: 0, toxic: 0, frost: 0,
+  abil: 1, swing: 1, crit: 0, armorK: 1, picks: [] });
+// which upgrades show on your weapon (fire, goo, frost, sparks...): a small bitmask that is also sent to the party
+export const auraBits = m => (m.burn ? 1 : 0) | (m.toxic ? 2 : 0) | (m.frost ? 4 : 0) | (m.chain ? 8 : 0) | (m.vamp ? 16 : 0) | (m.echo ? 32 : 0) | (m.shock ? 64 : 0) | (m.dmg * (m.swing || 1) > 1.5 ? 128 : 0);
+const _ab = new THREE.Vector3(), _at = new THREE.Vector3();
+const AURA = [
+  [1, (fx, x, y, z) => fx.spawn({ x, y, z, vx: rand(-0.3, 0.3), vy: rand(1.2, 2.4), vz: rand(-0.3, 0.3), life: rand(0.3, 0.5), s0: rand(0.18, 0.3), s1: 0.04, col: Math.random() < 0.5 ? '#ffd25a' : '#ff6a1a', f: 7, drag: 1 })],
+  [2, (fx, x, y, z) => fx.spawn({ x, y, z, vx: 0, vy: rand(-1.5, -0.6), vz: 0, life: rand(0.35, 0.6), s0: rand(0.1, 0.16), s1: 0.04, col: '#8cff3a', f: 13, add: false, g: 6 })],
+  [4, (fx, x, y, z) => fx.spawn({ x, y, z, vx: rand(-0.4, 0.4), vy: rand(-0.3, 0.4), vz: rand(-0.4, 0.4), life: rand(0.4, 0.7), s0: rand(0.1, 0.18), s1: 0.02, col: '#dff8ff', f: 11, vr: rand(-4, 4) })],
+  [8, (fx, x, y, z) => fx.spawn({ x, y, z, vx: rand(-2, 2), vy: rand(-1, 2), vz: rand(-2, 2), life: rand(0.08, 0.16), s0: rand(0.2, 0.32), s1: 0.05, col: '#fff27a', f: 14, vr: rand(-9, 9) })],
+  [16, (fx, x, y, z) => fx.spawn({ x, y, z, vx: rand(-0.3, 0.3), vy: rand(0.4, 1), vz: rand(-0.3, 0.3), life: rand(0.5, 0.8), s0: rand(0.12, 0.2), s1: 0.02, col: '#ff2a4a', f: 10 })],
+  [32, (fx, x, y, z) => fx.spawn({ x, y, z, vx: rand(-0.2, 0.2), vy: rand(0.2, 0.6), vz: rand(-0.2, 0.2), life: rand(0.5, 0.9), s0: rand(0.14, 0.24), s1: 0.02, col: '#b98cff', f: 2 })],
+  [64, (fx, x, y, z) => fx.spawn({ x, y, z, vx: rand(-1, 1), vy: rand(0, 1.2), vz: rand(-1, 1), life: rand(0.15, 0.3), s0: rand(0.1, 0.2), s1: 0.02, col: '#ffb46a', f: 1 })],
+  [128, (fx, x, y, z) => fx.spawn({ x, y, z, vx: 0, vy: rand(0.1, 0.4), vz: 0, life: rand(0.25, 0.45), s0: rand(0.16, 0.26), s1: 0.02, col: '#ffffff', f: 2 })]
+];
+// little particles from the blade for every upgrade that has a look (shown on your bean and your friends' beans)
+export function weaponAura(fx, bean, bits, dt, st) {
+  if (!bits || !bean.W || !bean.wpn.length || !bean.root.visible) return;
+  st.t = (st.t || 0) - dt; if (st.t > 0) return; st.t = 0.045 / Math.max(0.35, fx.q);
+  const on = AURA.filter(a => bits & a[0]); if (!on.length) return;
+  st.i = ((st.i || 0) + 1) % on.length;
+  const i = (Math.random() * bean.wpn.length) | 0; bean.bladeWorld(i, _ab, _at);
+  const k = rand(0.35, 1); on[st.i][1](fx, lerp(_ab.x, _at.x, k), lerp(_ab.y, _at.y, k), lerp(_ab.z, _at.z, k));
+}
 
 export function arcQuery(list, x, z, yaw, span, r) {
   const h = span * DEG / 2, out = [];
@@ -31,7 +56,7 @@ export class Player {
     this.mods = o.mods || newMods(); this.maxHp = BASE_HP + this.mods.hp; this.hp = this.maxHp; this.alive = true;
     this.rollT = 0; this.rollCd = 0; this.rdx = 0; this.rdz = 1; this.inv = 0; this.lockT = 0; this.lockK = 1; this.noAtk = false; this.mv = null;
     this.atkT = 0; this.ci = 0; this.lastAtk = -9; this.buffer = 0; this.aimYaw = Math.PI; this.faceT = 0;
-    this.cd = { E: 0, R: 0, T: 0 }; this.ult = 0; this.vanishT = 0; this.critNext = false; this.busyWeapon = 0; this.hurtT = 0; this.stats = { dmg: 0, kills: 0 };
+    this.cd = { E: 0, R: 0, T: 0 }; this.ult = 0; this.vanishT = 0; this.chillT = 0; this.critNext = false; this.busyWeapon = 0; this.hurtT = 0; this.stats = { dmg: 0, kills: 0 };
   }
   setWeapon(wid) { this.wid = wid; this.W = WEAPONS[wid]; this.B = BASIC[wid]; this.bean.setWeapon(wid); }
   abilityId(slot) { return this.W.abil['ERTV'.indexOf(slot)]; }
@@ -46,12 +71,14 @@ export class Player {
   teleport(x, z, yaw) { this.x = x; this.z = z; this.mv = null; if (yaw !== undefined) this.yaw = this.aimYaw = yaw; this.syncBean(); }
   busy() { return this.rollT > 0 || !!this.mv || this.lockT > 0 || !!this.busyWeapon; }
   face(yaw) { this.yaw = this.aimYaw = yaw; this.faceT = 0.3; }
+  get aura() { return auraBits(this.mods); }
   vanish(t) { this.vanishT = t; }
   // ----- input -----
   update(dt, inp, aim, frozen) {
     const g = this.g;
     this.cd.E = Math.max(0, this.cd.E - dt); this.cd.R = Math.max(0, this.cd.R - dt); this.cd.T = Math.max(0, this.cd.T - dt);
     this.rollCd -= dt; this.inv -= dt; this.lockT -= dt; this.atkT -= dt; this.buffer -= dt; this.faceT -= dt; this.hurtT -= dt;
+    if (this.chillT > 0) { this.chillT -= dt; if (Math.random() < 0.35) g.fx.spawn({ x: this.x + rand(-0.4, 0.4), y: rand(0.3, 1.4), z: this.z + rand(-0.4, 0.4), vy: rand(-0.2, 0.3), life: 0.6, s0: 0.14, s1: 0.03, col: '#dff8ff', f: 11, vr: rand(-3, 3) }); }
     if (this.vanishT > 0) { this.vanishT -= dt; this.setGhost(this.vanishT > 0); }
     if (!this.alive || frozen) { this.syncBean(dt, frozen); return; }
     const ay = Math.atan2(aim.x - this.x, aim.z - this.z);
@@ -67,7 +94,7 @@ export class Player {
     }
     // ----- movement -----
     let mx = inp ? inp.move.x : 0, mz = inp ? inp.move.z : 0;
-    let k = 1; if (this.atkT > 0) k = 0.32; if (this.lockT > 0) k = Math.min(k, this.lockK);
+    let k = 1; if (this.atkT > 0) k = 0.32; if (this.lockT > 0) k = Math.min(k, this.lockK); if (this.chillT > 0) k *= 0.65;
     if (this.mv) {
       const M = this.mv; M.t += dt; const u = Math.min(1, M.t / M.dur), e = M.ease ? 1 - Math.pow(1 - u, 2.2) : u;
       this.x = lerp(M.x0, M.x1, e); this.z = lerp(M.z0, M.z1, e); this.y = M.h * 4 * u * (1 - u);
@@ -87,9 +114,11 @@ export class Player {
     let tgt = null;
     if (this.atkT > 0 || this.faceT > 0 || this.lockT > 0) tgt = this.aimYaw;
     else if (this.rollT > 0) tgt = Math.atan2(this.rdx, this.rdz);
+    else if (aim.lock && Math.hypot(aim.x - this.x, aim.z - this.z) < 14) tgt = Math.atan2(aim.x - this.x, aim.z - this.z);   // locked on: keep facing it while you move
     else if (Math.hypot(this.vx, this.vz) > 0.6) tgt = Math.atan2(this.vx, this.vz);
     if (tgt !== null) this.yaw = dampAngle(this.yaw, tgt, this.atkT > 0 ? 30 : 15, dt);
     this.syncBean(dt);
+    weaponAura(g.fx, this.bean, auraBits(this.mods), dt, this.auraSt || (this.auraSt = {}));
   }
   syncBean(dt = 0, frozen) {
     const b = this.bean; b.root.position.set(this.x, this.y, this.z); b.root.rotation.y = this.yaw;
@@ -133,7 +162,7 @@ export class Player {
       g.shake(0.3, this.x, this.z, true); g.sfx('thud', fx, fz, 0.8);
     }
     if (!list.length) return;
-    const mul = (fin ? 1.35 : 1) * (anim === 'jump' ? 1.5 : 1) * (spin ? 0.8 : 1) * this.mods.dmg, crit0 = (W.crit || 0.08) + (this.critNext ? 1 : 0);
+    const mul = (fin ? 1.35 : 1) * (anim === 'jump' ? 1.5 : 1) * (spin ? 0.8 : 1) * this.mods.dmg * (this.mods.swing || 1), crit0 = (W.crit || 0.08) + (this.mods.crit || 0) + (this.critNext ? 1 : 0);
     this.critNext = false;
     const hits = list.map(e => {
       let dx = e.x - this.x, dz = e.z - this.z, d = Math.hypot(dx, dz) || 1; const crit = Math.random() < crit0;
@@ -151,7 +180,7 @@ export class Player {
     const id = this.abilityId(slot), def = ABIL[id];
     this.aimYaw = ay; this.yaw = ay; this.atkT = 0; this.vx *= 0.3; this.vz *= 0.3;
     this.cd[slot] = def.cd * this.mods.cd;
-    const P = { x: this.x, z: this.z, yaw: ay, ax: aim.x, az: aim.z, seed: (Math.random() * 1e9) | 0, own: true, mods: this.mods };
+    const P = { x: this.x, z: this.z, yaw: ay, ax: aim.x, az: aim.z, tgt: aim.lock ? g.target : 0, seed: (Math.random() * 1e9) | 0, own: true, mods: this.mods };
     g.castAbility(this, id, P, slot);
   }
   tryUlt(aim, ay) {
@@ -172,6 +201,7 @@ export class Player {
     this.vx += dx / L * kb; this.vz += dz / L * kb;
     this.g.fx.num(this.x, 2.2, this.z, dmg, 'hurt'); this.g.fx.burst('hit', this.x, 1, this.z, { cols: ['#ffffff', '#ff5050', '#8a0a1a'], scale: 0.8 });
     if (d.elem === 'poison') this.g.fx.burst('goo', this.x, 1, this.z, { n: 6 });
+    if (d.elem === 'ice') { this.chillT = 1.4; this.g.fx.burst('ice', this.x, 1, this.z, { n: 6 }); }   // frost spit chills you for a moment
     this.g.shake(0.3 + Math.min(0.5, dmg / 60), this.x, this.z, true); this.g.sfx('hurt', this.x, this.z); this.g.ui.hurt(dmg / this.maxHp);
     if (this.hp <= 0) this.die();
     return true;
@@ -196,10 +226,10 @@ export class RemotePlayer {
   constructor(game, o) {
     this.g = game; this.id = o.id; this.name = o.name; this.color = o.color; this.bean = o.bean; this.wid = o.wid; this.W = WEAPONS[o.wid]; this.bean.setWeapon(o.wid);
     this.x = o.x || 0; this.z = o.z || 0; this.y = 0; this.yaw = 0; this.alive = true; this.hp = BASE_HP; this.maxHp = BASE_HP; this.r = 0.42;
-    this.buf = []; this.speed = 0; this.rollT = 0; this.ult = 0; this.vanishT = 0; this.busyWeapon = 0; this.critNext = false;
+    this.buf = []; this.speed = 0; this.rollT = 0; this.ult = 0; this.vanishT = 0; this.busyWeapon = 0; this.critNext = false; this.aura = 0; this.auraSt = {};
   }
   // a network state: { t, x, z, y, yaw, hp, mhp, al, ult }
-  push(s) { this.buf.push(s); if (this.buf.length > 20) this.buf.shift(); this.hp = s.hp; this.maxHp = s.mhp || this.maxHp; this.ult = s.ult || 0; if (s.al !== undefined) { if (this.alive && !s.al) this.bean.stopAct(); this.alive = !!s.al; } if (s.w && s.w !== this.wid) { this.wid = s.w; this.W = WEAPONS[s.w]; this.bean.setWeapon(s.w); } }
+  push(s) { this.buf.push(s); if (this.buf.length > 20) this.buf.shift(); this.hp = s.hp; this.maxHp = s.mhp || this.maxHp; this.ult = s.ult || 0; if (s.al !== undefined) { if (this.alive && !s.al) this.bean.stopAct(); this.alive = !!s.al; } if (s.w && s.w !== this.wid && WEAPONS[s.w]) { this.wid = s.w; this.W = WEAPONS[s.w]; this.bean.setWeapon(s.w); } this.aura = (s.au | 0) & 255; }
   update(dt, now, frozen) {
     if (frozen) { this.bean.update(0, { frozen: true }); return; }
     // show other players ~110 ms in the past, smoothly between the two states around that time
@@ -214,6 +244,7 @@ export class RemotePlayer {
     const m = this.bean.mat, ghost = this.vanishT > 0; if (m.transparent !== ghost) { m.transparent = ghost; m.opacity = ghost ? 0.35 : 1; m.needsUpdate = true; }
     const b2 = this.bean; b2.root.position.set(this.x, this.y, this.z); b2.root.rotation.y = this.yaw;
     b2.update(dt, { speed: this.speed > 0.4 ? this.speed : 0, grounded: this.y < 0.05, vy: 0, roll: this.rollT > 0 ? 1 - this.rollT / ROLL_T : -1, dead: !this.alive });
+    if (this.alive) weaponAura(this.g.fx, this.bean, this.aura, dt, this.auraSt);
   }
   act(a, d) {
     if (a === 'atk') { this.yaw = d.y; this.bean.play(d.a, { dur: d.d, mirror: !!d.m }); }

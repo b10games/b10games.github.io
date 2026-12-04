@@ -266,7 +266,7 @@ export class Horde {
       this.m4.compose(this.p, this.q, this.s); M.m.setMatrixAt(i, this.m4);
       M.A.setXYZW(i, z.phase, z.walk, z.atk, z.hit); M.B.setXYZW(i, z.dead, z.wob, z.seed, z.spawn);
       const t = z.tint; M.C.setXYZW(i, t ? t[0] : 0, t ? t[1] : 0, t ? t[2] : 0, t ? t[3] : 0);
-      if (z.bar && z.hpf < 1 && z.dead <= 0) this.bars.add(z.x, (z.y || 0) + 1.55 * z.scale, z.z, z.hpf, z.elite ? 1.3 : 0.9, z.elite);
+      if (z.bar && (z.hpf < 1 || z.lock) && z.dead <= 0) this.bars.add(z.x, (z.y || 0) + 1.55 * z.scale, z.z, z.hpf, z.lock ? 1.45 : z.elite ? 1.3 : 0.9, (z.elite ? 1 : 0) + (z.lock ? 2 : 0));
     }
     for (const M of this.meshes) { M.m.count = M.n; if (M.n) { M.m.instanceMatrix.needsUpdate = true; M.A.needsUpdate = M.B.needsUpdate = M.C.needsUpdate = true; } }
     this.bars.end();
@@ -275,9 +275,9 @@ export class Horde {
 }
 
 const BAR_VS = `attribute vec3 iPos; attribute vec3 iVal; varying vec2 vUv; varying vec3 vVal;
-void main(){ vUv = position.xy + 0.5; vVal = iVal; vec4 mv = modelViewMatrix * vec4(iPos, 1.); mv.xy += position.xy * vec2(iVal.y, 0.13); gl_Position = projectionMatrix * mv; }`;
+void main(){ vUv = position.xy + 0.5; vVal = iVal; vec4 mv = modelViewMatrix * vec4(iPos, 1.); mv.xy += position.xy * vec2(iVal.y, 0.13 + 0.05 * step(1.5, iVal.z)); gl_Position = projectionMatrix * mv; }`;
 const BAR_FS = `varying vec2 vUv; varying vec3 vVal;
-void main(){ vec2 q = abs(vUv - 0.5) * 2.; float edge = step(0.9, max(q.x * 1.0, q.y * 0.95)); vec3 fill = vVal.z > 0.5 ? vec3(0.75, 0.3, 1.) : vec3(1., 0.25, 0.2); vec3 c = vUv.x < vVal.x ? fill : vec3(0.12, 0.08, 0.14); gl_FragColor = vec4(mix(c, vec3(0.03, 0.02, 0.06), edge), 0.95); }`;
+void main(){ vec2 q = abs(vUv - 0.5) * 2.; float lk = step(1.5, vVal.z), el = step(0.5, vVal.z - lk * 2.); float edge = step(0.9 - lk * 0.1, max(q.x * (1. + lk * 0.04), q.y * 0.95)); vec3 fill = el > 0.5 ? vec3(0.75, 0.3, 1.) : vec3(1., 0.25, 0.2); vec3 c = vUv.x < vVal.x ? fill : vec3(0.12, 0.08, 0.14); gl_FragColor = vec4(mix(c, mix(vec3(0.03, 0.02, 0.06), vec3(1., 0.85, 0.3), lk), edge), 0.95); }`;
 class HpBars {
   constructor(scene, max) {
     this.max = max; const g = new THREE.InstancedBufferGeometry();
@@ -289,6 +289,6 @@ class HpBars {
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 10; fxLayer(this.mesh); scene.add(this.mesh); this.g = g;
   }
   begin() { this.n = 0; }
-  add(x, y, z, hp, w, elite) { if (this.n >= this.max) return; this.P.setXYZ(this.n, x, y, z); this.V.setXYZ(this.n, clamp(hp, 0, 1), w, elite ? 1 : 0); this.n++; }
+  add(x, y, z, hp, w, flags) { if (this.n >= this.max) return; this.P.setXYZ(this.n, x, y, z); this.V.setXYZ(this.n, clamp(hp, 0, 1), w, +flags || 0); this.n++; }   // flags: 1 elite, 2 locked on
   end() { this.g.instanceCount = this.n; this.P.needsUpdate = this.V.needsUpdate = true; }
 }

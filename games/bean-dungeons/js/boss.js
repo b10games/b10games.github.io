@@ -34,11 +34,13 @@ class BossBrain {
     const nx = gi ? gi.nx : 0, nz = gi ? gi.nz : -1;
     this.rm = rm; this.st = 'intro'; this.T = INTRO; this.cd = 1.4; this.last = null; this.stunT = 0; this.shield = false; this.shieldT = 0;
     this.enraged = false; this.summons = 0; this.dead = false; this.winT = -1; this.pending = []; this.walk = 0; this.chargeHit = new Set();
-    const np = this.sim.np, hp = Math.round(def.hp * this.D.bossHp * (1 + 0.6 * (np - 1)));
+    // boss health and damage follow the map, the difficulty and the party size (a party of 4 fights a much tougher boss)
+    const S = this.SC = this.sim.scale(), hp = Math.round(def.hp * S.bossHp);
+    this.gapK = S.bossGap * ({ easy: 1.2, hard: 0.9 }[this.sim.diffId] || 1);
     const K = { ...KINDS.brute, hp, dmg: def.dmg, spd: def.spd, r: def.r, coin: def.coin, heavy: true };
     const x = rm.x + nx * rm.rx * 0.28, z = rm.z + nz * rm.rz * 0.28;
     const e = { id: this.sim.nextId++, kind: 'boss', K, v: def.model, x, y: 0, z, vy: 0, kvx: 0, kvz: 0, rot: Math.atan2(-nx, -nz),
-      max: hp, hp, dmg: def.dmg * this.D.dmg, spd: def.spd * (this.sim.D.spd || 1), r: def.r, elite: false, scale: def.scale, st: 'rise', t: 0, cd: 2, tgt: null, tgtT: 0, lx: 0, lz: 0,
+      max: hp, hp, dmg: def.dmg * S.bossDmg, spd: def.spd * S.spd, r: def.r, elite: false, scale: def.scale, st: 'rise', t: 0, cd: 2, tgt: null, tgtT: 0, lx: 0, lz: 0,
       burn: 0, burnD: 0, poison: 0, poisonD: 0, bleed: 0, bleedD: 0, slowT: 0, slowK: 0, freezeT: 0, stunT: 0, shockT: 0, dotT: 0,
       phase: 0, walk: 0, atk: 0, hit: 0, dead: 0, wob: 0, seed: 0.37, spawn: 0, tint: [0, 0, 0, 0], hpf: 1, bar: false, boss: true };
     this.e = e; this.sim.enemies.push(e); this.sim.byId.set(e.id, e);
@@ -81,7 +83,7 @@ class BossBrain {
       if (this.T <= 0) { this.st = 'chase'; e.st = 'move'; this.cd = this.gap(); }
     }
   }
-  gap() { const base = [1.7, 1.35, 1.05][this.phase - 1]; return (base + Math.random() * 0.6) * (this.sim.diffId === 'easy' ? 1.3 : this.sim.diffId === 'hard' ? 0.8 : 1) / (this.enraged ? 1.2 : 1); }
+  gap() { const base = [1.7, 1.35, 1.05][this.phase - 1]; return (base + Math.random() * 0.6) * this.gapK / (this.enraged ? 1.2 : 1); }
   choose(e, p, d) {
     const W = { slam: d < 6.5 ? 4 : 0.4, line: 2.2, rain: this.phase > 1 ? 2.4 : 1.4, charge: d > 7 ? 3 : 0.7, sweep: d < 7.5 ? 3 : 0.5, spit: d > 5 ? 2.6 : 1 };
     const opts = this.def.moves.filter(m => m !== this.last);
@@ -175,7 +177,7 @@ class BossBrain {
     if (this.dead) return; this.dead = true; this.shield = false; this.walk = 0;
     for (const m of this.sim.enemies) if (m !== e && m.st !== 'dead') this.sim.kill(m, { kb: 6, kx: m.x - e.x, kz: m.z - e.z, elem: 'normal' });
     this.sim.queue.length = 0; this.sim.proj.length = 0;
-    this.sim.giveCoins(Math.round(this.def.coin * this.D.coin * 2));
+    this.sim.giveCoins(Math.round(this.def.coin * this.D.coin * this.SC.coin * this.SC.reward * 2));
     this.emit({ a: 'death', x: e.x, z: e.z });
     this.winT = 4.6;
   }
