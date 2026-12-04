@@ -367,3 +367,12 @@ for (const id in WEAPONS) {
   const W = WEAPONS[id], b = W.build; W.id = id; W.len *= SY; W.tr0 *= SY;
   W.build = (left) => { const g = b(left); g.scale.set(SX * Math.sign(g.scale.x), SY, SX); return g; };
 }
+
+// ---------- weapon levels (upgraded with coins in the inventory) ----------
+// every level adds 5% damage; at level 5 the weapon's E ability evolves (see EVOLVE in abilities.js)
+export const WMAX = 10, EVO_LVL = 5;
+export const wDmgK = lvl => 1 + 0.05 * clampLvl(lvl);
+export function wUpCost(wid, lvl) { const W = WEAPONS[wid]; return W ? Math.round((60 + W.price * 0.06) * Math.pow(1.35, clampLvl(lvl)) / 5) * 5 : 0; }
+function clampLvl(l) { l = l | 0; return l < 0 ? 0 : l > WMAX ? WMAX : l; }
+// write a weapon's level into the fight numbers ("mods"): more damage, and the evolved E from level 5
+export function applyWeaponLvl(m, lvl) { const l = clampLvl(lvl); m.dmg *= wDmgK(l); m.wl = l; m.evo = l >= EVO_LVL; return m; }

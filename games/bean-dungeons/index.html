@@ -166,6 +166,120 @@ input.txt:focus { border-color: var(--purple); }
 .live { margin-top: 12px; color: #ff6a7a; font-weight: 700; font-size: 13px; letter-spacing: .1em; animation: blink 1.2s infinite; }
 @keyframes blink { 50% { opacity: .35; } }
 
+/* lobby: inventory button, wide settings button, badges */
+.mbtn { position: relative; }
+.mbtn.inv { background: linear-gradient(160deg, rgba(255,196,64,.42), rgba(170,90,20,.42)); }
+.mbtn.wide { grid-column: span 2; flex-direction: row; align-items: center; justify-content: space-between; padding: 9px 14px; }
+.badge { position: absolute; top: -7px; right: -7px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; background: #ff4a5a; color: #fff; font: 700 12px var(--ui); font-style: normal; display: grid; place-items: center; box-shadow: 0 2px 0 #8f1230, 0 0 10px rgba(255,74,90,.6); }
+.badge:empty { display: none; }
+/* weapon level badges (shop + inventory) */
+.wcard .lv { position: absolute; right: 4px; top: 4px; font: 400 11px var(--title); background: #0b0918; color: #ffd23f; border-radius: 6px; padding: 0 5px; }
+.wcard .lv.evo { background: linear-gradient(180deg, #ffe066, #ffb703); color: #3a1a00; box-shadow: 0 0 8px rgba(255,190,60,.7); }
+.atile.evo { border-color: #ffd23f; background: linear-gradient(160deg, rgba(255,210,63,.22), rgba(255,255,255,.04)); box-shadow: 0 0 14px rgba(255,190,60,.3); }
+#sAbil.evo #aIcon { box-shadow: 0 0 0 3px #ffd23f, 0 0 22px rgba(255,190,60,.7); }
+.abil.evo img { box-shadow: 0 0 0 3px #ffd23f, 0 0 16px rgba(255,190,60,.75), 0 6px 14px rgba(0,0,0,.5); }
+.abil.evo::after { content: '★'; position: absolute; right: -6px; top: -9px; font-size: 17px; color: #ffd23f; text-shadow: 0 0 6px #ff9a1a, 0 1px 0 #000; }
+
+/* inventory */
+#inv { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+#inv > * { pointer-events: auto; }
+#inv #iTry, #inv #iHint { pointer-events: none; }
+#iTry { position: absolute; left: max(18px, env(safe-area-inset-left)); top: 74px; padding: 6px 12px; border-radius: 99px; background: rgba(12,8,30,.72); border: 2px solid var(--line); font-weight: 600; font-size: 14px; }
+#iHint { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: 16px; font-weight: 600; font-size: 13px; opacity: .55; text-shadow: 0 2px 4px #000; }
+#iArmor, #iWeapon { display: flex; flex-direction: column; gap: 10px; }
+#inv.evolving .ipanel { opacity: .3; pointer-events: none; transition: opacity .3s; }
+#inv.evolving #invBack { pointer-events: none; opacity: .4; }
+.itabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 14px; background: rgba(0,0,0,.3); flex-shrink: 0; }
+.itabs button { position: relative; font: 400 20px var(--title); padding: 8px; border: 0; border-radius: 10px; background: transparent; color: #fff; opacity: .55; cursor: pointer; }
+.itabs button.on { background: rgba(255,255,255,.14); opacity: 1; }
+.itabs .badge { top: -4px; right: 6px; }
+#iSlots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; flex-shrink: 0; }
+.islot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 2px 4px; border-radius: 14px; border: 2px solid var(--line); background: rgba(255,255,255,.05); cursor: pointer; }
+.islot img { width: 100%; max-width: 64px; aspect-ratio: 1; object-fit: contain; }
+.islot:not(.has) img { filter: grayscale(1) brightness(.7); opacity: .3; }
+.islot small { font: 700 10px var(--ui); opacity: .75; text-transform: uppercase; letter-spacing: .05em; }
+.islot.has { border-color: var(--rc); background: radial-gradient(circle at 50% 38%, var(--rg), rgba(255,255,255,.03) 72%); }
+.islot.on { box-shadow: 0 0 0 2px #fff, 0 0 16px var(--rg, rgba(255,255,255,.3)); }
+.islot .lv, .iitem .lv { position: absolute; right: 3px; top: 3px; font: 400 11px var(--title); font-style: normal; background: #0b0918; color: #ffd23f; border-radius: 6px; padding: 0 4px; }
+.icard { position: relative; flex-shrink: 0; padding: 12px; border-radius: 16px; border: 2px solid var(--line); background: rgba(255,255,255,.05); }
+.icard.item { border-color: var(--rc); background: linear-gradient(165deg, var(--rg), rgba(255,255,255,.03) 55%); }
+.icard h3 { font: 400 20px var(--title); } .icard h3 small { font: 600 12px var(--ui); opacity: .6; }
+.icard h4 { font: 700 11px var(--ui); letter-spacing: .12em; text-transform: uppercase; opacity: .6; margin: 10px 0 4px; }
+.icard .tip { font-size: 13px; opacity: .75; margin-top: 8px; line-height: 1.35; }
+.ix { position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: rgba(0,0,0,.3); color: #fff; cursor: pointer; font-size: 14px; z-index: 1; }
+.tstats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-top: 8px; }
+.tstats div { display: flex; justify-content: space-between; font-size: 13.5px; font-weight: 600; border-bottom: 1px solid rgba(255,255,255,.07); padding: 2px 0; }
+.tstats span { opacity: .7; } .tstats b { color: #9dffa0; } .tstats b.zero { color: inherit; opacity: .35; }
+.tlist { list-style: none; display: grid; gap: 5px; }
+.tlist li { font-size: 12.5px; line-height: 1.35; padding: 6px 9px; border-radius: 10px; background: rgba(0,0,0,.25); border-left: 3px solid var(--sc); }
+.tlist li b { color: var(--sc); } .tlist .on { color: #9dffa0; } .tlist .off { opacity: .5; }
+.ihead { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: center; padding-right: 30px; }
+.ihead img { width: 76px; height: 76px; object-fit: contain; filter: drop-shadow(0 0 10px var(--rg)); }
+.ihead em { font: 700 11px var(--ui); font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: var(--rc); }
+.ihead h2 { font: 400 23px var(--title); line-height: 1.05; margin: 1px 0 2px; }
+.ihead small { font-size: 12px; opacity: .7; font-weight: 600; }
+.wtag { background: #26a352; color: #fff; border-radius: 5px; padding: 0 5px; letter-spacing: .05em; }
+.srows { display: grid; gap: 2px; margin-top: 10px; }
+.srow { display: grid; grid-template-columns: 1fr auto 78px; gap: 8px; align-items: center; font-size: 14px; font-weight: 600; }
+.srow span { opacity: .75; } .srow i { font-style: normal; font-size: 12px; text-align: right; font-weight: 700; }
+.srow i.up { color: #7dff8a; } .srow i.dn { color: #ff6a7a; } .srow i.eq { opacity: .45; }
+.icard .vs { display: block; font-size: 11px; opacity: .55; text-align: right; margin-top: 2px; }
+.ifx { font-size: 12.5px; line-height: 1.35; margin-top: 8px; padding: 7px 9px; border-radius: 10px; background: rgba(0,0,0,.28); }
+.ifx b { color: var(--rc); } .ifx.dim { opacity: .55; }
+.iset { font-size: 12px; line-height: 1.45; margin-top: 7px; opacity: .92; } .iset b { color: var(--sc); }
+.iset .on { color: #9dffa0; } .iset .off { opacity: .55; }
+.ibtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.ibtns .btn { font-size: 17px; padding: 9px 8px; border-radius: 12px; } .ibtns .wide { grid-column: span 2; font-size: 20px; }
+.ibtns .btn em.coin { width: 16px; height: 16px; } .btn.confirm { animation: deny .3s; filter: brightness(1.2); }
+.upnext { font-size: 12px; line-height: 1.4; opacity: .85; text-align: center; margin-top: 8px; } .upnext b { color: #9dffa0; } .upnext b.gold, .gold { color: #ffd23f !important; } .upnext .need { color: #ff9aa6; }
+.bhead { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-top: 2px; }
+.bhead h3 { font: 400 20px var(--title); margin-right: auto; } .bhead h3 small { font: 600 12px var(--ui); opacity: .6; }
+.bhead label { font-size: 12px; font-weight: 700; opacity: .8; }
+#iSort { font: 700 12px var(--ui); background: rgba(255,255,255,.1); color: #fff; border: 2px solid var(--line); border-radius: 10px; padding: 4px 6px; }
+#iSort option { color: #000; }
+#iFilter { display: flex; flex-wrap: wrap; gap: 5px; flex-shrink: 0; }
+#iFilter button { font: 700 12px var(--ui); padding: 5px 10px; border-radius: 99px; border: 2px solid var(--line); background: rgba(255,255,255,.05); color: #fff; cursor: pointer; }
+#iFilter button.on { background: #fff; color: #1a1030; border-color: #fff; }
+#iBag { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; flex-shrink: 0; }
+.iitem { position: relative; aspect-ratio: 1; padding: 3px; border-radius: 12px; border: 2px solid var(--rc); background: radial-gradient(circle at 50% 42%, var(--rg), rgba(255,255,255,.03) 74%); cursor: pointer; transition: transform .1s; }
+.iitem:hover { transform: translateY(-2px); }
+.iitem img { width: 100%; height: 100%; object-fit: contain; }
+.iitem.sel { box-shadow: 0 0 0 2px #fff, 0 0 14px var(--rc); }
+.iitem.r4 { box-shadow: inset 0 0 14px var(--rg); } .iitem.r4.sel { box-shadow: inset 0 0 14px var(--rg), 0 0 0 2px #fff, 0 0 14px var(--rc); }
+.iitem .new { position: absolute; left: 4px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #ff4a5a; box-shadow: 0 0 6px #ff4a5a; }
+.iitem .worn { position: absolute; left: 3px; bottom: 3px; font: 700 9px var(--ui); font-style: normal; background: #26a352; border-radius: 5px; padding: 1px 4px; }
+#iBag .empty { grid-column: 1 / -1; font-size: 13px; opacity: .7; text-align: center; padding: 14px 6px; line-height: 1.4; }
+#iWList { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; flex-shrink: 0; }
+#iWMore { font-size: 12.5px; opacity: .7; text-align: center; flex-shrink: 0; }
+.link { background: none; border: 0; color: #9fd8ff; font: 700 12.5px var(--ui); text-decoration: underline; cursor: pointer; padding: 0; }
+#iWCard h2 { font: 400 32px var(--title); text-shadow: 0 0 18px var(--c1); line-height: 1.05; }
+.wsub { font-weight: 700; letter-spacing: .1em; text-transform: uppercase; opacity: .7; font-size: 12px; }
+.eqtag { color: #9dffa0; }
+.wnums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 6px; }
+.wnums div { background: rgba(255,255,255,.06); border-radius: 10px; padding: 6px 9px; } .wnums span { display: block; font-size: 10.5px; font-weight: 700; opacity: .6; text-transform: uppercase; letter-spacing: .08em; } .wnums b { font: 400 18px var(--title); }
+.evotrack { display: flex; align-items: center; gap: 5px; margin: 8px 0; }
+.evotrack i { flex: 1; height: 10px; border-radius: 99px; background: rgba(255,255,255,.12); }
+.evotrack i.on { background: linear-gradient(90deg, #ffe066, #ffb703); box-shadow: 0 0 8px rgba(255,200,60,.6); }
+.evotrack span { font: 700 12px var(--ui); white-space: nowrap; margin-left: 4px; opacity: .85; } .evotrack.done span { color: #ffd23f; opacity: 1; }
+.etile { display: grid; grid-template-columns: 56px 1fr; gap: 10px; align-items: center; padding: 9px; border-radius: 14px; border: 2px solid var(--line); background: rgba(255,255,255,.05); }
+.etile.evo { border-color: #ffd23f; background: linear-gradient(160deg, rgba(255,210,63,.22), rgba(255,255,255,.04)); box-shadow: 0 0 16px rgba(255,190,60,.25); }
+.etile img { width: 56px; height: 56px; border-radius: 12px; } .etile.evo img { box-shadow: 0 0 0 2px #ffd23f, 0 0 12px rgba(255,190,60,.6); }
+.etile em { font: 700 10.5px var(--ui); font-style: normal; letter-spacing: .1em; opacity: .75; } .etile.evo em { color: #ffd23f; opacity: 1; }
+.etile b { display: block; font: 400 17px var(--title); line-height: 1.1; margin: 1px 0 3px; } .etile .arrow { color: #ffd23f; }
+.etile p { font-size: 12px; opacity: .85; line-height: 1.32; }
+#evoBanner { position: absolute; inset: 0; display: grid; place-items: center; z-index: 5; background: radial-gradient(circle at 50% 45%, rgba(255,190,60,.2), rgba(10,6,20,.6) 72%); animation: evoin .35s; }
+#evoBanner .eb { text-align: center; width: min(560px, 92vw); padding: 20px; }
+#evoBanner small { font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+#evoBanner h1 { font: 400 clamp(46px, 9vw, 84px) var(--title); color: #ffe066; text-shadow: 0 5px 0 #a85a00, 0 0 40px rgba(255,200,60,.85); animation: evopop .7s cubic-bezier(.2,1.6,.4,1); margin: 2px 0 10px; }
+.evrow { display: inline-flex; align-items: center; gap: 14px; text-align: left; background: rgba(12,8,30,.75); border: 2px solid #ffd23f; border-radius: 18px; padding: 10px 16px; box-shadow: 0 0 24px rgba(255,190,60,.35); }
+.evrow img { width: 64px; height: 64px; border-radius: 14px; box-shadow: 0 0 0 2px #ffd23f; }
+.evrow span { opacity: .7; font-weight: 600; text-decoration: line-through; } .evrow i { font-style: normal; color: #ffd23f; margin: 0 8px; } .evrow b { font: 400 24px var(--title); color: #ffe066; }
+#evoDesc { font-size: 16px; line-height: 1.4; margin: 14px auto 4px; max-width: 460px; text-shadow: 0 2px 4px #000; }
+.evplus { font-size: 13px; font-weight: 700; color: #ffd23f; margin-bottom: 16px; text-shadow: 0 2px 4px #000; }
+@keyframes evoin { from { opacity: 0; } }
+@keyframes evopop { 0% { transform: scale(2.2); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1); } }
+.num.lvup { color: #ffd23f; font-size: 30px; text-shadow: 0 3px 0 #7a4a00, 0 0 12px rgba(255,190,60,.8); }
+
 /* hud */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
 #hud > * { pointer-events: auto; }
@@ -331,6 +445,13 @@ body.nonums #nums { display: none; }
   #upCards { grid-template-columns: 1fr; gap: 8px; } .card { flex-direction: row; text-align: left; padding: 10px 14px; flex-wrap: wrap; } .card img { width: 56px; height: 56px; } .card p { width: 100%; font-size: 13px; }
   #waveNum { font-size: 34px; } #bossBar { top: 70px; } #sList { grid-template-columns: repeat(5, 1fr); }
   .spanel { width: min(400px, 50vw); }
+  .mbtn.wide { padding: 6px 10px; } .islot small { font-size: 8.5px; } .ihead { grid-template-columns: 56px 1fr; } .ihead img { width: 56px; height: 56px; } .ihead h2 { font-size: 19px; }
+  #iWList { grid-template-columns: repeat(4, 1fr); } #iWCard h2 { font-size: 24px; } .evrow b { font-size: 19px; }
+}
+/* a screen that stands upright (iPad held upright, phones): shop and inventory panels sit at the bottom, the 3D view above */
+@media (max-aspect-ratio: 11/10) {
+  .spanel { top: auto; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); width: auto; height: 52vh; }
+  #iHint { display: none; }
 }
 </style>
 </head>
@@ -347,9 +468,10 @@ body.nonums #nums { display: none; }
     <div id="playNote"></div>
     <div class="lbtns">
       <button id="bShop" class="mbtn shop"><b>Shop</b><small>Weapons &amp; abilities</small></button>
+      <button id="bInv" class="mbtn inv"><b>Inventory</b><small>Armor &amp; upgrades</small><em id="invNew" class="badge"></em></button>
       <button id="bMap" class="mbtn"><b>Map</b><small>Dungeon &amp; difficulty</small></button>
       <button id="bParty" class="mbtn"><b>Party</b><small>Solo</small></button>
-      <button id="bSettings" class="mbtn"><b>Settings</b><small>Graphics &amp; sound</small></button>
+      <button id="bSettings" class="mbtn wide"><b>Settings</b><small>Graphics &amp; sound</small></button>
     </div>
   </div>
   <div class="lhelp tch"><kbd>Left thumb</kbd> move · <kbd>Tap a pea</kbd> lock on · <kbd>ATTACK</kbd> hold for combos · <kbd>JUMP</kbd> · <kbd>DODGE</kbd><br><kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> abilities · big gold button: ultimate · <kbd>II</kbd> menu</div>
@@ -396,6 +518,35 @@ body.nonums #nums { display: none; }
     </div>
     <div id="sAbil" class="hidden"><button id="sAbilBack" class="btn ghost">← Back</button><div class="ahead"><img id="aIcon" alt=""><span id="aKey"></span><h2 id="aName"></h2></div><p id="aDesc"></p><div id="aFacts"></div><p class="live">● LIVE PREVIEW</p></div>
   </div>
+</div>
+
+<div id="inv" class="hidden">
+  <div class="stop"><button id="invBack" class="btn ghost">← Lobby</button><h1>INVENTORY</h1><div class="chip"><em class="coin"></em><span id="iCoins">0</span></div></div>
+  <div id="iTry" class="hidden"></div>
+  <div id="iHint"></div>
+  <div class="spanel ipanel">
+    <div class="itabs"><button id="iTabArmor" class="on">Armor<em id="iNewA" class="badge"></em></button><button id="iTabWeapon">Weapons</button></div>
+    <div id="iArmor">
+      <div id="iSlots"></div>
+      <div id="iCard" class="icard"></div>
+      <div class="bhead"><h3>Bag <small id="iBagN"></small></h3><label>Sort <select id="iSort"><option value="rarity">Rarity</option><option value="power">Power</option><option value="newest">Newest</option><option value="set">Set</option><option value="slot">Slot</option></select></label></div>
+      <div id="iFilter"></div>
+      <div id="iBag"></div>
+    </div>
+    <div id="iWeapon" class="hidden">
+      <div id="iWList"></div>
+      <p id="iWMore"></p>
+      <div id="iWCard"></div>
+    </div>
+  </div>
+  <div id="evoBanner" class="hidden"><div class="eb">
+    <small id="evoWeapon"></small>
+    <h1>E EVOLVED!</h1>
+    <div class="evrow"><img id="evoIcon" alt=""><div><span id="evoFrom"></span><i>➜</i><b id="evoTo"></b></div></div>
+    <p id="evoDesc"></p>
+    <p class="evplus">+35% damage · +20% area · 15% faster cooldown · a golden echo repeats it</p>
+    <div class="rbtns"><button id="evoTry" class="btn orange">See it in action</button><button id="evoOk" class="btn ghost">Awesome!</button></div>
+  </div></div>
 </div>
 
 <div id="hud" class="hidden">

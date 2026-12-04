@@ -9,10 +9,11 @@ import { Save } from './save.js';
 import { Net, cleanCode } from './net.js';
 import { Lobby } from './lobby.js';
 import { Shop } from './shop.js';
+import { Inventory } from './inventory.js';
 import { Game } from './game.js';
 import { DIFF } from './sim.js';
 import { MAPS } from './maps.js';
-import { WEAPONS } from './weapons.js';
+import { WEAPONS, applyWeaponLvl } from './weapons.js';
 import { newMods } from './player.js';
 import { applyArmor, packArmor } from './armor.js';
 
@@ -25,11 +26,11 @@ class App {
     this.stage.dist = S.zoom || CAM.dist;
     this.input = new Input(this.canvas); this.audio = new Audio(); this.ui = new UI(this);
     this.audio.vol.sfx = S.sfx; this.audio.vol.music = S.music;
-    this.me = { id: Math.random().toString(36).slice(2, 10), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false, arm: packArmor(this.save.equipped()) };
+    this.me = { id: Math.random().toString(36).slice(2, 10), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false, arm: packArmor(this.save.equipped()), wl: this.save.wlvl(this.save.d.wid) };
     this.net = new Net(this.me);
     this.sel = { map: MAPS[this.save.d.map] ? this.save.d.map : 'crystal', mode: this.save.d.mode === 'infinity' ? 'infinity' : 'normal', diff: DIFF[this.save.d.diff] ? this.save.d.diff : 'medium' };
     this.settings = S; this.game = null; this.lastCfg = null;
-    this.lobby = new Lobby(this); this.shop = new Shop(this);
+    this.lobby = new Lobby(this); this.shop = new Shop(this); this.inv = new Inventory(this);
     this.bindNet(); this.bindSettings();
     addEventListener('resize', () => this.resize()); this.resize();
     document.body.classList.toggle('touch', TOUCH);
@@ -58,6 +59,7 @@ class App {
     try {
       if (this.game) this.game.update(rdt);
       else if (this.shop.on) this.shop.update(rdt);
+      else if (this.inv.on) this.inv.update(rdt);
       else this.lobby.update(rdt);
     } catch (e) { console.error(e); }
     if (draw) this.stage.render();
@@ -70,9 +72,11 @@ class App {
   }
   // ---------- runs ----------
   // who comes along: everybody in the party (or just you), with their bean, weapon and armor
-  partyList() { const n = this.net, mine = { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm || 0 }; return n.code ? n.list().map(p => p.id === this.me.id ? mine : { id: p.id, name: p.name, color: p.color, wid: p.wid, arm: p.arm || 0 }) : [mine]; }
-  // your armor changed (inventory): your bean in the lobby and your party see it
-  gearChanged() { this.me.arm = packArmor(this.save.equipped()); this.net.updateProfile(); }
+  partyList() { const n = this.net, mine = { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm || 0, wl: this.me.wl | 0 }; return n.code ? n.list().map(p => p.id === this.me.id ? mine : { id: p.id, name: p.name, color: p.color, wid: p.wid, arm: p.arm || 0, wl: p.wl | 0 }) : [mine]; }
+  // your armor, weapon or weapon level changed (shop, inventory): your bean in the lobby and your party see it
+  gearChanged() { this.me.arm = packArmor(this.save.equipped()); this.me.wl = this.save.wlvl(this.me.wid); this.net.updateProfile(); }
+  // your fight numbers at the start of a run: armor and weapon level
+  myMods() { return applyWeaponLvl(applyArmor(newMods(), this.save.equipped()), this.save.wlvl(this.me.wid)); }
   pressPlay() {
     this.audio.init(); const n = this.net;
     if (n.code && !n.leader) { this.me.ready = !this.me.ready; n.updateProfile(); this.lobby.refresh(); this.audio.ui(this.me.ready ? 'ready' : 'click'); return; }
@@ -84,13 +88,14 @@ class App {
   startRun(cfg) {
     if (this.game) this.endGame();
     if (this.shop.on) { this.shop.on = false; this.shop.grp.visible = false; $('shop').classList.add('hidden'); this.shop.clearPeas(); }
+    if (this.inv.on) this.inv.close(true);
     for (const id of ['mapPanel', 'partyPanel', 'settings']) $(id).classList.add('hidden');
     this.lobby.hide(); this.stage.cam.clearViewOffset(); this.stage.cineCam = null;
     this.lastCfg = cfg; this.net.inRun = !!this.net.code; this.me.ready = false;
     const n = this.net, host = !n.code || n.leader;
     this.game = new Game(this, { map: cfg.map, mode: cfg.mode, diff: cfg.diff, diffName: DIFF[cfg.diff] ? DIFF[cfg.diff].name : '', seed: cfg.seed, host,
-      me: { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm, mods: applyArmor(newMods(), this.save.equipped()) },
-      party: cfg.party.some(p => p.id === this.me.id) ? cfg.party : [...cfg.party, { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm }] });
+      me: { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm, wl: this.me.wl | 0, mods: this.myMods() },
+      party: cfg.party.some(p => p.id === this.me.id) ? cfg.party : [...cfg.party, { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm, wl: this.me.wl | 0 }] });
     this.save.stat('runs');
     this.audio.setMenu(false);
   }
@@ -98,10 +103,12 @@ class App {
     if (!this.game) return; const g = this.game;
     if (g.cfg.mode === 'infinity' && !g.ended && g.wave > 0) this.save.setBest(g.cfg.map, g.wave);   // leaving an Infinity run still counts
     this.save.stat('kills', this.game.local.stats.kills); this.save.write(); this.game.dispose(); this.game = null; this.ui.endRun(); this.net.inRun = false; this.input.reset(); }
-  toLobby() { this.endGame(); if (this.shop.on) this.shop.close(); this.lobby.show(); this.lobby.renderCoins(); if (this.net.code) this.net.updateProfile(); }
+  toLobby() { this.endGame(); if (this.shop.on) this.shop.close(); if (this.inv.on) this.inv.close(true); this.lobby.show(); this.lobby.renderCoins(); if (this.net.code) this.net.updateProfile(); }
   playAgain() { if (!this.lastCfg) return this.toLobby(); const n = this.net; if (n.code && !n.leader) return this.toLobby(); const cfg = { ...this.lastCfg, seed: (Math.random() * 1e9) | 0, party: this.partyList() }; if (n.code) n.send({ t: 'start', cfg }); this.startRun(cfg); }
   leaveRun() { const n = this.net; if (n.code && this.game) { if (n.leader) n.send({ t: 'runend' }); else n.send({ t: 'quit' }); } this.toLobby(); }
-  openShop() { this.lobby.hide(); this.shop.open(); }
+  // the shop (from the inventory's "See E live" its back button goes back to the inventory)
+  openShop(wid, slot) { const fromInv = this.inv.on; if (fromInv) this.inv.close(true); this.lobby.hide(); this.shop.backTo = fromInv ? 'inv' : null; this.shop.open(wid, slot); }
+  openInventory(tab, wid) { this.lobby.hide(); this.inv.open(tab, wid); }
   // ---------- parties ----------
   async createParty() {
     this.audio.init(); $('pErr').textContent = ''; $('pCreate').disabled = true; $('pCreate').textContent = 'Making party…';
@@ -116,7 +123,7 @@ class App {
   }
   bindNet() {
     const n = this.net;
-    n.on('roster', () => { if (!this.game && !this.shop.on) this.lobby.refresh(); else this.lobby.renderParty(); });
+    n.on('roster', () => { if (!this.game && !this.shop.on && !this.inv.on) this.lobby.refresh(); else this.lobby.renderParty(); });
     n.on('joined', p => { this.ui.toast(p.name + ' joined the party!'); this.audio.ui('ready'); if (n.leader) n.sendTo(p.id, { t: 'sel', sel: this.sel }); });
     n.on('left', p => { if (this.game) this.game.removeRemote(p.id); else this.ui.toast(p.name + ' left the party'); });
     n.on('ended', why => { if (this.game) this.toLobby(); this.ui.toast(why); this.me.ready = false; this.lobby.refresh(); });

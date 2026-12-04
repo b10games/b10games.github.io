@@ -200,7 +200,7 @@ export class Bean {
     this.hurtK = Math.max(0, this.hurtK - dt * 3); this.flash = Math.max(0, this.flash - dt * 6);
     // ---- target pose ----
     const P = { aLx: 0, aLz: 0.18, lL: 0, lR: 0, lean: 0, roll: 0, twist: 0, bob: 0, py: 0, sq: 0, lunge: 0, spin: 0, expr: null };
-    const R = W ? (sp > 3.2 && !this.act ? W.runPose || W.rest : W.rest) : { az: -25, el: 35, r: 0.3 };
+    const R = W ? (this.restPose && !this.act ? this.restPose : sp > 3.2 && !this.act ? W.runPose || W.rest : W.rest) : { az: -25, el: 35, r: 0.3 };
     let wp = { az: R.az, el: R.el, r: R.r, azL: R.azL ?? null, elL: R.elL ?? 0, rL: R.rL ?? 0.3, hx: R.hx || 0, hy: R.hy || 0, hz: R.hz || 0 }, wk = 10;
     if (!grounded) {
       const up = (st.vy || 0) > 0;

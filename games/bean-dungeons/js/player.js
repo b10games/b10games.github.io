@@ -2,7 +2,7 @@
 // Also the remote beans of your party (they move by their own machine; here they are smoothed copies).
 import { THREE, clamp, damp, dampAngle, wrapAngle, lerp, rand, TAU, DEG, fxLayer } from './engine.js';
 import { WEAPONS } from './weapons.js';
-import { ABIL } from './abilities.js';
+import { ABIL, EVO } from './abilities.js';
 
 export const SPEED = 6.4, ROLL_T = 0.34, ROLL_D = 5.4, ROLL_CD = 0.38, JUMP_V = 8.6, GRAV = 26;
 export const ULT_NEED = 2500;            // damage dealt to fill the ultimate meter (kills add a little)
@@ -16,9 +16,9 @@ const HEAVY_ANIMS = { heavy: 1, slam: 1, jump: 1 };
 // crit: extra crit chance, armorK: armor effects, def: damage taken is cut by this share, spd: move speed, hpK: max HP factor.
 // Armor effects (see armor.js): block, regen, chillHit, leech, burnHit and the 4-piece bonuses prism, permafrost, undying, magma
 export const newMods = () => ({ dmg: 1, cd: 1, aoe: 1, range: 1, dotK: 1, durK: 1, atk: 1, ultK: 1, vamp: 0, hp: 0, shock: 0, chain: 0, echo: 0, burn: 0, toxic: 0, frost: 0,
-  abil: 1, swing: 1, crit: 0, armorK: 1, def: 0, spd: 1, hpK: 1, block: 0, regen: 0, chillHit: 0, leech: 0, burnHit: 0, prism: false, permafrost: false, undying: false, magma: false, armorFx: false, picks: [] });
+  abil: 1, swing: 1, crit: 0, armorK: 1, def: 0, spd: 1, hpK: 1, block: 0, regen: 0, chillHit: 0, leech: 0, burnHit: 0, prism: false, permafrost: false, undying: false, magma: false, armorFx: false, evo: false, wl: 0, picks: [] });
 // which upgrades show on your weapon (fire, goo, frost, sparks...): a small bitmask that is also sent to the party
-export const auraBits = m => (m.burn ? 1 : 0) | (m.toxic ? 2 : 0) | (m.frost ? 4 : 0) | (m.chain ? 8 : 0) | (m.vamp ? 16 : 0) | (m.echo ? 32 : 0) | (m.shock ? 64 : 0) | (m.dmg * (m.swing || 1) > 1.5 ? 128 : 0);
+export const auraBits = m => (m.burn ? 1 : 0) | (m.toxic ? 2 : 0) | (m.frost ? 4 : 0) | (m.chain ? 8 : 0) | (m.vamp ? 16 : 0) | (m.echo ? 32 : 0) | (m.shock ? 64 : 0) | (m.dmg * (m.swing || 1) > 1.5 ? 128 : 0) | (m.evo ? 256 : 0);
 const _ab = new THREE.Vector3(), _at = new THREE.Vector3();
 const AURA = [
   [1, (fx, x, y, z) => fx.spawn({ x, y, z, vx: rand(-0.3, 0.3), vy: rand(1.2, 2.4), vz: rand(-0.3, 0.3), life: rand(0.3, 0.5), s0: rand(0.18, 0.3), s1: 0.04, col: Math.random() < 0.5 ? '#ffd25a' : '#ff6a1a', f: 7, drag: 1 })],
@@ -28,7 +28,9 @@ const AURA = [
   [16, (fx, x, y, z) => fx.spawn({ x, y, z, vx: rand(-0.3, 0.3), vy: rand(0.4, 1), vz: rand(-0.3, 0.3), life: rand(0.5, 0.8), s0: rand(0.12, 0.2), s1: 0.02, col: '#ff2a4a', f: 10 })],
   [32, (fx, x, y, z) => fx.spawn({ x, y, z, vx: rand(-0.2, 0.2), vy: rand(0.2, 0.6), vz: rand(-0.2, 0.2), life: rand(0.5, 0.9), s0: rand(0.14, 0.24), s1: 0.02, col: '#b98cff', f: 2 })],
   [64, (fx, x, y, z) => fx.spawn({ x, y, z, vx: rand(-1, 1), vy: rand(0, 1.2), vz: rand(-1, 1), life: rand(0.15, 0.3), s0: rand(0.1, 0.2), s1: 0.02, col: '#ffb46a', f: 1 })],
-  [128, (fx, x, y, z) => fx.spawn({ x, y, z, vx: 0, vy: rand(0.1, 0.4), vz: 0, life: rand(0.25, 0.45), s0: rand(0.16, 0.26), s1: 0.02, col: '#ffffff', f: 2 })]
+  [128, (fx, x, y, z) => fx.spawn({ x, y, z, vx: 0, vy: rand(0.1, 0.4), vz: 0, life: rand(0.25, 0.45), s0: rand(0.16, 0.26), s1: 0.02, col: '#ffffff', f: 2 })],
+  // an evolved weapon (level 5+) glitters gold
+  [256, (fx, x, y, z) => fx.spawn({ x, y, z, vx: rand(-0.25, 0.25), vy: rand(0.2, 0.7), vz: rand(-0.25, 0.25), life: rand(0.35, 0.6), s0: rand(0.13, 0.22), s1: 0.02, col: Math.random() < 0.5 ? '#ffd23f' : '#fff3b0', f: 2 })]
 ];
 // little particles from the blade for every upgrade that has a look (shown on your bean and your friends' beans)
 export function weaponAura(fx, bean, bits, dt, st) {
@@ -63,7 +65,8 @@ export class Player {
   }
   setWeapon(wid) { this.wid = wid; this.W = WEAPONS[wid]; this.B = BASIC[wid]; this.bean.setWeapon(wid); }
   abilityId(slot) { return this.W.abil['ERTV'.indexOf(slot)]; }
-  cdMax(slot) { return ABIL[this.abilityId(slot)].cd * this.mods.cd; }
+  // an evolved E (weapon level 5+) recharges 15% faster
+  cdMax(slot) { return ABIL[this.abilityId(slot)].cd * this.mods.cd * (slot === 'E' && this.mods.evo ? EVO.cd : 1); }
   get grounded() { return this.y <= 0.001 && !this.mv; }
   // ----- used by abilities -----
   dash(tx, tz, dur, o = {}) { this.mv = { x0: this.x, z0: this.z, x1: tx, z1: tz, t: 0, dur, h: 0, ease: 1 }; this.vx = this.vz = 0; }
@@ -201,7 +204,7 @@ export class Player {
     if (this.busy()) { this.abBuf = { s: slot, t: 0.55 }; return; }
     const id = this.abilityId(slot), def = ABIL[id];
     this.aimYaw = ay; this.yaw = ay; this.atkT = 0; this.vx *= 0.3; this.vz *= 0.3;
-    this.cd[slot] = def.cd * this.mods.cd;
+    this.cd[slot] = this.cdMax(slot); void def;
     const P = { x: this.x, z: this.z, yaw: ay, ax: aim.x, az: aim.z, tgt: aim.lock ? g.target : 0, seed: (Math.random() * 1e9) | 0, own: true, mods: this.mods };
     g.castAbility(this, id, P, slot);
   }

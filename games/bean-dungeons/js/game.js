@@ -3,7 +3,7 @@
 // as a party member it sends its own actions and shows what the leader reports.
 import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, rand, TAU, TOUCH, fxLayer } from './engine.js';
 import { Bean } from './bean.js';
-import { WEAPONS } from './weapons.js';
+import { WEAPONS, applyWeaponLvl } from './weapons.js';
 import { buildMap, CUT } from './maps.js';
 import { Sim, KINDS, DIFF } from './sim.js';
 import { AbilitySystem, ABIL, ULTS } from './abilities.js';
@@ -45,7 +45,7 @@ export class Game {
     });
     if (!this.remotes) this.remotes = new Map();
     // the leader knows what everybody wears, so it can check their hits against their real damage
-    for (const p of party) if (p.id !== this.me) this.rmods[p.id] = applyArmor(newMods(), unpackArmor(p.arm));
+    for (const p of party) if (p.id !== this.me) this.rmods[p.id] = applyWeaponLvl(applyArmor(newMods(), unpackArmor(p.arm)), p.wl);
     if (this.host) {
       this.sim = new Sim({ map: this.map, mapId: cfg.map, mode: cfg.mode, diff: cfg.diff, seed: cfg.seed, players: party }, (t, d) => this.emit(t, d));
       this.enemies = this.sim.enemies;
@@ -120,7 +120,7 @@ export class Game {
   netAct(a, d) { if (this.net && this.net.active) this.net.send({ t: 'act', a, d }); }
   castAbility(p, id, P, slot) {
     this.abil.cast(p, id, P); this.ui.used(slot);
-    if (this.net && this.net.active) this.net.send({ t: 'ab', id, P: { x: P.x, z: P.z, yaw: P.yaw, ax: P.ax, az: P.az, tgt: P.tgt || 0, seed: P.seed, mods: { aoe: P.mods.aoe, range: P.mods.range, echo: P.mods.echo, durK: P.mods.durK } } });
+    if (this.net && this.net.active) this.net.send({ t: 'ab', id, P: { x: P.x, z: P.z, yaw: P.yaw, ax: P.ax, az: P.az, tgt: P.tgt || 0, seed: P.seed, mods: { aoe: P.mods.aoe, range: P.mods.range, echo: P.mods.echo, durK: P.mods.durK, evo: P.mods.evo ? 1 : 0 } } });
   }
   // ---------- ultimates ----------
   requestUlt(p, yaw) {

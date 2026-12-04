@@ -2,7 +2,7 @@
 // icons with cooldown sweeps and countdowns, the ultimate meter, coins, big announcements, the upgrade cards,
 // the pause menu, the death screen, the results and the letterbox bars of the ultimate films.
 import { WEAPONS } from './weapons.js';
-import { ABIL, ULTS } from './abilities.js';
+import { ABIL, ULTS, EVOLVE } from './abilities.js';
 import { icon } from './icons.js';
 import { TOUCH } from './engine.js';
 import { RARITY, SET_INFO, SLOT_NAME, itemName, itemThumb, statText, effectText } from './armor.js';
@@ -12,6 +12,13 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 // a rarity colour as rgba, for glows
 const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 // the look of one piece of armor in lists: its picture on a glow of its rarity colour
+// the shop and the inventory: the 3D view sits left of the side panel, or above it when the screen stands upright
+// (an iPad held upright: the panel is at the bottom then). Returns how much further away the camera has to be.
+export function menuView(S) {
+  const W = innerWidth, H = innerHeight;
+  if (W > H * 1.1) { S.cam.setViewOffset(W, H, W * 0.2, 0, W, H); return 1; }
+  S.cam.setViewOffset(W, H, 0, H * 0.25, W, H); return 1.85;
+}
 export const rarStyle = it => `--rc:${RARITY[it.rar].col};--rg:${rgba(RARITY[it.rar].col, 0.42)}`;
 export { $, esc, rgba };
 
@@ -39,7 +46,8 @@ export class UI {
     const L = game.local, W = WEAPONS[L.wid];
     for (const s of ['E', 'R', 'T', 'V']) {
       const id = W.abil['ERTV'.indexOf(s)], def = s === 'V' ? ULTS[id] : ABIL[id], sl = this.slots[s];
-      sl.img.src = icon(def.icon[0], def.icon[1] || def.elem, 128); sl.el.title = def.name; sl.el.classList.remove('ready', 'used', 'deny');
+      const evo = s === 'E' && L.mods.evo && EVOLVE[id];      // weapon level 5+: the evolved E gets a gold frame
+      sl.img.src = icon(def.icon[0], def.icon[1] || def.elem, 128); sl.el.title = evo ? evo.name : def.name; sl.el.classList.remove('ready', 'used', 'deny'); sl.el.classList.toggle('evo', !!evo);
     }
     $('hpName').textContent = L.name || 'You';
     $('bossBar').classList.add('hidden'); $('death').classList.add('hidden'); $('results').classList.add('hidden'); $('upgrades').classList.add('hidden'); $('pause').classList.add('hidden');

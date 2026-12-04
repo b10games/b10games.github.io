@@ -1,0 +1,413 @@
+// The inventory: your bean big in 3D wearing your armor, the five armor slots, your bag (try on, equip, compare,
+// upgrade, salvage) and your weapons (upgrade them with coins; at level 5 a weapon's E ability evolves, with a
+// little ceremony). Drag to turn the bean or the weapon, scroll to zoom, pick a slot to zoom in on it.
+import { THREE, clamp, damp, dampAngle, rand, TAU, T, G, fxLayer, TOUCH } from './engine.js';
+import { Bean } from './bean.js';
+import { WEAPONS, WEAPON_ORDER, WMAX, EVO_LVL, wDmgK, wUpCost } from './weapons.js';
+import { ABIL, EVOLVE, EVO, EVO_COLS } from './abilities.js';
+import { SLOTS, SLOT_NAME, SETS, RARITY, SET_INFO, MAX_LVL, STAT_LABEL, STAT_ORDER, fmtStat, itemName, itemStats, effectText, upCost, salvageValue,
+  armorTotals, dressBean, looksOf, armorThumb, hasThumb, score, EFF_U } from './armor.js';
+import { BAG } from './save.js';
+import { weaponAura } from './player.js';
+import { icon } from './icons.js';
+import { $, esc, rarStyle, menuView } from './ui.js';
+
+const OX = -70, OZ = 0;                               // the inventory room sits away from the lobby (the shop is at +70)
+const BX = OX, BZ = OZ;                               // your bean
+const WX = OX + 2.7, WY = 1.3, WZ = OZ - 0.3;         // the floating weapon
+// camera views: look-at point (from the bean), distance, height above the look-at point, and which way the bean faces
+const VIEWS = {
+  full:   { x: 0.35, y: 0.78, d: 5.6, h: 0.7, yaw: 0.35 },
+  helmet: { x: 0, y: 1.15, d: 3.2, h: 0.42, yaw: 0.45 },
+  chest:  { x: 0, y: 0.74, d: 3.3, h: 0.3, yaw: 0.3 },
+  gloves: { x: 0, y: 0.56, d: 3.5, h: 0.3, yaw: 0 },
+  legs:   { x: 0, y: 0.36, d: 3.1, h: 0.34, yaw: 0.35 },
+  boots:  { x: 0, y: 0.2, d: 3.0, h: 0.55, yaw: 0.55 },
+  weapon: { x: WX - BX - 0.35, y: 1.05, d: 5, h: 0.5, yaw: 0.65 },
+  evolve: { x: (WX - BX) * 0.55, y: 1.05, d: 4.2, h: 0.3, yaw: 0.9 }
+};
+const SET_COL = { crystal: '#c9b8ff', forest: '#a6d65a', frost: '#8ccdf2', grave: '#7dffb0', lava: '#ff8a2a' };
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const _p = new THREE.Vector3(), _l = new THREE.Vector3();
+// an armor picture; the ones not made yet are filled in a few per frame (fillThumbs)
+function thumbTag(set, slot, rar) {
+  const ok = hasThumb(set, slot, rar, 128);
+  return `<img src="${ok ? armorThumb(set, slot, rar, 128) : BLANK}"${ok ? '' : ` data-k="${set}|${slot}|${rar}"`} alt="">`;
+}
+const absStat = (k, v) => k === 'hp' ? String(Math.round(Math.abs(v))) : (Math.round(Math.abs(v) * 10) / 10) + '%';
+
+export class Inventory {
+  constructor(app) {
+    this.app = app; this.stage = app.stage; this.on = false; this.t = 0; this.busy = false; this.evoT = -1; this.flashK = 0; this.idleT = 4;
+    this.tab = 'armor'; this.view = 'full'; this.sel = 0; this.slotF = null; this.filter = 'all'; this.sort = 'rarity'; this.wsel = 'basic'; this.trying = null;
+    this.yaw = VIEWS.full.yaw; this.yawV = 0; this.yawGoal = this.yaw; this.goal = true; this.wyaw = 0; this.wyawV = 0; this.zoom = 1; this.drag = null; this.snap = true;
+    this.cam = { pos: new THREE.Vector3(BX, 1.5, BZ + 6), look: new THREE.Vector3(BX, 0.8, BZ), fov: 30 };
+    this.cpos = this.cam.pos.clone(); this.clook = this.cam.look.clone(); this.auraSt = {};
+    this.grp = new THREE.Group(); this.stage.scene.add(this.grp); this.grp.visible = false;
+    this.build(); this.bind();
+  }
+  // ---------- the 3D room ----------
+  build() {
+    const g = this.grp;
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(12, 56), T('#2b2447')); floor.rotation.x = -Math.PI / 2; floor.position.set(OX, 0, OZ); floor.receiveShadow = true; g.add(floor);
+    const edge = new THREE.Mesh(new THREE.RingGeometry(11.6, 12, 64), G('#ffd23f', { add: true, opacity: 0.45 })); edge.rotation.x = -Math.PI / 2; edge.position.set(OX, 0.02, OZ); fxLayer(edge); g.add(edge);
+    const back = new THREE.Mesh(new THREE.CircleGeometry(40, 32), T('#141027')); back.position.set(OX, 6, OZ - 13); g.add(back);
+    // your bean's round stand with a gold rim and a turning rune
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.38, 0.28, 40), T('#4a4078')); ped.position.set(BX, -0.12, BZ); ped.receiveShadow = true; ped.castShadow = true; g.add(ped);
+    const rim = new THREE.Mesh(new THREE.RingGeometry(1.06, 1.2, 48), G('#ffd23f', { add: true, opacity: 0.8 })); rim.rotation.x = -Math.PI / 2; rim.position.set(BX, 0.026, BZ); fxLayer(rim); g.add(rim);
+    this.rune = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.76, 6), G('#a77bff', { add: true, opacity: 0.7 })); this.rune.rotation.x = -Math.PI / 2; this.rune.position.set(BX, 0.027, BZ); fxLayer(this.rune); g.add(this.rune);
+    // the weapon's stand
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.22, 32), T('#4a4078')); stand.position.set(WX, -0.09, WZ); stand.receiveShadow = true; g.add(stand);
+    const sr = new THREE.Mesh(new THREE.RingGeometry(0.47, 0.56, 40), G('#3ff0ff', { add: true, opacity: 0.8 })); sr.rotation.x = -Math.PI / 2; sr.position.set(WX, 0.025, WZ); fxLayer(sr); g.add(sr);
+    const srGold = new THREE.Mesh(new THREE.RingGeometry(0.47, 0.56, 40), G('#ffd23f', { add: true, opacity: 0.9 })); srGold.rotation.x = -Math.PI / 2; srGold.position.set(WX, 0.026, WZ); fxLayer(srGold); g.add(srGold); this.standRings = [sr, srGold];
+    this.whold = new THREE.Group(); this.whold.position.set(WX, WY, WZ); g.add(this.whold); this.wmodel = null; this.wid = null;
+    // a banner for every armor set behind, each with a glowing gem
+    const SB = { crystal: '#5a3f9a', forest: '#2f5a2a', frost: '#2f4f7a', grave: '#3a3450', lava: '#7a2a14' };
+    this.anchors = [
+      { x: BX + 1.2, y: 3.4, z: BZ + 2.8, col: new THREE.Color('#f2eaff'), i: 3.2, d: 12, pri: 1 },
+      { x: WX + 0.4, y: 2.6, z: WZ + 1.4, col: new THREE.Color('#bfe6ff'), i: 2, d: 7, pri: 1 }
+    ];
+    SETS.forEach((s, i) => {
+      const a = (i - 2) * 0.34, x = OX + Math.sin(a) * 8.6, z = OZ - 6.4 + (1 - Math.cos(a)) * 6, ry = -a;
+      const flag = new THREE.Group(); flag.position.set(x, 0, z); flag.rotation.y = ry; g.add(flag);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 8), T('#c9a24a')); pole.rotation.z = Math.PI / 2; pole.position.y = 4.1; flag.add(pole);
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.8, 1, 4), T(SB[s], { side: THREE.DoubleSide })); cloth.position.y = 2.65; cloth.receiveShadow = true; flag.add(cloth);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.6, 0.45, 3), T(SB[s])); tip.rotation.z = Math.PI; tip.rotation.y = Math.PI / 2; tip.scale.set(1, 1, 0.02); tip.position.y = 1.05; flag.add(tip);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), G(SET_COL[s])); gem.scale.set(0.8, 1.2, 0.5); gem.position.set(0, 2.9, 0.05); fxLayer(gem); flag.add(gem);
+      this.anchors.push({ x: x * 0.85 + BX * 0.15, y: 2.6, z: z + 1, col: new THREE.Color(SET_COL[s]), i: 1.6, d: 6 });
+    });
+    this.bean = new Bean({ color: '#5cc94a', ring: false }); this.bean.root.position.set(BX, 0.02, BZ); g.add(this.bean.root);
+  }
+  // the big weapon on its stand
+  showWeapon(wid) {
+    if (this.wid === wid || !WEAPONS[wid]) return; this.wid = wid;
+    if (this.wmodel) this.whold.remove(this.wmodel);
+    const m = WEAPONS[wid].build(); m.traverse(o => { if (o.isMesh && o.layers.mask === 1) o.castShadow = true; });
+    m.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+    const inner = new THREE.Group(); m.position.sub(c); inner.add(m); inner.scale.setScalar(1.9 / Math.max(size.x, size.y, size.z, 0.3)); inner.rotation.z = 0.42;
+    this.wmodel = inner; this.whold.add(inner);
+  }
+  // ---------- open / close ----------
+  open(tab, wid) {
+    const S = this.stage, a = this.app; this.on = true; this.grp.visible = true;
+    S.scene.background = new THREE.Color('#0c0a1a'); S.scene.fog = new THREE.Fog('#0c0a1a', 16, 46);
+    S.hemi.color.set('#a8a6ff'); S.hemi.groundColor.set('#2a1838'); S.hemi.intensity = 1.0; S.sun.color.set('#f0e8ff'); S.sun.intensity = 1.25;
+    S.anchors = this.anchors; S.anchorT = 0; S.fx.clear(); S.cineCam = this.cam;
+    this.bean.setColor(a.me.color); this.holdWeapon(a.me.wid);
+    this.sel = 0; this.slotF = null; this.filter = 'all'; this.wsel = wid && a.save.owns(wid) ? wid : a.me.wid; this.snap = true; this.busy = false; this.evoT = -1; this.yawV = 0; this.wyawV = 0;
+    $('iHint').textContent = TOUCH ? 'Drag to turn' : 'Drag to turn · Scroll to zoom';
+    $('inv').classList.remove('hidden'); $('inv').classList.remove('evolving'); $('evoBanner').classList.add('hidden');
+    this.setTab(tab === 'weapon' ? 'weapon' : 'armor', true); this.dress();
+  }
+  close(quiet) {
+    if (!this.on) return;
+    this.on = false; this.grp.visible = false; this.drag = null; this.busy = false; this.evoT = -1; clearTimeout(this.cfT);
+    $('evoBanner').classList.add('hidden'); $('inv').classList.add('hidden'); $('inv').classList.remove('evolving');
+    this.stage.cam.clearViewOffset(); this.stage.cineCam = null; this.stage.post.fx.flash = 0;
+    if (!quiet) this.app.audio.ui('back');
+  }
+  bind() {
+    const a = this.app;
+    $('invBack').addEventListener('click', () => { this.close(); a.toLobby(); });
+    $('iTabArmor').addEventListener('click', () => { if (this.tab !== 'armor') this.setTab('armor'); });
+    $('iTabWeapon').addEventListener('click', () => { if (this.tab !== 'weapon') this.setTab('weapon'); });
+    $('iSort').addEventListener('change', e => { this.sort = e.target.value; this.renderBag(); a.audio.ui('click'); });
+    $('evoOk').addEventListener('click', () => this.endEvolve());
+    $('evoTry').addEventListener('click', () => { const w = this.evoW; this.endEvolve(); a.openShop(w, 'E'); });
+    // drag on the 3D view turns the bean (armor) or the weapon (weapons), and it keeps spinning a little when you let go
+    const cv = a.canvas;
+    cv.addEventListener('pointerdown', e => { if (!this.on || this.busy) return; this.drag = { id: e.pointerId, lx: e.clientX, t: performance.now(), v: 0 }; if (this.tab === 'armor') { this.goal = false; this.yawV = 0; } else this.wyawV = 0; });
+    addEventListener('pointermove', e => {
+      const D = this.drag; if (!D || e.pointerId !== D.id) return;
+      const now = performance.now(), sec = Math.max(8, now - D.t) / 1000, da = (e.clientX - D.lx) * 0.011; D.lx = e.clientX; D.t = now;
+      if (this.tab === 'weapon') this.wyaw += da; else this.yaw += da;
+      D.v = D.v * 0.5 + (da / sec) * 0.5;
+    });
+    const up = e => { const D = this.drag; if (!D || e.pointerId !== D.id) return; this.drag = null; const v = performance.now() - D.t > 120 ? 0 : clamp(D.v, -12, 12); if (this.tab === 'weapon') this.wyawV = v; else this.yawV = v; };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', e => { if (this.on && !this.busy) this.zoom = clamp(this.zoom * (1 + e.deltaY * 0.0012), 0.72, 1.35); }, { passive: true });
+    addEventListener('keydown', e => {
+      if (!this.on || e.code !== 'Escape') return;
+      if (!$('evoBanner').classList.contains('hidden')) this.endEvolve();
+      else if (this.busy) return;
+      else if (this.sel || this.slotF) this.select(0);
+      else $('invBack').click();
+    });
+  }
+  setTab(tab, quiet) {
+    this.tab = tab;
+    $('iTabArmor').classList.toggle('on', tab === 'armor'); $('iTabWeapon').classList.toggle('on', tab === 'weapon');
+    $('iArmor').classList.toggle('hidden', tab !== 'armor'); $('iWeapon').classList.toggle('hidden', tab !== 'weapon');
+    if (tab === 'weapon') { this.setView('weapon'); this.showWeapon(this.wsel); } else this.setView(this.slotF || 'full');
+    this.render(); if (!quiet) this.app.audio.ui('click');
+  }
+  // the bean holds its weapon down at its side, trailing behind (its run pose), so it never covers the face or the armor
+  holdWeapon(wid) { this.bean.setWeapon(wid); this.pose(); }
+  // in the gloves view both hands come out to the sides, so you see both gloves
+  pose() {
+    const b = this.bean, W = b.W; if (!W) return;
+    if (this.view === 'gloves') b.restPose = W.dual ? { az: -70, el: -12, r: 0.36, azL: 70, elL: -12, rL: 0.36 } : { az: -100, el: -6, r: 0.36, hx: 0, hy: 0, hz: 0 };
+    else b.restPose = W.runPose || null;
+  }
+  setView(v) { this.view = v; this.pose(); this.goal = true; this.yawGoal = VIEWS[v].yaw; this.zoom = 1; this.yawV = 0; }
+  // ---------- the panel ----------
+  render() {
+    const s = this.app.save;
+    $('iCoins').textContent = s.coins.toLocaleString();
+    const n = s.newCount; $('iNewA').textContent = n ? String(n) : '';
+    if (this.tab === 'armor') { this.renderSlots(); this.renderCard(); this.renderBag(); } else { this.renderWList(); this.renderWCard(); }
+    this.renderTry();
+  }
+  renderSlots() {
+    const s = this.app.save, eq = s.equipped(), box = $('iSlots'); box.innerHTML = '';
+    SLOTS.forEach((slot, i) => {
+      const it = eq[i], b = document.createElement('button');
+      b.className = 'islot' + (it ? ' has r' + it.rar : '') + (this.slotF === slot ? ' on' : '');
+      if (it) b.style.cssText = rarStyle(it);
+      b.innerHTML = (it ? thumbTag(it.set, slot, it.rar) : thumbTag('crystal', slot, 0)) + (it && it.lvl ? `<i class="lv">+${it.lvl}</i>` : '') + `<small>${SLOT_NAME[slot]}</small>`;
+      b.title = it ? itemName(it) : 'Empty: ' + SLOT_NAME[slot];
+      b.addEventListener('click', () => this.pickSlot(slot));
+      box.appendChild(b);
+    });
+  }
+  // a worn slot: zoom in on it and show its piece (or the bag's pieces for it); a second tap zooms back out
+  pickSlot(slot) {
+    if (this.busy) return;
+    const it = this.app.save.equipped()[SLOTS.indexOf(slot)];
+    if (this.slotF === slot && (!it || this.sel === it.id)) { this.slotF = null; this.sel = 0; this.filter = 'all'; this.setView('full'); }
+    else { this.slotF = slot; this.sel = it ? it.id : 0; this.filter = slot; this.setView(slot); }
+    this.dress(); this.render(); this.app.audio.ui('click');
+  }
+  select(id) {
+    if (this.busy) return;
+    const s = this.app.save, it = s.item(id);
+    this.sel = it ? it.id : 0;
+    if (it) { s.seen(it.id); this.slotF = it.slot; this.setView(it.slot); }
+    else { this.slotF = null; this.setView('full'); }
+    this.dress(); this.render(); this.app.audio.ui('click');
+  }
+  // the bean wears what you wear, with the piece you picked in the bag tried on
+  dress() {
+    const s = this.app.save, eq = s.equipped().slice(), it = s.item(this.sel);
+    this.trying = it && !s.isWorn(it.id) ? it : null;
+    if (this.trying) eq[SLOTS.indexOf(it.slot)] = it;
+    dressBean(this.bean, looksOf(eq));
+    this.renderTry();
+  }
+  renderTry() {
+    const t = this.trying, el = $('iTry'), on = !!t && this.tab === 'armor';
+    el.classList.toggle('hidden', !on);
+    if (on) el.innerHTML = `Trying on <b style="color:${RARITY[t.rar].col}">${esc(itemName(t))}</b>`;
+  }
+  renderCard() {
+    const s = this.app.save, box = $('iCard'), it = s.item(this.sel);
+    if (!it) {
+      box.className = 'icard'; box.removeAttribute('style');
+      box.innerHTML = this.slotF ? this.emptyHtml(this.slotF) : this.totalsHtml();
+    } else {
+      box.className = 'icard item r' + it.rar; box.style.cssText = rarStyle(it);
+      box.innerHTML = this.itemHtml(it);
+    }
+    for (const b of box.querySelectorAll('[data-a]')) b.addEventListener('click', () => this.act(b.dataset.a, b));
+  }
+  totalsHtml() {
+    const eq = this.app.save.equipped(), { S, U, N } = armorTotals(eq), worn = eq.filter(Boolean).length;
+    const stats = STAT_ORDER.map(k => `<div><span>${STAT_LABEL[k]}</span><b${S[k] ? '' : ' class="zero"'}>${S[k] ? fmtStat(k, S[k]) : '–'}</b></div>`).join('');
+    const fx = SETS.filter(x => U[x] > 0).map(x => `<li style="--sc:${SET_COL[x]}"><b>${SET_INFO[x].eff}</b> ${esc(SET_INFO[x].effDesc(U[x]))}</li>`).join('');
+    const sets = SETS.filter(x => N[x] > 0).map(x => { const I = SET_INFO[x]; return `<li style="--sc:${SET_COL[x]}"><b>${I.name} ${N[x]}/5</b> <span class="${N[x] >= 2 ? 'on' : 'off'}">2: ${esc(I.two)}</span> <span class="${N[x] >= 4 ? 'on' : 'off'}">4: ${esc(I.four)}</span></li>`; }).join('');
+    return `<h3>Your armor <small>${worn}/5 pieces</small></h3><div class="tstats">${stats}</div>` +
+      (fx ? `<h4>Effects</h4><ul class="tlist">${fx}</ul>` : '') + (sets ? `<h4>Sets</h4><ul class="tlist">${sets}</ul>` : '') +
+      (worn ? '' : `<p class="tip">${this.app.save.armor.length ? 'Tap a piece in your bag to try it on, then equip it.' : 'Peas drop armor after every wave. Everything you find lands in your bag here.'}</p>`);
+  }
+  emptyHtml(slot) {
+    const n = this.app.save.armor.filter(a => a.slot === slot).length;
+    return `<button class="ix" data-a="close" title="Back">✕</button><h3>${SLOT_NAME[slot]} <small>empty</small></h3><p class="tip">${n ? `You have ${n} ${n > 1 ? 'pieces' : 'piece'} for this slot in your bag. Tap one to try it on.` : `No ${SLOT_NAME[slot].toLowerCase()} in your bag yet. Every dungeon drops its own armor set.`}</p>`;
+  }
+  itemHtml(it) {
+    const s = this.app.save, R = RARITY[it.rar], I = SET_INFO[it.set], si = SLOTS.indexOf(it.slot), worn = s.isWorn(it.id), cur = s.equipped()[si];
+    const st = itemStats(it), cs = worn ? null : cur ? itemStats(cur) : {};
+    const rows = STAT_ORDER.filter(k => st[k] || (cs && cs[k])).map(k => {
+      const v = st[k] || 0; let d = '';
+      if (cs) { const dv = Math.round((v - (cs[k] || 0)) * 10) / 10; d = dv === 0 ? '<i class="eq">same</i>' : `<i class="${dv > 0 ? 'up' : 'dn'}">${dv > 0 ? '▲' : '▼'} ${absStat(k, dv)}</i>`; }
+      return `<div class="srow"><span>${STAT_LABEL[k]}</span><b>${v ? fmtStat(k, v) : '–'}</b>${d}</div>`;
+    }).join('');
+    const vs = worn ? '' : `<small class="vs">${cur ? 'compared with your ' + esc(itemName(cur)) : 'your ' + SLOT_NAME[it.slot].toLowerCase() + ' slot is empty'}</small>`;
+    const eff = effectText(it), n0 = armorTotals(s.equipped()).N[it.set], nWith = worn ? n0 : n0 + (cur && cur.set === it.set ? 0 : 1);
+    const max = it.lvl >= MAX_LVL, cost = max ? 0 : upCost(it), can = !max && s.coins >= cost;
+    const nx = max ? '' : (() => { const b = itemStats(it, it.lvl + 1); return STAT_ORDER.filter(k => b[k]).map(k => `${STAT_LABEL[k]} ${fmtStat(k, st[k] || 0)} → <b>${fmtStat(k, b[k])}</b>`).join(' · '); })();
+    return `<button class="ix" data-a="close" title="Back">✕</button>
+      <div class="ihead">${thumbTag(it.set, it.slot, it.rar)}<div><em>${R.name} · ${SLOT_NAME[it.slot]}${worn ? ' · <span class="wtag">WORN</span>' : ''}</em><h2>${esc(itemName(it))}</h2><small>${I.name} set · Level ${it.lvl}/${MAX_LVL} · Quality ${Math.round(it.q * 100)}%</small></div></div>
+      <div class="srows">${rows}</div>${vs}
+      ${eff ? `<div class="ifx"><b>${esc(I.eff)}</b> ${esc(I.effDesc(EFF_U[it.rar]))}</div>` : '<div class="ifx dim">Rare, Epic and Legendary pieces also have a set effect.</div>'}
+      <div class="iset" style="--sc:${SET_COL[it.set]}"><b>${I.name} set</b> from ${I.from} · ${worn ? 'you wear' : 'with this you wear'} ${nWith}/5<br><span class="${nWith >= 2 ? 'on' : 'off'}">2 pieces: ${esc(I.two)}</span><br><span class="${nWith >= 4 ? 'on' : 'off'}">4 pieces: ${esc(I.four)}</span></div>
+      <div class="ibtns">
+        ${worn ? '<button class="btn ghost" data-a="off">TAKE OFF</button>' : '<button class="btn green" data-a="wear">EQUIP</button>'}
+        <button class="btn red" data-a="salvage"${worn ? ' disabled title="Take it off first"' : ''}>SALVAGE <em class="coin"></em>${salvageValue(it).toLocaleString()}</button>
+        <button class="btn orange wide" data-a="up"${can ? '' : ' disabled'}>${max ? 'MAX LEVEL' : `UPGRADE <em class="coin"></em>${cost.toLocaleString()}`}</button>
+      </div>
+      <p class="upnext">${max ? 'Fully upgraded.' : `Level ${it.lvl} → ${it.lvl + 1}: ${nx}`}${!max && !can ? ` · <span class="need">${(cost - s.coins).toLocaleString()} more coins</span>` : ''}</p>`;
+  }
+  act(a, b) {
+    if (this.busy) return;
+    const s = this.app.save, it = s.item(this.sel), au = this.app.audio;
+    if (a === 'close') { this.select(0); return; }
+    if (!it) return;
+    if (a === 'wear') { s.wear(it.id); this.app.gearChanged(); this.dress(); this.bean.play('cheer', { dur: 0.9 }); this.bean.say('happy', 1.2); this.fxRing(RARITY[it.rar].col); au.ui('equip', it.rar); }
+    else if (a === 'off') { s.takeOff(it.slot); this.app.gearChanged(); this.dress(); au.ui('back'); }
+    else if (a === 'up') {
+      if (!s.upgradeArmor(it.id)) { au.ui('deny'); return; }
+      if (s.isWorn(it.id)) this.app.gearChanged();
+      this.upFx(it.slot, 'LV ' + it.lvl); au.ui('upgrade');
+    } else if (a === 'salvage') {
+      if ((it.rar >= 3 || it.lvl > 0) && !b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'SURE? TAP AGAIN'; clearTimeout(this.cfT); this.cfT = setTimeout(() => { if (this.on) this.renderCard(); }, 2500); return; }
+      const v = s.salvage(it.id); if (!v) { au.ui('deny'); return; }
+      this.sel = 0; this.dress(); this.coinsFx(v); au.ui('salvage');
+    }
+    this.render();
+  }
+  renderBag() {
+    const s = this.app.save, box = $('iBag'), fb = $('iFilter');
+    fb.innerHTML = ['all', ...SLOTS].map(f => `<button data-f="${f}" class="${this.filter === f ? 'on' : ''}">${f === 'all' ? 'All' : SLOT_NAME[f]}</button>`).join('');
+    for (const b of fb.children) b.addEventListener('click', () => { this.filter = b.dataset.f; this.renderBag(); this.app.audio.ui('click'); });
+    $('iSort').value = this.sort;
+    const by = { rarity: (a, b) => b.rar - a.rar || score(b) - score(a), power: (a, b) => score(b) - score(a), newest: (a, b) => b.t - a.t || b.id - a.id,
+      set: (a, b) => SETS.indexOf(a.set) - SETS.indexOf(b.set) || SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || b.rar - a.rar, slot: (a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || b.rar - a.rar }[this.sort] || ((a, b) => b.rar - a.rar);
+    const L = s.armor.filter(it => this.filter === 'all' || it.slot === this.filter).sort(by);
+    $('iBagN').textContent = `${s.armor.length}/${BAG}`;
+    box.innerHTML = L.length
+      ? L.map(it => `<button class="iitem r${it.rar}${it.id === this.sel ? ' sel' : ''}" data-id="${it.id}" style="${rarStyle(it)}" title="${esc(RARITY[it.rar].name + ' ' + itemName(it))}">${thumbTag(it.set, it.slot, it.rar)}${it.lvl ? `<i class="lv">+${it.lvl}</i>` : ''}${it.n ? '<i class="new"></i>' : ''}${s.isWorn(it.id) ? '<i class="worn">ON</i>' : ''}</button>`).join('')
+      : `<p class="empty">${s.armor.length ? `No ${SLOT_NAME[this.filter].toLowerCase()} in your bag yet.` : 'Your bag is empty. Peas drop armor after every wave: go and play!'}</p>`;
+    for (const b of box.querySelectorAll('.iitem')) b.addEventListener('click', () => this.select(+b.dataset.id));
+  }
+  // ---------- weapons ----------
+  renderWList() {
+    const s = this.app.save, box = $('iWList'); box.innerHTML = '';
+    for (const id of WEAPON_ORDER) {
+      if (!s.owns(id)) continue;
+      const W = WEAPONS[id], lv = s.wlvl(id), b = document.createElement('button');
+      b.className = 'wcard own' + (this.wsel === id ? ' on' : ''); b.style.setProperty('--c1', W.col[1]); b.style.setProperty('--c2', W.col[2]);
+      b.innerHTML = `<i class="sw"></i><b>${esc(W.name)}</b><small>${this.app.me.wid === id ? 'EQUIPPED' : esc(W.tier)}</small><span class="lv${lv >= EVO_LVL ? ' evo' : ''}">Lv ${lv}</span>`;
+      b.addEventListener('click', () => { if (this.busy || this.wsel === id) return; this.wsel = id; this.showWeapon(id); this.wyawV = 7; this.renderWList(); this.renderWCard(); this.app.audio.ui('click'); });
+      box.appendChild(b);
+    }
+    const more = WEAPON_ORDER.filter(id => !s.owns(id)).length;
+    $('iWMore').innerHTML = more ? `${more} more weapon${more > 1 ? 's' : ''} in the <button class="link" id="iToShop">Shop</button>` : 'You own every weapon!';
+    const ts = $('iToShop'); if (ts) ts.addEventListener('click', () => this.app.openShop());
+  }
+  renderWCard() {
+    const s = this.app.save, id = this.wsel, W = WEAPONS[id], lv = s.wlvl(id), eq = this.app.me.wid === id, eid = W.abil[0], E = ABIL[eid], EV = EVOLVE[eid], evo = lv >= EVO_LVL;
+    const max = lv >= WMAX, cost = max ? 0 : wUpCost(id, lv), can = !max && s.coins >= cost;
+    const d0 = Math.round(W.dmg * wDmgK(lv)), d1 = Math.round(W.dmg * wDmgK(lv + 1));
+    const pips = Array.from({ length: EVO_LVL }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('');
+    const next = max ? 'Fully upgraded!' : lv + 1 === EVO_LVL ? `<b class="gold">Level ${EVO_LVL}: your E evolves into ${esc(EV.name)}!</b>` : `Level ${lv + 1}: damage ${d0} → <b>${d1}</b>`;
+    $('iWCard').innerHTML = `
+      <h2 style="--c1:${W.col[1]}">${esc(W.name)}</h2>
+      <small class="wsub">${esc(W.tier)} · Level ${lv}/${WMAX}${eq ? ' · <span class="eqtag">EQUIPPED</span>' : ''}</small>
+      <div class="wnums"><div><span>Damage</span><b>${d0}</b></div><div><span>Level bonus</span><b>+${Math.round((wDmgK(lv) - 1) * 100)}%</b></div><div><span>E ability</span><b class="${evo ? 'gold' : ''}">${evo ? 'Evolved' : 'Normal'}</b></div></div>
+      <div class="evotrack${evo ? ' done' : ''}">${pips}<span>${evo ? 'E EVOLVED' : `${EVO_LVL - lv} level${EVO_LVL - lv > 1 ? 's' : ''} to evolve E`}</span></div>
+      <div class="etile${evo ? ' evo' : ''}"><img src="${icon(E.icon[0], E.icon[1] || E.elem, 96)}" alt=""><div><em>E · ${evo ? 'EVOLVED' : 'EVOLVES AT LEVEL ' + EVO_LVL}</em><b>${evo ? esc(EV.name) : `${esc(E.name)} <span class="arrow">➜</span> ${esc(EV.name)}`}</b><p>${esc(EV.desc)} Also: +${Math.round((EVO.dmg - 1) * 100)}% damage, +${Math.round((EVO.aoe - 1) * 100)}% area, ${Math.round((1 - EVO.cd) * 100)}% faster cooldown, and a golden echo repeats it.</p></div></div>
+      <div class="ibtns">
+        <button class="btn orange wide" id="iWUp"${can ? '' : ' disabled'}>${max ? 'MAX LEVEL' : `UPGRADE <em class="coin"></em>${cost.toLocaleString()}`}</button>
+        ${eq ? '' : '<button class="btn green" id="iWUse">USE IT</button>'}
+        <button class="btn ghost${eq ? ' wide' : ''}" id="iWShop">SEE E LIVE</button>
+      </div>
+      <p class="upnext">${next}${!max && !can ? ` · <span class="need">${(cost - s.coins).toLocaleString()} more coins</span>` : ''}</p>`;
+    $('iWUp').addEventListener('click', () => this.upWeapon());
+    const u = $('iWUse'); if (u) u.addEventListener('click', () => this.useWeapon());
+    $('iWShop').addEventListener('click', () => { if (!this.busy) this.app.openShop(id, 'E'); });
+  }
+  upWeapon() {
+    const s = this.app.save, id = this.wsel;
+    if (this.busy || !s.upgradeWeapon(id)) { this.app.audio.ui('deny'); return; }
+    const lv = s.wlvl(id), W = WEAPONS[id], fx = this.stage.fx;
+    if (id === this.app.me.wid) this.app.gearChanged();
+    fx.burst('sparks', WX, WY, WZ, { cols: W.col, n: 24 }); fx.burst('magic', WX, WY, WZ, { cols: W.col, n: 14 });
+    fx.ring({ x: WX, z: WZ, r0: 0.3, r1: 1.8, dur: 0.45, cols: W.col }); fx.light({ x: WX, y: WY, z: WZ, col: W.col[1], i: 5, d: 7, dur: 0.4 });
+    fx.num(WX, WY + 1.3, WZ, 'LV ' + lv, 'lvup');
+    this.wyawV = 9; this.app.audio.ui('upgrade');
+    if (lv === EVO_LVL) this.evolve(id);
+    this.render();
+  }
+  useWeapon() {
+    const a = this.app, id = this.wsel; if (this.busy || !a.save.equip(id)) return;
+    a.me.wid = id; a.gearChanged(); this.holdWeapon(id); this.bean.play('twirl', { dur: 0.7 }); a.audio.ui('ready'); this.render();
+  }
+  // ---------- the E evolution ceremony: gold streams into the weapon, a pillar of light, a flash, then the banner ----------
+  evolve(wid) {
+    this.busy = true; this.evoW = wid; this.evoT = 0; this.drag = null; this.setView('evolve'); this.yawGoal = VIEWS.evolve.yaw;
+    $('inv').classList.add('evolving'); this.app.audio.ui('evolve');
+  }
+  stepEvolve(dt) {
+    const t0 = this.evoT, t = this.evoT += dt, fx = this.stage.fx, at = k => t0 < k && t >= k;
+    if (t < 1.05) for (let i = 0; i < 3; i++) { const a = rand(0, TAU), r = rand(1.6, 3), y = WY + rand(-1, 1.4); fx.spawn({ x: WX + Math.cos(a) * r, y, z: WZ + Math.sin(a) * r, vx: -Math.cos(a) * r * 2.3, vy: (WY - y) * 2.3, vz: -Math.sin(a) * r * 2.3, life: 0.42, s0: 0.13, s1: 0.04, col: Math.random() < 0.5 ? '#ffd23f' : '#fff3b0', f: 2, add: true }); }
+    if (at(0.05)) { fx.pillar({ x: WX, z: WZ, r: 0.85, h: 7, dur: 1.5, col: '#ffb43a', rim: '#fff3b0' }); fx.ring({ x: WX, z: WZ, r0: 2.8, r1: 0.3, dur: 0.9, cols: EVO_COLS }); }
+    if (at(0.5)) fx.ring({ x: WX, z: WZ, y: 1.2, r0: 2.2, r1: 0.2, dur: 0.55, cols: EVO_COLS });
+    if (at(1.05)) {
+      this.stage.post.fx.flashCol.set('#fff3c4'); this.flashK = 0.6;
+      fx.burst('sparks', WX, WY, WZ, { cols: EVO_COLS, n: 40, scale: 1.6 }); fx.burst('magic', WX, WY, WZ, { cols: EVO_COLS, n: 30, scale: 1.5 });
+      fx.ring({ x: WX, z: WZ, r0: 0.4, r1: 5, dur: 0.7, cols: EVO_COLS }); fx.ring({ x: WX, z: WZ, r0: 0.4, r1: 3.2, dur: 0.5, cols: EVO_COLS });
+      fx.light({ x: WX, y: WY + 0.5, z: WZ, col: '#ffd23f', i: 9, d: 14, dur: 0.8 });
+      this.stage.shake(0.45); this.wyawV = 16; this.bean.play('cheer', { dur: 1 }); this.bean.say('joy', 1.8);
+    }
+    if (at(1.7)) this.showEvoBanner();
+  }
+  showEvoBanner() {
+    const W = WEAPONS[this.evoW], E = ABIL[W.abil[0]], EV = EVOLVE[W.abil[0]];
+    $('evoWeapon').textContent = W.name + ' · Level ' + EVO_LVL; $('evoIcon').src = icon(E.icon[0], E.icon[1] || E.elem, 160);
+    $('evoFrom').textContent = E.name; $('evoTo').textContent = EV.name; $('evoDesc').textContent = EV.desc;
+    $('evoBanner').classList.remove('hidden');
+  }
+  endEvolve() {
+    if (this.evoT < 0) return;
+    $('evoBanner').classList.add('hidden'); $('inv').classList.remove('evolving'); this.busy = false; this.evoT = -1;
+    if (this.on) { this.setView(this.tab === 'weapon' ? 'weapon' : 'full'); this.render(); }
+  }
+  // ---------- little effects ----------
+  fxRing(col) { this.stage.fx.ring({ x: BX, z: BZ, r0: 0.4, r1: 2.2, dur: 0.5, cols: ['#ffffff', col, col] }); this.stage.fx.burst('magic', BX, 1, BZ + 0.3, { cols: ['#ffffff', col, col], n: 12 }); }
+  upFx(slot, text) { const y = VIEWS[slot] ? VIEWS[slot].y : 0.8, fx = this.stage.fx; fx.burst('sparks', BX, y, BZ + 0.4, { cols: EVO_COLS, n: 18 }); fx.light({ x: BX, y, z: BZ + 1, col: '#ffd23f', i: 4, d: 5, dur: 0.35 }); fx.num(BX, y + 0.45, BZ + 0.5, text, 'lvup'); }
+  coinsFx(v) { const fx = this.stage.fx; fx.burst('coins', BX, 1.1, BZ + 0.4, { n: 18 }); fx.num(BX, 1.6, BZ + 0.5, '+' + v, 'lvup'); }
+  // armor pictures that weren't made yet: a few per frame so opening the bag never stalls
+  fillThumbs() {
+    const root = $('inv'), L = root.querySelectorAll('img[data-k]'); if (!L.length) return;
+    const t0 = performance.now();
+    for (const img of L) {
+      const k = img.dataset.k; if (!k) continue;
+      const [set, slot, rar] = k.split('|'), url = armorThumb(set, slot, +rar, 128);
+      for (const o of root.querySelectorAll(`img[data-k="${k}"]`)) { o.src = url; o.removeAttribute('data-k'); }
+      if (performance.now() - t0 > 6) break;
+    }
+  }
+  // ---------- every frame ----------
+  update(rdt) {
+    if (!this.on) return;
+    const S = this.stage, dt = rdt, s = this.app.save; this.t += dt;
+    const far = menuView(S);
+    // the bean turns: your drag, then a little spin that slows down, then back to the view's pose
+    if (!this.drag || this.tab !== 'armor') {
+      if (Math.abs(this.yawV) > 0.05) { this.yaw += this.yawV * dt; this.yawV *= Math.exp(-3.2 * dt); }
+      else if (this.goal) this.yaw = dampAngle(this.yaw, this.yawGoal, 3.5, dt);
+    }
+    if (!this.drag || this.tab !== 'weapon') { this.wyaw += (0.55 + this.wyawV) * dt; this.wyawV *= Math.exp(-2.4 * dt); }
+    this.whold.rotation.y = this.wyaw; this.whold.position.y = WY + Math.sin(this.t * 1.6) * 0.06;
+    // camera
+    const V = VIEWS[this.view], z = this.zoom * far;
+    _l.set(BX + V.x, V.y, BZ); _p.set(_l.x + V.d * 0.12 * z, V.y + V.h * z, BZ + V.d * z);
+    if (this.snap) { this.cpos.copy(_p); this.clook.copy(_l); this.snap = false; } else { const k = 1 - Math.exp(-4.5 * dt); this.cpos.lerp(_p, k); this.clook.lerp(_l, k); }
+    this.cam.pos.copy(this.cpos); this.cam.look.copy(this.clook); this.cam.fov = 30; S.cineCam = this.cam;
+    // the bean idles, cheers and twirls now and then; an evolved weapon glitters gold
+    const b = this.bean; b.root.rotation.y = this.yaw; b.update(dt, { speed: 0, grounded: true });
+    this.idleT -= dt; if (this.idleT <= 0 && !b.acting && !this.busy) { this.idleT = rand(5, 9); if (Math.random() < 0.45) b.play('twirl', { dur: 0.8 }); else b.say('happy', 1.2); }
+    if (s.wlvl(this.app.me.wid) >= EVO_LVL) weaponAura(S.fx, b, 256, dt, this.auraSt);
+    const wEvo = !!this.wid && s.wlvl(this.wid) >= EVO_LVL; this.standRings[0].visible = !wEvo; this.standRings[1].visible = wEvo;
+    if (wEvo && Math.random() < 0.55) S.fx.spawn({ x: WX + rand(-0.55, 0.55), y: WY + rand(-0.9, 0.9), z: WZ + rand(-0.55, 0.55), vx: 0, vy: rand(0.2, 0.6), vz: 0, life: rand(0.5, 0.9), s0: rand(0.08, 0.15), s1: 0.02, col: Math.random() < 0.5 ? '#ffd23f' : '#fff3b0', f: 2, add: true });
+    this.rune.rotation.z += dt * 0.3;
+    if (this.evoT >= 0 && $('evoBanner').classList.contains('hidden')) this.stepEvolve(dt);
+    const F = S.post.fx;
+    if (this.flashK > 0) { this.flashK = Math.max(0, this.flashK - dt * 2.2); F.flash = this.flashK; }
+    F.dark = damp(F.dark, 0, 5, dt); F.sat = damp(F.sat, 1, 5, dt); F.vign = damp(F.vign, 0.3, 5, dt); F.tintK = damp(F.tintK, 0, 5, dt); F.aberr = 0; F.impact = 0;
+    if (Math.random() < 0.35) S.fx.spawn({ x: OX + rand(-8, 8), y: rand(0.2, 4), z: OZ + rand(-7, 4), vx: rand(-0.2, 0.2), vy: rand(0.1, 0.4), vz: 0, life: 3, s0: 0.08, s1: 0.02, col: Math.random() < 0.5 ? '#ffd88a' : '#b98bff', a: 0.8, f: 0, fin: 0.3, fpow: 1, drag: 0.2 });
+    S.update(dt, dt, BX, BZ);
+    this.fillThumbs();
+  }
+}

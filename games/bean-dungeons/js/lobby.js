@@ -1,5 +1,5 @@
 // The 3D lobby: your bean in the middle of a glowing rune platform in front of the dungeon gate, your party
-// beside you (all idling and showing off their weapons), and the menus: Play, Shop, Map, Party and Settings.
+// beside you (all idling and showing off their weapons), and the menus: Play, Shop, Inventory, Map, Party and Settings.
 import { THREE, clamp, lerp, rand, TAU, T, G, rockGeo, merge, place, tint, fxLayer } from './engine.js';
 import { Bean } from './bean.js';
 import { WEAPONS } from './weapons.js';
@@ -138,6 +138,7 @@ export class Lobby {
     const a = this.app;
     $('bPlay').addEventListener('click', () => a.pressPlay());
     $('bShop').addEventListener('click', () => { a.audio.ui('click'); a.openShop(); });
+    $('bInv').addEventListener('click', () => { a.audio.ui('click'); a.openInventory(); });
     $('bMap').addEventListener('click', () => { a.audio.ui('click'); this.openMap(); });
     $('lSummary').addEventListener('click', () => { a.audio.ui('click'); this.openMap(); });
     $('bParty').addEventListener('click', () => { a.audio.ui('click'); this.openParty(); });
@@ -152,7 +153,8 @@ export class Lobby {
     $('pName').addEventListener('change', () => { const n = $('pName').value.replace(/[^\w ÆØÅæøå.-]/g, '').trim().slice(0, 14); if (n) { a.me.name = n; a.save.set('name', n); a.net.updateProfile(); this.refresh(); } $('pName').value = a.me.name; });
     const sw = $('pColors'); COLORS.forEach(c => { const b = document.createElement('button'); b.style.background = c; b.dataset.c = c; b.addEventListener('click', () => { a.me.color = c; a.save.set('color', c); a.net.updateProfile(); this.refresh(); this.renderParty(); a.audio.ui('click'); }); sw.appendChild(b); });
   }
-  renderCoins() { $('lCoins').textContent = this.app.save.coins.toLocaleString(); }
+  // coins, and how many new pieces of armor wait in your bag
+  renderCoins() { const s = this.app.save, n = s.newCount; $('lCoins').textContent = s.coins.toLocaleString(); $('invNew').textContent = n ? String(n) : ''; }
   renderSummary() {
     const s = this.app.sel, M = MAPS[s.map];
     $('lSummary').innerHTML = `<span class="mapdot ${s.map}"></span><div><b>${esc(M.name)}</b><small>${s.mode === 'infinity' ? 'Infinity Mode' : DIFF[s.diff].name + ' · ' + DIFF[s.diff].waves + ' waves + boss'}</small></div><i>›</i>`;

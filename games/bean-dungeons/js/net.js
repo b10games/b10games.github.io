@@ -12,7 +12,7 @@ export const cleanArm = a => Array.isArray(a) && a.length === 5 ? a.map(c => okP
 
 export class Net {
   constructor(me) {
-    this.me = me;                 // { id, name, color, wid, ready }
+    this.me = me;                 // { id, name, color, wid, ready, arm (armor worn), wl (weapon level) }
     this.peer = null; this.code = null; this.leader = false; this.leaderId = null;
     this.members = new Map(); this.conns = new Map(); this.conn = null; this.handlers = {};
     this.offset = 0; this.bestRtt = 1e9; this.pingTimer = null; this.inRun = false;
@@ -25,7 +25,7 @@ export class Net {
   // seconds on the leader's clock
   now() { return (performance.now() + (this.leader || !this.code ? 0 : this.offset)) / 1000; }
   list() { return [...this.members.values()]; }
-  profile() { return { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, ready: !!this.me.ready, arm: this.me.arm || 0 }; }
+  profile() { return { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, ready: !!this.me.ready, arm: this.me.arm || 0, wl: this.me.wl | 0 }; }
 
   // ---------- create ----------
   create() {
@@ -76,7 +76,7 @@ export class Net {
     conn.on('close', () => { if (id) this.drop(id); });
     conn.on('error', () => { if (id) this.drop(id); });
   }
-  clean(p) { return { name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: String(p.wid || 'basic').slice(0, 12), ready: !!p.ready, arm: cleanArm(p.arm) }; }
+  clean(p) { return { name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: String(p.wid || 'basic').slice(0, 12), ready: !!p.ready, arm: cleanArm(p.arm), wl: Math.min(10, Math.max(0, p.wl | 0)) }; }
   drop(id) {
     if (!this.members.has(id)) return;
     const p = this.members.get(id); this.members.delete(id);

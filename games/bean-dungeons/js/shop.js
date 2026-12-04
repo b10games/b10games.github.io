@@ -4,12 +4,12 @@
 // some of them die. The ultimate plays its full cinematic.
 import { THREE, clamp, lerp, damp, rand, TAU, T, G, fxLayer } from './engine.js';
 import { Bean } from './bean.js';
-import { WEAPONS, WEAPON_ORDER } from './weapons.js';
-import { AbilitySystem, ABIL, ULTS, ELEM_NAME } from './abilities.js';
+import { WEAPONS, WEAPON_ORDER, wDmgK, applyWeaponLvl, EVO_LVL } from './weapons.js';
+import { AbilitySystem, ABIL, ULTS, ELEM_NAME, EVOLVE, EVO } from './abilities.js';
 import { Cinematics } from './cinematic.js';
 import { newMods } from './player.js';
 import { icon } from './icons.js';
-import { $, esc } from './ui.js';
+import { $, esc, menuView } from './ui.js';
 
 const OX = 70, OZ = 0;                   // the shop arena sits away from the lobby platform
 const BX = OX - 3.2, BZ = OZ + 0.6;      // where the bean stands in previews
@@ -137,20 +137,26 @@ export class Shop {
     this.loopT = 2.2;
   }
   // ---------- open / close ----------
-  open() {
+  // wid/slot: open straight on a weapon (and one of its abilities), e.g. "See it in action" in the inventory
+  open(wid, slot) {
     const S = this.stage, a = this.app; this.on = true; this.grp.visible = true;
     S.scene.background = new THREE.Color('#0d0a1c'); S.scene.fog = new THREE.Fog('#0d0a1c', 22, 60);
     S.hemi.color.set('#9aa0ff'); S.hemi.groundColor.set('#2a1838'); S.hemi.intensity = 0.9; S.sun.color.set('#e0dcff'); S.sun.intensity = 1.05;
     S.anchors = this.anchors; S.anchorT = 0; S.fx.clear(); S.cineCam = this.cam;
-    this.bean.setColor(a.me.color); this.sel = a.me.wid; this.abil = null; this.clearPeas();
+    this.bean.setColor(a.me.color); this.sel = WEAPONS[wid] ? wid : a.me.wid; this.abil = null; this.clearPeas();
+    $('shopBack').textContent = this.backTo === 'inv' ? '← Inventory' : '← Lobby';
     $('shop').classList.remove('hidden'); this.renderList(); this.select(this.sel, true);
+    const i = 'ERTV'.indexOf(slot); if (wid && i >= 0) this.showAbility(WEAPONS[this.sel].abil[i], slot);
   }
+  // weapon levels (upgraded in the inventory) count in the shop too
+  lvl(id) { return this.app.save.owns(id) ? this.app.save.wlvl(id) : 0; }
+  evoOn(id) { return this.lvl(id) >= EVO_LVL; }
   close() {
     this.on = false; this.grp.visible = false; this.abil = null; this.clearPeas(); this.abilSys.clear(); this.caster.busyWeapon = 0; this.bean.showWeapon(true); if (this.cine.active) this.cine.end(); this.cine.m = null;
     this.stage.cam.clearViewOffset(); this.stage.cineCam = null; $('shop').classList.add('hidden'); this.app.ui.cine(false); this.app.audio.ui('back');
   }
   bind() {
-    $('shopBack').addEventListener('click', () => { this.close(); this.app.toLobby(); });
+    $('shopBack').addEventListener('click', () => { const inv = this.backTo === 'inv'; this.close(); if (inv) this.app.openInventory('weapon', this.sel); else this.app.toLobby(); });
     $('sBuy').addEventListener('click', () => this.buy());
     $('sEquip').addEventListener('click', () => this.equip());
     $('sAbilBack').addEventListener('click', () => { this.abil = null; this.clearPeas(); this.abilSys.clear(); this.caster.busyWeapon = 0; this.bean.showWeapon(true); $('sAbil').classList.add('hidden'); $('sInfo').classList.remove('hidden'); this.app.audio.ui('back'); this.showcase(); });
@@ -161,7 +167,8 @@ export class Shop {
     for (const id of WEAPON_ORDER) {
       const W = WEAPONS[id], own = s.owns(id), eq = this.app.me.wid === id, b = document.createElement('button');
       b.className = 'wcard' + (this.sel === id ? ' on' : '') + (own ? ' own' : ''); b.dataset.id = id; b.style.setProperty('--c1', W.col[1]); b.style.setProperty('--c2', W.col[2]);
-      b.innerHTML = `<i class="sw"></i><b>${esc(W.name)}</b><small>${esc(W.tier)}</small><span class="price">${eq ? 'EQUIPPED' : own ? 'OWNED' : '<em class="coin"></em>' + W.price.toLocaleString()}</span>`;
+      const lv = this.lvl(id);
+      b.innerHTML = `<i class="sw"></i><b>${esc(W.name)}</b><small>${esc(W.tier)}</small><span class="price">${eq ? 'EQUIPPED' : own ? 'OWNED' : '<em class="coin"></em>' + W.price.toLocaleString()}</span>${lv ? `<span class="lv${lv >= EVO_LVL ? ' evo' : ''}">Lv ${lv}</span>` : ''}`;
       b.addEventListener('click', () => { this.app.audio.ui('click'); this.select(id); });
       box.appendChild(b);
     }
@@ -172,16 +179,17 @@ export class Shop {
     this.caster.wid = id; this.bean.setWeapon(id); this.trail.setCols(W.col);
     for (const b of $('sList').children) b.classList.toggle('on', b.querySelector('b').textContent === W.name);
     $('sAbil').classList.add('hidden'); $('sInfo').classList.remove('hidden');
-    $('sName').textContent = W.name; $('sTier').textContent = W.tier; $('sDesc').textContent = W.desc;
+    const lv = this.lvl(id), evo = this.evoOn(id);
+    $('sName').textContent = W.name; $('sTier').textContent = W.tier + (lv ? ` · Level ${lv}` + (evo ? ' · E evolved' : '') : ''); $('sDesc').textContent = W.desc;
     $('sName').style.setProperty('--c1', W.col[1]);
     const spd = W.combo.reduce((a, c) => a + c[1], 0) / W.combo.length;
-    const bars = [['Damage', W.dmg, 52], ['Attack speed', 1 / spd, 1 / 0.3], ['Range', W.range, 4]];
+    const bars = [['Damage', W.dmg * wDmgK(lv), 52], ['Attack speed', 1 / spd, 1 / 0.3], ['Range', W.range, 4]];
     $('sStats').innerHTML = bars.map(([n, v, mx]) => `<div><span>${n}</span><i><u style="width:${clamp(v / mx, 0.08, 1) * 100}%;background:${W.col[1]}"></u></i><b>${n === 'Damage' ? Math.round(v) : n === 'Range' ? v.toFixed(1) + ' m' : (1 / spd).toFixed(1) + '/s'}</b></div>`).join('');
     const ab = $('sAbils'); ab.innerHTML = '';
     W.abil.forEach((aid, i) => {
-      const slot = 'ERTV'[i], def = slot === 'V' ? ULTS[aid] : ABIL[aid], b = document.createElement('button');
-      b.className = 'atile' + (slot === 'V' ? ' ult' : '');
-      b.innerHTML = `<img src="${icon(def.icon[0], def.icon[1] || def.elem, 96)}" alt=""><span class="k">${slot}</span><b>${esc(def.name)}</b><small>${slot === 'V' ? 'Ultimate' : def.cd + 's · ' + (ELEM_NAME[def.elem] || 'Physical')}</small>`;
+      const slot = 'ERTV'[i], def = slot === 'V' ? ULTS[aid] : ABIL[aid], b = document.createElement('button'), ev = slot === 'E' && evo && EVOLVE[aid];
+      b.className = 'atile' + (slot === 'V' ? ' ult' : '') + (ev ? ' evo' : '');
+      b.innerHTML = `<img src="${icon(def.icon[0], def.icon[1] || def.elem, 96)}" alt=""><span class="k">${slot}</span><b>${esc(ev ? ev.name : def.name)}</b><small>${slot === 'V' ? 'Ultimate' : ev ? 'Evolved · ' + +(def.cd * EVO.cd).toFixed(2) + 's' : def.cd + 's · ' + (ELEM_NAME[def.elem] || 'Physical')}</small>`;
       b.addEventListener('click', () => { this.app.audio.ui('click'); this.showAbility(aid, slot); });
       ab.appendChild(b);
     });
@@ -204,21 +212,21 @@ export class Shop {
   }
   equip() {
     const a = this.app; if (!a.save.equip(this.sel)) return;
-    a.me.wid = this.sel; a.net.updateProfile(); this.renderList(); this.renderBuy(); a.audio.ui('ready');
+    a.me.wid = this.sel; a.gearChanged(); this.renderList(); this.renderBuy(); a.audio.ui('ready');
     this.fx.ring({ x: this.caster.x, z: this.caster.z, r0: 0.4, r1: 2.6, dur: 0.5, cols: WEAPONS[this.sel].col });
   }
   // ---------- previews ----------
   showcase() { this.mode = 'show'; this.loopT = 1.2; this.caster.teleport(BX, BZ, 0.5); }
   showAbility(aid, slot) {
-    const def = slot === 'V' ? ULTS[aid] : ABIL[aid], W = WEAPONS[this.sel];
+    const def = slot === 'V' ? ULTS[aid] : ABIL[aid], W = WEAPONS[this.sel], ev = slot === 'E' && this.evoOn(this.sel) && EVOLVE[aid], dk = wDmgK(this.lvl(this.sel)) * (ev ? EVO.dmg : 1);
     this.abil = { id: aid, slot, def }; this.mode = 'abil';
     $('sInfo').classList.add('hidden'); $('sAbil').classList.remove('hidden');
     $('aIcon').src = icon(def.icon[0], def.icon[1] || def.elem, 160); $('aKey').textContent = slot;
-    $('aName').textContent = def.name; $('aName').style.setProperty('--c1', W.col[1]);
-    $('aDesc').textContent = def.desc;
+    $('aName').textContent = ev ? ev.name : def.name; $('aName').style.setProperty('--c1', ev ? '#ffd23f' : W.col[1]); $('sAbil').classList.toggle('evo', !!ev);
+    $('aDesc').textContent = ev ? def.desc + ' EVOLVED: ' + ev.desc + ' It also hits 35% harder, reaches 20% further, recharges 15% faster and a golden echo repeats it.' : def.desc + (slot === 'E' && EVOLVE[aid] ? ` Evolves into ${EVOLVE[aid].name} at weapon level ${EVO_LVL} (Inventory).` : '');
     const facts = slot === 'V'
-      ? [['Damage', Math.round(W.dmg * def.mul) + ' to every pea'], ['Area', def.r + ' m'], ['Element', ELEM_NAME[def.elem] || 'Physical'], ['Charge', 'Deal damage and kill peas']]
-      : [['Cooldown', def.cd + ' s'], ['Damage', Math.round(W.dmg * def.mul) + (def.type ? ' · ' + def.type : '')], ['Element', ELEM_NAME[def.elem] || 'Physical'], ['Hits', def.aoe || 'Single target']];
+      ? [['Damage', Math.round(W.dmg * def.mul * dk) + ' to every pea'], ['Area', def.r + ' m'], ['Element', ELEM_NAME[def.elem] || 'Physical'], ['Charge', 'Deal damage and kill peas']]
+      : [['Cooldown', +(def.cd * (ev ? EVO.cd : 1)).toFixed(2) + ' s'], ['Damage', Math.round(W.dmg * def.mul * dk) + (def.type ? ' · ' + def.type : '')], ['Element', ELEM_NAME[def.elem] || 'Physical'], ['Hits', def.aoe || 'Single target']];
     $('aFacts').innerHTML = facts.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
     this.abilSys.clear(); this.caster.busyWeapon = 0; this.bean.showWeapon(true); if (this.cine.active) this.cine.end();
     this.spawnPeas(def); this.loopT = 1.1;
@@ -248,10 +256,10 @@ export class Shop {
     c.yaw = yaw;
     if (A.slot === 'V') {
       const U = ULTS[A.id], tg = live.map(e => [e.id, e.x, e.z]);
-      this.cine.start({ pid: 'shop', wid: this.sel, id: A.id, x: c.x, z: c.z, yaw, seed: 1, tg, dmg: WEAPONS[this.sel].dmg * U.mul, at: 0 });
+      this.cine.start({ pid: 'shop', wid: this.sel, id: A.id, x: c.x, z: c.z, yaw, seed: 1, tg, dmg: WEAPONS[this.sel].dmg * U.mul * wDmgK(this.lvl(this.sel)), at: 0 });
       this.loopT = 99;
     } else {
-      this.abilSys.cast(c, A.id, { x: c.x, z: c.z, yaw, ax: tx, az: tz, seed: (Math.random() * 1e9) | 0, own: true, mods: newMods() });
+      this.abilSys.cast(c, A.id, { x: c.x, z: c.z, yaw, ax: tx, az: tz, seed: (Math.random() * 1e9) | 0, own: true, mods: applyWeaponLvl(newMods(), this.lvl(this.sel)) });
       this.loopT = Math.max(2.6, A.def.cd > 10 ? 3.6 : 3.0);
     }
   }
@@ -274,10 +282,10 @@ export class Shop {
     let dt = rdt; if (this.hitT > 0) { this.hitT -= rdt; dt *= 0.08; }
     this.t += dt;
     // camera: the bean and peas sit left of the panel
-    const W = innerWidth, H = innerHeight, wide = W > H * 1.1;
-    if (wide) S.cam.setViewOffset(W, H, W * 0.2, 0, W, H); else S.cam.setViewOffset(W, H, 0, H * 0.16, W, H);
+    const far = menuView(S);
     const target = this.mode === 'abil' ? 1 : 0; this.camK = damp(this.camK, target, 4, rdt); const k = this.camK;
     this.cam.pos.set(lerp(BX + 0.2, BX + 3, k), lerp(2.0, 8.4, k), lerp(BZ + 6.4, BZ + 14, k)); this.cam.look.set(lerp(BX + 0.2, BX + 3, k), lerp(1.2, 0.5, k), lerp(BZ, BZ + 0.3, k)); this.cam.fov = lerp(34, 38, k);
+    if (far !== 1) this.cam.pos.sub(this.cam.look).multiplyScalar(far).add(this.cam.look);
     if (!cine) S.cineCam = this.cam;
     if (cine) this.cine.update(rdt);
     else {

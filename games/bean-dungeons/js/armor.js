@@ -480,6 +480,8 @@ export function armorThumb(set, slot, rar, size = 128) {
   thumbs.set(key, url); return url;
 }
 export const itemThumb = (it, size) => it ? armorThumb(it.set, it.slot, it.rar, size) : '';
+// is that picture made already? (the inventory makes missing ones a few per frame)
+export const hasThumb = (set, slot, rar, size = 128) => thumbs.has(set + slot + clamp(rar | 0, 0, 4) + '/' + size);
 // the stats of a piece as short text: "+34 Max HP · +3.1% Defense"
 export function statText(it, lvl, sep = ' · ') { const st = itemStats(it, lvl); return STAT_ORDER.filter(k => st[k]).map(k => fmtStat(k, st[k]) + ' ' + STAT_LABEL[k]).join(sep); }
 // which set a dungeon drops: every dungeon has its own

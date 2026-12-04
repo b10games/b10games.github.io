@@ -2,7 +2,7 @@
 // best Infinity waves, cleared dungeons and settings.
 // Stored in this browser (and synced to your B10GAMES account when you are logged in).
 import { TOUCH, clamp } from './engine.js';
-import { WEAPONS } from './weapons.js';
+import { WEAPONS, WMAX, wUpCost } from './weapons.js';
 import { SLOTS, MAX_LVL, validItem, upCost, salvageValue } from './armor.js';
 
 const KEY = 'bean-dungeons-v1';
@@ -13,7 +13,7 @@ export class Save {
   constructor() {
     let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
     const def = { v: 1, name: 'Bean' + (100 + ((Math.random() * 900) | 0)), color: COLORS[(Math.random() * 5) | 0], coins: 0, owned: ['basic'], wid: 'basic',
-      best: {}, cleared: {}, map: 'crystal', mode: 'normal', diff: 'medium', stats: { kills: 0, runs: 0, wins: 0 }, armor: [], eq: [0, 0, 0, 0, 0], aid: 1,
+      best: {}, cleared: {}, map: 'crystal', mode: 'normal', diff: 'medium', stats: { kills: 0, runs: 0, wins: 0 }, armor: [], eq: [0, 0, 0, 0, 0], aid: 1, wlvl: {},
       settings: { q: TOUCH ? 'fast' : 'high', sfx: 0.8, music: 0.5, zoom: 21, hitstop: true, shake: true, nums: true } };
     this.d = Object.assign(def, d || {}); this.d.settings = Object.assign(def.settings, (d && d.settings) || {}); this.d.stats = Object.assign(def.stats, (d && d.stats) || {});
     if (!this.d.owned.includes('basic')) this.d.owned.unshift('basic');
@@ -25,6 +25,9 @@ export class Save {
     D.aid = D.armor.reduce((m, a) => Math.max(m, a.id + 1), Math.max(1, D.aid | 0));
     const eq = Array.isArray(D.eq) ? D.eq : [];
     D.eq = SLOTS.map((s, i) => { const it = D.armor.find(a => a.id === (eq[i] | 0)); return it && it.slot === s ? it.id : 0; });
+    // weapon levels: only for weapons you own, 0..WMAX
+    const wl = D.wlvl && typeof D.wlvl === 'object' ? D.wlvl : {}; D.wlvl = {};
+    for (const id of D.owned) { const l = clamp(wl[id] | 0, 0, WMAX); if (WEAPONS[id] && l > 0) D.wlvl[id] = l; }
     this.t = null; this.write();
   }
   get coins() { return this.d.coins; }
@@ -59,5 +62,8 @@ export class Save {
   get newCount() { let n = 0; for (const a of this.d.armor) if (a.n) n++; return n; }
   // melt a piece you don't wear into coins
   salvage(id) { const it = this.item(id); if (!it || this.isWorn(id)) return 0; const v = salvageValue(it); this.d.armor = this.d.armor.filter(a => a !== it); this.d.coins += v; this.write(); return v; }
+  // ---------- weapon levels ----------
+  wlvl(wid) { return this.d.wlvl[wid] | 0; }
+  upgradeWeapon(wid) { const l = this.wlvl(wid); if (!this.owns(wid) || l >= WMAX) return false; const c = wUpCost(wid, l); if (this.d.coins < c) return false; this.d.coins -= c; this.d.wlvl[wid] = l + 1; this.write(); return true; }
   upgradeArmor(id) { const it = this.item(id); if (!it || it.lvl >= MAX_LVL) return false; const c = upCost(it); if (this.d.coins < c) return false; this.d.coins -= c; it.lvl++; this.write(); return true; }
 }

@@ -167,5 +167,15 @@ export const SOUNDS = {
     if (r >= 3) a.noise(0.7, 'highpass', 5000, 9000, 0.12, 0.05, 0.1, 1, 0.5);
     if (r >= 4) { a.tone(130, 130, 0.9, 'sawtooth', 0.1, 0, 0.05, 0.6); a.tone(196, 196, 0.9, 'sawtooth', 0.08, 0.02, 0.05, 0.6); }
   },
+  // inventory: putting armor on (a metal clink, brighter for better pieces), melting a piece into coins, and
+  // the big one: a weapon's E ability evolving (a riser, a golden chord and a shimmer)
+  equip: (a, r = 0) => { a.noise(0.06, 'bandpass', 3200, 2400, 0.12); a.tone(1480, 1480, 0.18, 'triangle', 0.08, 0.01, 0.004, 0.3); a.tone(660 + r * 90, 990 + r * 120, 0.16, 'sine', 0.1, 0.05); },
+  salvage: a => { a.noise(0.22, 'lowpass', 1800, 400, 0.18); a.tone(300, 120, 0.2, 'square', 0.05); for (let i = 0; i < 3; i++) a.tone(1320 + i * 220, 1320 + i * 220, 0.07, 'square', 0.04, 0.12 + i * 0.06); },
+  evolve: a => {
+    a.tone(180, 900, 1.05, 'sawtooth', 0.05, 0, 0.6, 0.3); a.noise(1.05, 'bandpass', 400, 6000, 0.08, 0, 0.9, 2, 0.4);
+    [523, 659, 784, 1046, 1318].forEach((f, i) => a.tone(f, f, 1.3, 'triangle', 0.1, 1.05 + i * 0.03, 0.005, 0.9));
+    a.tone(130, 65, 0.7, 'sine', 0.3, 1.05, 0.005, 0.5); a.noise(0.5, 'lowpass', 900, 120, 0.25, 1.05, 0.005, 1, 0.5);
+    a.tone(2093, 3136, 1.1, 'sine', 0.06, 1.2, 0.02, 0.8); a.noise(1.2, 'highpass', 6000, 9000, 0.07, 1.15, 0.05, 1, 0.6);
+  },
   ultready: a => { a.tone(523, 1046, 0.4, 'sawtooth', 0.08, 0, 0.01, 0.4); a.tone(784, 1568, 0.4, 'sine', 0.1, 0.1, 0.01, 0.4); }
 };
