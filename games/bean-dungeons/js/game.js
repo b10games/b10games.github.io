@@ -1,0 +1,364 @@
+// One dungeon run: the map, your bean and your party, the zombies, abilities, ultimates, waves and rewards.
+// Solo or as party leader this machine runs the simulation (sim.js) and tells the others what happened;
+// as a party member it sends its own actions and shows what the leader reports.
+import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, rand, TAU, TOUCH } from './engine.js';
+import { Bean } from './bean.js';
+import { WEAPONS } from './weapons.js';
+import { buildMap, CUT } from './maps.js';
+import { Sim, KINDS, DIFF } from './sim.js';
+import { AbilitySystem, ABIL, ULTS } from './abilities.js';
+import { Player, RemotePlayer, ULT_NEED, newMods } from './player.js';
+import { Cinematics } from './cinematic.js';
+import { makeBoss } from './boss.js';
+import { rollUpgrades, applyUpgrade, applyMods } from './upgrades.js';
+import { ELEM_COLS, PF } from './fx.js';
+
+const ST = ['rise', 'move', 'wind', 'lunge', 'rec', 'dead'];
+const MODEL_KIND = {}; for (const k in KINDS) for (const m of KINDS[k].models) MODEL_KIND[m] = k;
+
+export class Game {
+  // cfg: { map, mode, diff, seed, host, me: { id, name, color, wid, mods }, party: [{ id, name, color, wid }] }
+  constructor(app, cfg) {
+    this.app = app; this.cfg = cfg; this.stage = app.stage; this.input = app.input; this.ui = app.ui; this.audio = app.audio; this.net = app.net;
+    this.map = buildMap(cfg.map, cfg.mode); this.stage.setMap(this.map); this.stage.fx.clear();
+    this.host = cfg.host !== false; this.me = cfg.me.id; this.time = 0; this.hitT = 0; this.slowK = 1; this.slowT = 0; this.flashK = 0;
+    this.enemies = []; this.mirror = new Map(); this.eproj = new Map(); this.state = 'play'; this.coins = 0; this.wave = 0; this.room = 0; this.kills = 0;
+    this.picks = new Set(); this.boss = null; this.dead = false; this.ended = false; this.snapT = 0; this.sendT = 0; this.waveTotal = cfg.mode === 'infinity' ? 0 : (DIFF[cfg.diff] || DIFF.medium).waves; this.roomWave = 0;
+    this.rmods = {}; this.ultCharge = {}; this.hitBudget = {}; this.best = cfg.mode === 'infinity' ? (app.save.d.best[cfg.map] || 0) : 0;
+    this.abil = new AbilitySystem(this);
+    this.beans = [];
+    const party = cfg.party && cfg.party.length ? cfg.party : [cfg.me];
+    party.forEach((p, i) => {
+      const bean = this.mkBean(p, p.id === this.me);
+      const sx = this.map.start.x + (i - (party.length - 1) / 2) * 1.6, sz = this.map.start.z;
+      if (p.id === this.me) { this.local = new Player(this, { ...cfg.me, bean }); this.local.x = sx; this.local.z = sz; this.local.syncBean(0.016); }
+      else { const r = new RemotePlayer(this, { ...p, bean, x: sx, z: sz }); (this.remotes || (this.remotes = new Map())).set(p.id, r); }
+    });
+    if (!this.remotes) this.remotes = new Map();
+    if (this.host) {
+      this.sim = new Sim({ map: this.map, mode: cfg.mode, diff: cfg.diff, seed: cfg.seed, players: party }, (t, d) => this.emit(t, d));
+      this.enemies = this.sim.enemies;
+      for (const p of party) { const P = this.sim.P.get(p.id); if (P) Object.assign(P, { x: this.map.start.x, z: this.map.start.z }); }
+    }
+    this.cine = new Cinematics(this);
+    this.stage.snapCamera(this.local.x, this.local.z);
+    this.aimP = { x: this.local.x, z: this.local.z - 5 };
+    this.ui.startRun(this);
+    if (cfg.mode === 'infinity') this.ui.announce('INFINITY', 'Survive as long as you can', 'big');
+    else this.ui.announce(this.map.name.toUpperCase(), (cfg.diffName || '') + ' · Walk into the first ' + ({ crystal: 'cave room', forest: 'clearing', lava: 'cavern' }[cfg.map] || 'room'), 'big');
+    this.audio.setMenu(false);
+  }
+  get fx() { return this.stage.fx; }
+  mkBean(p, me) {
+    const b = new Bean({ color: p.color, ring: true, ringColor: me ? '#ffffff' : p.color });
+    b.setWeapon(p.wid); this.stage.scene.add(b.root);
+    const tr = this.fx.trail(WEAPONS[p.wid].col, 0.2); b.trailSink = (k, a, c) => tr.sink(k, a, c); b.trail = tr;
+    const _sw = b.setWeapon.bind(b); b.setWeapon = (id) => { _sw(id); tr.setCols(WEAPONS[id].col); };
+    this.beans.push(b);
+    return b;
+  }
+  // ---------- the world interface used by abilities ----------
+  hit(pid, hits, o = {}) {
+    if (!hits.length || this.state === 'over') return;
+    const fx = this.fx, mine = pid === this.me; let sum = 0, crit = false, cx = 0, cz = 0;
+    for (const h of hits) {
+      const e = h.e; sum += h.dmg; crit = crit || h.crit; cx += e.x; cz += e.z;
+      const y = 0.9 * (e.scale || 1) + (e.y || 0);
+      if (mine) { fx.num(e.x, y + 0.7 * (e.scale || 1), e.z, h.dmg, h.elem, h.crit); e.hit = 1; if (!this.host) { e.kx = (e.kx || 0) + h.kx * Math.min(6, h.kb || 0) * 0.6; e.kz = (e.kz || 0) + h.kz * Math.min(6, h.kb || 0) * 0.6; } }
+      fx.burst('hit', e.x, y, e.z, { cols: o.cols, scale: o.heavy ? 1.25 : 0.85 });
+      this.elemBurst(h.elem, e.x, y, e.z);
+      if (Math.random() < 0.5) fx.burst('goo', e.x, y, e.z, { n: 3 });
+    }
+    cx /= hits.length; cz /= hits.length;
+    if (mine) {
+      this.sfx(o.heavy ? 'heavyhit' : 'hit', cx, cz); if (crit) this.sfx('crit', cx, cz, 0.7);
+      const L = this.local; L.ult = Math.min(1, L.ult + sum / (ULT_NEED / (L.mods.ultK || 1))); L.stats.dmg += sum;
+      if (L.mods.vamp) L.heal(L.mods.vamp * sum / L.maxHp);
+    }
+    const list = hits.map(h => ({ id: h.e.id, dmg: h.dmg, elem: h.elem, crit: h.crit, kb: h.kb, kx: h.kx, kz: h.kz, stun: h.stun, slow: h.slow, freeze: h.freeze, up: h.up, dotK: h.dotK, durK: h.durK }));
+    if (this.host) this.sim.applyHits(pid, list);
+    else if (mine) this.net.send({ t: 'hits', l: list });
+  }
+  elemBurst(el, x, y, z) {
+    const fx = this.fx;
+    if (el === 'fire') fx.burst('fire', x, y - 0.4, z, { n: 4 });
+    else if (el === 'poison') fx.burst('poison', x, y - 0.4, z, { n: 4 });
+    else if (el === 'ice') fx.burst('ice', x, y, z, { n: 4 });
+    else if (el === 'shock') fx.burst('shock', x, y, z, { n: 3 });
+    else if (el === 'bleed') fx.burst('bleed', x, y, z, { n: 4 });
+    else if (el === 'void') fx.burst('magic', x, y - 0.3, z, { n: 3, cols: ELEM_COLS.void });
+  }
+  sfx(n, x, z, v = 1, variant) { this.audio.play(n, x, z, v, variant); }
+  shake(k, x, z, own) { if (own) this.stage.shake(k); else { const d = Math.hypot(x - this.local.x, z - this.local.z); this.stage.shake(k * clamp(1 - d / 22, 0, 1) * 0.6); } }
+  hitstop(t) { if (this.app.settings.hitstop !== false) this.hitT = Math.max(this.hitT, t); }
+  flash(col, k) { const F = this.stage.post.fx; F.flashCol.set(col); this.flashK = Math.max(this.flashK, k); }
+  netAct(a, d) { if (this.net && this.net.active) this.net.send({ t: 'act', a, d }); }
+  castAbility(p, id, P, slot) {
+    this.abil.cast(p, id, P); this.ui.used(slot);
+    if (this.net && this.net.active) this.net.send({ t: 'ab', id, P: { x: P.x, z: P.z, yaw: P.yaw, ax: P.ax, az: P.az, seed: P.seed, mods: { aoe: P.mods.aoe, range: P.mods.range, echo: P.mods.echo, durK: P.mods.durK } } });
+  }
+  // ---------- ultimates ----------
+  requestUlt(p, yaw) {
+    if (this.cine.active || this.state !== 'play') return;
+    if (this.host) this.startUlt(this.me, p.x, p.z, yaw);
+    else this.net.send({ t: 'ult', x: p.x, z: p.z, yaw });
+  }
+  // host only: decide targets and tell everybody to play the same cinematic at the same moment
+  startUlt(pid, x, z, yaw) {
+    if (this.cine.active || this.cine.pending || (this.boss && this.boss.introActive)) return;
+    const pl = pid === this.me ? this.local : this.remotes.get(pid); if (!pl || !pl.alive) return;
+    const ultId = WEAPONS[pl.wid].abil[3], U = ULTS[ultId];
+    const tg = [];
+    for (const e of this.enemies) {
+      if (e.st === 'dead' || e.st === 'rise') continue;
+      let inside;
+      if (ultId === 'event_horizon') { const dx = e.x - x, dz = e.z - z, f = dx * Math.sin(yaw) + dz * Math.cos(yaw), s = Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)); inside = f > -2 && f < U.r && s < 5.5; }
+      else inside = Math.hypot(e.x - x, e.z - z) < U.r;
+      if (inside) tg.push([e.id, Math.round(e.x * 100) / 100, Math.round(e.z * 100) / 100]);
+    }
+    const msg = { t: 'cine', pid, wid: pl.wid, id: ultId, x, z, yaw, seed: (Math.random() * 1e9) | 0, tg, dmg: WEAPONS[pl.wid].dmg * U.mul * (pid === this.me ? this.local.mods.dmg : this.modsOf(pid).dmg), at: this.net && this.net.active ? this.net.now() + 0.18 : 0 };
+    this.cine.pending = true;
+    if (this.net && this.net.active) this.net.broadcast(msg);
+    this.onEvent('cine', msg);
+  }
+  // host: when the cinematic ends, the damage lands for real
+  ultDamage(m) {
+    if (!this.host) return;
+    const U = ULTS[m.id], list = [];
+    for (const [id] of m.tg) { const e = this.sim.byId.get(id); if (!e || e.st === 'dead') continue; const dx = e.x - m.x, dz = e.z - m.z, d = Math.hypot(dx, dz) || 1; list.push({ id, dmg: m.dmg * (0.92 + Math.random() * 0.16), elem: U.elem, crit: Math.random() < 0.3, kb: 12, kx: dx / d, kz: dz / d, up: 7, freeze: U.elem === 'ice' ? 2 : 0, stun: 1, ult: true }); }
+    for (const h of list) if (h.crit) h.dmg *= 1.5;
+    this.sim.applyHits(m.pid, list);
+  }
+  // ---------- events (from the local sim, or from the leader over the network) ----------
+  emit(t, d) { if (this.net && this.net.active && this.host) this.net.broadcast({ t: 'ev', e: t, d }); this.onEvent(t, d); }
+  onEvent(t, d) {
+    const fx = this.fx, me = this.me;
+    switch (t) {
+      case 'spawn': fx.decal({ x: d.x, z: d.z, r: 0.9 * (d.elite ? 1.4 : 1), dur: 0.8, col: d.elite ? '#b46bff' : '#5aff3a' }); fx.burst('dust', d.x, 0, d.z, { n: 5, col: '#3a4a2a' }); fx.burst('goo', d.x, 0.2, d.z, { n: 4 }); if (Math.random() < 0.3) this.sfx('spawn', d.x, d.z, 0.6); if (d.elite) fx.burst('magic', d.x, 0.3, d.z, { cols: ELEM_COLS.void, n: 8 }); break;
+      case 'tele': if (d.shape === 'circle') fx.decal({ x: d.x, z: d.z, r: d.r, dur: d.dur, col: d.col }); else fx.decal({ x: d.x, z: d.z, w: d.w, l: d.l, yaw: d.yaw, dur: d.dur, col: d.col }); if (d.r > 2.5 || d.l > 6) this.sfx('warn', d.x, d.z, 0.5); break;
+      case 'eatk':
+        if (d.phase === 'wind' && Math.random() < 0.35) this.sfx('growl', d.x ?? this.local.x, d.z ?? this.local.z, 0.6);
+        if (d.phase === 'bite') { const e = this.findE(d.id); if (e) this.sfx('bite', e.x, e.z, 0.7); }
+        if (d.phase === 'slam') { fx.ring({ x: d.x, z: d.z, r0: 0.5, r1: d.r, dur: 0.45, cols: ['#ffffff', '#9a8a6a', '#4a3a2a'] }); fx.burst('dust', d.x, 0, d.z, { n: 12, scale: 1.4 }); fx.burst('debris', d.x, 0, d.z, { n: 8 }); this.sfx('slam', d.x, d.z, 0.8); this.shake(0.5, d.x, d.z, false); }
+        if (d.phase === 'lunge') { const e = this.findE(d.id); if (e) { fx.burst('dust', e.x, 0, e.z, { n: 4 }); this.sfx('bite', e.x, e.z); } }
+        break;
+      case 'phit': if (d.pid === me) this.local.onHit(d); else { const r = this.remotes.get(d.pid); if (r) r.bean.hit(0.8); } break;
+      case 'eproj': this.addEProj(d); this.sfx('spit', d.x, d.z, 0.7); break;
+      case 'splat': { const p = this.eproj.get(d.id); if (p) { p.dead = true; } if (p && p.col) { fx.burst('fire', d.x, 0.8, d.z, { n: 10, scale: 1.2 }); fx.burst('explosion', d.x, 0.6, d.z, { cols: ELEM_COLS.fire, scale: 0.6 }); this.sfx('explode', d.x, d.z, 0.5); } else { fx.burst('goo', d.x, 0.8, d.z, { n: 8, scale: 1.1 }); fx.burst('poison', d.x, 0.5, d.z, { n: 4 }); this.sfx('splat', d.x, d.z, 0.6); } break; }
+      case 'hit': if (d.pid !== me || d.dot || d.u) { const e = this.findE(d.id); const x = e ? e.x : d.x, z = e ? e.z : d.z; fx.num(x, 1.6 + (e && e.y || 0) + (d.u ? 0.6 : 0), z, d.dmg, d.u ? d.elem + ' ult' : d.dot ? d.elem + ' dot' : d.elem + (d.pid === me ? '' : ' other'), d.crit); if (!d.dot && e) { e.hit = 1; this.elemBurst(d.elem, x, 0.9, z); } } break;
+      case 'die': {
+        fx.burst('goo', d.x, 0.6, d.z, { n: 14, scale: 1.3 }); fx.burst('dust', d.x, 0, d.z, { n: 4 }); fx.burst('coins', d.x, 0.6, d.z, { n: Math.min(8, 2 + d.coins) });
+        if (d.elite) fx.burst('magic', d.x, 0.6, d.z, { cols: ELEM_COLS.void, n: 14 });
+        this.sfx('zdie', d.x, d.z, 0.9); if (Math.random() < 0.4) this.sfx('coin', d.x, d.z, 0.4);
+        this.kills++; this.addCoins(d.coins);
+        if (d.pid === me) { this.local.stats.kills++; this.local.ult = Math.min(1, this.local.ult + 0.012); }
+        if (!this.host) { const m = this.mirror.get(d.id); if (m) { m.st = 'dead'; m.dvx = d.kx; m.dvz = d.kz; } }
+        break; }
+      case 'coins': this.addCoins(d.n); if (d.n > 0) this.ui.coinPop(d.n); break;
+      case 'wave': this.wave = d.wave; this.room = d.room; this.waveTotal = d.total === Infinity || d.total === null ? 0 : d.total; this.roomWave = d.roomWave; this.sfx('wave'); this.ui.announce(d.elite ? 'ELITE WAVE ' + d.wave : 'WAVE ' + d.wave, d.total !== null && d.total !== Infinity && d.total ? `of ${d.total}` : (this.cfg.mode === 'infinity' ? 'Infinity Mode' : ''), 'wave'); break;
+      case 'wavedone': break;
+      case 'lock': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = true; this.ui.toast('The cave seals behind you!'); this.sfx('slam', this.local.x, this.local.z, 0.5); break;
+      case 'clear': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = false; this.ui.announce('ROOM CLEARED', `+${d.coins} coins · the way ahead is open`, 'clear'); this.sfx('clear'); if (this.local.alive) this.local.heal(0.35); break;
+      case 'tp': if (d.pid === me) this.local.teleport(d.x, d.z); break;
+      case 'revive': if (d.pid === me && !this.local.alive) { this.local.revive(d.hp); this.dead = false; this.ui.hideDeath(); } break;
+      case 'upgrade': this.openUpgrades(d.wave); break;
+      case 'resume': this.ui.hideUpgrades(); if (this.state === 'upgrade') this.state = 'play'; break;
+      case 'bossroom': this.startBoss(d); break;
+      case 'boss': if (this.boss) this.boss.onEvent(d); break;
+      case 'win': this.finish(true, d); break;
+      case 'lose': this.finish(false, d); break;
+      case 'cine': this.cine.start(d); if (d.pid === me) { this.local.ult = 0; this.ultReady = false; } break;
+    }
+  }
+  findE(id) { if (this.host) return this.sim.byId.get(id); return this.mirror.get(id); }
+  addCoins(n) { this.coins += n; this.app.save.addCoins(n); }
+  // ---------- enemy goo projectiles (just visuals: the leader decides hits) ----------
+  addEProj(d) { const p = { ...d, t: 0, dead: false, orb: this.fx.orb({ x: d.x, y: 1.1, z: d.z, r: d.big ? 0.6 : 0.32, col: d.col || '#5aff3a', rim: d.rim || '#e0ffb0', dur: d.life + 0.2 }) }; this.eproj.set(d.id, p); }
+  updateEProj(dt) {
+    for (const [id, p] of this.eproj) {
+      p.t += dt; p.x += p.vx * dt; p.z += p.vz * dt;
+      if (p.dead || p.t > p.life) { p.orb.visible = false; this.eproj.delete(id); continue; }
+      p.orb.position.set(p.x, 1.1 + Math.sin(p.t * 9) * 0.05, p.z);
+      if (Math.random() < 0.7) this.fx.spawn(p.col ? { x: p.x, y: 1.1, z: p.z, vx: rand(-0.6, 0.6), vy: rand(0, 1), vz: rand(-0.6, 0.6), life: 0.4, s0: 0.5, s1: 0.05, col: p.col, add: true } : { x: p.x, y: 1.1, z: p.z, vx: rand(-0.5, 0.5), vy: rand(-0.5, 0.5), vz: rand(-0.5, 0.5), life: 0.35, s0: 0.22, s1: 0.05, col: '#7dff4a', f: PF.goo, add: false });
+    }
+  }
+  // ---------- boss ----------
+  startBoss(d) {
+    this.boss = makeBoss(this, this.map.boss, d);
+    this.ui.cine(true, { label: this.boss.title.toUpperCase(), name: this.boss.name, cols: this.boss.cols });
+  }
+  // ---------- upgrades every 10 waves ----------
+  openUpgrades(wave) {
+    this.state = 'upgrade'; this.input.reset(); this.sfx('upgrade');
+    const cards = rollUpgrades(this.local, wave);
+    this.ui.showUpgrades(cards, wave, (card) => {
+      applyUpgrade(this.local, card); this.audio.ui('buy');
+      if (this.host) this.markPicked(this.me); else this.net.send({ t: 'picked', id: card.id });
+    }, this.cfg.party && this.cfg.party.length > 1);
+    if (this.host) { clearTimeout(this.pickTimer); this.picks.clear(); this.pickTimer = setTimeout(() => this.allPicked(), 30000); }
+  }
+  modsOf(pid) { return this.rmods[pid] || (this.rmods[pid] = newMods()); }
+  // ---------- network ----------
+  onNet(m, from) {
+    switch (m.t) {
+      case 'st': { const r = this.remotes.get(from); if (r) r.push(m.s); break; }
+      case 'act': { const r = this.remotes.get(from); if (r && m.d) r.act(m.a, m.d); break; }
+      case 'ab': { const r = this.remotes.get(from); if (r && m.P && ABIL[m.id]) { r.yaw = m.P.yaw; this.abil.cast(r, m.id, { ...m.P, own: false, mods: { ...newMods(), ...(m.P.mods || {}) } }); } break; }
+      case 'hits': if (this.host && Array.isArray(m.l)) this.remoteHits(from, m.l); break;
+      case 'ult': if (this.host && this.validUlt(from)) this.startUlt(from, +m.x || 0, +m.z || 0, +m.yaw || 0); break;
+      case 'picked': if (this.host) { applyMods(this.modsOf(from), m.id); this.markPicked(from); } break;
+      case 'snap': if (!this.host) this.onSnap(m.s); break;
+      case 'ev': if (!this.host) this.onEvent(m.e, m.d); break;
+      case 'cine': if (!this.host) this.onEvent('cine', m); break;
+    }
+  }
+  // the leader checks a party member's hits: the zombie must exist and be near them, the damage must be possible
+  // for their weapon and upgrades, and nobody can send an endless stream of hits
+  remoteHits(pid, list) {
+    const pl = this.remotes.get(pid); if (!pl || !pl.alive || this.cine.active) return;
+    const W = WEAPONS[pl.wid] || WEAPONS.basic, M = this.modsOf(pid), cap = W.dmg * 16 * M.dmg * 1.8 + 40, now = this.time;
+    const B = this.hitBudget[pid] || (this.hitBudget[pid] = { t: now, n: 0 }); if (now - B.t > 1) { B.t = now; B.n = 0; }
+    const ok = [];
+    for (const h of list.slice(0, 40)) {
+      if (B.n >= 90) break;
+      const e = this.sim.byId.get(h.id); if (!e || e.st === 'dead') continue;
+      if (Math.hypot(e.x - pl.x, e.z - pl.z) > 24) continue;
+      B.n++; ok.push({ id: h.id, dmg: clamp(+h.dmg || 0, 0, cap), elem: typeof h.elem === 'string' ? h.elem : 'normal', crit: !!h.crit, kb: clamp(+h.kb || 0, 0, 14), kx: clamp(+h.kx || 0, -1, 1), kz: clamp(+h.kz || 0, -1, 1), stun: clamp(+h.stun || 0, 0, 3), slow: Array.isArray(h.slow) ? [clamp(+h.slow[0] || 0, 0, 0.8), clamp(+h.slow[1] || 0, 0, 5)] : undefined, freeze: clamp(+h.freeze || 0, 0, 4), up: clamp(+h.up || 0, 0, 10), dotK: clamp(+h.dotK || 1, 1, 4), durK: clamp(+h.durK || 1, 1, 4) });
+    }
+    if (ok.length) this.sim.applyHits(pid, ok);
+  }
+  // the leader keeps its own count of each member's ultimate charge from the damage it accepted
+  chargeUlts() {
+    if (!this.sim) return;
+    for (const r of this.remotes.values()) { const gain = this.sim.takeUlt(r.id); if (gain) this.ultCharge[r.id] = Math.min(1, (this.ultCharge[r.id] || 0) + gain / (ULT_NEED / (this.modsOf(r.id).ultK || 1))); }
+    this.sim.takeUlt(this.me);
+  }
+  validUlt(pid) { const r = this.remotes.get(pid); if (!r || !r.alive) return false; if ((this.ultCharge[pid] || 0) < 0.85) return false; this.ultCharge[pid] = 0; return true; }
+  removeRemote(id) {
+    const r = this.remotes.get(id); if (!r) return;
+    this.remotes.delete(id); if (r.bean.trail) this.fx.removeTrail(r.bean.trail); r.bean.dispose();
+    if (this.sim) this.sim.removePlayer(id); this.picks.delete(id);
+    if (this.state === 'upgrade' && this.host) this.markPicked(null);
+    this.ui.toast((r.name || 'A player') + ' left the dungeon');
+  }
+  markPicked(pid) { if (pid) this.picks.add(pid); const n = this.sim ? this.sim.P.size : 1; if (this.picks.size >= n) this.allPicked(); else if (pid) this.ui.toast(`Waiting for the others to pick (${this.picks.size}/${n})`); }
+  allPicked() { clearTimeout(this.pickTimer); if (this.state !== 'upgrade' && !this.sim.paused) return; this.picks.clear(); this.sim.resume(); this.emit('resume', {}); }
+  // ---------- death and the end ----------
+  onLocalDeath() {
+    this.dead = true; this.ui.showDeath(this.cfg.party && this.cfg.party.length > 1);
+    const P = this.sim && this.sim.P.get(this.me); if (P) P.alive = false;
+    if (this.host) this.checkLose();
+  }
+  checkLose() { if (!this.host || this.ended) return; const alive = [...this.sim.P.values()].some(p => p.alive); if (!alive) this.emit('lose', { wave: this.wave, coins: this.coins }); }
+  finish(win, d) {
+    if (this.ended) return; this.ended = true; this.state = 'over'; this.input.reset();
+    this.sfx(win ? 'win' : 'lose');
+    const best = this.cfg.mode === 'infinity' ? this.app.save.setBest(this.cfg.map, this.wave) : null;
+    if (win) this.app.save.markCleared(this.cfg.map, this.cfg.diff);
+    setTimeout(() => this.ui.results({ win, mode: this.cfg.mode, map: this.map.name, diff: this.cfg.diffName, wave: this.wave, coins: this.coins, kills: this.local.stats.kills, dmg: Math.round(this.local.stats.dmg), best }), win ? 1800 : 1200);
+  }
+  // ---------- per frame ----------
+  aimPoint() {
+    const inp = this.input, L = this.local;
+    if (inp.lastPointer === 'mouse' && !TOUCH) { this.stage.groundAt(inp.mouse.x, inp.mouse.y, this.aimP); return this.aimP; }
+    // touch: aim at the nearest zombie in front (or any close one), else straight ahead
+    let best = null, bs = 1e9;
+    for (const e of this.enemies) { if (e.st === 'dead' || e.st === 'rise') continue; const dx = e.x - L.x, dz = e.z - L.z, d = Math.hypot(dx, dz); if (d > 9) continue; const ang = Math.abs(wrapAngle(Math.atan2(dx, dz) - L.yaw)); const s = d + ang * 2.2; if (s < bs) { bs = s; best = e; } }
+    if (best) { this.aimP.x = best.x; this.aimP.z = best.z; }
+    else { const mx = inp.move.x, mz = inp.move.z, m = Math.hypot(mx, mz); const yaw = m > 0.2 ? Math.atan2(mx, mz) : L.yaw; this.aimP.x = L.x + Math.sin(yaw) * 6; this.aimP.z = L.z + Math.cos(yaw) * 6; }
+    return this.aimP;
+  }
+  update(rdt) {
+    const inp = this.input; inp.update();
+    const paused = this.paused || this.state === 'upgrade';
+    // time: hit-stop freezes the action for a few frames, slow motion for effects
+    let gdt = rdt;
+    if (this.hitT > 0) { this.hitT -= rdt; gdt = rdt * 0.06; }
+    if (this.slowT > 0) { this.slowT -= rdt; gdt *= this.slowK; }
+    const cine = this.cine.active;
+    if (cine) gdt = 0;
+    if (paused) gdt = 0;
+    this.time += gdt;
+    if (inp.wheel && !cine) this.stage.dist = clamp(this.stage.dist + inp.wheel * 1.5, 16, 32);
+    if (inp.pressed('pause') && this.state !== 'over') this.ui.togglePause(this);
+    const aim = this.aimPoint();
+    const intro = this.boss && this.boss.introActive;
+    const L = this.local, frozen = cine || paused || this.state === 'over' || intro;
+    if (!(cine && this.cine.bean === L.bean)) L.update(gdt, frozen ? null : inp, aim, frozen);
+    for (const r of this.remotes.values()) if (!(cine && this.cine.bean === r.bean)) r.update(rdt, this.net ? this.net.now() : 0, frozen);
+    // the leader's simulation
+    if (this.sim) {
+      const P = this.sim.P.get(this.me); if (P) { P.x = L.x; P.z = L.z; P.alive = L.alive; P.hp = L.hp; P.hidden = L.vanishT > 0; }
+      for (const r of this.remotes.values()) { const Q = this.sim.P.get(r.id); if (Q) { Q.x = r.x; Q.z = r.z; Q.alive = r.alive; Q.hidden = r.vanishT > 0; } }
+      if (!cine && !paused && !this.cine.pending && this.state !== 'over') { this.sim.step(gdt); this.chargeUlts(); if (this.state === 'play' && !this.ended) this.checkLose(); }
+      if (this.net && this.net.active && !cine) { this.snapT -= rdt; if (this.snapT <= 0) { this.snapT = 1 / 14; this.net.broadcast({ t: 'snap', s: this.sim.snapshot() }); } }
+    } else this.updateMirrors(rdt, frozen);
+    if (this.net && this.net.active) { this.sendT -= rdt; if (this.sendT <= 0) { this.sendT = 1 / 15; this.net.sendState(L); } }
+    if (!frozen) { this.abil.update(gdt); this.updateEProj(gdt); }
+    if (this.boss) this.boss.update(gdt, rdt);
+    if (cine) this.cine.update(rdt);
+    // camera: follow your bean with a little look-ahead toward the aim; in a boss fight it also leans toward
+    // the boss and pulls back a little, so you always see both of you
+    let ax = clamp((aim.x - L.x) * 0.12, -1.6, 1.6), az = clamp((aim.z - L.z) * 0.12, -1.6, 1.6);
+    const fxp = this.dead ? this.spectate() : L;
+    const be = this.boss && !this.boss.dead && !this.boss.introActive ? this.boss.e : null; let extra = 0;
+    if (be && be.st !== 'dead') {
+      const dx = be.x - fxp.x, dz = be.z - fxp.z, d = Math.hypot(dx, dz), k = clamp((d - 3) / 8, 0, 1);
+      ax = lerp(ax, dx * 0.5, k); az = lerp(az, dz * 0.5, k); extra = clamp(d - 5, 0, 14) * 0.6;
+    }
+    this.stage.extraDist = damp(this.stage.extraDist || 0, extra, 2.5, rdt);
+    this.stage.update(rdt, cine ? this.cine.fxDt : gdt, fxp.x, fxp.z, this.dead && !be ? 0 : ax, this.dead && !be ? 0 : az);
+    // cut away the rock between the camera and the bean you are watching
+    const cb = cine && this.cine.bean ? this.cine.bean.root.position : null;
+    CUT.p.value.set(cb ? cb.x : fxp.x, (cb ? cb.y : (fxp.y || 0)) + 0.9, cb ? cb.z : fxp.z); CUT.c.value.copy(this.stage.cam.position); CUT.r.value = 2.6; CUT.k.value = cine ? 0.4 : 0;
+    CUT.q.value.copy(cine && this.stage.cineCam ? this.stage.cineCam.look : CUT.p.value);   // films: keep what the camera looks at visible too
+    this.audio.listen(fxp.x, fxp.z);
+    this.audio.setFight(this.enemies.length ? Math.min(1, this.enemies.length / 8) : 0);
+    // screen effects fade
+    const F = this.stage.post.fx;
+    this.flashK = Math.max(0, this.flashK - rdt * 2.5); if (!cine) { F.flash = this.flashK; F.impact = 0; F.sat = damp(F.sat, L.alive ? 1 : 0.25, 3, rdt); F.dark = 0; F.tintK = damp(F.tintK, L.hurtT > 0 ? 0.35 : 0, 10, rdt); F.tint.set('#ff6060'); F.vign = damp(F.vign, 0.32 + (L.hp < L.maxHp * 0.3 && L.alive ? 0.25 : 0), 4, rdt); F.aberr = damp(F.aberr, 0, 6, rdt); }
+    if (L.ult >= 1 && !this.ultReady && L.alive) { this.ultReady = true; this.audio.ui('ultready'); this.ui.ultReady(); }
+    this.stage.drawEnemies(this.enemies, cine && this.cine.bean ? { c: this.stage.cam.position, p: CUT.p.value } : null);
+    this.ui.hud(this);
+    inp.endFrame();
+  }
+  spectate() { for (const r of this.remotes.values()) if (r.alive) return r; return this.local; }
+  // ---------- party member: smooth copies of the leader's zombies ----------
+  onSnap(s) {
+    this.wave = s.wave; this.room = s.room; this.coinsHost = s.coins;
+    const seen = new Set();
+    for (const a of s.E) {
+      const id = a[0]; seen.add(id); let m = this.mirror.get(id);
+      if (!m) { m = { id, v: a[1], x: a[2], z: a[3], y: 0, rot: a[4], r: 0.55, scale: a[11], phase: Math.random() * 9, walk: 0, atk: 0, hit: 0, dead: 0, wob: 0, seed: (id * 0.6180339) % 1, spawn: 0, tint: [0, 0, 0, 0], hpf: 1, bar: true, tx: a[2], tz: a[3], vx: 0, vz: 0, kx: 0, kz: 0, st: 'rise', elite: !!a[9], boss: !!a[15] }; m.kind = MODEL_KIND[m.v] || 'walker'; m.r = (KINDS[m.kind] ? KINDS[m.kind].r : 0.55) * (m.elite ? 1.2 : 1); this.mirror.set(id, m); this.enemies.push(m); }
+      const nx = a[2], nz = a[3]; m.vx = (nx - m.tx) * 14; m.vz = (nz - m.tz) * 14; m.tx = nx; m.tz = nz; m.trot = a[4];
+      m.hpf = a[5]; m.st = ST[a[6]] || 'move'; m.tatk = a[7]; m.walk = a[8]; m.elite = !!a[9]; m.flags = a[10]; m.scale = a[11]; m.ty = a[12]; m.tdead = a[13]; m.spawn = a[14];
+    }
+    for (const [id, m] of this.mirror) if (!seen.has(id)) { m.gone = true; }
+  }
+  updateMirrors(dt, frozen) {
+    if (frozen) return;
+    let w = 0; const E = this.enemies;
+    for (const m of E) {
+      if (m.gone && (m.st !== 'dead' || m.dead >= 1.2)) { this.mirror.delete(m.id); continue; }
+      if (m.st === 'dead') { m.dead = Math.min(1.25, m.dead + dt / 0.8); m.tx += (m.dvx || 0) * dt * 0.5; m.tz += (m.dvz || 0) * dt * 0.5; }
+      m.tx += m.vx * dt * 0.5; m.tz += m.vz * dt * 0.5;
+      m.x = damp(m.x, m.tx + m.kx * 0.12, 12, dt); m.z = damp(m.z, m.tz + m.kz * 0.12, 12, dt); m.kx *= Math.exp(-6 * dt); m.kz *= Math.exp(-6 * dt);
+      m.y = damp(m.y, m.ty || 0, 14, dt); m.rot = dampAngle(m.rot, m.trot ?? m.rot, 12, dt); m.atk = damp(m.atk, m.tatk || 0, 14, dt);
+      m.hit = Math.max(0, m.hit - dt * 5); m.phase += dt * (3 + m.walk * 4);
+      const f = m.flags || 0, t = m.tint, pulse = 0.5 + 0.5 * Math.sin(this.time * 10 + m.seed * 20);
+      if (f & 1) t.splice(0, 4, 0.75, 0.93, 1, 0.7); else if (f & 16) t.splice(0, 4, 1, 1, 0.55, 0.35 + pulse * 0.4); else if (f & 2) t.splice(0, 4, 1, 0.45, 0.1, 0.25 + pulse * 0.25); else if (f & 4) t.splice(0, 4, 0.45, 1, 0.25, 0.3 + pulse * 0.15); else if (f & 8) t.splice(0, 4, 1, 0.12, 0.2, 0.3); else if (f & 32) t.splice(0, 4, 0.55, 0.85, 1, 0.3); else if (m.elite) t.splice(0, 4, 0.72, 0.3, 1, 0.22 + pulse * 0.12); else t[3] = 0;
+      m.wob = f & 16 ? m.wob + dt : 0;
+      E[w++] = m;
+    }
+    E.length = w;
+  }
+  dispose() {
+    clearTimeout(this.pickTimer);
+    for (const b of this.beans) { if (b.trail) this.fx.removeTrail(b.trail); b.dispose(); }
+    for (const p of this.eproj.values()) p.orb.visible = false;
+    if (this.boss) this.boss.dispose();
+    this.cine.dispose(); this.abil.clear(); this.fx.clear(); this.stage.clearMap(); this.stage.drawEnemies([]);
+    const F = this.stage.post.fx; F.flash = 0; F.impact = 0; F.sat = 1; F.dark = 0; F.tintK = 0; F.aberr = 0; F.vign = 0.32;
+    this.stage.cineCam = null; this.stage.extraDist = 0; CUT.r.value = 0; CUT.k.value = 0;
+  }
+}

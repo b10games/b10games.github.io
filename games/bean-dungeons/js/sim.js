@@ -1,0 +1,322 @@
+// The authoritative dungeon simulation. It runs on the party leader's machine (or yours when you play solo):
+// zombie AI, attacks and their warnings, waves, room locking, damage, status effects, coins and the boss.
+// Everything that other players need to see is sent out as small events; clients never decide who dies.
+import { clamp, lerp, damp, dampAngle, wrapAngle, rng, TAU } from './engine.js';
+import { ellipseSdf } from './maps.js';
+
+export const DIFF = {
+  easy:   { name: 'Easy',   waves: 20, perRoom: 4, count: 0.7,  hp: 0.75, dmg: 0.6, spd: 0.92, elite: 0,    unlock: { runner: 4, spitter: 7, biter: 10, brute: 14 }, coin: 1, bossHp: 0.7 },
+  medium: { name: 'Medium', waves: 30, perRoom: 6, count: 1.0,  hp: 1.0,  dmg: 1.0, spd: 1.0,  elite: 0.03, unlock: { runner: 3, spitter: 5, biter: 7, brute: 10 }, coin: 1.5, bossHp: 1 },
+  hard:   { name: 'Hard',   waves: 40, perRoom: 8, count: 1.45, hp: 1.55, dmg: 1.5, spd: 1.1,  elite: 0.08, unlock: { runner: 1, spitter: 2, biter: 3, brute: 5 }, coin: 2.2, bossHp: 1.5 }
+};
+export const KINDS = {
+  walker:  { models: [0, 1, 3, 4, 7, 9], hp: 60, dmg: 12, spd: 2.35, r: 0.55, reach: 1.55, wind: 0.5, rec: 0.55, cd: 1.2, cost: 1, coin: 2, w: 10 },
+  runner:  { models: [5], hp: 34, dmg: 8, spd: 4.6, r: 0.42, reach: 1.35, wind: 0.32, rec: 0.4, cd: 0.9, cost: 1, coin: 2, w: 4 },
+  biter:   { models: [2], hp: 90, dmg: 20, spd: 2.7, r: 0.58, reach: 5.2, lunge: 6, wind: 0.7, rec: 0.9, cd: 2.6, cost: 2, coin: 4, w: 3 },
+  spitter: { models: [8], hp: 55, dmg: 14, spd: 2.1, r: 0.55, reach: 9.5, ranged: true, wind: 0.75, rec: 0.5, cd: 2.6, cost: 2, coin: 4, w: 3 },
+  brute:   { models: [6], hp: 340, dmg: 32, spd: 1.95, r: 0.82, reach: 2.7, slam: 3.3, wind: 1.05, rec: 1.0, cd: 2.8, cost: 6, coin: 12, w: 1.5, heavy: true }
+};
+export const ELEM = ['normal', 'fire', 'poison', 'ice', 'shock', 'bleed', 'blast', 'void', 'holy'];
+const CAP = 46;
+
+export class Sim {
+  // o: { map, mode: 'normal'|'infinity', diff, seed, players: [{ id }] }, emit(type, data)
+  constructor(o, emit) {
+    this.map = o.map; this.mode = o.mode; this.D = DIFF[o.diff] || DIFF.medium; this.diffId = o.diff; this.emit = emit;
+    this.R = rng(o.seed || 1234); this.t = 0; this.nextId = 1;
+    this.enemies = []; this.proj = []; this.queue = []; this.byId = new Map();
+    this.P = new Map(); for (const p of o.players) this.addPlayer(p.id);
+    this.phase = this.mode === 'infinity' ? 'fight' : 'explore'; this.room = this.mode === 'infinity' ? 0 : 1;
+    this.wave = 0; this.roomWave = 0; this.waveT = this.mode === 'infinity' ? 2.5 : -1; this.coins = 0; this.kills = 0; this.boss = null; this.paused = false;
+    this.totalWaves = this.mode === 'infinity' ? Infinity : this.D.waves;
+    this.grid = new Map();
+  }
+  addPlayer(id) { if (!this.P.has(id)) this.P.set(id, { id, x: 0, z: 0, alive: true, hp: 200, max: 200, roll: false, ult: 0, dmg: 0, kills: 0 }); }
+  removePlayer(id) { this.P.delete(id); }
+  setPlayer(id, s) { const p = this.P.get(id); if (p) Object.assign(p, s); }
+  get np() { let n = 0; for (const p of this.P.values()) n++; return Math.max(1, n); }
+  alivePlayers() { const a = []; for (const p of this.P.values()) if (p.alive) a.push(p); return a; }
+
+  // ---------- rooms, waves ----------
+  step(dt) {
+    if (this.paused) return;
+    this.t += dt;
+    const map = this.map;
+    if (this.phase === 'explore') {
+      const rm = map.rooms[this.room];
+      if (rm && this.alivePlayers().some(p => ellipseSdf(rm, p.x, p.z) > 2.6)) this.lockRoom();
+    } else if (this.phase === 'fight') {
+      if (this.waveT > 0) { this.waveT -= dt; if (this.waveT <= 0) this.startWave(); }
+      else if (this.waveT === 0 && !this.queue.length && !this.enemies.some(e => e.st !== 'dead')) this.waveDone();
+    }
+    // the spawn queue: zombies crawl out of the ground in groups
+    for (let i = this.queue.length - 1; i >= 0; i--) {
+      const q = this.queue[i]; q.t -= dt;
+      if (q.t <= 0 && this.enemies.length < CAP) { this.queue.splice(i, 1); this.spawn(q); }
+    }
+    this.stepEnemies(dt);
+    this.stepProj(dt);
+    if (this.boss) this.boss.update(dt);
+  }
+  lockRoom() {
+    const map = this.map, rm = map.rooms[this.room];
+    for (const gi of [rm.gIn, rm.gOut]) if (gi !== undefined) map.gates[gi].closed = true;
+    // anyone still in the corridor is pulled in, so nobody gets locked out
+    const g = map.gates[rm.gIn];
+    for (const p of this.P.values()) if (ellipseSdf(rm, p.x, p.z) < 1) { const x = g.x + g.nx * 3.2, z = g.z + g.nz * 3.2; this.emit('tp', { pid: p.id, x, z }); p.x = x; p.z = z; }
+    this.emit('lock', { room: this.room, gates: [rm.gIn, rm.gOut] });
+    if (rm.kind === 'boss') { this.phase = 'boss'; this.emit('bossroom', { room: this.room }); }
+    else { this.phase = 'fight'; this.roomWave = 0; this.waveT = 1.4; }
+  }
+  startWave() {
+    this.waveT = 0; this.wave++; this.roomWave++;
+    const w = this.wave, D = this.D, inf = this.mode === 'infinity', np = this.np;
+    const pScale = 1 + 0.55 * (np - 1);
+    let budget = Math.round((inf ? 6 + w * 1.6 : 5 + w * 1.25) * (inf ? 1 : D.count) * pScale);
+    if (inf && w % 10 === 0) budget = Math.round(budget * 1.25);
+    const U = inf ? { runner: 2, spitter: 4, biter: 6, brute: 9 } : D.unlock, R = this.R;
+    const pool = Object.keys(KINDS).filter(k => k === 'walker' || w >= U[k]);
+    const eliteP = inf ? Math.min(0.3, 0.02 + w * 0.006) : D.elite + (D.elite ? w * 0.003 : 0);
+    const list = []; let brutes = 0;
+    while (budget > 0 && list.length < 70) {
+      let tot = 0; for (const k of pool) tot += KINDS[k].w * (k === 'brute' && this.diffId === 'hard' ? 2 : 1);
+      let r = R() * tot, kind = 'walker';
+      for (const k of pool) { r -= KINDS[k].w * (k === 'brute' && this.diffId === 'hard' ? 2 : 1); if (r <= 0) { kind = k; break; } }
+      if (kind === 'brute' && brutes >= 1 + Math.floor(w / 10)) kind = 'walker';
+      if (kind === 'brute') brutes++;
+      const elite = R() < eliteP && kind !== 'brute' ? true : (kind === 'brute' && inf && w > 20 && R() < 0.3);
+      list.push({ kind, elite }); budget -= KINDS[kind].cost * (elite ? 3 : 1);
+    }
+    // groups appear at different places, a little apart in time
+    const avoid = this.alivePlayers(), groups = Math.min(5, 1 + Math.ceil(list.length / 5)), pts = this.map.spawnPts(this.room, groups, avoid, R);
+    list.forEach((s, i) => { const g = i % groups, p = pts[g]; this.queue.push({ ...s, x: p.x + (R() - 0.5) * 2.2, z: p.z + (R() - 0.5) * 2.2, t: 0.2 + Math.floor(i / groups) * 0.55 + g * 0.35 }); });
+    this.emit('wave', { wave: w, total: this.totalWaves, roomWave: this.roomWave, perRoom: inf ? 0 : D.perRoom, room: this.room, n: list.length, elite: inf && w % 10 === 0 });
+  }
+  waveDone() {
+    const w = this.wave, inf = this.mode === 'infinity';
+    const bonus = Math.round((4 + w * 0.6) * (inf ? 1.2 : this.D.coin)); this.giveCoins(bonus);
+    this.emit('wavedone', { wave: w, coins: bonus });
+    const roomDone = !inf && this.roomWave >= this.D.perRoom;
+    if (w % 10 === 0) { this.paused = true; this.after = roomDone ? 'clear' : 'next'; this.emit('upgrade', { wave: w }); return; }
+    roomDone ? this.clearRoom() : (this.waveT = 2.4);
+  }
+  // called when every player has picked an upgrade
+  resume() { if (!this.paused) return; this.paused = false; if (this.after === 'clear') this.clearRoom(); else this.waveT = 1.6; this.after = null; }
+  clearRoom() {
+    const map = this.map, rm = map.rooms[this.room];
+    for (const gi of [rm.gIn, rm.gOut]) if (gi !== undefined) map.gates[gi].closed = false;
+    const bonus = Math.round(25 * this.D.coin * (1 + this.room * 0.3)); this.giveCoins(bonus);
+    this.emit('clear', { room: this.room, coins: bonus, gates: [rm.gIn, rm.gOut], next: this.room + 1 });
+    this.phase = 'explore'; this.room++;
+    // fallen players get back up for the next room
+    for (const p of this.P.values()) if (!p.alive) this.emit('revive', { pid: p.id, hp: 0.5 });
+  }
+  giveCoins(n) { this.coins += n; this.emit('coins', { n, total: this.coins }); }
+
+  // ---------- zombies ----------
+  spawn(q) {
+    const K = KINDS[q.kind], R = this.R, w = Math.max(1, this.wave), D = this.D, inf = this.mode === 'infinity', np = this.np;
+    const hpMul = (inf ? 1 + 0.14 * (w - 1) + 0.004 * (w - 1) * (w - 1) : D.hp * (1 + 0.028 * (w - 1))) * (1 + 0.3 * (np - 1)) * (q.elite ? 3 : 1);
+    const dmgMul = (inf ? 1 + 0.035 * (w - 1) : D.dmg * (1 + 0.012 * (w - 1))) * (q.elite ? 1.4 : 1);
+    const e = { id: this.nextId++, kind: q.kind, K, v: K.models[(R() * K.models.length) | 0], x: q.x, y: 0, z: q.z, vy: 0, kvx: 0, kvz: 0, rot: R() * TAU,
+      max: Math.round(K.hp * hpMul), dmg: K.dmg * dmgMul, spd: K.spd * (inf ? 1 : D.spd) * (0.92 + R() * 0.16) * (q.elite ? 1.08 : 1), r: K.r * (q.elite ? 1.2 : 1),
+      elite: !!q.elite, scale: (q.elite ? 1.25 : 1) * (0.94 + R() * 0.12) * (q.kind === 'brute' ? 1.42 : q.kind === 'runner' ? 0.78 : 1),
+      st: 'rise', t: 0, cd: 0.6 + R() * 0.8, tgt: null, tgtT: 0, lx: 0, lz: 0,
+      burn: 0, burnD: 0, poison: 0, poisonD: 0, bleed: 0, bleedD: 0, slowT: 0, slowK: 0, freezeT: 0, stunT: 0, shockT: 0, dotT: 0,
+      phase: R() * 10, walk: 0, atk: 0, hit: 0, dead: 0, wob: 0, seed: R(), spawn: 0, tint: [0, 0, 0, 0], hpf: 1, bar: true, boss: false };
+    e.hp = e.max;
+    if (this.boss && q.minion) e.minion = true;
+    this.enemies.push(e); this.byId.set(e.id, e);
+    this.emit('spawn', { id: e.id, x: e.x, z: e.z, v: e.v, elite: e.elite, kind: e.kind });
+    return e;
+  }
+  pickTarget(e) {
+    let best = null, bd = 1e9;
+    for (const p of this.P.values()) { if (!p.alive) continue; const d = Math.hypot(p.x - e.x, p.z - e.z) - (p.id === e.tgt ? 2.5 : 0); if (d < bd) { bd = d; best = p; } }
+    e.tgt = best ? best.id : null;
+    return best;
+  }
+  stepEnemies(dt) {
+    const map = this.map, G = this.grid; G.clear();
+    for (const e of this.enemies) if (e.st !== 'dead' && e.st !== 'rise') { const k = ((e.x / 2) | 0) * 7919 + ((e.z / 2) | 0); (G.get(k) || G.set(k, []).get(k)).push(e); }
+    let w = 0;
+    for (const e of this.enemies) {
+      this.stepEnemy(e, dt, map, G);
+      if (e.st === 'dead' && e.dead >= 1.25) { this.byId.delete(e.id); continue; }
+      this.enemies[w++] = e;
+    }
+    this.enemies.length = w;
+  }
+  stepEnemy(e, dt, map, G) {
+    const K = e.K;
+    e.hit = Math.max(0, e.hit - dt * 5);
+    // falling (big hits throw zombies up)
+    if (e.y > 0 || e.vy > 0) { e.vy -= 30 * dt; e.y += e.vy * dt; if (e.y <= 0) { e.y = 0; e.vy = 0; } }
+    if (e.st === 'dead') {
+      e.dead += dt / 0.8; e.atk = damp(e.atk, 0, 8, dt); e.walk = 0;
+      e.x += e.kvx * dt; e.z += e.kvz * dt; e.kvx *= Math.exp(-4 * dt); e.kvz *= Math.exp(-4 * dt); map.collide(e, 0.3);
+      this.tint(e); return;
+    }
+    if (e.st === 'rise') { e.spawn = Math.min(1, e.spawn + dt / 0.9); if (e.spawn >= 1) e.st = 'move'; this.tint(e); return; }
+    // status effects
+    this.dots(e, dt); if (e.st === 'dead') return;
+    e.slowT = Math.max(0, e.slowT - dt); e.freezeT = Math.max(0, e.freezeT - dt); e.stunT = Math.max(0, e.stunT - dt); e.shockT = Math.max(0, e.shockT - dt);
+    const held = e.freezeT > 0 || e.stunT > 0 || e.shockT > 0;
+    e.wob = e.stunT > 0 || e.shockT > 0 ? e.wob + dt : 0;
+    let mx = 0, mz = 0, face = null, spd = e.spd * (e.slowT > 0 ? 1 - e.slowK : 1) * (e.poison > 0 ? 0.85 : 1);
+    if (held) { if (e.st === 'wind' || e.st === 'lunge') { e.st = 'move'; e.cd = 0.8; } e.atk = damp(e.atk, 0, 10, dt); }
+    else {
+      e.cd -= dt; e.tgtT -= dt;
+      let p = e.tgt !== null ? this.P.get(e.tgt) : null;
+      if (!p || !p.alive || e.tgtT <= 0) { p = this.pickTarget(e); e.tgtT = 0.5; }
+      if (e.boss && this.boss) { this.boss.ai(e, p, dt); }
+      else if (p) {
+        const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1;
+        if (e.st === 'move') {
+          if (K.ranged) { const want = d > 8.5 ? 1 : d < 5.5 ? -0.8 : 0.15 * Math.sin(this.t + e.seed * 9); mx = dx / d * want; mz = dz / d * want; }
+          else { mx = dx / d; mz = dz / d; }
+          face = Math.atan2(dx, dz);
+          const reach = K.lunge ? K.reach : K.reach + 0.45;
+          if (e.cd <= 0 && d < reach && (!K.ranged || map.ray(e.x, e.z, p.x, p.z, 0.3) >= 1)) this.windUp(e, p, d);
+        } else if (e.st === 'wind') {
+          e.t -= dt; e.atk = damp(e.atk, K.slam ? -0.5 : -0.35, 8, dt);
+          if (!K.lunge && !K.slam) face = Math.atan2(dx, dz);
+          if (e.t <= 0) this.strike(e, p);
+        } else if (e.st === 'lunge') {
+          e.t -= dt; const v = K.lunge / 0.3; mx = Math.sin(e.rot); mz = Math.cos(e.rot); spd = v; e.atk = 1;
+          for (const q of this.P.values()) if (q.alive && !e.hitP && Math.hypot(q.x - e.x, q.z - e.z) < e.r + 0.75) { e.hitP = true; this.emit('phit', { pid: q.id, dmg: e.dmg, x: e.x, z: e.z, r: e.r + 0.9, kind: 'bite', id: e.id }); }
+          if (e.t <= 0) { e.st = 'rec'; e.t = K.rec; }
+        } else if (e.st === 'rec') { e.t -= dt; e.atk = damp(e.atk, 0, 6, dt); if (e.t <= 0) { e.st = 'move'; e.cd = K.cd * (0.85 + this.R() * 0.3); } }
+      }
+    }
+    // separation from other zombies
+    let sx = 0, sz = 0;
+    const cx = (e.x / 2) | 0, cz = (e.z / 2) | 0;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const L = G.get((cx + i) * 7919 + cz + j); if (!L) continue;
+      for (const o of L) { if (o === e) continue; const dx = e.x - o.x, dz = e.z - o.z, d2 = dx * dx + dz * dz, rr = e.r + o.r; if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2), k = (rr - d) / d; sx += dx * k; sz += dz * k; } }
+    }
+    const moving = Math.hypot(mx, mz) > 0.05;
+    e.x += (mx * spd + e.kvx) * dt + sx * Math.min(1, dt * 8); e.z += (mz * spd + e.kvz) * dt + sz * Math.min(1, dt * 8);
+    const kd = Math.exp(-(e.y > 0 ? 1.5 : 7) * dt); e.kvx *= kd; e.kvz *= kd;
+    map.collide(e, e.r * 0.85);
+    if (face !== null) e.rot = dampAngle(e.rot, face, e.st === 'wind' ? 6 : 9, dt);
+    e.walk = damp(e.walk, moving && !held ? Math.min(1.2, spd / 2.4) : 0, 8, dt);
+    e.phase += dt * (3 + spd * 1.6) * (held ? 0 : 1);
+    if (e.st === 'move') e.atk = damp(e.atk, 0, 6, dt);
+    this.tint(e);
+  }
+  windUp(e, p, d) {
+    const K = e.K; e.st = 'wind'; e.t = K.wind * (e.elite ? 0.85 : 1); e.rot = Math.atan2(p.x - e.x, p.z - e.z); e.hitP = false;
+    if (K.lunge) this.emit('tele', { shape: 'rect', x: e.x, z: e.z, yaw: e.rot, w: 1.5, l: K.lunge + 1, dur: e.t, col: '#ff3030' });
+    else if (K.slam) { e.lx = e.x + Math.sin(e.rot) * 1.3; e.lz = e.z + Math.cos(e.rot) * 1.3; this.emit('tele', { shape: 'circle', x: e.lx, z: e.lz, r: K.slam, dur: e.t, col: '#ff3030' }); }
+    else if (K.ranged) this.emit('tele', { shape: 'rect', x: e.x, z: e.z, yaw: e.rot, w: 0.9, l: Math.min(d + 1, 11), dur: e.t, col: '#7dff4a' });
+    this.emit('eatk', { id: e.id, kind: e.kind, phase: 'wind', dur: e.t });
+  }
+  strike(e, p) {
+    const K = e.K;
+    if (K.lunge) { e.st = 'lunge'; e.t = 0.3; this.emit('eatk', { id: e.id, kind: e.kind, phase: 'lunge' }); return; }
+    e.st = 'rec'; e.t = K.rec; e.atk = 1;
+    if (K.slam) {
+      this.emit('eatk', { id: e.id, kind: e.kind, phase: 'slam', x: e.lx, z: e.lz, r: K.slam });
+      for (const q of this.P.values()) if (q.alive && Math.hypot(q.x - e.lx, q.z - e.lz) < K.slam + 0.4) this.emit('phit', { pid: q.id, dmg: e.dmg, x: e.lx, z: e.lz, r: K.slam + 0.5, kind: 'slam', id: e.id, kb: 9 });
+    } else if (K.ranged) {
+      const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1, sp = 12;
+      const pr = { id: this.nextId++, x: e.x + dx / d * 0.7, z: e.z + dz / d * 0.7, vx: dx / d * sp, vz: dz / d * sp, t: 0, life: 1.4, dmg: e.dmg };
+      this.proj.push(pr); this.emit('eproj', { id: pr.id, x: pr.x, z: pr.z, vx: pr.vx, vz: pr.vz, life: pr.life, src: e.id });
+    } else {
+      this.emit('eatk', { id: e.id, kind: e.kind, phase: 'bite' });
+      const fx = Math.sin(e.rot), fz = Math.cos(e.rot);
+      for (const q of this.P.values()) {
+        if (!q.alive) continue; const dx = q.x - e.x, dz = q.z - e.z, d = Math.hypot(dx, dz);
+        if (d < K.reach + 0.5 && (dx * fx + dz * fz) / (d || 1) > -0.1) this.emit('phit', { pid: q.id, dmg: e.dmg, x: e.x + fx * 0.8, z: e.z + fz * 0.8, r: K.reach + 0.9, kind: 'bite', id: e.id });
+      }
+    }
+  }
+  stepProj(dt) {
+    let w = 0;
+    for (const p of this.proj) {
+      p.t += dt; p.x += p.vx * dt; p.z += p.vz * dt;
+      let dead = p.t > p.life || this.map.sample(p.x, p.z) < 0.15 || this.map.gateBlocks(p.x, p.z, 0.2);
+      if (!dead) for (const q of this.P.values()) if (q.alive && Math.hypot(q.x - p.x, q.z - p.z) < (p.r || 0.8)) { this.emit('phit', { pid: q.id, dmg: p.dmg, x: p.x, z: p.z, r: (p.r || 0.8) + 0.3, kind: 'goo', elem: p.elem || 'poison' }); dead = true; break; }
+      if (dead) { this.emit('splat', { id: p.id, x: p.x, z: p.z }); continue; }
+      this.proj[w++] = p;
+    }
+    this.proj.length = w;
+  }
+  dots(e, dt) {
+    e.burn = Math.max(0, e.burn - dt); e.poison = Math.max(0, e.poison - dt); e.bleed = Math.max(0, e.bleed - dt);
+    e.dotT -= dt;
+    if (e.dotT <= 0) {
+      e.dotT = 0.5;
+      const parts = [];
+      if (e.burn > 0) parts.push(['fire', e.burnD * 0.5]);
+      if (e.poison > 0) parts.push(['poison', e.poisonD * 0.5]);
+      if (e.bleed > 0) parts.push(['bleed', e.bleedD * 0.5 * (e.walk > 0.3 ? 1.5 : 1)]);
+      for (const [el, d] of parts) { if (d <= 0) continue; this.damage(e, { dmg: d, elem: el, dot: true, pid: e.dotBy }); if (e.st === 'dead') return; }
+    }
+  }
+  tint(e) {
+    const t = e.tint, pulse = 0.5 + 0.5 * Math.sin(this.t * 10 + e.seed * 20);
+    if (e.freezeT > 0) { t[0] = 0.75; t[1] = 0.93; t[2] = 1; t[3] = 0.7; }
+    else if (e.shockT > 0) { t[0] = 1; t[1] = 1; t[2] = 0.55; t[3] = 0.35 + pulse * 0.4; }
+    else if (e.burn > 0) { t[0] = 1; t[1] = 0.45; t[2] = 0.1; t[3] = 0.25 + pulse * 0.25; }
+    else if (e.poison > 0) { t[0] = 0.45; t[1] = 1; t[2] = 0.25; t[3] = 0.3 + pulse * 0.15; }
+    else if (e.bleed > 0) { t[0] = 1; t[1] = 0.12; t[2] = 0.2; t[3] = 0.25 + pulse * 0.15; }
+    else if (e.slowT > 0) { t[0] = 0.55; t[1] = 0.85; t[2] = 1; t[3] = 0.3; }
+    else if (e.elite) { t[0] = 0.72; t[1] = 0.3; t[2] = 1; t[3] = 0.22 + pulse * 0.12; }
+    else t[3] = 0;
+    e.hpf = Math.max(0, e.hp / e.max);
+  }
+
+  // ---------- damage ----------
+  // h: { dmg, elem, crit, kb, kx, kz, stun, slow: [k, t], freeze, dot, pid, up (launch) }
+  damage(e, h) {
+    if (!e || e.st === 'dead' || e.st === 'rise' && e.spawn < 0.5) return 0;
+    let d = h.dmg * (e.freezeT > 0 && !h.dot ? 1.25 : 1);
+    if (e.boss && this.boss) d = this.boss.onDamage(e, d, h);
+    d = Math.max(0, d);
+    e.hp -= d; if (!h.dot) e.hit = 1;
+    const P = this.P.get(h.pid); if (P) { P.dmg += d; P.ultGain = (P.ultGain || 0) + d; }
+    const el = h.elem || 'normal';
+    if (el === 'fire') { e.burn = Math.max(e.burn, h.dot ? e.burn : 3); if (!h.dot) e.burnD = Math.max(e.burnD, d * 0.16 * (h.dotK || 1)); e.dotBy = h.pid; }
+    if (el === 'poison' && !h.dot) { e.poison = Math.max(e.poison, 4 * (h.durK || 1)); e.poisonD = Math.min(e.poisonD + d * 0.12 * (h.dotK || 1), e.max * 0.08 + 12); e.dotBy = h.pid; }
+    if (el === 'bleed' && !h.dot) { e.bleed = Math.max(e.bleed, 3); e.bleedD = Math.max(e.bleedD, d * 0.14 * (h.dotK || 1)); e.dotBy = h.pid; }
+    if (el === 'ice' && !h.dot) { e.slowT = Math.max(e.slowT, 2.2); e.slowK = Math.max(e.slowK * (e.slowT > 0 ? 1 : 0), 0.45); }
+    if (el === 'shock' && !h.dot && !e.boss) e.shockT = Math.max(e.shockT, 0.35);
+    if (h.slow) { e.slowT = Math.max(e.slowT, h.slow[1]); e.slowK = Math.max(e.slowK, h.slow[0]); }
+    if (h.freeze && !e.boss) e.freezeT = Math.max(e.freezeT, h.freeze);
+    if (h.stun && !e.boss) e.stunT = Math.max(e.stunT, h.stun);
+    if (!e.boss && h.kb) {
+      const k = h.kb * (e.K.heavy ? 0.35 : 1) * (e.elite ? 0.6 : 1);
+      e.kvx += (h.kx || 0) * k; e.kvz += (h.kz || 0) * k;
+      if (h.up && e.y <= 0) e.vy = h.up * (e.K.heavy ? 0.4 : 1);
+      if (e.st === 'wind' && k > 4 && !e.K.slam) { e.st = 'rec'; e.t = 0.3; }
+    }
+    if (!h.silent) this.emit('hit', { id: e.id, dmg: d, elem: el, crit: !!h.crit, pid: h.pid, dot: !!h.dot, u: h.ult ? 1 : 0, x: e.x, z: e.z });
+    if (e.hp <= 0) this.kill(e, h);
+    return d;
+  }
+  kill(e, h) {
+    e.hp = 0; e.st = 'dead'; e.dead = 0.001; e.hpf = 0;
+    const k = 7 + (h.kb || 0) * 0.6; e.kvx = (h.kx || 0) * k; e.kvz = (h.kz || 0) * k; if (e.y <= 0) e.vy = Math.max(e.vy, 3 + (h.up || 0) * 0.5);
+    this.kills++; const P = this.P.get(h.pid); if (P) { P.kills++; P.ultGain = (P.ultGain || 0) + 30; }
+    const coins = Math.round(e.K.coin * (e.elite ? 3 : 1) * (this.mode === 'infinity' ? 1.2 : this.D.coin));
+    this.coins += coins;
+    this.emit('die', { id: e.id, x: e.x, z: e.z, kx: e.kvx, kz: e.kvz, elem: h.elem || 'normal', coins, total: this.coins, pid: h.pid, elite: e.elite, kind: e.kind, boss: e.boss });
+    if (e.boss && this.boss) this.boss.onDeath(e);
+  }
+  // a player's whole attack (a swing or an ability hit): list of { id, ...h }
+  applyHits(pid, list) { let tot = 0; for (const h of list) { const e = this.byId.get(h.id); if (e) tot += this.damage(e, { ...h, pid }); } return tot; }
+  takeUlt(pid) { const P = this.P.get(pid); if (!P) return 0; const g = P.ultGain || 0; P.ultGain = 0; return g; }
+
+  // compact state for clients (12-15 times a second)
+  snapshot() {
+    const E = [];
+    for (const e of this.enemies) E.push([e.id, e.v, Math.round(e.x * 100) / 100, Math.round(e.z * 100) / 100, Math.round(e.rot * 100) / 100, Math.round(e.hpf * 1000) / 1000,
+      { rise: 0, move: 1, wind: 2, lunge: 3, rec: 4, dead: 5 }[e.st] ?? 1, Math.round(e.atk * 100) / 100, Math.round(e.walk * 100) / 100, e.elite ? 1 : 0,
+      (e.freezeT > 0 ? 1 : 0) | (e.burn > 0 ? 2 : 0) | (e.poison > 0 ? 4 : 0) | (e.bleed > 0 ? 8 : 0) | (e.shockT > 0 || e.stunT > 0 ? 16 : 0) | (e.slowT > 0 ? 32 : 0),
+      Math.round(e.scale * 100) / 100, Math.round(e.y * 100) / 100, Math.round(e.dead * 100) / 100, Math.round(e.spawn * 100) / 100, e.boss ? 1 : 0]);
+    return { t: this.t, E, phase: this.phase, room: this.room, wave: this.wave, coins: this.coins };
+  }
+}

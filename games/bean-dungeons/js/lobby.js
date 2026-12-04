@@ -1,0 +1,213 @@
+// The 3D lobby: your bean in the middle of a glowing rune platform in front of the dungeon gate, your party
+// beside you (all idling and showing off their weapons), and the menus: Play, Shop, Map, Party and Settings.
+import { THREE, clamp, lerp, rand, TAU, T, G, rockGeo, merge, place, tint, fxLayer } from './engine.js';
+import { Bean } from './bean.js';
+import { WEAPONS } from './weapons.js';
+import { MAPS, MAP_ORDER } from './maps.js';
+import { DIFF } from './sim.js';
+import { COLORS } from './save.js';
+import { $, esc } from './ui.js';
+
+const SLOTS = [[0, 0.2], [-2.4, -0.7], [2.4, -0.7], [-4.6, -1.9]];
+const PORTAL_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+const PORTAL_FS = `uniform float time; varying vec2 vUv;
+void main(){ vec2 p = vUv - 0.5; float r = length(p) * 2.; float a = atan(p.y, p.x);
+  float sw = sin(a * 3. + r * 9. - time * 2.2) * 0.5 + 0.5; float sw2 = sin(a * 5. - r * 14. + time * 3.1) * 0.5 + 0.5;
+  vec3 c = mix(vec3(0.07, 0.02, 0.18), vec3(0.62, 0.3, 1.), pow(sw, 2.5) * smoothstep(0.05, 0.85, r));
+  c = mix(c, vec3(0.3, 0.92, 1.), pow(sw2, 4.) * 0.55 * r);
+  c += vec3(0.85, 0.55, 1.) * smoothstep(0.72, 0.97, r) * 0.75;
+  c += vec3(0.75, 0.55, 1.) * smoothstep(0.32, 0., r) * 0.3;
+  float edge = smoothstep(1., 0.95, r); gl_FragColor = vec4(c, edge * 0.96); }`;
+
+export class Lobby {
+  constructor(app) {
+    this.app = app; this.stage = app.stage; this.t = 0; this.beans = []; this.tags = []; this.anchors = []; this.flourishT = 3;
+    this.cam = { pos: new THREE.Vector3(0, 2.5, 10.5), look: new THREE.Vector3(0, 1, 0), fov: 32 };
+    this.grp = new THREE.Group(); this.stage.scene.add(this.grp); this.grp.visible = false;
+    this.build();
+    this.bindUI();
+  }
+  // ---------- the 3D set ----------
+  build() {
+    const g = this.grp, R = Math.random;
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(48, 64), T('#221c36')); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.42; ground.receiveShadow = true; g.add(ground);
+    // the rune platform
+    const plat = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 5.9, 0.45, 48), T('#4b4270')); plat.position.y = -0.225; plat.receiveShadow = true; plat.castShadow = true; g.add(plat);
+    const top = new THREE.Mesh(new THREE.CircleGeometry(5.1, 48), T('#5a5088')); top.rotation.x = -Math.PI / 2; top.position.y = 0.005; top.receiveShadow = true; g.add(top);
+    const rune = new THREE.Mesh(new THREE.RingGeometry(4.55, 4.75, 64), G('#a77bff', { add: true, opacity: 0.9 })); rune.rotation.x = -Math.PI / 2; rune.position.y = 0.02; fxLayer(rune); g.add(rune); this.rune = rune;
+    const rune2 = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.7, 6), G('#3ff0ff', { add: true, opacity: 0.6 })); rune2.rotation.x = -Math.PI / 2; rune2.position.y = 0.02; fxLayer(rune2); g.add(rune2); this.rune2 = rune2;
+    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.12), G('#d4b4ff', { add: true, opacity: 0.85 })); m.position.set(Math.cos(a) * 4.98, 0.02, Math.sin(a) * 4.98); m.rotation.y = -a; fxLayer(m); g.add(m); }
+    // the dungeon gate with its swirling portal
+    const gate = new THREE.Group(); gate.position.set(0, -0.4, -9.5); g.add(gate);
+    const stone = T('#3a3358'), stone2 = T('#2c2646');
+    for (const s of [-1, 1]) {
+      const p = new THREE.Mesh(merge([place(rockGeo(1.1, 3 + s, 1, 1), 0, 0.9, 0, 0, 0, 0, 1, 1.1, 1), place(new THREE.BoxGeometry(1.6, 6.2, 1.6), 0, 3.1, 0), place(rockGeo(0.95, 9 + s, 1, 0.9), 0, 6.4, 0)]), stone);
+      p.position.x = s * 4.3; p.castShadow = true; p.receiveShadow = true; gate.add(p);
+      const cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), G('#c58bff')); cr.scale.set(0.6, 1.4, 0.6); cr.position.set(s * 4.3, 7.6, 0.2); fxLayer(cr); gate.add(cr);
+    }
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(4.3, 0.75, 8, 24, Math.PI), stone2); arch.position.y = 6.2; arch.castShadow = true; gate.add(arch);
+    this.portalMat = new THREE.ShaderMaterial({ vertexShader: PORTAL_VS, fragmentShader: PORTAL_FS, transparent: true, depthWrite: false, uniforms: { time: { value: 0 } } });
+    const portal = new THREE.Mesh(new THREE.CircleGeometry(3.6, 48), this.portalMat); portal.position.set(0, 4.1, 0); portal.scale.set(1, 1.15, 1); fxLayer(portal); gate.add(portal); this.portal = portal;
+    // crystal clusters, rocks and torches around
+    const crystals = [];
+    for (const [x, z, s] of [[-8.5, -5, 1.3], [8.8, -4.5, 1.2], [-11, 1, 0.9], [11.5, 1.5, 1], [-6.5, -9, 0.9], [6.8, -9.5, 1]]) {
+      for (let i = 0; i < 5; i++) { const h = (0.6 + R() * 1.4) * s; const geo = new THREE.OctahedronGeometry(1, 0); geo.scale(0.28 * s, h, 0.28 * s); geo.translate(0, h * 0.6, 0); crystals.push(tint(place(geo, x + rand(-0.8, 0.8), -0.42, z + rand(-0.8, 0.8), rand(-0.4, 0.4), R() * TAU, rand(-0.4, 0.4)), i % 2 ? '#c58bff' : '#8ae8ff')); }
+      this.anchors.push({ x, y: 1.4, z, col: new THREE.Color(s > 1.1 ? '#b98bff' : '#7ad8ff'), i: 5, d: 10 });
+    }
+    const cm = new THREE.Mesh(merge(crystals), G('#ffffff', { vc: true })); fxLayer(cm); g.add(cm);
+    const rocks = [];
+    for (let i = 0; i < 46; i++) { const a = i / 46 * TAU, r = 15 + R() * 8, s = 1.2 + R() * 2.4; if (Math.sin(a) > 0.55 && Math.abs(Math.cos(a)) < 0.6) continue; rocks.push(place(rockGeo(s, i + 5, 1, 0.8 + R() * 0.5), Math.cos(a) * r, -0.4 + s * 0.3, Math.sin(a) * r - 2, 0, R() * TAU, 0)); }
+    for (let i = 0; i < 18; i++) { const a = R() * TAU, r = 6.5 + R() * 6; rocks.push(place(rockGeo(0.3 + R() * 0.5, i + 77, 0, 0.8), Math.cos(a) * r, -0.35, Math.sin(a) * r - 1, 0, R() * TAU, 0)); }
+    const rm = new THREE.Mesh(merge(rocks), T('#3a3358')); rm.castShadow = true; rm.receiveShadow = true; g.add(rm);
+    this.torches = [];
+    for (const s of [-1, 1]) {
+      const x = s * 5.9, z = -2.6, post = new THREE.Mesh(merge([place(new THREE.CylinderGeometry(0.09, 0.13, 1.9, 8), 0, 0.55, 0), place(new THREE.CylinderGeometry(0.26, 0.16, 0.32, 8), 0, 1.6, 0)]), T('#4a3220'));
+      post.position.set(x, -0.4, z); post.castShadow = true; g.add(post); this.torches.push({ x, y: 1.55, z });
+      this.anchors.push({ x, y: 2, z, col: new THREE.Color('#ff9a3a'), i: 7, d: 11 });
+    }
+    this.anchors.push({ x: 0, y: 4, z: -8.5, col: new THREE.Color('#a77bff'), i: 9, d: 16 });
+  }
+  // ---------- show / hide ----------
+  show() {
+    const S = this.stage; this.grp.visible = true; this.on = true;
+    S.scene.background = new THREE.Color('#0b0918'); S.scene.fog = new THREE.Fog('#0b0918', 20, 52);
+    S.hemi.color.set('#8a90ff'); S.hemi.groundColor.set('#2a1838'); S.hemi.intensity = 1.15; S.sun.color.set('#d4d0ff'); S.sun.intensity = 1.4;
+    S.anchors = this.anchors; S.anchorT = 0; S.th = null; S.cineCam = this.cam; S.fx.clear();
+    this.refresh(); this.app.audio.setMenu(true);
+    $('lobby').classList.remove('hidden'); this.renderSummary(); this.renderCoins();
+  }
+  hide() { this.on = false; this.grp.visible = false; for (const b of this.beans) b.bean.root.visible = false; $('tags').innerHTML = ''; this.tags = []; $('lobby').classList.add('hidden'); }
+  // ---------- the party on the platform ----------
+  members() {
+    const a = this.app, me = { id: a.me.id, name: a.me.name, color: a.me.color, wid: a.me.wid, ready: a.me.ready, leader: !a.net.code || a.net.leader, self: true };
+    if (!a.net.code) return [me];
+    const others = a.net.list().filter(p => p.id !== a.me.id).map(p => ({ ...p, self: false }));
+    const mine = a.net.list().find(p => p.id === a.me.id);
+    return [{ ...me, leader: mine ? !!mine.leader : a.net.leader }, ...others].slice(0, 4);
+  }
+  refresh() {
+    const list = this.members();
+    while (this.beans.length < list.length) {
+      const bean = new Bean({ color: '#ffffff', ring: false }); this.stage.scene.add(bean.root); this.grp.add(bean.root);
+      const tr = this.stage.fx.trail(WEAPONS.basic.col, 0.2); bean.trailSink = (k, a, c) => tr.sink(k, a, c);
+      this.beans.push({ bean, tr, id: null, wid: null, col: null, t: rand(2, 6), ready: false });
+    }
+    this.beans.forEach((B, i) => {
+      const p = list[i]; B.bean.root.visible = !!p && this.on; if (!p) return;
+      if (B.col !== p.color) { B.bean.setColor(p.color); B.col = p.color; }
+      if (B.wid !== p.wid && WEAPONS[p.wid]) { B.bean.setWeapon(p.wid); B.tr.setCols(WEAPONS[p.wid].col); B.wid = p.wid; if (B.id === p.id) { B.bean.play('twirl', { dur: 0.7 }); } }
+      if (p.ready && !B.ready && B.id === p.id) B.bean.play('cheer', { dur: 0.9 });
+      B.ready = !!p.ready; B.id = p.id;
+      const [x, z] = SLOTS[i]; B.x = x; B.z = z; B.bean.root.position.set(x, 0, z); B.bean.root.rotation.y = -x * 0.06;
+    });
+    // name tags
+    const box = $('tags'); box.innerHTML = ''; this.tags = [];
+    list.forEach((p, i) => {
+      const d = document.createElement('div'); d.className = 'tag' + (p.self ? ' me' : '');
+      const status = !this.app.net.code ? '' : p.leader ? '<span class="lead">LEADER</span>' : p.ready ? '<span class="rdy">READY</span>' : '<span class="wait">NOT READY</span>';
+      d.innerHTML = `<b>${esc(p.name)}</b><small>${esc(WEAPONS[p.wid] ? WEAPONS[p.wid].name : '')}</small>${status}`;
+      box.appendChild(d); this.tags.push({ d, i });
+    });
+    this.renderParty(); this.renderPlay();
+  }
+  update(dt) {
+    this.t += dt; const S = this.stage, t = this.t;
+    this.portalMat.uniforms.time.value = t; this.rune.rotation.z += dt * 0.1; this.rune2.rotation.z -= dt * 0.25;
+    // camera: the beans sit left of centre on wide screens so the menu fits on the right
+    const wide = innerWidth > innerHeight * 1.15, ox = wide ? 2.2 : 0;
+    this.cam.pos.set(ox + Math.sin(t * 0.21) * 0.35, 2.6 + Math.sin(t * 0.17) * 0.12, 10.6); this.cam.look.set(ox, 1.05, 0); this.cam.fov = wide ? 32 : 40;
+    S.cineCam = this.cam;
+    for (const [i, B] of this.beans.entries()) {
+      if (!B.bean.root.visible) continue;
+      B.t -= dt;
+      if (B.t <= 0 && !B.bean.acting) { B.t = rand(4, 8); const W = WEAPONS[B.wid] || WEAPONS.basic, r = Math.random(); if (r < 0.45) { const c = W.combo[(Math.random() * W.combo.length) | 0]; B.bean.play(c[0], { dur: c[1] * 1.2, mirror: !!c[2] }); } else if (r < 0.7) B.bean.play('twirl', { dur: 0.8 }); else B.bean.say('happy', 1.2); }
+      B.bean.update(dt, { speed: 0, grounded: true });
+    }
+    for (const tc of this.torches) if (Math.random() < 0.9) { S.fx.burst('fire', tc.x + rand(-0.06, 0.06), tc.y, tc.z, { n: 1, scale: 0.7 }); if (Math.random() < 0.2) S.fx.burst('embers', tc.x, tc.y + 0.2, tc.z, { n: 1 }); }
+    if (Math.random() < 0.5) S.fx.spawn({ x: rand(-10, 10), y: rand(0.2, 4), z: rand(-9, 4), vx: rand(-0.2, 0.2), vy: rand(0.1, 0.4), vz: rand(-0.2, 0.2), life: rand(2.5, 4), s0: rand(0.05, 0.11), s1: 0.02, col: Math.random() < 0.5 ? '#b98bff' : '#8ae8ff', a: 0.85, f: 0, fin: 0.3, fpow: 1, drag: 0.2 });
+    if (Math.random() < 0.25) { const a = rand(0, TAU), r = rand(0.5, 3.3); S.fx.spawn({ x: Math.cos(a) * r, y: 4.1 + Math.sin(a) * r * 1.1 - 0.4, z: -9.3, vx: -Math.cos(a) * 0.6, vy: -Math.sin(a) * 0.6, vz: 0.3, life: 1.2, s0: 0.12, s1: 0.02, col: '#d4b4ff', add: true }); }
+    S.update(dt, dt, 0, 0);
+    // name tags follow the beans
+    for (const tg of this.tags) { const B = this.beans[tg.i]; if (!B) continue; const p = S.toScreen(B.x, 2.35, B.z); tg.d.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`; }
+  }
+  // ---------- menus ----------
+  bindUI() {
+    const a = this.app;
+    $('bPlay').addEventListener('click', () => a.pressPlay());
+    $('bShop').addEventListener('click', () => { a.audio.ui('click'); a.openShop(); });
+    $('bMap').addEventListener('click', () => { a.audio.ui('click'); this.openMap(); });
+    $('lSummary').addEventListener('click', () => { a.audio.ui('click'); this.openMap(); });
+    $('bParty').addEventListener('click', () => { a.audio.ui('click'); this.openParty(); });
+    $('bSettings').addEventListener('click', () => { a.audio.ui('click'); a.openSettings(); });
+    for (const id of ['mapPanel', 'partyPanel']) $(id).querySelector('.x').addEventListener('click', () => { a.audio.ui('back'); $(id).classList.add('hidden'); });
+    // party
+    $('pCreate').addEventListener('click', () => a.createParty());
+    $('pJoin').addEventListener('click', () => a.joinParty($('pCode').value));
+    $('pCode').addEventListener('keydown', e => { if (e.key === 'Enter') a.joinParty($('pCode').value); });
+    $('pLeaveParty').addEventListener('click', () => { a.net.leave(); a.me.ready = false; this.refresh(); a.audio.ui('back'); });
+    $('pCopy').addEventListener('click', () => { const url = location.origin + location.pathname + '?join=' + a.net.code; try { navigator.clipboard.writeText(url); $('pCopy').textContent = 'Link copied!'; setTimeout(() => { $('pCopy').textContent = 'Copy invite link'; }, 1500); } catch (e) {} });
+    $('pName').addEventListener('change', () => { const n = $('pName').value.replace(/[^\w ÆØÅæøå.-]/g, '').trim().slice(0, 14); if (n) { a.me.name = n; a.save.set('name', n); a.net.updateProfile(); this.refresh(); } $('pName').value = a.me.name; });
+    const sw = $('pColors'); COLORS.forEach(c => { const b = document.createElement('button'); b.style.background = c; b.dataset.c = c; b.addEventListener('click', () => { a.me.color = c; a.save.set('color', c); a.net.updateProfile(); this.refresh(); this.renderParty(); a.audio.ui('click'); }); sw.appendChild(b); });
+  }
+  renderCoins() { $('lCoins').textContent = this.app.save.coins.toLocaleString(); }
+  renderSummary() {
+    const s = this.app.sel, M = MAPS[s.map];
+    $('lSummary').innerHTML = `<span class="mapdot ${s.map}"></span><div><b>${esc(M.name)}</b><small>${s.mode === 'infinity' ? 'Infinity Mode' : DIFF[s.diff].name + ' · ' + DIFF[s.diff].waves + ' waves + boss'}</small></div><i>›</i>`;
+  }
+  renderPlay() {
+    const a = this.app, b = $('bPlay'), n = $('playNote');
+    if (!a.net.code || a.net.leader) {
+      b.textContent = 'PLAY'; b.disabled = false;
+      const others = a.net.code ? a.net.list().filter(p => !p.leader) : [], waiting = others.filter(p => !p.ready).length;
+      n.textContent = !a.net.code ? 'Solo · make a party to play with friends' : others.length === 0 ? 'Party ' + a.net.code + ' · waiting for friends to join' : waiting ? `${waiting} not ready yet · you can start anyway` : 'Everyone is ready!';
+    } else { const r = a.me.ready; b.textContent = r ? 'READY ✓' : 'READY UP'; b.disabled = false; n.textContent = r ? 'Waiting for the leader to start…' : 'Press when you are ready'; }
+    b.classList.toggle('isready', !!(a.net.code && !a.net.leader && a.me.ready));
+  }
+  // ----- map, mode and difficulty -----
+  openMap() {
+    const a = this.app, P = $('mapPanel'); P.classList.remove('hidden'); this.renderMap();
+    $('partyPanel').classList.add('hidden');
+  }
+  renderMap() {
+    const a = this.app, s = a.sel, canPick = !a.net.code || a.net.leader, save = a.save.d;
+    $('mapNote').textContent = canPick ? '' : 'The party leader picks the dungeon.';
+    const box = $('mapCards'); box.innerHTML = '';
+    for (const id of MAP_ORDER) {
+      const M = MAPS[id], b = document.createElement('button'); b.className = 'mcard ' + id + (s.map === id ? ' on' : ''); b.disabled = !canPick;
+      const cl = ['easy', 'medium', 'hard'].map(d => save.cleared[id + '-' + d] ? `<i class="ok">${DIFF[d].name}</i>` : '').join('');
+      b.innerHTML = `<div class="art"></div><b>${esc(M.name)}</b><p>${esc(M.blurb)}</p><div class="meta">${save.best[id] ? `<span>Infinity best: wave ${save.best[id]}</span>` : ''}${cl}</div>`;
+      b.addEventListener('click', () => { a.setSel({ map: id }); a.audio.ui('click'); this.renderMap(); });
+      box.appendChild(b);
+    }
+    const modes = $('modeBtns'); modes.innerHTML = '';
+    for (const [m, label, sub] of [['normal', 'Dungeon', 'Rooms of waves and a boss at the end'], ['infinity', 'Infinity', 'Endless waves that keep getting harder']]) {
+      const b = document.createElement('button'); b.className = 'opt' + (s.mode === m ? ' on' : ''); b.disabled = !canPick; b.innerHTML = `<b>${label}</b><small>${sub}</small>`;
+      b.addEventListener('click', () => { a.setSel({ mode: m }); a.audio.ui('click'); this.renderMap(); }); modes.appendChild(b);
+    }
+    const diffs = $('diffBtns'); diffs.innerHTML = ''; diffs.classList.toggle('hidden', s.mode === 'infinity'); $('diffLabel').classList.toggle('hidden', s.mode === 'infinity');
+    const info = { easy: 'Fewer, weaker and slower peas. 20 waves.', medium: 'The real dungeon. Spitters, biters and brutes. 30 waves.', hard: 'Huge hordes, elite peas, brutes from wave 5. 40 waves.' };
+    for (const d of ['easy', 'medium', 'hard']) {
+      const b = document.createElement('button'); b.className = 'opt ' + d + (s.diff === d ? ' on' : ''); b.disabled = !canPick; b.innerHTML = `<b>${DIFF[d].name}</b><small>${info[d]}</small>`;
+      b.addEventListener('click', () => { a.setSel({ diff: d }); a.audio.ui('click'); this.renderMap(); }); diffs.appendChild(b);
+    }
+  }
+  // ----- party -----
+  openParty() { $('partyPanel').classList.remove('hidden'); $('mapPanel').classList.add('hidden'); this.renderParty(); }
+  renderParty() {
+    const a = this.app, n = a.net, inP = !!n.code;
+    $('pOut').classList.toggle('hidden', inP); $('pIn').classList.toggle('hidden', !inP);
+    $('pName').value = a.me.name; for (const b of $('pColors').children) b.classList.toggle('on', b.dataset.c === a.me.color);
+    $('bParty').querySelector('small').textContent = inP ? n.code : 'Solo';
+    if (!inP) return;
+    $('pCodeBig').textContent = n.code;
+    const list = $('pList'); list.innerHTML = '';
+    for (const p of n.list()) {
+      const d = document.createElement('div'); d.className = 'pl';
+      d.innerHTML = `<span class="dot" style="background:${esc(p.color)}"></span><b>${esc(p.name)}${p.id === a.me.id ? ' (you)' : ''}</b><small>${esc(WEAPONS[p.wid] ? WEAPONS[p.wid].name : '')}</small>${p.leader ? '<em class="lead">Leader</em>' : p.ready ? '<em class="rdy">Ready</em>' : '<em>Not ready</em>'}`;
+      if (n.leader && p.id !== a.me.id) { const k = document.createElement('button'); k.className = 'kick'; k.textContent = '✕'; k.title = 'Remove from party'; k.addEventListener('click', () => n.kick(p.id)); d.appendChild(k); }
+      list.appendChild(d);
+    }
+    for (let i = n.list().length; i < 4; i++) { const d = document.createElement('div'); d.className = 'pl empty'; d.innerHTML = '<span class="dot"></span><b>Empty slot</b><small>Share the code</small>'; list.appendChild(d); }
+    $('pLeaveParty').textContent = n.leader ? 'Close party' : 'Leave party';
+  }
+}

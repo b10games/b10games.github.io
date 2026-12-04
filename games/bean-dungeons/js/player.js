@@ -1,0 +1,224 @@
+// Your bean: moving, jumping, dodge rolls, combo attacks, abilities and the ultimate, taking hits.
+// Also the remote beans of your party (they move by their own machine; here they are smoothed copies).
+import { THREE, clamp, damp, dampAngle, wrapAngle, lerp, rand, TAU, DEG } from './engine.js';
+import { WEAPONS } from './weapons.js';
+import { ABIL } from './abilities.js';
+
+export const SPEED = 6.4, ROLL_T = 0.36, ROLL_D = 5.4, ROLL_CD = 0.5, JUMP_V = 8.6, GRAV = 26;
+export const ULT_NEED = 2500;            // damage dealt to fill the ultimate meter (kills add a little)
+export const BASE_HP = 200;
+// what a weapon's normal swings do on top of damage
+export const BASIC = { basic: { elem: 'normal', kb: 4 }, great: { elem: 'fire', kb: 7, heavy: true }, katana: { elem: 'bleed', kb: 3 }, daggers: { elem: 'poison', kb: 2 },
+  axe: { elem: 'bleed', kb: 6, heavy: true }, spear: { elem: 'shock', kb: 4 }, hammer: { elem: 'normal', kb: 9, heavy: true, stun: 0.5 }, scythe: { elem: 'void', kb: 5 }, crystal: { elem: 'ice', kb: 4 }, energy: { elem: 'void', kb: 5 } };
+const HEAVY_ANIMS = { heavy: 1, slam: 1, jump: 1 };
+export const newMods = () => ({ dmg: 1, cd: 1, aoe: 1, range: 1, dotK: 1, durK: 1, atk: 1, ultK: 1, vamp: 0, hp: 0, shock: 0, chain: 0, echo: 0, burn: 0, toxic: 0, frost: 0, picks: [] });
+
+export function arcQuery(list, x, z, yaw, span, r) {
+  const h = span * DEG / 2, out = [];
+  for (const e of list) {
+    if (e.st === 'dead' || (e.st === 'rise' && e.spawn < 0.5)) continue;
+    const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz); if (d > r + e.r * 0.7) continue;
+    if (d < 1.2 || span >= 360 || Math.abs(wrapAngle(Math.atan2(dx, dz) - yaw)) < h + Math.asin(Math.min(1, e.r / d))) out.push(e);
+  }
+  return out;
+}
+
+export class Player {
+  // o: { id, name, color, wid, bean, mods }
+  constructor(game, o) {
+    this.g = game; this.id = o.id; this.name = o.name; this.color = o.color; this.bean = o.bean; this.setWeapon(o.wid);
+    this.x = 0; this.z = 0; this.y = 0; this.vy = 0; this.vx = 0; this.vz = 0; this.yaw = Math.PI; this.r = 0.42;
+    this.mods = o.mods || newMods(); this.maxHp = BASE_HP + this.mods.hp; this.hp = this.maxHp; this.alive = true;
+    this.rollT = 0; this.rollCd = 0; this.rdx = 0; this.rdz = 1; this.inv = 0; this.lockT = 0; this.lockK = 1; this.noAtk = false; this.mv = null;
+    this.atkT = 0; this.ci = 0; this.lastAtk = -9; this.buffer = 0; this.aimYaw = Math.PI; this.faceT = 0;
+    this.cd = { E: 0, R: 0, T: 0 }; this.ult = 0; this.vanishT = 0; this.critNext = false; this.busyWeapon = 0; this.hurtT = 0; this.stats = { dmg: 0, kills: 0 };
+  }
+  setWeapon(wid) { this.wid = wid; this.W = WEAPONS[wid]; this.B = BASIC[wid]; this.bean.setWeapon(wid); }
+  abilityId(slot) { return this.W.abil['ERTV'.indexOf(slot)]; }
+  cdMax(slot) { return ABIL[this.abilityId(slot)].cd * this.mods.cd; }
+  get grounded() { return this.y <= 0.001 && !this.mv; }
+  // ----- used by abilities -----
+  dash(tx, tz, dur, o = {}) { this.mv = { x0: this.x, z0: this.z, x1: tx, z1: tz, t: 0, dur, h: 0, ease: 1 }; this.vx = this.vz = 0; }
+  leap(tx, tz, dur, h) { this.mv = { x0: this.x, z0: this.z, x1: tx, z1: tz, t: 0, dur, h, ease: 0 }; this.vy = 0; }
+  lock(dur, k = 0, noAtk = true) { this.lockT = Math.max(this.lockT, dur); this.lockK = k; this.noAtk = noAtk; this.atkT = 0; }
+  iframes(d) { this.inv = Math.max(this.inv, d); }
+  heal(f) { if (!this.alive) return; const a = Math.min(this.maxHp - this.hp, this.maxHp * f); this.hp += a; if (a > 0.5) this.g.fx.num(this.x, 2.2, this.z, '+' + Math.round(a), 'heal'); }
+  teleport(x, z, yaw) { this.x = x; this.z = z; this.mv = null; if (yaw !== undefined) this.yaw = this.aimYaw = yaw; this.syncBean(); }
+  busy() { return this.rollT > 0 || !!this.mv || this.lockT > 0 || !!this.busyWeapon; }
+  face(yaw) { this.yaw = this.aimYaw = yaw; this.faceT = 0.3; }
+  vanish(t) { this.vanishT = t; }
+  // ----- input -----
+  update(dt, inp, aim, frozen) {
+    const g = this.g;
+    this.cd.E = Math.max(0, this.cd.E - dt); this.cd.R = Math.max(0, this.cd.R - dt); this.cd.T = Math.max(0, this.cd.T - dt);
+    this.rollCd -= dt; this.inv -= dt; this.lockT -= dt; this.atkT -= dt; this.buffer -= dt; this.faceT -= dt; this.hurtT -= dt;
+    if (this.vanishT > 0) { this.vanishT -= dt; this.setGhost(this.vanishT > 0); }
+    if (!this.alive || frozen) { this.syncBean(dt, frozen); return; }
+    const ay = Math.atan2(aim.x - this.x, aim.z - this.z);
+    if (inp) {
+      if (inp.pressed('dodge')) this.tryRoll(inp);
+      if (inp.pressed('jump')) this.tryJump();
+      for (const s of ['E', 'R', 'T']) if (inp.pressed(s)) this.tryAbility(s, aim, ay);
+      // an ability pressed while busy (mid-dash, mid-ability) fires as soon as you are free
+      if (this.abBuf) { this.abBuf.t -= dt; if (this.abBuf.t <= 0) this.abBuf = null; else if (!this.busy()) { const s = this.abBuf.s; this.abBuf = null; s === 'V' ? this.tryUlt(aim, ay) : this.tryAbility(s, aim, ay); } }
+      if (inp.pressed('V')) this.tryUlt(aim, ay);
+      if (inp.pressed('attack')) this.tryAttack(ay);
+      else if ((inp.attacking || this.buffer > 0) && this.atkT <= 0.06) this.tryAttack(ay, true);
+    }
+    // ----- movement -----
+    let mx = inp ? inp.move.x : 0, mz = inp ? inp.move.z : 0;
+    let k = 1; if (this.atkT > 0) k = 0.32; if (this.lockT > 0) k = Math.min(k, this.lockK);
+    if (this.mv) {
+      const M = this.mv; M.t += dt; const u = Math.min(1, M.t / M.dur), e = M.ease ? 1 - Math.pow(1 - u, 2.2) : u;
+      this.x = lerp(M.x0, M.x1, e); this.z = lerp(M.z0, M.z1, e); this.y = M.h * 4 * u * (1 - u);
+      if (u >= 1) { this.mv = null; this.y = 0; if (M.h > 1) this.bean.bounce(-1.2); }
+      this.vx = this.vz = 0;
+    } else if (this.rollT > 0) {
+      this.rollT -= dt; const p = 1 - this.rollT / ROLL_T, v = ROLL_D / ROLL_T * (1.45 - 0.9 * p);
+      this.vx = this.rdx * v; this.vz = this.rdz * v;
+      if (Math.random() < 0.5) g.fx.burst('dust', this.x, 0, this.z, { n: 1, scale: 0.6 });
+    } else {
+      this.vx = damp(this.vx, mx * SPEED * k, 14, dt); this.vz = damp(this.vz, mz * SPEED * k, 14, dt);
+    }
+    if (!this.mv) { this.x += this.vx * dt; this.z += this.vz * dt; }
+    if (this.y > 0 || this.vy > 0) if (!this.mv) { this.vy -= GRAV * dt; this.y += this.vy * dt; if (this.y <= 0) { this.y = 0; this.vy = 0; this.land(); } }
+    if (g.map && !this.mv) g.map.collide(this, this.r);
+    // ----- facing: toward the aim while fighting, toward where you walk otherwise -----
+    let tgt = null;
+    if (this.atkT > 0 || this.faceT > 0 || this.lockT > 0) tgt = this.aimYaw;
+    else if (this.rollT > 0) tgt = Math.atan2(this.rdx, this.rdz);
+    else if (Math.hypot(this.vx, this.vz) > 0.6) tgt = Math.atan2(this.vx, this.vz);
+    if (tgt !== null) this.yaw = dampAngle(this.yaw, tgt, this.atkT > 0 ? 30 : 15, dt);
+    this.syncBean(dt);
+  }
+  syncBean(dt = 0, frozen) {
+    const b = this.bean; b.root.position.set(this.x, this.y, this.z); b.root.rotation.y = this.yaw;
+    if (dt > 0 || frozen) b.update(frozen ? 0 : dt, { speed: Math.hypot(this.vx, this.vz), grounded: this.y <= 0.001 && !(this.mv && this.mv.h > 0), vy: this.vy, roll: this.rollT > 0 ? 1 - this.rollT / ROLL_T : -1, dead: !this.alive, downed: false });
+  }
+  setGhost(on) { const m = this.bean.mat; if (on === this._ghost) return; this._ghost = on; m.transparent = on; m.opacity = on ? 0.35 : 1; m.needsUpdate = true; }
+  land() { this.g.fx.burst('dust', this.x, 0, this.z, { n: 5, scale: 0.8 }); this.g.sfx('land', this.x, this.z, 0.5); }
+  tryRoll(inp) {
+    if (this.rollCd > 0 || this.mv || (this.lockT > 0 && this.lockK === 0)) return;
+    let dx = inp.move.x, dz = inp.move.z, d = Math.hypot(dx, dz);
+    if (d < 0.2) { dx = Math.sin(this.yaw); dz = Math.cos(this.yaw); d = 1; }
+    this.rdx = dx / d; this.rdz = dz / d; this.rollT = ROLL_T; this.rollCd = ROLL_T + ROLL_CD; this.inv = ROLL_T + 0.05; this.atkT = 0; this.lockT = 0;
+    this.bean.stopAct(); this.y = 0; this.vy = 0;
+    this.g.sfx('roll', this.x, this.z); this.g.netAct('roll', { dx: this.rdx, dz: this.rdz });
+  }
+  tryJump() { if (this.y > 0.01 || this.mv || this.rollT > 0 || this.lockT > 0) return; this.vy = JUMP_V; this.y = 0.01; this.g.sfx('jump', this.x, this.z, 0.6); this.g.netAct('jump', {}); }
+  tryAttack(ay, held) {
+    if (this.rollT > 0 || this.mv || (this.lockT > 0 && this.noAtk) || this.busyWeapon) { if (!held) this.buffer = 0.3; return; }
+    if (this.atkT > 0.06) { if (!held) this.buffer = 0.3; return; }
+    this.buffer = 0;
+    const W = this.W, g = this.g, now = g.time;
+    if (now - this.lastAtk > 0.55) this.ci = 0;
+    let [anim, dur, mirror] = W.combo[this.ci % W.combo.length]; const fin = this.ci % W.combo.length === W.combo.length - 1; this.ci++;
+    if (this.y > 0.5) { anim = 'jump'; dur = 0.62; this.vy = Math.min(this.vy, 2); }
+    dur /= this.mods.atk;
+    this.aimYaw = ay; this.yaw = dampAngle(this.yaw, ay, 1, 0.9);
+    this.atkT = dur * 0.9; this.lastAtk = now + dur;
+    this.bean.play(anim, { dur, mirror: !!mirror, onHit: i => this.swingHit(anim, i, fin) });
+    if (anim !== 'jump') { this.vx += Math.sin(ay) * 3.2; this.vz += Math.cos(ay) * 3.2; }
+    g.sfx('swing', this.x, this.z, 1, W.sound); g.netAct('atk', { a: anim, d: dur, m: mirror ? 1 : 0, y: ay });
+  }
+  swingHit(anim, i, fin) {
+    const W = this.W, B = this.B, g = this.g, spin = anim === 'spin';
+    const range = W.range * Math.sqrt(this.mods.aoe) * (anim === 'jump' ? 1.15 : 1), arc = spin ? 360 : W.arc;
+    let list = arcQuery(g.enemies, this.x, this.z, this.yaw, arc, range);
+    const heavyHit = HEAVY_ANIMS[anim] && B.heavy;
+    if (heavyHit || anim === 'jump') {
+      const fx = this.x + Math.sin(this.yaw) * 1.5, fz = this.z + Math.cos(this.yaw) * 1.5, r = anim === 'jump' ? 2.6 : 2.2;
+      for (const e of arcQuery(g.enemies, fx, fz, 0, 360, r)) if (!list.includes(e)) list.push(e);
+      g.fx.ring({ x: fx, z: fz, r0: 0.4, r1: r, dur: 0.35, cols: W.col, flash: false }); g.fx.burst('dust', fx, 0, fz, { n: 6 }); g.fx.burst('debris', fx, 0, fz, { n: 4 });
+      g.shake(0.3, this.x, this.z, true); g.sfx('thud', fx, fz, 0.8);
+    }
+    if (!list.length) return;
+    const mul = (fin ? 1.35 : 1) * (anim === 'jump' ? 1.5 : 1) * (spin ? 0.8 : 1) * this.mods.dmg, crit0 = (W.crit || 0.08) + (this.critNext ? 1 : 0);
+    this.critNext = false;
+    const hits = list.map(e => {
+      let dx = e.x - this.x, dz = e.z - this.z, d = Math.hypot(dx, dz) || 1; const crit = Math.random() < crit0;
+      return { e, dmg: W.dmg * mul * (crit ? 1.8 : 1), elem: B.elem, crit, kb: B.kb * (fin ? 1.5 : 1), kx: dx / d, kz: dz / d, stun: fin && B.stun ? B.stun : 0, up: fin && B.heavy ? 3 : 0, dotK: this.mods.dotK, durK: this.mods.durK };
+    });
+    g.hit(this.id, hits, { cols: W.col, heavy: B.heavy || fin, elem: B.elem, swing: true });
+    if (W.lifesteal) this.heal(W.lifesteal * hits.reduce((s, h) => s + h.dmg, 0) / this.maxHp);
+    g.hitstop(fin || B.heavy ? 0.065 : 0.035);
+    const M = this.mods; if (M.shock || M.chain || M.burn || M.toxic || M.frost) g.abil.extras({ m: this.mods, own: true, c: this, cx: this.x, cz: this.z, x: this.x, z: this.z, yaw: this.yaw, fx: g.fx, W, ...EXTRA_SHIM(g, this) }, list.filter(() => Math.random() < 0.34));
+  }
+  tryAbility(slot, aim, ay) {
+    const g = this.g;
+    if (this.cd[slot] > 0) { g.ui.denied(slot); return; }
+    if (this.busy()) { this.abBuf = { s: slot, t: 0.55 }; return; }
+    const id = this.abilityId(slot), def = ABIL[id];
+    this.aimYaw = ay; this.yaw = ay; this.atkT = 0; this.vx *= 0.3; this.vz *= 0.3;
+    this.cd[slot] = def.cd * this.mods.cd;
+    const P = { x: this.x, z: this.z, yaw: ay, ax: aim.x, az: aim.z, seed: (Math.random() * 1e9) | 0, own: true, mods: this.mods };
+    g.castAbility(this, id, P, slot);
+  }
+  tryUlt(aim, ay) {
+    const g = this.g;
+    if (this.ult < 1) { g.ui.denied('V'); return; }
+    if (this.rollT > 0 || this.mv || this.lockT > 0) { this.abBuf = { s: 'V', t: 0.6 }; return; }
+    this.aimYaw = ay; this.yaw = ay;
+    g.requestUlt(this, ay);
+  }
+  // an enemy attack reached us (the host says so; we check our own dodge/position)
+  onHit(d) {
+    if (!this.alive) return false;
+    if (this.inv > 0 || this.rollT > 0 || (this.mv && this.mv.h > 0.5)) { if (Math.hypot(this.x - d.x, this.z - d.z) < d.r + 0.5) this.g.fx.num(this.x, 2.3, this.z, 'DODGE', 'dodge'); return false; }
+    if (Math.hypot(this.x - d.x, this.z - d.z) > d.r + 0.4) return false;
+    const dmg = Math.round(d.dmg);
+    this.hp -= dmg; this.hurtT = 0.4; this.bean.hit(1);
+    const dx = this.x - d.x, dz = this.z - d.z, L = Math.hypot(dx, dz) || 1, kb = d.kb || 3;
+    this.vx += dx / L * kb; this.vz += dz / L * kb;
+    this.g.fx.num(this.x, 2.2, this.z, dmg, 'hurt'); this.g.fx.burst('hit', this.x, 1, this.z, { cols: ['#ffffff', '#ff5050', '#8a0a1a'], scale: 0.8 });
+    if (d.elem === 'poison') this.g.fx.burst('goo', this.x, 1, this.z, { n: 6 });
+    this.g.shake(0.3 + Math.min(0.5, dmg / 60), this.x, this.z, true); this.g.sfx('hurt', this.x, this.z); this.g.ui.hurt(dmg / this.maxHp);
+    if (this.hp <= 0) this.die();
+    return true;
+  }
+  die() { this.hp = 0; this.alive = false; this.bean.stopAct(); this.mv = null; this.rollT = 0; this.g.sfx('death', this.x, this.z); this.g.onLocalDeath(); }
+  revive(f) { this.alive = true; this.hp = Math.max(1, Math.round(this.maxHp * f)); this.inv = 2; this.g.fx.burst('heal', this.x, 0.5, this.z, { n: 14 }); this.g.fx.ring({ x: this.x, z: this.z, r0: 0.3, r1: 3, dur: 0.5, cols: ['#ffffff', '#6aff8a', '#1f8e3a'] }); }
+}
+// lets swingHit reuse the ability upgrade extras (shockwave / chain / fire / poison / frost) on normal swings
+function EXTRA_SHIM(g, p) {
+  const ctx = { R: Math.random, dmgK: 0.6, def: { elem: 'normal' }, cols: p.W.col, sys: g.abil, w: g, ghost: false };
+  ctx.A = r => r * p.mods.aoe; ctx.L = d => d;
+  ctx.foes = () => g.enemies.filter(e => e.st !== 'dead');
+  ctx.circle = (x, z, r) => arcQuery(g.enemies, x, z, 0, 360, r);
+  ctx.nearest = (x, z, r, n = 1, skip) => g.enemies.filter(e => e.st !== 'dead' && (!skip || !skip.has(e.id))).map(e => [e, Math.hypot(e.x - x, e.z - z)]).filter(a => a[1] < r).sort((a, b) => a[1] - b[1]).slice(0, n).map(a => a[0]);
+  ctx.ring = (x, z, r, o = {}) => g.fx.ring({ x, z, r0: 0.3, r1: r, dur: o.dur ?? 0.4, cols: o.cols || p.W.col });
+  ctx.deal = (list, mul, o = {}) => { if (!list.length) return list; g.hit(p.id, list.map(e => { const dx = e.x - (o.from ? o.from[0] : p.x), dz = e.z - (o.from ? o.from[1] : p.z), d = Math.hypot(dx, dz) || 1; return { e, dmg: p.W.dmg * mul * 0.6 * p.mods.dmg, elem: o.elem || 'normal', crit: false, kb: o.kb ?? 2, kx: dx / d, kz: dz / d, slow: o.slow }; }), { cols: p.W.col, elem: o.elem }); return list; };
+  return ctx;
+}
+
+// ---------- party members on other machines ----------
+export class RemotePlayer {
+  constructor(game, o) {
+    this.g = game; this.id = o.id; this.name = o.name; this.color = o.color; this.bean = o.bean; this.wid = o.wid; this.W = WEAPONS[o.wid]; this.bean.setWeapon(o.wid);
+    this.x = o.x || 0; this.z = o.z || 0; this.y = 0; this.yaw = 0; this.alive = true; this.hp = BASE_HP; this.maxHp = BASE_HP; this.r = 0.42;
+    this.buf = []; this.speed = 0; this.rollT = 0; this.ult = 0; this.vanishT = 0; this.busyWeapon = 0; this.critNext = false;
+  }
+  // a network state: { t, x, z, y, yaw, hp, mhp, al, ult }
+  push(s) { this.buf.push(s); if (this.buf.length > 20) this.buf.shift(); this.hp = s.hp; this.maxHp = s.mhp || this.maxHp; this.ult = s.ult || 0; if (s.al !== undefined) { if (this.alive && !s.al) this.bean.stopAct(); this.alive = !!s.al; } if (s.w && s.w !== this.wid) { this.wid = s.w; this.W = WEAPONS[s.w]; this.bean.setWeapon(s.w); } }
+  update(dt, now, frozen) {
+    if (frozen) { this.bean.update(0, { frozen: true }); return; }
+    // show other players ~110 ms in the past, smoothly between the two states around that time
+    const t = now - 0.11, B = this.buf; let a = null, b = null;
+    for (let i = B.length - 1; i >= 0; i--) if (B[i].t <= t) { a = B[i]; b = B[i + 1] || null; break; }
+    const px = this.x, pz = this.z;
+    if (a && b) { const k = clamp((t - a.t) / (b.t - a.t || 1), 0, 1); this.x = lerp(a.x, b.x, k); this.z = lerp(a.z, b.z, k); this.y = lerp(a.y || 0, b.y || 0, k); this.yaw = a.yaw + wrapAngle(b.yaw - a.yaw) * k; }
+    else if (B.length) { const s = B[B.length - 1]; this.x = damp(this.x, s.x, 12, dt); this.z = damp(this.z, s.z, 12, dt); this.y = s.y || 0; this.yaw = dampAngle(this.yaw, s.yaw, 12, dt); }
+    this.speed = damp(this.speed, Math.hypot(this.x - px, this.z - pz) / Math.max(dt, 1e-3), 10, dt);
+    if (this.rollT > 0) this.rollT -= dt;
+    if (this.vanishT > 0) this.vanishT -= dt;
+    const m = this.bean.mat, ghost = this.vanishT > 0; if (m.transparent !== ghost) { m.transparent = ghost; m.opacity = ghost ? 0.35 : 1; m.needsUpdate = true; }
+    const b2 = this.bean; b2.root.position.set(this.x, this.y, this.z); b2.root.rotation.y = this.yaw;
+    b2.update(dt, { speed: this.speed > 0.4 ? this.speed : 0, grounded: this.y < 0.05, vy: 0, roll: this.rollT > 0 ? 1 - this.rollT / ROLL_T : -1, dead: !this.alive });
+  }
+  act(a, d) {
+    if (a === 'atk') { this.yaw = d.y; this.bean.play(d.a, { dur: d.d, mirror: !!d.m }); }
+    else if (a === 'roll') { this.rollT = ROLL_T; this.bean.stopAct(); }
+    else if (a === 'jump') this.bean.bounce(1);
+  }
+  dash() {} leap() {} lock() {} iframes() {} heal() {} teleport() {} face(y) { this.yaw = y; } vanish(t) { this.vanishT = t; }
+}

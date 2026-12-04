@@ -1,0 +1,153 @@
+// BEAN DUNGEONS: start-up, the screens (lobby, shop, dungeon run), parties, settings and the frame loop.
+import { createRenderer, pixelRatio, GFX, TOUCH } from './engine.js';
+import { setBeanDetail } from './bean.js';
+import { Stage, CAM } from './world.js';
+import { Input } from './input.js';
+import { Audio } from './audio.js';
+import { UI, $ } from './ui.js';
+import { Save } from './save.js';
+import { Net, cleanCode } from './net.js';
+import { Lobby } from './lobby.js';
+import { Shop } from './shop.js';
+import { Game } from './game.js';
+import { DIFF } from './sim.js';
+import { MAPS } from './maps.js';
+import { WEAPONS } from './weapons.js';
+import { newMods } from './player.js';
+
+class App {
+  constructor() {
+    this.save = new Save(); const S = this.save.settings;
+    this.q = GFX[S.q] ? S.q : 'high'; setBeanDetail(GFX[this.q].beanDetail);
+    this.canvas = $('c'); this.renderer = createRenderer(this.canvas, this.q);
+    this.stage = new Stage(this.renderer, this.q);
+    this.stage.dist = S.zoom || CAM.dist;
+    this.input = new Input(this.canvas); this.audio = new Audio(); this.ui = new UI(this);
+    this.audio.vol.sfx = S.sfx; this.audio.vol.music = S.music;
+    this.me = { id: Math.random().toString(36).slice(2, 10), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false };
+    this.net = new Net(this.me);
+    this.sel = { map: MAPS[this.save.d.map] ? this.save.d.map : 'crystal', mode: this.save.d.mode === 'infinity' ? 'infinity' : 'normal', diff: DIFF[this.save.d.diff] ? this.save.d.diff : 'medium' };
+    this.settings = S; this.game = null; this.lastCfg = null;
+    this.lobby = new Lobby(this); this.shop = new Shop(this);
+    this.bindNet(); this.bindSettings();
+    addEventListener('resize', () => this.resize()); this.resize();
+    document.body.classList.toggle('touch', TOUCH);
+    // sound can only start after the first tap or key
+    const wake = () => { this.audio.init(); this.audio.setVol('sfx', S.sfx); this.audio.setVol('music', S.music); this.audio.setMenu(!this.game); };
+    addEventListener('pointerdown', wake, { once: true }); addEventListener('keydown', wake, { once: true });
+    this.lobby.show();
+    $('boot').classList.add('done'); setTimeout(() => $('boot').remove(), 600);
+    this.last = performance.now(); requestAnimationFrame(t => this.frame(t));
+    // invite links: ?join=BEAN42
+    const code = cleanCode(new URLSearchParams(location.search).get('join'));
+    if (code) { history.replaceState(null, '', location.pathname); const tryJoin = (n) => { if (typeof window.Peer === 'function') this.joinParty(code); else if (n > 0) setTimeout(() => tryJoin(n - 1), 400); }; tryJoin(20); }
+    // use your B10GAMES account name if you are logged in and still have the random one
+    setTimeout(() => { const u = window.B10Account && window.B10Account.user; if (u && u.name && /^Bean\d+$/.test(this.me.name)) { this.me.name = u.name.slice(0, 14); this.save.set('name', this.me.name); this.net.updateProfile(); if (!this.game) this.lobby.refresh(); } }, 1500);
+    window.__app = this;
+  }
+  resize() { this.renderer.setSize(innerWidth, innerHeight, false); this.stage.cam.aspect = innerWidth / innerHeight; this.stage.cam.updateProjectionMatrix(); }
+  frame(now) {
+    requestAnimationFrame(t => this.frame(t));
+    if (window.__noLoop) { this.last = now; return; }   // tests drive tick() by hand
+    const rdt = Math.min(0.05, Math.max(0.001, (now - this.last) / 1000)); this.last = now;
+    this.tick(rdt);
+    this.stage.post.adapt(now);
+  }
+  tick(rdt, draw = true) {
+    try {
+      if (this.game) this.game.update(rdt);
+      else if (this.shop.on) this.shop.update(rdt);
+      else this.lobby.update(rdt);
+    } catch (e) { console.error(e); }
+    if (draw) this.stage.render();
+  }
+  // ---------- choosing the dungeon ----------
+  setSel(o) {
+    if (this.net.code && !this.net.leader) return;
+    Object.assign(this.sel, o); this.save.set('map', this.sel.map); this.save.set('mode', this.sel.mode); this.save.set('diff', this.sel.diff);
+    this.lobby.renderSummary(); if (this.net.code) this.net.send({ t: 'sel', sel: this.sel });
+  }
+  // ---------- runs ----------
+  pressPlay() {
+    this.audio.init(); const n = this.net;
+    if (n.code && !n.leader) { this.me.ready = !this.me.ready; n.updateProfile(); this.lobby.refresh(); this.audio.ui(this.me.ready ? 'ready' : 'click'); return; }
+    const party = n.code ? n.list().map(p => ({ id: p.id, name: p.name, color: p.color, wid: p.wid })) : [{ id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid }];
+    const cfg = { ...this.sel, seed: (Math.random() * 1e9) | 0, party };
+    if (n.code) n.send({ t: 'start', cfg });
+    this.audio.ui('click'); this.startRun(cfg);
+  }
+  startRun(cfg) {
+    if (this.game) this.endGame();
+    if (this.shop.on) { this.shop.on = false; this.shop.grp.visible = false; $('shop').classList.add('hidden'); this.shop.clearPeas(); }
+    for (const id of ['mapPanel', 'partyPanel', 'settings']) $(id).classList.add('hidden');
+    this.lobby.hide(); this.stage.cam.clearViewOffset(); this.stage.cineCam = null;
+    this.lastCfg = cfg; this.net.inRun = !!this.net.code; this.me.ready = false;
+    const n = this.net, host = !n.code || n.leader;
+    this.game = new Game(this, { map: cfg.map, mode: cfg.mode, diff: cfg.diff, diffName: DIFF[cfg.diff] ? DIFF[cfg.diff].name : '', seed: cfg.seed, host,
+      me: { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, mods: newMods() }, party: cfg.party.some(p => p.id === this.me.id) ? cfg.party : [...cfg.party, { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid }] });
+    this.save.stat('runs');
+    this.audio.setMenu(false);
+  }
+  endGame() {
+    if (!this.game) return; const g = this.game;
+    if (g.cfg.mode === 'infinity' && !g.ended && g.wave > 0) this.save.setBest(g.cfg.map, g.wave);   // leaving an Infinity run still counts
+    this.save.stat('kills', this.game.local.stats.kills); this.save.write(); this.game.dispose(); this.game = null; this.ui.endRun(); this.net.inRun = false; this.input.reset(); }
+  toLobby() { this.endGame(); if (this.shop.on) this.shop.close(); this.lobby.show(); this.lobby.renderCoins(); if (this.net.code) this.net.updateProfile(); }
+  playAgain() { if (!this.lastCfg) return this.toLobby(); const n = this.net; if (n.code && !n.leader) return this.toLobby(); const cfg = { ...this.lastCfg, seed: (Math.random() * 1e9) | 0, party: n.code ? n.list().map(p => ({ id: p.id, name: p.name, color: p.color, wid: p.wid })) : this.lastCfg.party }; if (n.code) n.send({ t: 'start', cfg }); this.startRun(cfg); }
+  leaveRun() { const n = this.net; if (n.code && this.game) { if (n.leader) n.send({ t: 'runend' }); else n.send({ t: 'quit' }); } this.toLobby(); }
+  openShop() { this.lobby.hide(); this.shop.open(); }
+  // ---------- parties ----------
+  async createParty() {
+    this.audio.init(); $('pErr').textContent = ''; $('pCreate').disabled = true; $('pCreate').textContent = 'Making party…';
+    try { await this.net.create(); this.audio.ui('ready'); this.net.send({ t: 'sel', sel: this.sel }); } catch (e) { $('pErr').textContent = e.message; }
+    $('pCreate').disabled = false; $('pCreate').textContent = 'Create party'; this.lobby.refresh();
+  }
+  async joinParty(code) {
+    this.audio.init(); $('pErr').textContent = ''; $('pJoin').disabled = true; $('pJoin').textContent = 'Joining…';
+    if (!this.game) { this.lobby.openParty(); }
+    try { await this.net.join(code); this.audio.ui('ready'); this.ui.toast('You joined party ' + this.net.code + '!'); } catch (e) { $('pErr').textContent = e.message; this.lobby.openParty(); }
+    $('pJoin').disabled = false; $('pJoin').textContent = 'Join'; if (!this.game) this.lobby.refresh();
+  }
+  bindNet() {
+    const n = this.net;
+    n.on('roster', () => { if (!this.game && !this.shop.on) this.lobby.refresh(); else this.lobby.renderParty(); });
+    n.on('joined', p => { this.ui.toast(p.name + ' joined the party!'); this.audio.ui('ready'); if (n.leader) n.sendTo(p.id, { t: 'sel', sel: this.sel }); });
+    n.on('left', p => { if (this.game) this.game.removeRemote(p.id); else this.ui.toast(p.name + ' left the party'); });
+    n.on('ended', why => { if (this.game) this.toLobby(); this.ui.toast(why); this.me.ready = false; this.lobby.refresh(); });
+    n.on('msg', (m, from) => {
+      if (m.t === 'start' && !n.leader) { if (m.cfg && m.cfg.party) this.startRun(m.cfg); return; }
+      if (m.t === 'sel' && !n.leader) { if (m.sel && MAPS[m.sel.map]) { Object.assign(this.sel, m.sel); this.lobby.renderSummary(); if (!$('mapPanel').classList.contains('hidden')) this.lobby.renderMap(); } return; }
+      if (m.t === 'runend' && !n.leader) { if (this.game) { this.toLobby(); this.ui.toast('The leader ended the run.'); } return; }
+      if (m.t === 'quit' && n.leader) { if (this.game) this.game.removeRemote(from); return; }
+      if (this.game) this.game.onNet(m, from);
+    });
+  }
+  // ---------- settings ----------
+  openSettings() { $('settings').classList.remove('hidden'); this.renderSettings(); this.audio.ui('click'); }
+  renderSettings() {
+    const S = this.settings;
+    for (const b of $('setQ').children) b.classList.toggle('on', b.dataset.q === this.q);
+    $('setSfx').value = S.sfx; $('setMusic').value = S.music; $('setZoom').value = S.zoom;
+    for (const k of ['shake', 'hitstop', 'nums']) $('set_' + k).classList.toggle('on', S[k] !== false);
+    $('fps').textContent = this.stage.post.fps ? Math.round(this.stage.post.fps) + ' fps' : '';
+  }
+  bindSettings() {
+    const S = this.settings;
+    $('settings').querySelector('.x').addEventListener('click', () => { $('settings').classList.add('hidden'); this.audio.ui('back'); });
+    for (const b of $('setQ').children) b.addEventListener('click', () => { this.setQuality(b.dataset.q); this.renderSettings(); });
+    $('setSfx').addEventListener('input', e => { S.sfx = +e.target.value; this.audio.setVol('sfx', S.sfx); this.save.setting('sfx', S.sfx); });
+    $('setMusic').addEventListener('input', e => { S.music = +e.target.value; this.audio.setVol('music', S.music); this.save.setting('music', S.music); });
+    $('setZoom').addEventListener('input', e => { S.zoom = +e.target.value; this.stage.dist = S.zoom; this.save.setting('zoom', S.zoom); });
+    for (const k of ['shake', 'hitstop', 'nums']) $('set_' + k).addEventListener('click', () => { S[k] = S[k] === false; this.save.setting(k, S[k]); this.applyToggles(); this.renderSettings(); this.audio.ui('click'); });
+    this.applyToggles();
+  }
+  applyToggles() { const S = this.settings; document.body.classList.toggle('nonums', S.nums === false); this.stage.shakeOff = S.shake === false; }
+  setQuality(q) {
+    if (!GFX[q] || q === this.q) return;
+    this.q = q; this.save.setting('q', q); setBeanDetail(GFX[q].beanDetail);
+    this.renderer.setPixelRatio(pixelRatio(q)); this.stage.setQuality(q); this.resize();
+    this.ui.toast('Graphics: ' + GFX[q].name); this.audio.ui('click');
+  }
+}
+
+new App();

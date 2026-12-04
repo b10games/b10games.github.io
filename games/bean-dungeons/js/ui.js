@@ -1,0 +1,144 @@
+// Everything on top of the 3D view during a run: health, the wave counter, the boss bar, the E/R/T/V ability
+// icons with cooldown sweeps and countdowns, the ultimate meter, coins, big announcements, the upgrade cards,
+// the pause menu, the death screen, the results and the letterbox bars of the ultimate films.
+import { WEAPONS } from './weapons.js';
+import { ABIL, ULTS } from './abilities.js';
+import { icon } from './icons.js';
+import { TOUCH } from './engine.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export { $, esc };
+
+export class UI {
+  constructor(app) {
+    this.app = app; this.last = {}; this.toasts = []; this.denyT = 0; this.annT = null; this.moveT = null;
+    this.hudEl = $('hud'); this.slots = {};
+    for (const s of ['E', 'R', 'T', 'V']) {
+      const el = document.querySelector(`.abil[data-slot="${s}"]`);
+      this.slots[s] = { el, img: el.querySelector('img'), sweep: el.querySelector('.sweep'), num: el.querySelector('.cdnum'), ring: el.querySelector('.ultring') };
+      // clicking the icons works too (mouse); touch is handled by the input module
+      el.addEventListener('mousedown', e => { if (!TOUCH) { e.preventDefault(); e.stopPropagation(); app.input.trigger(s); } });
+    }
+    $('pauseBtn').addEventListener('click', () => { if (app.game) this.togglePause(app.game); });
+    $('pResume').addEventListener('click', () => { if (app.game) this.togglePause(app.game); });
+    $('pLeave').addEventListener('click', () => { this.hidePause(); app.leaveRun(); });
+    $('pSettings').addEventListener('click', () => { app.openSettings(); });
+    $('rAgain').addEventListener('click', () => { this.hideResults(); app.playAgain(); });
+    $('rLobby').addEventListener('click', () => { this.hideResults(); app.toLobby(); });
+    addEventListener('keydown', e => { if (this.cards && /^Digit[123]$/.test(e.code)) { const i = +e.code.slice(5) - 1; const b = $('upCards').children[i]; if (b) b.click(); } });
+  }
+  // ---------- run start ----------
+  startRun(game) {
+    this.g = game; this.last = {}; document.body.classList.add('inrun'); this.hudEl.classList.remove('hidden');
+    const L = game.local, W = WEAPONS[L.wid];
+    for (const s of ['E', 'R', 'T', 'V']) {
+      const id = W.abil['ERTV'.indexOf(s)], def = s === 'V' ? ULTS[id] : ABIL[id], sl = this.slots[s];
+      sl.img.src = icon(def.icon[0], def.icon[1] || def.elem, 128); sl.el.title = def.name; sl.el.classList.remove('ready', 'used', 'deny');
+    }
+    $('hpName').textContent = L.name || 'You';
+    $('bossBar').classList.add('hidden'); $('death').classList.add('hidden'); $('results').classList.add('hidden'); $('upgrades').classList.add('hidden'); $('pause').classList.add('hidden');
+    $('party').innerHTML = ''; this.partyEls = new Map();
+    for (const r of game.remotes.values()) {
+      const d = document.createElement('div'); d.className = 'pm'; d.innerHTML = `<span class="dot" style="background:${esc(r.color)}"></span><b>${esc(r.name)}</b><i><u></u></i>`;
+      $('party').appendChild(d); this.partyEls.set(r.id, { d, bar: d.querySelector('u') });
+    }
+    $('modeTag').textContent = game.cfg.mode === 'infinity' ? 'INFINITY' : (game.cfg.diffName || '').toUpperCase();
+    this.rooms = game.map.rooms.length;
+  }
+  endRun() { document.body.classList.remove('inrun', 'bossfight'); this.hudEl.classList.add('hidden'); this.cine(false); this.hideUpgrades(); this.hidePause(); $('death').classList.add('hidden'); $('bossBar').classList.add('hidden'); this.g = null; }
+  // ---------- per frame ----------
+  set(key, val, f) { if (this.last[key] !== val) { this.last[key] = val; f(val); } }
+  hud(g) {
+    const L = g.local;
+    this.set('hp', Math.ceil(L.hp) + '/' + L.maxHp, () => { $('hpFill').style.width = Math.max(0, L.hp / L.maxHp * 100) + '%'; $('hpTxt').textContent = Math.max(0, Math.ceil(L.hp)) + ' / ' + L.maxHp; $('hpBox').classList.toggle('low', L.hp < L.maxHp * 0.3); });
+    const inf = g.cfg.mode === 'infinity';
+    this.set('wave', g.wave + '|' + g.waveTotal, () => { $('waveNum').textContent = g.wave || '–'; $('waveOf').textContent = inf ? (g.best ? 'BEST ' + g.best : 'ENDLESS') : 'OF ' + (g.waveTotal || '?'); });
+    this.set('room', g.room + '|' + g.roomWave, () => {
+      if (inf) { $('rooms').innerHTML = ''; return; }
+      let h = ''; for (let i = 1; i < this.rooms; i++) { const boss = i === this.rooms - 1; h += `<span class="${i < g.room ? 'done' : i === g.room ? 'now' : ''}${boss ? ' boss' : ''}"></span>`; } $('rooms').innerHTML = h;
+    });
+    this.set('coins', g.coins, v => { $('runCoins').textContent = v; });
+    for (const s of ['E', 'R', 'T']) {
+      const cd = L.cd[s], mx = L.cdMax(s), k = mx > 0 ? cd / mx : 0, sl = this.slots[s], n = cd > 0 ? (cd < 1 ? cd.toFixed(1) : Math.ceil(cd)) : '';
+      this.set('cd' + s, Math.round(k * 200) + '|' + n, () => { sl.sweep.style.background = k > 0 ? `conic-gradient(rgba(6,4,16,.78) ${k * 360}deg, rgba(6,4,16,0) 0)` : 'none'; sl.num.textContent = n; sl.el.classList.toggle('cool', k > 0); });
+    }
+    const u = Math.min(1, L.ult), V = this.slots.V;
+    this.set('ult', Math.floor(u * 100), () => { V.ring.style.background = `conic-gradient(var(--ult) ${u * 360}deg, rgba(255,255,255,.12) 0)`; V.num.textContent = u >= 1 ? '' : Math.floor(u * 100) + '%'; V.el.classList.toggle('ready', u >= 1); V.el.classList.toggle('cool', u < 1); });
+    // party
+    if (this.partyEls) for (const r of g.remotes.values()) { const p = this.partyEls.get(r.id); if (p) this.set('pm' + r.id, Math.round(r.hp) + '|' + r.alive, () => { p.bar.style.width = Math.max(0, r.hp / (r.maxHp || 200) * 100) + '%'; p.d.classList.toggle('down', !r.alive); }); }
+    // boss
+    const B = g.boss;
+    this.set('boss', B ? Math.round(B.hpf * 400) + '|' + B.shield + '|' + B.enraged + '|' + B.stunned : 'none', () => {
+      const bar = $('bossBar'); if (!B || B.dead && B.hpf <= 0 && B.deathT > 3) { bar.classList.add('hidden'); document.body.classList.remove('bossfight'); return; }
+      bar.classList.remove('hidden'); document.body.classList.add('bossfight'); $('bossName').textContent = B.name; $('bossTitle').textContent = B.title; $('bossFill').style.width = (B.hpf * 100) + '%';
+      bar.classList.toggle('shield', B.shield); bar.classList.toggle('enraged', B.enraged); bar.classList.toggle('stunned', B.stunned);
+    });
+    this.denyT -= 1 / 60;
+  }
+  // ---------- feedback ----------
+  used(slot) { const el = this.slots[slot] && this.slots[slot].el; if (!el) return; el.classList.remove('used'); void el.offsetWidth; el.classList.add('used'); }
+  denied(slot) { const el = this.slots[slot] && this.slots[slot].el; if (!el || this.denyT > 0) return; this.denyT = 0.25; el.classList.remove('deny'); void el.offsetWidth; el.classList.add('deny'); this.app.audio.ui('deny'); }
+  ultReady() { const el = this.slots.V.el; el.classList.remove('used'); void el.offsetWidth; el.classList.add('used'); this.toast(TOUCH ? 'ULTIMATE READY! Tap the big button' : 'ULTIMATE READY! Press V'); }
+  hurt(k) { const el = $('hurt'); el.style.transition = 'none'; el.style.opacity = Math.min(0.85, 0.35 + k * 2.2); void el.offsetWidth; el.style.transition = 'opacity .55s ease-out'; el.style.opacity = 0; }
+  coinPop(n) { const el = document.createElement('div'); el.className = 'coinpop'; el.textContent = '+' + n; $('coinBox').appendChild(el); setTimeout(() => el.remove(), 1100); }
+  toast(text) {
+    const el = document.createElement('div'); el.className = 'toast'; el.textContent = text; $('toasts').appendChild(el);
+    while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 2600);
+  }
+  announce(title, sub = '', kind = 'wave') {
+    const el = $('announce'); el.className = 'show ' + kind; $('annTitle').textContent = title; $('annSub').textContent = sub;
+    void el.offsetWidth; el.classList.add('go'); clearTimeout(this.annT); this.annT = setTimeout(() => { el.className = ''; }, kind === 'big' || kind === 'boss' || kind === 'win' ? 2800 : 2000);
+  }
+  bossMove(name) { const el = $('bossMove'); el.textContent = name; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); }
+  // ---------- ultimate films ----------
+  cine(on, o = {}) {
+    document.body.classList.toggle('cine', !!on);
+    if (on) { $('cineWho').textContent = o.label !== undefined ? o.label : o.who ? o.who.toUpperCase() + (o.who === 'You' ? '' : ' USED') : ''; $('cineName').textContent = o.name.toUpperCase(); if (o.cols) $('cineName').style.setProperty('--c1', o.cols[1]); }
+  }
+  // ---------- upgrades every 10 waves ----------
+  showUpgrades(cards, wave, onPick, multi) {
+    const box = $('upCards'); box.innerHTML = ''; this.cards = cards; $('upWave').textContent = 'WAVE ' + wave + ' CLEARED';
+    $('upWait').classList.add('hidden'); $('upgrades').classList.remove('hidden');
+    cards.forEach((c, i) => {
+      const b = document.createElement('button'); b.className = 'card';
+      b.innerHTML = `<span class="key">${i + 1}</span><img src="${icon(c.icon[0], c.icon[1], 160)}" alt=""><span class="tag">${esc(c.tag)}</span><b>${esc(c.name)}</b><em>${c.max > 1 ? 'Level ' + c.lv + ' / ' + c.max : 'Unique'}</em><p>${esc(c.desc)}</p>`;
+      b.style.animationDelay = (i * 0.08) + 's';
+      b.addEventListener('click', () => {
+        if (!this.cards) return; this.cards = null;
+        b.classList.add('picked'); for (const o of box.children) if (o !== b) o.classList.add('gone');
+        onPick(c);
+        if (multi) setTimeout(() => $('upWait').classList.remove('hidden'), 350); else setTimeout(() => this.hideUpgrades(), 450);
+      });
+      box.appendChild(b);
+    });
+    if (!cards.length) { onPick({ id: 'none' }); this.hideUpgrades(); }
+  }
+  hideUpgrades() { this.cards = null; $('upgrades').classList.add('hidden'); }
+  // ---------- pause ----------
+  togglePause(g) {
+    const el = $('pause'), open = el.classList.contains('hidden');
+    el.classList.toggle('hidden', !open);
+    const solo = !g.net || !g.net.active;
+    g.paused = open && solo; $('pNote').textContent = solo ? 'The dungeon is paused.' : 'Your party keeps fighting while this menu is open!';
+    $('pLeave').textContent = g.net && g.net.active && g.host ? 'End run for everyone' : 'Leave run';
+    if (open) g.input.reset();
+    this.app.audio.ui('click');
+  }
+  hidePause() { $('pause').classList.add('hidden'); if (this.g) this.g.paused = false; }
+  // ---------- death / results ----------
+  showDeath(multi) { const el = $('death'); el.classList.remove('hidden'); $('deathSub').textContent = multi ? 'You get back up when your team clears this room. Watching your team…' : ''; }
+  hideDeath() { $('death').classList.add('hidden'); }
+  results(r) {
+    this.hideDeath(); this.hideUpgrades(); this.hidePause();
+    const el = $('results'); el.classList.remove('hidden'); el.classList.toggle('win', r.win);
+    $('resTitle').textContent = r.win ? 'VICTORY!' : (r.mode === 'infinity' ? 'RUN OVER' : 'DEFEATED');
+    $('resSub').textContent = r.mode === 'infinity' ? `${r.map} · Infinity Mode` : `${r.map} · ${r.diff}`;
+    const best = r.best ? (r.best.isNew ? `<div class="newbest">NEW BEST: WAVE ${r.best.wave}!</div>` : `<div class="best">Best: wave ${r.best.wave}</div>`) : '';
+    $('resStats').innerHTML = `<div><b>${r.wave}</b><span>Wave</span></div><div><b>${r.kills}</b><span>Kills</span></div><div><b>${r.dmg.toLocaleString()}</b><span>Damage</span></div><div class="gold"><b>+${r.coins}</b><span>Coins</span></div>` + best;
+    $('resBank').textContent = this.app.save.coins.toLocaleString();
+    $('rAgain').classList.toggle('hidden', !!(this.app.net && this.app.net.code && !this.app.net.leader));
+  }
+  hideResults() { $('results').classList.add('hidden'); }
+}

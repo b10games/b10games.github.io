@@ -1,0 +1,152 @@
+// Parties for Bean Dungeons, over WebRTC (PeerJS finds the other players over the internet). Up to 4 players.
+// The party leader's browser is the server: it runs the dungeon simulation, checks every hit and ultimate,
+// and passes each player's messages on to the others. Codes look like BEAN42.
+const PREFIX = 'b10games-beandun-';
+const MAX = 4;
+const WORDS = ['BEAN', 'PEAS', 'CAVE', 'GLOW', 'LAVA', 'MOSS', 'RUNE', 'DOOM', 'GOLD', 'SOUP', 'BOLT', 'FANG', 'GRIM', 'JADE', 'MINT', 'NOVA', 'ONYX', 'PODS', 'RUBY', 'SAGE', 'TOMB', 'VINE', 'WISP', 'ZAPS', 'AXES', 'BOOM', 'CLAW', 'DUSK', 'FIRE', 'HERO', 'IRON', 'KING', 'LOOT', 'MAGE', 'OOZE', 'PUNK', 'ROAR', 'STAR', 'TUSK', 'YETI'];
+const OPTS = { debug: 1 };
+export function cleanCode(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+
+export class Net {
+  constructor(me) {
+    this.me = me;                 // { id, name, color, wid, ready }
+    this.peer = null; this.code = null; this.leader = false; this.leaderId = null;
+    this.members = new Map(); this.conns = new Map(); this.conn = null; this.handlers = {};
+    this.offset = 0; this.bestRtt = 1e9; this.pingTimer = null; this.inRun = false;
+  }
+  on(t, f) { (this.handlers[t] = this.handlers[t] || []).push(f); }
+  emit(t, ...a) { (this.handlers[t] || []).forEach(f => { try { f(...a); } catch (e) { console.error('net', t, e); } }); }
+  // true while a party run is going (solo runs never send anything)
+  get active() { return !!this.code && this.inRun && this.members.size > 1; }
+  get inParty() { return !!this.code; }
+  // seconds on the leader's clock
+  now() { return (performance.now() + (this.leader || !this.code ? 0 : this.offset)) / 1000; }
+  list() { return [...this.members.values()]; }
+  profile() { return { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, ready: !!this.me.ready }; }
+
+  // ---------- create ----------
+  create() {
+    return new Promise((resolve, reject) => {
+      if (typeof window.Peer !== 'function') { reject(new Error('Multiplayer could not load. Check your internet connection.')); return; }
+      this.leave(true);
+      const tryCode = left => {
+        const code = WORDS[(Math.random() * WORDS.length) | 0] + String((Math.random() * 100) | 0).padStart(2, '0');
+        const peer = new window.Peer(PREFIX + code, OPTS); let done = false;
+        peer.on('open', () => {
+          if (done) return; done = true;
+          this.peer = peer; this.code = code; this.leader = true; this.leaderId = this.me.id;
+          this.members.clear(); this.members.set(this.me.id, { ...this.profile(), leader: true });
+          this.emit('roster'); resolve(code);
+        });
+        peer.on('error', err => {
+          if (!done) { done = true; try { peer.destroy(); } catch (e) {} if (err.type === 'unavailable-id' && left > 0) tryCode(left - 1); else reject(new Error('Could not make a party (' + err.type + ')')); }
+          else console.warn('party', err.type);
+        });
+        peer.on('disconnected', () => { if (this.peer === peer) setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 1000); });
+        peer.on('connection', c => this.accept(c));
+      };
+      tryCode(8);
+    });
+  }
+  accept(conn) {
+    let id = null;
+    conn.on('data', m => {
+      if (!m || typeof m !== 'object') return;
+      if (m.t === 'hello' && !id) {
+        if (this.members.size >= MAX) { conn.send({ t: 'deny', why: 'full' }); setTimeout(() => conn.close(), 400); return; }
+        if (this.inRun) { conn.send({ t: 'deny', why: 'run' }); setTimeout(() => conn.close(), 400); return; }
+        id = String(m.p.id).slice(0, 40); this.conns.set(id, conn);
+        this.members.set(id, { ...this.clean(m.p), id, leader: false });
+        conn.send({ t: 'welcome', code: this.code, leader: this.me.id, members: this.list() });
+        this.sendAll({ t: 'roster', members: this.list() }, id);
+        this.emit('roster'); this.emit('joined', this.members.get(id));
+        return;
+      }
+      if (!id) return;
+      if (m.t === 'ping') { conn.send({ t: 'pong', c: m.c, h: performance.now() }); return; }
+      if (m.t === 'prof') { this.members.set(id, { ...this.clean(m.p), id, leader: false }); this.sendAll({ t: 'roster', members: this.list() }); this.emit('roster'); return; }
+      if (m.t === 'bye') { this.drop(id); return; }
+      m.from = id;
+      if (m.r) this.sendAll(m, id);
+      this.emit('msg', m, id);
+    });
+    conn.on('close', () => { if (id) this.drop(id); });
+    conn.on('error', () => { if (id) this.drop(id); });
+  }
+  clean(p) { return { name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: String(p.wid || 'basic').slice(0, 12), ready: !!p.ready }; }
+  drop(id) {
+    if (!this.members.has(id)) return;
+    const p = this.members.get(id); this.members.delete(id);
+    const c = this.conns.get(id); this.conns.delete(id); try { c && c.close(); } catch (e) {}
+    this.sendAll({ t: 'roster', members: this.list() });
+    this.emit('roster'); this.emit('left', p);
+  }
+  // ---------- join ----------
+  join(code) {
+    return new Promise((resolve, reject) => {
+      code = cleanCode(code);
+      if (!/^[A-Z0-9]{6}$/.test(code)) { reject(new Error('A party code has 6 letters and numbers, like BEAN42.')); return; }
+      if (typeof window.Peer !== 'function') { reject(new Error('Multiplayer could not load. Check your internet connection.')); return; }
+      if (this.code === code) { reject(new Error('You are already in that party.')); return; }
+      this.leave(true);
+      const peer = new window.Peer(OPTS); let settled = false;
+      const fail = msg => { if (settled) return; settled = true; clearTimeout(timer); try { peer.destroy(); } catch (e) {} reject(new Error(msg)); };
+      const timer = setTimeout(() => fail('There is no party with the code ' + code + '.'), 12000);
+      peer.on('open', () => {
+        const conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
+        conn.on('open', () => conn.send({ t: 'hello', p: this.profile() }));
+        conn.on('data', m => {
+          if (!m || typeof m !== 'object') return;
+          if (m.t === 'deny') { fail(m.why === 'run' ? 'That party is in a dungeon right now. Try again when they are back in the lobby.' : 'The party is full (max ' + MAX + ' players).'); return; }
+          if (m.t === 'welcome') {
+            settled = true; clearTimeout(timer);
+            this.peer = peer; this.conn = conn; this.code = code; this.leader = false; this.leaderId = m.leader;
+            this.members.clear(); m.members.forEach(p => this.members.set(p.id, p));
+            this.startPing(); this.emit('roster'); resolve(code); return;
+          }
+          if (m.t === 'pong') { const now = performance.now(), rtt = now - m.c; if (rtt < this.bestRtt * 1.5) { this.bestRtt = Math.min(this.bestRtt, rtt); this.offset = m.h + rtt / 2 - now; } return; }
+          if (m.t === 'roster') { this.members.clear(); m.members.forEach(p => this.members.set(p.id, p)); this.emit('roster'); return; }
+          if (m.t === 'end') { this.ended('The party leader closed the party.'); return; }
+          if (m.t === 'kick') { this.ended('You were removed from the party.'); return; }
+          this.emit('msg', m, m.from || this.leaderId);
+        });
+        conn.on('close', () => { if (!settled) fail('There is no party with the code ' + code + '.'); else if (this.conn === conn) this.ended('The party is gone. The leader left.'); });
+      });
+      peer.on('error', err => { if (!settled) fail(err.type === 'peer-unavailable' ? 'There is no party with the code ' + code + '.' : 'Could not connect (' + err.type + ').'); else console.warn('party', err.type); });
+    });
+  }
+  startPing() {
+    clearInterval(this.pingTimer); this.bestRtt = 1e9;
+    const ping = () => { if (this.conn && this.conn.open) this.conn.send({ t: 'ping', c: performance.now() }); };
+    for (let i = 0; i < 6; i++) setTimeout(ping, i * 150);
+    this.pingTimer = setInterval(ping, 3000);
+  }
+  ended(why) { const was = this.code; this.reset(); if (was) this.emit('ended', why); }
+  reset() {
+    clearInterval(this.pingTimer); const peer = this.peer;
+    this.peer = null; this.conn = null; this.code = null; this.leader = false; this.leaderId = null; this.inRun = false;
+    this.conns.clear(); this.members.clear();
+    setTimeout(() => { try { peer && peer.destroy(); } catch (e) {} }, 300);
+    this.emit('roster');
+  }
+  leave(silent) {
+    if (!this.code) return;
+    if (this.leader) this.sendAll({ t: 'end' });
+    else if (this.conn && this.conn.open) { try { this.conn.send({ t: 'bye' }); } catch (e) {} }
+    this.reset(); if (!silent) this.emit('left-self');
+  }
+  kick(id) { if (!this.leader) return; const c = this.conns.get(id); if (c) { try { c.send({ t: 'kick' }); } catch (e) {} } setTimeout(() => this.drop(id), 200); }
+  // ---------- messages ----------
+  sendAll(m, except) { if (!this.leader) return; this.conns.forEach((c, id) => { if (id !== except && c.open) { try { c.send(m); } catch (e) {} } }); }
+  // leader: to everybody; member: to the leader (who passes it on when r = 1)
+  send(m) { if (!this.code) return; if (this.leader) this.sendAll(m); else if (this.conn && this.conn.open) { try { this.conn.send(m); } catch (e) {} } }
+  broadcast(m) { if (this.leader) this.sendAll(m); }
+  sendTo(id, m) { const c = this.conns.get(id); if (c && c.open) { try { c.send(m); } catch (e) {} } }
+  // your bean's position, sent ~15 times a second
+  sendState(p) { this.send({ t: 'st', r: 1, s: { t: this.now(), x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, y: Math.round(p.y * 100) / 100, yaw: Math.round(p.yaw * 100) / 100, hp: Math.round(p.hp), mhp: p.maxHp, al: p.alive ? 1 : 0, ult: Math.round(p.ult * 100) / 100, w: p.wid } }); }
+  updateProfile() {
+    if (!this.code) return;
+    if (this.leader) { this.members.set(this.me.id, { ...this.profile(), leader: true }); this.sendAll({ t: 'roster', members: this.list() }); this.emit('roster'); }
+    else if (this.conn && this.conn.open) this.conn.send({ t: 'prof', p: this.profile() });
+  }
+}
