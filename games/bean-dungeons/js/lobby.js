@@ -8,6 +8,7 @@ import { BOSSES } from './boss.js';
 import { DIFF } from './sim.js';
 import { COLORS } from './save.js';
 import { $, esc } from './ui.js';
+import { dressBean, looksOf, unpackArmor } from './armor.js';
 
 const SLOTS = [[0, 0.2], [-2.4, -0.7], [2.4, -0.7], [-4.6, -1.9]];
 const PORTAL_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
@@ -80,7 +81,7 @@ export class Lobby {
   hide() { this.on = false; this.grp.visible = false; for (const b of this.beans) b.bean.root.visible = false; $('tags').innerHTML = ''; this.tags = []; $('lobby').classList.add('hidden'); }
   // ---------- the party on the platform ----------
   members() {
-    const a = this.app, me = { id: a.me.id, name: a.me.name, color: a.me.color, wid: a.me.wid, ready: a.me.ready, leader: !a.net.code || a.net.leader, self: true };
+    const a = this.app, me = { id: a.me.id, name: a.me.name, color: a.me.color, wid: a.me.wid, arm: a.me.arm, ready: a.me.ready, leader: !a.net.code || a.net.leader, self: true };
     if (!a.net.code) return [me];
     const others = a.net.list().filter(p => p.id !== a.me.id).map(p => ({ ...p, self: false }));
     const mine = a.net.list().find(p => p.id === a.me.id);
@@ -97,6 +98,7 @@ export class Lobby {
       const p = list[i]; B.bean.root.visible = !!p && this.on; if (!p) return;
       if (B.col !== p.color) { B.bean.setColor(p.color); B.col = p.color; }
       if (B.wid !== p.wid && WEAPONS[p.wid]) { B.bean.setWeapon(p.wid); B.tr.setCols(WEAPONS[p.wid].col); B.wid = p.wid; if (B.id === p.id) { B.bean.play('twirl', { dur: 0.7 }); } }
+      dressBean(B.bean, looksOf(unpackArmor(p.arm)));     // everybody's armor shows (it only rebuilds when it changed)
       if (p.ready && !B.ready && B.id === p.id) B.bean.play('cheer', { dur: 0.9 });
       B.ready = !!p.ready; B.id = p.id;
       const [x, z] = SLOTS[i]; B.x = x; B.z = z; B.bean.root.position.set(x, 0, z); B.bean.root.rotation.y = -x * 0.06;

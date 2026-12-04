@@ -50,7 +50,7 @@ export class Audio {
     this.k = k; this.out = this.sfxG;
     const S = SOUNDS[name]; if (S) S(this, variant);
   }
-  ui(name) { if (!this.ctx) return; this.k = 1; this.out = this.sfxG; const S = SOUNDS[name]; if (S) S(this); }
+  ui(name, variant) { if (!this.ctx) return; this.k = 1; this.out = this.sfxG; const S = SOUNDS[name]; if (S) S(this, variant); }
   // ---------- music: a dark cave drone, plus a pulsing layer while fighting ----------
   startMusic() {
     const c = this.ctx, g = c.createGain(); g.gain.value = 0.55; g.connect(this.musG);
@@ -158,5 +158,14 @@ export const SOUNDS = {
   lose: a => { [392, 349, 311, 262].forEach((f, i) => a.tone(f, f * 0.98, 0.5, 'sawtooth', 0.08, i * 0.22, 0.01, 0.5)); },
   ready: a => { a.tone(880, 1320, 0.12, 'sine', 0.12); },
   lock: a => { a.tone(1100, 1500, 0.05, 'triangle', 0.12); a.tone(1650, 2200, 0.07, 'sine', 0.07, 0.045); },
+  // armor found: a little brighter and longer for every rarity, a fanfare for Legendary
+  loot: (a, r = 0) => {
+    if (r <= 0) { a.tone(520, 700, 0.1, 'triangle', 0.14); a.tone(780, 900, 0.12, 'sine', 0.08, 0.06); return; }
+    const notes = [[523, 659], [523, 659, 784], [523, 659, 784, 1046], [523, 659, 784, 1046, 1318, 1568]][r - 1];
+    notes.forEach((f, i) => a.tone(f, f, 0.22 + r * 0.04, 'triangle', 0.14, i * (0.075 - r * 0.006), 0.005, 0.25 + r * 0.08));
+    if (r >= 2) a.tone(2093, 3136, 0.5, 'sine', 0.05, notes.length * 0.06, 0.02, 0.5);
+    if (r >= 3) a.noise(0.7, 'highpass', 5000, 9000, 0.12, 0.05, 0.1, 1, 0.5);
+    if (r >= 4) { a.tone(130, 130, 0.9, 'sawtooth', 0.1, 0, 0.05, 0.6); a.tone(196, 196, 0.9, 'sawtooth', 0.08, 0.02, 0.05, 0.6); }
+  },
   ultready: a => { a.tone(523, 1046, 0.4, 'sawtooth', 0.08, 0, 0.01, 0.4); a.tone(784, 1568, 0.4, 'sine', 0.1, 0.1, 0.01, 0.4); }
 };

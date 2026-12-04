@@ -5,10 +5,15 @@ import { WEAPONS } from './weapons.js';
 import { ABIL, ULTS } from './abilities.js';
 import { icon } from './icons.js';
 import { TOUCH } from './engine.js';
+import { RARITY, SET_INFO, SLOT_NAME, itemName, itemThumb, statText, effectText } from './armor.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export { $, esc };
+// a rarity colour as rgba, for glows
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+// the look of one piece of armor in lists: its picture on a glow of its rarity colour
+export const rarStyle = it => `--rc:${RARITY[it.rar].col};--rg:${rgba(RARITY[it.rar].col, 0.42)}`;
+export { $, esc, rgba };
 
 export class UI {
   constructor(app) {
@@ -45,8 +50,14 @@ export class UI {
     }
     $('modeTag').textContent = game.cfg.mode === 'infinity' ? 'INFINITY' : (game.cfg.diffName || '').toUpperCase();
     this.rooms = game.map.rooms.length;
+    // the 4-piece set bonuses you wear, under your health bar (the ones that recharge show their timer)
+    const M = L.mods, B = [];
+    if (M.prism) B.push(['prism', 'crystal', 'Prism']); if (M.undying) B.push(['undying', 'grave', 'Undying']);
+    if (M.permafrost) B.push(['', 'frost', 'Permafrost']); if (M.hpK > 1) B.push(['', 'forest', 'Heartwood']); if (M.magma) B.push(['', 'lava', 'Magma Heart']);
+    $('buffs').innerHTML = B.map(b => `<span class="buff ${b[1]}"${b[0] ? ` data-b="${b[0]}"` : ''}><i></i>${b[2]}<em></em></span>`).join('');
+    $('lootBox').innerHTML = '';
   }
-  endRun() { document.body.classList.remove('inrun', 'bossfight'); this.hudEl.classList.add('hidden'); this.cine(false); this.hideUpgrades(); this.hidePause(); $('death').classList.add('hidden'); $('bossBar').classList.add('hidden'); this.g = null; }
+  endRun() { document.body.classList.remove('inrun', 'bossfight'); this.hudEl.classList.add('hidden'); this.cine(false); this.hideUpgrades(); this.hidePause(); $('death').classList.add('hidden'); $('bossBar').classList.add('hidden'); $('lootBox').innerHTML = ''; this.g = null; }
   // ---------- per frame ----------
   set(key, val, f) { if (this.last[key] !== val) { this.last[key] = val; f(val); } }
   hud(g) {
@@ -65,6 +76,9 @@ export class UI {
     }
     const u = Math.min(1, L.ult), V = this.slots.V;
     this.set('ult', Math.floor(u * 100), () => { V.ring.style.background = `conic-gradient(var(--ult) ${u * 360}deg, rgba(255,255,255,.12) 0)`; V.num.textContent = u >= 1 ? '' : Math.floor(u * 100) + '%'; V.el.classList.toggle('ready', u >= 1); V.el.classList.toggle('cool', u < 1); });
+    // recharging armor bonuses
+    if (L.mods.prism) this.set('bprism', L.prismOn ? 'on' : Math.ceil(L.prismT), v => { const el = document.querySelector('.buff[data-b="prism"]'); if (el) { el.classList.toggle('cool', v !== 'on'); el.querySelector('em').textContent = v === 'on' ? '' : v + 's'; } });
+    if (L.mods.undying) this.set('bundy', L.undyT > 0 ? Math.ceil(L.undyT) : 'on', v => { const el = document.querySelector('.buff[data-b="undying"]'); if (el) { el.classList.toggle('cool', v !== 'on'); el.querySelector('em').textContent = v === 'on' ? '' : v + 's'; } });
     // party
     if (this.partyEls) for (const r of g.remotes.values()) { const p = this.partyEls.get(r.id); if (p) this.set('pm' + r.id, Math.round(r.hp) + '|' + r.alive, () => { p.bar.style.width = Math.max(0, r.hp / (r.maxHp || 200) * 100) + '%'; p.d.classList.toggle('down', !r.alive); }); }
     // boss
@@ -86,6 +100,21 @@ export class UI {
     const el = document.createElement('div'); el.className = 'toast'; el.textContent = text; $('toasts').appendChild(el);
     while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 2600);
+  }
+  // armor found after a wave (or nothing), at the top of the screen
+  lootToast(it, o = {}) {
+    const box = $('lootBox'), el = document.createElement('div');
+    if (!it) { el.className = 'loot none'; el.textContent = 'No armor found this wave'; }
+    else {
+      const R = RARITY[it.rar];
+      el.className = 'loot r' + it.rar + (o.boss ? ' boss' : ''); el.style.cssText = rarStyle(it);
+      const sub = o.full ? `Your bag is full: melted down for ${o.full} coins` : SLOT_NAME[it.slot] + ' · ' + statText(it, undefined, ' · ');
+      el.innerHTML = `<img src="${itemThumb(it, 128)}" alt=""><div><em>${o.boss ? 'BOSS DROP · ' : ''}${R.name}</em><b>${esc(itemName(it))}</b><small>${esc(sub)}</small></div>`;
+    }
+    box.appendChild(el);
+    while (box.children.length > 3) box.firstChild.remove();
+    const t = !it ? 1900 : it.rar >= 4 ? 5200 : it.rar >= 3 ? 4200 : 3300;
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, t);
   }
   announce(title, sub = '', kind = 'wave') {
     const el = $('announce'); el.className = 'show ' + kind; $('annTitle').textContent = title; $('annSub').textContent = sub;
@@ -137,6 +166,11 @@ export class UI {
     $('resSub').textContent = r.mode === 'infinity' ? `${r.map} · Infinity Mode` : `${r.map} · ${r.diff}`;
     const best = r.best ? (r.best.isNew ? `<div class="newbest">NEW BEST: WAVE ${r.best.wave}!</div>` : `<div class="best">Best: wave ${r.best.wave}</div>`) : '';
     $('resStats').innerHTML = `<div><b>${r.wave}</b><span>Wave</span></div><div><b>${r.kills}</b><span>Kills</span></div><div><b>${r.dmg.toLocaleString()}</b><span>Damage</span></div><div class="gold"><b>+${r.coins}</b><span>Coins</span></div>` + best;
+    // the armor you found: already in your bag, you choose what to wear in the lobby
+    const loot = (r.loot || []).slice().sort((a, b) => b.rar - a.rar || a.id - b.id);
+    $('resLoot').innerHTML = loot.length
+      ? `<h3>ARMOR FOUND <span>${loot.length}</span></h3><div class="lgrid">${loot.map((it, i) => `<div class="litem r${it.rar}" style="${rarStyle(it)};animation-delay:${Math.min(i, 12) * 0.06}s" title="${esc(RARITY[it.rar].name + ' ' + itemName(it) + ' — ' + statText(it))}"><img src="${itemThumb(it, 128)}" alt=""><b>${esc(itemName(it))}</b><small>${RARITY[it.rar].name}</small></div>`).join('')}</div><p class="lnote">Saved in your bag. Put it on in the lobby: <b>Inventory</b>.</p>`
+      : `<h3>ARMOR FOUND <span>0</span></h3><p class="lnote">No armor this time. Every wave you clear is another chance!</p>`;
     $('resBank').textContent = this.app.save.coins.toLocaleString();
     $('rAgain').classList.toggle('hidden', !!(this.app.net && this.app.net.code && !this.app.net.leader));
   }

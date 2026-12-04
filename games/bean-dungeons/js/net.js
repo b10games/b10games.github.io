@@ -6,6 +6,9 @@ const MAX = 4;
 const WORDS = ['BEAN', 'PEAS', 'CAVE', 'GLOW', 'LAVA', 'MOSS', 'RUNE', 'DOOM', 'GOLD', 'SOUP', 'BOLT', 'FANG', 'GRIM', 'JADE', 'MINT', 'NOVA', 'ONYX', 'PODS', 'RUBY', 'SAGE', 'TOMB', 'VINE', 'WISP', 'ZAPS', 'AXES', 'BOOM', 'CLAW', 'DUSK', 'FIRE', 'HERO', 'IRON', 'KING', 'LOOT', 'MAGE', 'OOZE', 'PUNK', 'ROAR', 'STAR', 'TUSK', 'YETI'];
 const OPTS = { debug: 1 };
 export function cleanCode(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+// what a player wears, as 5 small number lists (see packArmor in armor.js); anything odd is dropped
+const okPiece = c => Array.isArray(c) && c.length === 4 && c.every(Number.isInteger) && c[0] >= 0 && c[0] <= 4 && c[1] >= 0 && c[1] <= 4 && c[2] >= 0 && c[2] <= 10 && c[3] >= 90 && c[3] <= 110;
+export const cleanArm = a => Array.isArray(a) && a.length === 5 ? a.map(c => okPiece(c) ? c.slice() : 0) : 0;
 
 export class Net {
   constructor(me) {
@@ -22,7 +25,7 @@ export class Net {
   // seconds on the leader's clock
   now() { return (performance.now() + (this.leader || !this.code ? 0 : this.offset)) / 1000; }
   list() { return [...this.members.values()]; }
-  profile() { return { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, ready: !!this.me.ready }; }
+  profile() { return { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, ready: !!this.me.ready, arm: this.me.arm || 0 }; }
 
   // ---------- create ----------
   create() {
@@ -73,7 +76,7 @@ export class Net {
     conn.on('close', () => { if (id) this.drop(id); });
     conn.on('error', () => { if (id) this.drop(id); });
   }
-  clean(p) { return { name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: String(p.wid || 'basic').slice(0, 12), ready: !!p.ready }; }
+  clean(p) { return { name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: String(p.wid || 'basic').slice(0, 12), ready: !!p.ready, arm: cleanArm(p.arm) }; }
   drop(id) {
     if (!this.members.has(id)) return;
     const p = this.members.get(id); this.members.delete(id);

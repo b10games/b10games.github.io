@@ -3,6 +3,7 @@
 // Everything that other players need to see is sent out as small events; clients never decide who dies.
 import { clamp, lerp, damp, dampAngle, wrapAngle, rng, TAU } from './engine.js';
 import { ellipseSdf } from './maps.js';
+import { rollLoot, mapSet, TIER } from './armor.js';
 
 // Easy / Medium / Hard: how many waves, how soon the nastier peas show up, coins, and a challenge factor (k)
 export const DIFF = {
@@ -48,7 +49,7 @@ export class Sim {
     this.map = o.map; this.mapId = o.mapId || 'crystal'; this.mode = o.mode; this.D = DIFF[o.diff] || DIFF.medium; this.diffId = o.diff; this.emit = emit;
     this.projElem = { forest: 'poison', frost: 'ice', grave: 'void', lava: 'fire' }[this.mapId] || 'poison';
     this.meleeElem = this.mapId === 'frost' ? 'chill' : undefined;     // frozen peas: every bite chills you for a moment
-    this.R = rng(o.seed || 1234); this.t = 0; this.nextId = 1;
+    this.R = rng(o.seed || 1234); this.LR = rng(((o.seed || 1234) ^ 0x5bd1e995) >>> 0); this.t = 0; this.nextId = 1; this.eliteWave = false;
     this.enemies = []; this.proj = []; this.queue = []; this.byId = new Map();
     this.P = new Map(); for (const p of o.players) this.addPlayer(p.id);
     this.phase = this.mode === 'infinity' ? 'fight' : 'explore'; this.room = this.mode === 'infinity' ? 0 : 1;
@@ -119,12 +120,14 @@ export class Sim {
     // groups appear at different places, a little apart in time (closer together on hard maps and in big parties)
     const avoid = this.alivePlayers(), groups = Math.min(5, 1 + Math.ceil(list.length / 5)), pts = this.map.spawnPts(this.room, groups, avoid, R);
     list.forEach((s, i) => { const g = i % groups, p = pts[g]; this.queue.push({ ...s, x: p.x + (R() - 0.5) * 2.2, z: p.z + (R() - 0.5) * 2.2, t: (0.2 + Math.floor(i / groups) * 0.6 + g * 0.35) * S.gap }); });
-    this.emit('wave', { wave: w, total: this.totalWaves, roomWave: this.roomWave, perRoom: inf ? 0 : D.perRoom, room: this.room, n: list.length, elite: inf && w % 10 === 0 });
+    this.eliteWave = inf && w % 10 === 0;
+    this.emit('wave', { wave: w, total: this.totalWaves, roomWave: this.roomWave, perRoom: inf ? 0 : D.perRoom, room: this.room, n: list.length, elite: this.eliteWave });
   }
   waveDone() {
     const w = this.wave, inf = this.mode === 'infinity';
     const bonus = Math.round((4 + w * 0.6) * (inf ? 1.2 : this.D.coin) * this.S.coin * this.S.reward); this.giveCoins(bonus);
     this.emit('wavedone', { wave: w, coins: bonus });
+    this.dropLoot({ elite: this.eliteWave });
     const roomDone = !inf && this.roomWave >= this.D.perRoom;
     // an upgrade pick every 5 waves, in both modes
     if (w % 5 === 0) { this.paused = true; this.after = roomDone ? 'clear' : 'next'; this.emit('upgrade', { wave: w }); return; }
@@ -142,6 +145,13 @@ export class Sim {
     for (const p of this.P.values()) if (!p.alive) this.emit('revive', { pid: p.id, hp: 0.5 });
   }
   giveCoins(n) { this.coins += n; this.emit('coins', { n, total: this.coins }); }
+  // armor: after every wave each player rolls for a piece of this dungeon's set (better odds on harder maps and
+  // difficulties, in later waves and in elite waves); a boss always drops Rare or better for everyone
+  dropLoot(o = {}) {
+    const set = mapSet(this.mapId), q = { tier: TIER[set] || 1, diff: this.mode === 'infinity' ? 'medium' : this.diffId, wave: this.wave, ...o }, L = [];
+    for (const p of this.P.values()) L.push([p.id, rollLoot(this.LR, q) || 0]);
+    this.emit('loot', { w: this.wave, set, boss: o.boss ? 1 : 0, L });
+  }
 
   // ---------- zombies ----------
   spawn(q) {
@@ -313,6 +323,7 @@ export class Sim {
     const P = this.P.get(h.pid); if (P) { P.dmg += d; P.ultGain = (P.ultGain || 0) + d; }
     const el = h.elem || 'normal';
     if (el === 'fire') { e.burn = Math.max(e.burn, h.dot ? e.burn : 3); if (!h.dot) e.burnD = Math.max(e.burnD, d * 0.16 * (h.dotK || 1)); e.dotBy = h.pid; }
+    else if (h.burn && !h.dot) { e.burn = Math.max(e.burn, 3); e.burnD = Math.max(e.burnD, 3, d * 0.16 * (h.dotK || 1)); e.dotBy = h.pid; }    // armor: Ember Touch
     if (el === 'poison' && !h.dot) { e.poison = Math.max(e.poison, 4 * (h.durK || 1)); e.poisonD = Math.min(e.poisonD + d * 0.12 * (h.dotK || 1), e.max * 0.08 + 12); e.dotBy = h.pid; }
     if (el === 'bleed' && !h.dot) { e.bleed = Math.max(e.bleed, 3); e.bleedD = Math.max(e.bleedD, d * 0.14 * (h.dotK || 1)); e.dotBy = h.pid; }
     if (el === 'ice' && !h.dot) { e.slowT = Math.max(e.slowT, 2.2); e.slowK = Math.max(e.slowK * (e.slowT > 0 ? 1 : 0), 0.45); }
@@ -337,7 +348,7 @@ export class Sim {
     const coins = Math.round(e.K.coin * (e.elite ? 3 : 1) * (e.cursed ? 0.5 : 1) * (this.mode === 'infinity' ? 1.2 : this.D.coin) * this.S.coin);
     this.coins += coins;
     this.emit('die', { id: e.id, x: e.x, z: e.z, kx: e.kvx, kz: e.kvz, elem: h.elem || 'normal', coins, total: this.coins, pid: h.pid, elite: e.elite, kind: e.kind, boss: e.boss });
-    if (e.boss && this.boss) this.boss.onDeath(e);
+    if (e.boss && this.boss) { if (!this.boss.dead) this.dropLoot({ boss: true }); this.boss.onDeath(e); }
     // the graveyard's dead do not rest: some peas crawl back up once, weaker and glowing green
     if (this.mapId === 'grave' && !e.cursed && !e.boss && !e.minion && (e.kind === 'walker' || e.kind === 'runner') && this.R() < 0.22) {
       const x = e.x + e.kvx * 0.25, z = e.z + e.kvz * 0.25;

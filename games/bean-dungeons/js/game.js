@@ -12,6 +12,7 @@ import { Cinematics } from './cinematic.js';
 import { makeBoss } from './boss.js';
 import { rollUpgrades, applyUpgrade, applyMods } from './upgrades.js';
 import { ELEM_COLS, PF } from './fx.js';
+import { dressBean, looksOf, unpackArmor, applyArmor, lootItem, mapSet, salvageValue, itemName, RARITY, SETS } from './armor.js';
 
 const ST = ['rise', 'move', 'wind', 'lunge', 'rec', 'dead'];
 // spit and boss projectiles: core colour, rim colour, trail colour per element (each map has its own spit)
@@ -31,6 +32,7 @@ export class Game {
     this.enemies = []; this.mirror = new Map(); this.eproj = new Map(); this.state = 'play'; this.coins = 0; this.wave = 0; this.room = 0; this.kills = 0;
     this.picks = new Set(); this.boss = null; this.dead = false; this.ended = false; this.snapT = 0; this.sendT = 0; this.waveTotal = cfg.mode === 'infinity' ? 0 : (DIFF[cfg.diff] || DIFF.medium).waves; this.roomWave = 0;
     this.rmods = {}; this.ultCharge = {}; this.hitBudget = {}; this.best = cfg.mode === 'infinity' ? (app.save.d.best[cfg.map] || 0) : 0;
+    this.found = [];     // armor you found this run (already in your bag)
     this.target = 0; this.lockE = null; this.mkMarker();
     this.abil = new AbilitySystem(this);
     this.beans = [];
@@ -42,6 +44,8 @@ export class Game {
       else { const r = new RemotePlayer(this, { ...p, bean, x: sx, z: sz }); (this.remotes || (this.remotes = new Map())).set(p.id, r); }
     });
     if (!this.remotes) this.remotes = new Map();
+    // the leader knows what everybody wears, so it can check their hits against their real damage
+    for (const p of party) if (p.id !== this.me) this.rmods[p.id] = applyArmor(newMods(), unpackArmor(p.arm));
     if (this.host) {
       this.sim = new Sim({ map: this.map, mapId: cfg.map, mode: cfg.mode, diff: cfg.diff, seed: cfg.seed, players: party }, (t, d) => this.emit(t, d));
       this.enemies = this.sim.enemies;
@@ -59,6 +63,7 @@ export class Game {
   mkBean(p, me) {
     const b = new Bean({ color: p.color, ring: true, ringColor: me ? '#ffffff' : p.color });
     b.setWeapon(p.wid); this.stage.scene.add(b.root);
+    if (p.arm) dressBean(b, looksOf(unpackArmor(p.arm)));
     const tr = this.fx.trail(WEAPONS[p.wid].col, 0.2); b.trailSink = (k, a, c) => tr.sink(k, a, c); b.trail = tr;
     const _sw = b.setWeapon.bind(b); b.setWeapon = (id) => { _sw(id); tr.setCols(WEAPONS[id].col); };
     this.beans.push(b);
@@ -68,6 +73,7 @@ export class Game {
   hit(pid, hits, o = {}) {
     if (!hits.length || this.state === 'over') return;
     const fx = this.fx, mine = pid === this.me; let sum = 0, crit = false, cx = 0, cz = 0;
+    if (mine && this.local.mods.armorFx) this.armorOnHit(hits);
     for (const h of hits) {
       const e = h.e; sum += h.dmg; crit = crit || h.crit; cx += e.x; cz += e.z;
       const y = 0.9 * (e.scale || 1) + (e.y || 0);
@@ -80,11 +86,23 @@ export class Game {
     if (mine) {
       this.sfx(o.heavy ? 'heavyhit' : 'hit', cx, cz); if (crit) this.sfx('crit', cx, cz, 0.7);
       const L = this.local; L.ult = Math.min(1, L.ult + sum / (ULT_NEED / (L.mods.ultK || 1))); L.stats.dmg += sum;
-      if (L.mods.vamp) L.heal(L.mods.vamp * sum / L.maxHp);
+      const life = (L.mods.vamp || 0) + (L.mods.leech || 0) * (L.mods.armorK || 1); if (life) L.heal(life * sum / L.maxHp);
     }
-    const list = hits.map(h => ({ id: h.e.id, dmg: h.dmg, elem: h.elem, crit: h.crit, kb: h.kb, kx: h.kx, kz: h.kz, stun: h.stun, slow: h.slow, freeze: h.freeze, up: h.up, dotK: h.dotK, durK: h.durK }));
+    const list = hits.map(h => ({ id: h.e.id, dmg: h.dmg, elem: h.elem, crit: h.crit, kb: h.kb, kx: h.kx, kz: h.kz, stun: h.stun, slow: h.slow, freeze: h.freeze, up: h.up, dotK: h.dotK, durK: h.durK, burn: h.burn ? 1 : 0 }));
     if (this.host) this.sim.applyHits(pid, list);
     else if (mine) this.net.send({ t: 'hits', l: list });
+  }
+  // your armor's effects on your hits: Ember Touch sets peas on fire, Frostbite chills them, Permafrost freezes them
+  // solid, Magma Heart hits burning peas harder (the leader checks that you really wear what does this)
+  armorOnHit(hits) {
+    const M = this.local.mods, k = M.armorK || 1, fx = this.fx;
+    for (const h of hits) {
+      const e = h.e; if (!e || h.dot) continue; const y = 0.9 * (e.scale || 1) + (e.y || 0);
+      if (M.magma && (e.burn > 0 || (e.flags & 2))) h.dmg *= 1.25;
+      if (M.burnHit && Math.random() < M.burnHit * k) { h.burn = 1; fx.burst('fire', e.x, y - 0.3, e.z, { n: 3 }); }
+      if (M.chillHit && Math.random() < M.chillHit * k) { h.slow = [Math.max(0.4, h.slow ? h.slow[0] : 0), Math.max(2, h.slow ? h.slow[1] : 0)]; fx.burst('ice', e.x, y, e.z, { n: 3 }); }
+      if (M.permafrost && !e.boss && Math.random() < 0.12 * k) { h.freeze = Math.max(h.freeze || 0, 1.2); fx.burst('ice', e.x, y, e.z, { n: 7 }); }
+    }
   }
   elemBurst(el, x, y, z) {
     const fx = this.fx;
@@ -172,6 +190,7 @@ export class Game {
       case 'coins': this.addCoins(d.n); if (d.n > 0) this.ui.coinPop(d.n); break;
       case 'wave': this.wave = d.wave; this.room = d.room; this.waveTotal = d.total === Infinity || d.total === null ? 0 : d.total; this.roomWave = d.roomWave; this.sfx('wave'); this.ui.announce(d.elite ? 'ELITE WAVE ' + d.wave : 'WAVE ' + d.wave, d.total !== null && d.total !== Infinity && d.total ? `of ${d.total}` : (this.cfg.mode === 'infinity' ? 'Infinity Mode' : ''), 'wave'); break;
       case 'wavedone': break;
+      case 'loot': this.onLoot(d); break;
       case 'lock': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = true; this.ui.toast(LOCK_MSG[this.cfg.map] || LOCK_MSG.crystal); this.sfx('slam', this.local.x, this.local.z, 0.5); break;
       case 'clear': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = false; this.ui.announce('ROOM CLEARED', `+${d.coins} coins · the way ahead is open`, 'clear'); this.sfx('clear'); if (this.local.alive) this.local.heal(0.35); break;
       case 'tp': if (d.pid === me) this.local.teleport(d.x, d.z); break;
@@ -183,6 +202,20 @@ export class Game {
       case 'win': this.finish(true, d); break;
       case 'lose': this.finish(false, d); break;
       case 'cine': this.cine.start(d); if (d.pid === me) { this.local.ult = 0; this.ultReady = false; } break;
+    }
+  }
+  // the leader rolled armor for every player after a wave (or the boss): yours goes into your bag, never onto your bean
+  onLoot(d) {
+    const set = SETS.includes(d.set) ? d.set : mapSet(this.cfg.map);
+    for (const [pid, code] of Array.isArray(d.L) ? d.L : []) {
+      const it = code ? lootItem(set, code) : null;
+      if (pid === this.me) {
+        if (!it) { this.ui.lootToast(null, { wave: d.w }); continue; }
+        const saved = this.app.save.addArmor(it);
+        if (saved) { this.found.push(saved); this.ui.lootToast(saved, { boss: !!d.boss }); }
+        else { const v = salvageValue(it); this.app.save.addCoins(v); this.ui.lootToast(it, { full: v }); }
+        this.audio.ui('loot', it.rar);
+      } else if (it && it.rar >= 3) { const r = this.remotes.get(pid); if (r) this.ui.toast(`${r.name} found ${RARITY[it.rar].name} ${itemName(it)}!`); }
     }
   }
   findE(id) { if (this.host) return this.sim.byId.get(id); return this.mirror.get(id); }
@@ -241,7 +274,7 @@ export class Game {
       if (B.n >= 90) break;
       const e = this.sim.byId.get(h.id); if (!e || e.st === 'dead') continue;
       if (Math.hypot(e.x - pl.x, e.z - pl.z) > 24) continue;
-      B.n++; ok.push({ id: h.id, dmg: clamp(+h.dmg || 0, 0, cap), elem: typeof h.elem === 'string' ? h.elem : 'normal', crit: !!h.crit, kb: clamp(+h.kb || 0, -8, 14), kx: clamp(+h.kx || 0, -1, 1), kz: clamp(+h.kz || 0, -1, 1), stun: clamp(+h.stun || 0, 0, 3), slow: Array.isArray(h.slow) ? [clamp(+h.slow[0] || 0, 0, 0.8), clamp(+h.slow[1] || 0, 0, 5)] : undefined, freeze: clamp(+h.freeze || 0, 0, 4), up: clamp(+h.up || 0, 0, 10), dotK: clamp(+h.dotK || 1, 1, 4), durK: clamp(+h.durK || 1, 1, 4) });
+      B.n++; ok.push({ id: h.id, dmg: clamp(+h.dmg || 0, 0, cap), elem: typeof h.elem === 'string' ? h.elem : 'normal', crit: !!h.crit, kb: clamp(+h.kb || 0, -8, 14), kx: clamp(+h.kx || 0, -1, 1), kz: clamp(+h.kz || 0, -1, 1), stun: clamp(+h.stun || 0, 0, 3), slow: Array.isArray(h.slow) ? [clamp(+h.slow[0] || 0, 0, 0.8), clamp(+h.slow[1] || 0, 0, 5)] : undefined, freeze: clamp(+h.freeze || 0, 0, 4), up: clamp(+h.up || 0, 0, 10), dotK: clamp(+h.dotK || 1, 1, 4), durK: clamp(+h.durK || 1, 1, 4), burn: h.burn && (M.burnHit > 0 || M.burn > 0) ? 1 : 0 });
     }
     if (ok.length) this.sim.applyHits(pid, ok);
   }
@@ -273,7 +306,7 @@ export class Game {
     this.sfx(win ? 'win' : 'lose');
     const best = this.cfg.mode === 'infinity' ? this.app.save.setBest(this.cfg.map, this.wave) : null;
     if (win) this.app.save.markCleared(this.cfg.map, this.cfg.diff);
-    setTimeout(() => this.ui.results({ win, mode: this.cfg.mode, map: this.map.name, diff: this.cfg.diffName, wave: this.wave, coins: this.coins, kills: this.local.stats.kills, dmg: Math.round(this.local.stats.dmg), best }), win ? 1800 : 1200);
+    setTimeout(() => this.app.game === this && this.ui.results({ win, mode: this.cfg.mode, map: this.map.name, diff: this.cfg.diffName, wave: this.wave, coins: this.coins, kills: this.local.stats.kills, dmg: Math.round(this.local.stats.dmg), best, loot: this.found.slice() }), win ? 1800 : 1200);
   }
   // ---------- target lock: click (PC) or tap (iPad) a pea ----------
   mkMarker() {

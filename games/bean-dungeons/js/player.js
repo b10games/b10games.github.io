@@ -1,6 +1,6 @@
 // Your bean: moving, jumping, dodge rolls, combo attacks, abilities and the ultimate, taking hits.
 // Also the remote beans of your party (they move by their own machine; here they are smoothed copies).
-import { THREE, clamp, damp, dampAngle, wrapAngle, lerp, rand, TAU, DEG } from './engine.js';
+import { THREE, clamp, damp, dampAngle, wrapAngle, lerp, rand, TAU, DEG, fxLayer } from './engine.js';
 import { WEAPONS } from './weapons.js';
 import { ABIL } from './abilities.js';
 
@@ -13,9 +13,10 @@ export const BASIC = { basic: { elem: 'normal', kb: 4 }, great: { elem: 'fire', 
   whip: { elem: 'poison', kb: 3 }, claws: { elem: 'bleed', kb: 2 }, frostblade: { elem: 'ice', kb: 4, slow: [0.55, 1.6] }, maul: { elem: 'shock', kb: 9, heavy: true, stun: 0.4 }, reaper: { elem: 'void', kb: 5 } };
 const HEAVY_ANIMS = { heavy: 1, slam: 1, jump: 1 };
 // mods: everything that changes how you fight (upgrade picks + armor). dmg: all damage, abil: E/R/T damage, swing: normal attacks,
-// crit: extra crit chance, armorK: armor effects, def: damage taken is cut by this share
+// crit: extra crit chance, armorK: armor effects, def: damage taken is cut by this share, spd: move speed, hpK: max HP factor.
+// Armor effects (see armor.js): block, regen, chillHit, leech, burnHit and the 4-piece bonuses prism, permafrost, undying, magma
 export const newMods = () => ({ dmg: 1, cd: 1, aoe: 1, range: 1, dotK: 1, durK: 1, atk: 1, ultK: 1, vamp: 0, hp: 0, shock: 0, chain: 0, echo: 0, burn: 0, toxic: 0, frost: 0,
-  abil: 1, swing: 1, crit: 0, armorK: 1, picks: [] });
+  abil: 1, swing: 1, crit: 0, armorK: 1, def: 0, spd: 1, hpK: 1, block: 0, regen: 0, chillHit: 0, leech: 0, burnHit: 0, prism: false, permafrost: false, undying: false, magma: false, armorFx: false, picks: [] });
 // which upgrades show on your weapon (fire, goo, frost, sparks...): a small bitmask that is also sent to the party
 export const auraBits = m => (m.burn ? 1 : 0) | (m.toxic ? 2 : 0) | (m.frost ? 4 : 0) | (m.chain ? 8 : 0) | (m.vamp ? 16 : 0) | (m.echo ? 32 : 0) | (m.shock ? 64 : 0) | (m.dmg * (m.swing || 1) > 1.5 ? 128 : 0);
 const _ab = new THREE.Vector3(), _at = new THREE.Vector3();
@@ -54,7 +55,8 @@ export class Player {
   constructor(game, o) {
     this.g = game; this.id = o.id; this.name = o.name; this.color = o.color; this.bean = o.bean; this.setWeapon(o.wid);
     this.x = 0; this.z = 0; this.y = 0; this.vy = 0; this.vx = 0; this.vz = 0; this.yaw = Math.PI; this.r = 0.42;
-    this.mods = o.mods || newMods(); this.maxHp = BASE_HP + this.mods.hp; this.hp = this.maxHp; this.alive = true;
+    this.mods = o.mods || newMods(); this.maxHp = Math.round((BASE_HP + this.mods.hp) * (this.mods.hpK || 1)); this.hp = this.maxHp; this.alive = true;
+    this.prismT = 0; this.undyT = 0;      // armor set bonuses that recharge: the crystal shield and the grave's last stand
     this.rollT = 0; this.rollCd = 0; this.rdx = 0; this.rdz = 1; this.inv = 0; this.lockT = 0; this.lockK = 1; this.noAtk = false; this.mv = null;
     this.atkT = 0; this.ci = 0; this.lastAtk = -9; this.buffer = 0; this.aimYaw = Math.PI; this.faceT = 0;
     this.cd = { E: 0, R: 0, T: 0 }; this.ult = 0; this.vanishT = 0; this.chillT = 0; this.critNext = false; this.busyWeapon = 0; this.hurtT = 0; this.stats = { dmg: 0, kills: 0 };
@@ -79,6 +81,12 @@ export class Player {
     const g = this.g;
     this.cd.E = Math.max(0, this.cd.E - dt); this.cd.R = Math.max(0, this.cd.R - dt); this.cd.T = Math.max(0, this.cd.T - dt);
     this.rollCd -= dt; this.inv -= dt; this.lockT -= dt; this.atkT -= dt; this.buffer -= dt; this.faceT -= dt; this.hurtT -= dt;
+    const M = this.mods; this.prismT = Math.max(0, this.prismT - dt); this.undyT = Math.max(0, this.undyT - dt);
+    if (M.prism) {
+      if (this.prismT <= 0 && !this.prismOn) { this.prismOn = true; if (this.alive && g.time > 1) { g.fx.burst('magic', this.x, 1, this.z, { n: 8, cols: ['#ffffff', '#c9b8ff', '#6a4fc4'] }); g.sfx('ice', this.x, this.z, 0.5); } }
+      this.prismShards(dt);
+    }
+    if (M.regen && this.alive && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * M.regen * (M.armorK || 1) * dt);
     if (this.chillT > 0) { this.chillT -= dt; if (Math.random() < 0.35) g.fx.spawn({ x: this.x + rand(-0.4, 0.4), y: rand(0.3, 1.4), z: this.z + rand(-0.4, 0.4), vy: rand(-0.2, 0.3), life: 0.6, s0: 0.14, s1: 0.03, col: '#dff8ff', f: 11, vr: rand(-3, 3) }); }
     if (this.vanishT > 0) { this.vanishT -= dt; this.setGhost(this.vanishT > 0); }
     if (!this.alive || frozen) { this.syncBean(dt, frozen); return; }
@@ -95,7 +103,7 @@ export class Player {
     }
     // ----- movement -----
     let mx = inp ? inp.move.x : 0, mz = inp ? inp.move.z : 0;
-    let k = 1; if (this.atkT > 0) k = 0.32; if (this.lockT > 0) k = Math.min(k, this.lockK); if (this.chillT > 0) k *= 0.65;
+    let k = this.mods.spd || 1; if (this.atkT > 0) k *= 0.32; if (this.lockT > 0) k = Math.min(k, this.lockK); if (this.chillT > 0) k *= 0.65;
     if (this.mv) {
       const M = this.mv; M.t += dt; const u = Math.min(1, M.t / M.dur), e = M.ease ? 1 - Math.pow(1 - u, 2.2) : u;
       this.x = lerp(M.x0, M.x1, e); this.z = lerp(M.z0, M.z1, e); this.y = M.h * 4 * u * (1 - u);
@@ -124,6 +132,19 @@ export class Player {
   syncBean(dt = 0, frozen) {
     const b = this.bean; b.root.position.set(this.x, this.y, this.z); b.root.rotation.y = this.yaw;
     if (dt > 0 || frozen) b.update(frozen ? 0 : dt, { speed: Math.hypot(this.vx, this.vz), grounded: this.y <= 0.001 && !(this.mv && this.mv.h > 0), vy: this.vy, roll: this.rollT > 0 ? 1 - this.rollT / ROLL_T : -1, dead: !this.alive, downed: false });
+  }
+  // the crystal set's shield, while it is up: three glowing shards circle your bean
+  prismShards(dt) {
+    let P = this._prism;
+    if (!P) {
+      P = this._prism = new THREE.Group(); const mat = new THREE.MeshBasicMaterial({ color: '#c9b8ff', toneMapped: false }), geo = new THREE.OctahedronGeometry(0.09, 0).scale(0.7, 1.6, 0.7);
+      for (let i = 0; i < 3; i++) P.add(new THREE.Mesh(geo, mat));
+      fxLayer(P); this.bean.root.add(P);
+    }
+    P.visible = this.prismOn && this.alive && this.vanishT <= 0;
+    if (!P.visible) return;
+    const t = this.g.time;
+    P.children.forEach((m, i) => { const a = t * 2.2 + i * TAU / 3; m.position.set(Math.cos(a) * 0.72, 0.85 + Math.sin(t * 3 + i * 2) * 0.12, Math.sin(a) * 0.72); m.rotation.y = a * 2; });
   }
   setGhost(on) { const m = this.bean.mat; if (on === this._ghost) return; this._ghost = on; m.transparent = on; m.opacity = on ? 0.35 : 1; m.needsUpdate = true; }
   land() { this.g.fx.burst('dust', this.x, 0, this.z, { n: 5, scale: 0.8 }); this.g.sfx('land', this.x, this.z, 0.5); }
@@ -196,14 +217,33 @@ export class Player {
     if (!this.alive) return false;
     if (this.inv > 0 || this.rollT > 0 || (this.mv && this.mv.h > 0.5)) { if (Math.hypot(this.x - d.x, this.z - d.z) < d.r + 0.5) this.g.fx.num(this.x, 2.3, this.z, 'DODGE', 'dodge'); return false; }
     if (Math.hypot(this.x - d.x, this.z - d.z) > d.r + 0.4) return false;
-    const dmg = Math.round(d.dmg);
+    const M = this.mods, g = this.g;
+    // armor: the crystal set's shield takes a whole hit, shard block can stop one, defense makes the rest smaller
+    if (M.prism && this.prismOn) {
+      this.prismOn = false; this.prismT = 10; this.inv = Math.max(this.inv, 0.35);
+      g.fx.num(this.x, 2.4, this.z, 'PRISM BLOCK', 'block'); g.fx.burst('magic', this.x, 1, this.z, { n: 16, cols: ['#ffffff', '#c9b8ff', '#8ae8ff'] }); g.fx.burst('ice', this.x, 1, this.z, { n: 8 });
+      g.fx.ring({ x: this.x, z: this.z, r0: 0.4, r1: 1.8, dur: 0.3, cols: ['#ffffff', '#c9b8ff', '#6a4fc4'], flash: false }); g.sfx('shatter', this.x, this.z, 0.8); this.bean.bounce(0.6);
+      return false;
+    }
+    if (M.block && Math.random() < M.block * (M.armorK || 1)) {
+      g.fx.num(this.x, 2.3, this.z, 'BLOCK', 'block'); g.fx.burst('magic', this.x, 1, this.z, { n: 8, cols: ['#ffffff', '#c9b8ff', '#6a4fc4'] }); g.sfx('ice', this.x, this.z, 0.7);
+      return false;
+    }
+    let dmg = Math.max(1, Math.round(d.dmg * (1 - clamp(M.def || 0, 0, 0.6))));
+    // the grave set's last stand: once a minute a knock-out blow leaves you standing
+    if (this.hp - dmg <= 0 && M.undying && this.undyT <= 0) {
+      this.undyT = 60; dmg = 0; this.hp = Math.max(this.hp, Math.round(this.maxHp * 0.3)); this.inv = Math.max(this.inv, 1.5);
+      g.fx.num(this.x, 2.6, this.z, 'UNDYING!', 'undying'); g.fx.burst('souls', this.x, 0.8, this.z, { n: 6 }); g.fx.burst('magic', this.x, 1, this.z, { n: 14, cols: ['#e0fff0', '#7dffb0', '#1f6e4a'] });
+      g.fx.ring({ x: this.x, z: this.z, r0: 0.5, r1: 3, dur: 0.5, cols: ['#e0fff0', '#7dffb0', '#1f6e4a'] }); g.sfx('souls', this.x, this.z, 1); g.flash('#7dffb0', 0.25);
+      return true;
+    }
     this.hp -= dmg; this.hurtT = 0.4; this.bean.hit(1);
     const dx = this.x - d.x, dz = this.z - d.z, L = Math.hypot(dx, dz) || 1, kb = d.kb || 3;
     this.vx += dx / L * kb; this.vz += dz / L * kb;
     this.g.fx.num(this.x, 2.2, this.z, dmg, 'hurt'); this.g.fx.burst('hit', this.x, 1, this.z, { cols: ['#ffffff', '#ff5050', '#8a0a1a'], scale: 0.8 });
     if (d.elem === 'poison') this.g.fx.burst('goo', this.x, 1, this.z, { n: 6 });
-    if (d.elem === 'ice') { this.chillT = 1.4; this.g.fx.burst('ice', this.x, 1, this.z, { n: 6 }); }   // frost spit chills you for a moment
-    if (d.elem === 'chill') { this.chillT = Math.max(this.chillT, 0.9); this.g.fx.burst('ice', this.x, 1, this.z, { n: 4 }); }   // so does the bite of a frozen pea
+    if (d.elem === 'ice' && !M.permafrost) { this.chillT = 1.4; this.g.fx.burst('ice', this.x, 1, this.z, { n: 6 }); }   // frost spit chills you for a moment
+    if (d.elem === 'chill' && !M.permafrost) { this.chillT = Math.max(this.chillT, 0.9); this.g.fx.burst('ice', this.x, 1, this.z, { n: 4 }); }   // so does the bite of a frozen pea (not with Permafrost)
     this.g.shake(0.3 + Math.min(0.5, dmg / 60), this.x, this.z, true); this.g.sfx('hurt', this.x, this.z); this.g.ui.hurt(dmg / this.maxHp);
     if (this.hp <= 0) this.die();
     return true;

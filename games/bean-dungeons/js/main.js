@@ -14,6 +14,7 @@ import { DIFF } from './sim.js';
 import { MAPS } from './maps.js';
 import { WEAPONS } from './weapons.js';
 import { newMods } from './player.js';
+import { applyArmor, packArmor } from './armor.js';
 
 class App {
   constructor() {
@@ -24,7 +25,7 @@ class App {
     this.stage.dist = S.zoom || CAM.dist;
     this.input = new Input(this.canvas); this.audio = new Audio(); this.ui = new UI(this);
     this.audio.vol.sfx = S.sfx; this.audio.vol.music = S.music;
-    this.me = { id: Math.random().toString(36).slice(2, 10), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false };
+    this.me = { id: Math.random().toString(36).slice(2, 10), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false, arm: packArmor(this.save.equipped()) };
     this.net = new Net(this.me);
     this.sel = { map: MAPS[this.save.d.map] ? this.save.d.map : 'crystal', mode: this.save.d.mode === 'infinity' ? 'infinity' : 'normal', diff: DIFF[this.save.d.diff] ? this.save.d.diff : 'medium' };
     this.settings = S; this.game = null; this.lastCfg = null;
@@ -68,10 +69,14 @@ class App {
     this.lobby.renderSummary(); if (this.net.code) this.net.send({ t: 'sel', sel: this.sel });
   }
   // ---------- runs ----------
+  // who comes along: everybody in the party (or just you), with their bean, weapon and armor
+  partyList() { const n = this.net, mine = { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm || 0 }; return n.code ? n.list().map(p => p.id === this.me.id ? mine : { id: p.id, name: p.name, color: p.color, wid: p.wid, arm: p.arm || 0 }) : [mine]; }
+  // your armor changed (inventory): your bean in the lobby and your party see it
+  gearChanged() { this.me.arm = packArmor(this.save.equipped()); this.net.updateProfile(); }
   pressPlay() {
     this.audio.init(); const n = this.net;
     if (n.code && !n.leader) { this.me.ready = !this.me.ready; n.updateProfile(); this.lobby.refresh(); this.audio.ui(this.me.ready ? 'ready' : 'click'); return; }
-    const party = n.code ? n.list().map(p => ({ id: p.id, name: p.name, color: p.color, wid: p.wid })) : [{ id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid }];
+    const party = this.partyList();
     const cfg = { ...this.sel, seed: (Math.random() * 1e9) | 0, party };
     if (n.code) n.send({ t: 'start', cfg });
     this.audio.ui('click'); this.startRun(cfg);
@@ -84,7 +89,8 @@ class App {
     this.lastCfg = cfg; this.net.inRun = !!this.net.code; this.me.ready = false;
     const n = this.net, host = !n.code || n.leader;
     this.game = new Game(this, { map: cfg.map, mode: cfg.mode, diff: cfg.diff, diffName: DIFF[cfg.diff] ? DIFF[cfg.diff].name : '', seed: cfg.seed, host,
-      me: { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, mods: newMods() }, party: cfg.party.some(p => p.id === this.me.id) ? cfg.party : [...cfg.party, { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid }] });
+      me: { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm, mods: applyArmor(newMods(), this.save.equipped()) },
+      party: cfg.party.some(p => p.id === this.me.id) ? cfg.party : [...cfg.party, { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm }] });
     this.save.stat('runs');
     this.audio.setMenu(false);
   }
@@ -93,7 +99,7 @@ class App {
     if (g.cfg.mode === 'infinity' && !g.ended && g.wave > 0) this.save.setBest(g.cfg.map, g.wave);   // leaving an Infinity run still counts
     this.save.stat('kills', this.game.local.stats.kills); this.save.write(); this.game.dispose(); this.game = null; this.ui.endRun(); this.net.inRun = false; this.input.reset(); }
   toLobby() { this.endGame(); if (this.shop.on) this.shop.close(); this.lobby.show(); this.lobby.renderCoins(); if (this.net.code) this.net.updateProfile(); }
-  playAgain() { if (!this.lastCfg) return this.toLobby(); const n = this.net; if (n.code && !n.leader) return this.toLobby(); const cfg = { ...this.lastCfg, seed: (Math.random() * 1e9) | 0, party: n.code ? n.list().map(p => ({ id: p.id, name: p.name, color: p.color, wid: p.wid })) : this.lastCfg.party }; if (n.code) n.send({ t: 'start', cfg }); this.startRun(cfg); }
+  playAgain() { if (!this.lastCfg) return this.toLobby(); const n = this.net; if (n.code && !n.leader) return this.toLobby(); const cfg = { ...this.lastCfg, seed: (Math.random() * 1e9) | 0, party: this.partyList() }; if (n.code) n.send({ t: 'start', cfg }); this.startRun(cfg); }
   leaveRun() { const n = this.net; if (n.code && this.game) { if (n.leader) n.send({ t: 'runend' }); else n.send({ t: 'quit' }); } this.toLobby(); }
   openShop() { this.lobby.hide(); this.shop.open(); }
   // ---------- parties ----------

@@ -19,7 +19,7 @@ export const UPGRADES = [
   { id: 'berserk', name: 'Berserker', icon: ['boots', 'fire'], max: 3, tag: 'Speed', desc: '+20% attack speed: faster swings and combos.', apply: m => { m.atk *= 1.2; } },
   { id: 'power', name: 'Ability Power', icon: ['nova', 'void'], max: 3, tag: 'Abilities', desc: '+30% damage for E, R and T. Their effects glow brighter.', apply: m => { m.abil *= 1.3; } },
   { id: 'mastery', name: 'Weapon Mastery', icon: ['cuts', 'bleed'], max: 3, tag: 'Weapon', desc: '+20% damage on normal attacks and +6% critical hit chance.', apply: m => { m.swing *= 1.2; m.crit += 0.06; } },
-  { id: 'forge', name: 'Armor Forge', icon: ['shield', 'holy'], max: 2, tag: 'Armor', desc: 'The special effects of your armor (burning, chill, poison, crystal power, curses) get 50% stronger.', need: p => p && p.armorFx, apply: m => { m.armorK *= 1.5; } },
+  { id: 'forge', name: 'Armor Forge', icon: ['shield', 'holy'], max: 2, tag: 'Armor', desc: 'The special effects of your armor (shard block, regrowth, frostbite, soul drain, ember touch) get 50% stronger.', need: p => !!(p && p.mods && p.mods.armorFx), apply: m => { m.armorK *= 1.5; } },
   { id: 'skin', name: 'Thick Skin', icon: ['heart', 'holy'], max: 3, tag: 'Health', desc: '+50 max HP, and heal to full right now.', apply: (m, p) => { m.hp += 50; if (p) { p.maxHp += 50; p.hp = p.maxHp; } } }
 ];
 export const UPG = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
