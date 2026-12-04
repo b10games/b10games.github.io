@@ -262,7 +262,7 @@ export class Bean {
     this.stars.visible = !!st.downed && !st.dead; if (this.stars.visible) this.stars.rotation.y += dt * 4;
     // ---- weapon and arms ----
     this.root.updateMatrixWorld(true);
-    if (W) this.placeWeapons(st, P);
+    if (W) { this.placeWeapons(st, P); for (const w of this.wpn) if (w.userData.tick) w.userData.tick(dt, this); }   // live parts: whip lash, orbs, sparks
     // ---- face ----
     if (this.exprT > 0) this.exprT -= dt;
     const ex = (st.dead ? 'dead' : null) || (this.exprT > 0 ? this.expr : null) || P.expr || 'smile';

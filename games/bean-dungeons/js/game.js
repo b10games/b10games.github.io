@@ -238,7 +238,7 @@ export class Game {
       if (B.n >= 90) break;
       const e = this.sim.byId.get(h.id); if (!e || e.st === 'dead') continue;
       if (Math.hypot(e.x - pl.x, e.z - pl.z) > 24) continue;
-      B.n++; ok.push({ id: h.id, dmg: clamp(+h.dmg || 0, 0, cap), elem: typeof h.elem === 'string' ? h.elem : 'normal', crit: !!h.crit, kb: clamp(+h.kb || 0, 0, 14), kx: clamp(+h.kx || 0, -1, 1), kz: clamp(+h.kz || 0, -1, 1), stun: clamp(+h.stun || 0, 0, 3), slow: Array.isArray(h.slow) ? [clamp(+h.slow[0] || 0, 0, 0.8), clamp(+h.slow[1] || 0, 0, 5)] : undefined, freeze: clamp(+h.freeze || 0, 0, 4), up: clamp(+h.up || 0, 0, 10), dotK: clamp(+h.dotK || 1, 1, 4), durK: clamp(+h.durK || 1, 1, 4) });
+      B.n++; ok.push({ id: h.id, dmg: clamp(+h.dmg || 0, 0, cap), elem: typeof h.elem === 'string' ? h.elem : 'normal', crit: !!h.crit, kb: clamp(+h.kb || 0, -8, 14), kx: clamp(+h.kx || 0, -1, 1), kz: clamp(+h.kz || 0, -1, 1), stun: clamp(+h.stun || 0, 0, 3), slow: Array.isArray(h.slow) ? [clamp(+h.slow[0] || 0, 0, 0.8), clamp(+h.slow[1] || 0, 0, 5)] : undefined, freeze: clamp(+h.freeze || 0, 0, 4), up: clamp(+h.up || 0, 0, 10), dotK: clamp(+h.dotK || 1, 1, 4), durK: clamp(+h.durK || 1, 1, 4) });
     }
     if (ok.length) this.sim.applyHits(pid, ok);
   }

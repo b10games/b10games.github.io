@@ -1,7 +1,7 @@
-// The 40 weapon abilities (E, R, T for each weapon) + the ultimate list. Every ability is a short script:
+// The weapon abilities (E, R, T for each of the 15 weapons) + the 15 ultimates. Every ability is a short script:
 // it plays bean animations, spawns effects at set times and deals damage. The script runs on every machine
 // so everybody sees it, but only the caster's own machine decides who got hit (the host checks it).
-import { THREE, clamp, lerp, rng, TAU, DEG, rand, wrapAngle, G } from './engine.js';
+import { THREE, clamp, lerp, rng, TAU, DEG, rand, wrapAngle, G, T } from './engine.js';
 import { WEAPONS } from './weapons.js';
 import { ELEM_COLS, PF } from './fx.js';
 
@@ -9,6 +9,20 @@ const C = ELEM_COLS;
 const segDist = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz; const t = L ? clamp(((px - ax) * dx + (pz - az) * dz) / L, 0, 1) : 0; return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
 const Y = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 const DISC = new THREE.CircleGeometry(1, 40); DISC.rotateX(-Math.PI / 2); DISC.userData.keep = true;
+const SPH = new THREE.SphereGeometry(1, 14, 10), CONE = new THREE.ConeGeometry(1, 1, 6);
+// a slithering venom serpent (Viper Strike): body spheres trailing behind a head that points along +Z
+function serpentMesh(cols, s = 1) {
+  const g = new THREE.Group(), body = [], skin = T('#2f6a2a'), belly = T(cols[1], { emissive: cols[2], ei: 0.35 });
+  for (let i = 0; i < 9; i++) { const r = (0.22 - i * 0.016) * s, m = new THREE.Mesh(SPH, i % 2 ? skin : belly); m.scale.setScalar(r); m.position.set(0, r, -i * 0.27 * s); g.add(m); body.push(m); }
+  const head = new THREE.Group(); head.position.set(0, 0.26 * s, 0.24 * s); g.add(head);
+  const sk = new THREE.Mesh(SPH, skin); sk.scale.set(0.25 * s, 0.17 * s, 0.36 * s); head.add(sk);
+  for (const k of [-1, 1]) {
+    const e = new THREE.Mesh(SPH, G('#fff27a')); e.scale.setScalar(0.05 * s); e.position.set(k * 0.14 * s, 0.08 * s, 0.12 * s); head.add(e);
+    const f = new THREE.Mesh(CONE, T('#ffffff')); f.scale.set(0.03 * s, 0.13 * s, 0.03 * s); f.rotation.x = Math.PI; f.position.set(k * 0.08 * s, -0.12 * s, 0.26 * s); head.add(f);
+  }
+  g.userData.body = body; g.userData.head = head;
+  return g;
+}
 export const ELEM_NAME = { normal: 'Physical', fire: 'Fire', poison: 'Poison', ice: 'Ice', shock: 'Lightning', bleed: 'Bleed', blast: 'Explosive', void: 'Void', holy: 'Holy' };
 export const NOMODS = { dmg: 1, cd: 1, aoe: 1, range: 1, dotK: 1, durK: 1 };
 
@@ -102,7 +116,7 @@ class Ctx {
   // a crack of glowing spikes / rocks from the ground: pts [[x,z]...]
   spikes(pts, o = {}) { return this.fx.spikes({ pts, col: o.col || this.cols[1], glow: o.glow ?? this.cols[1], h: o.h ?? 1.6, r: o.r ?? 0.3, dur: o.dur ?? 1.1, stagger: o.stagger ?? 0.02 }); }
   // ---------- projectiles ----------
-  // o: { x, z, y, yaw, speed, range, r, mul, elem, kb, up, stun, slow, freeze, pierce, vis ('crescent'|'weapon'|'orb'|'knife'), cols, span, r0, r1,
+  // o: { x, z, y, yaw, speed, range, r, mul, elem, kb, up, stun, slow, freeze, pierce, vis ('crescent'|'weapon'|'orb'|'knife') or mesh (any 3D object, +Z forward), cols, span, r0, r1,
   //      spin (turns/s), ret (comes back), onHit(e, p), onEnd(p), noWall, scale, life, trail }
   proj(o) {
     const yaw = o.yaw ?? this.yaw, sp = o.speed ?? 18, range = o.range ?? 12, cols = o.cols || this.cols, fx = this.fx;
@@ -120,6 +134,7 @@ class Ctx {
       mesh.add(inner); mesh.position.set(p.x, p.y, p.z); mesh.rotation.y = yaw; this.w.stage.scene.add(mesh);
       if (o.trail !== false) { trail = fx.trail(cols, 0.16); }
     } else if (o.vis === 'orb') mesh = fx.orb({ x: p.x, y: p.y, z: p.z, r: o.orbR ?? 0.45, col: cols[1], rim: cols[0], dur: life });
+    else if (o.mesh) { mesh = new THREE.Group(); inner = o.mesh; mesh.add(inner); mesh.position.set(p.x, p.y, p.z); mesh.rotation.y = yaw; this.w.stage.scene.add(mesh); }
     const tipA = new THREE.Vector3(), tipB = new THREE.Vector3();
     const end = () => { if (p.done) return; p.done = true; if (o.onEnd) o.onEnd(p); if (inner) mesh.removeFromParent(); else if (mesh && mesh.material && mesh.material.uniforms) mesh.material.uniforms.alpha.value = 0; if (trail) { trail.sink(-1); setTimeout(() => fx.removeTrail(trail), 400); } if (mesh && !inner) mesh.visible = false; };
     this.add({ update: dt => {
@@ -147,7 +162,7 @@ class Ctx {
       if (o.each) o.each(p, dt);
       if (p.t > life) { end(); return false; }
       return true;
-    } });
+    }, kill: () => { p.done = true; if (inner) mesh.removeFromParent(); else if (mesh) mesh.visible = false; if (trail) fx.removeTrail(trail); } });
     return p;
   }
   // ---------- lingering areas ----------
@@ -493,7 +508,7 @@ export const ABIL = {
           for (const e of c.circle(x, z, 1.9)) { const lt = last.get(e.id) ?? -9; if (t - lt < 0.3) continue; last.set(e.id, t); c.deal([e], 0.95, { kb: 3, from: [c.cx, c.cz] }); c.fx.burst('hit', e.x, 1, e.z, { cols: c.cols, scale: 0.7 }); }
           if (Math.random() < 0.4) c.burst('souls', x, 0.5, z, { n: 1 });
           if (k >= 1) { g.removeFromParent(); tr.sink(-1); setTimeout(() => c.fx.removeTrail(tr), 400); if (c.b) c.b.showWeapon(true); c.sfx('catch'); }
-        });
+        }).kill = () => { g.removeFromParent(); c.fx.removeTrail(tr); if (c.b) c.b.showWeapon(true); };
       });
     } }),
 
@@ -580,6 +595,253 @@ export const ABIL = {
         c.boom(c.cx, c.cz, r, { shake: 1 }); c.ring(c.cx, c.cz, r * 1.15, { dur: 0.7 }); c.fx.pillar({ x: c.cx, z: c.cz, r: 2, h: 10, dur: 0.5, col: c.cols[1], rim: '#ffffff' });
         c.stop(0.1); c.flash('#ffd0ff', 0.35); c.sfx('nova');
       });
+    } }),
+
+  // ===== Venom Whip: reach, pulls, poison =====
+  venom_lash: ab({ name: 'Venom Lash', slot: 'E', elem: 'poison', cd: 5, mul: 1.7, aoe: '8 m line · pulls', type: 'Line', icon: ['whip', 'poison'],
+    desc: 'Crack the whip 8 m forward. Every pea on the line is poisoned and yanked toward you.',
+    run(c) {
+      const [lx, lz] = c.reach(...c.fwd(c.L(8)));
+      c.anim('slashV', { dur: 0.42 }); c.lock(0.42, 0); c.sfx('whoosh');
+      c.at(0.23, () => {
+        const x0 = c.cx, z0 = c.cz, dx = lx - x0, dz = lz - z0, L = Math.hypot(dx, dz) || 1, sx = -dz / L, sz = dx / L;
+        // the lash: a wave of short streaks that ends in a crack
+        let px = x0, pz = z0;
+        for (let i = 1; i <= 8; i++) { const k = i / 8, w = Math.sin(k * Math.PI * 2.5) * 0.45 * (1 - k * 0.5), x = x0 + dx * k + sx * w, z = z0 + dz * k + sz * w; c.streak(px, pz, x, z, { w: 0.5, dur: 0.34, a: 2, y: 0.95 - (i - 1) / 8 * 0.5, y1: 0.95 - k * 0.5 }); px = x; pz = z; }
+        c.burst('sparks', lx, 0.5, lz, { n: 12 }); c.burst('poison', lx, 0.4, lz, { n: 10 }); c.ring(lx, lz, c.A(1.4), { dur: 0.3 });
+        c.deal(c.line(x0, z0, lx, lz, c.A(1.8)), 1.7, { kb: -6, from: [x0, z0] });
+        c.sfx('crack', lx, lz); c.shake(0.25);
+      });
+    } }),
+  serpent_coil: ab({ name: 'Serpent Coil', slot: 'R', elem: 'poison', cd: 10, mul: 0.9, aoe: '5 m circle · 3 hits', type: 'AOE', icon: ['coil', 'poison'],
+    desc: 'Whirl the whip around you three times, lashing every pea within 5 m, then leave a pool of venom that poisons them for 3 seconds.',
+    run(c) {
+      c.lock(1.15, 0.5); c.sfx('whoosh');
+      const spin = i => { if (i < 3) c.anim('spin', { dur: 0.36, onEnd: () => spin(i + 1) }); };
+      spin(0);
+      c.every(0.14, 0.36, 3, i => {
+        const r = c.A(5); c.deal(c.circle(c.cx, c.cz, r), 0.9, { kb: i === 2 ? 6 : 2 });
+        c.slash({ span: 360, r0: 1.6, r1: r, dur: 0.34, y: 0.6 + i * 0.18, sweep: 0.5, a: 1.2 }); c.burst('poison', c.cx, 0.6, c.cz, { n: 6 });
+        c.sfx('crack', null, null, 0.6); c.shake(0.2);
+      });
+      c.at(1.1, () => { c.zone({ x: c.cx, z: c.cz, r: c.A(4.5), dur: 3, every: 0.5, mul: 0.3, elem: 'poison', kind: 'poison' }); c.burst('poison', c.cx, 0.3, c.cz, { n: 16, scale: 1.5 }); c.sfx('hiss'); });
+    } }),
+  viper_strike: ab({ name: 'Viper Strike', slot: 'T', elem: 'poison', cd: 15, mul: 4.0, aoe: '12 m · pierces', type: 'Projectile', icon: ['serpent', 'poison'],
+    desc: 'Send a giant venom serpent slithering 12 m forward. It bites through every pea in its path and bursts into a pool of poison at the end.',
+    run(c) {
+      c.anim('slashV', { dur: 0.48 }); c.lock(0.48, 0.2); c.sfx('hiss');
+      c.at(0.24, () => {
+        const sn = serpentMesh(c.cols, 1.35), B = sn.userData.body, H = sn.userData.head; let t = 0;
+        const [bx, bz] = c.fwd(1.2, c.yaw, c.cx, c.cz); c.burst('poison', bx, 0.3, bz, { n: 12 }); c.burst('dust', bx, 0, bz, { n: 5 });
+        c.proj({ mesh: sn, speed: 13, range: c.L(12), r: c.A(1.4), mul: 4.0, kb: 4, up: 3, y: 0, pierce: true, sparks: false,
+          each: (p, dt) => {
+            t += dt; for (let i = 0; i < B.length; i++) B[i].position.x = Math.sin(t * 15 - i * 0.8) * 0.22 * (0.3 + i / B.length); H.position.x = Math.sin(t * 15 + 0.8) * 0.07;
+            if (Math.random() < 0.6 * c.fx.q) c.fx.spawn({ x: p.x + rand(-0.3, 0.3), y: 0.15, z: p.z + rand(-0.3, 0.3), vy: rand(0.3, 1), life: 0.6, s0: 0.25, s1: 0.05, col: Math.random() < 0.5 ? c.cols[1] : '#c8ff6a', f: PF.bubble, drag: 1 });
+          },
+          onHit: (e) => { c.burst('poison', e.x, 0.8, e.z, { n: 6 }); c.sfx('bite', e.x, e.z, 0.7); },
+          onEnd: (p) => { c.zone({ x: p.x, z: p.z, r: c.A(3), dur: 3, every: 0.5, mul: 0.35, elem: 'poison', kind: 'poison' }); c.boom(p.x, p.z, c.A(3), { cols: C.poison, dome: false, shake: 0.35 }); c.sfx('splat', p.x, p.z); } });
+      });
+    } }),
+
+  // ===== Dragon Claws: speed, burning claw marks, pounces =====
+  rending_dash: ab({ name: 'Rending Dash', slot: 'E', elem: 'fire', cd: 5, mul: 1.5, aoe: '2 dashes · 4 m', type: 'Line', icon: ['clawdash', 'fire'],
+    desc: 'Two lightning-fast zig-zag dashes. Each one rakes the peas in your path with burning claw marks.',
+    run(c) {
+      c.iframes(0.42); c.lock(0.4, 0); c.sfx('dash');
+      let px = c.x, pz = c.z;
+      c.every(0, 0.18, 2, i => {
+        const a = c.yaw + (i ? 0.45 : -0.45), [tx, tz] = c.reach(px + Math.sin(a) * c.L(4.2), pz + Math.cos(a) * c.L(4.2), px, pz), sx = Math.cos(a), sz = -Math.sin(a);
+        c.face(a); c.anim('double', { dur: 0.18, mirror: i === 1 }); c.dash(tx, tz, 0.12);
+        for (const k of [-1, 0, 1]) c.streak(px + sx * k * 0.35, pz + sz * k * 0.35, tx + sx * k * 0.35, tz + sz * k * 0.35, { w: 0.32, dur: 0.5, a: 2.2 });
+        c.deal(c.line(px, pz, tx, tz, c.A(2)), 1.5, { kb: 4, from: [px, pz] });
+        c.burst('fire', tx, 0.4, tz, { n: 6 }); c.sfx('slash', tx, tz, 0.8); px = tx; pz = tz;
+      });
+    } }),
+  claw_frenzy: ab({ name: 'Claw Frenzy', slot: 'R', elem: 'bleed', cd: 10, mul: 0.8, aoe: 'Cone 3.6 m · 8 hits', type: 'Cone', icon: ['frenzy', 'bleed'],
+    desc: 'Go into a frenzy: eight savage claw swipes in front of you, each one making the peas bleed more. The last swipe bursts into flame.',
+    run(c) {
+      c.lock(1.3, 0.3); c.sfx('claw');
+      const fl = i => { if (i < 4) c.anim('flurry', { dur: 0.26, mirror: i % 2 === 1, onEnd: () => fl(i + 1) }); else c.anim('cross', { dur: 0.3 }); };
+      fl(0);
+      c.every(0.06, 0.13, 8, i => {
+        const a = c.yaw + (c.R() - 0.5) * 1.6, d = 1.2 + c.R() * 1.8, x = c.cx + Math.sin(a) * d, z = c.cz + Math.cos(a) * d;
+        for (const k of [-1, 0, 1]) c.slash({ x: x + Math.cos(a) * k * 0.28, z: z - Math.sin(a) * k * 0.28, yaw: a + Math.PI / 2, span: 90, r0: 0.25, r1: 1.4, dur: 0.22, roll: i % 2 ? 0.9 : -0.9, y: 1, dir: i % 2 ? 1 : -1, a: 1.4 });
+        c.deal(c.arc(c.cx, c.cz, c.yaw, 140, c.A(3.6)), 0.8, { kb: 1.5, elem: i === 7 ? 'fire' : 'bleed' });
+        c.burst('bleed', x, 0.9, z, { n: 3 }); if (i % 2 === 0) c.sfx('slash', null, null, 0.6);
+      });
+      c.at(1.06, () => { const [x, z] = c.fwd(1.8, c.yaw, c.cx, c.cz); c.burst('fire', x, 0.5, z, { n: 16, scale: 1.3 }); c.light(x, z, '#ff8a2a', 6, 8, 0.4); c.shake(0.35); c.sfx('explode', x, z, 0.5); });
+    } }),
+  dragon_pounce: ab({ name: 'Dragon Pounce', slot: 'T', elem: 'fire', cd: 15, mul: 9, aoe: '4 m landing', type: 'AOE', icon: ['pounce', 'fire'],
+    desc: 'Pounce on your target like a dragon (or 8 m ahead) and land in a burst of fire that rakes every pea within 4 m with burning claw marks.',
+    run(c) {
+      const e = c.tgt ? c.foes().find(f => f.id === c.tgt) : null;
+      const [tx, tz] = e && Math.hypot(e.x - c.x, e.z - c.z) < c.L(11) ? c.reach(e.x, e.z) : c.aim(c.L(8), 2);
+      c.face(Math.atan2(tx - c.x, tz - c.z));
+      c.anim('jump', { dur: 0.62 }); c.leap(tx, tz, 0.5, 3.2); c.iframes(0.6); c.lock(0.7, 0); c.sfx('jump'); c.sfx('dragon', null, null, 0.5);
+      c.fx.decal({ x: tx, z: tz, r: c.A(4), dur: 0.5, col: '#ff6a1a' });
+      c.tick(0.5, () => { if (Math.random() < 0.8) c.burst('fire', c.cx + rand(-0.3, 0.3), 1, c.cz + rand(-0.3, 0.3), { n: 2 }); });
+      c.at(0.5, () => {
+        const r = c.A(4), a = c.yaw + 0.6, sx = Math.cos(a), sz = -Math.sin(a);
+        c.deal(c.circle(tx, tz, r), 9, { kb: 9, up: 5, heavy: true, from: [tx, tz] });
+        c.boom(tx, tz, r, { cols: C.fire, shake: 0.7 });
+        for (const k of [-1, 0, 1]) c.streak(tx - Math.sin(a) * r * 0.8 + sx * k * 0.5, tz - Math.cos(a) * r * 0.8 + sz * k * 0.5, tx + Math.sin(a) * r * 0.8 + sx * k * 0.5, tz + Math.cos(a) * r * 0.8 + sz * k * 0.5, { w: 0.45, dur: 0.7, a: 2.2, y: 0.2, cols: C.fire });
+        c.burst('fire', tx, 0.3, tz, { n: 24, scale: 1.5 }); c.stop(0.08); c.sfx('explode'); c.flash('#ffb060', 0.2);
+      });
+    } }),
+
+  // ===== Frostblade: chills, ice spikes, freezing =====
+  glacial_lunge: ab({ name: 'Glacial Lunge', slot: 'E', elem: 'ice', cd: 5, mul: 1.5, aoe: '6 m line', type: 'Line', icon: ['icicle', 'ice'],
+    desc: 'Lunge 6 m forward over a path of ice. Ice spikes burst up behind you and every pea you pass is chilled and slowed.',
+    run(c) {
+      const x0 = c.x, z0 = c.z, [ex, ez] = c.reach(...c.fwd(c.L(6))), sx = Math.cos(c.yaw), sz = -Math.sin(c.yaw);
+      c.anim('dash', { dur: 0.36 }); c.dash(ex, ez, 0.2); c.iframes(0.3); c.lock(0.32, 0); c.sfx('dash'); c.sfx('ice', null, null, 0.6);
+      c.at(0.04, () => c.streak(x0, z0, ex, ez, { w: 1.5, dur: 0.45 }));
+      c.every(0.05, 0.025, 7, i => { const k = (i + 1) / 8, x = lerp(x0, ex, k), z = lerp(z0, ez, k), s = i % 2 ? 1 : -1; c.spikes([[x + sx * s * 0.6, z + sz * s * 0.6], [x - sx * s * 0.35, z - sz * s * 0.35]], { col: '#d6f4ff', glow: '#6ad8ff', h: 0.9 + k * 0.5, r: 0.22, dur: 0.9 }); c.burst('ice', x, 0.2, z, { n: 2 }); });
+      c.at(0.2, () => { c.deal(c.line(x0, z0, ex, ez, c.A(2.2)), 1.5, { kb: 3, slow: [0.5, 2.5], from: [x0, z0] }); c.slash({ x: ex, z: ez, span: 200, r0: 0.6, r1: c.A(2.4), dur: 0.3, dir: -1 }); c.shake(0.25); c.sfx('slash'); });
+    } }),
+  frost_nova: ab({ name: 'Frost Nova', slot: 'R', elem: 'ice', cd: 10, mul: 2.2, aoe: '5 m circle', type: 'AOE', icon: ['icenova', 'ice'],
+    desc: 'Plant the blade and explode in a ring of frost. Every pea within 5 m is frozen solid for 1.5 seconds.',
+    run(c) {
+      c.anim('plant', { dur: 0.55 }); c.lock(0.62, 0); c.sfx('charge');
+      c.at(0.3, () => {
+        const r = c.A(5), x = c.cx, z = c.cz;
+        c.deal(c.circle(x, z, r), 2.2, { kb: 3, up: 2, freeze: 1.5 });
+        c.ring(x, z, r, { dur: 0.5 }); c.ring(x, z, r * 0.65, { dur: 0.35 });
+        c.fx.dome({ x, y: 0, z, r0: 0.6, r1: r * 0.9, dur: 0.45, col: '#9fe8ff', rim: '#ffffff', squash: 0.35, a: 0.8 });
+        const pts = []; for (let k = 0; k < 16; k++) { const a = k / 16 * TAU + c.R() * 0.2, rr = r * (0.7 + c.R() * 0.25); pts.push([x + Math.cos(a) * rr, z + Math.sin(a) * rr]); }
+        c.spikes(pts, { col: '#d6f4ff', glow: '#6ad8ff', h: 1.5, r: 0.3, dur: 1.5, stagger: 0.006 });
+        c.burst('ice', x, 0.4, z, { n: 18, scale: 1.5 }); c.light(x, z, '#9fe8ff', 7, 11, 0.5); c.shake(0.45); c.stop(0.05); c.sfx('freeze'); c.sfx('shatter', null, null, 0.6);
+      });
+    } }),
+  avalanche: ab({ name: 'Avalanche', slot: 'T', elem: 'ice', cd: 15, mul: 2.0, aoe: 'Cone 10 m · 3 waves', type: 'Cone', icon: ['avalanche', 'ice'],
+    desc: 'Leap up and slam the ground: three waves of giant ice spikes roll forward in a cone and throw the peas into the air. The last wave freezes them.',
+    run(c) {
+      const [tx, tz] = c.reach(...c.fwd(c.L(1.6))), yaw = c.yaw;
+      c.anim('jump', { dur: 0.6 }); c.leap(tx, tz, 0.48, 2.4); c.iframes(0.55); c.lock(1.0, 0); c.sfx('jump');
+      c.at(0.48, () => { c.ring(tx, tz, c.A(2.6), { dur: 0.35 }); c.burst('ice', tx, 0.2, tz, { n: 12 }); c.shake(0.5); c.stop(0.05); c.sfx('slam'); });
+      const hit = new Set();
+      c.every(0.52, 0.17, 3, i => {
+        const d = c.A(2.6 + i * 3), n = 7 + i * 4, pts = [], fx = tx + Math.sin(yaw) * d, fz = tz + Math.cos(yaw) * d;
+        for (let k = 0; k < n; k++) { const a = yaw + (k / (n - 1) - 0.5) * 1.25 + (c.R() - 0.5) * 0.08, dd = d + (c.R() - 0.5) * 0.8; pts.push([tx + Math.sin(a) * dd, tz + Math.cos(a) * dd]); }
+        c.spikes(pts, { col: '#d6f4ff', glow: '#6ad8ff', h: 1.6 + i * 0.5, r: 0.36 + i * 0.06, dur: 1.2, stagger: 0.01 });
+        const L = c.arc(tx, tz, yaw, 76, d + 1.6).filter(e => Math.hypot(e.x - tx, e.z - tz) > d - 2.2 && !hit.has(e.id + ':' + i) && hit.add(e.id + ':' + i));
+        c.deal(L, 2.0, { kb: 4, up: 6, freeze: i === 2 ? 1.2 : 0, slow: [0.5, 2], from: [tx, tz] });
+        c.burst('ice', fx, 0.3, fz, { n: 10, scale: 1.2 }); c.light(fx, fz, '#9fe8ff', 5, 9, 0.35);
+        c.shake(0.35); c.sfx('ice', fx, fz); c.sfx('slam', fx, fz, 0.5);
+      });
+    } }),
+
+  // ===== Thunder Maul: crushing stuns, lightning =====
+  thunderclap: ab({ name: 'Thunderclap', slot: 'E', elem: 'shock', cd: 5, mul: 1.3, aoe: '4 m ring', type: 'AOE', icon: ['clap', 'shock'],
+    desc: 'Smash the maul into the ground with a clap of thunder. Peas within 4 m are shocked and stunned.',
+    run(c) {
+      c.anim('slam', { dur: 0.62 }); c.lock(0.62, 0); c.sfx('charge');
+      c.at(0.39, () => {
+        const [x, z] = c.fwd(1.3, c.yaw, c.cx, c.cz), r = c.A(4);
+        c.deal(c.circle(x, z, r), 1.3, { kb: 6, up: 2, stun: 0.8, heavy: true, from: [x, z] });
+        c.ring(x, z, r, { dur: 0.42, cols: C.shock }); c.ring(x, z, r * 0.55, { dur: 0.3 });
+        for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + c.R(); c.fx.bolt({ x, y: 0.3, z }, { x: x + Math.cos(a) * r, y: 0.15, z: z + Math.sin(a) * r }, { cols: C.shock, w: 0.22, dur: 0.22 }); }
+        c.burst('shock', x, 0.4, z, { n: 12 }); c.burst('dust', x, 0, z, { n: 10, scale: 1.2 }); c.burst('debris', x, 0, z, { n: 6 });
+        c.light(x, z, '#fff04a', 7, 10, 0.35); c.shake(0.55); c.stop(0.06); c.sfx('thunder'); c.sfx('slam', null, null, 0.7);
+      });
+    } }),
+  chain_lightning: ab({ name: 'Chain Lightning', slot: 'R', elem: 'shock', cd: 10, mul: 1.1, aoe: 'Jumps between 7 peas', type: 'Multi target', icon: ['arcs', 'shock'],
+    desc: 'Swing the maul upward and release a bolt that jumps between up to 7 peas, shocking and stunning each one.',
+    run(c) {
+      c.anim('uppercut', { dur: 0.46 }); c.lock(0.5, 0.2); c.sfx('charge');
+      c.at(0.24, () => {
+        const first = c.nearest(c.cx, c.cz, c.L(9), 1)[0];
+        c.sfx('thunder', null, null, 0.7); c.flash('#fff8c0', 0.12);
+        if (!first) { const [x, z] = c.fwd(6, c.yaw, c.cx, c.cz); c.fx.bolt({ x: c.cx, y: 2.2, z: c.cz }, { x, y: 0.2, z }, { cols: C.shock, w: 0.4, dur: 0.3 }); c.burst('shock', x, 0.3, z, { n: 8 }); return; }
+        const hit = new Set(); let from = { x: c.cx, z: c.cz, y: 2.2 };
+        for (let k = 0; k < 7; k++) c.at(c.T + k * 0.07, () => {
+          const nx = k === 0 ? first : c.nearest(from.x, from.z, c.A(6.5), 1, hit)[0]; if (!nx) return; hit.add(nx.id);
+          c.fx.bolt({ x: from.x, y: from.y, z: from.z }, { x: nx.x, y: 1, z: nx.z }, { cols: C.shock, w: 0.34, dur: 0.3 });
+          c.deal([nx], 1.1, { kb: 2, stun: 0.6, from: [from.x, from.z] }); c.burst('shock', nx.x, 1, nx.z, { n: 6 }); c.sfx('zap', nx.x, nx.z, 0.8); from = { x: nx.x, z: nx.z, y: 1 };
+        });
+      });
+    } }),
+  storm_hammer: ab({ name: 'Storm Hammer', slot: 'T', elem: 'shock', cd: 15, mul: 3.0, aoe: '4.5 m blast + 4 bolts', type: 'AOE', icon: ['hammerthrow', 'shock'],
+    desc: 'Hurl the maul high into the air. It crashes down where you aim with a giant lightning strike, then four more bolts hit the area.',
+    run(c) {
+      const [tx, tz] = c.aim(c.L(9), 2.5); c.face(Math.atan2(tx - c.x, tz - c.z));
+      c.anim('throw', { dur: 0.5 }); c.lock(0.5, 0.2); c.sfx('throw');
+      c.at(0.26, () => {
+        const real = !c.ghost && c.b;
+        if (real) { c.b.showWeapon(false); c.c.busyWeapon = (c.c.busyWeapon || 0) + 1; }
+        const g = WEAPONS[c.c.wid].build(), sx = c.cx, sz = c.cz, yaw = Math.atan2(tx - sx, tz - sz); c.w.stage.scene.add(g);
+        const tr = c.fx.trail(c.cols, 0.2), A = new THREE.Vector3(), B = new THREE.Vector3();
+        c.tick(0.55, (dt, k, t) => {
+          const x = lerp(sx, tx, k), z = lerp(sz, tz, k), y = 1.6 + Math.sin(k * Math.PI) * 4.5 - k * 1.2;
+          g.position.set(x, y, z); g.rotation.set(t * 14, yaw, 0, 'YXZ'); g.updateMatrixWorld(true);
+          A.set(0, 1.1, 0).applyMatrix4(g.matrixWorld); B.set(0, 1.75, 0).applyMatrix4(g.matrixWorld); tr.sink(0, A, B);
+          if (Math.random() < 0.6) c.burst('shock', x, y + 1, z, { n: 1 });
+          if (k < 1) return;
+          g.removeFromParent(); tr.sink(-1); setTimeout(() => c.fx.removeTrail(tr), 400);
+          const r = c.A(4.5);
+          c.fx.bolt({ x: tx + rand(-1, 1), y: 16, z: tz - 2 }, { x: tx, y: 0, z: tz }, { cols: C.shock, w: 1.1, dur: 0.4 }); c.fx.pillar({ x: tx, z: tz, r: 1.2, h: 14, dur: 0.4, col: '#fff04a', rim: '#ffffff' });
+          c.deal(c.circle(tx, tz, r), 3.0, { kb: 9, up: 5, stun: 1.0, heavy: true, from: [tx, tz] });
+          c.boom(tx, tz, r, { cols: C.shock, shake: 0.8 }); c.burst('debris', tx, 0, tz, { n: 12 }); c.stop(0.08); c.flash('#fff8c0', 0.3); c.sfx('thunder'); c.sfx('slam');
+          c.every(c.T + 0.14, 0.13, 4, () => {
+            const a = c.R() * TAU, d = 1.8 + c.R() * c.A(2.6), x2 = tx + Math.cos(a) * d, z2 = tz + Math.sin(a) * d;
+            c.fx.bolt({ x: x2 + rand(-1, 1), y: 12, z: z2 - 1.5 }, { x: x2, y: 0, z: z2 }, { cols: C.shock, w: 0.5, dur: 0.28 }); c.ring(x2, z2, c.A(2), { cols: C.shock, dur: 0.3 });
+            c.burst('shock', x2, 0.3, z2, { n: 8 }); c.deal(c.circle(x2, z2, c.A(2)), 1.0, { kb: 4, stun: 0.5, from: [x2, z2] }); c.sfx('thunder', x2, z2, 0.6); c.shake(0.2);
+          });
+          c.at(c.T + 0.3, () => { if (real) { c.c.busyWeapon = Math.max(0, (c.c.busyWeapon || 1) - 1); if (!c.c.busyWeapon) c.b.showWeapon(true); } c.sfx('catch'); c.burst('shock', c.cx, 1.2, c.cz, { n: 6 }); });
+        }).kill = () => { g.removeFromParent(); c.fx.removeTrail(tr); if (real) { c.c.busyWeapon = 0; c.b.showWeapon(true); } };
+      });
+    } }),
+
+  // ===== Void Reaper: teleports, rifts, a black hole =====
+  rift_step: ab({ name: 'Rift Step', slot: 'E', elem: 'void', cd: 5, mul: 1.9, aoe: 'Teleport · 3.2 m cleave', type: 'AOE', icon: ['blink', 'void'],
+    desc: 'Tear open a rift and step through it, coming out next to your target (or 7 m ahead), and cleave every pea around you.',
+    run(c) {
+      const e = c.nearest(c.x, c.z, c.L(10), 1)[0];
+      let tx, tz, yaw = c.yaw;
+      if (e) { const dx = e.x - c.x, dz = e.z - c.z, d = Math.hypot(dx, dz) || 1; [tx, tz] = c.reach(e.x - dx / d * 1.5, e.z - dz / d * 1.5); yaw = Math.atan2(e.x - tx, e.z - tz); }
+      else [tx, tz] = c.reach(...c.fwd(c.L(7)));
+      c.iframes(0.4); c.lock(0.52, 0); c.sfx('rift');
+      const rift = (x, z) => { c.fx.pillar({ x, z, r: 0.7, h: 3.2, dur: 0.4, col: '#a44aff', rim: '#f4e8ff' }); c.fx.disc({ x, z, r: 1.4, dur: 0.45, col: '#a44aff', a: 0.6 }); c.burst('magic', x, 0.8, z, { n: 10 }); c.fx.burst('smoke', x, 0.3, z, { n: 4, col: '#1a0630' }); };
+      rift(c.x, c.z);
+      c.at(0.09, () => { c.streak(c.x, c.z, tx, tz, { w: 0.5, dur: 0.3, a: 1.2 }); c.tp(tx, tz, yaw); rift(tx, tz); c.anim('reap', { dur: 0.42 }); });
+      c.at(0.3, () => {
+        c.deal(c.circle(tx, tz, c.A(3.2)), 1.9, { kb: 5, from: [tx, tz] });
+        c.slash({ x: tx, z: tz, yaw, span: 300, r0: 1.0, r1: c.A(3.2), dur: 0.36, a: 1.3 }); c.burst('magic', tx, 0.8, tz, { n: 8 }); c.shake(0.3); c.sfx('slash'); c.sfx('scythe', null, null, 0.6);
+      });
+    } }),
+  void_cleave: ab({ name: 'Void Cleave', slot: 'R', elem: 'void', cd: 10, mul: 1.6, aoe: '2 blinks · 200° cleave', type: 'Multi target', icon: ['rift', 'void'],
+    desc: 'Blink behind the two nearest peas, one after the other, and cleave in a wide void arc each time.',
+    run(c) {
+      const T = c.nearest(c.x, c.z, c.L(9), 2); c.iframes(0.75); c.lock(0.72, 0); c.sfx('rift');
+      const go = (i, x, z, yaw) => {
+        c.fx.burst('smoke', c.cx, 0.3, c.cz, { n: 4, col: '#1a0630' }); c.burst('magic', c.cx, 0.8, c.cz, { n: 6 }); c.streak(c.cx, c.cz, x, z, { w: 0.5, dur: 0.25, a: 1.2 });
+        c.tp(x, z, yaw); c.anim(i % 2 ? 'reapBack' : 'reap', { dur: 0.3 }); c.burst('magic', x, 0.8, z, { n: 6 });
+        c.at(c.T + 0.12, () => { c.deal(c.arc(x, z, yaw, 200, c.A(3.3)), 1.6, { kb: 6, from: [x, z] }); c.slash({ x, z, yaw, span: 210, r0: 0.9, r1: c.A(3.3), dur: 0.3, dir: i % 2 ? -1 : 1, a: 1.4 }); c.shake(0.3); c.stop(0.04); c.sfx('slash'); c.light(x, z, '#a44aff', 5, 8, 0.3); });
+      };
+      if (!T.length) { const [x, z] = c.reach(...c.fwd(c.L(6))); c.at(0, () => go(0, x, z, c.yaw)); return; }
+      T.forEach((e, i) => c.at(i * 0.32, () => {
+        const ox = c.cx, oz = c.cz, dx = e.x - ox, dz = e.z - oz, d = Math.hypot(dx, dz) || 1, [x, z] = c.reach(e.x + dx / d * 1.3, e.z + dz / d * 1.3, e.x, e.z);
+        go(i, x, z, Math.atan2(e.x - x, e.z - z));
+      }));
+    } }),
+  singularity: ab({ name: 'Singularity', slot: 'T', elem: 'void', cd: 15, mul: 3.0, aoe: '6 m pull · 4.5 m collapse', type: 'AOE', icon: ['blackhole', 'void'],
+    desc: 'Open a black hole where you aim. It drags every pea within 6 m into its core for 2 seconds, then collapses in a burst of void energy.',
+    run(c) {
+      const [x, z] = c.aim(c.L(8), 0), cols = ['#f4e8ff', '#a44aff', '#0a0014'];
+      c.anim('raise', { dur: 0.45, onEnd: () => c.anim('slashV', { dur: 0.4 }) }); c.lock(0.85, 0.3); c.sfx('vortex');
+      c.fx.decal({ x, z, r: c.A(6), dur: 2.2, col: '#a44aff' });
+      c.at(0.15, () => {
+        c.fx.orb({ x, y: 1.3, z, r: 0.75, col: '#05000a', rim: '#a44aff', dur: 2.1, a: 1.6 });
+        c.fx.dome({ x, y: 1.3, z, r0: c.A(6), r1: 0.9, dur: 2.0, col: '#6a1aff', rim: '#f4e8ff', squash: 0.9, a: 0.4 });
+        c.zone({ x, z, r: c.A(6), dur: 2, every: 0.25, mul: 0.22, elem: 'void', kind: 'void', pull: 6, cols });
+      });
+      // the accretion ring: sparks spiral into the hole
+      c.tick(2.2, () => { for (let i = 0; i < 2; i++) { if (Math.random() > c.fx.q) continue; const a = rand(0, TAU), r = rand(1.2, c.A(5)); c.fx.spawn({ x: x + Math.cos(a) * r, y: 1.3 + rand(-0.4, 0.4), z: z + Math.sin(a) * r, vx: -Math.sin(a) * 6 - Math.cos(a) * r * 1.5, vz: Math.cos(a) * 6 - Math.sin(a) * r * 1.5, vy: 0, life: 0.4, s0: 0.2, s1: 0.03, col: i ? '#a44aff' : '#f4e8ff', f: PF.spark, st: 0.04 }); } });
+      c.at(2.25, () => {
+        const r = c.A(4.5); c.deal(c.circle(x, z, r), 3.0, { kb: 10, up: 6, heavy: true, from: [x, z] });
+        c.boom(x, z, r, { cols, shake: 0.9 }); c.fx.pillar({ x, z, r: 1.5, h: 12, dur: 0.5, col: '#a44aff', rim: '#ffffff' }); c.burst('magic', x, 1, z, { n: 20, cols });
+        c.stop(0.09); c.flash('#e0c0ff', 0.25); c.sfx('explode'); c.sfx('void');
+      });
     } })
 };
 for (const k in ABIL) ABIL[k].id = k;
@@ -595,7 +857,12 @@ export const ULTS = {
   worldbreaker: { name: 'Worldbreaker', mul: 9, r: 12, elem: 'fire', icon: ['magma', 'fire'], desc: 'Smash the hammer so hard the ground cracks open with magma, then a dome of force erupts from the cracks.' },
   grim_eclipse: { name: 'Grim Eclipse', mul: 14, r: 11, elem: 'void', icon: ['moon', 'void'], desc: 'The sky goes dark. A giant spectral reaper rises behind you and reaps every pea in one swing.' },
   absolute_zero: { name: 'Absolute Zero', mul: 16, r: 12, elem: 'ice', icon: ['snowflake', 'ice'], desc: 'Freeze the whole area to absolute zero, every pea turns to ice, then you shatter them all at once.' },
-  event_horizon: { name: 'Event Horizon', mul: 15, r: 16, elem: 'void', icon: ['horizon', 'void'], desc: 'Charge the blade to its limit and release a giant crescent wave of plasma that wipes out the peas in front of you.' }
+  event_horizon: { name: 'Event Horizon', mul: 15, r: 16, elem: 'void', icon: ['horizon', 'void'], desc: 'Charge the blade to its limit and release a giant crescent wave of plasma that wipes out the peas in front of you.' },
+  hydra_venom: { name: 'Hydra Venom', mul: 20, r: 11, elem: 'poison', icon: ['hydra', 'poison'], desc: 'Three giant venom serpents burst out of the ground and strike every pea around you, then spit a cloud of poison over the whole area.' },
+  dragon_rage: { name: 'Dragon Rage', mul: 39, r: 11, elem: 'fire', icon: ['dragon', 'fire'], desc: 'A spectral dragon rises behind you and roars. You blaze from pea to pea in a storm of burning claws, then the dragon breathes fire over everything.' },
+  eternal_winter: { name: 'Eternal Winter', mul: 18, r: 12, elem: 'ice', icon: ['blizzard', 'ice'], desc: 'Call an endless winter: a blizzard swallows the area, giant icicles crash down on every pea and one freezing cut shatters them all.' },
+  raging_storm: { name: 'Raging Storm', mul: 7.5, r: 12, elem: 'shock', icon: ['thundercloud', 'shock'], desc: 'Raise the maul to the sky and summon a raging storm. Lightning strikes every pea again and again, then the maul comes down in a thunder slam.' },
+  oblivion: { name: 'Oblivion', mul: 11.5, r: 12, elem: 'void', icon: ['oblivion', 'void'], desc: 'The world turns black and white. Void echoes of you cut through every pea at once, then a giant rift opens in the sky and collapses on them all.' }
 };
 
 // ---------- the runner: active ability scripts + their projectiles/zones ----------
@@ -634,7 +901,7 @@ export class AbilitySystem {
     this.things.length = w;
     this.ctxs = this.ctxs.filter(c => c.busy || c.T < 3);
   }
-  clear() { this.ctxs.length = 0; this.things.length = 0; }
+  clear() { for (const t of this.things) if (t.kill) { try { t.kill(); } catch (e) { console.error(e); } } this.ctxs.length = 0; this.things.length = 0; }
 }
 export function abilityInfo(id, wid) {
   const d = ABIL[id] || ULTS[id], W = WEAPONS[wid];

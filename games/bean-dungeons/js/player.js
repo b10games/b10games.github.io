@@ -9,7 +9,8 @@ export const ULT_NEED = 2500;            // damage dealt to fill the ultimate me
 export const BASE_HP = 260;
 // what a weapon's normal swings do on top of damage
 export const BASIC = { basic: { elem: 'normal', kb: 4 }, great: { elem: 'fire', kb: 7, heavy: true }, katana: { elem: 'bleed', kb: 3 }, daggers: { elem: 'poison', kb: 2 },
-  axe: { elem: 'bleed', kb: 6, heavy: true }, spear: { elem: 'shock', kb: 4 }, hammer: { elem: 'normal', kb: 9, heavy: true, stun: 0.5 }, scythe: { elem: 'void', kb: 5 }, crystal: { elem: 'ice', kb: 4 }, energy: { elem: 'void', kb: 5 } };
+  axe: { elem: 'bleed', kb: 6, heavy: true }, spear: { elem: 'shock', kb: 4 }, hammer: { elem: 'normal', kb: 9, heavy: true, stun: 0.5 }, scythe: { elem: 'void', kb: 5 }, crystal: { elem: 'ice', kb: 4 }, energy: { elem: 'void', kb: 5 },
+  whip: { elem: 'poison', kb: 3 }, claws: { elem: 'bleed', kb: 2 }, frostblade: { elem: 'ice', kb: 4, slow: [0.55, 1.6] }, maul: { elem: 'shock', kb: 9, heavy: true, stun: 0.4 }, reaper: { elem: 'void', kb: 5 } };
 const HEAVY_ANIMS = { heavy: 1, slam: 1, jump: 1 };
 // mods: everything that changes how you fight (upgrade picks + armor). dmg: all damage, abil: E/R/T damage, swing: normal attacks,
 // crit: extra crit chance, armorK: armor effects, def: damage taken is cut by this share
@@ -166,7 +167,7 @@ export class Player {
     this.critNext = false;
     const hits = list.map(e => {
       let dx = e.x - this.x, dz = e.z - this.z, d = Math.hypot(dx, dz) || 1; const crit = Math.random() < crit0;
-      return { e, dmg: W.dmg * mul * (crit ? 1.8 : 1), elem: B.elem, crit, kb: B.kb * (fin ? 1.5 : 1), kx: dx / d, kz: dz / d, stun: fin && B.stun ? B.stun : 0, up: fin && B.heavy ? 3 : 0, dotK: this.mods.dotK, durK: this.mods.durK };
+      return { e, dmg: W.dmg * mul * (crit ? 1.8 : 1), elem: B.elem, crit, kb: B.kb * (fin ? 1.5 : 1), kx: dx / d, kz: dz / d, stun: fin && B.stun ? B.stun : 0, slow: B.slow, up: fin && B.heavy ? 3 : 0, dotK: this.mods.dotK, durK: this.mods.durK };
     });
     g.hit(this.id, hits, { cols: W.col, heavy: B.heavy || fin, elem: B.elem, swing: true });
     if (W.lifesteal) this.heal(W.lifesteal * hits.reduce((s, h) => s + h.dmg, 0) / this.maxHp);

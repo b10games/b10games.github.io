@@ -45,7 +45,22 @@ const PV = {
   shatter_prison: [[3.5, 0.0], [6.0, 3.5], [6.0, -3.5], [2.0, 3.0], [2.0, -3.0]],
   plasma_slash: [[3.5, 0.0], [1.0, -3.5], [1.0, 3.5], [3.5, 2.5], [3.5, -2.5]],
   photon_dash: [[3.0, 1.0], [6.5, -0.5], [5.5, 2.5], [1.0, 1.5], [3.5, 3.0]],
-  nova_burst: [[3.5, 0.0], [1.0, 3.5], [1.0, -3.5], [6.0, 3.5], [6.0, -3.5]]
+  nova_burst: [[3.5, 0.0], [1.0, 3.5], [1.0, -3.5], [6.0, 3.5], [6.0, -3.5]],
+  venom_lash: [[1.8, -0.3], [3.3, 0.3], [4.8, -0.3], [6.2, 0.3], [7.4, -0.2]],
+  serpent_coil: [[3.0, 0.0], [1.0, 3.5], [1.0, -3.5], [3.5, 2.5], [3.5, -2.5]],
+  viper_strike: [[2.5, 0.4], [4.0, -0.4], [5.5, 0.4], [7.0, -0.4], [8.2, 0.3]],
+  rending_dash: [[1.8, 0.85], [3.2, 1.5], [4.8, 1.3], [6.2, 0.6], [7.2, 0.1]],
+  claw_frenzy: [[2.5, 0.0], [1.5, 2.0], [1.5, -2.0], [3.0, 1.2], [3.0, -1.2]],
+  dragon_pounce: [[4.5, 0.0], [6.5, 2.0], [6.5, -2.0], [3.0, 2.2], [3.0, -2.2]],
+  glacial_lunge: [[1.6, -0.4], [2.9, 0.4], [4.2, -0.4], [5.5, 0.4], [6.6, -0.3]],
+  frost_nova: [[3.0, 0.0], [1.0, 3.5], [1.0, -3.5], [3.5, 2.5], [3.5, -2.5]],
+  avalanche: [[3.2, 0.0], [4.8, 1.4], [4.8, -1.4], [7.2, 1.6], [7.2, -1.6]],
+  thunderclap: [[3.0, 0.0], [1.5, 2.8], [1.5, -2.8], [4.0, 1.8], [4.0, -1.8]],
+  chain_lightning: [[2.8, 0.0], [4.6, 2.2], [5.0, -2.2], [6.8, 0.4], [2.6, 3.8]],
+  storm_hammer: [[4.5, 0.0], [6.5, 2.5], [6.5, -2.5], [3.0, 2.0], [3.0, -2.0]],
+  rift_step: [[4.0, 0.0], [4.8, 1.6], [4.8, -1.6], [5.6, 0.7], [5.6, -0.7]],
+  void_cleave: [[2.2, 0.0], [3.0, 0.8], [3.2, -0.8], [4.2, 1.6], [4.2, -1.6]],
+  singularity: [[4.5, 0.0], [6.5, 3.0], [6.5, -3.0], [2.0, 3.0], [2.0, -3.0]]
 };
 const PV_ULT = [[3.1, -1.9], [4.3, 0.4], [2.9, 2.3], [5.6, -1.2], [5.4, 2.0]];
 
@@ -131,14 +146,14 @@ export class Shop {
     $('shop').classList.remove('hidden'); this.renderList(); this.select(this.sel, true);
   }
   close() {
-    this.on = false; this.grp.visible = false; this.abil = null; this.clearPeas(); this.abilSys.clear(); if (this.cine.active) this.cine.end(); this.cine.m = null;
+    this.on = false; this.grp.visible = false; this.abil = null; this.clearPeas(); this.abilSys.clear(); this.caster.busyWeapon = 0; this.bean.showWeapon(true); if (this.cine.active) this.cine.end(); this.cine.m = null;
     this.stage.cam.clearViewOffset(); this.stage.cineCam = null; $('shop').classList.add('hidden'); this.app.ui.cine(false); this.app.audio.ui('back');
   }
   bind() {
     $('shopBack').addEventListener('click', () => { this.close(); this.app.toLobby(); });
     $('sBuy').addEventListener('click', () => this.buy());
     $('sEquip').addEventListener('click', () => this.equip());
-    $('sAbilBack').addEventListener('click', () => { this.abil = null; this.clearPeas(); this.abilSys.clear(); $('sAbil').classList.add('hidden'); $('sInfo').classList.remove('hidden'); this.app.audio.ui('back'); this.showcase(); });
+    $('sAbilBack').addEventListener('click', () => { this.abil = null; this.clearPeas(); this.abilSys.clear(); this.caster.busyWeapon = 0; this.bean.showWeapon(true); $('sAbil').classList.add('hidden'); $('sInfo').classList.remove('hidden'); this.app.audio.ui('back'); this.showcase(); });
     addEventListener('keydown', e => { if (this.on && e.code === 'Escape') { if (this.abil) $('sAbilBack').click(); else $('shopBack').click(); } });
   }
   renderList() {
@@ -153,7 +168,7 @@ export class Shop {
     $('sCoins').textContent = s.coins.toLocaleString();
   }
   select(id, quiet) {
-    const W = WEAPONS[id], s = this.app.save; this.sel = id; this.abil = null; this.clearPeas(); this.abilSys.clear();
+    const W = WEAPONS[id], s = this.app.save; this.sel = id; this.abil = null; this.clearPeas(); this.abilSys.clear(); this.caster.busyWeapon = 0; this.bean.showWeapon(true);
     this.caster.wid = id; this.bean.setWeapon(id); this.trail.setCols(W.col);
     for (const b of $('sList').children) b.classList.toggle('on', b.querySelector('b').textContent === W.name);
     $('sAbil').classList.add('hidden'); $('sInfo').classList.remove('hidden');
@@ -205,7 +220,7 @@ export class Shop {
       ? [['Damage', Math.round(W.dmg * def.mul) + ' to every pea'], ['Area', def.r + ' m'], ['Element', ELEM_NAME[def.elem] || 'Physical'], ['Charge', 'Deal damage and kill peas']]
       : [['Cooldown', def.cd + ' s'], ['Damage', Math.round(W.dmg * def.mul) + (def.type ? ' · ' + def.type : '')], ['Element', ELEM_NAME[def.elem] || 'Physical'], ['Hits', def.aoe || 'Single target']];
     $('aFacts').innerHTML = facts.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
-    this.abilSys.clear(); if (this.cine.active) this.cine.end();
+    this.abilSys.clear(); this.caster.busyWeapon = 0; this.bean.showWeapon(true); if (this.cine.active) this.cine.end();
     this.spawnPeas(def); this.loopT = 1.1;
   }
   clearPeas() { this.enemies.length = 0; this.stage.drawEnemies(this.enemies); }
