@@ -3,7 +3,7 @@
 // Stored in this browser (and synced to your B10GAMES account when you are logged in).
 import { TOUCH, clamp } from './engine.js';
 import { WEAPONS, WMAX, wUpCost } from './weapons.js';
-import { SLOTS, MAX_LVL, validItem, upCost, salvageValue } from './armor.js';
+import { SLOTS, MAX_LVL, validItem, upCost, salvageValue, score, fusePlan, fuseBase } from './armor.js';
 
 const KEY = 'bean-dungeons-v1';
 export const COLORS = ['#5cc94a', '#e8523a', '#3a9ae8', '#f0b43a', '#b46bff', '#ff6fae', '#3fd6c6', '#f2f2f2', '#ff8a2a', '#8a6a4a'];
@@ -62,8 +62,50 @@ export class Save {
   get newCount() { let n = 0; for (const a of this.d.armor) if (a.n) n++; return n; }
   // melt a piece you don't wear into coins
   salvage(id) { const it = this.item(id); if (!it || this.isWorn(id)) return 0; const v = salvageValue(it); this.d.armor = this.d.armor.filter(a => a !== it); this.d.coins += v; this.write(); return v; }
+  // the strongest piece you have for every slot (what you wear wins a tie), and putting all of it on
+  best() {
+    return SLOTS.map((slot, i) => {
+      let b = null, bs = -1;
+      for (const a of this.d.armor) { if (a.slot !== slot) continue; const s = score(a) + (a.id === this.d.eq[i] ? 1e-6 : 0); if (s > bs) { b = a; bs = s; } }
+      return b;
+    });
+  }
+  get betterCount() { return this.best().filter((it, i) => it && this.d.eq[i] !== it.id).length; }
+  equipBest() {
+    const B = this.best(), changed = [];
+    B.forEach((it, i) => { if (it && this.d.eq[i] !== it.id) { this.d.eq[i] = it.id; it.n = 0; changed.push(it); } });
+    if (changed.length) this.write();
+    return changed;
+  }
+  // ---------- fusion (rules in armor.js) ----------
+  fusePlan(id) { return fusePlan(this.d.armor, this.d.eq, this.item(id)); }
+  fuseGroupPlan(slot, rar) { return fusePlan(this.d.armor, this.d.eq, fuseBase(this.d.armor, this.d.eq, slot, rar)); }
+  // fuse a piece with the weakest others of its kind; the new piece replaces it on your bean if you wore it
+  fuse(id) {
+    const P = this.fusePlan(id); if (!P || !P.ok) return null;
+    const [list, x] = fuseApply(this.d.armor, this.d.eq, P, this.d.aid++);
+    this.d.armor = list; this.write(); return x;
+  }
+  // fuse everything that can be fused, Common first, so new pieces can fuse on (dry: only work out what would happen).
+  // Returns the number of fusions, the new pieces that are left at the end and the pieces that were used up.
+  fuseAll(dry) {
+    const eq = dry ? this.d.eq.slice() : this.d.eq, before = this.d.armor; let list = before, aid = this.d.aid, n = 0;
+    for (let r = 0; r < 4; r++) for (const slot of SLOTS) for (let guard = 0; guard < 200; guard++) {
+      const P = fusePlan(list, eq, fuseBase(list, eq, slot, r)); if (!P || !P.ok) break;
+      let x; [list, x] = fuseApply(list, eq, P, aid++); x.n = eq.includes(x.id) ? 0 : 1; n++;
+    }
+    const keep = new Set(before), made = list.filter(a => !keep.has(a)), left = new Set(list), gone = before.filter(a => !left.has(a));
+    if (!dry && n) { this.d.armor = list; this.d.aid = aid; this.write(); }
+    return { n, made, gone };
+  }
   // ---------- weapon levels ----------
   wlvl(wid) { return this.d.wlvl[wid] | 0; }
   upgradeWeapon(wid) { const l = this.wlvl(wid); if (!this.owns(wid) || l >= WMAX) return false; const c = wUpCost(wid, l); if (this.d.coins < c) return false; this.d.coins -= c; this.d.wlvl[wid] = l + 1; this.write(); return true; }
   upgradeArmor(id) { const it = this.item(id); if (!it || it.lvl >= MAX_LVL) return false; const c = upCost(it); if (this.d.coins < c) return false; this.d.coins -= c; it.lvl++; this.write(); return true; }
+}
+// a fusion done on a bag (list) and the worn ids (eq, changed in place): returns the new bag and the new piece
+function fuseApply(list, eq, P, id) {
+  const gone = new Set([P.base, ...P.use]), x = { id, ...P.out, n: 0, t: Date.now() };
+  const i = eq.indexOf(P.base.id); if (i >= 0) eq[i] = id;
+  return [list.filter(a => !gone.has(a)).concat(x), x];
 }

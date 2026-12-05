@@ -177,5 +177,16 @@ export const SOUNDS = {
     a.tone(130, 65, 0.7, 'sine', 0.3, 1.05, 0.005, 0.5); a.noise(0.5, 'lowpass', 900, 120, 0.25, 1.05, 0.005, 1, 0.5);
     a.tone(2093, 3136, 1.1, 'sine', 0.06, 1.2, 0.02, 0.8); a.noise(1.2, 'highpass', 6000, 9000, 0.07, 1.15, 0.05, 1, 0.6);
   },
+  // armor fusion: the pieces whirl in (a rising whoosh and little clinks), merge with a thump, then a chord that
+  // gets bigger for every rarity (r = the new rarity)
+  fuse: (a, r = 1) => {
+    a.noise(1.0, 'bandpass', 300, 5200, 0.08, 0, 0.8, 2, 0.4); a.tone(200, 760 + r * 160, 1.0, 'triangle', 0.05, 0, 0.7, 0.3);
+    for (let i = 0; i < 5; i++) a.tone(900 + i * 210, 1150 + i * 240, 0.07, 'sine', 0.05, 0.15 + i * 0.15);
+    a.noise(0.4, 'lowpass', 1400, 140, 0.24, 1.0, 0.005, 1, 0.5); a.tone(150, 60, 0.55, 'sine', 0.28, 1.0, 0.005, 0.5);
+    const notes = [[523, 659, 784], [523, 659, 784, 1046], [523, 659, 784, 1046, 1318], [523, 659, 784, 1046, 1318, 1568]][Math.max(0, Math.min(3, r - 1))];
+    notes.forEach((f, i) => a.tone(f, f, 0.7, 'triangle', 0.11, 1.03 + i * 0.05, 0.005, 0.6));
+    a.tone(2093, 3136, 0.8, 'sine', 0.05, 1.12, 0.02, 0.7);
+    if (r >= 4) { a.tone(130, 130, 1, 'sawtooth', 0.09, 1.0, 0.05, 0.6); a.tone(196, 196, 1, 'sawtooth', 0.07, 1.02, 0.05, 0.6); a.noise(0.9, 'highpass', 5000, 9000, 0.1, 1.05, 0.1, 1, 0.5); }
+  },
   ultready: a => { a.tone(523, 1046, 0.4, 'sawtooth', 0.08, 0, 0.01, 0.4); a.tone(784, 1568, 0.4, 'sine', 0.1, 0.1, 0.01, 0.4); }
 };

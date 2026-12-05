@@ -67,6 +67,27 @@ export function upCost(it, lvl = it.lvl || 0) { return Math.round(60 * Math.pow(
 export function spent(it) { let s = 0; for (let l = 0; l < (it.lvl || 0); l++) s += upCost(it, l); return s; }
 export function salvageValue(it) { return Math.round(12 * RARITY[it.rar].k * RARITY[it.rar].k * (1 + 0.12 * ((TIER[it.set] || 1) - 1)) + spent(it) * 0.4); }
 
+// ---------- fusion: 5 Common → 1 Uncommon, 4 Uncommon → 1 Rare, 3 Rare → 1 Epic, 2 Epic → 1 Legendary ----------
+// All pieces are of one slot and one rarity (any set). The piece you fuse is the base: the new piece gets its set,
+// and the highest level and the best quality of all the pieces used. The others are the weakest pieces you have
+// of that slot and rarity (the least upgraded first), never the one you wear.
+export const FUSE_N = [5, 4, 3, 2];
+export function fusePlan(list, eq, base) {
+  if (!validItem(base) || base.rar >= 4) return null;
+  const need = FUSE_N[base.rar];
+  const pool = list.filter(a => a !== base && a.slot === base.slot && a.rar === base.rar && !eq.includes(a.id))
+    .sort((a, b) => (a.lvl - b.lvl) || (score(a) - score(b)) || (a.id - b.id));
+  const use = pool.slice(0, need - 1), all = [base, ...use];
+  return { base, use, need, have: pool.length + 1, ok: use.length === need - 1,
+    lost: Math.max(0, all.filter(a => a.lvl > 0).length - 1),       // upgraded pieces whose levels don't carry over
+    out: { set: base.set, slot: base.slot, rar: base.rar + 1, q: Math.max(...all.map(a => a.q)), lvl: Math.max(...all.map(a => a.lvl)) } };
+}
+// the base for fusing a whole group: the piece you wear if it is in it (so you keep wearing it), else the strongest
+export function fuseBase(list, eq, slot, rar) {
+  const g = list.filter(a => a.slot === slot && a.rar === rar);
+  return g.find(a => eq.includes(a.id)) || g.reduce((b, a) => !b || score(a) > score(b) ? a : b, null);
+}
+
 // everything you wear added up: stats (with caps), effect strengths per set and how many pieces of each set
 export function armorTotals(items) {
   const S = { hp: 0, def: 0, dmg: 0, crit: 0, spd: 0, cdr: 0, ult: 0 }, U = {}, N = {};
