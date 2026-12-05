@@ -43,7 +43,7 @@ class BossBrain {
     this.rm = rm; this.st = 'intro'; this.T = INTRO; this.cd = 1.4; this.last = null; this.stunT = 0; this.shield = false; this.shieldT = 0;
     this.enraged = false; this.summons = 0; this.dead = false; this.winT = -1; this.pending = []; this.walk = 0; this.chargeHit = new Set();
     // boss health and damage follow the map, the difficulty and the party size (a party of 4 fights a much tougher boss)
-    const S = this.SC = this.sim.scale(), hp = Math.round(def.hp * S.bossHp);
+    const S = this.SC = this.sim.scale(), hp = Math.round(def.hp * S.bossHp * (this.sim.wavesK || 1));
     this.gapK = S.bossGap * ({ easy: 1.2, hard: 0.9 }[this.sim.diffId] || 1);
     const K = { ...KINDS.brute, hp, dmg: def.dmg, spd: def.spd, r: def.r, coin: def.coin, heavy: true };
     const x = rm.x + nx * rm.rx * 0.28, z = rm.z + nz * rm.rz * 0.28;

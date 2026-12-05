@@ -5,7 +5,7 @@ import { Bean } from './bean.js';
 import { WEAPONS, evoCount, topEvo } from './weapons.js';
 import { MAPS, MAP_ORDER } from './maps.js';
 import { BOSSES } from './boss.js';
-import { DIFF } from './sim.js';
+import { DIFF, WAVES, wavePlan } from './sim.js';
 import { COLORS } from './save.js';
 import { $, esc } from './ui.js';
 import { dressBean, looksOf, unpackArmor } from './armor.js';
@@ -148,6 +148,12 @@ export class Lobby {
     $('bParty').addEventListener('click', () => { a.audio.ui('click'); this.openParty(); });
     $('bSettings').addEventListener('click', () => { a.audio.ui('click'); a.openSettings(); });
     for (const id of ['mapPanel', 'partyPanel']) $(id).querySelector('.x').addEventListener('click', () => { a.audio.ui('back'); $(id).classList.add('hidden'); });
+    // waves: the slider moves live, the - / + buttons step by 5
+    const setW = (n, snd) => { const v = Math.max(WAVES.min, Math.min(WAVES.max, Math.round(n / WAVES.step) * WAVES.step)); if (v === a.sel.waves) return this.renderWaves(); a.setSel({ waves: v }); if (snd) a.audio.ui('click'); this.renderWaves(); };
+    $('wRange').addEventListener('input', () => setW(+$('wRange').value, false));
+    $('wRange').addEventListener('change', () => a.audio.ui('click'));
+    $('wMinus').addEventListener('click', () => setW((a.sel.waves || 30) - WAVES.step, true));
+    $('wPlus').addEventListener('click', () => setW((a.sel.waves || 30) + WAVES.step, true));
     // party
     $('pCreate').addEventListener('click', () => a.createParty());
     $('pJoin').addEventListener('click', () => a.joinParty($('pCode').value));
@@ -161,7 +167,7 @@ export class Lobby {
   renderCoins() { const s = this.app.save, n = s.newCount; $('lCoins').textContent = s.coins.toLocaleString(); $('invNew').textContent = n ? String(n) : ''; }
   renderSummary() {
     const s = this.app.sel, M = MAPS[s.map];
-    $('lSummary').innerHTML = `<span class="mapdot ${s.map}"></span><div><b>${esc(M.name)}</b><small>${s.mode === 'infinity' ? 'Infinity Mode' : DIFF[s.diff].name + ' · ' + DIFF[s.diff].waves + ' waves + boss'}</small></div><i>›</i>`;
+    $('lSummary').innerHTML = `<span class="mapdot ${s.map}"></span><div><b>${esc(M.name)}</b><small>${s.mode === 'infinity' ? 'Infinity Mode' : DIFF[s.diff].name + ' · ' + (s.waves || DIFF[s.diff].waves) + ' waves + boss'}</small></div><i>›</i>`;
   }
   renderPlay() {
     const a = this.app, b = $('bPlay'), n = $('playNote');
@@ -195,10 +201,25 @@ export class Lobby {
       b.addEventListener('click', () => { a.setSel({ mode: m }); a.audio.ui('click'); this.renderMap(); }); modes.appendChild(b);
     }
     const diffs = $('diffBtns'); diffs.innerHTML = ''; diffs.classList.toggle('hidden', s.mode === 'infinity'); $('diffLabel').classList.toggle('hidden', s.mode === 'infinity');
-    const info = { easy: 'Fewer, weaker and slower peas. 20 waves.', medium: 'The real dungeon. Spitters, biters and brutes. 30 waves.', hard: 'Huge hordes, elite peas, brutes from wave 5. 40 waves.' };
+    const info = { easy: 'Fewer, weaker and slower peas. Standard: 20 waves.', medium: 'The real dungeon. Spitters, biters and brutes. Standard: 30 waves.', hard: 'Huge hordes, elite peas, brutes from wave 6. Standard: 40 waves.' };
     for (const d of ['easy', 'medium', 'hard']) {
       const b = document.createElement('button'); b.className = 'opt ' + d + (s.diff === d ? ' on' : ''); b.disabled = !canPick; b.innerHTML = `<b>${DIFF[d].name}</b><small>${info[d]}</small>`;
       b.addEventListener('click', () => { a.setSel({ diff: d }); a.audio.ui('click'); this.renderMap(); }); diffs.appendChild(b);
+    }
+    this.renderWaves();
+  }
+  // how many waves: a slider (5-100), - / + and a few quick picks; the difficulty's standard is marked
+  renderWaves() {
+    const a = this.app, s = a.sel, canPick = !a.net.code || a.net.leader, inf = s.mode === 'infinity', std = DIFF[s.diff].waves, n = s.waves || std;
+    for (const id of ['wavesLabel', 'wavesBox', 'wChips']) $(id).classList.toggle('hidden', inf);
+    if (inf) return;
+    const R = $('wRange'); R.value = n; R.disabled = !canPick; $('wMinus').disabled = !canPick || n <= WAVES.min; $('wPlus').disabled = !canPick || n >= WAVES.max;
+    const plan = wavePlan(n), lo = Math.min(...plan), hi = Math.max(...plan);
+    $('wNum').textContent = n; $('wInfo').textContent = `waves · ${lo === hi ? lo : lo + '-' + hi} per room, then the boss` + (n === std ? ' · standard' : n < std ? ' · shorter run' : ' · longer run');
+    const box = $('wChips'); box.innerHTML = '';
+    for (const v of [...new Set([10, 20, 30, 40, 50, 75, 100, std])].sort((x, y) => x - y)) {
+      const b = document.createElement('button'); b.className = (v === n ? 'on' : '') + (v === std ? ' std' : ''); b.textContent = v + (v === std ? ' (standard)' : ''); b.disabled = !canPick;
+      b.addEventListener('click', () => { if (v === a.sel.waves) return; a.setSel({ waves: v }); a.audio.ui('click'); this.renderWaves(); }); box.appendChild(b);
     }
   }
   // ----- party -----

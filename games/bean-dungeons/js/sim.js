@@ -15,6 +15,11 @@ export const DIFF = {
 export const MAPK = { crystal: 1, forest: 1.2, frost: 1.45, grave: 1.85, lava: 2.95 };
 // The challenge (map x difficulty) and the party size, spread over many stats so no single number explodes:
 // a party of N meets about N times the total fight (more peas, tougher peas, a bit more damage, faster spawns, more elites).
+// how many waves a dungeon run has: the difficulty's standard, or what the leader picked in map selection (5-100)
+export const WAVES = { min: 5, max: 100, step: 5 };
+export function runWaves(diffId, n) { const d = (DIFF[diffId] || DIFF.medium).waves, v = +n; return v > 0 && isFinite(v) ? clamp(Math.round(v), WAVES.min, WAVES.max) : d; }
+// the waves spread over the five arenas; when they don't divide evenly the later rooms get the extra ones
+export function wavePlan(total, rooms = 5) { const b = Math.floor(total / rooms), x = total - b * rooms; return Array.from({ length: rooms }, (_, i) => b + (i >= rooms - x ? 1 : 0)); }
 export function scaling(mapId, diffId, mode, np = 1) {
   const C = (MAPK[mapId] || 1) * (mode === 'infinity' ? 1 : (DIFF[diffId] || DIFF.medium).k), N = clamp(np, 1, 4);
   return {
@@ -44,7 +49,7 @@ export const KINDS = {
 export const ELEM = ['normal', 'fire', 'poison', 'ice', 'shock', 'bleed', 'blast', 'void', 'holy'];
 
 export class Sim {
-  // o: { map, mode: 'normal'|'infinity', diff, seed, players: [{ id }] }, emit(type, data)
+  // o: { map, mode: 'normal'|'infinity', diff, waves, seed, players: [{ id }] }, emit(type, data)
   constructor(o, emit) {
     this.map = o.map; this.mapId = o.mapId || 'crystal'; this.mode = o.mode; this.D = DIFF[o.diff] || DIFF.medium; this.diffId = o.diff; this.emit = emit;
     this.projElem = { forest: 'poison', frost: 'ice', grave: 'void', lava: 'fire' }[this.mapId] || 'poison';
@@ -54,7 +59,10 @@ export class Sim {
     this.P = new Map(); for (const p of o.players) this.addPlayer(p.id);
     this.phase = this.mode === 'infinity' ? 'fight' : 'explore'; this.room = this.mode === 'infinity' ? 0 : 1;
     this.wave = 0; this.roomWave = 0; this.waveT = this.mode === 'infinity' ? 2.5 : -1; this.coins = 0; this.kills = 0; this.boss = null; this.paused = false;
-    this.totalWaves = this.mode === 'infinity' ? Infinity : this.D.waves;
+    this.totalWaves = this.mode === 'infinity' ? Infinity : runWaves(o.diff, o.waves);
+    this.plan = this.mode === 'infinity' ? null : wavePlan(this.totalWaves);
+    // fewer waves mean fewer upgrade picks before the boss, so the boss gets a little weaker (and tougher after long runs)
+    this.wavesK = this.mode === 'infinity' ? 1 : clamp(Math.pow(this.totalWaves / this.D.waves, 0.3), 0.62, 1.5);
     this.grid = new Map(); this.S = this.scale();
   }
   // the current scaling (the party can shrink when someone leaves)
@@ -67,6 +75,7 @@ export class Sim {
   alivePlayers() { const a = []; for (const p of this.P.values()) if (p.alive) a.push(p); return a; }
 
   // ---------- rooms, waves ----------
+  roomWaves() { return this.plan ? this.plan[clamp(this.room - 1, 0, this.plan.length - 1)] : 0; }
   step(dt) {
     if (this.paused) return;
     this.t += dt;
@@ -121,14 +130,14 @@ export class Sim {
     const avoid = this.alivePlayers(), groups = Math.min(5, 1 + Math.ceil(list.length / 5)), pts = this.map.spawnPts(this.room, groups, avoid, R);
     list.forEach((s, i) => { const g = i % groups, p = pts[g]; this.queue.push({ ...s, x: p.x + (R() - 0.5) * 2.2, z: p.z + (R() - 0.5) * 2.2, t: (0.2 + Math.floor(i / groups) * 0.6 + g * 0.35) * S.gap }); });
     this.eliteWave = inf && w % 10 === 0;
-    this.emit('wave', { wave: w, total: this.totalWaves, roomWave: this.roomWave, perRoom: inf ? 0 : D.perRoom, room: this.room, n: list.length, elite: this.eliteWave });
+    this.emit('wave', { wave: w, total: this.totalWaves, roomWave: this.roomWave, perRoom: inf ? 0 : this.roomWaves(), room: this.room, n: list.length, elite: this.eliteWave });
   }
   waveDone() {
     const w = this.wave, inf = this.mode === 'infinity';
     const bonus = Math.round((4 + w * 0.6) * (inf ? 1.2 : this.D.coin) * this.S.coin * this.S.reward); this.giveCoins(bonus);
     this.emit('wavedone', { wave: w, coins: bonus });
     this.dropLoot({ elite: this.eliteWave });
-    const roomDone = !inf && this.roomWave >= this.D.perRoom;
+    const roomDone = !inf && this.roomWave >= this.roomWaves();
     // an upgrade pick every 5 waves, in both modes
     if (w % 5 === 0) { this.paused = true; this.after = roomDone ? 'clear' : 'next'; this.emit('upgrade', { wave: w }); return; }
     roomDone ? this.clearRoom() : (this.waveT = 2.4);

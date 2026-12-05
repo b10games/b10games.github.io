@@ -5,7 +5,7 @@ import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, rand, TAU, TOUCH, fxLay
 import { Bean } from './bean.js';
 import { WEAPONS, applyWeaponLvl } from './weapons.js';
 import { buildMap, CUT } from './maps.js';
-import { Sim, KINDS, DIFF } from './sim.js';
+import { Sim, KINDS, DIFF, runWaves } from './sim.js';
 import { AbilitySystem, ABIL, ULTS, TIERS } from './abilities.js';
 import { Player, RemotePlayer, ULT_NEED, newMods } from './player.js';
 import { Cinematics } from './cinematic.js';
@@ -30,7 +30,7 @@ export class Game {
     this.map = buildMap(cfg.map, cfg.mode); this.stage.setMap(this.map); this.stage.fx.clear();
     this.host = cfg.host !== false; this.me = cfg.me.id; this.time = 0; this.hitT = 0; this.slowK = 1; this.slowT = 0; this.flashK = 0;
     this.enemies = []; this.mirror = new Map(); this.eproj = new Map(); this.state = 'play'; this.coins = 0; this.wave = 0; this.room = 0; this.kills = 0;
-    this.picks = new Set(); this.boss = null; this.dead = false; this.ended = false; this.snapT = 0; this.sendT = 0; this.waveTotal = cfg.mode === 'infinity' ? 0 : (DIFF[cfg.diff] || DIFF.medium).waves; this.roomWave = 0;
+    this.picks = new Set(); this.boss = null; this.dead = false; this.ended = false; this.snapT = 0; this.sendT = 0; this.waveTotal = cfg.mode === 'infinity' ? 0 : runWaves(cfg.diff, cfg.waves); this.roomWave = 0;
     this.rmods = {}; this.ultCharge = {}; this.hitBudget = {}; this.best = cfg.mode === 'infinity' ? (app.save.d.best[cfg.map] || 0) : 0;
     this.found = [];     // armor you found this run (already in your bag)
     this.target = 0; this.lockE = null; this.mkMarker();
@@ -47,7 +47,7 @@ export class Game {
     // the leader knows what everybody wears, so it can check their hits against their real damage
     for (const p of party) if (p.id !== this.me) this.rmods[p.id] = applyWeaponLvl(applyArmor(newMods(), unpackArmor(p.arm)), p.wl);
     if (this.host) {
-      this.sim = new Sim({ map: this.map, mapId: cfg.map, mode: cfg.mode, diff: cfg.diff, seed: cfg.seed, players: party }, (t, d) => this.emit(t, d));
+      this.sim = new Sim({ map: this.map, mapId: cfg.map, mode: cfg.mode, diff: cfg.diff, waves: cfg.waves, seed: cfg.seed, players: party }, (t, d) => this.emit(t, d));
       this.enemies = this.sim.enemies;
       for (const p of party) { const P = this.sim.P.get(p.id); if (P) Object.assign(P, { x: this.map.start.x, z: this.map.start.z }); }
     }
@@ -309,7 +309,8 @@ export class Game {
     if (this.ended) return; this.ended = true; this.state = 'over'; this.input.reset();
     this.sfx(win ? 'win' : 'lose');
     const best = this.cfg.mode === 'infinity' ? this.app.save.setBest(this.cfg.map, this.wave) : null;
-    if (win) this.app.save.markCleared(this.cfg.map, this.cfg.diff);
+    // a win only counts as clearing the dungeon on this difficulty with at least its standard number of waves
+    if (win) { if (this.waveTotal >= (DIFF[this.cfg.diff] || DIFF.medium).waves) this.app.save.markCleared(this.cfg.map, this.cfg.diff); else this.app.save.stat('wins'); }
     setTimeout(() => this.app.game === this && this.ui.results({ win, mode: this.cfg.mode, map: this.map.name, diff: this.cfg.diffName, wave: this.wave, coins: this.coins, kills: this.local.stats.kills, dmg: Math.round(this.local.stats.dmg), best, loot: this.found.slice() }), win ? 1800 : 1200);
   }
   // ---------- target lock: click (PC) or tap (iPad) a pea ----------

@@ -11,7 +11,7 @@ import { Lobby } from './lobby.js';
 import { Shop } from './shop.js';
 import { Inventory } from './inventory.js';
 import { Game } from './game.js';
-import { DIFF } from './sim.js';
+import { DIFF, runWaves } from './sim.js';
 import { MAPS } from './maps.js';
 import { WEAPONS, applyWeaponLvl } from './weapons.js';
 import { newMods } from './player.js';
@@ -29,6 +29,7 @@ class App {
     this.me = { id: Math.random().toString(36).slice(2, 10), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false, arm: packArmor(this.save.equipped()), wl: this.save.wlvl(this.save.d.wid) };
     this.net = new Net(this.me);
     this.sel = { map: MAPS[this.save.d.map] ? this.save.d.map : 'crystal', mode: this.save.d.mode === 'infinity' ? 'infinity' : 'normal', diff: DIFF[this.save.d.diff] ? this.save.d.diff : 'medium' };
+    this.sel.waves = runWaves(this.sel.diff, this.save.d.waves);
     this.settings = S; this.game = null; this.lastCfg = null;
     this.lobby = new Lobby(this); this.shop = new Shop(this); this.inv = new Inventory(this);
     this.bindNet(); this.bindSettings();
@@ -68,7 +69,11 @@ class App {
   // ---------- choosing the dungeon ----------
   setSel(o) {
     if (this.net.code && !this.net.leader) return;
-    Object.assign(this.sel, o); this.save.set('map', this.sel.map); this.save.set('mode', this.sel.mode); this.save.set('diff', this.sel.diff);
+    const S = this.sel, std = DIFF[S.diff] ? DIFF[S.diff].waves : 30;
+    // a wave count nobody changed follows the difficulty's standard (20 / 30 / 40); a picked one stays
+    if (o.diff && DIFF[o.diff] && o.waves === undefined && S.waves === std) o = { ...o, waves: DIFF[o.diff].waves };
+    if (o.waves !== undefined) o = { ...o, waves: runWaves(o.diff || S.diff, o.waves) };
+    Object.assign(S, o); this.save.set('map', S.map); this.save.set('mode', S.mode); this.save.set('diff', S.diff); this.save.set('waves', S.waves);
     this.lobby.renderSummary(); if (this.net.code) this.net.send({ t: 'sel', sel: this.sel });
   }
   // ---------- runs ----------
@@ -94,7 +99,7 @@ class App {
     this.lobby.hide(); this.stage.cam.clearViewOffset(); this.stage.cineCam = null;
     this.lastCfg = cfg; this.net.inRun = !!this.net.code; this.me.ready = false;
     const n = this.net, host = !n.code || n.leader;
-    this.game = new Game(this, { map: cfg.map, mode: cfg.mode, diff: cfg.diff, diffName: DIFF[cfg.diff] ? DIFF[cfg.diff].name : '', seed: cfg.seed, host,
+    this.game = new Game(this, { map: cfg.map, mode: cfg.mode, diff: cfg.diff, waves: runWaves(cfg.diff, cfg.waves), diffName: DIFF[cfg.diff] ? DIFF[cfg.diff].name : '', seed: cfg.seed, host,
       me: { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm, wl: this.me.wl | 0, mods: this.myMods() },
       party: cfg.party.some(p => p.id === this.me.id) ? cfg.party : [...cfg.party, { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm, wl: this.me.wl | 0 }] });
     this.save.stat('runs');
