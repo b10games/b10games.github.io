@@ -2,7 +2,7 @@
 // beside you (all idling and showing off their weapons), and the menus: Play, Shop, Inventory, Map, Party and Settings.
 import { THREE, clamp, lerp, rand, TAU, T, G, rockGeo, merge, place, tint, fxLayer } from './engine.js';
 import { Bean } from './bean.js';
-import { WEAPONS } from './weapons.js';
+import { WEAPONS, EVO_LVL } from './weapons.js';
 import { MAPS, MAP_ORDER } from './maps.js';
 import { BOSSES } from './boss.js';
 import { DIFF } from './sim.js';
@@ -20,6 +20,9 @@ void main(){ vec2 p = vUv - 0.5; float r = length(p) * 2.; float a = atan(p.y, p
   c += vec3(0.85, 0.55, 1.) * smoothstep(0.72, 0.97, r) * 0.75;
   c += vec3(0.75, 0.55, 1.) * smoothstep(0.32, 0., r) * 0.3;
   float edge = smoothstep(1., 0.95, r); gl_FragColor = vec4(c, edge * 0.96); }`;
+
+// "Katana · Lv 7 ★": a party member's weapon, its level and a star once its E ability has evolved
+const wLabel = p => { const W = WEAPONS[p.wid]; if (!W) return ''; const l = p.wl | 0; return esc(W.name) + (l ? ` · Lv ${l}` : '') + (l >= EVO_LVL ? ' <i class="evo">★</i>' : ''); };
 
 export class Lobby {
   constructor(app) {
@@ -81,7 +84,7 @@ export class Lobby {
   hide() { this.on = false; this.grp.visible = false; for (const b of this.beans) b.bean.root.visible = false; $('tags').innerHTML = ''; this.tags = []; $('lobby').classList.add('hidden'); }
   // ---------- the party on the platform ----------
   members() {
-    const a = this.app, me = { id: a.me.id, name: a.me.name, color: a.me.color, wid: a.me.wid, arm: a.me.arm, ready: a.me.ready, leader: !a.net.code || a.net.leader, self: true };
+    const a = this.app, me = { id: a.me.id, name: a.me.name, color: a.me.color, wid: a.me.wid, arm: a.me.arm, wl: a.me.wl | 0, ready: a.me.ready, leader: !a.net.code || a.net.leader, self: true };
     if (!a.net.code) return [me];
     const others = a.net.list().filter(p => p.id !== a.me.id).map(p => ({ ...p, self: false }));
     const mine = a.net.list().find(p => p.id === a.me.id);
@@ -108,7 +111,7 @@ export class Lobby {
     list.forEach((p, i) => {
       const d = document.createElement('div'); d.className = 'tag' + (p.self ? ' me' : '');
       const status = !this.app.net.code ? '' : p.leader ? '<span class="lead">LEADER</span>' : p.ready ? '<span class="rdy">READY</span>' : '<span class="wait">NOT READY</span>';
-      d.innerHTML = `<b>${esc(p.name)}</b><small>${esc(WEAPONS[p.wid] ? WEAPONS[p.wid].name : '')}</small>${status}`;
+      d.innerHTML = `<b>${esc(p.name)}</b><small>${wLabel(p)}</small>${status}`;
       box.appendChild(d); this.tags.push({ d, i });
     });
     this.renderParty(); this.renderPlay();
@@ -131,7 +134,8 @@ export class Lobby {
     if (Math.random() < 0.25) { const a = rand(0, TAU), r = rand(0.5, 3.3); S.fx.spawn({ x: Math.cos(a) * r, y: 4.1 + Math.sin(a) * r * 1.1 - 0.4, z: -9.3, vx: -Math.cos(a) * 0.6, vy: -Math.sin(a) * 0.6, vz: 0.3, life: 1.2, s0: 0.12, s1: 0.02, col: '#d4b4ff', add: true }); }
     S.update(dt, dt, 0, 0);
     // name tags follow the beans
-    for (const tg of this.tags) { const B = this.beans[tg.i]; if (!B) continue; const p = S.toScreen(B.x, 2.35, B.z); tg.d.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`; }
+    // name tags over the beans, kept inside the screen
+    for (const tg of this.tags) { const B = this.beans[tg.i]; if (!B) continue; const p = S.toScreen(B.x, 2.35, B.z), hw = (tg.d.offsetWidth || 120) / 2 + 8; const x = clamp(p.x, hw, Math.max(hw, innerWidth - hw)); tg.d.style.transform = `translate(${x}px, ${p.y}px) translate(-50%, -100%)`; }
   }
   // ---------- menus ----------
   bindUI() {
@@ -209,7 +213,7 @@ export class Lobby {
     const list = $('pList'); list.innerHTML = '';
     for (const p of n.list()) {
       const d = document.createElement('div'); d.className = 'pl';
-      d.innerHTML = `<span class="dot" style="background:${esc(p.color)}"></span><b>${esc(p.name)}${p.id === a.me.id ? ' (you)' : ''}</b><small>${esc(WEAPONS[p.wid] ? WEAPONS[p.wid].name : '')}</small>${p.leader ? '<em class="lead">Leader</em>' : p.ready ? '<em class="rdy">Ready</em>' : '<em>Not ready</em>'}`;
+      d.innerHTML = `<span class="dot" style="background:${esc(p.color)}"></span><b>${esc(p.name)}${p.id === a.me.id ? ' (you)' : ''}</b><small>${wLabel(p)}</small>${p.leader ? '<em class="lead">Leader</em>' : p.ready ? '<em class="rdy">Ready</em>' : '<em>Not ready</em>'}`;
       if (n.leader && p.id !== a.me.id) { const k = document.createElement('button'); k.className = 'kick'; k.textContent = '✕'; k.title = 'Remove from party'; k.addEventListener('click', () => n.kick(p.id)); d.appendChild(k); }
       list.appendChild(d);
     }

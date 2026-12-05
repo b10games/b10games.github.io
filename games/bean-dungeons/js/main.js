@@ -2,9 +2,9 @@
 import { createRenderer, pixelRatio, GFX, TOUCH } from './engine.js';
 import { setBeanDetail } from './bean.js';
 import { Stage, CAM } from './world.js';
-import { Input } from './input.js';
+import { Input, ACTIONS, DEFAULT_KEYS, bindKey, keyName, keyOf } from './input.js';
 import { Audio } from './audio.js';
-import { UI, $ } from './ui.js';
+import { UI, $, esc } from './ui.js';
 import { Save } from './save.js';
 import { Net, cleanCode } from './net.js';
 import { Lobby } from './lobby.js';
@@ -24,7 +24,7 @@ class App {
     this.canvas = $('c'); this.renderer = createRenderer(this.canvas, this.q);
     this.stage = new Stage(this.renderer, this.q);
     this.stage.dist = S.zoom || CAM.dist;
-    this.input = new Input(this.canvas); this.audio = new Audio(); this.ui = new UI(this);
+    this.input = new Input(this.canvas, S.keys); this.audio = new Audio(); this.ui = new UI(this);
     this.audio.vol.sfx = S.sfx; this.audio.vol.music = S.music;
     this.me = { id: Math.random().toString(36).slice(2, 10), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false, arm: packArmor(this.save.equipped()), wl: this.save.wlvl(this.save.d.wid) };
     this.net = new Net(this.me);
@@ -125,7 +125,7 @@ class App {
     const n = this.net;
     n.on('roster', () => { if (!this.game && !this.shop.on && !this.inv.on) this.lobby.refresh(); else this.lobby.renderParty(); });
     n.on('joined', p => { this.ui.toast(p.name + ' joined the party!'); this.audio.ui('ready'); if (n.leader) n.sendTo(p.id, { t: 'sel', sel: this.sel }); });
-    n.on('left', p => { if (this.game) this.game.removeRemote(p.id); else this.ui.toast(p.name + ' left the party'); });
+    n.on('left', p => { this.audio.ui('back'); if (this.game) this.game.removeRemote(p.id); else this.ui.toast(p.name + ' left the party'); });
     n.on('ended', why => { if (this.game) this.toLobby(); this.ui.toast(why); this.me.ready = false; this.lobby.refresh(); });
     n.on('msg', (m, from) => {
       if (m.t === 'start' && !n.leader) { if (m.cfg && m.cfg.party) this.startRun(m.cfg); return; }
@@ -142,6 +142,7 @@ class App {
     for (const b of $('setQ').children) b.classList.toggle('on', b.dataset.q === this.q);
     $('setSfx').value = S.sfx; $('setMusic').value = S.music; $('setZoom').value = S.zoom;
     for (const k of ['shake', 'hitstop', 'nums']) $('set_' + k).classList.toggle('on', S[k] !== false);
+    for (const b of $('setTsize').children) b.classList.toggle('on', +b.dataset.k === (+S.tsize || 1));
     $('fps').textContent = this.stage.post.fps ? Math.round(this.stage.post.fps) + ' fps' : '';
   }
   bindSettings() {
@@ -152,9 +153,52 @@ class App {
     $('setMusic').addEventListener('input', e => { S.music = +e.target.value; this.audio.setVol('music', S.music); this.save.setting('music', S.music); });
     $('setZoom').addEventListener('input', e => { S.zoom = +e.target.value; this.stage.dist = S.zoom; this.save.setting('zoom', S.zoom); });
     for (const k of ['shake', 'hitstop', 'nums']) $('set_' + k).addEventListener('click', () => { S[k] = S[k] === false; this.save.setting(k, S[k]); this.applyToggles(); this.renderSettings(); this.audio.ui('click'); });
-    this.applyToggles();
+    for (const b of $('setTsize').children) b.addEventListener('click', () => { S.tsize = +b.dataset.k; this.save.setting('tsize', S.tsize); this.applyToggles(); this.renderSettings(); this.audio.ui('click'); });
+    $('settings').querySelector('.x').addEventListener('click', () => { this.keyListen = null; $('keyNote').textContent = ''; });
+    this.applyToggles(); this.bindKeys();
   }
-  applyToggles() { const S = this.settings; document.body.classList.toggle('nonums', S.nums === false); this.stage.shakeOff = S.shake === false; }
+  applyToggles() { const S = this.settings; document.body.classList.toggle('nonums', S.nums === false); this.stage.shakeOff = S.shake === false; document.body.style.setProperty('--tk', [0.85, 1, 1.18].includes(+S.tsize) ? S.tsize : 1); }
+  // ---------- keys ----------
+  // the key list in Settings: click a key, press the new one (Backspace clears it, Esc cancels)
+  bindKeys() {
+    $('keyMap').addEventListener('click', e => {
+      const b = e.target.closest('.kb'); if (!b) return;
+      const L = this.keyListen; this.keyListen = L && L.a === b.dataset.a && L.i === +b.dataset.i ? null : { a: b.dataset.a, i: +b.dataset.i };
+      $('keyNote').textContent = this.keyListen ? 'Press a key…' : ''; this.renderKeys(); this.audio.ui('click');
+    });
+    $('keyReset').addEventListener('click', () => { this.keyListen = null; this.setKeys(JSON.parse(JSON.stringify(DEFAULT_KEYS))); $('keyNote').textContent = 'Keys are back to normal.'; this.audio.ui('ready'); });
+    // while a key button waits, the next key press goes to it (and nowhere else)
+    addEventListener('keydown', e => {
+      const L = this.keyListen; if (!L || $('settings').classList.contains('hidden')) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (e.repeat) return;
+      const k = JSON.parse(JSON.stringify(this.input.keys)); let note = '';
+      if (e.code === 'Escape') note = '';
+      else if (e.code === 'Backspace' || e.code === 'Delete') { k[L.a][L.i] = ''; if (!k[L.a][0] && k[L.a][1]) k[L.a] = [k[L.a][1], '']; note = 'Key cleared.'; }
+      else { const from = bindKey(k, L.a, L.i, e.code); if (from === undefined || from === null && !k[L.a].includes(e.code)) note = 'That key can\'t be used.'; else note = from ? `${keyName(e.code)} moved here from ${ACTIONS.find(x => x[0] === from)[1]}.` : `${keyName(e.code)} is set.`; }
+      this.keyListen = null; this.setKeys(k); $('keyNote').textContent = note; this.audio.ui('click');
+    }, true);
+    // clicking anywhere else stops waiting
+    addEventListener('pointerdown', e => { if (this.keyListen && !e.target.closest('.kb')) { this.keyListen = null; $('keyNote').textContent = ''; this.renderKeys(); } }, true);
+    if (TOUCH) $('keyBox').removeAttribute('open');
+    $('bSettings').querySelector('small').textContent = TOUCH ? 'Graphics, sound & buttons' : 'Graphics, sound & keys';
+    this.applyKeys();
+  }
+  setKeys(k) { this.input.setKeys(k); this.save.setting('keys', this.input.keys); this.applyKeys(); }
+  // every place that shows a key follows your key map: the list, the ability buttons, the lobby help
+  applyKeys() {
+    const K = this.input.keys;
+    for (const s of ['E', 'R', 'T', 'V']) { const el = document.querySelector(`.abil[data-slot="${s}"] kbd`); if (el) el.textContent = keyOf(K, s); }
+    const kb = a => `<kbd>${esc(keyOf(K, a))}</kbd>`, mv = ['up', 'left', 'down', 'right'].map(a => esc(keyOf(K, a)));
+    const help = document.querySelector('.lhelp.pc');
+    if (help) help.innerHTML = `<kbd>${mv.join(' ')}</kbd> move · <kbd>Mouse</kbd> aim · <kbd>Click</kbd> attack · <kbd>Click a pea</kbd> lock on · ${kb('jump')} jump · ${kb('dodge')} dodge<br>${kb('E')} ${kb('R')} ${kb('T')} abilities · ${kb('V')} ultimate · <kbd>Esc</kbd> menu`;
+    this.renderKeys();
+  }
+  renderKeys() {
+    const K = this.input.keys, L = this.keyListen;
+    $('keyMap').innerHTML = ACTIONS.map(([a, name]) => `<div class="krow${K[a][0] || K[a][1] ? '' : ' miss'}"><span>${name}</span>` +
+      [0, 1].map(i => { const on = L && L.a === a && L.i === i; return `<button class="kb${on ? ' listen' : K[a][i] ? '' : ' none'}" data-a="${a}" data-i="${i}">${on ? 'press…' : K[a][i] ? esc(keyName(K[a][i])) : '–'}</button>`; }).join('') + '</div>').join('');
+  }
   setQuality(q) {
     if (!GFX[q] || q === this.q) return;
     this.q = q; this.save.setting('q', q); setBeanDetail(GFX[q].beanDetail);

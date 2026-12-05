@@ -79,6 +79,7 @@ input.txt:focus { border-color: var(--purple); }
 #tags .tag { position: absolute; left: 0; top: 0; text-align: center; padding: 4px 12px 6px; background: rgba(12,8,30,.7); border: 2px solid var(--line); border-radius: 12px; white-space: nowrap; }
 #tags .tag.me { border-color: rgba(255,210,63,.6); }
 #tags .tag b { display: block; font: 400 17px var(--title); } #tags .tag small { display: block; font-size: 12px; font-weight: 600; opacity: .75; }
+#tags .tag i.evo, .pl small i.evo { font-style: normal; color: #ffd23f; text-shadow: 0 0 6px rgba(255,170,40,.8); }
 #tags .tag span { display: inline-block; margin-top: 3px; font: 700 10px var(--ui); letter-spacing: .08em; padding: 1px 7px; border-radius: 99px; }
 .lead { background: var(--gold); color: #3a2400; } .rdy { background: var(--green); color: #063a12; } .wait { background: rgba(255,255,255,.18); }
 
@@ -129,6 +130,16 @@ input.txt:focus { border-color: var(--purple); }
 .tog { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: rgba(255,255,255,.06); cursor: pointer; font-weight: 600; font-size: 16px; margin-top: 8px; }
 .tog::after { content: 'OFF'; font: 700 12px var(--ui); padding: 3px 10px; border-radius: 99px; background: rgba(255,255,255,.15); }
 .tog.on::after { content: 'ON'; background: var(--green); color: #063a12; }
+body:not(.touch) .tonly, body.touch .ponly { display: none !important; }
+#settings h4 { font: 700 13px var(--ui); text-transform: uppercase; letter-spacing: .06em; opacity: .7; margin: 12px 0 6px; }
+#keyBox { margin-top: 12px; } #keyBox summary { cursor: pointer; font-weight: 700; font-size: 15px; padding: 6px 0; } #keyBox summary small { display: block; font-weight: 600; font-size: 12px; opacity: .6; }
+#keyMap { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin-top: 6px; }
+.krow { display: grid; grid-template-columns: 1fr 74px 74px; gap: 6px; align-items: center; font-weight: 600; font-size: 14px; }
+.kb { font: 700 13px var(--ui); color: #fff; padding: 6px 4px; border-radius: 8px; border: 2px solid var(--line); background: rgba(255,255,255,.08); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kb:hover { border-color: rgba(255,255,255,.5); } .kb.none { opacity: .45; } .krow.miss span { color: #ff7a7a; }
+.kb.listen { border-color: var(--gold); background: rgba(255,210,63,.2); animation: kpulse .8s ease-in-out infinite alternate; }
+@keyframes kpulse { from { box-shadow: 0 0 0 0 rgba(255,210,63,.0); } to { box-shadow: 0 0 0 4px rgba(255,210,63,.35); } }
+.krow2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; } #keyNote { font-size: 13px; font-weight: 600; color: var(--gold); }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; } .keys kbd { font: 700 13px var(--ui); background: rgba(255,255,255,.14); padding: 1px 8px; border-radius: 6px; justify-self: start; }
 #fps { opacity: .5; font-size: 12px; margin-top: 10px; }
 
@@ -359,12 +370,12 @@ body.bossfight #lootBox { top: 104px; }
 body.touch #joyZone { display: block; position: absolute; left: 0; top: 30%; bottom: 0; width: 45%; }
 #joy { position: absolute; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; background: rgba(255,255,255,.1); border: 3px solid rgba(255,255,255,.3); pointer-events: none; }
 #joyKnob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.55); transform: translate(-50%, -50%); }
-body.touch #tbtns { display: block; }
+body.touch #tbtns { display: block; position: absolute; inset: 0; pointer-events: none; transform: scale(var(--tk, 1)); transform-origin: 100% 100%; } body.touch #tbtns .tb { pointer-events: auto; }
 .tb { position: absolute; width: 72px; height: 72px; border-radius: 50%; border: 3px solid rgba(255,255,255,.35); background: rgba(18,12,40,.6); font: 400 15px var(--title); color: #fff; }
 .tb.down { background: rgba(255,255,255,.35); transform: scale(.94); }
 .tb.atk { width: 112px; height: 112px; right: max(22px, env(safe-area-inset-right)); bottom: 26px; background: rgba(255,120,40,.45); font-size: 22px; }
 .tb.jmp { right: 148px; bottom: 18px; } .tb.dge { right: 34px; bottom: 152px; }
-body.touch #abar { left: auto; right: max(150px, calc(env(safe-area-inset-right) + 150px)); transform: none; bottom: 104px; flex-direction: row; gap: 10px; }
+body.touch #abar { left: auto; right: max(150px, calc(env(safe-area-inset-right) + 150px)); bottom: 104px; flex-direction: row; gap: 10px; transform: scale(var(--tk, 1)); transform-origin: calc(100% + 150px) calc(100% + 104px); }
 body.touch .abil { width: 70px; height: 70px; } body.touch .abil.ult { width: 86px; height: 86px; }
 body.touch .abil kbd { display: none; }
 body.touch #abar .abil[data-slot="V"] { position: absolute; right: -128px; bottom: 132px; }
@@ -372,7 +383,7 @@ body.touch #abar .abil[data-slot="V"] { position: absolute; right: -128px; botto
   body.touch .tb { width: 58px; height: 58px; font-size: 12px; }
   body.touch .tb.atk { width: 88px; height: 88px; right: max(16px, env(safe-area-inset-right)); bottom: 16px; font-size: 18px; }
   body.touch .tb.jmp { right: 116px; bottom: 10px; } body.touch .tb.dge { right: 30px; bottom: 116px; }
-  body.touch #abar { right: max(118px, calc(env(safe-area-inset-right) + 118px)); bottom: 78px; gap: 8px; }
+  body.touch #abar { right: max(118px, calc(env(safe-area-inset-right) + 118px)); bottom: 78px; gap: 8px; transform-origin: calc(100% + 118px) calc(100% + 78px); }
   body.touch .abil { width: 54px; height: 54px; } body.touch .abil.ult { width: 66px; height: 66px; }
   body.touch #abar .abil[data-slot="V"] { right: -100px; bottom: 104px; }
   #announce #annTitle { font-size: 40px; } #announce.wave #annTitle, #announce.clear #annTitle { font-size: 32px; } #annSub { font-size: 14px; }
@@ -503,7 +514,12 @@ body.nonums #nums { display: none; }
   <button id="set_shake" class="tog">Screen shake</button><button id="set_hitstop" class="tog">Hit-stop (freeze frames on big hits)</button><button id="set_nums" class="tog">Damage numbers</button>
   <h3>Controls</h3>
   <div class="keys tch"><kbd>Left thumb</kbd><span>Move (touch anywhere on the left side)</span><kbd>Tap a pea</kbd><span>Lock on: you face it and attacks and abilities go at it. Tap empty ground to let go</span><kbd>ATTACK</kbd><span>Attack (hold for combos; aims at your locked pea, or the nearest one)</span><kbd>JUMP</kbd><span>Jump (attack in the air for a jump slam)</span><kbd>DODGE</kbd><span>Dodge roll</span><kbd>E · R · T</kbd><span>Abilities (5 s · 10 s · 15 s)</span><kbd>Gold button</kbd><span>Ultimate</span><kbd>II</kbd><span>Menu</span></div>
-  <div class="keys pc"><kbd>W A S D</kbd><span>Move</span><kbd>Mouse</kbd><span>Aim</span><kbd>Left click</kbd><span>Attack (hold for combos)</span><kbd>Click a pea</kbd><span>Lock on: you face it and attacks and abilities go at it. Click far away to let go</span><kbd>Space</kbd><span>Jump (attack in the air for a jump slam)</span><kbd>Shift / Right click</kbd><span>Dodge roll</span><kbd>E · R · T</kbd><span>Abilities (5 s · 10 s · 15 s)</span><kbd>V</kbd><span>Ultimate</span><kbd>Mouse wheel</kbd><span>Zoom</span><kbd>Esc</kbd><span>Menu</span></div>
+  <div class="tonly"><h4>Button size</h4><div id="setTsize" class="seg"><button data-k="0.85"><b>Small</b></button><button data-k="1"><b>Normal</b></button><button data-k="1.18"><b>Large</b></button></div></div>
+  <div class="keys pc"><kbd>Mouse</kbd><span>Aim</span><kbd>Left click</kbd><span>Attack (hold for combos)</span><kbd>Click a pea</kbd><span>Lock on: you face it and attacks and abilities go at it. Click far away to let go</span><kbd>Right click</kbd><span>Dodge roll</span><kbd>Mouse wheel</kbd><span>Zoom</span><kbd>Esc</kbd><span>Menu (always)</span></div>
+  <details id="keyBox" open><summary>Keyboard keys <small>click a key, then press the new one · Backspace clears it · Esc cancels</small></summary>
+    <div id="keyMap"></div>
+    <div class="krow2"><span id="keyNote"></span><button id="keyReset" class="btn ghost">Reset keys</button></div>
+  </details>
   <p id="fps"></p>
 </div></div>
 
