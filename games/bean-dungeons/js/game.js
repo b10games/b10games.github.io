@@ -6,7 +6,7 @@ import { Bean } from './bean.js';
 import { WEAPONS, applyWeaponLvl } from './weapons.js';
 import { buildMap, CUT } from './maps.js';
 import { Sim, KINDS, DIFF } from './sim.js';
-import { AbilitySystem, ABIL, ULTS } from './abilities.js';
+import { AbilitySystem, ABIL, ULTS, TIERS } from './abilities.js';
 import { Player, RemotePlayer, ULT_NEED, newMods } from './player.js';
 import { Cinematics } from './cinematic.js';
 import { makeBoss } from './boss.js';
@@ -120,7 +120,7 @@ export class Game {
   netAct(a, d) { if (this.net && this.net.active) this.net.send({ t: 'act', a, d }); }
   castAbility(p, id, P, slot) {
     this.abil.cast(p, id, P); this.ui.used(slot);
-    if (this.net && this.net.active) this.net.send({ t: 'ab', id, P: { x: P.x, z: P.z, yaw: P.yaw, ax: P.ax, az: P.az, tgt: P.tgt || 0, seed: P.seed, mods: { aoe: P.mods.aoe, range: P.mods.range, echo: P.mods.echo, durK: P.mods.durK, evo: P.mods.evo ? 1 : 0 } } });
+    if (this.net && this.net.active) this.net.send({ t: 'ab', id, P: { x: P.x, z: P.z, yaw: P.yaw, ax: P.ax, az: P.az, tgt: P.tgt || 0, seed: P.seed, mods: { aoe: P.mods.aoe, range: P.mods.range, echo: P.mods.echo, durK: P.mods.durK, evo: P.mods.evo ? 1 : 0, evoR: P.mods.evoR ? 1 : 0, evoT: P.mods.evoT ? 1 : 0 } } });
   }
   // ---------- ultimates ----------
   requestUlt(p, yaw) {
@@ -132,16 +132,17 @@ export class Game {
   startUlt(pid, x, z, yaw) {
     if (this.cine.active || this.cine.pending || (this.boss && this.boss.introActive)) return;
     const pl = pid === this.me ? this.local : this.remotes.get(pid); if (!pl || !pl.alive) return;
-    const ultId = WEAPONS[pl.wid].abil[3], U = ULTS[ultId];
-    const tg = [];
+    const ultId = WEAPONS[pl.wid].abil[3], U = ULTS[ultId], M = pid === this.me ? this.local.mods : this.modsOf(pid);
+    // weapon level 20: the ultimate is transcendent (bigger, stronger and an encore finale in the film)
+    const ev = !!M.evoV, R = U.r * (ev ? TIERS.V.aoe : 1), tg = [];
     for (const e of this.enemies) {
       if (e.st === 'dead' || e.st === 'rise') continue;
       let inside;
-      if (ultId === 'event_horizon') { const dx = e.x - x, dz = e.z - z, f = dx * Math.sin(yaw) + dz * Math.cos(yaw), s = Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)); inside = f > -2 && f < U.r && s < 5.5; }
-      else inside = Math.hypot(e.x - x, e.z - z) < U.r;
+      if (ultId === 'event_horizon') { const dx = e.x - x, dz = e.z - z, f = dx * Math.sin(yaw) + dz * Math.cos(yaw), s = Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)); inside = f > -2 && f < R && s < 5.5 * (ev ? TIERS.V.aoe : 1); }
+      else inside = Math.hypot(e.x - x, e.z - z) < R;
       if (inside) tg.push([e.id, Math.round(e.x * 100) / 100, Math.round(e.z * 100) / 100]);
     }
-    const msg = { t: 'cine', pid, wid: pl.wid, id: ultId, x, z, yaw, seed: (Math.random() * 1e9) | 0, tg, dmg: WEAPONS[pl.wid].dmg * U.mul * (pid === this.me ? this.local.mods.dmg : this.modsOf(pid).dmg), at: this.net && this.net.active ? this.net.now() + 0.18 : 0 };
+    const msg = { t: 'cine', pid, wid: pl.wid, id: ultId, x, z, yaw, seed: (Math.random() * 1e9) | 0, tg, dmg: WEAPONS[pl.wid].dmg * U.mul * M.dmg * (ev ? TIERS.V.dmg : 1), ev: ev ? 1 : 0, at: this.net && this.net.active ? this.net.now() + 0.18 : 0 };
     this.cine.pending = true;
     if (this.net && this.net.active) this.net.broadcast(msg);
     this.onEvent('cine', msg);

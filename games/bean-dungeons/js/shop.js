@@ -4,8 +4,8 @@
 // some of them die. The ultimate plays its full cinematic.
 import { THREE, clamp, lerp, damp, rand, TAU, T, G, fxLayer } from './engine.js';
 import { Bean } from './bean.js';
-import { WEAPONS, WEAPON_ORDER, wDmgK, applyWeaponLvl, EVO_LVL } from './weapons.js';
-import { AbilitySystem, ABIL, ULTS, ELEM_NAME, EVOLVE, EVO } from './abilities.js';
+import { WEAPONS, WEAPON_ORDER, wDmgK, applyWeaponLvl, EVO_AT, evoAt, evoCount, topEvo } from './weapons.js';
+import { AbilitySystem, ABIL, ULTS, ELEM_NAME, EVOLVE, TIERS, tierPerks } from './abilities.js';
 import { Cinematics } from './cinematic.js';
 import { newMods } from './player.js';
 import { icon } from './icons.js';
@@ -15,7 +15,7 @@ const OX = 70, OZ = 0;                   // the shop arena sits away from the lo
 const BX = OX - 3.2, BZ = OZ + 0.6;      // where the bean stands in previews
 // where the five peas stand for each ability (metres in front of / beside the bean, which faces +x), worked out
 // by casting every ability at a grid of peas and spreading five spots over the area it really hits
-const PV = {
+export const PV = {
   dash_slash: [[1.6, -0.4], [2.9, 0.4], [4.2, -0.4], [5.5, 0.4], [6.6, -0.3]],
   whirlwind: [[3.0, 0.0], [1.0, 3.0], [1.0, -3.0], [2.5, -2.0], [2.5, 2.0]],
   blade_wave: [[3.5, 0.0], [6.5, 1.5], [6.5, -1.5], [1.0, -1.5], [1.0, 1.5]],
@@ -62,10 +62,10 @@ const PV = {
   void_cleave: [[2.2, 0.0], [3.0, 0.8], [3.2, -0.8], [4.2, 1.6], [4.2, -1.6]],
   singularity: [[4.5, 0.0], [6.5, 3.0], [6.5, -3.0], [2.0, 3.0], [2.0, -3.0]]
 };
-const PV_ULT = [[3.1, -1.9], [4.3, 0.4], [2.9, 2.3], [5.6, -1.2], [5.4, 2.0]];
+export const PV_ULT = [[3.1, -1.9], [4.3, 0.4], [2.9, 2.3], [5.6, -1.2], [5.4, 2.0]];
 
 // a stand-in for the player while previewing (dashes, leaps, teleports work like in the dungeon)
-class Caster {
+export class Caster {
   constructor(bean) { this.id = 'shop'; this.name = 'You'; this.bean = bean; this.wid = 'basic'; this.x = BX; this.z = BZ; this.y = 0; this.yaw = Math.PI / 2; this.mv = null; this.critNext = false; this.busyWeapon = 0; this.vanishT = 0; this.alive = true; this.hp = 200; this.maxHp = 200; }
   dash(tx, tz, dur) { this.mv = { x0: this.x, z0: this.z, x1: tx, z1: tz, t: 0, dur, h: 0, ease: 1 }; }
   leap(tx, tz, dur, h) { this.mv = { x0: this.x, z0: this.z, x1: tx, z1: tz, t: 0, dur, h, ease: 0 }; }
@@ -150,7 +150,7 @@ export class Shop {
   }
   // weapon levels (upgraded in the inventory) count in the shop too
   lvl(id) { return this.app.save.owns(id) ? this.app.save.wlvl(id) : 0; }
-  evoOn(id) { return this.lvl(id) >= EVO_LVL; }
+  evoOn(id, slot) { return evoAt(this.lvl(id), slot); }
   close() {
     this.on = false; this.grp.visible = false; this.abil = null; this.clearPeas(); this.abilSys.clear(); this.caster.busyWeapon = 0; this.bean.showWeapon(true); if (this.cine.active) this.cine.end(); this.cine.m = null;
     this.stage.cam.clearViewOffset(); this.stage.cineCam = null; $('shop').classList.add('hidden'); this.app.ui.cine(false); this.app.audio.ui('back');
@@ -168,7 +168,7 @@ export class Shop {
       const W = WEAPONS[id], own = s.owns(id), eq = this.app.me.wid === id, b = document.createElement('button');
       b.className = 'wcard' + (this.sel === id ? ' on' : '') + (own ? ' own' : ''); b.dataset.id = id; b.style.setProperty('--c1', W.col[1]); b.style.setProperty('--c2', W.col[2]);
       const lv = this.lvl(id);
-      b.innerHTML = `<i class="sw"></i><b>${esc(W.name)}</b><small>${esc(W.tier)}</small><span class="price">${eq ? 'EQUIPPED' : own ? 'OWNED' : '<em class="coin"></em>' + W.price.toLocaleString()}</span>${lv ? `<span class="lv${lv >= EVO_LVL ? ' evo' : ''}">Lv ${lv}</span>` : ''}`;
+      b.innerHTML = `<i class="sw"></i><b>${esc(W.name)}</b><small>${esc(W.tier)}</small><span class="price">${eq ? 'EQUIPPED' : own ? 'OWNED' : '<em class="coin"></em>' + W.price.toLocaleString()}</span>${lv ? `<span class="lv${evoCount(lv) ? ' evo ev' + topEvo(lv) : ''}">Lv ${lv}</span>` : ''}`;
       b.addEventListener('click', () => { this.app.audio.ui('click'); this.select(id); });
       box.appendChild(b);
     }
@@ -179,17 +179,17 @@ export class Shop {
     this.caster.wid = id; this.bean.setWeapon(id); this.trail.setCols(W.col);
     for (const b of $('sList').children) b.classList.toggle('on', b.querySelector('b').textContent === W.name);
     $('sAbil').classList.add('hidden'); $('sInfo').classList.remove('hidden');
-    const lv = this.lvl(id), evo = this.evoOn(id);
-    $('sName').textContent = W.name; $('sTier').textContent = W.tier + (lv ? ` · Level ${lv}` + (evo ? ' · E evolved' : '') : ''); $('sDesc').textContent = W.desc;
+    const lv = this.lvl(id), nev = evoCount(lv);
+    $('sName').textContent = W.name; $('sTier').textContent = W.tier + (lv ? ` · Level ${lv}` + (nev ? ` · ${'ERTV'.slice(0, nev).split('').join(' ')} evolved` : '') : ''); $('sDesc').textContent = W.desc;
     $('sName').style.setProperty('--c1', W.col[1]);
     const spd = W.combo.reduce((a, c) => a + c[1], 0) / W.combo.length;
     const bars = [['Damage', W.dmg * wDmgK(lv), 52], ['Attack speed', 1 / spd, 1 / 0.3], ['Range', W.range, 4]];
     $('sStats').innerHTML = bars.map(([n, v, mx]) => `<div><span>${n}</span><i><u style="width:${clamp(v / mx, 0.08, 1) * 100}%;background:${W.col[1]}"></u></i><b>${n === 'Damage' ? Math.round(v) : n === 'Range' ? v.toFixed(1) + ' m' : (1 / spd).toFixed(1) + '/s'}</b></div>`).join('');
     const ab = $('sAbils'); ab.innerHTML = '';
     W.abil.forEach((aid, i) => {
-      const slot = 'ERTV'[i], def = slot === 'V' ? ULTS[aid] : ABIL[aid], b = document.createElement('button'), ev = slot === 'E' && evo && EVOLVE[aid];
-      b.className = 'atile' + (slot === 'V' ? ' ult' : '') + (ev ? ' evo' : '');
-      b.innerHTML = `<img src="${icon(def.icon[0], def.icon[1] || def.elem, 96)}" alt=""><span class="k">${slot}</span><b>${esc(ev ? ev.name : def.name)}</b><small>${slot === 'V' ? 'Ultimate' : ev ? 'Evolved · ' + +(def.cd * EVO.cd).toFixed(2) + 's' : def.cd + 's · ' + (ELEM_NAME[def.elem] || 'Physical')}</small>`;
+      const slot = 'ERTV'[i], def = slot === 'V' ? ULTS[aid] : ABIL[aid], b = document.createElement('button'), ev = this.evoOn(id, slot) && EVOLVE[aid], Tr = TIERS[slot];
+      b.className = 'atile' + (slot === 'V' ? ' ult' : '') + (ev ? ' evo ev' + slot : '');
+      b.innerHTML = `<img src="${icon(def.icon[0], def.icon[1] || def.elem, 96)}" alt=""><span class="k">${slot}</span><b>${esc(ev ? ev.name : def.name)}</b><small>${slot === 'V' ? (ev ? Tr.name + ' ultimate' : 'Ultimate') : ev ? Tr.name + ' · ' + +(def.cd * Tr.cd).toFixed(2) + 's' : def.cd + 's · ' + (ELEM_NAME[def.elem] || 'Physical')}</small>`;
       b.addEventListener('click', () => { this.app.audio.ui('click'); this.showAbility(aid, slot); });
       ab.appendChild(b);
     });
@@ -218,15 +218,15 @@ export class Shop {
   // ---------- previews ----------
   showcase() { this.mode = 'show'; this.loopT = 1.2; this.caster.teleport(BX, BZ, 0.5); }
   showAbility(aid, slot) {
-    const def = slot === 'V' ? ULTS[aid] : ABIL[aid], W = WEAPONS[this.sel], ev = slot === 'E' && this.evoOn(this.sel) && EVOLVE[aid], dk = wDmgK(this.lvl(this.sel)) * (ev ? EVO.dmg : 1);
+    const def = slot === 'V' ? ULTS[aid] : ABIL[aid], W = WEAPONS[this.sel], ev = this.evoOn(this.sel, slot) && EVOLVE[aid], Tr = TIERS[slot], dk = wDmgK(this.lvl(this.sel)) * (ev ? Tr.dmg : 1);
     this.abil = { id: aid, slot, def }; this.mode = 'abil';
     $('sInfo').classList.add('hidden'); $('sAbil').classList.remove('hidden');
     $('aIcon').src = icon(def.icon[0], def.icon[1] || def.elem, 160); $('aKey').textContent = slot;
-    $('aName').textContent = ev ? ev.name : def.name; $('aName').style.setProperty('--c1', ev ? '#ffd23f' : W.col[1]); $('sAbil').classList.toggle('evo', !!ev);
-    $('aDesc').textContent = ev ? def.desc + ' EVOLVED: ' + ev.desc + ' It also hits 35% harder, reaches 20% further, recharges 15% faster and a golden echo repeats it.' : def.desc + (slot === 'E' && EVOLVE[aid] ? ` Evolves into ${EVOLVE[aid].name} at weapon level ${EVO_LVL} (Inventory).` : '');
+    $('aName').textContent = ev ? ev.name : def.name; $('aName').style.setProperty('--c1', ev ? Tr.cols[1] : W.col[1]); $('sAbil').classList.toggle('evo', !!ev); for (const k of 'ERTV') $('sAbil').classList.toggle('ev' + k, !!ev && k === slot);
+    $('aDesc').textContent = ev ? `${def.desc} ${Tr.name.toUpperCase()}: ${ev.desc} Also ${tierPerks(slot)}.` : def.desc + (EVOLVE[aid] ? ` Evolves into ${EVOLVE[aid].name} at weapon level ${EVO_AT[slot]} (Inventory).` : '');
     const facts = slot === 'V'
-      ? [['Damage', Math.round(W.dmg * def.mul * dk) + ' to every pea'], ['Area', def.r + ' m'], ['Element', ELEM_NAME[def.elem] || 'Physical'], ['Charge', 'Deal damage and kill peas']]
-      : [['Cooldown', +(def.cd * (ev ? EVO.cd : 1)).toFixed(2) + ' s'], ['Damage', Math.round(W.dmg * def.mul * dk) + (def.type ? ' · ' + def.type : '')], ['Element', ELEM_NAME[def.elem] || 'Physical'], ['Hits', def.aoe || 'Single target']];
+      ? [['Damage', Math.round(W.dmg * def.mul * dk) + ' to every pea'], ['Area', +(def.r * (ev ? Tr.aoe : 1)).toFixed(1) + ' m'], ['Element', ELEM_NAME[def.elem] || 'Physical'], ['Charge', 'Deal damage and kill peas']]
+      : [['Cooldown', +(def.cd * (ev ? Tr.cd : 1)).toFixed(2) + ' s'], ['Damage', Math.round(W.dmg * def.mul * dk) + (def.type ? ' · ' + def.type : '')], ['Element', ELEM_NAME[def.elem] || 'Physical'], ['Hits', def.aoe || 'Single target']];
     $('aFacts').innerHTML = facts.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
     this.abilSys.clear(); this.caster.busyWeapon = 0; this.bean.showWeapon(true); if (this.cine.active) this.cine.end();
     this.spawnPeas(def); this.loopT = 1.1;
@@ -256,7 +256,8 @@ export class Shop {
     c.yaw = yaw;
     if (A.slot === 'V') {
       const U = ULTS[A.id], tg = live.map(e => [e.id, e.x, e.z]);
-      this.cine.start({ pid: 'shop', wid: this.sel, id: A.id, x: c.x, z: c.z, yaw, seed: 1, tg, dmg: WEAPONS[this.sel].dmg * U.mul * wDmgK(this.lvl(this.sel)), at: 0 });
+      const ev = this.evoOn(this.sel, 'V');
+      this.cine.start({ pid: 'shop', wid: this.sel, id: A.id, x: c.x, z: c.z, yaw, seed: 1, tg, dmg: WEAPONS[this.sel].dmg * U.mul * wDmgK(this.lvl(this.sel)) * (ev ? TIERS.V.dmg : 1), ev: ev ? 1 : 0, at: 0 });
       this.loopT = 99;
     } else {
       this.abilSys.cast(c, A.id, { x: c.x, z: c.z, yaw, ax: tx, az: tz, seed: (Math.random() * 1e9) | 0, own: true, mods: applyWeaponLvl(newMods(), this.lvl(this.sel)) });

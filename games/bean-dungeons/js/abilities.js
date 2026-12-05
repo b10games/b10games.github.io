@@ -4,6 +4,7 @@
 import { THREE, clamp, lerp, rng, TAU, DEG, rand, wrapAngle, G, T } from './engine.js';
 import { WEAPONS } from './weapons.js';
 import { ELEM_COLS, PF } from './fx.js';
+import { Bean } from './bean.js';
 
 const C = ELEM_COLS;
 const segDist = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz; const t = L ? clamp(((px - ax) * dx + (pz - az) * dz) / L, 0, 1) : 0; return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
@@ -34,6 +35,7 @@ class Ctx {
     this.ax = P.ax ?? P.x + Math.sin(P.yaw) * 6; this.az = P.az ?? P.z + Math.cos(P.yaw) * 6;
     this.m = P.mods || NOMODS; this.W = WEAPONS[caster.wid]; this.cols = def.cols || this.W.col; this.ghost = !!P.ghost; this.dmgK = P.ghost ? 0.5 : 1;
     this.tasks = []; this.T = 0; this.n = 0; this.id = P.cid; this.tgt = +P.tgt || 0;   // tgt: the pea you locked on to
+    this.ev = null; this.twin = false;   // ev: the evolution tier this cast runs at (E R T), twin: an azure twin's copy (R)
   }
   // ----- time -----
   at(t, f) { this.tasks.push({ t, f, done: false }); }
@@ -43,7 +45,8 @@ class Ctx {
   update(dt) { this.T += dt; for (const k of this.tasks) if (!k.done && k.t <= this.T) { k.done = true; try { k.f(); } catch (err) { console.error(err); } } }
   get busy() { return this.n > 0 || this.tasks.some(k => !k.done); }
   // ----- geometry -----
-  A(r) { return r * (this.m.aoe || 1) * (this.evo ? EVO.aoe : 1); }
+  get evo() { return !!this.ev; }
+  A(r) { return r * (this.m.aoe || 1) * (this.ev ? TIERS[this.ev].aoe : 1); }
   L(d) { return d * (this.m.range || 1); }
   fwd(d, yaw = this.yaw, x = this.x, z = this.z) { return [x + Math.sin(yaw) * d, z + Math.cos(yaw) * d]; }
   get cx() { return this.ghost ? this.x : this.c.x; }
@@ -65,7 +68,7 @@ class Ctx {
   // o: { elem, kb, up, stun, slow:[k,t], freeze, from:[x,z], crit, k(e), heavy, cols, noExtra }
   deal(list, mul, o = {}) {
     if (!this.own || !list.length) return list;
-    const m = this.m, base = this.W.dmg * mul * (m.dmg || 1) * (m.abil || 1) * this.dmgK * (this.evo ? EVO.dmg : 1), el = o.elem || this.def.elem || 'normal';
+    const m = this.m, base = this.W.dmg * mul * (m.dmg || 1) * (m.abil || 1) * this.dmgK * (this.ev ? TIERS[this.ev].dmg : 1), el = o.elem || this.def.elem || 'normal';
     const fx0 = o.from ? o.from[0] : this.cx, fz0 = o.from ? o.from[1] : this.cz;
     const cc = (this.W.crit || 0.08) + (o.crit || 0) + (m.crit || 0) + (this.c.critNext ? 1 : 0);
     const hits = list.map(e => {
@@ -75,23 +78,25 @@ class Ctx {
     });
     this.c.critNext = false;
     this.w.hit(this.c.id, hits, { cols: o.cols || this.cols, heavy: o.heavy, elem: el });
-    if (!o.noExtra) { this.sys.extras(this, list); if (this.evo && !this.ghost) this.sys.evoHit(this, list); }
+    if (!o.noExtra) { this.sys.extras(this, list); if (this.ev && !this.ghost && !this.twin) this.sys.evoHit(this, list); }
     return list;
   }
   heal(f) { if (this.own && this.c.heal) this.c.heal(f); }
   // ----- the caster's body -----
   anim(name, o = {}) { if (this.ghost) return 0; return this.b.play(name, o); }
-  dash(tx, tz, dur, o) { if (this.own && !this.ghost && this.c.dash) this.c.dash(tx, tz, dur, o); }
-  leap(tx, tz, dur, h) { if (this.own && !this.ghost && this.c.leap) this.c.leap(tx, tz, dur, h); }
+  // (an azure twin moves on every machine: it is only a copy, the real caster is moved by its owner)
+  get mover() { return this.twin || (this.own && !this.ghost); }
+  dash(tx, tz, dur, o) { if (this.mover && this.c.dash) this.c.dash(tx, tz, dur, o); }
+  leap(tx, tz, dur, h) { if (this.mover && this.c.leap) this.c.leap(tx, tz, dur, h); }
   lock(dur, k = 0, noAtk = true) { if (this.own && !this.ghost && this.c.lock) this.c.lock(dur, k, noAtk); }
   iframes(d) { if (this.own && !this.ghost && this.c.iframes) this.c.iframes(d); }
-  tp(x, z, yaw) { if (this.ghost) return; if (this.own && this.c.teleport) this.c.teleport(x, z, yaw); else if (this.b) this.b.root.rotation.y = yaw ?? this.b.root.rotation.y; }
-  face(yaw) { if (!this.ghost && this.own && this.c.face) this.c.face(yaw); }
+  tp(x, z, yaw) { if (this.ghost) return; if (this.mover && this.c.teleport) this.c.teleport(x, z, yaw); else if (this.b) this.b.root.rotation.y = yaw ?? this.b.root.rotation.y; }
+  face(yaw) { if (this.mover && this.c.face) this.c.face(yaw); }
   // ----- looks and sound -----
-  sfx(n, x, z, v = 1) { this.w.sfx(n, x ?? this.cx, z ?? this.cz, v * (this.ghost ? 0.5 : 1)); }
-  shake(k) { this.w.shake(k * (this.ghost ? 0.5 : 1), this.cx, this.cz, this.own); }
-  stop(t) { if (this.own && !this.ghost) this.w.hitstop(t); }
-  flash(col, k) { this.w.flash(col, k * (this.own ? 1 : 0.5)); }
+  sfx(n, x, z, v = 1) { this.w.sfx(n, x ?? this.cx, z ?? this.cz, v * (this.ghost ? 0.5 : this.twin ? 0.3 : 1)); }
+  shake(k) { this.w.shake(k * (this.ghost ? 0.5 : this.twin ? 0.35 : 1), this.cx, this.cz, this.own); }
+  stop(t) { if (this.own && !this.ghost && !this.twin) this.w.hitstop(t); }
+  flash(col, k) { if (!this.twin) this.w.flash(col, k * (this.own ? 1 : 0.5)); }
   light(x, z, col, i = 5, d = 9, dur = 0.35, y = 1.5) { this.fx.light({ x, y, z, col: col || this.cols[1], i, d, dur }); }
   burst(t, x, y, z, o = {}) { this.fx.burst(t, x, y, z, { cols: this.cols, ...o }); }
   // a big crescent slash centred on a direction. o: { x, z, y, yaw, span (deg), r0, r1, dur, dir, tilt, roll, cols, a, sym, sweep, grow, tail }
@@ -865,12 +870,26 @@ export const ULTS = {
   oblivion: { name: 'Oblivion', mul: 11.5, r: 12, elem: 'void', icon: ['oblivion', 'void'], desc: 'The world turns black and white. Void echoes of you cut through every pea at once, then a giant rift opens in the sky and collapses on them all.' }
 };
 
-// ---------- evolved E abilities ----------
-// At weapon level 5 (inventory) the E ability evolves: +35% damage, +20% area, 15% shorter cooldown, a golden
-// echo repeats it 0.4 s later at half damage, and every weapon gets its own extra effect on the peas it hits (fx).
-export const EVO = { dmg: 1.35, aoe: 1.2, cd: 0.85, echo: 0.5 };
-export const EVO_COLS = ['#fffbe0', '#ffd23f', '#ff9a1a'];
+// ---------- evolutions ----------
+// Weapon levels (inventory) evolve the abilities: E at level 5, R at 10, T at 15 and the ultimate (V) at 20. An
+// evolution keeps the ability but makes it much stronger, gives it its own extra effect on the peas it hits (fx)
+// and a signature twist per tier: E a golden echo, R two azure twins of you that cast it with you, T a mythic
+// rune that explodes after it, and V an encore finale at the end of the film (see cinematic.js).
+export const TIERS = {
+  E: { key: 'E', lvl: 5, name: 'Evolved', dmg: 1.35, aoe: 1.2, cd: 0.85, echo: 0.5, cols: ['#fffbe0', '#ffd23f', '#ff9a1a'], perk: 'a golden echo repeats it' },
+  R: { key: 'R', lvl: 10, name: 'Ascended', dmg: 1.45, aoe: 1.25, cd: 0.8, twin: 0.4, cols: ['#effbff', '#62dcff', '#2a6cff'], perk: 'two azure twins of you cast it with you' },
+  T: { key: 'T', lvl: 15, name: 'Mythic', dmg: 1.55, aoe: 1.3, cd: 0.8, burst: 1.6, cols: ['#ffe8f6', '#ff4a9a', '#8a2aff'], perk: 'a mythic rune explodes after it' },
+  V: { key: 'V', lvl: 20, name: 'Transcendent', dmg: 1.5, aoe: 1.2, cols: ['#ffffff', '#ffb8f0', '#7ae8ff'], perk: 'an encore finale strikes every pea again' }
+};
+export const EVO = TIERS.E, EVO_COLS = TIERS.E.cols;
+const TIER_FLAG = { E: 'evo', R: 'evoR', T: 'evoT', V: 'evoV' };
+const pct = k => Math.round((k - 1) * 100) + '%';
+// what an evolution adds, in words (shop, inventory)
+export const tierPerks = slot => { const T = TIERS[slot]; return slot === 'V' ? `+${pct(T.dmg)} damage, +${pct(T.aoe)} area and ${T.perk}` : `+${pct(T.dmg)} damage, +${pct(T.aoe)} area, ${Math.round((1 - T.cd) * 100)}% faster cooldown and ${T.perk}`; };
+// fx: the extra effect on the peas it hits, el: its element, cols: its own colours, burst (T): where the mythic
+// rune explodes ('self' = on you, otherwise where you aimed), style (V): the encore finale
 export const EVOLVE = {
+  // ----- E (weapon level 5) -----
   dash_slash:      { name: 'Phantom Dash Slash', fx: 'xcut',    desc: 'Every pea you cut is hit again by a golden X-cut.' },
   ground_splitter: { name: 'Volcanic Splitter',  fx: 'magma',   desc: 'Lava bursts out of the crack, throws the peas up and sets them on fire.' },
   quickdraw:       { name: 'Crimson Quickdraw',  fx: 'bleed',   desc: 'Your cuts open deep wounds that make the peas bleed hard.' },
@@ -885,47 +904,217 @@ export const EVOLVE = {
   rending_dash:    { name: 'Dragonfire Dash',    fx: 'flame',   desc: 'Each dash leaves a trail of dragonfire that burns peas standing in it.' },
   glacial_lunge:   { name: 'Absolute Zero',      fx: 'freeze',  desc: 'Every pea you pass freezes solid.' },
   thunderclap:     { name: 'Thundergod Clap',    fx: 'storm',   desc: 'Lightning bolts strike down on the peas you hit and shock the ones next to them.' },
-  rift_step:       { name: 'Void Rift Step',     fx: 'void',    desc: 'A small black hole opens where you come out and pulls the peas in.' }
+  rift_step:       { name: 'Void Rift Step',     fx: 'void',    desc: 'A small black hole opens where you come out and pulls the peas in.' },
+  // ----- R (weapon level 10) -----
+  whirlwind:         { name: 'Tempest of Blades',   fx: 'blades',    el: 'normal', cols: ['#ffffff', '#cfe8ff', '#6a8aff'], desc: 'Spectral swords rain down on every pea you cut.' },
+  titan_sweep:       { name: 'Cataclysm Sweep',     fx: 'shockwave', el: 'fire',   desc: 'A wall of fire rolls out from the sweep and blasts every pea around you away.' },
+  thousand_cuts:     { name: 'Ten Thousand Cuts',   fx: 'echoes',    el: 'bleed',  cols: ['#ffe8f0', '#ff5a8a', '#9a0a3a'], desc: 'Every cut leaves three afterimage slashes that cut the pea again.' },
+  fan_of_knives:     { name: 'Storm of Knives',     fx: 'barrage',   el: 'poison', desc: 'Every pea a knife hits is struck by a barrage of homing venom knives.' },
+  berserker_spin:    { name: 'Maelstrom Spin',      fx: 'vortex',    el: 'bleed',  desc: 'A blood maelstrom drags the peas into the middle and shreds them.' },
+  lightning_javelin: { name: 'Thunderdome Javelin', fx: 'dome',      el: 'shock',  cols: ['#f0fbff', '#7ad8ff', '#2a7aff'], desc: 'A dome of lightning closes over the peas and zaps everything inside.' },
+  seismic_line:      { name: 'Titan Fault',         fx: 'pillars',   el: 'blast',  desc: 'Pillars of magma burst up under the peas on the line and launch them.' },
+  soul_harvest:      { name: 'Soul Crusher',        fx: 'gravity',   el: 'void',   desc: 'A field of souls pins the peas to the ground, then crushes them.' },
+  crystal_spikes:    { name: 'Crystal Bloom',       fx: 'bloom',     el: 'ice',    desc: 'A flower of ice crystals blooms around every pea and freezes the peas next to it.' },
+  photon_dash:       { name: 'Photon Minefield',    fx: 'mines',     el: 'blast',  cols: ['#fff0fb', '#ff6ad8', '#b42aff'], desc: 'You leave photon mines on the peas you pass and they blow up a moment later.' },
+  serpent_coil:      { name: 'Basilisk Coil',       fx: 'geyser',    el: 'poison', cols: ['#fffbd0', '#d8ff3a', '#6a8a00'], desc: 'Acid geysers erupt under the coiled peas and throw them up.' },
+  claw_frenzy:       { name: 'Dragon Fang Frenzy',  fx: 'echoes',    el: 'fire',   desc: 'Every claw hit leaves burning afterimage claws that rake the pea again.' },
+  frost_nova:        { name: 'Permafrost Wave',     fx: 'shockwave', el: 'ice',    desc: 'A second wave of frost rolls out and freezes the peas solid.' },
+  chain_lightning:   { name: 'Storm Web',           fx: 'web',       el: 'shock',  desc: 'The lightning keeps jumping between the peas nearby, many more times.' },
+  void_cleave:       { name: 'Abyssal Blades',      fx: 'blades',    el: 'void',   desc: 'Blades of the void fall from black rifts onto every pea you cut.' },
+  // ----- T (weapon level 15) -----
+  blade_wave:        { name: 'Heaven Splitter',     fx: 'pillars',   el: 'holy',   desc: 'Pillars of holy light strike down on every pea the wave cuts.' },
+  inferno_cleave:    { name: 'Meteor Cleave',       fx: 'meteor',    el: 'fire',   rock: true, desc: 'A burning meteor crashes down where the peas were cleaved.' },
+  shadow_step:       { name: 'Blood Moon Step',     fx: 'moon',      el: 'bleed',  burst: 'self', desc: 'A blood moon rises and a crimson crescent cuts every pea around you and heals you.' },
+  toxic_vanish:      { name: 'Venom Eruption',      fx: 'geyser',    el: 'poison', burst: 'self', desc: 'Toxic geysers erupt under every pea you poison.' },
+  earthshatter_leap: { name: 'Comet Leap',          fx: 'comet',     el: 'blast',  desc: 'A blazing comet follows you down and craters the landing.' },
+  storm_vault:       { name: 'Starfall Vault',      fx: 'starfall',  el: 'shock',  desc: 'Lightning stars fall all over the place you vaulted into.' },
+  gravity_well:      { name: 'Collapsing Star',     fx: 'gravity',   el: 'blast',  cols: ['#fff8e0', '#ffc23a', '#ff5a1a'], desc: 'The well collapses into a dying star that crushes the peas and blows them away.' },
+  death_spiral:      { name: 'Spiral of Ruin',      fx: 'starfall',  el: 'void',   cols: ['#e8fff4', '#6affc0', '#0a7a5a'], burst: 'self', desc: 'Ghostly stars fall around you and burst among the peas.' },
+  shatter_prison:    { name: 'Diamond Tomb',        fx: 'crystalize', el: 'ice',   desc: 'The peas are sealed in diamond, then the diamond shatters for huge damage.' },
+  nova_burst:        { name: 'Hypernova Barrage',   fx: 'barrage',   el: 'blast',  cols: ['#fff0fb', '#ff6ad8', '#8a2aff'], burst: 'self', desc: 'Plasma bolts fly out of you at every pea the nova hits.' },
+  viper_strike:      { name: 'Venom Maelstrom',     fx: 'vortex',    el: 'poison', desc: 'A whirlpool of venom drags the peas together and melts them.' },
+  dragon_pounce:     { name: 'Inferno Pounce',      fx: 'meteor',    el: 'fire',   cols: ['#fff0c0', '#ff3a1a', '#7a0a00'], desc: 'A dragon fireball crashes down right after your pounce.' },
+  avalanche:         { name: 'Comet Avalanche',     fx: 'comet',     el: 'ice',    desc: 'An ice comet smashes down behind the avalanche and freezes the crater.' },
+  storm_hammer:      { name: 'Thunder Dome',        fx: 'dome',      el: 'shock',  desc: 'A dome of storm lightning closes over the peas and zaps them again and again.' },
+  singularity:       { name: 'Collapsing Cosmos',   fx: 'starfall',  el: 'void',   desc: 'Void stars rain down around the singularity and burst on the peas.' },
+  // ----- V, the ultimates (weapon level 20) -----
+  heros_judgment:  { name: "Heaven's Verdict",   style: 'pillars', el: 'holy',   desc: 'Encore: pillars of holy light judge every pea one by one.' },
+  colossus_strike: { name: "Titan's Wrath",      style: 'swords',  el: 'fire',   desc: 'Encore: giant burning greatswords rain down and impale every pea.' },
+  blossom_storm:   { name: 'Sakura Requiem',     style: 'slashes', el: 'bleed',  cols: ['#fff0f6', '#ff8ac0', '#c2185b'], desc: 'Encore: a storm of petal blades cuts every pea at the same moment.' },
+  assassins_dance: { name: 'Phantom Massacre',   style: 'slashes', el: 'poison', desc: 'Encore: shadow X-cuts slice through every pea at once.' },
+  blood_tornado:   { name: 'Crimson Cataclysm',  style: 'geysers', el: 'bleed',  desc: 'Encore: geysers of blood burst up under every pea.' },
+  thunder_descent: { name: 'Heavenfall Thunder', style: 'storm',   el: 'shock',  desc: 'Encore: lightning strikes every pea again and again.' },
+  worldbreaker:    { name: 'Planet Cracker',     style: 'meteors', el: 'blast',  desc: 'Encore: molten meteors crash down on every pea.' },
+  grim_eclipse:    { name: 'Total Eclipse',      style: 'rift',    el: 'void',   desc: 'Encore: void rifts open over every pea and collapse on them.' },
+  absolute_zero:   { name: 'Frozen Eternity',    style: 'nova',    el: 'ice',    desc: 'Encore: a nova of absolute cold shatters every pea.' },
+  event_horizon:   { name: 'Big Bang',           style: 'nova',    el: 'void',   cols: ['#fff0fb', '#ff6ad8', '#6a2aff'], desc: 'Encore: a new star is born and blows every pea away.' },
+  hydra_venom:     { name: 'Nine-Headed Plague', style: 'geysers', el: 'poison', desc: 'Encore: venom geysers erupt under every pea.' },
+  dragon_rage:     { name: 'Dragon Apocalypse',  style: 'meteors', el: 'fire',   desc: 'Encore: dragon fireballs rain down on every pea.' },
+  eternal_winter:  { name: 'Ice Age',            style: 'meteors', el: 'ice',    desc: 'Encore: ice comets crash down on every pea.' },
+  raging_storm:    { name: 'Storm of Ages',      style: 'swords',  el: 'shock',  desc: 'Encore: giant thunder mauls fall from the storm onto every pea.' },
+  oblivion:        { name: 'Void Collapse',      style: 'rift',    el: 'void',   cols: ['#ffffff', '#d0d0e0', '#2a2a3a'], desc: 'Encore: black and white rifts swallow every pea.' }
 };
-// the evolved version of a weapon's E ability (or null)
-export const evolvedE = wid => { const id = WEAPONS[wid] && WEAPONS[wid].abil[0]; return id && EVOLVE[id] ? { id, ...EVOLVE[id] } : null; };
+for (const k in EVOLVE) { const e = EVOLVE[k]; e.cols = e.cols || (e.el ? ELEM_COLS[e.el] : null); }
+// the evolved version of a weapon's ability in a slot (E R T V), or null
+export const evolved = (wid, slot) => { const W = WEAPONS[wid], i = 'ERTV'.indexOf(slot), id = W && i >= 0 ? W.abil[i] : null; return id && EVOLVE[id] ? { id, slot, tier: TIERS[slot], ...EVOLVE[id] } : null; };
+export const evolvedE = wid => evolved(wid, 'E');
+// the tier a cast runs at, from the caster's mods (evo, evoR, evoT come from the weapon level)
+const tierOf = (slot, m, id) => m && TIER_FLAG[slot] && m[TIER_FLAG[slot]] && EVOLVE[id] ? slot : null;
+
+// a glowing magic circle (the mythic rune, the V encore) drawn once on a canvas
+let runeTx = null;
+function runeTex() {
+  if (runeTx) return runeTx;
+  const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const g = cv.getContext('2d'), R = rng(77); g.translate(S / 2, S / 2); g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = 'round';
+  const circ = (r, w) => { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); };
+  circ(123, 5); circ(108, 2.5); circ(72, 3); circ(38, 2.5);
+  g.lineWidth = 3;
+  for (const o of [0, Math.PI / 3]) { g.beginPath(); for (let i = 0; i <= 3; i++) { const a = o + i / 3 * TAU - Math.PI / 2; g.lineTo(Math.cos(a) * 107, Math.sin(a) * 107); } g.stroke(); }
+  g.lineWidth = 2.4;
+  for (let i = 0; i < 20; i++) { g.save(); g.rotate(i / 20 * TAU); g.translate(0, -115.5); g.beginPath(); for (let k = 0; k < 3; k++) { g.moveTo((R() - 0.5) * 9, (R() - 0.5) * 8); g.lineTo((R() - 0.5) * 9, (R() - 0.5) * 8); } g.stroke(); g.restore(); }
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU - Math.PI / 2; g.beginPath(); g.arc(Math.cos(a) * 72, Math.sin(a) * 72, 6, 0, TAU); g.fill(); }
+  g.beginPath(); g.arc(0, 0, 9, 0, TAU); g.fill();
+  runeTx = new THREE.CanvasTexture(cv); runeTx.colorSpace = THREE.SRGBColorSpace;
+  return runeTx;
+}
+const RUNE_GEO = new THREE.PlaneGeometry(2, 2); RUNE_GEO.rotateX(-Math.PI / 2); RUNE_GEO.userData.keep = true;
+// fx: a magic circle on the ground that grows in, spins and brightens for dur seconds. o: { spin, a, y, grow }
+export function rune(fx, x, z, r, col, dur, o = {}) {
+  const m = new THREE.MeshBasicMaterial({ map: runeTex(), color: new THREE.Color(col), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 });
+  const mesh = new THREE.Mesh(RUNE_GEO, m); mesh.position.set(x, o.y ?? 0.09, z); mesh.renderOrder = 2;
+  const spin = o.spin ?? 1.8, a = o.a ?? 1, grow = o.grow ?? 0.25;
+  fx.addFx(mesh, dur, (e, k) => { const s = r * (k < grow ? 0.55 + 0.45 * Math.sin(k / grow * Math.PI / 2) : 1); mesh.scale.set(s, 1, s); mesh.rotation.y = e.t * spin; m.opacity = a * Math.min(1, e.t / 0.12) * (0.65 + 0.35 * k) * (k > 0.92 ? (1 - k) / 0.08 : 1); });
+  return mesh;
+}
+const GEM = new THREE.OctahedronGeometry(1, 0); GEM.userData.keep = true;
+
+// ---------- R evolution: an azure twin of the caster ----------
+// It appears beside you, really casts the ability (dashes, leaps and teleports too) at 40% damage, and fades.
+class Twin {
+  constructor(sys, src, x, z, yaw) {
+    this.sys = sys; this.src = src; this.id = src.id; this.name = src.name; this.wid = src.wid;
+    this.x = x; this.z = z; this.y = 0; this.yaw = yaw; this.mv = null; this.critNext = false; this.busyWeapon = 0; this.alive = true;
+    this.t = 0; this.out = -1; this.vanishT = 0; this.c = null;
+    this.P = sys.twinBean(src.wid); this.bean = this.P ? this.P.bean : null;
+    if (this.bean) { this.bean.stopAct(); this.sync(); sys.twinFx(x, z, true); }
+  }
+  dash(tx, tz, dur) { this.mv = { x0: this.x, z0: this.z, x1: tx, z1: tz, t: 0, dur, h: 0, ease: 1 }; }
+  leap(tx, tz, dur, h) { this.mv = { x0: this.x, z0: this.z, x1: tx, z1: tz, t: 0, dur, h, ease: 0 }; }
+  lock() {} iframes() {}
+  heal(f) { if (this.src.heal) this.src.heal(f * 0.5); }
+  teleport(x, z, yaw) { this.x = x; this.z = z; this.mv = null; if (yaw !== undefined) this.yaw = yaw; }
+  face(yaw) { this.yaw = yaw; }
+  vanish(t) { this.vanishT = t; }
+  sync() { const r = this.bean.root; r.position.set(this.x, this.y, this.z); r.rotation.y = this.yaw; }
+  // false once it has faded out
+  update(dt) {
+    if (!this.P) return false;
+    this.t += dt;
+    if (this.mv) { const M = this.mv; M.t += dt; const u = Math.min(1, M.t / M.dur), e = M.ease ? 1 - Math.pow(1 - u, 2.2) : u; this.x = lerp(M.x0, M.x1, e); this.z = lerp(M.z0, M.z1, e); this.y = M.h * 4 * u * (1 - u); if (u >= 1) { this.mv = null; this.y = 0; } }
+    if (this.vanishT > 0) this.vanishT -= dt;
+    if (this.out < 0 && this.t > 0.9 && (!this.c || !this.c.busy || this.t > 3.5)) { this.out = 0; this.sys.twinFx(this.x, this.z, false); }
+    if (this.out >= 0) this.out += dt;
+    const k = Math.min(1, this.t / 0.15) * (this.out >= 0 ? Math.max(0, 1 - this.out / 0.35) : 1) * (this.vanishT > 0 ? 0.3 : 1), b = this.bean;
+    b.mat.opacity = 0.62 * k; b.flash = 0.45; this.sync(); b.root.visible = k > 0.02;
+    b.update(dt, { speed: 0, grounded: this.y < 0.05, vy: 0, roll: -1 });
+    const fx = this.sys.w.stage.fx;
+    if (k > 0.3 && Math.random() < 0.55 * fx.q) fx.spawn({ x: this.x + rand(-0.35, 0.35), y: this.y + rand(0.2, 1.3), z: this.z + rand(-0.35, 0.35), vx: 0, vy: rand(0.4, 1.1), vz: 0, life: rand(0.35, 0.6), s0: rand(0.1, 0.18), s1: 0.02, col: Math.random() < 0.5 ? TIERS.R.cols[0] : TIERS.R.cols[1], f: PF.dot });
+    if (this.out >= 0.35) { this.free(); return false; }
+    return true;
+  }
+  free() { const P = this.P; if (!P) return; this.P = null; this.bean.stopAct(); this.bean.root.visible = false; this.bean.root.removeFromParent(); P.tr.sink(-1); P.busy = false; }
+}
 
 // ---------- the runner: active ability scripts + their projectiles/zones ----------
 export class AbilitySystem {
   // w: the world (game or shop preview) with stage, map, enemies, hit(), sfx(), shake(), hitstop(), flash()
-  constructor(w) { this.w = w; this.ctxs = []; this.things = []; }
+  constructor(w) { this.w = w; this.ctxs = []; this.things = []; this.twins = []; this.pool = []; }
   // P: { x, z, yaw, ax, az, seed, own, mods, ghost }
   cast(caster, id, P) {
     const def = ABIL[id]; if (!def) return null;
-    const evo = !!(P.mods && P.mods.evo) && def.slot === 'E' && !!EVOLVE[id];
-    const c = new Ctx(this, caster, def, P); c.aid = id; c.evo = evo;
+    const ev = tierOf(def.slot, P.mods, id);
+    const c = new Ctx(this, caster, def, P); c.aid = id; c.ev = ev;
     this.ctxs.push(c);
-    if (evo && !P.ghost) this.evoFlare(c);
+    if (ev && !P.ghost) this.evoFlare(c);
     try { def.run(c); } catch (e) { console.error(e); }
+    if (P.ghost || def.slot === 'V') return c;
     // upgrade: Echo repeats the ability a moment later as a ghost at half damage
-    if (P.mods && P.mods.echo && !P.ghost && def.slot !== 'V') {
-      const g = new Ctx(this, caster, def, { ...P, ghost: true, seed: (P.seed || 1) + 1 }); g.aid = id; g.evo = evo; g.T = -0.65; this.ctxs.push(g);
-      try { def.run(g); } catch (e) { console.error(e); }
-    }
+    if (P.mods && P.mods.echo) this.ghostCast(caster, def, P, ev, -0.65, 1);
     // evolved E: a golden echo of the ability 0.4 s later at half damage
-    if (evo && !P.ghost) {
-      const g = new Ctx(this, caster, def, { ...P, ghost: true, seed: (P.seed || 1) + 2 }); g.aid = id; g.evo = true; g.cols = EVO_COLS; g.dmgK = EVO.echo; g.T = -0.4; this.ctxs.push(g);
-      try { def.run(g); } catch (e) { console.error(e); }
-    }
+    if (ev === 'E') this.ghostCast(caster, def, P, ev, -0.4, 2, TIERS.E.cols, TIERS.E.echo);
+    // ascended R: two azure twins appear beside you and cast it with you
+    if (ev === 'R') for (const s of [-1, 1]) this.twinCast(caster, def, P, s);
+    // mythic T: a rune appears where you aimed (or under you), charges and explodes
+    if (ev === 'T') this.mythic(c);
     return c;
   }
-  // an evolved E starts with a flash of gold around the caster (everybody sees it)
-  evoFlare(c) {
-    c.ring(c.x, c.z, 1.7, { cols: EVO_COLS, dur: 0.38, r0: 0.4 });
-    c.fx.burst('magic', c.x, 1, c.z, { cols: EVO_COLS, n: 12, scale: 1.1 });
-    c.fx.burst('sparks', c.x, 0.4, c.z, { cols: EVO_COLS, n: 8 });
-    c.light(c.x, c.z, '#ffd23f', 4.5, 7, 0.32);
+  ghostCast(caster, def, P, ev, T, seed, cols, dmgK) {
+    const g = new Ctx(this, caster, def, { ...P, ghost: true, seed: (P.seed || 1) + seed }); g.aid = def.id; g.ev = ev; g.T = T;
+    if (cols) g.cols = cols; if (dmgK) g.dmgK = dmgK;
+    this.ctxs.push(g); try { def.run(g); } catch (e) { console.error(e); }
   }
-  // the evolved E's own extra effect on the peas it hits (only on the caster's machine, like all damage)
+  twinCast(caster, def, P, s) {
+    const T = TIERS.R, rx = Math.cos(P.yaw) * 1.7 * s, rz = -Math.sin(P.yaw) * 1.7 * s, map = this.w.map;
+    const f = map ? map.ray(P.x, P.z, P.x + rx, P.z + rz, 0.55) : 1, x = P.x + rx * f, z = P.z + rz * f;
+    const tw = new Twin(this, caster, x, z, P.yaw); if (!tw.bean) return;
+    const ax = (P.ax ?? P.x + Math.sin(P.yaw) * 6) + rx, az = (P.az ?? P.z + Math.cos(P.yaw) * 6) + rz;
+    const g = new Ctx(this, tw, def, { ...P, x, z, ax, az, seed: (P.seed || 1) + 5 + s }); g.aid = def.id; g.ev = 'R'; g.twin = true; g.cols = T.cols; g.dmgK = T.twin; g.T = -0.12;
+    tw.c = g; this.twins.push(tw); this.ctxs.push(g);
+    try { def.run(g); } catch (e) { console.error(e); }
+  }
+  // the spectral bean a twin wears (a few are kept and reused)
+  twinBean(wid) {
+    let P = this.pool.find(p => !p.busy);
+    if (!P) {
+      if (this.pool.length >= 6) return null;
+      const b = new Bean({ color: TIERS.R.cols[1] }); b.mat.transparent = true; b.mat.opacity = 0.62; b.mat.needsUpdate = true; b.blob.visible = false;
+      const tr = this.w.stage.fx.trail(TIERS.R.cols, 0.2); b.trailSink = (k, a, c) => tr.sink(k, a, c);
+      P = { bean: b, tr, busy: false }; this.pool.push(P);
+    }
+    const b = P.bean; b.setWeapon(wid); b.root.traverse(o => { o.castShadow = false; }); b.showWeapon(true); b.root.visible = true; this.w.stage.scene.add(b.root); P.busy = true;
+    return P;
+  }
+  twinFx(x, z, appear) {
+    const fx = this.w.stage.fx, cols = TIERS.R.cols;
+    fx.burst('magic', x, appear ? 1 : 0.9, z, { cols, n: appear ? 14 : 8, scale: appear ? 1.1 : 0.8 });
+    if (appear) { fx.ring({ x, z, r0: 0.3, r1: 1.7, dur: 0.35, cols, flash: false }); fx.light({ x, y: 1.4, z, col: cols[1], i: 3.5, d: 6, dur: 0.3 }); }
+  }
+  // the start of an evolved cast: a flash in the tier's colours around the caster (everybody sees it)
+  evoFlare(c) {
+    const cols = TIERS[c.ev].cols, big = c.ev !== 'E';
+    c.ring(c.x, c.z, big ? 2.3 : 1.7, { cols, dur: 0.4, r0: 0.4 });
+    c.fx.burst('magic', c.x, 1, c.z, { cols, n: big ? 18 : 12, scale: 1.1 });
+    c.fx.burst('sparks', c.x, 0.4, c.z, { cols, n: big ? 12 : 8 });
+    c.light(c.x, c.z, cols[1], big ? 6 : 4.5, 8, 0.35);
+    if (c.ev === 'T') c.fx.pillar({ x: c.x, z: c.z, r: 0.7, h: 5, dur: 0.45, col: cols[1], rim: cols[0], a: 0.8 });
+  }
+  // mythic T: the rune shows up after the ability, charges for half a second and explodes (1.6x weapon damage)
+  mythic(c) {
+    const T = TIERS.T, cols = T.cols, E = EVOLVE[c.aid];
+    c.at(0.45, () => {
+      let x, z; if (E.burst === 'self') { x = c.cx; z = c.cz; } else [x, z] = c.aim(c.L(7.5), 2.5);
+      const r = c.A(3.1);
+      rune(c.fx, x, z, r, cols[1], 0.55);
+      rune(c.fx, x, z, r * 0.62, cols[0], 0.55, { spin: -2.6, a: 0.7, y: 0.1 });
+      c.fx.burst('magic', x, 0.3, z, { cols, n: 12, scale: 1.2 }); c.sfx('charge', x, z, 0.7);
+      c.tick(0.55, () => { if (Math.random() < 0.7) { const a = rand(0, TAU), rr = Math.sqrt(Math.random()) * r; c.fx.spawn({ x: x + Math.cos(a) * rr, y: 0.15, z: z + Math.sin(a) * rr, vx: 0, vy: rand(2, 4.5), vz: 0, life: rand(0.3, 0.5), s0: rand(0.14, 0.26), s1: 0.03, col: cols[(Math.random() * 2) | 0], f: PF.dot }); } });
+      c.at(1.0, () => {
+        c.fx.pillar({ x, z, r: r * 0.55, h: 11, dur: 0.6, col: cols[1], rim: cols[0], a: 1.5 });
+        c.fx.dome({ x, y: 0, z, r0: r * 0.2, r1: r, dur: 0.5, col: cols[1], rim: cols[0], squash: 0.7 });
+        c.ring(x, z, r * 1.25, { cols, dur: 0.55 }); c.ring(x, z, r * 0.8, { cols, dur: 0.4, y: 1.2, flash: false });
+        c.fx.burst('explosion', x, 0.2, z, { cols, scale: 1.3 }); c.fx.burst('magic', x, 0.6, z, { cols, n: 22, scale: 1.6 }); c.fx.burst('sparks', x, 0.5, z, { cols, n: 18, scale: 1.4 });
+        c.light(x, z, cols[1], 9, r * 3, 0.5, 1.5); c.shake(0.55); c.flash(cols[1], 0.18); c.sfx('nova', x, z, 0.9); c.sfx('explode', x, z, 0.6);
+        c.deal(c.circle(x, z, r), T.burst, { elem: c.def.elem, kb: 7, up: 6, from: [x, z], heavy: true, noExtra: true, cols });
+      });
+    });
+  }
+  // the evolved ability's own extra effect on the peas it hits (only on the caster's machine, like all damage)
   evoHit(c, list) {
     const E = EVOLVE[c.aid]; if (!E || !c.own || !list.length) return;
     const n = c._evoN = (c._evoN || 0) + 1; if (n > 12) return;            // a cast can't trigger it endlessly
     const first = n === 1, live = list.filter(e => e.st !== 'dead'), N = o => ({ noExtra: true, ...o });
+    const el = E.el || c.def.elem || 'normal', cols = E.cols || c.cols;
     let x = 0, z = 0; for (const e of list) { x += e.x; z += e.z; } x /= list.length; z /= list.length;
     const near = (e, r, skip) => c.circle(e.x, e.z, r).filter(o => o !== e && (!skip || !skip.has(o.id)));
     switch (E.fx) {
@@ -1054,6 +1243,248 @@ export class AbilitySystem {
         c.fx.orb({ x: vx, y: 1.1, z: vz, r: 0.5, col: '#1a0630', rim: '#b46bff', dur: 2.2 }); c.sfx('vortex', vx, vz, 0.7);
         break;
       }
+      // ----- R and T (weapon levels 10 and 15) -----
+      case 'blades': {     // spectral swords fall from the sky onto the peas (each pea once per cast)
+        const done = c._bl || (c._bl = new Set()), L = list.filter(e => !done.has(e.id)).slice(0, 6); if (!L.length) break;
+        L.forEach(e => done.add(e.id));
+        L.forEach((e, i) => c.at(c.T + 0.1 + i * 0.07, () => {
+          const bx = e.x, bz = e.z, r = c.A(1.15);
+          c.fx.streak({ x: bx + 0.5, y: 8, z: bz - 0.4 }, { x: bx, y: 0.2, z: bz }, { w: 0.5, cols, dur: 0.22, a: 2 });
+          c.spikes([[bx, bz]], { col: cols[0], glow: cols[1], h: 2.1, r: 0.15, dur: 0.75 });
+          c.fx.burst('sparks', bx, 0.4, bz, { cols, n: 10 }); c.ring(bx, bz, r, { cols, dur: 0.28, a: 0.9, flash: false });
+          c.deal(c.circle(bx, bz, r), 0.6, N({ elem: el, kb: 1, stun: 0.35, from: [bx, bz], cols }));
+          if (i === 0) { c.sfx('slash', bx, bz, 0.8); c.light(bx, bz, cols[1], 5, 8, 0.3); }
+        }));
+        break;
+      }
+      case 'pillars': {    // a pillar of light (or magma) bursts up under every pea and throws it up (each pea once)
+        const done = c._pl || (c._pl = new Set()), L = list.filter(e => !done.has(e.id)).slice(0, 7); if (!L.length) break;
+        L.forEach(e => done.add(e.id));
+        L.forEach((e, i) => c.at(c.T + 0.08 + i * 0.06, () => {
+          const px = e.x, pz = e.z, holy = el === 'holy';
+          c.fx.pillar({ x: px, z: pz, r: c.A(0.75), h: holy ? 10 : 6, dur: 0.55, col: cols[1], rim: cols[0], a: 1.4 });
+          c.fx.burst(holy ? 'magic' : 'fire', px, 0.3, pz, { cols, n: 10, scale: 1.1 }); if (!holy) c.fx.burst('debris', px, 0, pz, { n: 6 });
+          c.ring(px, pz, c.A(1.5), { cols, dur: 0.3, flash: false });
+          c.deal(c.circle(px, pz, c.A(1.0)), 0.65, N({ elem: el, kb: 1, up: 7, from: [px, pz], cols }));
+          if (i === 0) { c.sfx(holy ? 'heal' : 'explode', px, pz, 0.7); c.shake(0.2); c.light(px, pz, cols[1], 6, 9, 0.5, 2); }
+        }));
+        break;
+      }
+      case 'shockwave': {  // a wall of fire (or frost) rolls out from you and blasts the peas away (once per cast)
+        if (!first) break;
+        const ox = c.cx, oz = c.cz, r = c.A(6), ice = el === 'ice', hit = new Set();
+        c.ring(ox, oz, r, { cols, dur: 0.5, r0: 0.6 }); c.ring(ox, oz, r * 0.75, { cols, dur: 0.42, y: 0.6, r0: 0.4, flash: false });
+        c.fx.dome({ x: ox, y: 0, z: oz, r0: 1, r1: r * 0.85, dur: 0.45, col: cols[1], rim: cols[0], squash: 0.3, a: 0.7 });
+        c.fx.burst(ice ? 'snow' : 'fire', ox, 0.2, oz, { n: 16, scale: 1.6 });
+        c.tick(0.45, (dt, k) => {
+          const rr = r * (1 - Math.pow(1 - k, 2.4)), L = c.circle(ox, oz, rr).filter(e => !hit.has(e.id)); if (!L.length) return;
+          L.forEach(e => hit.add(e.id));
+          c.deal(L, 0.75, N({ elem: el, kb: 9, up: 3, from: [ox, oz], freeze: ice ? 1.4 : 0, cols }));
+          for (const e of L) c.fx.burst(ice ? 'ice' : 'fire', e.x, 0.8, e.z, { n: 6 });
+        });
+        c.shake(0.4); c.light(ox, oz, cols[1], 7, r * 2, 0.45); c.sfx(ice ? 'freeze' : 'explode', ox, oz, 0.8);
+        break;
+      }
+      case 'meteor': {     // a meteor (or a dragon fireball) crashes down on the peas a moment later (once per cast)
+        if (!first) break;
+        const mx = x, mz = z, r = c.A(3.4), sx = mx - 5, sz = mz - 3;
+        const orb = c.fx.orb({ x: sx, y: 14, z: sz, r: E.rock ? 0.75 : 0.6, col: cols[1], rim: cols[0], dur: 0.5 });
+        if (E.rock) { const core = new THREE.Mesh(SPH, T('#4a2a1a', { emissive: '#ff5a1a', ei: 0.45 })); core.scale.setScalar(0.8); orb.add(core); }
+        c.tick(0.5, (dt, k) => { orb.position.set(lerp(sx, mx, k), lerp(14, 0.5, k * k), lerp(sz, mz, k)); c.fx.burst('fire', orb.position.x, orb.position.y, orb.position.z, { n: 2, scale: 0.9 }); });
+        c.at(c.T + 0.5, () => {
+          c.boom(mx, mz, r, { cols, shake: 0.6 });
+          c.fx.burst('debris', mx, 0, mz, { n: E.rock ? 16 : 6 }); c.fx.burst('fire', mx, 0.3, mz, { n: 16, scale: 1.6 });
+          c.zone({ x: mx, z: mz, r: r * 0.7, dur: 2.2, every: 0.5, mul: 0.25, elem: 'fire', kind: 'fire', cols: C.fire });
+          c.deal(c.circle(mx, mz, r), 1.1, N({ elem: 'fire', kb: 8, up: 5, from: [mx, mz], heavy: true, cols }));
+          c.sfx('explode', mx, mz, 1); c.sfx('impact', mx, mz, 0.6); c.flash(cols[1], 0.12);
+        });
+        c.sfx('whoosh', mx, mz, 0.7);
+        break;
+      }
+      case 'echoes': {     // three afterimage cuts rake every pea again (each pea up to twice per cast)
+        const cnt = c._ec || (c._ec = new Map()), L = list.filter(e => (cnt.get(e.id) || 0) < 2).slice(0, 6); if (!L.length) break;
+        L.forEach(e => cnt.set(e.id, (cnt.get(e.id) || 0) + 1));
+        for (let j = 0; j < 3; j++) c.at(c.T + 0.08 + j * 0.07, () => {
+          for (const e of L) { const a = c.R() * Math.PI, dx = Math.sin(a) * 1.25, dz = Math.cos(a) * 1.25; c.streak(e.x - dx, e.z - dz, e.x + dx, e.z + dz, { w: 0.42, dur: 0.22, cols, a: 1.8, y: 0.7 + j * 0.25, y1: 1.3 - j * 0.2 }); }
+          const A = L.filter(e => e.st !== 'dead'); if (A.length) c.deal(A, 0.3, N({ elem: el, kb: 0.5, cols }));
+          c.sfx(j ? 'hit' : 'slash', L[0].x, L[0].z, 0.5);
+        });
+        break;
+      }
+      case 'moon': {       // a blood moon rises, a crescent wave cuts every pea around you and heals you (once)
+        if (!first) break;
+        c.at(c.T + 0.15, () => {
+          const ox = c.cx, oz = c.cz, r = c.A(6.5);
+          c.fx.orb({ x: ox, y: 5.5, z: oz, r: 1.1, col: cols[1], rim: cols[0], dur: 0.9 });
+          c.slash({ x: ox, z: oz, span: 360, r0: r * 0.55, r1: r, dur: 0.45, y: 0.9, cols, sweep: 0.4, a: 1.6 });
+          c.slash({ x: ox, z: oz, span: 360, r0: r * 0.3, r1: r * 0.7, dur: 0.4, y: 1.3, cols, dir: -1, sweep: 0.4 });
+          c.ring(ox, oz, r, { cols, dur: 0.5 }); c.fx.burst('petals', ox, 1, oz, { n: 20, scale: 1.4 }); c.fx.burst('bleed', ox, 1, oz, { n: 12, scale: 1.3 });
+          const L = c.circle(ox, oz, r); if (L.length) { c.deal(L, 0.9, N({ elem: 'bleed', kb: 6, crit: 0.25, from: [ox, oz], cols })); c.heal(0.01 * Math.min(8, L.length)); }
+          c.light(ox, oz, cols[1], 8, 14, 0.6, 4); c.shake(0.4); c.sfx('katana', ox, oz, 0.9); c.flash(cols[1], 0.12);
+        });
+        break;
+      }
+      case 'barrage': {    // homing knives / plasma bolts fly from you at every pea hit (each pea once per cast)
+        const done = c._ba || (c._ba = new Set()), L = list.filter(e => !done.has(e.id)).slice(0, 6); if (!L.length) break;
+        L.forEach(e => done.add(e.id));
+        L.forEach((e, i) => { for (let j = 0; j < 3; j++) c.at(c.T + 0.06 + j * 0.06 + i * 0.03, () => {
+          if (e.st === 'dead') return;
+          const sx = c.cx + (c.R() - 0.5) * 1.6, sz = c.cz + (c.R() - 0.5) * 1.6;
+          c.fx.streak({ x: sx, y: 1.5 + c.R(), z: sz }, { x: e.x, y: 0.9, z: e.z }, { w: 0.22, cols, dur: 0.2, a: 2 });
+          c.fx.burst('hit', e.x, 0.9, e.z, { cols, scale: 0.6 });
+          c.deal([e], 0.22, N({ elem: el, kb: 1, from: [sx, sz], cols }));
+          if (j === 0 && i === 0) c.sfx(el === 'poison' ? 'dagger' : 'energy', e.x, e.z, 0.6);
+        }); });
+        break;
+      }
+      case 'geyser': {     // geysers erupt under the peas and throw them up (each pea once per cast)
+        const done = c._gy || (c._gy = new Set()), L = list.filter(e => !done.has(e.id)).slice(0, 6); if (!L.length) break;
+        L.forEach(e => done.add(e.id));
+        L.forEach((e, i) => {
+          const gx = e.x, gz = e.z, r = c.A(1.15);
+          c.fx.decal({ x: gx, z: gz, r, dur: 0.25, col: cols[1], a: 0.8 });
+          c.at(c.T + 0.25 + i * 0.05, () => {
+            c.fx.pillar({ x: gx, z: gz, r: r * 0.5, h: 4.5, dur: 0.6, col: cols[1], rim: cols[0], a: 1.2 });
+            c.fx.burst(el === 'bleed' ? 'bleed' : 'poison', gx, 0.3, gz, { n: 12, scale: 1.3 }); c.fx.burst('goo', gx, 0.4, gz, { n: 8 });
+            for (let k = 0; k < 6; k++) c.fx.spawn({ x: gx, y: 0.3, z: gz, vx: rand(-1.5, 1.5), vy: rand(6, 10), vz: rand(-1.5, 1.5), life: rand(0.6, 0.9), s0: rand(0.2, 0.35), s1: 0.05, col: k % 2 ? cols[0] : cols[1], f: PF.bubble, g: 14 });
+            c.deal(c.circle(gx, gz, r), 0.6, N({ elem: el, kb: 0.5, up: 8, from: [gx, gz], cols }));
+            if (i === 0) c.sfx('hiss', gx, gz, 0.8);
+          });
+        });
+        break;
+      }
+      case 'vortex': {     // a whirling vortex pulls the peas together and shreds them (once per cast)
+        if (!first) break;
+        const vx = x, vz = z, r = c.A(3.4), dur = 1.8;
+        c.zone({ x: vx, z: vz, r, dur, every: 0.3, mul: 0.35, elem: el, pull: 6, kind: el === 'poison' ? 'poison' : 'storm', cols });
+        let a0 = 0;
+        c.tick(dur * (c.m.durK || 1), dt => {
+          a0 += dt * 9; if (c.R() > 0.6) return;
+          const a = a0 + c.R() * TAU, rr = r * (0.3 + c.R() * 0.7);
+          c.streak(vx + Math.cos(a) * rr, vz + Math.sin(a) * rr, vx + Math.cos(a + 0.9) * rr * 0.8, vz + Math.sin(a + 0.9) * rr * 0.8, { w: 0.3, dur: 0.18, cols, a: 1.5, y: 0.4 + c.R() * 1.2 });
+        });
+        c.fx.burst(el === 'poison' ? 'poison' : 'bleed', vx, 0.6, vz, { n: 14, scale: 1.4 }); c.sfx('vortex', vx, vz, 0.8);
+        break;
+      }
+      case 'comet': {      // a comet streaks down from the sky and craters the spot (once per cast)
+        if (!first) break;
+        const mx = x, mz = z, r = c.A(3.6), sx = mx + 8, sz = mz - 6, ice = el === 'ice';
+        const orb = c.fx.orb({ x: sx, y: 16, z: sz, r: 0.75, col: cols[1], rim: cols[0], dur: 0.45 });
+        c.tick(0.42, (dt, k) => { const px = lerp(sx, mx, k), py = lerp(16, 0.5, k), pz = lerp(sz, mz, k); orb.position.set(px, py, pz); c.fx.spawn({ x: px, y: py, z: pz, vx: rand(-1, 1), vy: rand(-1, 1), vz: rand(-1, 1), life: 0.4, s0: 0.9, s1: 0.1, col: Math.random() < 0.5 ? cols[0] : cols[1], f: PF.dot }); });
+        c.at(c.T + 0.42, () => {
+          c.boom(mx, mz, r, { cols, shake: 0.7 }); c.fx.burst('debris', mx, 0, mz, { n: 14 }); c.fx.burst(ice ? 'ice' : 'sparks', mx, 0.4, mz, { cols, n: 16, scale: 1.5 });
+          const pts = []; for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; pts.push([mx + Math.cos(a) * r * 0.75, mz + Math.sin(a) * r * 0.75]); }
+          c.spikes(pts, { col: ice ? '#e8fbff' : '#5a3a2a', glow: cols[1], h: 1.3, r: 0.35, dur: 1.4 });
+          c.deal(c.circle(mx, mz, r), 1.2, N({ elem: el, kb: 9, up: 6, from: [mx, mz], heavy: true, freeze: ice ? 1.6 : 0, cols }));
+          c.sfx('explode', mx, mz, 1); c.sfx(ice ? 'shatter' : 'impact', mx, mz, 0.7); c.flash(cols[1], 0.15);
+        });
+        c.sfx('whoosh', mx, mz, 0.8);
+        break;
+      }
+      case 'dome': {       // a dome of lightning closes over the peas and zaps everything inside (once per cast)
+        if (!first) break;
+        const dx0 = x, dz0 = z, r = c.A(3.8);
+        c.fx.dome({ x: dx0, y: 0, z: dz0, r0: r * 1.15, r1: r, dur: 1.6, col: cols[1], rim: cols[0], squash: 0.85, a: 0.55 });
+        c.ring(dx0, dz0, r, { cols, dur: 0.4, r0: r * 1.3 });
+        for (let i = 0; i < 5; i++) c.at(c.T + 0.15 + i * 0.28, () => {
+          const L = c.circle(dx0, dz0, r).slice(0, 8);
+          for (const e of L.slice(0, 4)) c.fx.bolt({ x: dx0 + (c.R() - 0.5) * r, y: r * 0.8, z: dz0 + (c.R() - 0.5) * r }, { x: e.x, y: 0.9, z: e.z }, { cols, w: 0.22, dur: 0.18 });
+          if (L.length) c.deal(L, 0.32, N({ elem: 'shock', kb: 0.5, stun: 0.35, from: [dx0, dz0], cols }));
+          c.light(dx0, dz0, cols[1], 6, r * 2.5, 0.2, 2); if (i % 2 === 0) c.sfx('zap', dx0, dz0, 0.6);
+        });
+        c.sfx('thunder', dx0, dz0, 0.8);
+        break;
+      }
+      case 'starfall': {   // stars fall all over the area around the peas and burst (once per cast)
+        if (!first) break;
+        const sx = x, sz = z, R0 = c.A(4.5);
+        for (let i = 0; i < 9; i++) {
+          const a = c.R() * TAU, rr = Math.sqrt(c.R()) * R0, px = sx + Math.cos(a) * rr, pz = sz + Math.sin(a) * rr;
+          c.at(c.T + 0.1 + i * 0.09, () => {
+            c.fx.streak({ x: px - 1.5, y: 9, z: pz - 1 }, { x: px, y: 0.3, z: pz }, { w: 0.4, cols, dur: 0.2, a: 2 });
+            c.at(c.T + 0.12, () => {
+              c.ring(px, pz, c.A(1.6), { cols, dur: 0.3, flash: false }); c.fx.burst('sparks', px, 0.4, pz, { cols, n: 10 }); c.fx.burst('magic', px, 0.4, pz, { cols, n: 6 });
+              c.fx.spawn({ x: px, y: 0.6, z: pz, life: 0.25, s0: 1.8, s1: 2.6, col: cols[0], f: PF.star, rot: rand(0, TAU), fin: 0.01 });
+              c.deal(c.circle(px, pz, c.A(1.6)), 0.45, N({ elem: el, kb: 3, up: 2, from: [px, pz], stun: el === 'shock' ? 0.3 : 0, cols }));
+              if (i % 3 === 0) c.sfx(el === 'shock' ? 'zap' : 'nova', px, pz, 0.5);
+            });
+          });
+        }
+        c.light(sx, sz, cols[1], 7, 12, 1.0, 3);
+        break;
+      }
+      case 'gravity': {    // a crushing field pins the peas down, then slams them (once per cast)
+        if (!first) break;
+        const gx = x, gz = z, r = c.A(3.6);
+        c.fx.decal({ x: gx, z: gz, r, dur: 0.6, col: cols[1], a: 0.9 });
+        c.fx.orb({ x: gx, y: 3.2, z: gz, r: 0.55, col: cols[2], rim: cols[1], dur: 0.7 });
+        const L0 = c.circle(gx, gz, r); if (L0.length) c.deal(L0, 0.3, N({ elem: el, kb: -4, slow: [0.2, 1.2], from: [gx, gz], cols }));
+        c.tick(0.6, () => { for (let i = 0; i < 2; i++) { const a = rand(0, TAU), rr = r * rand(0.6, 1); c.fx.spawn({ x: gx + Math.cos(a) * rr, y: 3.2 + rand(-0.4, 0.4), z: gz + Math.sin(a) * rr, vx: -Math.cos(a) * rr * 1.5, vy: -2, vz: -Math.sin(a) * rr * 1.5, life: 0.5, s0: 0.25, s1: 0.04, col: cols[i], f: PF.dot }); } });
+        c.at(c.T + 0.6, () => {
+          c.fx.dome({ x: gx, y: 0, z: gz, r0: 0.4, r1: r * 1.1, dur: 0.45, col: cols[1], rim: cols[0], squash: 0.45 });
+          c.ring(gx, gz, r * 1.2, { cols, dur: 0.5 }); c.fx.burst('dust', gx, 0, gz, { n: 16, scale: 1.6 }); c.fx.burst('debris', gx, 0, gz, { n: 10 });
+          c.deal(c.circle(gx, gz, r), 1.0, N({ elem: el, kb: 7, up: 5, stun: 0.8, heavy: true, from: [gx, gz], cols }));
+          c.shake(0.6); c.light(gx, gz, cols[1], 8, r * 3, 0.45); c.sfx('slam', gx, gz, 0.9); c.sfx('void', gx, gz, 0.6);
+        });
+        c.sfx('rift', gx, gz, 0.7);
+        break;
+      }
+      case 'bloom': {      // a flower of ice crystals blooms around every pea and freezes the peas next to it (each pea once)
+        const done = c._bm || (c._bm = new Set()), L = list.filter(e => !done.has(e.id)).slice(0, 5); if (!L.length) break;
+        L.forEach(e => done.add(e.id));
+        for (const e of L) {
+          const pts = []; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + c.R(); pts.push([e.x + Math.cos(a) * 0.95, e.z + Math.sin(a) * 0.95]); }
+          c.spikes(pts, { col: '#e8fbff', glow: cols[1], h: 1.3, r: 0.22, dur: 1.2, stagger: 0.03 });
+          c.fx.burst('ice', e.x, 1, e.z, { n: 8 }); c.fx.burst('snow', e.x, 0.5, e.z, { n: 8 });
+          c.ring(e.x, e.z, c.A(2), { cols, dur: 0.35, flash: false });
+          c.deal(c.circle(e.x, e.z, c.A(2)), 0.5, N({ elem: 'ice', kb: 1, freeze: 1.4, from: [e.x, e.z], cols }));
+        }
+        c.sfx('freeze', x, z, 0.8);
+        break;
+      }
+      case 'crystalize': { // the peas are sealed in diamond, then the diamond shatters for big damage (once per cast)
+        if (!first) break;
+        const L = live.slice(0, 8); if (!L.length) break;
+        c.deal(L, 0.2, N({ elem: 'ice', kb: 0, freeze: 1.2, cols }));
+        for (const e of L) {
+          const m = new THREE.Mesh(GEM, G(cols[1], { add: true, opacity: 0.5 })); m.position.set(e.x, 0.95, e.z);
+          const q = c.fx.addFx(m, 0.7, (q, k) => { const s = Math.min(1, q.t / 0.12); m.scale.set(0.8 * s, 1.15 * s, 0.8 * s); m.rotation.y = q.t * 1.5; }); q.keepMat = true;
+        }
+        c.at(c.T + 0.7, () => {
+          for (const e of L) { c.fx.burst('ice', e.x, 1, e.z, { n: 14, scale: 1.3 }); c.fx.burst('sparks', e.x, 1, e.z, { cols, n: 10 }); c.ring(e.x, e.z, c.A(1.6), { cols, dur: 0.3, flash: false }); }
+          c.deal(L.filter(e => e.st !== 'dead'), 1.4, N({ elem: 'ice', kb: 5, up: 3, crit: 0.3, heavy: true, cols }));
+          c.sfx('shatter', x, z, 1); c.shake(0.45); c.light(x, z, cols[1], 7, 10, 0.4);
+        });
+        c.sfx('freeze', x, z, 0.7);
+        break;
+      }
+      case 'mines': {      // photon mines are left where the peas were hit and blow up a moment later (6 per cast)
+        const nm = c._mn || 0; if (nm >= 6) break;
+        const L = list.slice(0, 6 - nm); c._mn = nm + L.length;
+        for (const e of L) {
+          const mx = e.x, mz = e.z, r = c.A(1.8);
+          c.fx.orb({ x: mx, y: 0.3, z: mz, r: 0.28, col: cols[1], rim: cols[0], dur: 0.6 });
+          c.fx.decal({ x: mx, z: mz, r, dur: 0.55, col: cols[1], a: 0.7 });
+          c.at(c.T + 0.6, () => { c.boom(mx, mz, r, { cols, shake: 0.25 }); c.deal(c.circle(mx, mz, r), 0.55, N({ elem: el, kb: 6, up: 3, from: [mx, mz], cols })); });
+        }
+        c.at(c.T + 0.6, () => c.sfx('explode', x, z, 0.7)); c.sfx('energy', x, z, 0.5);
+        break;
+      }
+      case 'web': {        // the lightning keeps jumping between the peas nearby, eight more times (twice per cast)
+        if (n > 2) break;
+        const cnt = new Map(list.map(e => [e.id, 1])); let from = list[0];
+        for (let k = 0; k < 8; k++) c.at(c.T + 0.05 + k * 0.06, () => {
+          if (!from) return;
+          const d = e => Math.hypot(e.x - from.x, e.z - from.z), cand = c.foes().filter(e => e !== from && d(e) < 7.5);
+          if (!cand.length) { from = null; return; }
+          cand.sort((a, b) => (cnt.get(a.id) || 0) - (cnt.get(b.id) || 0) || d(a) - d(b)); const nx = cand[0]; cnt.set(nx.id, (cnt.get(nx.id) || 0) + 1);
+          c.fx.bolt({ x: from.x, y: 1, z: from.z }, { x: nx.x, y: 1, z: nx.z }, { cols, w: 0.3, dur: 0.22 }); c.fx.burst('shock', nx.x, 1, nx.z, { n: 6 });
+          c.deal([nx], 0.35, N({ elem: 'shock', kb: 1, stun: 0.3, from: [from.x, from.z], cols }));
+          if (k % 3 === 0) c.sfx('zap', nx.x, nx.z, 0.6);
+          from = nx;
+        });
+        break;
+      }
     }
   }
   // upgrade extras that change what every hit does
@@ -1070,12 +1501,20 @@ export class AbilitySystem {
   }
   update(dt) {
     for (const c of this.ctxs) c.update(dt);
+    if (this.twins.length) this.twins = this.twins.filter(t => t.update(dt));
     let w = 0;
     for (const t of this.things) { let alive = false; try { alive = t.update(dt); } catch (e) { console.error(e); } if (alive) this.things[w++] = t; else t.ctx.n--; }
     this.things.length = w;
     this.ctxs = this.ctxs.filter(c => c.busy || c.T < 3);
   }
-  clear() { for (const t of this.things) if (t.kill) { try { t.kill(); } catch (e) { console.error(e); } } this.ctxs.length = 0; this.things.length = 0; }
+  // keepPool: the twins' beans stay ready for the next cast (the inventory's looping video)
+  clear(keepPool = false) {
+    for (const t of this.things) if (t.kill) { try { t.kill(); } catch (e) { console.error(e); } }
+    this.ctxs.length = 0; this.things.length = 0;
+    for (const t of this.twins) t.free(); this.twins.length = 0;
+    if (keepPool) return;
+    for (const P of this.pool) { P.bean.dispose(); this.w.stage.fx.removeTrail(P.tr); } this.pool.length = 0;
+  }
 }
 export function abilityInfo(id, wid) {
   const d = ABIL[id] || ULTS[id], W = WEAPONS[wid];

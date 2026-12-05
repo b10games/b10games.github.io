@@ -4,7 +4,7 @@
 import { THREE, clamp, lerp, rand, TAU, damp, T, G, fxLayer } from './engine.js';
 import { Bean } from './bean.js';
 import { WEAPONS } from './weapons.js';
-import { ULTS } from './abilities.js';
+import { ULTS, EVOLVE, TIERS, rune } from './abilities.js';
 import { ELEM_COLS, PF } from './fx.js';
 
 const sm = k => k * k * (3 - 2 * k);
@@ -97,9 +97,10 @@ export class Cinematics {
     this.bean = c.bean;
     if (c.bean) { this.save = { x: c.bean.root.position.x, y: c.bean.root.position.y, z: c.bean.root.position.z, ry: c.bean.root.rotation.y, s: c.bean.root.scale.x }; c.bean.stopAct(); c.bean.showWeapon(true); }
     (SCRIPTS[m.id] || SCRIPTS.heros_judgment)(c);
+    const E = m.ev && EVOLVE[m.id]; if (E) encore(c, E);
     c.pickSide();
     const U = ULTS[m.id], who = pl ? (pl === g.local ? 'You' : pl.name) : '';
-    g.ui.cine(true, { who, name: U ? U.name : 'Ultimate', cols: c.ec });
+    g.ui.cine(true, { who, name: E ? E.name : U ? U.name : 'Ultimate', cols: E ? TIERS.V.cols : c.ec });
     g.sfx('ultriser', m.x, m.z, 1);
   }
   update(rdt) {
@@ -132,7 +133,7 @@ class Ctx {
   constructor(sys, m, pl) {
     const g = sys.g;
     this.sys = sys; this.g = g; this.fx = g.fx; this.m = m; this.U = ULTS[m.id] || { r: 10, elem: 'normal' }; this.W = WEAPONS[m.wid]; this.cols = this.W.col;
-    this.ec = ELEM_COLS[this.U.elem] || this.cols; this.x = m.x; this.z = m.z; this.yaw = m.yaw; this.r = this.U.r;
+    this.ec = ELEM_COLS[this.U.elem] || this.cols; this.x = m.x; this.z = m.z; this.yaw = m.yaw; this.r = this.U.r * (m.ev ? TIERS.V.aoe : 1);
     this.pl = pl; this.bean = pl ? pl.bean : null;
     this.B = { x: m.x, y: 0, z: m.z, yaw: m.yaw, s: 1, vis: true };
     this.t = 0; this.dur = 3; this.events = []; this.spans = []; this.keys = []; this.slows = []; this.clones = []; this.objs = [];
@@ -217,6 +218,110 @@ class Ctx {
     this.clones.length = 0; this.objs.length = 0;
   }
 }
+
+// ---------- weapon level 20: the transcendent encore ----------
+// After the normal film comes a hard cut to a wide shot: a giant prismatic rune opens under the caster, every pea
+// is struck again in the ultimate's own style (STRIKE), and a prismatic shockwave ends it. (+50% damage: game.js)
+function encore(c, E) {
+  const t0 = c.dur, P = TIERS.V.cols, el = E.el || c.U.elem, N = c.tg.length;
+  E = { ...E, cols: E.cols || c.ec, el };
+  c.dur = t0 + 2.05;
+  c.keys.push([t0, 0.85, 17.5, 12.5, 0, 42, 0, 1], [t0 + 1.3, 0.62, 14, 9.6, 0, 44], [t0 + 2.05, 0.55, 15.5, 10.6, 0, 42]);
+  c.at(t0, () => {
+    c.ax = c.x; c.az = c.z;
+    for (const o of c.objs) o.visible = false; for (const o of c.clones) o.vis = false;
+    for (const T of c.tg) { T.e.x = T.x; T.e.z = T.z; T.e.y = T.y; }
+    Object.assign(c.B, { x: c.x, z: c.z, y: 0, yaw: c.yaw, s: 1, vis: true }); c.anim('raise', { dur: 0.6, hold: true });
+    c.P.dark = 0.5; c.P.sat = 0.9; c.P.tint.set(P[1]); c.P.tintK = 0.12; c.P.aberr = 0;
+    c.flash('#ffffff', 0.55); c.shake(0.5); c.sfx('ultriser', 1); c.sfx('evolve', 0.8);
+    rune(c.fx, c.x, c.z, c.r * 1.05, P[1], 2.05, { spin: 0.55, a: 0.95, grow: 0.12 });
+    rune(c.fx, c.x, c.z, c.r * 0.55, P[2], 2.05, { spin: -1.1, a: 0.8, grow: 0.12, y: 0.1 });
+    c.fx.pillar({ x: c.x, z: c.z, r: 0.9, h: 18, dur: 0.9, col: P[1], rim: '#ffffff' });
+    c.fx.ring({ x: c.x, z: c.z, r0: 0.5, r1: 4.5, dur: 0.5, cols: P });
+    c.light(c.x, c.z, P[1], 9, 14, 1.2, 3);
+    c.g.ui.cine(true, { label: 'TRANSCENDENT ENCORE', name: E.name, cols: P });
+  });
+  c.span(t0, t0 + 1.42, k => { c.B.y = 0.7 * sm(Math.min(1, k * 3)); if (Math.random() < 0.6) c.fx.burst('magic', c.x + rand(-1.1, 1.1), rand(0.3, 2.6), c.z + rand(-1.1, 1.1), { cols: P, n: 2 }); });
+  // one pea after another
+  const step = N > 1 ? Math.min(0.12, 0.85 / (N - 1)) : 0;
+  c.tg.forEach((T, i) => c.at(t0 + 0.3 + i * step, () => (STRIKE[E.style] || STRIKE.pillars)(c, T, E, i)));
+  // the finale
+  c.at(t0 + 1.42, () => {
+    c.B.y = 0; c.anim('slam', { dur: 0.36 });
+    c.impacts(3); c.flash(P[1], 0.85); c.shake(1.4); c.sfx('ultboom', 1.4); c.sfx('nova', 1);
+    c.fx.ring({ x: c.x, z: c.z, r0: 0.5, r1: c.r * 1.25, dur: 0.9, cols: P, a: 2 }); c.fx.ring({ x: c.x, z: c.z, r0: 0.5, r1: c.r * 0.9, dur: 0.7, cols: E.cols, a: 1.6 });
+    c.fx.dome({ x: c.x, y: 0, z: c.z, r0: 1, r1: c.r * 0.85, dur: 0.75, col: P[1], rim: '#ffffff', squash: 0.55 });
+    c.fx.burst('explosion', c.x, 0.3, c.z, { cols: P, scale: 2.4 });
+    c.light(c.x, c.z, P[1], 16, 30, 1.0);
+    for (const T of c.tg) { c.hitT(T); c.elem(T, el, 10); c.fx.pillar({ x: T.e.x, z: T.e.z, r: 0.5, h: 7, dur: 0.5, col: P[2], rim: '#ffffff' }); }
+  });
+}
+// how the encore strikes one pea, per ultimate (E.style)
+const STRIKE = {
+  // a pillar of light crashes down on it
+  pillars(c, T, E, i) {
+    const x = T.e.x, z = T.e.z, cols = E.cols;
+    c.fx.pillar({ x, z, r: 0.85, h: 18, dur: 0.6, col: cols[1], rim: '#ffffff', a: 1.6 }); c.fx.ring({ x, z, r0: 0.3, r1: 2.4, dur: 0.4, cols });
+    c.fx.burst('magic', x, 0.5, z, { cols, n: 10, scale: 1.2 }); c.hitT(T); c.light(x, z, cols[1], 7, 9, 0.4); c.shake(0.25);
+    if (i % 2 === 0) c.sfx('heal', 0.7, x, z);
+  },
+  // a giant copy of the weapon falls from the sky and impales it
+  swords(c, T, E, i) {
+    const x = T.e.x, z = T.e.z, cols = E.cols, t = c.t, g = new THREE.Group(), w = c.W.build(), s = 2.8;
+    w.rotation.x = Math.PI; w.traverse(m => { if (m.geometry) m.geometry.userData.film = true; });
+    const bb = new THREE.Box3().setFromObject(w), land = -bb.min.y * s - 0.35;
+    g.add(w); g.scale.setScalar(s); g.rotation.set(0, rand(0, TAU), rand(-0.12, 0.12)); g.position.set(x, land + 14, z);
+    c.g.stage.scene.add(g); c.objs.push(g);
+    c.span(t, t + 0.25, k => { g.position.y = land + 14 * (1 - k * k); });
+    c.at(t + 0.25, () => {
+      c.fx.burst('explosion', x, 0.3, z, { cols, scale: 1.1 }); c.fx.ring({ x, z, r0: 0.4, r1: 3, dur: 0.45, cols }); c.fx.burst('debris', x, 0, z, { n: 10 });
+      if (E.el === 'shock') c.fx.bolt({ x, y: 12, z }, { x, y: Math.max(1, land), z }, { cols, w: 0.5, dur: 0.3 }); else c.fx.burst('fire', x, 0.3, z, { n: 12, scale: 1.3 });
+      c.hitT(T); c.elem(T, E.el, 6); c.shake(0.35); c.light(x, z, cols[1], 8, 10, 0.4); if (i % 2 === 0) c.sfx('impact', 0.8, x, z);
+    });
+  },
+  // a giant X-cut slices it
+  slashes(c, T, E, i) {
+    const x = T.e.x, z = T.e.z, y = c.ty(T), cols = E.cols;
+    for (const s of [-1, 1]) { const a = c.yaw + Math.PI / 2 + s * 0.75 + rand(-0.2, 0.2), dx = Math.sin(a) * 2.3, dz = Math.cos(a) * 2.3; c.fx.streak({ x: x - dx, y: y + 0.5 * s, z: z - dz }, { x: x + dx, y: y - 0.5 * s, z: z + dz }, { w: 0.9, cols, dur: 0.4, a: 2.2 }); }
+    c.burstAt(T, E.el === 'bleed' ? 'petals' : 'poison', { cols, n: 12, scale: 1.2 }); c.burstAt(T, 'hit', { cols, scale: 1.3 }); c.hitT(T);
+    if (i % 2 === 0) c.sfx('slash', 0.7, x, z);
+  },
+  // lightning strikes it again and again
+  storm(c, T, E, i) {
+    const x = T.e.x, z = T.e.z, cols = E.cols;
+    for (let k = 0; k < 3; k++) c.at(c.t + k * 0.07, () => { c.fx.bolt({ x: x + rand(-0.6, 0.6), y: 12, z: z + rand(-0.6, 0.6) }, { x, y: 0.5, z }, { cols, w: 0.5, dur: 0.22 }); c.burstAt(T, 'shock', { n: 6 }); c.hitT(T); });
+    c.fx.ring({ x, z, r0: 0.3, r1: 2, dur: 0.35, cols }); c.light(x, z, cols[1], 8, 10, 0.3, 3);
+    if (i % 2 === 0) c.sfx('thunder', 0.6, x, z);
+  },
+  // a meteor, dragon fireball or ice comet crashes down on it
+  meteors(c, T, E, i) {
+    const x = T.e.x, z = T.e.z, cols = E.cols, ice = E.el === 'ice', t = c.t, sx = x - 4 + rand(-1, 1), sz = z - 3, o = c.fx.orb({ x: sx, y: 13, z: sz, r: 0.55, col: cols[1], rim: cols[0], dur: 0.32 });
+    c.span(t, t + 0.3, k => { o.position.set(lerp(sx, x, k), lerp(13, 0.5, k * k), lerp(sz, z, k)); c.fx.burst(ice ? 'snow' : 'fire', o.position.x, o.position.y, o.position.z, { n: 2 }); });
+    c.at(t + 0.3, () => { c.fx.burst('explosion', x, 0.3, z, { cols, scale: 1.2 }); c.fx.ring({ x, z, r0: 0.4, r1: 3, dur: 0.45, cols }); c.fx.burst('debris', x, 0, z, { n: 8 }); c.hitT(T); c.elem(T, E.el, 8); c.shake(0.35); c.light(x, z, cols[1], 8, 10, 0.4); if (i % 2 === 0) c.sfx(ice ? 'shatter' : 'explode', 0.7, x, z); });
+  },
+  // a void rift opens over it and collapses on it
+  rift(c, T, E, i) {
+    const x = T.e.x, z = T.e.z, cols = E.cols, t = c.t, o = c.fx.orb({ x, y: 3.2, z, r: 0.2, col: '#000000', rim: cols[1], dur: 0.55, a: 1.6 });
+    c.span(t, t + 0.4, k => { o.scale.setScalar(0.2 + 1.1 * sm(k)); });
+    c.at(t + 0.4, () => { c.fx.pillar({ x, z, r: 0.8, h: 3.4, dur: 0.4, col: cols[1], rim: cols[0] }); c.fx.burst('magic', x, 1, z, { cols, n: 12, scale: 1.2 }); c.fx.ring({ x, z, r0: 2.4, r1: 0.3, dur: 0.35, cols }); c.hitT(T); c.light(x, z, cols[1], 7, 9, 0.35); if (i % 2 === 0) c.sfx('void', 0.6, x, z); });
+  },
+  // a nova of cold (crystals) or plasma bursts on it
+  nova(c, T, E, i) {
+    const x = T.e.x, z = T.e.z, cols = E.cols, ice = E.el === 'ice';
+    c.fx.dome({ x, y: 0, z, r0: 0.3, r1: 2.2, dur: 0.45, col: cols[1], rim: cols[0], squash: 0.8 }); c.fx.ring({ x, z, r0: 0.3, r1: 2.6, dur: 0.4, cols });
+    if (ice) c.fx.spikes({ pts: [[x, z], [x + 0.6, z + 0.3], [x - 0.5, z + 0.4], [x, z - 0.6]], col: '#e8fbff', glow: cols[1], h: 1.8, r: 0.3, dur: 1.2 });
+    c.burstAt(T, ice ? 'ice' : 'magic', { cols, n: 12, scale: 1.2 }); c.hitT(T); c.light(x, z, cols[1], 7, 9, 0.35);
+    if (i % 2 === 0) c.sfx(ice ? 'shatter' : 'nova', 0.7, x, z);
+  },
+  // a geyser of venom or blood bursts up under it and throws it up
+  geysers(c, T, E, i) {
+    const x = T.e.x, z = T.e.z, cols = E.cols, t = c.t;
+    c.fx.pillar({ x, z, r: 0.7, h: 6, dur: 0.6, col: cols[1], rim: cols[0], a: 1.4 });
+    c.fx.burst(E.el === 'bleed' ? 'bleed' : 'poison', x, 0.3, z, { n: 14, scale: 1.4 }); c.fx.burst('goo', x, 0.4, z, { n: 8 });
+    c.span(t, t + 0.5, k => { T.e.y = T.y + 2.6 * Math.sin(k * Math.PI); }); c.hitT(T);
+    if (i % 2 === 0) c.sfx('hiss', 0.7, x, z);
+  }
+};
 
 // ---------- the fifteen films ----------
 const SCRIPTS = {

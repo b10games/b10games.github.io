@@ -46,8 +46,9 @@ export class UI {
     const L = game.local, W = WEAPONS[L.wid];
     for (const s of ['E', 'R', 'T', 'V']) {
       const id = W.abil['ERTV'.indexOf(s)], def = s === 'V' ? ULTS[id] : ABIL[id], sl = this.slots[s];
-      const evo = s === 'E' && L.mods.evo && EVOLVE[id];      // weapon level 5+: the evolved E gets a gold frame
-      sl.img.src = icon(def.icon[0], def.icon[1] || def.elem, 128); sl.el.title = evo ? evo.name : def.name; sl.el.classList.remove('ready', 'used', 'deny'); sl.el.classList.toggle('evo', !!evo);
+      // evolved abilities get a frame in their tier's colour: E gold (weapon level 5), R azure (10), T crimson (15), V prismatic (20)
+      const evo = L.mods[{ E: 'evo', R: 'evoR', T: 'evoT', V: 'evoV' }[s]] && EVOLVE[id];
+      sl.img.src = icon(def.icon[0], def.icon[1] || def.elem, 128); sl.el.title = evo ? evo.name : def.name; sl.el.classList.remove('ready', 'used', 'deny'); sl.el.classList.toggle('evo', !!evo); sl.el.classList.toggle('ev' + s, !!evo);
     }
     $('hpName').textContent = L.name || 'You';
     $('bossBar').classList.add('hidden'); $('death').classList.add('hidden'); $('results').classList.add('hidden'); $('upgrades').classList.add('hidden'); $('pause').classList.add('hidden');

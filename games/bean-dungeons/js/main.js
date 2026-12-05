@@ -62,7 +62,8 @@ class App {
       else if (this.inv.on) this.inv.update(rdt);
       else this.lobby.update(rdt);
     } catch (e) { console.error(e); }
-    if (draw) this.stage.render();
+    // the inventory's live ability video is drawn into a corner first, then the main frame covers that corner
+    if (draw) { if (this.inv.on) { try { this.inv.drawPreview(); } catch (e) { console.error(e); } } this.stage.render(); }
   }
   // ---------- choosing the dungeon ----------
   setSel(o) {
@@ -202,7 +203,7 @@ class App {
   setQuality(q) {
     if (!GFX[q] || q === this.q) return;
     this.q = q; this.save.setting('q', q); setBeanDetail(GFX[q].beanDetail);
-    this.renderer.setPixelRatio(pixelRatio(q)); this.stage.setQuality(q); this.resize();
+    this.renderer.setPixelRatio(pixelRatio(q)); this.stage.setQuality(q); if (this.inv.pv) this.inv.pv.setQuality(q); this.resize();
     this.ui.toast('Graphics: ' + GFX[q].name); this.audio.ui('click');
   }
 }

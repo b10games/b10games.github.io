@@ -76,7 +76,7 @@ export class Net {
     conn.on('close', () => { if (id) this.drop(id); });
     conn.on('error', () => { if (id) this.drop(id); });
   }
-  clean(p) { return { name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: String(p.wid || 'basic').slice(0, 12), ready: !!p.ready, arm: cleanArm(p.arm), wl: Math.min(10, Math.max(0, p.wl | 0)) }; }
+  clean(p) { return { name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: String(p.wid || 'basic').slice(0, 12), ready: !!p.ready, arm: cleanArm(p.arm), wl: Math.min(20, Math.max(0, p.wl | 0)) }; }   // weapon level 0..20 (WMAX)
   drop(id) {
     if (!this.members.has(id)) return;
     const p = this.members.get(id); this.members.delete(id);

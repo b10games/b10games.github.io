@@ -81,7 +81,7 @@ input.txt:focus { border-color: var(--purple); }
 #tags .tag { position: absolute; left: 0; top: 0; text-align: center; padding: 4px 12px 6px; background: rgba(12,8,30,.7); border: 2px solid var(--line); border-radius: 12px; white-space: nowrap; }
 #tags .tag.me { border-color: rgba(255,210,63,.6); }
 #tags .tag b { display: block; font: 400 17px var(--title); } #tags .tag small { display: block; font-size: 12px; font-weight: 600; opacity: .75; }
-#tags .tag i.evo, .pl small i.evo { font-style: normal; color: #ffd23f; text-shadow: 0 0 6px rgba(255,170,40,.8); }
+#tags .tag i.evo, .pl small i.evo { font-style: normal; color: var(--ev); text-shadow: 0 0 6px var(--evg); letter-spacing: -.08em; }
 #tags .tag span { display: inline-block; margin-top: 3px; font: 700 10px var(--ui); letter-spacing: .08em; padding: 1px 7px; border-radius: 99px; }
 .lead { background: var(--gold); color: #3a2400; } .rdy { background: var(--green); color: #063a12; } .wait { background: rgba(255,255,255,.18); }
 
@@ -187,11 +187,22 @@ body:not(.touch) .tonly, body.touch .ponly { display: none !important; }
 .badge:empty { display: none; }
 /* weapon level badges (shop + inventory) */
 .wcard .lv { position: absolute; right: 4px; top: 4px; font: 400 11px var(--title); background: #0b0918; color: #ffd23f; border-radius: 6px; padding: 0 5px; }
-.wcard .lv.evo { background: linear-gradient(180deg, #ffe066, #ffb703); color: #3a1a00; box-shadow: 0 0 8px rgba(255,190,60,.7); }
-.atile.evo { border-color: #ffd23f; background: linear-gradient(160deg, rgba(255,210,63,.22), rgba(255,255,255,.04)); box-shadow: 0 0 14px rgba(255,190,60,.3); }
-#sAbil.evo #aIcon { box-shadow: 0 0 0 3px #ffd23f, 0 0 22px rgba(255,190,60,.7); }
-.abil.evo img { box-shadow: 0 0 0 3px #ffd23f, 0 0 16px rgba(255,190,60,.75), 0 6px 14px rgba(0,0,0,.5); }
-.abil.evo::after { content: '★'; position: absolute; right: -6px; top: -9px; font-size: 17px; color: #ffd23f; text-shadow: 0 0 6px #ff9a1a, 0 1px 0 #000; }
+/* evolution tiers: E gold (weapon level 5), R azure (10), T crimson (15), V prismatic (20) */
+.evo, .evE { --ev: #ffd23f; --ev2: #ffb703; --ev0: #fff3b0; --evg: rgba(255,190,60,.7); --evs: rgba(255,210,63,.22); --evd: #3a1a00; --evh: #ffe066; --evk: #a85a00; }
+.evR { --ev: #62dcff; --ev2: #2a7cff; --ev0: #effbff; --evg: rgba(80,190,255,.7); --evs: rgba(98,220,255,.2); --evd: #001a3a; --evh: #c4f4ff; --evk: #0a4aa8; }
+.evT { --ev: #ff4a9a; --ev2: #a03aff; --ev0: #ffe8f6; --evg: rgba(255,70,160,.7); --evs: rgba(255,74,154,.2); --evd: #2a0024; --evh: #ffbadb; --evk: #7a0a50; }
+.evV { --ev: #ffb8f0; --ev2: #7ae8ff; --ev0: #ffffff; --evg: rgba(255,190,250,.75); --evs: rgba(200,180,255,.22); --evd: #2a1050; --evh: #ffffff; --evk: #5a2aa0; }
+.wcard .lv.evo { background: linear-gradient(180deg, var(--ev), var(--ev2)); color: var(--evd); box-shadow: 0 0 8px var(--evg); }
+.wcard .lv.evV, .evtab.evV.done { background: linear-gradient(90deg, #ff9ad5, #ffe27a, #8affc8, #7ae8ff, #c79bff, #ff9ad5); background-size: 200% 100%; animation: prism 2.4s linear infinite; }
+/* prismatic text for V */
+#tags .tag i.evV, .pl small i.evV, .evc.evV, .evtab.evV b, .lvtrack i.evV b, .evsec.evV .evhead > span, .evsec.evV .etile b, .evsec.evV .pvbox:not(.normal) .pvname, #evoBanner.evV h1, #evoBanner.evV .evrow b {
+  background: linear-gradient(90deg, #ff9ad5, #ffe27a, #8affc8, #7ae8ff, #c79bff, #ff9ad5); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important; text-shadow: none; animation: prism 2.4s linear infinite; }
+@keyframes prism { to { background-position: -200% 0; } }
+.atile.evo { border-color: var(--ev); background: linear-gradient(160deg, var(--evs), rgba(255,255,255,.04)); box-shadow: 0 0 14px var(--evs); }
+#sAbil.evo #aIcon { box-shadow: 0 0 0 3px var(--ev), 0 0 22px var(--evg); }
+.abil.evo img { box-shadow: 0 0 0 3px var(--ev), 0 0 16px var(--evg), 0 6px 14px rgba(0,0,0,.5); }
+.abil.evo::after { content: '★'; position: absolute; right: -6px; top: -9px; font-size: 17px; color: var(--ev); text-shadow: 0 0 6px var(--ev2), 0 1px 0 #000; }
+.abil.evV::after { animation: prismstar 2.4s linear infinite; } @keyframes prismstar { 0%,100% { color: #ff9ad5; } 25% { color: #ffe27a; } 50% { color: #8affc8; } 75% { color: #7ae8ff; } }
 
 /* inventory */
 #inv { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
@@ -244,7 +255,7 @@ body:not(.touch) .tonly, body.touch .ponly { display: none !important; }
 .ibtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 .ibtns .btn { font-size: 17px; padding: 9px 8px; border-radius: 12px; } .ibtns .wide { grid-column: span 2; font-size: 20px; }
 .ibtns .btn em.coin { width: 16px; height: 16px; } .btn.confirm { animation: deny .3s; filter: brightness(1.2); }
-.upnext { font-size: 12px; line-height: 1.4; opacity: .85; text-align: center; margin-top: 8px; } .upnext b { color: #9dffa0; } .upnext b.gold, .gold { color: #ffd23f !important; } .upnext .need { color: #ff9aa6; }
+.upnext { font-size: 12px; line-height: 1.4; opacity: .85; text-align: center; margin-top: 8px; } .upnext b { color: #9dffa0; } .upnext b.gold, .gold { color: #ffd23f !important; } .upnext .evc, .evc { color: var(--ev) !important; } .upnext .need { color: #ff9aa6; }
 .bhead { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-top: 2px; }
 .bhead h3 { font: 400 20px var(--title); margin-right: auto; } .bhead h3 small { font: 600 12px var(--ui); opacity: .6; }
 .bhead label { font-size: 12px; font-weight: 700; opacity: .8; }
@@ -293,7 +304,9 @@ body:not(.touch) .tonly, body.touch .ponly { display: none !important; }
 .fzwarn { font-size: 12px; color: #ffb3bd; text-align: center; margin-top: 4px; line-height: 1.35; }
 .fzdone { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; margin-top: 10px; }
 .icard.fresh { animation: cardfresh .7s; } @keyframes cardfresh { from { transform: scale(.95); filter: brightness(1.8); } }
-#iWList { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; flex-shrink: 0; }
+#iWList { position: relative; display: flex; gap: 6px; flex-shrink: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding: 3px 3px 6px; margin: -3px -3px -4px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
+#iWList .wcard { flex: 0 0 max(76px, min(108px, calc((100% - 26px) / 5.4))); scroll-snap-align: start; }
+#iWList::-webkit-scrollbar { height: 5px; } #iWList::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 9px; }
 #iWMore { font-size: 12.5px; opacity: .7; text-align: center; flex-shrink: 0; }
 .link { background: none; border: 0; color: #9fd8ff; font: 700 12.5px var(--ui); text-decoration: underline; cursor: pointer; padding: 0; }
 #iWCard h2 { font: 400 32px var(--title); text-shadow: 0 0 18px var(--c1); line-height: 1.05; }
@@ -301,25 +314,58 @@ body:not(.touch) .tonly, body.touch .ponly { display: none !important; }
 .eqtag { color: #9dffa0; }
 .wnums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 6px; }
 .wnums div { background: rgba(255,255,255,.06); border-radius: 10px; padding: 6px 9px; } .wnums span { display: block; font-size: 10.5px; font-weight: 700; opacity: .6; text-transform: uppercase; letter-spacing: .08em; } .wnums b { font: 400 18px var(--title); }
-.evotrack { display: flex; align-items: center; gap: 5px; margin: 8px 0; }
-.evotrack i { flex: 1; height: 10px; border-radius: 99px; background: rgba(255,255,255,.12); }
-.evotrack i.on { background: linear-gradient(90deg, #ffe066, #ffb703); box-shadow: 0 0 8px rgba(255,200,60,.6); }
-.evotrack span { font: 700 12px var(--ui); white-space: nowrap; margin-left: 4px; opacity: .85; } .evotrack.done span { color: #ffd23f; opacity: 1; }
+/* weapon card: header, the 20-step level track (an evolution every fifth step), the evolution section with its live video */
+.whead { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.wdmg { text-align: right; flex-shrink: 0; background: rgba(255,255,255,.06); border-radius: 12px; padding: 5px 10px; }
+.wdmg span { display: block; font-size: 10px; font-weight: 700; opacity: .6; text-transform: uppercase; letter-spacing: .08em; } .wdmg b { font: 400 22px var(--title); line-height: 1; } .wdmg small { display: block; font-size: 10.5px; font-weight: 700; opacity: .75; }
+.lvtrack { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; align-items: center; margin: 4px 0 2px; padding-top: 17px; }
+.lvtrack i { position: relative; height: 8px; border-radius: 99px; background: rgba(255,255,255,.12); }
+.lvtrack i.on { background: linear-gradient(180deg, #b8ffc0, #3fd47a); box-shadow: 0 0 6px rgba(80,230,130,.45); }
+.lvtrack i.ms { height: 14px; border: 2px solid var(--ev); background: rgba(0,0,0,.4); }
+.lvtrack i.ms.on { background: linear-gradient(180deg, var(--ev0), var(--ev) 45%, var(--ev2)); box-shadow: 0 0 10px var(--evg); }
+.lvtrack i.ms b { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 2px; font: 400 13px var(--title); color: var(--ev); text-shadow: 0 1px 0 #000; line-height: 1; }
+.lvtrack i.nx { animation: nxpulse 1.1s ease-in-out infinite; } @keyframes nxpulse { 50% { background: rgba(157,255,160,.5); box-shadow: 0 0 8px rgba(157,255,160,.6); } }
+#iWCard .ibtns { margin-top: 8px; grid-template-columns: 1.6fr 1fr; } #iWCard .ibtns .wide { grid-column: auto; } #iWCard .ibtns .wide:only-child { grid-column: 1 / -1; } #iWCard .upnext { margin-top: 6px; }
+#evoBanner .rbtns { max-width: 560px; margin: 0 auto; }
+.evsec { margin-top: 10px; padding: 9px; border-radius: 16px; border: 2px solid var(--ev); background: linear-gradient(160deg, var(--evs), rgba(255,255,255,.02) 60%); box-shadow: 0 0 18px var(--evs); }
+.evsec.evV { animation: prismedge 3s linear infinite; } @keyframes prismedge { 0%,100% { border-color: #ff9ad5; } 25% { border-color: #ffe27a; } 50% { border-color: #8affc8; } 75% { border-color: #7ae8ff; } }
+.evhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.evhead > span { font: 700 10.5px var(--ui); letter-spacing: .12em; color: var(--ev); }
+.evtabs { display: flex; gap: 4px; flex-shrink: 0; }
+.evtab { min-width: 40px; padding: 2px 6px 3px; border-radius: 10px; border: 2px solid rgba(255,255,255,.14); background: rgba(0,0,0,.3); color: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.evtab b { font: 400 17px var(--title); color: var(--ev); line-height: 1.05; } .evtab small { font: 700 9px var(--ui); opacity: .75; white-space: nowrap; }
+.evtab.done { background: linear-gradient(180deg, var(--ev), var(--ev2)); border-color: transparent; } .evtab.done b, .evtab.done small { color: var(--evd); opacity: 1; } .evtab.evV.done b { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--evd) !important; animation: none; }
+.evtab.on { border-color: #fff; box-shadow: 0 0 0 2px var(--ev), 0 0 12px var(--evg); }
+.evsec .etile { border: 0; padding: 0; background: none; box-shadow: none; }
+.evsec .etile img { box-shadow: 0 0 0 2px var(--ev), 0 0 12px var(--evg); } .evsec .etile em { color: var(--ev); opacity: 1; } .evsec .etile .arrow { color: var(--ev); }
+.pvbox { position: relative; margin-top: 9px; border-radius: 12px; overflow: hidden; background: #130e28; box-shadow: inset 0 0 0 2px rgba(255,255,255,.08); }
+.pvcv { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.pvtop { position: absolute; left: 8px; top: 7px; right: 8px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+.pvlive { position: relative; font: 700 9.5px var(--ui); letter-spacing: .12em; padding: 3px 7px 3px 17px; border-radius: 99px; background: rgba(0,0,0,.6); }
+.pvlive::before { content: ''; position: absolute; left: 6px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: #ff4a5a; box-shadow: 0 0 6px #ff4a5a; animation: livedot 1.2s ease-in-out infinite; } @keyframes livedot { 50% { opacity: .25; } }
+.pvname { font: 400 16px var(--title); color: var(--ev); text-shadow: 0 2px 0 #000, 0 0 10px var(--evg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pvbox.normal .pvname { color: #fff; text-shadow: 0 2px 0 #000; }
+.pvbar { position: absolute; left: 8px; right: 8px; bottom: 7px; display: flex; align-items: center; gap: 6px; }
+.pvseg { display: flex; padding: 3px; gap: 2px; border-radius: 99px; background: rgba(0,0,0,.62); margin-right: auto; }
+.pvseg button { border: 0; border-radius: 99px; padding: 5px 10px; font: 700 10px var(--ui); letter-spacing: .06em; color: #fff; background: none; opacity: .7; cursor: pointer; }
+.pvseg button.on { opacity: 1; background: rgba(255,255,255,.2); } .pvseg button[data-pv="1"].on { background: linear-gradient(180deg, var(--ev), var(--ev2)); color: var(--evd); }
+.evsec.evV .pvseg button[data-pv="1"].on { background: linear-gradient(90deg, #ff9ad5, #ffe27a, #8affc8, #7ae8ff, #c79bff, #ff9ad5); background-size: 200% 100%; animation: prism 2.4s linear infinite; }
+.pvic { width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; background: rgba(0,0,0,.62); color: #fff; display: grid; place-items: center; cursor: pointer; opacity: .85; } .pvic.on { opacity: 1; color: var(--ev); } .pvic svg { width: 17px; height: 17px; }
 .etile { display: grid; grid-template-columns: 56px 1fr; gap: 10px; align-items: center; padding: 9px; border-radius: 14px; border: 2px solid var(--line); background: rgba(255,255,255,.05); }
-.etile.evo { border-color: #ffd23f; background: linear-gradient(160deg, rgba(255,210,63,.22), rgba(255,255,255,.04)); box-shadow: 0 0 16px rgba(255,190,60,.25); }
-.etile img { width: 56px; height: 56px; border-radius: 12px; } .etile.evo img { box-shadow: 0 0 0 2px #ffd23f, 0 0 12px rgba(255,190,60,.6); }
-.etile em { font: 700 10.5px var(--ui); font-style: normal; letter-spacing: .1em; opacity: .75; } .etile.evo em { color: #ffd23f; opacity: 1; }
-.etile b { display: block; font: 400 17px var(--title); line-height: 1.1; margin: 1px 0 3px; } .etile .arrow { color: #ffd23f; }
+.etile img { width: 56px; height: 56px; border-radius: 12px; }
+.etile em { font: 700 10.5px var(--ui); font-style: normal; letter-spacing: .1em; opacity: .75; text-transform: uppercase; }
+.etile b { display: block; font: 400 17px var(--title); line-height: 1.1; margin: 1px 0 3px; }
 .etile p { font-size: 12px; opacity: .85; line-height: 1.32; }
-#evoBanner { position: absolute; inset: 0; display: grid; place-items: center; z-index: 5; background: radial-gradient(circle at 50% 45%, rgba(255,190,60,.2), rgba(10,6,20,.6) 72%); animation: evoin .35s; }
-#evoBanner .eb { text-align: center; width: min(560px, 92vw); padding: 20px; }
+#evoBanner { position: absolute; inset: 0; display: grid; place-items: center; z-index: 5; background: radial-gradient(circle at 50% 45%, var(--evs), rgba(10,6,20,.6) 72%); animation: evoin .35s; }
+#evoBanner .eb { text-align: center; width: min(780px, 94vw); padding: 20px; }
 #evoBanner small { font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
-#evoBanner h1 { font: 400 clamp(46px, 9vw, 84px) var(--title); color: #ffe066; text-shadow: 0 5px 0 #a85a00, 0 0 40px rgba(255,200,60,.85); animation: evopop .7s cubic-bezier(.2,1.6,.4,1); margin: 2px 0 10px; }
-.evrow { display: inline-flex; align-items: center; gap: 14px; text-align: left; background: rgba(12,8,30,.75); border: 2px solid #ffd23f; border-radius: 18px; padding: 10px 16px; box-shadow: 0 0 24px rgba(255,190,60,.35); }
-.evrow img { width: 64px; height: 64px; border-radius: 14px; box-shadow: 0 0 0 2px #ffd23f; }
-.evrow span { opacity: .7; font-weight: 600; text-decoration: line-through; } .evrow i { font-style: normal; color: #ffd23f; margin: 0 8px; } .evrow b { font: 400 24px var(--title); color: #ffe066; }
+#evoBanner h1 { font: 400 clamp(32px, 6.2vw, 72px) var(--title); white-space: nowrap; color: var(--evh); text-shadow: 0 5px 0 var(--evk), 0 0 40px var(--evg); animation: evopop .7s cubic-bezier(.2,1.6,.4,1); margin: 2px 0 10px; line-height: 1.05; }
+#evoBanner.evV h1 { filter: drop-shadow(0 5px 0 #5a2aa0) drop-shadow(0 0 22px rgba(255,190,250,.8)); animation: evopop .7s cubic-bezier(.2,1.6,.4,1), prism 2.4s linear infinite; }
+.evrow { display: inline-flex; align-items: center; gap: 14px; text-align: left; background: rgba(12,8,30,.75); border: 2px solid var(--ev); border-radius: 18px; padding: 10px 16px; box-shadow: 0 0 24px var(--evs); }
+.evrow img { width: 64px; height: 64px; border-radius: 14px; box-shadow: 0 0 0 2px var(--ev); }
+.evrow span { opacity: .7; font-weight: 600; text-decoration: line-through; } .evrow i { font-style: normal; color: var(--ev); margin: 0 8px; } .evrow b { font: 400 24px var(--title); color: var(--evh); }
 #evoDesc { font-size: 16px; line-height: 1.4; margin: 14px auto 4px; max-width: 460px; text-shadow: 0 2px 4px #000; }
-.evplus { font-size: 13px; font-weight: 700; color: #ffd23f; margin-bottom: 16px; text-shadow: 0 2px 4px #000; }
+.evplus { font-size: 13px; font-weight: 700; color: var(--ev); margin-bottom: 16px; text-shadow: 0 2px 4px #000; }
 @keyframes evoin { from { opacity: 0; } }
 @keyframes evopop { 0% { transform: scale(2.2); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1); } }
 .num.lvup { color: #ffd23f; font-size: 30px; text-shadow: 0 3px 0 #7a4a00, 0 0 12px rgba(255,190,60,.8); }
@@ -492,12 +538,18 @@ body.nonums #nums { display: none; }
   #waveNum { font-size: 34px; } #bossBar { top: 70px; } #sList { grid-template-columns: repeat(5, 1fr); }
   .spanel { width: min(400px, 50vw); }
   .mbtn.wide { padding: 6px 10px; } .islot small { font-size: 8.5px; } .ihead { grid-template-columns: 56px 1fr; } .ihead img { width: 56px; height: 56px; } .ihead h2 { font-size: 19px; }
-  #iWList { grid-template-columns: repeat(4, 1fr); } #iWCard h2 { font-size: 24px; } .evrow b { font-size: 19px; }
+  #iWCard h2 { font-size: 24px; } .evrow b { font-size: 19px; }
 }
 /* a screen that stands upright (iPad held upright, phones): shop and inventory panels sit at the bottom, the 3D view above */
 @media (max-aspect-ratio: 11/10) {
   .spanel { top: auto; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); width: auto; height: 52vh; }
   #iHint { display: none; }
+}
+/* a wide upright panel (iPad held upright): the evolution's text on the left, its live video on the right */
+@media (max-aspect-ratio: 11/10) and (min-width: 600px) {
+  .evsec { display: grid; grid-template-columns: 1fr 1.1fr; grid-template-rows: auto 1fr; column-gap: 12px; align-items: start; }
+  .evsec .evhead { grid-column: 1; flex-wrap: wrap; } .evsec .etile { grid-column: 1; }
+  .evsec .pvbox { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
 }
 </style>
 </head>
@@ -591,12 +643,12 @@ body.nonums #nums { display: none; }
       <div id="iWCard"></div>
     </div>
   </div>
-  <div id="evoBanner" class="hidden"><div class="eb">
+  <div id="evoBanner" class="hidden evE"><div class="eb">
     <small id="evoWeapon"></small>
-    <h1>E EVOLVED!</h1>
+    <h1 id="evoTitle">E EVOLVED!</h1>
     <div class="evrow"><img id="evoIcon" alt=""><div><span id="evoFrom"></span><i>➜</i><b id="evoTo"></b></div></div>
     <p id="evoDesc"></p>
-    <p class="evplus">+35% damage · +20% area · 15% faster cooldown · a golden echo repeats it</p>
+    <p class="evplus" id="evoPlus"></p>
     <div class="rbtns"><button id="evoTry" class="btn orange">See it in action</button><button id="evoOk" class="btn ghost">Awesome!</button></div>
   </div></div>
 </div>

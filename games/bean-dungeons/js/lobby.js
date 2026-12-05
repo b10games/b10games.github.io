@@ -2,7 +2,7 @@
 // beside you (all idling and showing off their weapons), and the menus: Play, Shop, Inventory, Map, Party and Settings.
 import { THREE, clamp, lerp, rand, TAU, T, G, rockGeo, merge, place, tint, fxLayer } from './engine.js';
 import { Bean } from './bean.js';
-import { WEAPONS, EVO_LVL } from './weapons.js';
+import { WEAPONS, evoCount, topEvo } from './weapons.js';
 import { MAPS, MAP_ORDER } from './maps.js';
 import { BOSSES } from './boss.js';
 import { DIFF } from './sim.js';
@@ -21,8 +21,8 @@ void main(){ vec2 p = vUv - 0.5; float r = length(p) * 2.; float a = atan(p.y, p
   c += vec3(0.75, 0.55, 1.) * smoothstep(0.32, 0., r) * 0.3;
   float edge = smoothstep(1., 0.95, r); gl_FragColor = vec4(c, edge * 0.96); }`;
 
-// "Katana · Lv 7 ★": a party member's weapon, its level and a star once its E ability has evolved
-const wLabel = p => { const W = WEAPONS[p.wid]; if (!W) return ''; const l = p.wl | 0; return esc(W.name) + (l ? ` · Lv ${l}` : '') + (l >= EVO_LVL ? ' <i class="evo">★</i>' : ''); };
+// "Katana · Lv 12 ★★": a party member's weapon, its level and a star per evolved ability (in the top tier's colour)
+const wLabel = p => { const W = WEAPONS[p.wid]; if (!W) return ''; const l = p.wl | 0, n = evoCount(l); return esc(W.name) + (l ? ` · Lv ${l}` : '') + (n ? ` <i class="evo ev${topEvo(l)}">${'★'.repeat(n)}</i>` : ''); };
 
 export class Lobby {
   constructor(app) {

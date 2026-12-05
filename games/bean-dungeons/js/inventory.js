@@ -1,10 +1,12 @@
 // The inventory: your bean big in 3D wearing your armor, the five armor slots, your bag (try on, equip, compare,
-// upgrade, salvage, fuse; "equip best" puts on your strongest pieces) and your weapons (upgrade them with coins; at level 5 a weapon's E ability evolves, with a
-// little ceremony). Drag to turn the bean or the weapon, scroll to zoom, pick a slot to zoom in on it.
+// upgrade, salvage, fuse; "equip best" puts on your strongest pieces) and your weapons (upgrade them with coins up to
+// level 20; at levels 5, 10, 15 and 20 the E, R, T and V abilities evolve, each with a ceremony, and the weapon card
+// plays a live video of the next evolution). Drag to turn the bean or the weapon, scroll to zoom, pick a slot to zoom in on it.
 import { THREE, clamp, lerp, damp, dampAngle, rand, TAU, T, G, fxLayer, TOUCH } from './engine.js';
 import { Bean } from './bean.js';
-import { WEAPONS, WEAPON_ORDER, WMAX, EVO_LVL, wDmgK, wUpCost } from './weapons.js';
-import { ABIL, EVOLVE, EVO, EVO_COLS } from './abilities.js';
+import { WEAPONS, WEAPON_ORDER, WMAX, EVO_AT, wDmgK, wUpCost, nextEvo, evoAt, evoCount, topEvo } from './weapons.js';
+import { ABIL, ULTS, EVOLVE, TIERS, tierPerks, rune } from './abilities.js';
+import { AbilityPreview } from './preview.js';
 import { SLOTS, SLOT_NAME, SETS, RARITY, SET_INFO, MAX_LVL, STAT_LABEL, STAT_ORDER, fmtStat, itemName, itemStats, effectText, upCost, salvageValue,
   armorTotals, dressBean, looksOf, armorThumb, hasThumb, score, EFF_U, FUSE_N } from './armor.js';
 import { BAG } from './save.js';
@@ -37,6 +39,19 @@ function thumbTag(set, slot, rar) {
   return `<img src="${ok ? armorThumb(set, slot, rar, 128) : BLANK}"${ok ? '' : ` data-k="${set}|${slot}|${rar}"`} alt="">`;
 }
 const absStat = (k, v) => k === 'hp' ? String(Math.round(Math.abs(v))) : (Math.round(Math.abs(v) * 10) / 10) + '%';
+// the four evolutions: what they are called on the card, the banner and the toggle
+const SLOTS4 = ['E', 'R', 'T', 'V'], MS = { 5: 'E', 10: 'R', 15: 'T', 20: 'V' };
+const VERB = { E: 'evolves', R: 'ascends', T: 'turns mythic', V: 'transcends' };
+const SHOUT = { E: 'EVOLVED', R: 'ASCENDED', T: 'MYTHIC', V: 'TRANSCENDENT' };
+const PRISM = ['#ffffff', '#ff9ad5', '#ffe27a', '#8affc8', '#7ae8ff', '#c79bff'];
+const abilOf = (wid, slot) => { const aid = WEAPONS[wid].abil[SLOTS4.indexOf(slot)]; return { aid, def: slot === 'V' ? ULTS[aid] : ABIL[aid], ev: EVOLVE[aid] }; };
+// the aura bits of a weapon level: gold, azure, crimson and prismatic sparkles (as in the dungeon)
+const tierBits = lv => SLOTS4.reduce((b, x, i) => evoAt(lv, x) ? b | (256 << i) : b, 0);
+const SVG = {
+  on: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  off: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  re: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>'
+};
 
 export class Inventory {
   constructor(app) {
@@ -46,6 +61,7 @@ export class Inventory {
     this.cam = { pos: new THREE.Vector3(BX, 1.5, BZ + 6), look: new THREE.Vector3(BX, 0.8, BZ), fov: 30 };
     this.cpos = this.cam.pos.clone(); this.clook = this.cam.look.clone(); this.auraSt = {};
     this.fz = null; this.fzPlan = null; this.fzT = -1; this.fzS = []; this.fzOut = null; this.texs = new Map(); this.popSlots = null;
+    this.pv = null; this.evPick = null; this.pvEvo = true; this.pvSound = false; this.evoS = 'E';   // the live video: which evolution, evolved or normal, sound
     this.grp = new THREE.Group(); this.stage.scene.add(this.grp); this.grp.visible = false;
     this.build(); this.bind();
   }
@@ -62,7 +78,7 @@ export class Inventory {
     // the weapon's stand
     const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.22, 32), T('#4a4078')); stand.position.set(WX, -0.09, WZ); stand.receiveShadow = true; g.add(stand);
     const sr = new THREE.Mesh(new THREE.RingGeometry(0.47, 0.56, 40), G('#3ff0ff', { add: true, opacity: 0.8 })); sr.rotation.x = -Math.PI / 2; sr.position.set(WX, 0.025, WZ); fxLayer(sr); g.add(sr);
-    const srGold = new THREE.Mesh(new THREE.RingGeometry(0.47, 0.56, 40), G('#ffd23f', { add: true, opacity: 0.9 })); srGold.rotation.x = -Math.PI / 2; srGold.position.set(WX, 0.026, WZ); fxLayer(srGold); g.add(srGold); this.standRings = [sr, srGold];
+    const srGold = new THREE.Mesh(new THREE.RingGeometry(0.47, 0.56, 40), G('#ffd23f', { add: true, opacity: 0.9 }).clone()); srGold.rotation.x = -Math.PI / 2; srGold.position.set(WX, 0.026, WZ); fxLayer(srGold); g.add(srGold); this.standRings = [sr, srGold];   // the gold ring has its own material: it takes the top evolution's colour
     this.whold = new THREE.Group(); this.whold.position.set(WX, WY, WZ); g.add(this.whold); this.wmodel = null; this.wid = null;
     // a banner for every armor set behind, each with a glowing gem
     const SB = { crystal: '#5a3f9a', forest: '#2f5a2a', frost: '#2f4f7a', grave: '#3a3450', lava: '#7a2a14' };
@@ -98,7 +114,7 @@ export class Inventory {
     S.hemi.color.set('#a8a6ff'); S.hemi.groundColor.set('#2a1838'); S.hemi.intensity = 1.0; S.sun.color.set('#f0e8ff'); S.sun.intensity = 1.25;
     S.anchors = this.anchors; S.anchorT = 0; S.fx.clear(); S.cineCam = this.cam;
     this.bean.setColor(a.me.color); this.holdWeapon(a.me.wid);
-    this.sel = 0; this.slotF = null; this.filter = 'all'; this.fz = null; this.wsel = wid && a.save.owns(wid) ? wid : a.me.wid; this.snap = true; this.busy = false; this.evoT = -1; this.yawV = 0; this.wyawV = 0;
+    this.sel = 0; this.slotF = null; this.filter = 'all'; this.fz = null; this.evPick = null; this.pvEvo = true; this.wsel = wid && a.save.owns(wid) ? wid : a.me.wid; this.snap = true; this.busy = false; this.evoT = -1; this.yawV = 0; this.wyawV = 0;
     $('iHint').textContent = TOUCH ? 'Drag to turn' : 'Drag to turn · Scroll to zoom';
     $('inv').classList.remove('hidden'); $('inv').classList.remove('evolving'); $('evoBanner').classList.add('hidden');
     this.setTab(tab === 'weapon' ? 'weapon' : 'armor', true); this.dress();
@@ -109,6 +125,7 @@ export class Inventory {
     this.on = false; this.grp.visible = false; this.drag = null; this.busy = false; this.evoT = -1; this.fz = null; clearTimeout(this.cfT);
     $('evoBanner').classList.add('hidden'); $('inv').classList.add('hidden'); $('inv').classList.remove('evolving');
     this.stage.cam.clearViewOffset(); this.stage.cineCam = null; this.stage.post.fx.flash = 0;
+    if (this.pv) { this.pv.reset(); this.pv.key = ''; }   // the video starts over next time
     if (!quiet) this.app.audio.ui('back');
   }
   bind() {
@@ -120,7 +137,10 @@ export class Inventory {
     $('evoOk').addEventListener('click', () => this.endEvolve());
     $('iBest').addEventListener('click', () => this.equipBest());
     $('iFuse').addEventListener('click', () => this.openFuse());
-    $('evoTry').addEventListener('click', () => { const w = this.evoW; this.endEvolve(); a.openShop(w, 'E'); });
+    // the mouse wheel scrolls the weapon row sideways
+    $('iWList').addEventListener('wheel', e => { const L = e.currentTarget; if (L.scrollWidth <= L.clientWidth + 2 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; L.scrollLeft += e.deltaY; e.preventDefault(); }, { passive: false });
+    // "See it in action": the card's live video jumps to the evolution you just got
+    $('evoTry').addEventListener('click', () => { const sl = this.evoS; this.endEvolve(); this.evPick = sl; this.pvEvo = true; this.renderWCard(); const b = $('iPv'); if (b) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
     // drag on the 3D view turns the bean (armor) or the weapon (weapons), and it keeps spinning a little when you let go
     const cv = a.canvas;
     cv.addEventListener('pointerdown', e => { if (!this.on || this.busy) return; this.drag = { id: e.pointerId, lx: e.clientX, t: performance.now(), v: 0 }; if (this.tab === 'armor') { this.goal = false; this.yawV = 0; } else this.wyawV = 0; });
@@ -450,41 +470,80 @@ export class Inventory {
   }
   // ---------- weapons ----------
   renderWList() {
-    const s = this.app.save, box = $('iWList'); box.innerHTML = '';
+    const s = this.app.save, box = $('iWList'), sl = box.scrollLeft; box.innerHTML = '';
     for (const id of WEAPON_ORDER) {
       if (!s.owns(id)) continue;
       const W = WEAPONS[id], lv = s.wlvl(id), b = document.createElement('button');
       b.className = 'wcard own' + (this.wsel === id ? ' on' : ''); b.style.setProperty('--c1', W.col[1]); b.style.setProperty('--c2', W.col[2]);
-      b.innerHTML = `<i class="sw"></i><b>${esc(W.name)}</b><small>${this.app.me.wid === id ? 'EQUIPPED' : esc(W.tier)}</small><span class="lv${lv >= EVO_LVL ? ' evo' : ''}">Lv ${lv}</span>`;
-      b.addEventListener('click', () => { if (this.busy || this.wsel === id) return; this.wsel = id; this.showWeapon(id); this.wyawV = 7; this.renderWList(); this.renderWCard(); this.app.audio.ui('click'); });
+      b.innerHTML = `<i class="sw"></i><b>${esc(W.name)}</b><small>${this.app.me.wid === id ? 'EQUIPPED' : esc(W.tier)}</small><span class="lv${evoCount(lv) ? ' evo ev' + topEvo(lv) : ''}">Lv ${lv}</span>`;
+      b.addEventListener('click', () => { if (this.busy || this.wsel === id) return; this.wsel = id; this.evPick = null; this.pvEvo = true; this.showWeapon(id); this.wyawV = 7; this.renderWList(); this.renderWCard(); this.app.audio.ui('click'); });
       box.appendChild(b);
     }
+    // one row that scrolls sideways: keep where it was, and keep the weapon you picked in view
+    box.scrollLeft = sl; const on = box.querySelector('.on');
+    if (on && box.clientWidth) { const l = on.offsetLeft, r = l + on.offsetWidth; if (l < box.scrollLeft) box.scrollLeft = l - 3; else if (r > box.scrollLeft + box.clientWidth) box.scrollLeft = r - box.clientWidth + 3; }
     const more = WEAPON_ORDER.filter(id => !s.owns(id)).length;
     $('iWMore').innerHTML = more ? `${more} more weapon${more > 1 ? 's' : ''} in the <button class="link" id="iToShop">Shop</button>` : 'You own every weapon!';
     const ts = $('iToShop'); if (ts) ts.addEventListener('click', () => this.app.openShop());
   }
+  // which evolution the card shows: the one you picked, else the next one you will get (V once they are all done)
+  evSlot(lv) { return this.evPick || nextEvo(lv) || 'V'; }
+  // the weapon card: the level track (20 steps, an evolution every fifth), upgrade, and the evolution section with a
+  // tab per evolution (E 5, R 10, T 15, V 20), what it does and a live video of it, normal or evolved
   renderWCard() {
-    const s = this.app.save, id = this.wsel, W = WEAPONS[id], lv = s.wlvl(id), eq = this.app.me.wid === id, eid = W.abil[0], E = ABIL[eid], EV = EVOLVE[eid], evo = lv >= EVO_LVL;
-    const max = lv >= WMAX, cost = max ? 0 : wUpCost(id, lv), can = !max && s.coins >= cost;
+    const s = this.app.save, id = this.wsel, W = WEAPONS[id], lv = s.wlvl(id), eq = this.app.me.wid === id;
+    const max = lv >= WMAX, cost = max ? 0 : wUpCost(id, lv), can = !max && s.coins >= cost, nev = evoCount(lv);
     const d0 = Math.round(W.dmg * wDmgK(lv)), d1 = Math.round(W.dmg * wDmgK(lv + 1));
-    const pips = Array.from({ length: EVO_LVL }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('');
-    const next = max ? 'Fully upgraded!' : lv + 1 === EVO_LVL ? `<b class="gold">Level ${EVO_LVL}: your E evolves into ${esc(EV.name)}!</b>` : `Level ${lv + 1}: damage ${d0} → <b>${d1}</b>`;
+    const slot = this.evSlot(lv), { def, ev } = abilOf(id, slot), done = evoAt(lv, slot), at = EVO_AT[slot], left = at - lv, nx = nextEvo(lv);
+    const track = Array.from({ length: WMAX }, (_, k) => { const L = k + 1, m = MS[L]; return `<i class="${L <= lv ? 'on' : ''}${m ? ' ms ev' + m : ''}${L === lv + 1 ? ' nx' : ''}" title="Level ${L}${m ? ': ' + m + ' ' + VERB[m] : ''}">${m ? `<b>${m}</b>` : ''}</i>`; }).join('');
+    const tabs = SLOTS4.map(x => { const ok = evoAt(lv, x); return `<button class="evtab ev${x}${ok ? ' done' : ''}${x === slot ? ' on' : ''}" data-ev="${x}" title="${esc(abilOf(id, x).ev.name)}"><b>${x}</b><small>${ok ? '✓' : 'Lv ' + EVO_AT[x]}</small></button>`; }).join('');
+    const head = done ? `${slot} · ${TIERS[slot].name.toUpperCase()}` : slot === nx ? `NEXT EVOLUTION · LEVEL ${at}` : `${slot} · LEVEL ${at}`;
+    const sub = done ? `${slot} · ${SHOUT[slot]} AT LEVEL ${at}` : `${slot} ${VERB[slot]} at level ${at}${left > 0 ? ` · ${left} level${left > 1 ? 's' : ''} to go` : ''}`;
+    const nxS = MS[lv + 1], next = max ? 'Fully upgraded: all four abilities are evolved!'
+      : nxS ? `<b class="evc ev${nxS}">Level ${lv + 1}: your ${nxS} ${VERB[nxS]} into ${esc(abilOf(id, nxS).ev.name)}!</b>`
+      : `Level ${lv + 1}: damage ${d0} → <b>${d1}</b>${nx ? ` · ${EVO_AT[nx] - lv} levels to ${nx}` : ''}`;
     $('iWCard').innerHTML = `
-      <h2 style="--c1:${W.col[1]}">${esc(W.name)}</h2>
-      <small class="wsub">${esc(W.tier)} · Level ${lv}/${WMAX}${eq ? ' · <span class="eqtag">EQUIPPED</span>' : ''}</small>
-      <div class="wnums"><div><span>Damage</span><b>${d0}</b></div><div><span>Level bonus</span><b>+${Math.round((wDmgK(lv) - 1) * 100)}%</b></div><div><span>E ability</span><b class="${evo ? 'gold' : ''}">${evo ? 'Evolved' : 'Normal'}</b></div></div>
-      <div class="evotrack${evo ? ' done' : ''}">${pips}<span>${evo ? 'E EVOLVED' : `${EVO_LVL - lv} level${EVO_LVL - lv > 1 ? 's' : ''} to evolve E`}</span></div>
-      <div class="etile${evo ? ' evo' : ''}"><img src="${icon(E.icon[0], E.icon[1] || E.elem, 96)}" alt=""><div><em>E · ${evo ? 'EVOLVED' : 'EVOLVES AT LEVEL ' + EVO_LVL}</em><b>${evo ? esc(EV.name) : `${esc(E.name)} <span class="arrow">➜</span> ${esc(EV.name)}`}</b><p>${esc(EV.desc)} Also: +${Math.round((EVO.dmg - 1) * 100)}% damage, +${Math.round((EVO.aoe - 1) * 100)}% area, ${Math.round((1 - EVO.cd) * 100)}% faster cooldown, and a golden echo repeats it.</p></div></div>
+      <div class="whead"><div><h2 style="--c1:${W.col[1]}">${esc(W.name)}</h2><small class="wsub">${esc(W.tier)} · Level ${lv}/${WMAX}${eq ? ' · <span class="eqtag">EQUIPPED</span>' : ''}</small></div>
+        <div class="wdmg"><span>Damage</span><b>${d0}</b><small>+${Math.round((wDmgK(lv) - 1) * 100)}% · ${nev}/4 evolved</small></div></div>
+      <div class="lvtrack">${track}</div>
       <div class="ibtns">
         <button class="btn orange wide" id="iWUp"${can ? '' : ' disabled'}>${max ? 'MAX LEVEL' : `UPGRADE <em class="coin"></em>${cost.toLocaleString()}`}</button>
         ${eq ? '' : '<button class="btn green" id="iWUse">USE IT</button>'}
-        <button class="btn ghost${eq ? ' wide' : ''}" id="iWShop">SEE E LIVE</button>
       </div>
-      <p class="upnext">${next}${!max && !can ? ` · <span class="need">${(cost - s.coins).toLocaleString()} more coins</span>` : ''}</p>`;
+      <p class="upnext">${next}${!max && !can ? ` · <span class="need">${(cost - s.coins).toLocaleString()} more coins</span>` : ''}</p>
+      <div class="evsec ev${slot}${done ? ' done' : ''}">
+        <div class="evhead"><span>${head}</span><div class="evtabs">${tabs}</div></div>
+        <div class="etile"><img src="${icon(def.icon[0], def.icon[1] || def.elem, 96)}" alt=""><div><em>${sub}</em><b>${done ? esc(ev.name) : `${esc(def.name)} <span class="arrow">➜</span> ${esc(ev.name)}`}</b><p>${esc(ev.desc)} Also ${tierPerks(slot)}.</p></div></div>
+        <div class="pvbox" id="iPv"><div class="pvtop"><span class="pvlive">LIVE</span><span class="pvname" id="iPvName"></span></div>
+          <div class="pvbar"><div class="pvseg"><button data-pv="0">NORMAL</button><button data-pv="1">${SHOUT[slot]}</button></div><button class="pvic" data-pv="snd" title="Sound on / off"></button><button class="pvic" data-pv="re" title="Play it again">${SVG.re}</button></div></div>
+      </div>`;
     $('iWUp').addEventListener('click', () => this.upWeapon());
     const u = $('iWUse'); if (u) u.addEventListener('click', () => this.useWeapon());
-    $('iWShop').addEventListener('click', () => { if (!this.busy) this.app.openShop(id, 'E'); });
+    for (const b of $('iWCard').querySelectorAll('[data-ev]')) b.addEventListener('click', () => { if (this.busy || b.dataset.ev === slot) return; this.evPick = b.dataset.ev; this.pvEvo = true; this.renderWCard(); this.app.audio.ui('click'); });
+    // the live video: one canvas that moves into every new card
+    if (!this.pv) this.pv = new AbilityPreview(this.app);
+    const box = $('iPv'); box.prepend(this.pv.canvas); this.pvSlot = slot;
+    for (const b of box.querySelectorAll('[data-pv]')) b.addEventListener('click', () => this.pvAct(b.dataset.pv));
+    this.syncPv();
   }
+  syncPv() {
+    const pv = this.pv, box = $('iPv'); if (!pv || !box) return;
+    const { def, ev } = abilOf(this.wsel, this.pvSlot);
+    pv.sound = this.pvSound; pv.show(this.wsel, this.pvSlot, this.pvEvo);
+    for (const b of box.querySelectorAll('.pvseg button')) b.classList.toggle('on', (b.dataset.pv === '1') === this.pvEvo);
+    box.classList.toggle('normal', !this.pvEvo);
+    $('iPvName').textContent = this.pvEvo ? ev.name : def.name;
+    const snd = box.querySelector('[data-pv="snd"]'); snd.innerHTML = this.pvSound ? SVG.on : SVG.off; snd.classList.toggle('on', this.pvSound);
+  }
+  pvAct(a) {
+    if (this.busy || !this.pv) return;
+    if (a === '0' || a === '1') { const v = a === '1'; if (v === this.pvEvo) return; this.pvEvo = v; this.syncPv(); }
+    else if (a === 'snd') { this.pvSound = !this.pvSound; this.syncPv(); }
+    else if (a === 're') this.pv.replay();
+    this.app.audio.ui('click');
+  }
+  // the live video runs only while its card is on screen; drawn just before the main frame (see main.tick)
+  drawPreview() { if (this.on && this.pv && this.tab === 'weapon') this.pv.draw(); }
   upWeapon() {
     const s = this.app.save, id = this.wsel;
     if (this.busy || !s.upgradeWeapon(id)) { this.app.audio.ui('deny'); return; }
@@ -494,37 +553,52 @@ export class Inventory {
     fx.ring({ x: WX, z: WZ, r0: 0.3, r1: 1.8, dur: 0.45, cols: W.col }); fx.light({ x: WX, y: WY, z: WZ, col: W.col[1], i: 5, d: 7, dur: 0.4 });
     fx.num(WX, WY + 1.3, WZ, 'LV ' + lv, 'lvup');
     this.wyawV = 9; this.app.audio.ui('upgrade');
-    if (lv === EVO_LVL) this.evolve(id);
+    this.evPick = null;                       // after an upgrade the card shows the next evolution again
+    if (MS[lv]) this.evolve(id, MS[lv]);
     this.render();
   }
   useWeapon() {
     const a = this.app, id = this.wsel; if (this.busy || !a.save.equip(id)) return;
     a.me.wid = id; a.gearChanged(); this.holdWeapon(id); this.bean.play('twirl', { dur: 0.7 }); a.audio.ui('ready'); this.render();
   }
-  // ---------- the E evolution ceremony: gold streams into the weapon, a pillar of light, a flash, then the banner ----------
-  evolve(wid) {
-    this.busy = true; this.evoW = wid; this.evoT = 0; this.drag = null; this.setView('evolve'); this.yawGoal = VIEWS.evolve.yaw;
-    $('inv').classList.add('evolving'); this.app.audio.ui('evolve');
+  // ---------- the evolution ceremony: light streams into the weapon, a pillar, a flash, then the banner ----------
+  // E gold, R azure (with two twin sparks circling), T crimson (with mythic runes on the floor), V prismatic (all of it, bigger)
+  evolve(wid, slot = 'E') {
+    this.busy = true; this.evoW = wid; this.evoS = slot; this.evoT = 0; this.drag = null; this.setView('evolve'); this.yawGoal = VIEWS.evolve.yaw;
+    $('inv').classList.add('evolving'); this.app.audio.ui('evolve'); if (slot !== 'E') setTimeout(() => { if (this.evoT >= 0) this.app.audio.ui('evolve'); }, slot === 'V' ? 520 : 380);
   }
   stepEvolve(dt) {
-    const t0 = this.evoT, t = this.evoT += dt, fx = this.stage.fx, at = k => t0 < k && t >= k;
-    if (t < 1.05) for (let i = 0; i < 3; i++) { const a = rand(0, TAU), r = rand(1.6, 3), y = WY + rand(-1, 1.4); fx.spawn({ x: WX + Math.cos(a) * r, y, z: WZ + Math.sin(a) * r, vx: -Math.cos(a) * r * 2.3, vy: (WY - y) * 2.3, vz: -Math.sin(a) * r * 2.3, life: 0.42, s0: 0.13, s1: 0.04, col: Math.random() < 0.5 ? '#ffd23f' : '#fff3b0', f: 2, add: true }); }
-    if (at(0.05)) { fx.pillar({ x: WX, z: WZ, r: 0.85, h: 7, dur: 1.5, col: '#ffb43a', rim: '#fff3b0' }); fx.ring({ x: WX, z: WZ, r0: 2.8, r1: 0.3, dur: 0.9, cols: EVO_COLS }); }
-    if (at(0.5)) fx.ring({ x: WX, z: WZ, y: 1.2, r0: 2.2, r1: 0.2, dur: 0.55, cols: EVO_COLS });
+    const t0 = this.evoT, t = this.evoT += dt, fx = this.stage.fx, at = k => t0 < k && t >= k, sl = this.evoS, C = TIERS[sl].cols, big = sl === 'V' ? 1.35 : sl === 'E' ? 1 : 1.15;
+    const col = () => sl === 'V' ? PRISM[(Math.random() * PRISM.length) | 0] : Math.random() < 0.5 ? C[1] : C[0];
+    const cols = () => sl === 'V' ? [PRISM[0], PRISM[1 + ((t * 6) | 0) % 5], PRISM[1 + ((t * 6 + 2) | 0) % 5]] : C;
+    if (t < 1.05) for (let i = 0; i < (sl === 'V' ? 5 : 3); i++) { const a = rand(0, TAU), r = rand(1.6, 3) * big, y = WY + rand(-1, 1.4); fx.spawn({ x: WX + Math.cos(a) * r, y, z: WZ + Math.sin(a) * r, vx: -Math.cos(a) * r * 2.3, vy: (WY - y) * 2.3, vz: -Math.sin(a) * r * 2.3, life: 0.42, s0: 0.13, s1: 0.04, col: col(), f: 2, add: true }); }
+    // R: two azure sparks circle the weapon like the twins that will fight beside you
+    if (sl === 'R' && t < 1.05) for (const k of [0, Math.PI]) { const a = t * 7 + k, r = 1.5 - t * 0.9; fx.spawn({ x: WX + Math.cos(a) * r, y: WY - 0.6 + t * 0.9, z: WZ + Math.sin(a) * r, vx: 0, vy: 0.3, vz: 0, life: 0.5, s0: 0.3, s1: 0.05, col: C[1], f: 2, add: true }); }
+    if (at(0.05)) {
+      fx.pillar({ x: WX, z: WZ, r: 0.85 * big, h: 7, dur: 1.5, col: C[2], rim: C[0] }); fx.ring({ x: WX, z: WZ, r0: 2.8 * big, r1: 0.3, dur: 0.9, cols: cols() });
+      if (sl === 'T' || sl === 'V') rune(fx, WX, WZ, 2.4 * big, sl === 'V' ? PRISM[1] : C[1], 2.2, { spin: 1.4 });
+      if (sl === 'V') rune(fx, WX, WZ, 1.5, PRISM[4], 2.2, { spin: -2.2 });
+    }
+    if (at(0.5)) fx.ring({ x: WX, z: WZ, y: 1.2, r0: 2.2 * big, r1: 0.2, dur: 0.55, cols: cols() });
+    if (sl === 'V' && at(0.75)) fx.ring({ x: WX, z: WZ, y: 2.2, r0: 2.6, r1: 0.2, dur: 0.4, cols: cols() });
     if (at(1.05)) {
-      this.stage.post.fx.flashCol.set('#fff3c4'); this.flashK = 0.6;
-      fx.burst('sparks', WX, WY, WZ, { cols: EVO_COLS, n: 40, scale: 1.6 }); fx.burst('magic', WX, WY, WZ, { cols: EVO_COLS, n: 30, scale: 1.5 });
-      fx.ring({ x: WX, z: WZ, r0: 0.4, r1: 5, dur: 0.7, cols: EVO_COLS }); fx.ring({ x: WX, z: WZ, r0: 0.4, r1: 3.2, dur: 0.5, cols: EVO_COLS });
-      fx.light({ x: WX, y: WY + 0.5, z: WZ, col: '#ffd23f', i: 9, d: 14, dur: 0.8 });
-      this.stage.shake(0.45); this.wyawV = 16; this.bean.play('cheer', { dur: 1 }); this.bean.say('joy', 1.8);
+      this.stage.post.fx.flashCol.set(C[0]); this.flashK = sl === 'V' ? 0.8 : 0.6;
+      fx.burst('sparks', WX, WY, WZ, { cols: cols(), n: Math.round(40 * big), scale: 1.6 * big }); fx.burst('magic', WX, WY, WZ, { cols: cols(), n: Math.round(30 * big), scale: 1.5 * big });
+      fx.ring({ x: WX, z: WZ, r0: 0.4, r1: 5 * big, dur: 0.7, cols: cols() }); fx.ring({ x: WX, z: WZ, r0: 0.4, r1: 3.2 * big, dur: 0.5, cols: cols() });
+      fx.light({ x: WX, y: WY + 0.5, z: WZ, col: C[1], i: 9 * big, d: 14, dur: 0.8 });
+      if (sl === 'V') for (let i = 0; i < 6; i++) fx.ring({ x: WX, z: WZ, y: 0.3 + i * 0.5, r0: 0.3, r1: 2 + i * 0.6, dur: 0.6 + i * 0.08, cols: [PRISM[0], PRISM[1 + i % 5], PRISM[1 + (i + 2) % 5]] });
+      this.stage.shake(0.45 * big); this.wyawV = 16 * big; this.bean.play('cheer', { dur: 1 }); this.bean.say('joy', 1.8);
     }
     if (at(1.7)) this.showEvoBanner();
   }
   showEvoBanner() {
-    const W = WEAPONS[this.evoW], E = ABIL[W.abil[0]], EV = EVOLVE[W.abil[0]];
-    $('evoWeapon').textContent = W.name + ' · Level ' + EVO_LVL; $('evoIcon').src = icon(E.icon[0], E.icon[1] || E.elem, 160);
-    $('evoFrom').textContent = E.name; $('evoTo').textContent = EV.name; $('evoDesc').textContent = EV.desc;
-    $('evoBanner').classList.remove('hidden');
+    const W = WEAPONS[this.evoW], sl = this.evoS, { def, ev } = abilOf(this.evoW, sl), B = $('evoBanner');
+    $('evoWeapon').textContent = W.name + ' · Level ' + EVO_AT[sl]; $('evoIcon').src = icon(def.icon[0], def.icon[1] || def.elem, 160);
+    $('evoTitle').textContent = sl + ' ' + SHOUT[sl] + '!';
+    $('evoFrom').textContent = def.name; $('evoTo').textContent = ev.name; $('evoDesc').textContent = ev.desc;
+    const p = tierPerks(sl); $('evoPlus').textContent = p.charAt(0).toUpperCase() + p.slice(1);
+    for (const x of SLOTS4) B.classList.toggle('ev' + x, x === sl);
+    B.classList.remove('hidden');
   }
   endEvolve() {
     if (this.evoT < 0) return;
@@ -533,7 +607,7 @@ export class Inventory {
   }
   // ---------- little effects ----------
   fxRing(col) { this.stage.fx.ring({ x: BX, z: BZ, r0: 0.4, r1: 2.2, dur: 0.5, cols: ['#ffffff', col, col] }); this.stage.fx.burst('magic', BX, 1, BZ + 0.3, { cols: ['#ffffff', col, col], n: 12 }); }
-  upFx(slot, text) { const y = VIEWS[slot] ? VIEWS[slot].y : 0.8, fx = this.stage.fx; fx.burst('sparks', BX, y, BZ + 0.4, { cols: EVO_COLS, n: 18 }); fx.light({ x: BX, y, z: BZ + 1, col: '#ffd23f', i: 4, d: 5, dur: 0.35 }); fx.num(BX, y + 0.45, BZ + 0.5, text, 'lvup'); }
+  upFx(slot, text) { const y = VIEWS[slot] ? VIEWS[slot].y : 0.8, fx = this.stage.fx; fx.burst('sparks', BX, y, BZ + 0.4, { cols: TIERS.E.cols, n: 18 }); fx.light({ x: BX, y, z: BZ + 1, col: '#ffd23f', i: 4, d: 5, dur: 0.35 }); fx.num(BX, y + 0.45, BZ + 0.5, text, 'lvup'); }
   coinsFx(v) { const fx = this.stage.fx; fx.burst('coins', BX, 1.1, BZ + 0.4, { n: 18 }); fx.num(BX, 1.6, BZ + 0.5, '+' + v, 'lvup'); }
   // armor pictures that weren't made yet: a few per frame so opening the bag never stalls
   fillThumbs() {
@@ -566,12 +640,18 @@ export class Inventory {
     // the bean idles, cheers and twirls now and then; an evolved weapon glitters gold
     const b = this.bean; b.root.rotation.y = this.yaw; b.update(dt, { speed: 0, grounded: true });
     this.idleT -= dt; if (this.idleT <= 0 && !b.acting && !this.busy) { this.idleT = rand(5, 9); if (Math.random() < 0.45) b.play('twirl', { dur: 0.8 }); else b.say('happy', 1.2); }
-    if (s.wlvl(this.app.me.wid) >= EVO_LVL) weaponAura(S.fx, b, 256, dt, this.auraSt);
-    const wEvo = !!this.wid && s.wlvl(this.wid) >= EVO_LVL; this.standRings[0].visible = !wEvo; this.standRings[1].visible = wEvo;
-    if (wEvo && Math.random() < 0.55) S.fx.spawn({ x: WX + rand(-0.55, 0.55), y: WY + rand(-0.9, 0.9), z: WZ + rand(-0.55, 0.55), vx: 0, vy: rand(0.2, 0.6), vz: 0, life: rand(0.5, 0.9), s0: rand(0.08, 0.15), s1: 0.02, col: Math.random() < 0.5 ? '#ffd23f' : '#fff3b0', f: 2, add: true });
+    weaponAura(S.fx, b, tierBits(s.wlvl(this.app.me.wid)), dt, this.auraSt);
+    // the weapon on its stand glitters in the colour of its top evolution (prismatic once V is evolved)
+    const top = this.wid ? topEvo(s.wlvl(this.wid)) : null; this.standRings[0].visible = !top; this.standRings[1].visible = !!top;
+    if (top) {
+      const C = TIERS[top].cols, M = this.standRings[1].material;
+      M.color.set(top === 'V' ? PRISM[1 + ((this.t * 1.5) | 0) % 5] : C[1]);
+      if (Math.random() < 0.55) S.fx.spawn({ x: WX + rand(-0.55, 0.55), y: WY + rand(-0.9, 0.9), z: WZ + rand(-0.55, 0.55), vx: 0, vy: rand(0.2, 0.6), vz: 0, life: rand(0.5, 0.9), s0: rand(0.08, 0.15), s1: 0.02, col: top === 'V' ? PRISM[(Math.random() * PRISM.length) | 0] : Math.random() < 0.5 ? C[1] : C[0], f: 2, add: true });
+    }
     this.rune.rotation.z += dt * 0.3;
     if (this.evoT >= 0 && $('evoBanner').classList.contains('hidden')) this.stepEvolve(dt);
     if (this.fzT >= 0) this.stepFuse(dt);
+    if (this.pv && this.tab === 'weapon' && !this.busy) this.pv.update(dt);
     const F = S.post.fx;
     if (this.flashK > 0) { this.flashK = Math.max(0, this.flashK - dt * 2.2); F.flash = this.flashK; }
     F.dark = damp(F.dark, 0, 5, dt); F.sat = damp(F.sat, 1, 5, dt); F.vign = damp(F.vign, 0.3, 5, dt); F.tintK = damp(F.tintK, 0, 5, dt); F.aberr = 0; F.impact = 0;

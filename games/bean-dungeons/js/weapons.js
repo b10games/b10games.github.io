@@ -369,10 +369,20 @@ for (const id in WEAPONS) {
 }
 
 // ---------- weapon levels (upgraded with coins in the inventory) ----------
-// every level adds 5% damage; at level 5 the weapon's E ability evolves (see EVOLVE in abilities.js)
-export const WMAX = 10, EVO_LVL = 5;
-export const wDmgK = lvl => 1 + 0.05 * clampLvl(lvl);
-export function wUpCost(wid, lvl) { const W = WEAPONS[wid]; return W ? Math.round((60 + W.price * 0.06) * Math.pow(1.35, clampLvl(lvl)) / 5) * 5 : 0; }
+// levels 1-10 add 5% damage each, 11-20 add 3% each. The abilities evolve on the way: E at level 5, R at 10,
+// T at 15 and the ultimate (V) at 20 (see TIERS and EVOLVE in abilities.js)
+export const WMAX = 20, EVO_LVL = 5;
+export const EVO_AT = { E: 5, R: 10, T: 15, V: 20 };
+export const wDmgK = lvl => { const l = clampLvl(lvl); return 1 + 0.05 * Math.min(l, 10) + 0.03 * Math.max(0, l - 10); };
+// coins for the next level: x1.35 a level up to 10, then x1.1 a level
+export function wUpCost(wid, lvl) { const W = WEAPONS[wid]; if (!W) return 0; const l = clampLvl(lvl), k = l < 10 ? Math.pow(1.35, l) : Math.pow(1.35, 9) * Math.pow(1.1, l - 9); return Math.round((60 + W.price * 0.06) * k / 5) * 5; }
 function clampLvl(l) { l = l | 0; return l < 0 ? 0 : l > WMAX ? WMAX : l; }
-// write a weapon's level into the fight numbers ("mods"): more damage, and the evolved E from level 5
-export function applyWeaponLvl(m, lvl) { const l = clampLvl(lvl); m.dmg *= wDmgK(l); m.wl = l; m.evo = l >= EVO_LVL; return m; }
+// is the ability in this slot evolved at that weapon level?
+export const evoAt = (lvl, slot) => !!EVO_AT[slot] && (lvl | 0) >= EVO_AT[slot];
+// the next ability that evolves after that level ('E' | 'R' | 'T' | 'V' | null)
+export const nextEvo = lvl => ['E', 'R', 'T', 'V'].find(s => (lvl | 0) < EVO_AT[s]) || null;
+// how many of the four abilities have evolved at a level, and the highest one ('E'..'V' or null)
+export const evoCount = lvl => ['E', 'R', 'T', 'V'].filter(s => (lvl | 0) >= EVO_AT[s]).length;
+export const topEvo = lvl => ['V', 'T', 'R', 'E'].find(s => (lvl | 0) >= EVO_AT[s]) || null;
+// write a weapon's level into the fight numbers ("mods"): more damage, and which abilities are evolved
+export function applyWeaponLvl(m, lvl) { const l = clampLvl(lvl); m.dmg *= wDmgK(l); m.wl = l; m.evo = l >= EVO_AT.E; m.evoR = l >= EVO_AT.R; m.evoT = l >= EVO_AT.T; m.evoV = l >= EVO_AT.V; return m; }
