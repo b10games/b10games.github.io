@@ -88,7 +88,7 @@ export class Game {
       const L = this.local; L.ult = Math.min(1, L.ult + sum / (ULT_NEED / (L.mods.ultK || 1))); L.stats.dmg += sum;
       const life = (L.mods.vamp || 0) + (L.mods.leech || 0) * (L.mods.armorK || 1); if (life) L.heal(life * sum / L.maxHp);
     }
-    const list = hits.map(h => ({ id: h.e.id, dmg: h.dmg, elem: h.elem, crit: h.crit, kb: h.kb, kx: h.kx, kz: h.kz, stun: h.stun, slow: h.slow, freeze: h.freeze, up: h.up, dotK: h.dotK, durK: h.durK, burn: h.burn ? 1 : 0 }));
+    const list = hits.map(h => ({ id: h.e.id, dmg: h.dmg, elem: h.elem, crit: h.crit, kb: h.kb, kx: h.kx, kz: h.kz, stun: h.stun, slow: h.slow, freeze: h.freeze, up: h.up, float: h.float, drop: h.drop, dotK: h.dotK, durK: h.durK, burn: h.burn ? 1 : 0 }));
     if (this.host) this.sim.applyHits(pid, list);
     else if (mine) this.net.send({ t: 'hits', l: list });
   }
@@ -112,6 +112,9 @@ export class Game {
     else if (el === 'shock') fx.burst('shock', x, y, z, { n: 3 });
     else if (el === 'bleed') fx.burst('bleed', x, y, z, { n: 4 });
     else if (el === 'void') fx.burst('magic', x, y - 0.3, z, { n: 3, cols: ELEM_COLS.void });
+    else if (el === 'holy') fx.burst('magic', x, y - 0.2, z, { n: 3, cols: ELEM_COLS.holy });
+    else if (el === 'wind') fx.burst('sparks', x, y, z, { n: 3, cols: ELEM_COLS.wind });
+    else if (el === 'sonic') fx.burst('magic', x, y, z, { n: 3, cols: ELEM_COLS.sonic });
   }
   sfx(n, x, z, v = 1, variant) { this.audio.play(n, x, z, v, variant); }
   shake(k, x, z, own) { if (own) this.stage.shake(k); else { const d = Math.hypot(x - this.local.x, z - this.local.z); this.stage.shake(k * clamp(1 - d / 22, 0, 1) * 0.6); } }
@@ -119,7 +122,7 @@ export class Game {
   flash(col, k) { const F = this.stage.post.fx; F.flashCol.set(col); this.flashK = Math.max(this.flashK, k); }
   netAct(a, d) { if (this.net && this.net.active) this.net.send({ t: 'act', a, d }); }
   castAbility(p, id, P, slot) {
-    this.abil.cast(p, id, P); this.ui.used(slot);
+    this.abil.cast(p, id, P); if (slot) this.ui.used(slot);
     if (this.net && this.net.active) this.net.send({ t: 'ab', id, P: { x: P.x, z: P.z, yaw: P.yaw, ax: P.ax, az: P.az, tgt: P.tgt || 0, seed: P.seed, mods: { aoe: P.mods.aoe, range: P.mods.range, echo: P.mods.echo, durK: P.mods.durK, evo: P.mods.evo ? 1 : 0, evoR: P.mods.evoR ? 1 : 0, evoT: P.mods.evoT ? 1 : 0 } } });
   }
   // ---------- ultimates ----------
@@ -275,7 +278,7 @@ export class Game {
       if (B.n >= 90) break;
       const e = this.sim.byId.get(h.id); if (!e || e.st === 'dead') continue;
       if (Math.hypot(e.x - pl.x, e.z - pl.z) > 24) continue;
-      B.n++; ok.push({ id: h.id, dmg: clamp(+h.dmg || 0, 0, cap), elem: typeof h.elem === 'string' ? h.elem : 'normal', crit: !!h.crit, kb: clamp(+h.kb || 0, -8, 14), kx: clamp(+h.kx || 0, -1, 1), kz: clamp(+h.kz || 0, -1, 1), stun: clamp(+h.stun || 0, 0, 3), slow: Array.isArray(h.slow) ? [clamp(+h.slow[0] || 0, 0, 0.8), clamp(+h.slow[1] || 0, 0, 5)] : undefined, freeze: clamp(+h.freeze || 0, 0, 4), up: clamp(+h.up || 0, 0, 10), dotK: clamp(+h.dotK || 1, 1, 4), durK: clamp(+h.durK || 1, 1, 4), burn: h.burn && (M.burnHit > 0 || M.burn > 0) ? 1 : 0 });
+      B.n++; ok.push({ id: h.id, dmg: clamp(+h.dmg || 0, 0, cap), elem: typeof h.elem === 'string' ? h.elem : 'normal', crit: !!h.crit, kb: clamp(+h.kb || 0, -8, 14), kx: clamp(+h.kx || 0, -1, 1), kz: clamp(+h.kz || 0, -1, 1), stun: clamp(+h.stun || 0, 0, 3), slow: Array.isArray(h.slow) ? [clamp(+h.slow[0] || 0, 0, 0.8), clamp(+h.slow[1] || 0, 0, 5)] : undefined, freeze: clamp(+h.freeze || 0, 0, 4), up: clamp(+h.up || 0, 0, 10), float: clamp(+h.float || 0, 0, 2.5), drop: h.drop ? 1 : 0, dotK: clamp(+h.dotK || 1, 1, 4), durK: clamp(+h.durK || 1, 1, 4), burn: h.burn && (M.burnHit > 0 || M.burn > 0) ? 1 : 0 });
     }
     if (ok.length) this.sim.applyHits(pid, ok);
   }

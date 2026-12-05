@@ -1,4 +1,4 @@
-// The 15 weapons: their 3D models, stats, attack combos and colours. Models are built along +Y with the
+// The 20 weapons: their 3D models, stats, attack combos and colours. Models are built along +Y with the
 // hand at the origin; the cutting edge faces -X (the leading side of a swing) and the flat faces ±Z.
 import { THREE, T, G, fxLayer } from './engine.js';
 
@@ -318,6 +318,123 @@ const BUILD = {
     let t = Math.random() * 9;
     g.userData.tick = (dt) => { t += dt; orb.position.y = 2.32 + Math.sin(t * 2.2) * 0.03; r1.rotation.set(1.1 + Math.sin(t) * 0.3, t * 2.4, 0); r2.rotation.set(-0.6, -t * 1.7, 0.5); };
     return g;
+  }  ,
+  // a staff of white birch crowned with a golden sun: eight rays turn slowly around a floating orb of light
+  sunstaff() {
+    const g = new THREE.Group(), wood = T('#efe3c8'), gold = T('#f0c040', { emissive: '#7a4a00', ei: 0.25 }), pale = T('#fff2b0', { emissive: '#ffb43a', ei: 0.5 }), hy = 1.86;
+    g.add(mesh(cyl(0.03, 0.035, 2.1, 10), wood, 0, 0.55, 0));
+    for (const y of [-0.12, 0.12, 1.18, 1.52]) g.add(mesh(cyl(0.041, 0.041, 0.05, 10), gold, 0, y, 0));
+    for (let i = 0; i < 12; i++) { const t = i / 12, a = t * 4 * Math.PI; g.add(mesh(new THREE.SphereGeometry(0.013, 6, 4), gold, Math.cos(a) * 0.034, 1.2 + t * 0.3, Math.sin(a) * 0.034)); }
+    g.add(mesh(new THREE.ConeGeometry(0.045, 0.16, 8), gold, 0, -0.53, 0, Math.PI));
+    // the holder: two golden arms curling up around the sun
+    g.add(mesh(cyl(0.05, 0.034, 0.1, 10), gold, 0, 1.6, 0));
+    const arm = blade(smoothPts([[0.02, 1.6], [0.12, 1.66], [0.2, 1.8], [0.17, 1.95], [0.15, 1.8], [0.09, 1.7], [0.01, 1.66]], 4), 0.03, 0.008);
+    for (const s of [-1, 1]) { const a = mesh(arm, gold); a.scale.x = s; g.add(a); }
+    // the sun: a gold ring, eight rays that turn, and a glowing orb in the middle
+    const sun = new THREE.Group(); sun.position.set(0, hy, 0); g.add(sun);
+    sun.add(mesh(new THREE.TorusGeometry(0.16, 0.022, 6, 28), gold));
+    const ray = blade([[-0.035, 0.18], [0.035, 0.18], [0, 0.34]], 0.02, 0.006), rays = new THREE.Group(); sun.add(rays);
+    for (let i = 0; i < 8; i++) { const r = mesh(ray, i % 2 ? gold : pale); r.rotation.z = i / 8 * Math.PI * 2; if (i % 2) r.scale.set(0.8, 0.8, 1); rays.add(r); }
+    const orb = mesh(new THREE.SphereGeometry(0.1, 16, 12), G('#fff6c8')); sun.add(orb);
+    const halo = glowFx(mesh(new THREE.SphereGeometry(0.16, 16, 12), G('#ffcf4a', { add: true, opacity: 0.45 }))); sun.add(halo);
+    // two ribbons hang under the head
+    for (const s of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.035, 0.3, 0.006), T(s < 0 ? '#e8304a' : '#f0c040'), s * 0.05, 1.42, 0.03, 0, 0, s * 0.18));
+    let t = Math.random() * 9;
+    g.userData.tick = (dt) => { t += dt; rays.rotation.z = t * 0.8; orb.scale.setScalar(1 + Math.sin(t * 4) * 0.08); halo.scale.setScalar(1 + Math.sin(t * 4 + 1) * 0.12); };
+    return g;
+  },
+  // a heavy gunblade: a broad single-edged blade with a cannon barrel along its spine (+X), a revolver drum at the
+  // guard, brass bands and glowing heat vents
+  gunblade() {
+    const g = new THREE.Group(), steel = T('#a9b2c2'), edge = T('#f4f8ff', { emissive: '#8a96aa', ei: 0.25 }), brass = T('#d9a441'), dark = T('#2a2c36'), hot = G('#ffb43a');
+    grip(g, -0.17, 0.12, 0.034, '#2a1e1a', '#d9a441');
+    g.add(mesh(new THREE.SphereGeometry(0.05, 10, 8), brass, 0, -0.2, 0));
+    g.add(mesh(new THREE.TorusGeometry(0.06, 0.012, 5, 14, Math.PI), brass, -0.05, 0.08, 0, 0, 0, Math.PI / 2));
+    g.add(mesh(new THREE.BoxGeometry(0.22, 0.14, 0.11), dark, 0.03, 0.2, 0));
+    g.add(mesh(cyl(0.075, 0.075, 0.125, 14), steel, 0.08, 0.2, 0, Math.PI / 2, 0, 0));
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; g.add(mesh(cyl(0.017, 0.017, 0.128, 6), dark, 0.08 + Math.cos(a) * 0.046, 0.2 + Math.sin(a) * 0.046, 0, Math.PI / 2, 0, 0)); }
+    // the blade (edge on -X) with a bright bevelled edge on both faces
+    g.add(mesh(blade([[-0.11, 0.27], [0.06, 0.27], [0.06, 1.3], [0.0, 1.42], [-0.13, 1.52], [-0.115, 1.2], [-0.125, 0.5]], 0.045, 0.014), steel));
+    for (const z of [-1, 1]) g.add(mesh(blade([[-0.125, 0.3], [-0.09, 0.3], [-0.085, 1.2], [-0.105, 1.44], [-0.128, 1.48], [-0.11, 1.2]], 0.002, 0), edge, 0, 0, z * 0.024));
+    // the barrel along the spine, brass bands and a glowing muzzle
+    g.add(mesh(cyl(0.045, 0.05, 1.1, 12), dark, 0.1, 0.84, 0));
+    for (const y of [0.5, 0.9, 1.2]) g.add(mesh(cyl(0.056, 0.056, 0.03, 12), brass, 0.1, y, 0));
+    g.add(mesh(cyl(0.064, 0.064, 0.09, 12), brass, 0.1, 1.42, 0));
+    g.add(glowFx(mesh(cyl(0.034, 0.034, 0.012, 12), hot, 0.1, 1.47, 0)));
+    for (const z of [-1, 1]) for (let i = 0; i < 4; i++) g.add(glowFx(mesh(new THREE.BoxGeometry(0.06, 0.018, 0.004), hot, -0.02, 0.5 + i * 0.17, z * 0.025)));
+    return g;
+  },
+  // a folding war fan of jade silk on gold ribs, a painted gust and glowing tips (one in each hand)
+  fan(left) {
+    const g = new THREE.Group(), gold = T('#e8c25a'), jade = T('#2fbf95'), pale = T('#e6fff4'), py = 0.14, R0 = 0.11, R1 = 0.5, A = 54 * Math.PI / 180;
+    grip(g, -0.1, 0.1, 0.028, '#1f4a3c', '#e8c25a');
+    g.add(mesh(new THREE.SphereGeometry(0.034, 10, 8), gold, 0, -0.12, 0));
+    g.add(mesh(new THREE.ConeGeometry(0.026, 0.15, 6), T('#ff5a7a'), 0, -0.21, 0, Math.PI));
+    const sector = (r0, r1, a0, a1, n = 16) => { const p = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; p.push([Math.sin(a) * r1, py + Math.cos(a) * r1]); } for (let i = n; i >= 0; i--) { const a = a0 + (a1 - a0) * i / n; p.push([Math.sin(a) * r0, py + Math.cos(a) * r0]); } return p; };
+    g.add(mesh(blade(sector(R0, R1, -A, A), 0.012, 0.004), jade));
+    for (const z of [-1, 1]) {
+      g.add(mesh(blade(sector(0.27, 0.3, -A * 0.85, A * 0.2, 10), 0.002, 0), pale, 0, 0, z * 0.0095));
+      g.add(mesh(blade(sector(0.36, 0.39, -A * 0.3, A * 0.8, 10), 0.002, 0), pale, 0, 0, z * 0.0095));
+      g.add(glowFx(mesh(blade(sector(R1 - 0.022, R1, -A, A, 20), 0.002, 0), G('#8affc8'), 0, 0, z * 0.0098)));
+    }
+    for (let i = 0; i <= 8; i++) {
+      const a = -A + 2 * A * i / 8, L = R1 + 0.02;
+      g.add(mesh(new THREE.BoxGeometry(0.014, L, 0.016), gold, Math.sin(a) * L / 2, py + Math.cos(a) * L / 2, 0, 0, 0, -a));
+      g.add(mesh(new THREE.ConeGeometry(0.014, 0.06, 4), G('#c8ffe8'), Math.sin(a) * (L + 0.03), py + Math.cos(a) * (L + 0.03), 0, 0, 0, -a));
+    }
+    g.add(mesh(new THREE.SphereGeometry(0.032, 10, 8), gold, 0, py, 0));
+    for (const z of [-1, 1]) g.add(mesh(new THREE.OctahedronGeometry(0.022), G('#5affc0'), 0, py, z * 0.03));
+    if (left) g.scale.x = -1;
+    return g;
+  },
+  // a knight's set: an arming sword in the right hand and a heater shield in the left (its face turned to -X, the
+  // side that leads), royal blue with a gold sun crest
+  aegis(left) {
+    const g = new THREE.Group(), gold = T('#e8bd4a'), blue = T('#2a4ab8'), steel = T('#dce4f0'), dark = T('#1a2450');
+    if (left) {
+      const sh = new THREE.Group(); sh.rotation.y = -Math.PI / 2; sh.position.y = -0.1; sh.scale.setScalar(0.9); g.add(sh);
+      const out = smoothPts([[-0.27, 0.48], [0, 0.53], [0.27, 0.48], [0.27, 0.1], [0.16, -0.18], [0, -0.33], [-0.16, -0.18], [-0.27, 0.1]], 4);
+      const inner = out.map(([x, y]) => [x * 0.86, 0.1 + (y - 0.1) * 0.88]);
+      sh.add(mesh(blade(out, 0.05, 0.016), gold));
+      sh.add(mesh(blade(inner, 0.03, 0.01), blue, 0, 0, 0.024));
+      sh.add(mesh(blade(inner, 0.03, 0.01), dark, 0, 0, -0.024));
+      // the crest: a gold sun with rays and a white gem
+      sh.add(mesh(cyl(0.095, 0.095, 0.02, 18), gold, 0, 0.14, 0.045, Math.PI / 2, 0, 0));
+      const ray = blade([[-0.025, 0.1], [0.025, 0.1], [0, 0.19]], 0.012, 0.004);
+      for (let i = 0; i < 8; i++) { const r = mesh(ray, gold); r.position.set(0, 0.14, 0.045); r.rotation.z = i / 8 * Math.PI * 2; sh.add(r); }
+      sh.add(mesh(new THREE.OctahedronGeometry(0.045), G('#dff0ff'), 0, 0.14, 0.06));
+      for (const y of [-0.12, 0.36]) sh.add(mesh(new THREE.BoxGeometry(0.34 * (y < 0 ? 0.55 : 0.95), 0.025, 0.012), gold, 0, y, 0.042));
+      sh.add(mesh(new THREE.BoxGeometry(0.06, 0.2, 0.03), T('#5a3a26'), 0, 0.1, -0.05));
+      return g;
+    }
+    grip(g, -0.12, 0.12, 0.032, '#3a2a5a', '#e8bd4a');
+    g.add(mesh(new THREE.OctahedronGeometry(0.05), gold, 0, -0.16, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.34, 0.05, 0.08), gold, 0, 0.15, 0));
+    for (const s of [-1, 1]) g.add(mesh(new THREE.ConeGeometry(0.035, 0.09, 6), gold, s * 0.2, 0.15, 0, 0, 0, -s * Math.PI / 2));
+    g.add(mesh(new THREE.OctahedronGeometry(0.04), G('#5aa8ff'), 0, 0.15, 0.045));
+    g.add(mesh(blade([[-0.065, 0.18], [0.065, 0.18], [0.058, 1.0], [0, 1.18], [-0.058, 1.0]], 0.028, 0.011), steel));
+    for (const z of [-1, 1]) g.add(glowFx(mesh(new THREE.BoxGeometry(0.018, 0.66, 0.004), G('#7ab8ff'), 0, 0.56, z * 0.027)));
+    return g;
+  },
+  // a rock guitar swung like an axe: held by the neck, its jagged lightning-shaped body is the head, with neon edges,
+  // glowing strings and chrome pegs
+  guitar() {
+    const G0 = new THREE.Group(), g = new THREE.Group(), body = T('#e8307a'), black = T('#1a1420'), wood = T('#5a3a26'), chrome = T('#d8dce8'), neon = G('#2ad8ff');
+    g.rotation.y = Math.PI / 2; G0.add(g);
+    g.add(mesh(blade([[-0.045, -0.2], [0.045, -0.18], [0.038, -0.04], [-0.038, -0.04]], 0.026, 0.007), body));
+    for (let i = 0; i < 2; i++) for (const s of [-1, 1]) g.add(mesh(cyl(0.011, 0.011, 0.04, 6), chrome, s * 0.052, -0.09 - i * 0.07, 0, 0, 0, Math.PI / 2));
+    g.add(mesh(new THREE.BoxGeometry(0.075, 0.95, 0.035), wood, 0, 0.42, 0));
+    for (let i = 0; i < 9; i++) g.add(mesh(new THREE.BoxGeometry(0.078, 0.006, 0.038), chrome, 0, 0.02 + i * 0.095, 0));
+    const pts = [[-0.06, 0.84], [-0.3, 0.9], [-0.22, 1.05], [-0.44, 1.15], [-0.16, 1.22], [-0.25, 1.43], [0.0, 1.3], [0.15, 1.5], [0.18, 1.24], [0.38, 1.18], [0.2, 1.06], [0.3, 0.88], [0.06, 0.84]];
+    g.add(mesh(blade(pts, 0.06, 0.016), body));
+    g.add(glowFx(mesh(blade(pts.map(([x, y]) => [x * 1.09, 1.15 + (y - 1.15) * 1.09]), 0.03, 0), neon)));
+    for (const z of [-1, 1]) {
+      for (const y of [1.0, 1.12]) g.add(mesh(new THREE.BoxGeometry(0.14, 0.05, 0.01), black, 0, y, z * 0.036));
+      g.add(mesh(new THREE.BoxGeometry(0.12, 0.02, 0.012), chrome, 0, 1.26, z * 0.036));
+      for (let i = 0; i < 4; i++) g.add(glowFx(mesh(new THREE.BoxGeometry(0.004, 1.32, 0.004), G('#ffe8f6'), -0.024 + i * 0.016, 0.6, z * 0.021)));
+      for (const [x, y] of [[0.16, 0.98], [0.22, 1.08]]) g.add(mesh(cyl(0.022, 0.022, 0.02, 10), chrome, x, y, z * 0.038, Math.PI / 2, 0, 0));
+    }
+    return G0;
   }
 };
 // a little lightning-bolt plate (facing ±Z): the maul's sigils
@@ -358,9 +475,21 @@ export const WEAPONS = {
   maul: { name: 'Thunder Maul', price: 6500, tier: 'Heavy', desc: 'An iron maul full of storm. Slow, crushing smashes that stun, and every ability calls down lightning.', dmg: 58, range: 3.0, arc: 160, len: 1.68, tr0: 1.1, col: ['#ffffff', '#fff04a', '#4a6bff'], build: BUILD.maul, two: true, abil: ['thunderclap', 'chain_lightning', 'storm_hammer', 'raging_storm'],
     combo: [['heavy', 0.76], ['slashBack', 0.64], ['slam', 0.88]], rest: { az: 170, el: 40, r: 0.12, hx: -0.2, hy: 0.05, hz: 0.24 }, runPose: { az: 172, el: 28, r: 0.1, hx: -0.2, hy: 0.05, hz: 0.26 }, sound: 'maul', stats: { dmg: 5, spd: 1, rng: 3 } },
   reaper: { name: 'Void Reaper', price: 10000, tier: 'Legendary', desc: 'A war scythe of black obsidian and void. Teleporting cuts, rifts, a black hole, and huge sweeps that steal life.', dmg: 40, lifesteal: 0.04, range: 3.5, arc: 210, len: 2.04, tr0: 1.2, col: ['#f4e8ff', '#a44aff', '#1a0640'], build: BUILD.reaper, two: true, abil: ['rift_step', 'void_cleave', 'singularity', 'oblivion'],
-    combo: [['reap', 0.48], ['reapBack', 0.48], ['spin', 0.56], ['slashV', 0.5]], rest: { az: -20, el: 64, r: 0.16, hx: -0.16, hy: -0.1, hz: 0.08 }, runPose: { az: -165, el: 28, r: 0.18, hx: -0.1 }, sound: 'reaper', stats: { dmg: 5, spd: 3, rng: 4 } }
+    combo: [['reap', 0.48], ['reapBack', 0.48], ['spin', 0.56], ['slashV', 0.5]], rest: { az: -20, el: 64, r: 0.16, hx: -0.16, hy: -0.1, hz: 0.08 }, runPose: { az: -165, el: 28, r: 0.18, hx: -0.1 }, sound: 'reaper', stats: { dmg: 5, spd: 3, rng: 4 } },
+  // ---- the five newest: every one fights its own way, and one swing of each combo does something extra (the 4th
+  // value of a combo step names that little script, slot 'B' in abilities.js)
+  fans: { name: 'Gale Fans', price: 4600, tier: 'Wind', desc: 'Two jade war fans. Fast, wide sweeps of wind that throw peas far away: push them with walls of wind, lift them into the sky and trap them in a storm.', dmg: 14, range: 2.7, arc: 170, len: 0.64, tr0: 0.3, col: ['#ffffff', '#8affc8', '#1f9a7a'], build: BUILD.fan, dual: true, abil: ['gale_wall', 'updraft', 'eye_of_storm', 'thousand_cranes'],
+    combo: [['fanSweep', 0.34], ['fanCross', 0.34], ['fanRise', 0.46, false, 'twin_gust']], rest: { az: -40, el: 12, r: 0.3, azL: 40, elL: 12, rL: 0.3 }, runPose: { az: -150, el: -8, r: 0.3, azL: 150, elL: -8, rL: 0.3 }, sound: 'fan', stats: { dmg: 2, spd: 5, rng: 3 } },
+  sunstaff: { name: 'Sun Staff', price: 5600, tier: 'Magic', desc: 'A staff with a little sun on top. Every third swing shoots a bolt of sunlight, it burns peas with beams, heals you in a holy circle and throws a small sun.', dmg: 25, range: 3.3, arc: 130, len: 2.08, tr0: 1.55, col: ['#ffffff', '#ffe066', '#ff9a1a'], build: BUILD.sunstaff, two: true, abil: ['sunbeam', 'sanctuary', 'little_sun', 'dawnbreaker'],
+    combo: [['slashD', 0.44], ['staffSpin', 0.52], ['cast', 0.5, false, 'sun_bolt']], rest: { az: -10, el: 62, r: 0.16, hx: -0.16, hy: -0.1, hz: 0.1 }, runPose: { az: -160, el: 20, r: 0.2, hx: -0.1 }, sound: 'staff', stats: { dmg: 3, spd: 3, rng: 5 } },
+  aegis: { name: 'Aegis', price: 6200, tier: 'Guardian', desc: 'A knight\'s sword and shield. The shield takes 15% of every hit, bashes stun the peas, and you can charge, throw the shield and hide in a golden dome.', dmg: 27, range: 2.7, arc: 150, len: 1.18, tr0: 0.25, col: ['#ffffff', '#7ab8ff', '#2a4ab8'], build: BUILD.aegis, dual: true, shield: true, def: 0.15, abil: ['shield_rush', 'ricochet_shield', 'bastion', 'aegis_phalanx'],
+    combo: [['slashH', 0.38], ['slashBack', 0.38], ['bash', 0.46, false, 'shield_bash'], ['slashV', 0.48]], rest: { az: -28, el: 34, r: 0.3, azL: 60, elL: 10, rL: 0.45 }, runPose: { az: -150, el: 8, r: 0.32, azL: 84, elL: 4, rL: 0.42 }, sound: 'aegis', stats: { dmg: 3, spd: 3, rng: 2 } },
+  gunblade: { name: 'Blast Gunblade', price: 7200, tier: 'Explosive', desc: 'A sword with a cannon in it. Every third swing fires an exploding shell, and its abilities blast, bombard and blow up whole crowds.', dmg: 32, range: 3.0, arc: 150, len: 1.52, tr0: 0.32, col: ['#fff8e0', '#ffd23a', '#ff6a00'], build: BUILD.gunblade, abil: ['recoil_blast', 'mortar_volley', 'overdrive', 'doomsday_cannon'],
+    combo: [['slashH', 0.42], ['slashBack', 0.42], ['fire', 0.48, false, 'gun_shell']], rest: { az: -28, el: 38, r: 0.32 }, runPose: { az: -150, el: 10, r: 0.34 }, sound: 'gunblade', stats: { dmg: 4, spd: 3, rng: 4 } },
+  guitar: { name: 'Rock Guitar', price: 7800, tier: 'Sonic', desc: 'A rock guitar you swing like an axe. Strum it and sound waves knock the peas around, set up a giant amp and tie the peas up in glowing strings.', dmg: 30, range: 3.0, arc: 165, len: 1.5, tr0: 0.85, col: ['#ffffff', '#ff5ab8', '#2ad8ff'], build: BUILD.guitar, two: true, abil: ['power_chord', 'amp_stack', 'string_snare', 'grand_finale'],
+    combo: [['slashD', 0.46], ['slashBack', 0.46], ['strum', 0.5, false, 'riff_wave'], ['slam', 0.82]], rest: { az: 168, el: 44, r: 0.12, hx: -0.2, hy: 0.05, hz: 0.22 }, runPose: { az: 172, el: 30, r: 0.1, hx: -0.2, hy: 0.05, hz: 0.24 }, sound: 'guitar', stats: { dmg: 4, spd: 2, rng: 3 } }
 };
-export const WEAPON_ORDER = ['basic', 'katana', 'daggers', 'great', 'spear', 'axe', 'whip', 'hammer', 'claws', 'scythe', 'frostblade', 'crystal', 'maul', 'energy', 'reaper'];
+export const WEAPON_ORDER = ['basic', 'katana', 'daggers', 'great', 'spear', 'axe', 'whip', 'hammer', 'claws', 'scythe', 'frostblade', 'fans', 'crystal', 'sunstaff', 'aegis', 'maul', 'gunblade', 'guitar', 'energy', 'reaper'];
 // weapons are drawn chunkier than real life so they read well from the high camera
 const SX = 1.45, SY = 1.12;
 for (const id in WEAPONS) {

@@ -277,6 +277,13 @@ export class Bean {
       const w = this.wpn[i], d = bladeDir(az, el, _v1).clone();
       const h = _v2.copy(SHOULDER).addScaledVector(d, r).add(hoff);
       if (left) h.x += 0.12; else if (W.dual) h.x -= 0.12;
+      if (left && W.shield) {
+        // a shield stands upright on the left arm, its face turned between forward and where the arm points
+        const f = _v3.set(d.x, 0, d.z); if (f.lengthSq() < 1e-4) f.set(0, 0, 1); f.normalize().add(FWD).normalize();
+        const xa = f.clone().negate(), za = new THREE.Vector3().crossVectors(xa, UPV).normalize();
+        _m.makeBasis(xa, UPV, za); w.quaternion.setFromRotationMatrix(_m); w.position.copy(h);
+        this.reach(this.arms[1], h); continue;
+      }
       // the blade's flat faces the swing plane (edge leading); at rest it faces sideways
       let zt = null;
       const A = this.act;
@@ -327,7 +334,7 @@ export class Bean {
     for (let s = (u0 < a ? 0 : 1); s <= n; s++) {
       const u = lo + (hi - lo) * s / n, ps = this.poseAt(A.A, u, A.mirror, {});
       for (let i = 0; i < this.wpn.length; i++) {
-        const left = i === 1;
+        const left = i === 1; if (left && this.W.shield) continue;
         const az = (left && ps.azL !== null ? ps.azL : ps.az) + ps.spin, el = left && ps.azL !== null ? ps.elL : ps.el, r = left && ps.azL !== null ? ps.rL : ps.r;
         ho.set(left ? 0.12 : this.W.dual ? -0.12 : 0, ps.hop, ps.lunge);
         this.bladeLocal(az, el, r, ho, i, base, tip);

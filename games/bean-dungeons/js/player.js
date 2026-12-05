@@ -10,8 +10,10 @@ export const BASE_HP = 260;
 // what a weapon's normal swings do on top of damage
 export const BASIC = { basic: { elem: 'normal', kb: 4 }, great: { elem: 'fire', kb: 7, heavy: true }, katana: { elem: 'bleed', kb: 3 }, daggers: { elem: 'poison', kb: 2 },
   axe: { elem: 'bleed', kb: 6, heavy: true }, spear: { elem: 'shock', kb: 4 }, hammer: { elem: 'normal', kb: 9, heavy: true, stun: 0.5 }, scythe: { elem: 'void', kb: 5 }, crystal: { elem: 'ice', kb: 4 }, energy: { elem: 'void', kb: 5 },
-  whip: { elem: 'poison', kb: 3 }, claws: { elem: 'bleed', kb: 2 }, frostblade: { elem: 'ice', kb: 4, slow: [0.55, 1.6] }, maul: { elem: 'shock', kb: 9, heavy: true, stun: 0.4 }, reaper: { elem: 'void', kb: 5 } };
+  whip: { elem: 'poison', kb: 3 }, claws: { elem: 'bleed', kb: 2 }, frostblade: { elem: 'ice', kb: 4, slow: [0.55, 1.6] }, maul: { elem: 'shock', kb: 9, heavy: true, stun: 0.4 }, reaper: { elem: 'void', kb: 5 },
+  fans: { elem: 'wind', kb: 5 }, sunstaff: { elem: 'holy', kb: 4 }, aegis: { elem: 'normal', kb: 5, stun: 0.35 }, gunblade: { elem: 'blast', kb: 6 }, guitar: { elem: 'sonic', kb: 6, heavy: true } };
 const HEAVY_ANIMS = { heavy: 1, slam: 1, jump: 1 };
+const AROUND = { spin: 1, staffSpin: 1 };    // swings that hit all the way round
 // mods: everything that changes how you fight (upgrade picks + armor). dmg: all damage, abil: E/R/T damage, swing: normal attacks,
 // crit: extra crit chance, armorK: armor effects, def: damage taken is cut by this share, spd: move speed, hpK: max HP factor.
 // Armor effects (see armor.js): block, regen, chillHit, leech, burnHit and the 4-piece bonuses prism, permafrost, undying, magma
@@ -77,6 +79,7 @@ export class Player {
   leap(tx, tz, dur, h) { this.mv = { x0: this.x, z0: this.z, x1: tx, z1: tz, t: 0, dur, h, ease: 0 }; this.vy = 0; }
   lock(dur, k = 0, noAtk = true) { this.lockT = Math.max(this.lockT, dur); this.lockK = k; this.noAtk = noAtk; this.atkT = 0; }
   iframes(d) { this.inv = Math.max(this.inv, d); }
+  guard(t, k) { this.guardT = Math.max(this.guardT || 0, t); this.guardK = k; }   // a barrier (Bastion) takes a share of every hit
   heal(f) { if (!this.alive) return; const a = Math.min(this.maxHp - this.hp, this.maxHp * f); this.hp += a; if (a > 0.5) this.g.fx.num(this.x, 2.2, this.z, '+' + Math.round(a), 'heal'); }
   teleport(x, z, yaw) { this.x = x; this.z = z; this.mv = null; if (yaw !== undefined) this.yaw = this.aimYaw = yaw; this.syncBean(); }
   busy() { return this.rollT > 0 || !!this.mv || this.lockT > 0 || !!this.busyWeapon; }
@@ -87,7 +90,7 @@ export class Player {
   update(dt, inp, aim, frozen) {
     const g = this.g;
     this.cd.E = Math.max(0, this.cd.E - dt); this.cd.R = Math.max(0, this.cd.R - dt); this.cd.T = Math.max(0, this.cd.T - dt);
-    this.rollCd -= dt; this.inv -= dt; this.lockT -= dt; this.atkT -= dt; this.buffer -= dt; this.faceT -= dt; this.hurtT -= dt;
+    this.rollCd -= dt; this.inv -= dt; this.lockT -= dt; this.atkT -= dt; this.buffer -= dt; this.faceT -= dt; this.hurtT -= dt; if (this.guardT > 0) this.guardT -= dt;
     const M = this.mods; this.prismT = Math.max(0, this.prismT - dt); this.undyT = Math.max(0, this.undyT - dt);
     if (M.prism) {
       if (this.prismT <= 0 && !this.prismOn) { this.prismOn = true; if (this.alive && g.time > 1) { g.fx.burst('magic', this.x, 1, this.z, { n: 8, cols: ['#ffffff', '#c9b8ff', '#6a4fc4'] }); g.sfx('ice', this.x, this.z, 0.5); } }
@@ -98,6 +101,7 @@ export class Player {
     if (this.vanishT > 0) { this.vanishT -= dt; this.setGhost(this.vanishT > 0); }
     if (!this.alive || frozen) { this.syncBean(dt, frozen); return; }
     const ay = Math.atan2(aim.x - this.x, aim.z - this.z);
+    this.aimX = aim.x; this.aimZ = aim.z; this.aimLock = aim.lock ? g.target : 0;
     if (inp) {
       if (inp.pressed('dodge')) this.tryRoll(inp);
       if (inp.pressed('jump')) this.tryJump();
@@ -170,17 +174,17 @@ export class Player {
     this.buffer = 0;
     const W = this.W, g = this.g, now = g.time;
     if (now - this.lastAtk > 0.55) this.ci = 0;
-    let [anim, dur, mirror] = W.combo[this.ci % W.combo.length]; const fin = this.ci % W.combo.length === W.combo.length - 1; this.ci++;
-    if (this.y > 0.5) { anim = 'jump'; dur = 0.62; this.vy = Math.min(this.vy, 2); }
+    let [anim, dur, mirror, sp] = W.combo[this.ci % W.combo.length]; const fin = this.ci % W.combo.length === W.combo.length - 1; this.ci++;
+    if (this.y > 0.5) { anim = 'jump'; dur = 0.62; this.vy = Math.min(this.vy, 2); sp = null; }
     dur /= this.mods.atk;
     this.aimYaw = ay; this.yaw = dampAngle(this.yaw, ay, 1, 0.9);
     this.atkT = dur * 0.9; this.lastAtk = now + dur;
-    this.bean.play(anim, { dur, mirror: !!mirror, onHit: i => this.swingHit(anim, i, fin) });
+    this.bean.play(anim, { dur, mirror: !!mirror, onHit: i => { if (sp && i === 0) this.basicSpecial(sp); this.swingHit(anim, i, fin); } });
     if (anim !== 'jump') { this.vx += Math.sin(ay) * 3.2; this.vz += Math.cos(ay) * 3.2; }
     g.sfx('swing', this.x, this.z, 1, W.sound); g.netAct('atk', { a: anim, d: dur, m: mirror ? 1 : 0, y: ay });
   }
   swingHit(anim, i, fin) {
-    const W = this.W, B = this.B, g = this.g, spin = anim === 'spin';
+    const W = this.W, B = this.B, g = this.g, spin = !!AROUND[anim];
     const range = W.range * Math.sqrt(this.mods.aoe) * (anim === 'jump' ? 1.15 : 1), arc = spin ? 360 : W.arc;
     let list = arcQuery(g.enemies, this.x, this.z, this.yaw, arc, range);
     const heavyHit = HEAVY_ANIMS[anim] && B.heavy;
@@ -201,6 +205,13 @@ export class Player {
     if (W.lifesteal) this.heal(W.lifesteal * hits.reduce((s, h) => s + h.dmg, 0) / this.maxHp);
     g.hitstop(fin || B.heavy ? 0.065 : 0.035);
     const M = this.mods; if (M.shock || M.chain || M.burn || M.toxic || M.frost) g.abil.extras({ m: this.mods, own: true, c: this, cx: this.x, cz: this.z, x: this.x, z: this.z, yaw: this.yaw, fx: g.fx, W, ...EXTRA_SHIM(g, this) }, list.filter(() => Math.random() < 0.34));
+  }
+  // some weapons do something extra on one swing of their combo (a sun bolt, a cannon shell, a gust...): a small
+  // script like an ability (slot 'B' in abilities.js), seen by the whole party; its damage counts as a normal attack
+  basicSpecial(id) {
+    const g = this.g, P = { x: this.x, z: this.z, yaw: this.yaw, ax: this.aimX, az: this.aimZ, tgt: this.aimLock || 0, seed: (Math.random() * 1e9) | 0, own: true, mods: this.mods };
+    if (!ABIL[id]) return;
+    g.castAbility(this, id, P, null);
   }
   tryAbility(slot, aim, ay) {
     const g = this.g;
@@ -236,7 +247,8 @@ export class Player {
       g.fx.num(this.x, 2.3, this.z, 'BLOCK', 'block'); g.fx.burst('magic', this.x, 1, this.z, { n: 8, cols: ['#ffffff', '#c9b8ff', '#6a4fc4'] }); g.sfx('ice', this.x, this.z, 0.7);
       return false;
     }
-    let dmg = Math.max(1, Math.round(d.dmg * (1 - clamp(M.def || 0, 0, 0.6))));
+    let dmg = Math.max(1, Math.round(d.dmg * (1 - clamp(M.def || 0, 0, 0.6)) * (1 - (this.W.def || 0)) * (this.guardT > 0 ? 1 - this.guardK : 1)));    // a shield (Aegis) and a barrier take a share too
+    if (this.guardT > 0) { g.fx.burst('magic', this.x, 1.2, this.z, { n: 6, cols: ['#ffffff', '#ffe98a', '#ffb43a'] }); g.sfx('clang', this.x, this.z, 0.4); }
     // the grave set's last stand: once a minute a knock-out blow leaves you standing
     if (this.hp - dmg <= 0 && M.undying && this.undyT <= 0) {
       this.undyT = 60; dmg = 0; this.hp = Math.max(this.hp, Math.round(this.maxHp * 0.3)); this.inv = Math.max(this.inv, 1.5);

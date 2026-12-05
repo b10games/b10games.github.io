@@ -6,10 +6,10 @@ import { THREE, rand, clamp, lerp, fxLayer, DEG, TAU, T, G } from './engine.js';
 
 // ---------- textures ----------
 function atlasTex() {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d');   // 4 x 8 frames of 64 px
   const fr = (i, f) => { g.save(); g.translate((i % 4) * 64 + 32, Math.floor(i / 4) * 64 + 32); f(); g.restore(); };
   const rad = (r, stops) => { const gr = g.createRadialGradient(0, 0, 0, 0, 0, r); stops.forEach(([o, c]) => gr.addColorStop(o, c)); return gr; };
-  g.clearRect(0, 0, 256, 256);
+  g.clearRect(0, 0, 256, 512);
   fr(0, () => { g.fillStyle = rad(30, [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,.75)'], [1, 'rgba(255,255,255,0)']]); g.fillRect(-32, -32, 64, 64); });
   fr(1, () => { g.scale(1, 0.18); g.fillStyle = rad(30, [[0, 'rgba(255,255,255,1)'], [0.4, 'rgba(255,255,255,.8)'], [1, 'rgba(255,255,255,0)']]); g.beginPath(); g.arc(0, 0, 31, 0, 7); g.fill(); });
   fr(2, () => { g.fillStyle = rad(30, [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255,.45)'], [1, 'rgba(255,255,255,0)']]); g.fillRect(-32, -32, 64, 64); g.fillStyle = '#fff'; for (const r of [0, Math.PI / 2]) { g.save(); g.rotate(r); g.beginPath(); g.moveTo(-31, 0); g.quadraticCurveTo(0, 3, 31, 0); g.quadraticCurveTo(0, -3, -31, 0); g.fill(); g.restore(); } });
@@ -26,10 +26,16 @@ function atlasTex() {
   fr(13, () => { g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, r = 18 + Math.sin(i * 2.7) * 7; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(-6, -6, 5, 0, 7); g.fill(); });
   fr(14, () => { g.strokeStyle = '#fff'; g.lineWidth = 4; g.shadowColor = '#fff'; g.shadowBlur = 8; g.beginPath(); g.moveTo(-26, -6); g.lineTo(-10, 6); g.lineTo(-2, -10); g.lineTo(10, 8); g.lineTo(26, -4); g.stroke(); });
   fr(15, () => { g.fillStyle = '#fff'; g.fillRect(-7, -22, 14, 44); g.fillRect(-22, -7, 44, 14); });
+  // 16 music note, 17 feather, 18 paper crane, 19 hexagon, 20 shell
+  fr(16, () => { g.fillStyle = g.strokeStyle = '#fff'; g.save(); g.translate(-6, 15); g.rotate(-0.45); g.beginPath(); g.ellipse(0, 0, 11, 7.5, 0, 0, TAU); g.fill(); g.restore(); g.lineWidth = 4.5; g.beginPath(); g.moveTo(4, 13); g.lineTo(4, -24); g.stroke(); g.beginPath(); g.moveTo(4, -25); g.quadraticCurveTo(10, -14, 20, -12); g.quadraticCurveTo(14, -6, 16, 3); g.quadraticCurveTo(10, -9, 4, -11); g.fill(); });
+  fr(17, () => { g.fillStyle = g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(0, -27); g.bezierCurveTo(15, -15, 12, 12, 2, 26); g.lineTo(-1, 26); g.bezierCurveTo(-13, 10, -12, -16, 0, -27); g.fill(); g.globalCompositeOperation = 'destination-out'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -23); g.lineTo(0, 25); g.stroke(); for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(0, -10 + i * 9); g.lineTo(10, -17 + i * 9); g.stroke(); } g.globalCompositeOperation = 'source-over'; });
+  fr(18, () => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-28, -1); g.lineTo(-7, 3); g.lineTo(-3, -25); g.lineTo(6, 2); g.lineTo(27, -15); g.lineTo(15, 6); g.lineTo(5, 13); g.lineTo(-11, 11); g.closePath(); g.fill(); });
+  fr(19, () => { g.strokeStyle = '#fff'; g.lineWidth = 5; g.shadowColor = '#fff'; g.shadowBlur = 6; g.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + Math.PI / 6; g.lineTo(Math.cos(a) * 24, Math.sin(a) * 24); } g.closePath(); g.stroke(); });
+  fr(20, () => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-7, 22); g.lineTo(-7, -8); g.quadraticCurveTo(-7, -24, 0, -27); g.quadraticCurveTo(7, -24, 7, -8); g.lineTo(7, 22); g.closePath(); g.fill(); g.fillRect(-9, 16, 18, 6); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-export const PF = { dot: 0, spark: 1, star: 2, smoke: 3, ring: 4, petal: 5, shard: 6, flame: 7, bubble: 8, leaf: 9, soul: 10, snow: 11, chunk: 12, goo: 13, zap: 14, plus: 15 };
+export const PF = { dot: 0, spark: 1, star: 2, smoke: 3, ring: 4, petal: 5, shard: 6, flame: 7, bubble: 8, leaf: 9, soul: 10, snow: 11, chunk: 12, goo: 13, zap: 14, plus: 15, note: 16, feather: 17, crane: 18, hex: 19, shell: 20 };
 let NOISE = null;
 function noiseTex() {
   if (NOISE) return NOISE;
@@ -96,7 +102,7 @@ varying vec4 vCol; varying vec2 vUv;
 void main(){
   vCol = iCol;
   float frame = iMisc.z; vec2 cell = vec2(mod(frame, 4.), floor(frame / 4.));
-  vUv = (cell + position.xy + 0.5) / 4.; vUv.y = 1. - vUv.y;
+  vUv = vec2((cell.x + position.x + 0.5) / 4., (cell.y + position.y + 0.5) / 8.); vUv.y = 1. - vUv.y;
   vec4 mv = modelViewMatrix * vec4(iPos, 1.);
   vec2 q = position.xy * iMisc.x;
   vec3 vv = (modelViewMatrix * vec4(iVel, 0.)).xyz;
@@ -226,7 +232,7 @@ const CYL_GEO = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true); CYL_GEO.transl
 const CONE_GEO = new THREE.ConeGeometry(1, 1, 5); CONE_GEO.translate(0, 0.5, 0);
 const PLANE_GEO = new THREE.PlaneGeometry(1, 1); PLANE_GEO.rotateX(-Math.PI / 2);
 
-const COLS = { fire: ['#fff3c4', '#ff9a2a', '#ff3a10'], poison: ['#f0ffd0', '#7dff4a', '#1f8e3a'], ice: ['#ffffff', '#8ae8ff', '#3a6bff'], shock: ['#ffffff', '#fff27a', '#3a8aff'], bleed: ['#ffe0e0', '#ff3a3a', '#7a0a1a'], blast: ['#fff6d8', '#ffb43a', '#ff4a1a'], void: ['#f6e8ff', '#b46bff', '#4a148c'], holy: ['#ffffff', '#ffe98a', '#ffb43a'], normal: ['#ffffff', '#cfe8ff', '#7aa6ff'] };
+const COLS = { fire: ['#fff3c4', '#ff9a2a', '#ff3a10'], poison: ['#f0ffd0', '#7dff4a', '#1f8e3a'], ice: ['#ffffff', '#8ae8ff', '#3a6bff'], shock: ['#ffffff', '#fff27a', '#3a8aff'], bleed: ['#ffe0e0', '#ff3a3a', '#7a0a1a'], blast: ['#fff6d8', '#ffb43a', '#ff4a1a'], void: ['#f6e8ff', '#b46bff', '#4a148c'], holy: ['#ffffff', '#ffe98a', '#ffb43a'], normal: ['#ffffff', '#cfe8ff', '#7aa6ff'], wind: ['#f4fff8', '#8affc8', '#1f9a7a'], sonic: ['#ffffff', '#ff5ab8', '#2ad8ff'] };
 export const ELEM_COLS = COLS;
 
 export class FX {

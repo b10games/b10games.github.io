@@ -82,7 +82,12 @@ const SWING = {
   maul: a => { a.noise(0.36, 'bandpass', 180, 650, 0.55, 0, 0.04, 1); a.tone(80, 45, 0.32, 'sine', 0.2); a.tone(900, 300, 0.12, 'sawtooth', 0.025, 0.05); },
   whip: a => { a.noise(0.2, 'bandpass', 700, 2600, 0.3, 0, 0.06, 1.3); a.noise(0.05, 'highpass', 3000, 6000, 0.45, 0.17, 0.002, 1); a.tone(1700, 500, 0.05, 'square', 0.05, 0.17); },
   claw: a => { a.noise(0.1, 'bandpass', 1800, 3800, 0.32, 0, 0.004, 1.6); a.noise(0.08, 'bandpass', 2400, 4400, 0.22, 0.04, 0.004, 1.6); },
-  reaper: a => { a.noise(0.32, 'bandpass', 420, 1600, 0.42, 0, 0.03, 1.2); a.tone(180, 110, 0.32, 'triangle', 0.07); a.tone(90, 60, 0.3, 'sawtooth', 0.04, 0.02); }
+  reaper: a => { a.noise(0.32, 'bandpass', 420, 1600, 0.42, 0, 0.03, 1.2); a.tone(180, 110, 0.32, 'triangle', 0.07); a.tone(90, 60, 0.3, 'sawtooth', 0.04, 0.02); },
+  staff: a => { a.noise(0.2, 'bandpass', 700, 2000, 0.3, 0, 0.03, 1.3); a.tone(1320, 1760, 0.16, 'sine', 0.05, 0.02); a.tone(1980, 2640, 0.12, 'sine', 0.025, 0.05); },
+  gunblade: a => { a.noise(0.2, 'bandpass', 600, 2400, 0.4, 0, 0.012, 1.3); a.tone(220, 140, 0.07, 'square', 0.04); a.noise(0.04, 'highpass', 3000, 5000, 0.2, 0.12, 0.002, 1); },
+  fan: a => { a.noise(0.24, 'bandpass', 1200, 3600, 0.32, 0, 0.04, 0.9); a.noise(0.1, 'bandpass', 2400, 2000, 0.15, 0.08, 0.01, 3); },
+  aegis: a => { a.noise(0.15, 'bandpass', 1000, 3400, 0.33, 0, 0.006, 1.5); a.tone(900, 1100, 0.12, 'triangle', 0.03); },
+  guitar: a => { a.noise(0.3, 'bandpass', 300, 1200, 0.42, 0, 0.03, 1.1); a.tone(196, 190, 0.28, 'sawtooth', 0.05, 0.02); a.tone(294, 290, 0.24, 'sawtooth', 0.03, 0.03); }
 };
 export const SOUNDS = {
   swing: (a, v) => (SWING[v] || SWING.blade)(a),
@@ -117,6 +122,17 @@ export const SOUNDS = {
   energy: a => SWING.energy(a),
   scythe: a => SWING.scythe(a),
   claw: a => SWING.claw(a),
+  staff: a => SWING.staff(a), gunblade: a => SWING.gunblade(a), fan: a => SWING.fan(a), aegis: a => SWING.aegis(a), guitar: a => SWING.guitar(a),
+  // the newest weapons' sounds: a cannon shot, a holy chime, a gust of wind, a shield clang, a power chord, a beam of
+  // sunlight, an amp's bass thump and a mortar whistle
+  gunshot: a => { a.noise(0.06, 'highpass', 2000, 5000, 0.8, 0, 0.001, 1); a.noise(0.45, 'lowpass', 3000, 200, 0.7, 0, 0.003, 0.8, 0.3); a.tone(120, 40, 0.3, 'sine', 0.5); },
+  chime: a => { [1046, 1568, 2093].forEach((f, i) => a.tone(f, f, 0.6, 'triangle', 0.07, i * 0.04, 0.003, 0.5)); },
+  gust: a => { a.noise(0.6, 'bandpass', 400, 1800, 0.45, 0, 0.15, 0.8, 0.3); a.noise(0.4, 'highpass', 3000, 6000, 0.12, 0.1, 0.1, 1); },
+  clang: a => { a.tone(600, 580, 0.2, 'square', 0.07); a.tone(1400, 1350, 0.35, 'triangle', 0.08, 0, 0.002, 0.3); a.noise(0.1, 'bandpass', 3000, 2500, 0.4, 0, 0.002, 2); },
+  chord: a => { a.noise(0.05, 'highpass', 2000, 4000, 0.3, 0, 0.002, 1); [110, 165, 220, 330].forEach((f, i) => a.tone(f, f * 0.995, 0.75, 'sawtooth', 0.075, i * 0.006, 0.004, 0.4)); },
+  beam: a => { a.tone(220, 250, 0.9, 'sawtooth', 0.06, 0, 0.05, 0.3); a.tone(880, 940, 0.9, 'sine', 0.05, 0, 0.05, 0.3); a.noise(0.9, 'bandpass', 2000, 3000, 0.12, 0, 0.1, 2); },
+  thump: a => { a.tone(62, 38, 0.3, 'sine', 0.65); a.noise(0.2, 'lowpass', 400, 100, 0.4, 0, 0.003, 1); },
+  whistle: a => { a.tone(1800, 600, 0.55, 'sine', 0.06, 0, 0.02); },
   crack: a => { a.noise(0.06, 'highpass', 2500, 5000, 0.8, 0, 0.001, 1); a.tone(1800, 400, 0.06, 'square', 0.12); a.noise(0.25, 'bandpass', 1200, 400, 0.25, 0.02, 0.005, 2, 0.3); },
   hiss: a => { a.noise(0.7, 'highpass', 4000, 6500, 0.3, 0, 0.08, 1.5); a.noise(0.5, 'bandpass', 2500, 1800, 0.15, 0.1, 0.1, 3); },
   dragon: a => { a.tone(110, 70, 1.2, 'sawtooth', 0.28, 0, 0.08, 0.6); a.tone(165, 100, 1.1, 'square', 0.1, 0.03, 0.08, 0.5); a.noise(1.2, 'bandpass', 700, 250, 0.55, 0, 0.06, 1.5, 0.5); a.noise(0.9, 'lowpass', 2500, 300, 0.4, 0.1, 0.1, 1); },

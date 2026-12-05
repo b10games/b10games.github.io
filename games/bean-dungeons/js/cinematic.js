@@ -1,10 +1,10 @@
-// The fifteen ultimate cinematics. When anyone presses V the whole dungeon freezes, every machine plays the same
+// The twenty ultimate cinematics. When anyone presses V the whole dungeon freezes, every machine plays the same
 // short film from the same camera at the same moment (the leader picks the start time), and when it ends
 // the damage lands and everything continues exactly where it stopped.
 import { THREE, clamp, lerp, rand, TAU, damp, T, G, fxLayer } from './engine.js';
 import { Bean } from './bean.js';
 import { WEAPONS } from './weapons.js';
-import { ULTS, EVOLVE, TIERS, rune } from './abilities.js';
+import { ULTS, EVOLVE, TIERS, rune, eqBars, notes as noteFx, ampMesh } from './abilities.js';
 import { ELEM_COLS, PF } from './fx.js';
 
 const sm = k => k * k * (3 - 2 * k);
@@ -79,6 +79,66 @@ function dragonHead() {
   add(SPHG, G('#ff3a0a', { add: true, opacity: 0.1 }), 0, -0.9, -1.4, 0.85, 1.1, 1.3, 0, 0, 0, aura);
   fxLayer(aura); g.userData.jaw = jaw;
   return g;
+}
+
+// ---------- props for the newer films ----------
+// a folded paper crane (Thousand Cranes); the wings flap, the head points along +Z
+let CRANE = null;
+function craneMesh(cols) {
+  if (!CRANE) {
+    const tri = pts => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); g.computeVertexNormals(); g.userData.keep = true; return g; };
+    CRANE = {
+      body: tri([[-0.06, 0, 0.2], [0.06, 0, 0.2], [0, 0.4, 0.8], [-0.06, 0, -0.2], [0.06, 0, -0.2], [0, 0.36, -0.75], [0, 0.02, 0.32], [0, 0.02, -0.32], [0, -0.18, 0]]),
+      wing: tri([[0, 0.02, 0.3], [0, 0.02, -0.3], [0.95, 0.14, -0.1]])
+    };
+  }
+  const g = new THREE.Group(), w1 = new THREE.Mesh(CRANE.wing, G(cols[1], { double: true })), w2 = new THREE.Mesh(CRANE.wing, G(cols[1], { double: true }));
+  w2.scale.x = -1; g.add(new THREE.Mesh(CRANE.body, G(cols[0], { double: true })), w1, w2); g.userData.w1 = w1; g.userData.w2 = w2;
+  return g;
+}
+// a giant golden heater shield with a star emblem on its +Z face, standing on its tip (Aegis Phalanx)
+let SHIELD = null;
+function bigShield(cols) {
+  if (!SHIELD) {
+    const s = new THREE.Shape(); s.moveTo(-1, 1.2); s.lineTo(1, 1.2); s.lineTo(1, 0.2); s.quadraticCurveTo(1, -0.9, 0, -1.6); s.quadraticCurveTo(-1, -0.9, -1, 0.2); s.closePath();
+    const body = new THREE.ExtrudeGeometry(s, { depth: 0.22, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.06, bevelSegments: 2, curveSegments: 10 }); body.translate(0, 1.66, -0.11);
+    const st = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + Math.PI / 2, r = i % 2 ? 0.22 : 0.55; if (i) st.lineTo(Math.cos(a) * r, Math.sin(a) * r); else st.moveTo(Math.cos(a) * r, Math.sin(a) * r); } st.closePath();
+    const star = new THREE.ExtrudeGeometry(st, { depth: 0.08, bevelEnabled: false }); star.translate(0, 1.95, 0.17);
+    body.userData.keep = star.userData.keep = true; SHIELD = { body, star };
+  }
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(SHIELD.body, T('#e8b830', { emissive: '#ffb43a', ei: 0.3 })), new THREE.Mesh(SHIELD.star, T('#fff8e0', { emissive: cols[1], ei: 0.7 })));
+  g.rotation.order = 'YXZ';
+  return g;
+}
+// the giant cannon the gunblade turns into (Doomsday Cannon): the barrel points along +Z and tilts with userData.tilt
+function cannonMesh() {
+  const g = new THREE.Group(), steel = T('#a9b2c2'), dark = T('#2a2c36'), brass = T('#d9a441');
+  const mk = (geo, mat, parent, x, y, z, rx = 0) => { geo.userData.film = true; const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; parent.add(m); return m; };
+  mk(new THREE.CylinderGeometry(1.25, 1.45, 0.5, 18), dark, g, 0, 0.25, 0);
+  mk(new THREE.BoxGeometry(1.5, 0.9, 1.6), steel, g, 0, 0.9, 0);
+  const tilt = new THREE.Group(); tilt.position.set(0, 1.3, 0.1); g.add(tilt);
+  mk(new THREE.CylinderGeometry(0.42, 0.62, 4.2, 18), steel, tilt, 0, 0, 1.6, Math.PI / 2);
+  for (const z of [0.2, 1.4, 2.6]) mk(new THREE.TorusGeometry(0.64 - z * 0.06, 0.09, 8, 22), brass, tilt, 0, 0, z);
+  mk(new THREE.TorusGeometry(0.46, 0.12, 8, 22), brass, tilt, 0, 0, 3.7);
+  mk(new THREE.SphereGeometry(0.75, 16, 10), dark, tilt, 0, 0, -0.5);
+  g.userData.tilt = tilt;
+  return g;
+}
+// a rock stage with neon edges (Grand Finale); its front is +Z
+function stageMesh(cols) {
+  const g = new THREE.Group(), mk = (geo, mat, x, y, z) => { geo.userData.film = true; const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  mk(new THREE.BoxGeometry(5.2, 0.6, 3.6), T('#1c1626'), 0, 0.3, 0);
+  mk(new THREE.BoxGeometry(5.3, 0.08, 0.08), G(cols[1]), 0, 0.6, 1.82);
+  mk(new THREE.BoxGeometry(5.3, 0.06, 0.06), G(cols[2]), 0, 0.08, 1.82);
+  for (const s of [-1, 1]) mk(new THREE.BoxGeometry(0.08, 0.08, 3.7), G(cols[1]), s * 2.62, 0.6, 0);
+  return g;
+}
+// the stage's spotlight beams (their own materials, so the films can recolour them)
+const SPOTM = [];
+function spotMat(i, col) {
+  if (!SPOTM[i]) SPOTM[i] = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
+  SPOTM[i].color.set(col); return SPOTM[i];
 }
 
 export class Cinematics {
@@ -160,7 +220,7 @@ class Ctx {
   hitT(T, k = 1) { T.e.hit = Math.max(T.e.hit || 0, k); }
   burstAt(T, type, o = {}) { this.fx.burst(type, T.e.x, this.ty(T), T.e.z, o); }
   elem(T, el = this.U.elem, n = 8) {
-    const t = { fire: 'fire', poison: 'poison', ice: 'ice', shock: 'shock', bleed: 'bleed', void: 'magic', holy: 'magic' }[el] || 'hit';
+    const t = { fire: 'fire', poison: 'poison', ice: 'ice', shock: 'shock', bleed: 'bleed', void: 'magic', holy: 'magic', wind: 'sparks', sonic: 'magic' }[el] || 'hit';
     this.burstAt(T, t, { n, cols: ELEM_COLS[el] }); this.burstAt(T, 'hit', { cols: ELEM_COLS[el] || this.cols, scale: 1.2 });
   }
   // a dark copy of the caster for multi-hit films
@@ -200,7 +260,7 @@ class Ctx {
     for (const T of this.tg) T.e.hit = Math.max(0, (T.e.hit || 0) - dt * 3);
     // the caster
     const B = this.B, b = this.bean;
-    if (b) { b.root.position.set(B.x, B.y, B.z); b.root.rotation.y = B.yaw; b.root.scale.setScalar(B.s); b.root.visible = B.vis; b.update(dt, { speed: 0, grounded: B.y < 0.05, vy: 0, roll: -1 }); }
+    if (b) { b.root.position.set(B.x, B.y, B.z); b.root.rotation.y = B.yaw; b.root.scale.setScalar(B.s); b.root.visible = B.vis; b.update(dt, { speed: 0, grounded: B.y - (B.floor || 0) < 0.05, vy: 0, roll: -1 }); }
     for (const o of this.clones) { o.b.root.position.set(o.x, o.y, o.z); o.b.root.rotation.y = o.yaw; o.b.root.visible = o.vis; o.b.update(dt, { speed: 0, grounded: o.y < 0.05, vy: 0, roll: -1 }); }
     this.camera();
     // screen: darker, less colour, impact frames
@@ -320,10 +380,60 @@ const STRIKE = {
     c.fx.burst(E.el === 'bleed' ? 'bleed' : 'poison', x, 0.3, z, { n: 14, scale: 1.4 }); c.fx.burst('goo', x, 0.4, z, { n: 8 });
     c.span(t, t + 0.5, k => { T.e.y = T.y + 2.6 * Math.sin(k * Math.PI); }); c.hitT(T);
     if (i % 2 === 0) c.sfx('hiss', 0.7, x, z);
+  },
+  // a glowing paper crane dives out of the sky onto it
+  cranes(c, T, E, i) {
+    const x = T.e.x, z = T.e.z, y = c.ty(T), cols = E.cols, t = c.t, m = craneMesh(cols), a = rand(0, TAU), sx = x + Math.cos(a) * 5, sz = z + Math.sin(a) * 5;
+    m.scale.setScalar(1.6); c.g.stage.scene.add(m); c.objs.push(m);
+    c.span(t, t + 0.3, k => { const px = lerp(sx, x, k), py = lerp(8, y, k * k), pz = lerp(sz, z, k); m.position.set(px, py, pz); m.lookAt(x, y, z); const f = Math.sin(c.t * 30) * 0.6; m.userData.w1.rotation.z = f; m.userData.w2.rotation.z = -f; if (Math.random() < 0.6) c.fx.spawn({ x: px, y: py, z: pz, life: 0.3, s0: 0.3, s1: 0.05, col: cols[1], f: PF.feather, rot: rand(0, TAU) }); });
+    c.at(t + 0.3, () => {
+      m.visible = false; c.fx.burst('magic', x, y, z, { cols, n: 10 }); c.fx.ring({ x, z, r0: 0.3, r1: 2.2, dur: 0.35, cols });
+      for (let j = 0; j < 6; j++) c.fx.spawn({ x, y, z, vx: rand(-4, 4), vy: rand(1, 4), vz: rand(-4, 4), life: 0.6, s0: 0.35, s1: 0.1, col: cols[j % 2], f: PF.feather, rot: rand(0, TAU), vr: 6, drag: 1.5 });
+      c.hitT(T); c.light(x, z, cols[1], 6, 8, 0.3); if (i % 2 === 0) c.sfx('whoosh', 0.6, x, z);
+    });
+  },
+  // a ray from a sun high above burns it
+  sunrays(c, T, E, i) {
+    const x = T.e.x, z = T.e.z, y = c.ty(T), cols = E.cols;
+    if (!c._encSun) c._encSun = c.fx.orb({ x: c.x, y: 9, z: c.z, r: 1.4, col: cols[1], rim: cols[0], dur: 1.6 });
+    c.fx.streak({ x: c.x, y: 9, z: c.z }, { x, y, z }, { w: 0.5, cols, dur: 0.45, a: 2 });
+    c.fx.spawn({ x, y: y + 0.4, z, life: 0.3, s0: 1.6, s1: 3, col: cols[0], f: PF.star, rot: rand(0, TAU), fin: 0.01 });
+    c.fx.ring({ x, z, r0: 0.3, r1: 2.2, dur: 0.35, cols }); c.burstAt(T, 'magic', { cols, n: 10 }); c.hitT(T); c.light(x, z, cols[1], 7, 9, 0.3, 2);
+    if (i % 2 === 0) c.sfx('beam', 0.6, x, z);
+  },
+  // a giant golden shield slams down on it
+  shields(c, T, E, i) {
+    const x = T.e.x, z = T.e.z, cols = E.cols, t = c.t, g = bigShield(cols);
+    g.scale.setScalar(0.75); g.rotation.y = c.yaw + Math.PI + rand(-0.3, 0.3); g.position.set(x, 10, z); c.g.stage.scene.add(g); c.objs.push(g);
+    c.span(t, t + 0.22, k => { g.position.y = 10 * (1 - k * k); });
+    c.at(t + 0.22, () => { c.fx.burst('dust', x, 0, z, { n: 8 }); c.fx.ring({ x, z, r0: 0.3, r1: 2.6, dur: 0.4, cols }); c.fx.burst('magic', x, 1, z, { cols, n: 10 }); c.hitT(T); c.elem(T, E.el, 6); c.shake(0.3); c.light(x, z, cols[1], 7, 9, 0.35); if (i % 2 === 0) c.sfx('clang', 0.7, x, z); });
+    c.span(t + 0.5, t + 0.8, k => { g.scale.setScalar(0.75 * (1 - k) + 0.001); });
+  },
+  // a red target, then a shell whistles straight down onto it
+  shells(c, T, E, i) {
+    const x = T.e.x, z = T.e.z, cols = E.cols, t = c.t, o = c.fx.orb({ x, y: 12, z, r: 0.3, col: cols[1], rim: cols[0], dur: 0.32 });
+    c.fx.decal({ x, z, r: 1.6, dur: 0.35, col: '#ff2a1a', a: 0.9 });
+    c.span(t, t + 0.3, k => { o.position.set(x + (1 - k) * 0.6, 12 - 11.6 * k * k, z); if (Math.random() < 0.7) c.fx.spawn({ x: o.position.x, y: o.position.y + 0.4, z, life: 0.3, s0: 0.3, s1: 0.6, col: '#b8b8b8', f: PF.smoke }); });
+    c.at(t + 0.3, () => {
+      c.fx.burst('explosion', x, 0.3, z, { cols, scale: 1.1 }); c.fx.ring({ x, z, r0: 0.4, r1: 2.8, dur: 0.4, cols });
+      for (let j = 0; j < 4; j++) c.fx.spawn({ x, y: 0.6, z, vx: rand(-4, 4), vy: rand(4, 7), vz: rand(-4, 4), life: 0.7, s0: 0.2, s1: 0.2, col: '#ffd23a', f: PF.shell, g: 14, vr: 14, add: false });
+      c.hitT(T); c.elem(T, 'blast', 8); c.shake(0.35); c.light(x, z, cols[1], 8, 10, 0.35); if (i % 2 === 0) c.sfx('explode', 0.7, x, z);
+    });
+    if (i % 3 === 0) c.sfx('whistle', 0.5, x, z);
+  },
+  // a giant music note drops on it and equalizer bars burst up all around
+  notes(c, T, E, i) {
+    const x = T.e.x, z = T.e.z, y = c.ty(T), cols = E.cols, t = c.t;
+    c.fx.spawn({ x, y: y + 3.2, z, vy: -9, life: 0.3, s0: 1.6, s1: 1.3, col: cols[1 + (i % 2)], f: PF.note });
+    c.at(t + 0.28, () => {
+      const pts = []; for (let j = 0; j < 12; j++) { const a = j / 12 * TAU; pts.push([x + Math.cos(a) * 1.3, z + Math.sin(a) * 1.3, j * 0.01]); }
+      eqBars(c, pts, { cols, h: 1.6, w: 0.26, dur: 0.5 }); c.fx.ring({ x, z, r0: 0.3, r1: 2.4, dur: 0.35, cols }); noteFx(c, x, z, 3, { y: y + 0.5, cols });
+      c.hitT(T); c.burstAt(T, 'magic', { cols, n: 8 }); c.light(x, z, cols[1], 6, 9, 0.3); if (i % 2 === 0) c.sfx('chord', 0.6, x, z);
+    });
   }
 };
 
-// ---------- the fifteen films ----------
+// ---------- the twenty films ----------
 const SCRIPTS = {
   // Basic Sword: a pillar of holy light, a leap and a giant judgment strike
   heros_judgment(c) {
@@ -751,6 +861,271 @@ const SCRIPTS = {
       for (const Tg of c.tg) { c.hitT(Tg); c.elem(Tg, 'void', 12); }
       for (const o of echoes) { c.fx.burst('magic', o.x, 0.8, o.z, { cols: V, n: 8 }); o.vis = false; }
       c.light(c.x, c.z, V[1], 16, 28, 1.0);
+    });
+  },
+  // Gale Fans: both fans fly up and burst into a flock of paper cranes that dive through every pea twice, then fly home in a hurricane
+  thousand_cranes(c) {
+    const Wc = ELEM_COLS.wind; c.dur = 3.3; c.P.dark = 0.38; c.P.sat = 0.6; c.P.tint.set('#b8ffe0'); c.P.tintK = 0.2;
+    c.cam([[0, 0.55, 4.8, 0.9, 1.6, 44], [0.56, 0.45, 5.6, 0.6, 3.8, 54], [0.58, 0.8, 16, 11, 0, 46, 0, 1], [2.05, 1.05, 15, 10.5, 0, 44], [2.08, 0.35, 8, 1.0, 3.0, 52, 0, 1], [2.58, 0.3, 8.8, 1.2, 2.4, 50], [2.6, 0.8, 16, 11, 0, 42, 0, 1], [3.3, 0.85, 17, 11.5, 0, 40]]);
+    c.slow(2.6, 2.74, 0.2);
+    c.anim('fanRise', { dur: 0.5, onEnd: () => c.anim('raise', { dur: 0.4, hold: true }) }); c.sfx('gust', 1); c.sfx('ultcharge', 0.8);
+    const n = c.tg.length, NC = clamp(n * 2, 12, 26), bx = c.x, bz = c.z, R0 = 6.5;
+    let ax = 0, az = 0; for (const Tg of c.tg) { ax += Tg.e.x; az += Tg.e.z; } if (n) { ax /= n; az /= n; } else [ax, az] = c.fwd(5);
+    // the two fans fly up, spinning
+    const fans = [c.W.build(), c.W.dual ? c.W.build(true) : c.W.build()];
+    for (const f of fans) { f.traverse(o => { o.castShadow = false; if (o.geometry) o.geometry.userData.film = true; }); f.scale.setScalar(1.6); f.visible = false; c.g.stage.scene.add(f); c.objs.push(f); }
+    const fanAt = (k, y0, y1) => fans.forEach((f, i) => { const s = i ? 1 : -1; f.position.set(bx + Math.cos(c.yaw) * 0.6 * s, lerp(y0, y1, k), bz - Math.sin(c.yaw) * 0.6 * s); f.rotation.set(-Math.PI / 2, k * 16 + i * 2, 0, 'YXZ'); });
+    c.at(0.28, () => { if (c.bean) c.bean.showWeapon(false); for (const f of fans) f.visible = true; c.sfx('whoosh', 1); });
+    c.span(0.28, 2.6, () => { if (c.bean && c.t < 2.6) c.bean.showWeapon(false); });   // bean.play() would bring the fans back
+    c.span(0.28, 0.62, k => fanAt(k, 1.6, 8.2));
+    // ...and burst into paper cranes; every crane dives at two peas
+    const cranes = [];
+    for (let i = 0; i < NC; i++) {
+      const m = craneMesh(Wc); m.visible = false; c.g.stage.scene.add(m); c.objs.push(m);
+      const d = []; if (n) for (let p = 0; p < 2; p++) d.push({ t: 1.0 + p * 0.55 + (i / NC) * 0.45, T: c.tg[(i + p * 3) % n] });
+      cranes.push({ m, a0: i / NC * TAU, ph: rand(0, TAU), h: rand(-0.6, 0.6), d, last: null });
+    }
+    c.at(0.62, () => {
+      for (const f of fans) f.visible = false;
+      c.flash('#e8fff4', 0.4); c.sfx('gust', 1.1); c.sfx('chime', 0.7);
+      c.fx.burst('sparks', bx, 8.2, bz, { cols: Wc, n: 20, scale: 1.4 });
+      for (let j = 0; j < 16; j++) c.fx.spawn({ x: bx, y: 8.2, z: bz, vx: rand(-6, 6), vy: rand(-3, 4), vz: rand(-6, 6), life: 0.7, s0: 0.45, s1: 0.1, col: Wc[j % 2], f: PF.feather, rot: rand(0, TAU), vr: 8, drag: 1.5 });
+    });
+    for (const C of cranes) for (const D of C.d) c.at(D.t + 0.28, () => {
+      const Tg = D.T; c.hitT(Tg); c.burstAt(Tg, 'hit', { cols: Wc, scale: 1.0 });
+      for (let j = 0; j < 3; j++) c.fx.spawn({ x: Tg.e.x, y: c.ty(Tg), z: Tg.e.z, vx: rand(-3, 3), vy: rand(1, 3), vz: rand(-3, 3), life: 0.5, s0: 0.3, s1: 0.08, col: Wc[j % 2], f: PF.feather, rot: rand(0, TAU), vr: 6, drag: 1.5 });
+      if (Math.random() < 0.3) c.sfx('slash', 0.5, Tg.e.x, Tg.e.z);
+    });
+    const P = new THREE.Vector3();
+    c.span(0.62, 2.62, () => {
+      const t = c.t;
+      for (const C of cranes) {
+        const m = C.m, a = C.a0 + t * 1.5; m.visible = true;
+        let px = ax + Math.cos(a) * R0, py = 6.5 + C.h + Math.sin(t * 3 + C.ph) * 0.4, pz = az + Math.sin(a) * R0, s = 1;
+        if (t < 1.0) { const u = sm(clamp((t - 0.62) / 0.38, 0, 1)); px = lerp(bx, px, u); py = lerp(8.2, py, u); pz = lerp(bz, pz, u); s = 0.3 + u * 0.7; }
+        for (const D of C.d) { const u = (t - D.t) / 0.56; if (u <= 0 || u >= 1) continue; const w = u < 0.5 ? (u / 0.5) ** 2 : 1 - sm((u - 0.5) / 0.5); px = lerp(px, D.T.e.x, w); py = lerp(py, c.ty(D.T), w); pz = lerp(pz, D.T.e.z, w); }
+        // at the end they spiral in over the bean like a hurricane
+        if (t > 2.05) { const u = sm(clamp((t - 2.05) / 0.5, 0, 1)), b = C.a0 + t * (1.5 + u * 9), rr = lerp(R0, 0.6 + C.a0 / TAU * 2.2, u); px = lerp(px, lerp(ax, bx, u) + Math.cos(b) * rr, u); py = lerp(py, 1 + C.a0 / TAU * 7, u); pz = lerp(pz, lerp(az, bz, u) + Math.sin(b) * rr, u); }
+        m.position.set(px, py, pz); m.scale.setScalar(1.25 * s);
+        if (C.last) { P.set(px * 2 - C.last.x, py * 2 - C.last.y, pz * 2 - C.last.z); if (P.distanceToSquared(m.position) > 1e-6) m.lookAt(P); } else C.last = new THREE.Vector3();
+        C.last.set(px, py, pz);
+        const f = Math.sin(t * 22 + C.ph) * 0.6; m.userData.w1.rotation.z = f; m.userData.w2.rotation.z = -f;
+        if (Math.random() < 0.12 * c.fx.q) c.fx.spawn({ x: px, y: py, z: pz, life: 0.35, s0: 0.22, s1: 0.03, col: Wc[1], f: PF.spark });
+      }
+    });
+    // the fans fall back into the hands and a hurricane blows out
+    c.at(2.42, () => { for (const f of fans) f.visible = true; c.sfx('whoosh', 0.9); });
+    c.span(2.42, 2.6, k => fanAt(k, 7, 1.4));
+    c.at(2.6, () => { for (const f of fans) f.visible = false; if (c.bean) c.bean.showWeapon(true); c.anim('fanSweep', { dur: 0.4 }); });
+    c.at(2.62, () => {
+      for (const C of cranes) { C.m.visible = false; c.fx.spawn({ x: C.m.position.x, y: C.m.position.y, z: C.m.position.z, vx: rand(-6, 6), vy: rand(-1, 3), vz: rand(-6, 6), life: 0.7, s0: 0.5, s1: 0.1, col: Wc[0], f: PF.crane, rot: rand(0, TAU), vr: 6, drag: 1 }); }
+      c.impacts(3); c.flash('#e8fff4', 0.7); c.shake(1.3); c.sfx('ultboom', 1.3); c.sfx('gust', 1.2);
+      c.fx.ring({ x: bx, z: bz, r0: 0.5, r1: c.r * 1.1, dur: 0.9, cols: Wc, a: 1.8 }); c.fx.dome({ x: bx, y: 0, z: bz, r0: 1, r1: c.r * 0.75, dur: 0.7, col: Wc[1], rim: '#ffffff', squash: 0.5 });
+      c.fx.pillar({ x: bx, z: bz, r: 1.8, h: 12, dur: 0.6, col: Wc[1], rim: '#ffffff', a: 1.2 });
+      for (let j = 0; j < 30; j++) { const a = rand(0, TAU), v = rand(10, 18); c.fx.spawn({ x: bx, y: rand(0.3, 2.5), z: bz, vx: Math.cos(a) * v, vy: rand(0, 3), vz: Math.sin(a) * v, life: rand(0.5, 0.8), s0: 0.4, s1: 0.1, col: Wc[j % 3], f: j % 2 ? PF.feather : PF.spark, rot: a, drag: 1.2 }); }
+      for (const Tg of c.tg) { c.hitT(Tg); c.elem(Tg, 'wind', 10); }
+      c.light(bx, bz, Wc[1], 14, 26, 1.0);
+    });
+  },
+  // Sun Staff: night falls, a second sun rises behind the bean, rays of dawn lock onto every pea, then the sun crashes down
+  dawnbreaker(c) {
+    const H = ['#ffffff', '#ffe98a', '#ffb43a'], NIGHT = new THREE.Color('#34408a'), DAWN = new THREE.Color('#ffc890');
+    c.dur = 3.3; c.P.dark = 0.72; c.P.sat = 0.35; c.P.tint.copy(NIGHT); c.P.tintK = 0.35; c.P.vign = 0.8;
+    c.cam([[0, 0.35, 5.2, 0.9, 1.8, 44], [0.95, 0.25, 6.4, 0.5, 4.6, 56], [0.97, 0.75, 16, 11, 0, 46, 0, 1], [2.05, 0.95, 15, 10.5, 0, 44], [2.08, -0.55, 9, 1.4, 3.4, 54, 0, 1], [2.5, -0.6, 10, 1.7, 2.4, 52], [2.52, 0.8, 16, 11, 0, 42, 0, 1], [3.3, 0.85, 17, 11.5, 0, 40]]);
+    c.slow(2.52, 2.66, 0.2);
+    const n = c.tg.length; let ax = 0, az = 0; for (const Tg of c.tg) { ax += Tg.e.x; az += Tg.e.z; } if (n) { ax /= n; az /= n; } else [ax, az] = c.fwd(5);
+    const [sx, sz] = c.fwd(-7);
+    // the second sun: a white-hot core, two glows and a crown of rays
+    const sun = new THREE.Group(), glow = new THREE.Mesh(SPHG, G(H[1], { add: true, opacity: 0.35 })), halo = new THREE.Mesh(SPHG, G(H[2], { add: true, opacity: 0.16 }));
+    glow.scale.setScalar(1.45); halo.scale.setScalar(2.2); sun.add(new THREE.Mesh(SPHG, G('#fffbe8')), glow, halo);
+    for (let i = 0; i < 16; i++) { const y = 1 - (i + 0.5) / 8, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, d = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), sp = new THREE.Mesh(CONEG, G(i % 2 ? H[1] : H[2], { add: true, opacity: 0.75 })); sp.scale.set(0.3, 1.3, 0.3); sp.position.copy(d).multiplyScalar(1.55); sp.quaternion.setFromUnitVectors(UPV, d); sun.add(sp); }
+    sun.position.set(sx, -3.5, sz); sun.scale.setScalar(1.7); fxLayer(sun); c.g.stage.scene.add(sun); c.objs.push(sun);
+    c.anim('plant', { dur: 0.5, onEnd: () => c.anim('raise', { dur: 0.5, hold: true }) }); c.sfx('ultcharge', 0.8);
+    c.at(0.15, () => { c.fx.burst('magic', c.x, 1.5, c.z, { cols: H, n: 12 }); c.light(c.x, c.z, H[1], 4, 8, 0.6, 2.2); });
+    c.at(0.45, () => { c.sfx('chime', 1); c.sfx('heal', 0.8); });
+    // dawn: the sun rises and the night lifts
+    c.span(0.2, 1.0, k => { const u = sm(k); sun.position.y = -3.5 + u * 11.5; c.P.dark = lerp(0.72, 0.3, u); c.P.tintK = lerp(0.35, 0.22, u); c.P.tint.lerpColors(NIGHT, DAWN, u); c.P.sat = lerp(0.35, 0.75, u); });
+    c.at(1.0, () => { c.light(sx, sz, H[1], 10, 34, 1.5, 8); c.flash('#fff2c0', 0.25); });
+    c.span(0, 3.3, (k, dt) => { sun.rotation.y += dt * 0.5; sun.rotation.x += dt * 0.2; });
+    // rays of dawn lock onto every pea, one after another
+    const step = n ? Math.min(0.11, 0.9 / n) : 0;
+    c.tg.forEach((Tg, i) => c.at(1.02 + i * step, () => {
+      const p = sun.position;
+      c.fx.streak({ x: p.x, y: p.y, z: p.z }, { x: Tg.e.x, y: c.ty(Tg), z: Tg.e.z }, { w: 0.4, cols: H, dur: 0.9, a: 1.7 });
+      c.fx.ring({ x: Tg.e.x, z: Tg.e.z, r0: 0.2, r1: 1.5, dur: 0.4, cols: H });
+      c.hitT(Tg); c.elem(Tg, 'holy', 5); if (i % 3 === 0) c.sfx('beam', 0.5, Tg.e.x, Tg.e.z);
+    }));
+    if (!n) for (let k = 0; k < 5; k++) c.at(1.05 + k * 0.15, () => { const p = sun.position, a = rand(0, TAU), x = ax + Math.cos(a) * 3, z = az + Math.sin(a) * 3; c.fx.streak({ x: p.x, y: p.y, z: p.z }, { x, y: 0.2, z }, { w: 0.4, cols: H, dur: 0.6, a: 1.7 }); });
+    // the sun comes crashing down onto the peas
+    const S0 = new THREE.Vector3();
+    c.at(2.08, () => { S0.copy(sun.position); c.anim('cast', { dur: 0.45 }); c.sfx('whoosh', 1.1); c.sfx('charge', 0.8); });
+    c.span(2.08, 2.52, k => { const u = k * k; sun.position.set(lerp(S0.x, ax, u), lerp(S0.y, 0.6, u) + Math.sin(k * Math.PI) * 1.5, lerp(S0.z, az, u)); for (let j = 0; j < 3; j++) c.fx.spawn({ x: sun.position.x + rand(-1.2, 1.2), y: sun.position.y + rand(-1.2, 1.2), z: sun.position.z + rand(-1.2, 1.2), vy: rand(-1, 1), life: 0.5, s0: 0.9, s1: 0.1, col: H[j], f: PF.flame }); });
+    c.at(2.52, () => {
+      sun.visible = false; c.P.dark = 0.12; c.P.tint.set('#fff0c0'); c.P.tintK = 0.25; c.P.sat = 0.95;
+      c.impacts(3); c.flash('#fff6d0', 0.95); c.shake(1.4); c.sfx('ultboom', 1.4); c.sfx('nova', 1);
+      c.fx.pillar({ x: ax, z: az, r: 2.6, h: 16, dur: 0.6, col: H[1], rim: '#ffffff', a: 1.6 });
+      c.fx.ring({ x: ax, z: az, r0: 0.5, r1: c.r * 1.1, dur: 0.9, cols: H, a: 1.8 }); c.fx.dome({ x: ax, y: 0, z: az, r0: 1, r1: c.r * 0.7, dur: 0.7, col: H[1], rim: '#ffffff', squash: 0.55 });
+      c.fx.burst('explosion', ax, 0.5, az, { cols: H, scale: 2.4 });
+      for (let j = 0; j < 10; j++) { const a = j / 10 * TAU; c.fx.streak({ x: ax, y: 0.4, z: az }, { x: ax + Math.cos(a) * c.r, y: 0.3, z: az + Math.sin(a) * c.r }, { w: 1.1, cols: H, dur: 0.5, a: 1.6 }); }
+      for (const Tg of c.tg) { c.hitT(Tg); c.elem(Tg, 'holy', 12); }
+      c.light(ax, az, H[1], 18, 30, 1.0);
+    });
+  },
+  // Aegis: giant golden shields slam down in a ring around the peas and close in, then a leaping shield smash in the middle
+  aegis_phalanx(c) {
+    const H = ['#ffffff', '#ffe98a', '#ffb43a']; c.dur = 3.3; c.P.dark = 0.4; c.P.sat = 0.6; c.P.tint.set('#ffe0a0'); c.P.tintK = 0.18;
+    const n = c.tg.length; let ax = 0, az = 0; for (const Tg of c.tg) { ax += Tg.e.x; az += Tg.e.z; } if (n) { ax /= n; az /= n; } else [ax, az] = c.fwd(5);
+    let R = 3; for (const Tg of c.tg) R = Math.max(R, Math.hypot(Tg.e.x - ax, Tg.e.z - az) + 1.5); R = Math.min(R, c.r * 0.8);
+    c.cam([[0, 0.5, 5, 1.1, 1.4, 44], [0.48, 0.4, 5.6, 0.9, 1.6, 46], [0.5, 0.75, 17, 12, 0, 46, 0, 1], [1.72, 0.95, 15, 10, 0, 44], [1.78, 0.35, 9.5, 1.8, 2.6, 52, 0, 1], [2.3, 0.25, 10, 2.4, 3.6, 54], [2.35, 0.8, 16, 11, 0, 42, 0, 1], [3.3, 0.85, 17, 11.5, 0, 40]]);
+    c.slow(2.35, 2.5, 0.2);
+    c.anim('bash', { dur: 0.45 }); c.sfx('clang', 1);
+    c.at(0.22, () => { c.sfx('clang', 1.1); c.flash(H[1], 0.25); c.fx.ring({ x: c.x, z: c.z, r0: 0.4, r1: 4, dur: 0.45, cols: H }); c.fx.burst('magic', c.x, 1.2, c.z, { cols: H, n: 14 }); c.light(c.x, c.z, H[1], 8, 10, 0.5); });
+    c.at(0.3, () => c.anim('raise', { dur: 0.4, hold: true }));
+    c.at(0.5, () => { c.ax = ax; c.az = az; });
+    // eight giant shields fall around the peas, emblems out
+    const NS = 8, shields = [];
+    for (let i = 0; i < NS; i++) { const g = bigShield(H), a = i / NS * TAU; g.userData.a = a; g.rotation.y = Math.atan2(Math.cos(a), Math.sin(a)); g.scale.setScalar(1.35); g.visible = false; c.g.stage.scene.add(g); c.objs.push(g); shields.push(g); }
+    shields.forEach((g, i) => {
+      const a = g.userData.a, t0 = 0.55 + i * 0.07, px = ax + Math.cos(a) * R, pz = az + Math.sin(a) * R;
+      c.at(t0, () => { g.visible = true; });
+      c.span(t0, t0 + 0.2, k => g.position.set(px, 14 * (1 - k * k), pz));
+      c.at(t0 + 0.2, () => { c.fx.burst('dust', px, 0, pz, { n: 10, scale: 1.2 }); c.fx.ring({ x: px, z: pz, r0: 0.3, r1: 2.2, dur: 0.35, cols: H }); c.shake(0.3); if (i % 2 === 0) c.sfx('slam', 0.6, px, pz); });
+    });
+    // they close in and crush the peas together
+    const Rmin = 1.5;
+    c.at(1.15, () => c.sfx('whirr', 0.7));
+    c.span(1.15, 1.75, k => {
+      const rr = lerp(R, Rmin, k * k);
+      for (const g of shields) { const a = g.userData.a; g.position.set(ax + Math.cos(a) * rr, 0, az + Math.sin(a) * rr); }
+      for (const Tg of c.tg) { const e = Tg.e, dx = e.x - ax, dz = e.z - az, d = Math.hypot(dx, dz), lim = Math.max(0.3, rr - 1.0); if (d > lim) { e.x = ax + dx / d * lim; e.z = az + dz / d * lim; if (e.tx !== undefined) { e.tx = e.x; e.tz = e.z; } } }
+      if (Math.random() < 0.6) { const g = shields[(Math.random() * NS) | 0]; c.fx.burst('dust', g.position.x, 0, g.position.z, { n: 2 }); }
+    });
+    c.at(1.75, () => {
+      c.impacts(2); c.flash('#fff6d0', 0.5); c.shake(0.9); c.sfx('clang', 1.2); c.sfx('slam', 1);
+      c.fx.ring({ x: ax, z: az, r0: 0.5, r1: 4, dur: 0.4, cols: H }); c.fx.burst('magic', ax, 1, az, { cols: H, n: 20, scale: 1.4 });
+      for (const Tg of c.tg) { c.hitT(Tg); c.elem(Tg, 'holy', 6); }
+    });
+    // the leap and the shield smash
+    const ly = Math.atan2(ax - c.x, az - c.z);
+    c.at(1.78, () => { c.anim('jump', { dur: 0.55 }); c.sfx('whoosh', 1); });
+    c.span(1.8, 2.35, k => { c.B.x = lerp(c.x, ax, k); c.B.z = lerp(c.z, az, k); c.B.y = Math.sin(k * Math.PI) * 5.5; c.B.yaw = ly; });
+    c.at(2.2, () => c.anim('bash', { dur: 0.3 }));
+    c.at(2.35, () => {
+      c.B.y = 0; c.impacts(3); c.flash('#ffffff', 0.9); c.shake(1.5); c.sfx('ultboom', 1.4); c.sfx('clang', 1.2);
+      c.fx.pillar({ x: ax, z: az, r: 2.2, h: 14, dur: 0.6, col: H[1], rim: '#ffffff', a: 1.6 });
+      c.fx.ring({ x: ax, z: az, r0: 0.5, r1: c.r * 1.05, dur: 0.9, cols: H, a: 1.8 }); c.fx.dome({ x: ax, y: 0, z: az, r0: 1, r1: c.r * 0.6, dur: 0.6, col: H[1], rim: '#ffffff', squash: 0.55 });
+      c.fx.burst('explosion', ax, 0.4, az, { cols: H, scale: 2.2 }); c.fx.burst('debris', ax, 0, az, { n: 16 });
+      for (const Tg of c.tg) { c.hitT(Tg); c.elem(Tg, 'holy', 12); }
+      c.light(ax, az, H[1], 16, 28, 1.0);
+    });
+    c.span(2.35, 2.95, k => { for (const g of shields) { const a = g.userData.a, rr = Rmin + k * 9; g.position.set(ax + Math.cos(a) * rr, Math.sin(k * Math.PI) * 3, az + Math.sin(a) * rr); g.rotation.x = k * 1.6; g.scale.setScalar(Math.max(0.01, 1.35 * (1 - k))); } });
+  },
+  // Blast Gunblade: the gunblade turns into a giant cannon, every pea is marked, and one huge shell splits into a carpet of bombs
+  doomsday_cannon(c) {
+    const B = ELEM_COLS.blast, red = ['#ffffff', '#ff5a3a', '#ff1a0a']; c.dur = 3.4; c.P.dark = 0.45; c.P.sat = 0.6; c.P.tint.set('#ffc890'); c.P.tintK = 0.18;
+    const n = c.tg.length; let ax = 0, az = 0; for (const Tg of c.tg) { ax += Tg.e.x; az += Tg.e.z; } if (n) { ax /= n; az /= n; } else [ax, az] = c.fwd(6);
+    const [cx, cz] = c.fwd(1.6), cyaw = Math.atan2(ax - cx, az - cz), dist = Math.hypot(ax - cx, az - cz), elev = clamp(0.3 + dist * 0.02, 0.3, 0.55);
+    c.cam([[0, 0.6, 5, 1.0, 1.4, 44], [0.7, 0.9, 6.5, 1.6, 1.4, 46], [0.72, 0.8, 16, 11, 0, 46, 0, 1], [1.33, 0.95, 15, 10.5, 0, 44], [1.35, 2.6, 6.2, 2.3, 1.7, 50, 2, 1], [1.8, 2.75, 7.2, 2.7, 2.2, 52, 2], [1.82, 0.8, 17, 12, 0, 44, 0, 1], [3.4, 0.85, 17.5, 12, 0, 40]]);
+    c.slow(2.55, 2.7, 0.3);
+    c.anim('plant', { dur: 0.5 }); c.sfx('ultcharge', 0.8);
+    const can = cannonMesh(), tilt = can.userData.tilt; can.position.set(cx, 0, cz); can.rotation.y = cyaw; can.scale.setScalar(0.01); c.g.stage.scene.add(can); c.objs.push(can);
+    c.at(0.3, () => { if (c.bean) c.bean.showWeapon(false); c.flash(B[1], 0.3); c.sfx('clang', 1); c.sfx('slam', 0.8); c.fx.burst('sparks', cx, 0.8, cz, { cols: B, n: 20, scale: 1.3 }); c.fx.burst('dust', cx, 0, cz, { n: 12, scale: 1.3 }); c.fx.ring({ x: cx, z: cz, r0: 0.3, r1: 3, dur: 0.4, cols: B }); });
+    c.span(0.3, 0.75, k => { const u = sm(k); can.scale.setScalar(0.01 + u * 0.99); tilt.rotation.x = -elev * u; });
+    c.span(0.3, 3.4, () => { if (c.bean && c.t < 3.4) c.bean.showWeapon(false); });   // the gunblade became the cannon
+    c.at(0.52, () => c.sfx('clang', 0.8)); c.at(0.68, () => c.sfx('clang', 0.7));
+    const muzzle = () => { can.updateMatrixWorld(true); return tilt.localToWorld(new THREE.Vector3(0, 0, 3.8)); };
+    // every pea gets a red target
+    const step = n ? Math.min(0.1, 0.55 / n) : 0;
+    c.tg.forEach((Tg, i) => c.at(0.75 + i * step, () => {
+      const x = Tg.e.x, z = Tg.e.z, m = muzzle();
+      c.fx.decal({ x, z, r: 1.3, dur: 1.95 - i * step, col: red[2], a: 0.95 });
+      c.fx.ring({ x, z, r0: 2.6, r1: 1.1, dur: 0.3, cols: red });
+      c.fx.streak({ x: m.x, y: m.y, z: m.z }, { x, y: 0.2, z }, { w: 0.08, cols: red, dur: 0.35, a: 2 });
+      c.hitT(Tg, 0.4); if (i % 2 === 0) c.sfx('click', 0.8, x, z);
+    }));
+    // load one huge shell
+    const shell = new THREE.Group(), sg1 = new THREE.CylinderGeometry(0.36, 0.36, 0.9, 14), sg2 = new THREE.SphereGeometry(0.36, 14, 8, 0, TAU, 0, Math.PI / 2);
+    sg1.userData.film = sg2.userData.film = true; const tip = new THREE.Mesh(sg2, T('#5a5e6a')); tip.position.y = 0.45; shell.add(new THREE.Mesh(sg1, T('#d9a441')), tip);
+    shell.visible = false; c.g.stage.scene.add(shell); c.objs.push(shell);
+    const M = new THREE.Vector3(), D = new THREE.Vector3(), BR = new THREE.Vector3();
+    c.at(1.36, () => { M.copy(muzzle()); BR.copy(tilt.localToWorld(new THREE.Vector3(0, 0, -0.5))); D.copy(M).sub(BR).normalize(); shell.visible = true; shell.quaternion.setFromUnitVectors(UPV, D); c.anim('throw', { dur: 0.35 }); c.sfx('charge', 1); });
+    c.span(1.36, 1.62, k => { shell.position.copy(BR).addScaledVector(D, -1.8 * (1 - k)); });
+    c.at(1.62, () => { shell.visible = false; c.sfx('clang', 1); });
+    c.span(1.62, 1.75, () => { for (let j = 0; j < 3; j++) c.fx.spawn({ x: M.x + rand(-0.4, 0.4), y: M.y + rand(-0.4, 0.4), z: M.z + rand(-0.4, 0.4), vx: rand(-1, 1), vy: rand(0, 1), vz: rand(-1, 1), life: 0.25, s0: 0.3, s1: 0.05, col: B[j], f: PF.spark }); });
+    // FIRE: the shell flies high over the peas
+    let orb = null;
+    c.at(1.75, () => {
+      c.impacts(2); c.flash('#fff0c0', 0.6); c.shake(1.0); c.sfx('gunshot', 1.4); c.sfx('explode', 1.1);
+      c.fx.burst('explosion', M.x, M.y, M.z, { cols: B, scale: 1.4 }); c.fx.burst('smoke', M.x, M.y, M.z, { n: 14, scale: 1.6 }); c.light(M.x, M.z, B[1], 12, 16, 0.5, M.y);
+      for (let j = 0; j < 12; j++) { const a = j / 12 * TAU; c.fx.spawn({ x: M.x, y: M.y, z: M.z, vx: D.x * 6 + Math.cos(a) * 3, vy: D.y * 6 + Math.sin(a) * 3, vz: D.z * 6 + Math.sin(a) * 3, life: 0.6, s0: 0.6, s1: 1.4, col: '#8a8a8a', f: PF.smoke }); }
+      orb = c.fx.orb({ x: M.x, y: M.y, z: M.z, r: 0.5, col: B[1], rim: B[0], dur: 0.47 });
+    });
+    c.span(1.75, 2.05, k => { tilt.position.z = 0.1 - 0.6 * (k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8); });
+    c.span(1.75, 2.2, k => { if (!orb) return; orb.position.set(lerp(M.x, ax, k), lerp(M.y, 8, k) + Math.sin(k * Math.PI) * 3, lerp(M.z, az, k)); c.fx.spawn({ x: orb.position.x, y: orb.position.y, z: orb.position.z, life: 0.4, s0: 0.5, s1: 0.1, col: B[1], f: PF.flame }); });
+    // it splits into a carpet of bombs: one for every pea and a few more
+    const bombs = c.tg.map(Tg => ({ Tg, x: Tg.e.x, z: Tg.e.z }));
+    for (let j = 0; j < 8; j++) { const a = rand(0, TAU), r = rand(1.5, c.r * 0.6); bombs.push({ x: ax + Math.cos(a) * r, z: az + Math.sin(a) * r }); }
+    c.at(2.2, () => { c.flash('#ffe0a0', 0.35); c.sfx('explode', 0.9); c.sfx('whistle', 1); c.fx.burst('explosion', ax, 8, az, { cols: B, scale: 1.2 }); c.fx.burst('sparks', ax, 8, az, { cols: B, n: 20, scale: 1.5 }); });
+    bombs.forEach((b, i) => {
+      const t1 = 2.48 + (i / bombs.length) * 0.3; let o = null;
+      c.at(2.2, () => { o = c.fx.orb({ x: ax, y: 8, z: az, r: 0.22, col: B[1], rim: B[0], dur: t1 - 2.2 + 0.02 }); });
+      c.span(2.2, t1, k => { if (o) o.position.set(lerp(ax, b.x, k), lerp(8, 0.3, k * k) + Math.sin(k * Math.PI) * 1.2, lerp(az, b.z, k)); });
+      c.at(t1, () => {
+        c.fx.burst('explosion', b.x, 0.3, b.z, { cols: B, scale: 1.0 }); c.fx.ring({ x: b.x, z: b.z, r0: 0.3, r1: 2.6, dur: 0.4, cols: B }); c.fx.burst('debris', b.x, 0, b.z, { n: 6 });
+        if (b.Tg) { c.hitT(b.Tg); c.elem(b.Tg, 'blast', 8); }
+        if (i % 3 === 0) { c.sfx('explode', 0.7, b.x, b.z); c.shake(0.4); } c.light(b.x, b.z, B[1], 7, 9, 0.35);
+      });
+    });
+    c.at(2.82, () => {
+      c.impacts(3); c.flash('#fff0c0', 0.8); c.shake(1.4); c.sfx('ultboom', 1.4);
+      c.fx.ring({ x: ax, z: az, r0: 0.5, r1: c.r * 1.1, dur: 0.9, cols: B, a: 1.8 }); c.fx.dome({ x: ax, y: 0, z: az, r0: 1, r1: c.r * 0.75, dur: 0.7, col: B[1], rim: B[0], squash: 0.5 });
+      c.fx.burst('explosion', ax, 0.5, az, { cols: B, scale: 2.4 }); c.fx.burst('smoke', ax, 0.5, az, { n: 16, scale: 2.2 });
+      for (const Tg of c.tg) { c.hitT(Tg); c.elem(Tg, 'blast', 10); }
+      c.light(ax, az, B[1], 16, 28, 1.0);
+    });
+  },
+  // Rock Guitar: a stage rises with speakers and spotlights, a solo hits every pea on the beat, then a power slide and a final chord
+  grand_finale(c) {
+    const S = ELEM_COLS.sonic; c.dur = 3.4; c.P.dark = 0.6; c.P.sat = 0.75; c.P.tint.set('#d8a0ff'); c.P.tintK = 0.15; c.P.vign = 0.75;
+    c.cam([[0, 0.35, 6, 1.4, 1.6, 44], [0.62, 0.5, 7, 2.0, 2.1, 48], [0.64, 0.8, 15, 9.5, 0.5, 46, 0, 1], [1.95, 1.0, 14.5, 9, 0.5, 44], [1.98, -0.3, 6.5, 1.5, 1.9, 52, 0, 1], [2.48, -0.35, 7.5, 1.8, 2.3, 50], [2.5, 0.8, 16, 11, 0, 42, 0, 1], [3.4, 0.85, 17, 11.5, 0, 40]]);
+    c.slow(2.5, 2.64, 0.2);
+    const st = stageMesh(S); st.position.set(c.x, -0.7, c.z); st.rotation.y = c.yaw; c.g.stage.scene.add(st); c.objs.push(st);
+    const amps = [-1, 1].map(s => { const a = ampMesh(S); a.position.set(s * 2.0, 0.6, -1.0); a.rotation.y = -s * 0.25; st.add(a); return a; });
+    const side = c.yaw + Math.PI / 2;
+    const spots = [S[1], S[2], '#ffffff'].map((col, i) => { const p = new THREE.Group(), m = new THREE.Mesh(CONEG, spotMat(i, col)); m.scale.set(1.5, 9, 1.5); m.position.y = -4.5; p.add(m); p.position.set(c.x + Math.sin(side) * (i - 1) * 3, 9.2, c.z + Math.cos(side) * (i - 1) * 3); fxLayer(p); c.g.stage.scene.add(p); c.objs.push(p); return p; });
+    c.anim('raise', { dur: 0.5, hold: true }); c.sfx('thump', 1); c.sfx('ultcharge', 0.7);
+    c.at(0.05, () => { c.fx.burst('smoke', c.x, 0.3, c.z, { n: 16, scale: 2, col: '#3a2a4a' }); c.shake(0.4); });
+    c.span(0.05, 0.6, k => { const u = sm(k); st.position.y = -0.7 + u * 0.7; c.B.y = c.B.floor = 0.6 * u; });
+    c.span(0, 3.4, () => spots.forEach((p, i) => { p.rotation.z = Math.sin(c.t * (1.3 + i * 0.4) + i * 2) * 0.35; p.rotation.x = Math.cos(c.t * (1.1 + i * 0.3) + i) * 0.3; }));
+    // the solo: six beats, every pea is hit on two of them
+    let pulse = 0;
+    c.span(0.6, 3.4, (k, dt) => { pulse = Math.max(0, pulse - dt * 5); for (const a of amps) for (const cone of a.userData.cones) cone.scale.set(1 + pulse * 0.25, 1 + pulse * 0.25, 1 + pulse * 1.2); });
+    for (let b = 0; b < 6; b++) c.at(0.7 + b * 0.22, () => {
+      c.anim('strum', { dur: 0.22, mirror: b % 2 === 1 }); pulse = 1; c.flash(b % 2 ? S[2] : S[1], 0.12); c.sfx(b === 5 ? 'chord' : 'thump', 0.8);
+      const gx = c.B.x, gz = c.B.z, gy = c.B.y + 1.3, cl = b % 2 ? ['#ffffff', S[2], S[1]] : S;
+      for (const Tg of c.tg) {
+        if (Tg.i % 3 !== b % 3) continue;
+        c.fx.streak({ x: gx, y: gy, z: gz }, { x: Tg.e.x, y: c.ty(Tg), z: Tg.e.z }, { w: 0.45, cols: cl, dur: 0.3, a: 2 });
+        const pts = []; for (let j = 0; j < 8; j++) { const a = j / 8 * TAU; pts.push([Tg.e.x + Math.cos(a), Tg.e.z + Math.sin(a), j * 0.01]); }
+        eqBars(c, pts, { cols: cl, h: 1.1, w: 0.2, dur: 0.35 }); noteFx(c, Tg.e.x, Tg.e.z, 2, { y: 1.6, cols: cl }); c.hitT(Tg);
+      }
+      for (const a of amps) { a.updateMatrixWorld(true); const p = a.localToWorld(new THREE.Vector3(0, 1, 0.6)); c.fx.ring({ x: p.x, z: p.z, r0: 0.4, r1: 2.4, dur: 0.3, cols: cl }); noteFx(c, p.x, p.z, 1, { y: 2, cols: cl }); }
+    });
+    // a power slide to the front of the stage, a jump and the last chord
+    const [fx1, fz1] = c.fwd(1.5);
+    c.at(1.98, () => { c.anim('dash', { dur: 0.4 }); c.sfx('dash', 1); });
+    c.span(1.98, 2.34, k => { const u = sm(k); c.B.x = lerp(c.x, fx1, u); c.B.z = lerp(c.z, fz1, u); if (Math.random() < 0.8) c.fx.spawn({ x: c.B.x, y: 0.62, z: c.B.z, vx: rand(-2, 2) - Math.sin(c.yaw) * 3, vy: rand(1, 3), vz: rand(-2, 2) - Math.cos(c.yaw) * 3, life: 0.3, s0: 0.2, s1: 0.03, col: '#ffe08a', f: PF.spark }); });
+    c.at(2.34, () => c.anim('jump', { dur: 0.3 }));
+    c.span(2.34, 2.5, k => { c.B.y = 0.6 + Math.sin(k * Math.PI) * 1.4; });
+    c.at(2.44, () => c.anim('strum', { dur: 0.3 }));
+    c.at(2.5, () => {
+      c.B.y = 0.6; c.impacts(3); c.flash('#ffffff', 0.85); c.shake(1.4); c.sfx('ultboom', 1.3); c.sfx('chord', 1.3); pulse = 2;
+      const pts = []; for (const r of [3.5, 6.5, 9.5]) { const N = Math.round(r * 5); for (let j = 0; j < N; j++) { const a = j / N * TAU; pts.push([c.x + Math.cos(a) * r, c.z + Math.sin(a) * r, r * 0.02]); } }
+      eqBars(c, pts, { cols: S, h: 2.4, w: 0.34, dur: 0.8 });
+      c.fx.ring({ x: c.x, z: c.z, r0: 0.5, r1: c.r * 1.1, dur: 0.9, cols: S, a: 1.8 }); c.fx.dome({ x: c.x, y: 0, z: c.z, r0: 1, r1: c.r * 0.7, dur: 0.7, col: S[1], rim: S[0], squash: 0.5 });
+      c.fx.burst('magic', c.x, 1.2, c.z, { cols: S, n: 30, scale: 2 }); noteFx(c, c.x, c.z, 10, { y: 2, cols: S });
+      for (const Tg of c.tg) { c.hitT(Tg); c.elem(Tg, 'sonic', 10); }
+      c.light(c.x, c.z, S[1], 16, 28, 1.0);
     });
   }
 };

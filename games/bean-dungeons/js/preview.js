@@ -9,10 +9,10 @@ import { WEAPONS, applyWeaponLvl, EVO_AT } from './weapons.js';
 import { AbilitySystem, ULTS, TIERS } from './abilities.js';
 import { Cinematics } from './cinematic.js';
 import { newMods } from './player.js';
-import { PV, PV_ULT, Caster } from './shop.js';
+import { PV, PV_ULT, Caster, floatHit } from './shop.js';
 
 const NONE = new Map(), NOINPUT = { reset() {} };
-const TINT = { fire: [1, 0.45, 0.1], poison: [0.45, 1, 0.25], ice: [0.75, 0.93, 1], shock: [1, 1, 0.55], bleed: [1, 0.12, 0.2], void: [0.7, 0.3, 1], holy: [1, 0.9, 0.5], blast: [1, 0.6, 0.2] };
+const TINT = { fire: [1, 0.45, 0.1], poison: [0.45, 1, 0.25], ice: [0.75, 0.93, 1], shock: [1, 1, 0.55], bleed: [1, 0.12, 0.2], void: [0.7, 0.3, 1], holy: [1, 0.9, 0.5], blast: [1, 0.6, 0.2], wind: [0.55, 1, 0.8], sonic: [1, 0.4, 0.8] };
 
 export class AbilityPreview {
   constructor(app) {
@@ -55,7 +55,7 @@ export class AbilityPreview {
   hitstop(t) { this.hitT = Math.max(this.hitT, t * 0.8); }
   flash(col, k) { this.stage.post.fx.flashCol.set(col); this.flashK = Math.max(this.flashK, k * 0.6); }
   hit(pid, hits, o = {}) {
-    for (const h of hits) this.damage(h.e, h.dmg, h.elem, h.kb, h.kx, h.kz, h.up, o);
+    for (const h of hits) { this.damage(h.e, h.dmg, h.elem, h.kb, h.kx, h.kz, h.up, o); floatHit(h); }
     if (hits.length) this.sfx(o.heavy ? 'heavyhit' : 'hit', 0, 0, 0.8);
   }
   damage(e, dmg, elem = 'normal', kb = 3, kx = 0, kz = 0, up = 0, o = {}) {
@@ -118,7 +118,8 @@ export class AbilityPreview {
     let alive = 0;
     for (const e of this.enemies) {
       e.hit = Math.max(0, e.hit - dt * 5); e.phase += dt * 2;
-      if (e.y > 0 || e.vy > 0) { e.vy -= 30 * dt; e.y += e.vy * dt; if (e.y <= 0) { e.y = 0; e.vy = 0; } }
+      if (e.floatT > 0 && e.st !== 'dead') { e.floatT -= dt; e.y += (2.2 + Math.sin(e.phase + e.floatT * 3) * 0.18 - e.y) * Math.min(1, dt * 5); e.vy = 0; }
+      else if (e.y > 0 || e.vy > 0) { e.vy -= 30 * dt; e.y += e.vy * dt; if (e.y <= 0) { e.y = 0; e.vy = 0; } }
       e.x += e.kvx * dt; e.z += e.kvz * dt; const kd = Math.exp(-(e.y > 0 ? 1.5 : 6) * dt); e.kvx *= kd; e.kvz *= kd;
       if (e.st === 'rise') { e.spawn = Math.min(1, e.spawn + dt / 0.6); if (e.spawn >= 1) e.st = 'move'; }
       else if (e.st === 'dead') e.dead = Math.min(1.25, e.dead + dt / 0.8);

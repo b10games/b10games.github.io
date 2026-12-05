@@ -60,8 +60,25 @@ export const PV = {
   storm_hammer: [[4.5, 0.0], [6.5, 2.5], [6.5, -2.5], [3.0, 2.0], [3.0, -2.0]],
   rift_step: [[4.0, 0.0], [4.8, 1.6], [4.8, -1.6], [5.6, 0.7], [5.6, -0.7]],
   void_cleave: [[2.2, 0.0], [3.0, 0.8], [3.2, -0.8], [4.2, 1.6], [4.2, -1.6]],
-  singularity: [[4.5, 0.0], [6.5, 3.0], [6.5, -3.0], [2.0, 3.0], [2.0, -3.0]]
+  singularity: [[4.5, 0.0], [6.5, 3.0], [6.5, -3.0], [2.0, 3.0], [2.0, -3.0]],
+  gale_wall: [[2.8, 0.0], [4.2, 1.7], [4.2, -1.7], [6.0, 0.9], [6.0, -0.9]],
+  updraft: [[2.4, 0.0], [1.2, 2.6], [1.2, -2.6], [3.4, 1.6], [3.4, -1.6]],
+  eye_of_storm: [[2.4, 0.0], [0.4, 2.8], [0.4, -2.8], [3.2, 2.0], [3.2, -2.0]],
+  sunbeam: [[2.5, 0.0], [4.2, 0.4], [5.8, -0.4], [7.4, 0.3], [8.8, -0.2]],
+  sanctuary: [[2.2, 0.6], [3.4, -1.2], [1.0, 2.8], [1.0, -2.8], [3.8, 2.0]],
+  little_sun: [[4.5, 0.0], [5.8, 2.2], [5.8, -2.2], [3.2, 2.6], [3.2, -2.6]],
+  shield_rush: [[2.0, 0.3], [3.6, -0.4], [5.2, 0.4], [8.2, 0.9], [8.0, -1.0]],
+  ricochet_shield: [[3.0, -1.4], [4.6, 1.8], [6.4, -0.4], [5.0, -3.2], [7.2, 2.6]],
+  bastion: [[2.2, 0.0], [1.0, 2.6], [1.0, -2.6], [3.2, 1.6], [3.2, -1.6]],
+  recoil_blast: [[1.8, 0.0], [3.0, 1.0], [3.0, -1.0], [4.4, 0.4], [4.4, -1.8]],
+  mortar_volley: [[4.5, 0.0], [5.8, 1.8], [5.8, -1.8], [3.4, 1.9], [3.4, -1.9]],
+  overdrive: [[5.4, -0.4], [5.0, 2.2], [3.4, 4.2], [7.0, -1.8], [3.0, -1.0]],
+  power_chord: [[3.7, 0.0], [6.2, 0.0], [4.4, 1.4], [4.4, -1.4], [6.7, -2.4]],
+  amp_stack: [[4.5, 0.6], [6.0, -2.0], [3.2, -2.4], [6.4, 2.2], [2.8, 2.6]],
+  string_snare: [[4.0, 3.0], [5.5, -2.6], [7.2, 0.6], [3.0, -4.0], [6.4, 4.0]]
 };
+// wind lifts a pea into the air (Updraft) and the slam brings it down hard
+export function floatHit(h) { const e = h.e; if (!e || e.st === 'dead') return; if (h.float) e.floatT = Math.max(e.floatT || 0, h.float); if (h.drop && e.floatT > 0) { e.floatT = 0; e.vy = -18; } }
 export const PV_ULT = [[3.1, -1.9], [4.3, 0.4], [2.9, 2.3], [5.6, -1.2], [5.4, 2.0]];
 
 // a stand-in for the player while previewing (dashes, leaps, teleports work like in the dungeon)
@@ -116,7 +133,7 @@ export class Shop {
   hitstop(t) { this.hitT = Math.max(this.hitT || 0, t * 0.8); }
   flash(col, k) { const F = this.stage.post.fx; F.flashCol.set(col); this.flashK = Math.max(this.flashK || 0, k * 0.6); }
   hit(pid, hits, o = {}) {
-    for (const h of hits) this.damage(h.e, h.dmg, h.elem, h.crit, h.kb, h.kx, h.kz, h.up, o);
+    for (const h of hits) { this.damage(h.e, h.dmg, h.elem, h.crit, h.kb, h.kx, h.kz, h.up, o); floatHit(h); }
     if (hits.length) this.sfx(o.heavy ? 'heavyhit' : 'hit', hits[0].e.x, hits[0].e.z, 0.8);
   }
   damage(e, dmg, elem = 'normal', crit, kb = 3, kx = 0, kz = 0, up = 0, o = {}) {
@@ -268,12 +285,13 @@ export class Shop {
     let alive = 0;
     for (const e of this.enemies) {
       e.hit = Math.max(0, e.hit - dt * 5); e.phase += dt * 2;
-      if (e.y > 0 || e.vy > 0) { e.vy -= 30 * dt; e.y += e.vy * dt; if (e.y <= 0) { e.y = 0; e.vy = 0; } }
+      if (e.floatT > 0 && e.st !== 'dead') { e.floatT -= dt; e.y += (2.2 + Math.sin(e.phase + e.floatT * 3) * 0.18 - e.y) * Math.min(1, dt * 5); e.vy = 0; }
+      else if (e.y > 0 || e.vy > 0) { e.vy -= 30 * dt; e.y += e.vy * dt; if (e.y <= 0) { e.y = 0; e.vy = 0; } }
       e.x += e.kvx * dt; e.z += e.kvz * dt; const kd = Math.exp(-(e.y > 0 ? 1.5 : 6) * dt); e.kvx *= kd; e.kvz *= kd;
       if (e.st === 'rise') { e.spawn = Math.min(1, e.spawn + dt / 0.7); if (e.spawn >= 1) e.st = 'move'; }
       else if (e.st === 'dead') e.dead = Math.min(1.25, e.dead + dt / 0.8);
       else alive++;
-      const t = e.tint; if (e.status && e.status.t > 0 && e.st !== 'dead') { e.status.t -= dt; const C = { fire: [1, 0.45, 0.1], poison: [0.45, 1, 0.25], ice: [0.75, 0.93, 1], shock: [1, 1, 0.55], bleed: [1, 0.12, 0.2], void: [0.7, 0.3, 1], holy: [1, 0.9, 0.5], blast: [1, 0.6, 0.2] }[e.status.el] || [1, 1, 1]; t[0] = C[0]; t[1] = C[1]; t[2] = C[2]; t[3] = 0.35 * Math.min(1, e.status.t); } else t[3] = 0;
+      const t = e.tint; if (e.status && e.status.t > 0 && e.st !== 'dead') { e.status.t -= dt; const C = { fire: [1, 0.45, 0.1], poison: [0.45, 1, 0.25], ice: [0.75, 0.93, 1], shock: [1, 1, 0.55], bleed: [1, 0.12, 0.2], void: [0.7, 0.3, 1], holy: [1, 0.9, 0.5], blast: [1, 0.6, 0.2], wind: [0.55, 1, 0.8], sonic: [1, 0.4, 0.8] }[e.status.el] || [1, 1, 1]; t[0] = C[0]; t[1] = C[1]; t[2] = C[2]; t[3] = 0.35 * Math.min(1, e.status.t); } else t[3] = 0;
     }
     return alive;
   }

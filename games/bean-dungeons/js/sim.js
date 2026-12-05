@@ -162,7 +162,7 @@ export class Sim {
       max: Math.round(K.hp * hpMul), dmg: K.dmg * dmgMul, spd: K.spd * S.spd * (0.92 + R() * 0.16) * (q.elite ? 1.08 : 1), r: K.r * (q.elite ? 1.2 : 1),
       elite: !!q.elite, scale: (q.elite ? 1.25 : 1) * (0.94 + R() * 0.12) * (q.kind === 'brute' ? 1.42 : q.kind === 'runner' ? 0.78 : 1),
       st: 'rise', t: 0, cd: 0.9 + R() * 0.9, tgt: null, tgtT: 0, lx: 0, lz: 0,
-      burn: 0, burnD: 0, poison: 0, poisonD: 0, bleed: 0, bleedD: 0, slowT: 0, slowK: 0, freezeT: 0, stunT: 0, shockT: 0, dotT: 0,
+      burn: 0, burnD: 0, poison: 0, poisonD: 0, bleed: 0, bleedD: 0, slowT: 0, slowK: 0, freezeT: 0, stunT: 0, shockT: 0, floatT: 0, dotT: 0,
       phase: R() * 10, walk: 0, atk: 0, hit: 0, dead: 0, wob: 0, seed: R(), spawn: 0, tint: [0, 0, 0, 0], hpf: 1, bar: true, boss: false };
     if (q.cursed) { e.cursed = true; e.max = Math.round(e.max * 0.6); }
     e.hp = e.max;
@@ -192,7 +192,9 @@ export class Sim {
     const K = e.K;
     e.hit = Math.max(0, e.hit - dt * 5);
     // falling (big hits throw zombies up)
-    if (e.y > 0 || e.vy > 0) { e.vy -= 30 * dt; e.y += e.vy * dt; if (e.y <= 0) { e.y = 0; e.vy = 0; } }
+    // lifted by wind (Updraft): it hangs in the air, bobbing and helpless, until the lift runs out or it is slammed down
+    if (e.floatT > 0 && e.st !== 'dead') { e.floatT -= dt; e.y = damp(e.y, (e.K.heavy ? 1.4 : 2.2) + Math.sin(this.t * 3.1 + e.seed * 9) * 0.18, 5, dt); e.vy = 0; }
+    else if (e.y > 0 || e.vy > 0) { e.vy -= 30 * dt; e.y += e.vy * dt; if (e.y <= 0) { e.y = 0; e.vy = 0; } }
     if (e.st === 'dead') {
       e.dead += dt / 0.8; e.atk = damp(e.atk, 0, 8, dt); e.walk = 0;
       e.x += e.kvx * dt; e.z += e.kvz * dt; e.kvx *= Math.exp(-4 * dt); e.kvz *= Math.exp(-4 * dt); map.collide(e, 0.3);
@@ -331,8 +333,12 @@ export class Sim {
     if (h.slow) { e.slowT = Math.max(e.slowT, h.slow[1]); e.slowK = Math.max(e.slowK, h.slow[0]); }
     if (h.freeze && !e.boss) e.freezeT = Math.max(e.freezeT, h.freeze);
     if (h.stun && !e.boss) e.stunT = Math.max(e.stunT, h.stun);
+    if (h.float && !e.boss) { e.floatT = Math.max(e.floatT, h.float); e.stunT = Math.max(e.stunT, h.float + 0.2); }
+    if (h.drop && e.floatT > 0) { e.floatT = 0; e.vy = -18; }
+    // wind pushes harder, a sonic hit leaves the pea dazed (slower for a moment)
+    if (el === 'sonic' && !h.dot && !e.boss) { e.slowT = Math.max(e.slowT, 1.2); e.slowK = Math.max(e.slowK, 0.3); }
     if (!e.boss && h.kb) {
-      const k = h.kb * (e.K.heavy ? 0.35 : 1) * (e.elite ? 0.6 : 1);
+      const k = h.kb * (e.K.heavy ? 0.35 : 1) * (e.elite ? 0.6 : 1) * (el === 'wind' ? 1.35 : 1);
       e.kvx += (h.kx || 0) * k; e.kvz += (h.kz || 0) * k;
       if (h.up && e.y <= 0) e.vy = h.up * (e.K.heavy ? 0.4 : 1);
       if (e.st === 'wind' && k > 4 && !e.K.slam) { e.st = 'rec'; e.t = 0.3; }
