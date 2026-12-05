@@ -494,6 +494,19 @@ body.cine #cineBars .top, body.cine #cineBars .bot { transform: none; }
 #cineWho { font: 700 13px var(--ui); letter-spacing: .3em; opacity: .7; }
 #cineName { --c1: #ffd23f; font: 400 clamp(26px, 4.5vw, 46px) var(--title); letter-spacing: .08em; color: #fff; text-shadow: 0 0 16px var(--c1), 0 0 34px var(--c1); }
 body.cine #hud, body.cine #nums, body.cine #announce, body.cine #toasts { opacity: 0 !important; transition: opacity .2s; }
+/* the opening film: the dungeon's name over the flyover, and how to skip it */
+#introCard { position: fixed; left: 16px; right: 16px; top: 44%; transform: translateY(-50%); text-align: center; pointer-events: none; z-index: 8; opacity: 0; transition: opacity .45s ease; }
+#introCard.show { opacity: 1; }
+#icTop { display: block; font: 700 clamp(12px, 1.6vw, 16px) var(--ui); letter-spacing: .32em; text-shadow: 0 2px 6px #000; opacity: .9; }
+#icName { display: block; margin-top: 6px; font: 400 clamp(46px, 9vw, 104px)/1 var(--title); color: var(--c1, #8ae8ff); -webkit-text-stroke: 3px #0b0918; paint-order: stroke fill; text-shadow: 0 6px 0 var(--c2, #3a2a8a), 0 14px 36px rgba(0,0,0,.7); }
+#introCard.show #icName { animation: icIn .9s cubic-bezier(.2, 1.35, .4, 1) both; }
+#icSub { display: block; margin-top: 10px; font: 700 clamp(14px, 1.9vw, 20px) var(--ui); text-shadow: 0 2px 6px #000; }
+#icParty { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: center; margin-top: 10px; }
+#icParty i { font: 700 15px var(--ui); font-style: normal; text-shadow: 0 2px 4px #000; } #icParty i::before { content: ''; display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--c); margin-right: 6px; box-shadow: 0 0 0 2px rgba(0,0,0,.5); }
+@keyframes icIn { from { opacity: 0; transform: scale(.82) translateY(14px); letter-spacing: .12em; } to { opacity: 1; transform: none; letter-spacing: 0; } }
+#introSkip { position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: 4.5vh; z-index: 9; font: 700 13px var(--ui); letter-spacing: .08em; opacity: 0; pointer-events: none; transition: opacity .3s; text-shadow: 0 1px 3px #000; }
+body.intro #introSkip { opacity: .75; animation: skipPulse 1.6s ease-in-out infinite; }
+@keyframes skipPulse { 50% { opacity: .4; } }
 body.bossfight #waveBox { display: none; } body.bossfight #bossBar { top: 12px; }
 #upgrades { position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; background: radial-gradient(circle at 50% 50%, rgba(40,20,90,.75), rgba(5,3,14,.9)); padding: 16px; }
 .uin { text-align: center; width: min(980px, 96vw); }
@@ -691,6 +704,8 @@ body.nonums #nums { display: none; }
 <div id="hurt"></div>
 <div id="announce"><b id="annTitle"></b><span id="annSub"></span></div>
 <div id="cineBars"><div class="top"></div><div class="bot"><small id="cineWho"></small><b id="cineName"></b></div></div>
+<div id="introCard"><small id="icTop"></small><b id="icName"></b><span id="icSub"></span><div id="icParty"></div></div>
+<div id="introSkip"></div>
 <div id="upgrades" class="hidden"><div class="uin"><small id="upWave"></small><h2>CHOOSE AN UPGRADE</h2><div id="upCards"></div><p id="upWait" class="hidden">Waiting for your party to pick…</p></div></div>
 <div id="death" class="hidden"><h2>YOU'RE DOWN!</h2><p id="deathSub"></p></div>
 <div id="pause" class="hidden"><div class="pin"><h2>PAUSED</h2><p id="pNote"></p><button id="pResume" class="btn orange">Resume</button><button id="pSettings" class="btn ghost">Settings</button><button id="pLeave" class="btn red">Leave run</button></div></div>

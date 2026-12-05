@@ -10,6 +10,7 @@ import { AbilitySystem, ABIL, ULTS, TIERS } from './abilities.js';
 import { Player, RemotePlayer, ULT_NEED, newMods } from './player.js';
 import { Cinematics } from './cinematic.js';
 import { makeBoss } from './boss.js';
+import { Intro } from './intro.js';
 import { rollUpgrades, applyUpgrade, applyMods } from './upgrades.js';
 import { ELEM_COLS, PF } from './fx.js';
 import { dressBean, looksOf, unpackArmor, applyArmor, lootItem, mapSet, salvageValue, itemName, RARITY, SETS } from './armor.js';
@@ -55,8 +56,13 @@ export class Game {
     this.stage.snapCamera(this.local.x, this.local.z);
     this.aimP = { x: this.local.x, z: this.local.z - 5 };
     this.ui.startRun(this);
-    if (cfg.mode === 'infinity') this.ui.announce('INFINITY', 'Survive as long as you can', 'big');
-    else this.ui.announce(this.map.name.toUpperCase(), (cfg.diffName || '') + ' · Walk into the first ' + (ROOM_WORD[cfg.map] || 'room'), 'big');
+    this.roomWord = ROOM_WORD[cfg.map] || 'room';
+    // the opening film (skippable); without it the run starts with the old title announcement
+    this.intro = new Intro(this);
+    if (!this.intro.active) {
+      if (cfg.mode === 'infinity') this.ui.announce('INFINITY', 'Survive as long as you can', 'big');
+      else this.ui.announce(this.map.name.toUpperCase(), (cfg.diffName || '') + ' · Walk into the first ' + this.roomWord, 'big');
+    }
     this.audio.setMenu(false);
   }
   get fx() { return this.stage.fx; }
@@ -397,24 +403,26 @@ export class Game {
     if (paused) gdt = 0;
     this.time += gdt;
     if (inp.wheel && !cine) this.stage.dist = clamp(this.stage.dist + inp.wheel * 1.5, 16, 32);
-    if (inp.pressed('pause') && this.state !== 'over') this.ui.togglePause(this);
+    const op = this.intro && this.intro.active ? this.intro : null;   // the opening film is playing
+    if (inp.pressed('pause') && this.state !== 'over' && !op) this.ui.togglePause(this);
     this.updateTarget(inp);
     const aim = this.aimPoint();
     const intro = this.boss && this.boss.introActive;
     const L = this.local, frozen = cine || paused || this.state === 'over' || intro;
-    if (!(cine && this.cine.bean === L.bean)) L.update(gdt, frozen ? null : inp, aim, frozen);
+    if (!(cine && this.cine.bean === L.bean)) L.update(gdt, frozen || op ? null : inp, aim, frozen);
     for (const r of this.remotes.values()) if (!(cine && this.cine.bean === r.bean)) r.update(rdt, this.net ? this.net.now() : 0, frozen);
     // the leader's simulation
     if (this.sim) {
       const P = this.sim.P.get(this.me); if (P) { P.x = L.x; P.z = L.z; P.alive = L.alive; P.hp = L.hp; P.hidden = L.vanishT > 0; }
       for (const r of this.remotes.values()) { const Q = this.sim.P.get(r.id); if (Q) { Q.x = r.x; Q.z = r.z; Q.alive = r.alive; Q.hidden = r.vanishT > 0; } }
-      if (!cine && !paused && !this.cine.pending && this.state !== 'over') { this.sim.step(gdt); this.chargeUlts(); if (this.state === 'play' && !this.ended) this.checkLose(); }
+      if (!cine && !paused && !op && !this.cine.pending && this.state !== 'over') { this.sim.step(gdt); this.chargeUlts(); if (this.state === 'play' && !this.ended) this.checkLose(); }
       if (this.net && this.net.active && !cine) { this.snapT -= rdt; if (this.snapT <= 0) { this.snapT = 1 / 14; this.net.broadcast({ t: 'snap', s: this.sim.snapshot() }); } }
     } else this.updateMirrors(rdt, frozen);
     if (this.net && this.net.active) { this.sendT -= rdt; if (this.sendT <= 0) { this.sendT = 1 / 15; this.net.sendState(L); } }
     if (!frozen) { this.abil.update(gdt); this.updateEProj(gdt); }
     if (this.boss) this.boss.update(gdt, rdt);
     if (cine) this.cine.update(rdt);
+    if (op) op.update(rdt);
     // camera: follow your bean with a little look-ahead toward the aim; in a boss fight it also leans toward
     // the boss and pulls back a little, so you always see both of you
     let ax = clamp((aim.x - L.x) * 0.12, -1.6, 1.6), az = clamp((aim.z - L.z) * 0.12, -1.6, 1.6);
@@ -431,6 +439,7 @@ export class Game {
     const cb = cine && this.cine.bean ? this.cine.bean.root.position : null;
     CUT.p.value.set(cb ? cb.x : fxp.x, (cb ? cb.y : (fxp.y || 0)) + 0.9, cb ? cb.z : fxp.z); CUT.c.value.copy(this.stage.cam.position); CUT.r.value = 2.6; CUT.k.value = cine ? 0.4 : 0;
     CUT.q.value.copy(cine && this.stage.cineCam ? this.stage.cineCam.look : CUT.p.value);   // films: keep what the camera looks at visible too
+    if (op && op.active) op.cut(CUT);
     this.updateMarker(rdt);
     this.audio.listen(fxp.x, fxp.z);
     this.audio.setFight(this.enemies.length ? Math.min(1, this.enemies.length / 8) : 0);
@@ -473,7 +482,7 @@ export class Game {
     E.length = w;
   }
   dispose() {
-    clearTimeout(this.pickTimer);
+    clearTimeout(this.pickTimer); if (this.intro) this.intro.dispose();
     for (const b of this.beans) { if (b.trail) this.fx.removeTrail(b.trail); b.dispose(); }
     for (const p of this.eproj.values()) p.orb.visible = false;
     if (this.boss) this.boss.dispose();

@@ -138,7 +138,7 @@ export class Player {
     else if (Math.hypot(this.vx, this.vz) > 0.6) tgt = Math.atan2(this.vx, this.vz);
     if (tgt !== null) this.yaw = dampAngle(this.yaw, tgt, this.atkT > 0 ? 30 : 15, dt);
     this.syncBean(dt);
-    weaponAura(g.fx, this.bean, auraBits(this.mods), dt, this.auraSt || (this.auraSt = {}));
+    if (this.bean.root.visible) weaponAura(g.fx, this.bean, auraBits(this.mods), dt, this.auraSt || (this.auraSt = {}));
   }
   syncBean(dt = 0, frozen) {
     const b = this.bean; b.root.position.set(this.x, this.y, this.z); b.root.rotation.y = this.yaw;
@@ -305,7 +305,7 @@ export class RemotePlayer {
     const m = this.bean.mat, ghost = this.vanishT > 0; if (m.transparent !== ghost) { m.transparent = ghost; m.opacity = ghost ? 0.35 : 1; m.needsUpdate = true; }
     const b2 = this.bean; b2.root.position.set(this.x, this.y, this.z); b2.root.rotation.y = this.yaw;
     b2.update(dt, { speed: this.speed > 0.4 ? this.speed : 0, grounded: this.y < 0.05, vy: 0, roll: this.rollT > 0 ? 1 - this.rollT / ROLL_T : -1, dead: !this.alive });
-    if (this.alive) weaponAura(this.g.fx, this.bean, this.aura, dt, this.auraSt);
+    if (this.alive && b2.root.visible) weaponAura(this.g.fx, this.bean, this.aura, dt, this.auraSt);
   }
   act(a, d) {
     if (a === 'atk') { this.yaw = d.y; this.bean.play(d.a, { dur: d.d, mirror: !!d.m }); }
