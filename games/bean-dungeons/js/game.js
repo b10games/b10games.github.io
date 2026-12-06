@@ -189,6 +189,10 @@ export class Game {
         if (el === 'fire') { fx.burst('fire', d.x, 0.8, d.z, { n: 10, scale: p && p.big ? 1.2 : 0.8 }); if (p && p.big) { fx.burst('explosion', d.x, 0.6, d.z, { cols: ELEM_COLS.fire, scale: 0.6 }); this.sfx('explode', d.x, d.z, 0.5); } else this.sfx('splat', d.x, d.z, 0.6); }
         else if (el === 'ice') { fx.burst('ice', d.x, 0.8, d.z, { n: 9 }); this.sfx('ice', d.x, d.z, 0.5); }
         else if (el === 'void') { fx.burst('magic', d.x, 0.8, d.z, { n: 9, cols: ELEM_COLS.void }); fx.burst('souls', d.x, 0.5, d.z, { n: 2 }); this.sfx('void', d.x, d.z, 0.45); }
+        else if (el === 'water') { fx.burst('magic', d.x, 0.8, d.z, { n: 8, cols: ['#e8ffff', '#4ae0e8', '#0a6a8a'] }); for (let i = 0; i < 5; i++) fx.spawn({ x: d.x, y: 0.9, z: d.z, vx: rand(-2, 2), vy: rand(1, 4), vz: rand(-2, 2), life: 0.5, s0: 0.16, s1: 0.04, col: '#e8ffff', f: PF.bubble, add: false, g: 9 }); this.sfx('splat', d.x, d.z, 0.5); }
+        else if (el === 'spark') { fx.burst('sparks', d.x, 0.8, d.z, { n: 12, cols: ['#fff6d0', '#ffb02a', '#c2400a'] }); if (p && p.big) fx.burst('explosion', d.x, 0.6, d.z, { cols: ELEM_COLS.fire, scale: 0.45 }); this.sfx('clang', d.x, d.z, 0.35); }
+        else if (el === 'sand') { fx.burst('dust', d.x, 0.4, d.z, { n: 6, col: '#d8b070' }); fx.burst('debris', d.x, 0.6, d.z, { n: 4, col: '#b08a50', scale: 0.7 }); this.sfx('thud', d.x, d.z, 0.4); }
+        else if (el === 'shock') { fx.burst('shock', d.x, 0.8, d.z, { n: 6 }); fx.burst('sparks', d.x, 0.8, d.z, { n: 6, cols: ELEM_COLS.shock }); this.sfx('zap', d.x, d.z, 0.4); }
         else { fx.burst('goo', d.x, 0.8, d.z, { n: 8, scale: 1.1 }); fx.burst('poison', d.x, 0.5, d.z, { n: 4 }); this.sfx('splat', d.x, d.z, 0.6); }
         break; }
       case 'hit': if (d.pid !== me || d.dot || d.u) { const e = this.findE(d.id); const x = e ? e.x : d.x, z = e ? e.z : d.z; fx.num(x, 1.6 + (e && e.y || 0) + (d.u ? 0.6 : 0), z, d.dmg, d.u ? d.elem + ' ult' : d.dot ? d.elem + ' dot' : d.elem + (d.pid === me ? '' : ' other'), d.crit); if (!d.dot && e) { e.hit = 1; this.elemBurst(d.elem, x, 0.9, z); } } break;

@@ -206,12 +206,12 @@ void main(){ float y = vUv.y; vec3 c = mix(vec3(0.03, 0.36, 0.5), vec3(0.2, 0.8,
   float edge = smoothstep(0., 0.03, vUv.x) * smoothstep(1., 0.97, vUv.x);
   gl_FragColor = vec4(c, (0.5 + 0.4 * y) * uA * edge); }`;
 const RIFT_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
-const RIFT_FS = `varying vec2 vUv; uniform float uT; uniform float uA; uniform float uK;
+const RIFT_FS = `varying vec2 vUv; uniform float uT; uniform float uA; uniform float uK; uniform vec3 uA1; uniform vec3 uA2; uniform vec3 uRim; uniform vec3 uCore;
 void main(){ vec2 p = vUv * 2. - 1.; float r = length(p); if (r > 1.) discard;
   float a = atan(p.y, p.x), arms = sin(a * 3. + 7. / (r + 0.2) - uT * 6.) * 0.5 + 0.5;
   float body = arms * smoothstep(1., 0.25, r) * smoothstep(0.05, 0.3, r), core = smoothstep(0.3 * uK + 0.05, 0., r), rim = smoothstep(0.06, 0., abs(r - 0.33 * uK));
-  vec3 c = mix(vec3(0.25, 0.05, 0.5), vec3(0.75, 0.25, 0.7), arms) + vec3(0.8, 0.55, 0.9) * rim * 0.6;
-  gl_FragColor = vec4(mix(c, vec3(0.01, 0., 0.03), core), clamp(body * 0.6 + core * 0.95 + rim * 0.7, 0., 1.) * uA); }`;
+  vec3 c = mix(uA1, uA2, arms) + uRim * rim * 0.6;
+  gl_FragColor = vec4(mix(c, uCore, core), clamp(body * 0.6 + core * 0.95 + rim * 0.7, 0., 1.) * uA); }`;
 const HINT = {
   wave: 'A tidal wave is coming! Find the gap in it, or roll through.', steam: 'Steam vents! Step off the glowing grates.', spikes: 'Spike traps! Get out of the glowing rows.',
   bolt: 'Lightning! It hurts peas too, so lure them in.', rift: 'A void rift! Run before it bursts. It pulls peas in too.',
@@ -294,15 +294,17 @@ export class HazardFx {
   }
   // ---- the void rift: a swirling hole in the floor ----
   addRift(d) {
-    const U = { uT: { value: 0 }, uA: { value: 0 }, uK: { value: 0 } }, s = d.R * 0.8;
+    // a boss can open one too (a whirlpool, a black hole): its own colours, a smaller disc (vis) and a pull strength (k)
+    const C = d.cols || {}, col = (c, r, g, b) => c ? new THREE.Color(c) : new THREE.Color().setRGB(r, g, b);
+    const U = { uT: { value: 0 }, uA: { value: 0 }, uK: { value: 0 }, uA1: { value: col(C.a1, 0.25, 0.05, 0.5) }, uA2: { value: col(C.a2, 0.75, 0.25, 0.7) }, uRim: { value: col(C.rim, 0.8, 0.55, 0.9) }, uCore: { value: col(C.core, 0.01, 0, 0.03) } }, s = d.vis || d.R * 0.8;
     const mat = new THREE.ShaderMaterial({ vertexShader: RIFT_VS, fragmentShader: RIFT_FS, uniforms: U, transparent: true, depthWrite: false });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * s, 2 * s), mat); mesh.rotation.x = -Math.PI / 2; mesh.position.set(d.x, 0.06, d.z); mesh.renderOrder = 2;
-    fxLayer(mesh); this.g.stage.scene.add(mesh); this.rifts.push({ d, mesh, U, t: 0 });
+    fxLayer(mesh); this.g.stage.scene.add(mesh); const r = { d, mesh, U, t: 0 }; this.rifts.push(r); return r;
   }
   // how hard the open rifts pull a point (metres per second, toward their centres)
   pull(x, z) {
     let fx = 0, fz = 0;
-    for (const r of this.rifts) { if (r.t > r.d.dur) continue; const dx = r.d.x - x, dz = r.d.z - z, d = Math.hypot(dx, dz); if (d < r.d.R && d > 0.25) { const k = (4 * (1 - d / r.d.R) + 0.9) * Math.min(1, r.t / 0.4); fx += dx / d * k; fz += dz / d * k; } }
+    for (const r of this.rifts) { if (r.t > r.d.dur) continue; const dx = r.d.x - x, dz = r.d.z - z, d = Math.hypot(dx, dz); if (d < r.d.R && d > 0.25) { const k = (4 * (1 - d / r.d.R) + 0.9) * Math.min(1, r.t / 0.4) * (r.d.k || 1); fx += dx / d * k; fz += dz / d * k; } }
     return fx || fz ? [fx, fz] : null;
   }
   update(dt) {
@@ -326,7 +328,7 @@ export class HazardFx {
       r.U.uA.value = k; r.U.uK.value = r.t < d.dur ? 0.6 + 0.4 * (r.t / d.dur) : 1; r.mesh.rotation.z = this.t * 0.6;
       if (r.t < d.dur && Math.random() < 0.9) {      // bits of floor and light pulled into the hole
         const a = rand(0, TAU), rr = rand(d.R * 0.45, d.R * 0.95), x = d.x + Math.cos(a) * rr, z = d.z + Math.sin(a) * rr, life = rand(0.6, 1);
-        fx.spawn({ x, y: rand(0.1, 0.8), z, vx: (d.x - x) / life, vy: 0, vz: (d.z - z) / life, life, s0: rand(0.08, 0.16), s1: 0.02, col: Math.random() < 0.5 ? '#ff9ae8' : '#b46bff', f: PF.dot, fin: 0.05 });
+        fx.spawn({ x, y: rand(0.1, 0.8), z, vx: (d.x - x) / life, vy: 0, vz: (d.z - z) / life, life, s0: rand(0.08, 0.16), s1: 0.02, col: d.cols ? d.cols.p[Math.random() < 0.5 ? 0 : 1] : Math.random() < 0.5 ? '#ff9ae8' : '#b46bff', f: PF.dot, fin: 0.05 });
       }
       if (r.t > d.dur + 0.3) { r.mesh.removeFromParent(); r.mesh.geometry.dispose(); r.mesh.material.dispose(); this.rifts.splice(i, 1); }
     }

@@ -1,8 +1,8 @@
-// The five bosses at the end of a normal run: giant zombie peas with their own armour, attacks, phases,
+// The ten bosses at the end of a normal run: giant zombie peas with their own armour, attacks, phases,
 // a minion shield that the team has to break, an enrage and a big death. The brain (decisions, hits) runs in
 // the leader's simulation; the view (armour, effects, intro and death camera, HP bar data) runs on every machine.
 import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, rand, TAU, T, G, rockGeo, merge, place, tint, fxLayer } from './engine.js';
-import { ELEM_COLS } from './fx.js';
+import { ELEM_COLS, glowMat, PF } from './fx.js';
 import { KINDS } from './sim.js';
 import { ellipseSdf } from './maps.js';
 
@@ -23,10 +23,52 @@ export const BOSSES = {
     names: { blink: 'Grave Step', line: 'Bone Rift', rain: 'Soul Rain', skulls: 'Soul Skulls', sweep: 'Death Whirl' } },
   behemoth: { look: 'behemoth', name: 'Magma Pea Behemoth', title: 'Lord of the Lava Caverns', model: 7, scale: 3.2, hp: 9500, dmg: 38, spd: 2.25, r: 1.65, coin: 190,
     tint: [0.34, 0.13, 0.08, 0.55], cols: ['#fff3c0', '#ff8a1a', '#c21a0a'], elem: 'fire', moves: ['slam', 'line', 'rain', 'charge', 'spit'], minions: ['walker', 'biter'],
-    names: { slam: 'Magma Slam', line: 'Lava Fissure', rain: 'Meteor Storm', charge: 'Molten Charge', spit: 'Fireballs' } }
+    names: { slam: 'Magma Slam', line: 'Lava Fissure', rain: 'Meteor Storm', charge: 'Molten Charge', spit: 'Fireballs' } },
+  // a drowned giant: rings of water roll out from it (slip through the gap) and a whirlpool drags everyone in before it bursts
+  tidecaller: { look: 'tide', name: 'The Tidecaller', title: 'Drowned Giant of the Sunken Temple', model: 9, scale: 3.2, hp: 9800, dmg: 38, spd: 2.25, r: 1.6, coin: 210,
+    tint: [0.2, 0.62, 0.68, 0.42], cols: ['#e8ffff', '#4ae0e8', '#0a6a8a'], elem: 'water', spike: ['#5ad8c8', '#1a9ab8'], moves: ['slam', 'ripple', 'pull', 'rain', 'line'], minions: ['walker', 'spitter'],
+    names: { slam: 'Tidal Slam', ripple: 'Ripple Rings', pull: 'Maelstrom', rain: 'Geysers', line: 'Riptide' } },
+  // a furnace on legs: a fire beam that sweeps around it (hide behind a pillar or roll through), rivets in every direction, lobbed bombs
+  gearjaw: { look: 'gear', name: 'Gearjaw', title: 'Iron Furnace of the Clockwork Foundry', model: 3, scale: 3.25, hp: 10200, dmg: 39, spd: 2.15, r: 1.65, coin: 225,
+    tint: [0.45, 0.32, 0.18, 0.45], cols: ['#fff6d0', '#ffb02a', '#c2400a'], elem: 'spark', spike: ['#4a3a2c', '#ff8a1a'], moves: ['slam', 'beam', 'rain', 'charge', 'burst'], minions: ['walker', 'biter'],
+    names: { slam: 'Piston Slam', beam: 'Furnace Beam', rain: 'Bomb Barrage', charge: 'Steam Charge', burst: 'Rivet Storm' } },
+  // a mummified king: crosses of sand spikes that strike twice, a dive through the sand, falling sandstone and a sandstorm
+  sandking: { look: 'sand', name: 'The Sand King', title: 'Cursed King of the Golden Tomb', model: 0, scale: 3.2, hp: 10600, dmg: 40, spd: 2.3, r: 1.6, coin: 240,
+    tint: [0.7, 0.58, 0.36, 0.4], cols: ['#fff4d0', '#ffd060', '#a8641a'], elem: 'sand', spike: ['#e0c080', '#c8902a'], moves: ['blink', 'cross', 'rain', 'sweep', 'slam'], minions: ['walker', 'runner'],
+    names: { blink: 'Sand Dive', cross: 'Sun Cross', rain: 'Sandfall', sweep: 'Sandstorm', slam: 'Royal Slam' } },
+  // a living storm: lightning that follows you, rings of ball lightning, dashes that chain into each other in later phases
+  thunderhead: { look: 'storm', name: 'Thunderhead', title: 'Storm Tyrant of the Sky Spire', model: 5, scale: 3.3, hp: 11000, dmg: 40, spd: 2.5, r: 1.55, coin: 255, gapK: 0.92, chain: [0, 1, 2], chSpd: 30,
+    tint: [0.42, 0.5, 0.92, 0.38], cols: ['#ffffff', '#9ae8ff', '#3a5aff'], elem: 'shock', spike: ['#bfe0ff', '#4a8aff'], moves: ['bolts', 'burst', 'charge', 'nova', 'line'], minions: ['runner', 'spitter'],
+    names: { bolts: 'Chain Lightning', burst: 'Ball Lightning', charge: 'Thunder Dash', nova: 'Static Nova', line: 'Lightning Lances' } },
+  // the last boss: a black hole, a sweeping void beam, spirals of stars, rings of void and a step through a rift
+  emperor: { look: 'emperor', name: 'The Void Emperor', title: 'Ruler of the Endless Void', model: 1, scale: 3.4, hp: 11800, dmg: 42, spd: 2.4, r: 1.6, coin: 300, gapK: 0.88, pcol: ['#ff7af0', '#fff0ff'],
+    tint: [0.42, 0.18, 0.62, 0.42], cols: ['#fbe8ff', '#d86bff', '#3a0a6a'], elem: 'void', spike: ['#2a1a3a', '#d84aff'], moves: ['blink', 'pull', 'burst', 'beam', 'ripple', 'rain'], minions: ['biter', 'spitter'],
+    names: { blink: 'Rift Step', pull: 'Black Hole', burst: 'Star Spiral', beam: 'Void Beam', ripple: 'Void Rings', rain: 'Starfall' } }
 };
 const INTRO = 3.0;
 const _p = new THREE.Vector3(), _l = new THREE.Vector3();
+// ----- shapes shared by the brain and the view of the newer bosses -----
+// how far a beam reaches from (x, z) toward yaw before a wall or a pillar stops it (pillars are cover)
+const BEAM_MAX = 20;
+function beamLen(map, x, z, y) { return Math.max(1.5, BEAM_MAX * map.ray(x, z, x + Math.sin(y) * BEAM_MAX, z + Math.cos(y) * BEAM_MAX, 0.25)); }
+// rings rolling out from the boss: a low glowing wall with a gap
+const RING_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+const RING_FS = `uniform vec3 c1; uniform vec3 c2; uniform float uA; uniform float uT; varying vec2 vUv;
+void main(){ float v = vUv.y, edge = smoothstep(0., 0.03, vUv.x) * smoothstep(1., 0.97, vUv.x), band = 0.5 + 0.5 * sin(vUv.x * 140. - uT * 7.);
+  vec3 c = mix(c1, c2, smoothstep(0.45, 1., v) + band * 0.12);
+  gl_FragColor = vec4(c, (1. - v * 0.7) * (0.7 + 0.3 * band) * uA * edge); }`;
+const RING_N = 72;
+function ringGeo() {
+  const g = new THREE.BufferGeometry(), pos = new Float32Array((RING_N + 1) * 6), uv = new Float32Array((RING_N + 1) * 4), idx = [];
+  for (let j = 0; j <= RING_N; j++) { uv.set([j / RING_N, 0, j / RING_N, 1], j * 4); if (j < RING_N) { const k = j * 2; idx.push(k, k + 1, k + 3, k, k + 3, k + 2); } }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
+  return g;
+}
+// a beam: a glowing tube along +z (0..1) and a strip on the floor under it
+const BEAM_GEO = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true); BEAM_GEO.rotateX(Math.PI / 2); BEAM_GEO.translate(0, 0, 0.5);
+const STRIP_GEO = new THREE.PlaneGeometry(1, 1); STRIP_GEO.rotateX(-Math.PI / 2); STRIP_GEO.translate(0, 0, 0.5);
+// the pull of a whirlpool / black hole (colours for the rift shader in hazards.js)
+const RIFT_COLS = { water: { a1: '#05405a', a2: '#5ad8ee', rim: '#d0ffff', core: '#00101e', p: ['#d8ffff', '#4ae0e8'] }, void: { a1: '#4a0670', a2: '#f05ae6', rim: '#ffd0ff', core: '#030006', p: ['#ff9ae8', '#d86bff'] } };
 
 export function makeBoss(game, kind, d) {
   const def = BOSSES[kind] || BOSSES.titan, view = new BossView(game, def, d);
@@ -42,9 +84,10 @@ class BossBrain {
     const nx = gi ? gi.nx : 0, nz = gi ? gi.nz : -1;
     this.rm = rm; this.st = 'intro'; this.T = INTRO; this.cd = 1.4; this.last = null; this.stunT = 0; this.shield = false; this.shieldT = 0;
     this.enraged = false; this.summons = 0; this.dead = false; this.winT = -1; this.pending = []; this.walk = 0; this.chargeHit = new Set();
+    this.act = []; this.cast = null; this.chainN = 0;     // act: rings still rolling out; cast: a move the boss is channelling (beam, whirlpool, storm)
     // boss health and damage follow the map, the difficulty and the party size (a party of 4 fights a much tougher boss)
     const S = this.SC = this.sim.scale(), hp = Math.round(def.hp * S.bossHp * (this.sim.wavesK || 1));
-    this.gapK = S.bossGap * ({ easy: 1.2, hard: 0.9 }[this.sim.diffId] || 1);
+    this.gapK = S.bossGap * ({ easy: 1.2, hard: 0.9 }[this.sim.diffId] || 1) * (def.gapK || 1);
     const K = { ...KINDS.brute, hp, dmg: def.dmg, spd: def.spd, r: def.r, coin: def.coin, heavy: true };
     const x = rm.x + nx * rm.rx * 0.28, z = rm.z + nz * rm.rz * 0.28;
     const e = { id: this.sim.nextId++, kind: 'boss', K, v: def.model, x, y: 0, z, vy: 0, kvx: 0, kvz: 0, rot: Math.atan2(-nx, -nz),
@@ -90,7 +133,16 @@ class BossBrain {
       const C = this.ch; C.t += dt; const u = Math.min(1, C.t / C.dur);
       e.x = lerp(C.x0, C.x1, u); e.z = lerp(C.z0, C.z1, u); this.walk = 1.6; e.atk = 0.8;
       for (const q of this.players()) if (!this.chargeHit.has(q.id) && Math.hypot(q.x - e.x, q.z - e.z) < e.r + 1.1) { this.chargeHit.add(q.id); this.hitP(q, this.dmg(1), e.x, e.z, e.r + 1.5, 'charge', 13); }
-      if (u >= 1) { this.st = 'rec'; this.T = 1.0 / k; e.st = 'rec'; this.emit({ a: 'chargeend', x: e.x, z: e.z, r: 3.2 }); for (const q of this.players()) if (!this.chargeHit.has(q.id) && Math.hypot(q.x - e.x, q.z - e.z) < 3.4) this.hitP(q, this.dmg(0.6), e.x, e.z, 3.6, 'slam', 9); }
+      if (u >= 1) {
+        this.st = 'rec'; this.T = 1.0 / k; e.st = 'rec'; this.emit({ a: 'chargeend', x: e.x, z: e.z, r: 3.2 }); for (const q of this.players()) if (!this.chargeHit.has(q.id) && Math.hypot(q.x - e.x, q.z - e.z) < 3.4) this.hitP(q, this.dmg(0.6), e.x, e.z, 3.6, 'slam', 9);
+        // Thunder Dash: in later phases it turns and dashes again right away
+        const q = this.chainN > 0 ? this.nearest(e) : null;
+        if (q) { this.chainN--; this.st = 'wind'; e.st = 'wind'; this.mv = 'charge'; this.aimCharge(e, q, 0.5 / k); this.emit({ a: 'wind', mv: 'charge', dur: this.T }); }
+      }
+    } else if (this.st === 'cast') {     // channelling: a beam turning, a whirlpool pulling, a storm calling down lightning
+      const C = this.cast; this.T -= dt; this.walk = 0; e.atk = damp(e.atk, 0.45, 5, dt);
+      if (C) { C.t += dt; if (C.tick) C.tick(dt, C.t); }
+      if (this.T <= 0) { if (C && C.end) C.end(); this.cast = null; this.st = 'rec'; this.T = ((C && C.rec) || 0.9) / k; e.st = 'rec'; }
     } else if (this.st === 'rec') {
       this.T -= dt; this.walk = 0; e.atk = damp(e.atk, 0, 4, dt);
       if (this.T <= 0) { this.st = 'chase'; e.st = 'move'; this.cd = this.gap(); }
@@ -99,7 +151,8 @@ class BossBrain {
   gap() { const base = [1.7, 1.35, 1.05][this.phase - 1]; return (base + Math.random() * 0.6) * this.gapK / (this.enraged ? 1.2 : 1); }
   choose(e, p, d) {
     const W = { slam: d < 6.5 ? 4 : 0.4, line: 2.2, rain: this.phase > 1 ? 2.4 : 1.4, charge: d > 7 ? 3 : 0.7, sweep: d < 7.5 ? 3 : 0.5, spit: d > 5 ? 2.6 : 1,
-      nova: d < 4.5 ? 1 : 2.8, blink: d > 6 ? 3.4 : 1.1, skulls: d > 5 ? 2.6 : 1.2 };
+      nova: d < 4.5 ? 1 : 2.8, blink: d > 6 ? 3.4 : 1.1, skulls: d > 5 ? 2.6 : 1.2,
+      ripple: 2.6, pull: d < 9 ? 2.4 : 1.6, beam: d < 10 ? 2.6 : 1.6, cross: 2.6, bolts: d > 5 ? 3 : 1.8, burst: 2.4 };
     const opts = this.def.moves.filter(m => m !== this.last);
     let tot = 0; for (const m of opts) tot += W[m]; let r = Math.random() * tot, mv = opts[0];
     for (const m of opts) { r -= W[m]; if (r <= 0) { mv = m; break; } }
@@ -125,10 +178,7 @@ class BossBrain {
       for (const [x, z] of pts) this.sim.emit('tele', { shape: 'circle', x, z, r: 2.3, dur: this.T, col: '#ff3030' });
       this.emit({ a: 'rain', pts, r: 2.3, dur: this.T });
     } else if (mv === 'charge') {
-      this.T = 0.85 / k; const yaw = e.rot, want = clamp(d + 4, 7, 17);
-      const f = this.g.map.ray(e.x, e.z, e.x + Math.sin(yaw) * want, e.z + Math.cos(yaw) * want, e.r * 0.8), L = Math.max(2, want * f);
-      this.S = { yaw, l: L };
-      this.sim.emit('tele', { shape: 'rect', x: e.x, z: e.z, yaw, w: e.r * 2 + 0.6, l: L + 1, dur: this.T, col: '#ff3030' });
+      this.aimCharge(e, p, 0.85 / k); this.chainN = this.def.chain ? this.def.chain[this.phase - 1] : 0;
     } else if (mv === 'sweep') {
       this.T = 1.15 / k; this.S = { x: e.x, z: e.z, r: 6.3 };
       this.sim.emit('tele', { shape: 'circle', x: e.x, z: e.z, r: 6.3, dur: this.T, col: '#ff3030' });
@@ -145,6 +195,25 @@ class BossBrain {
       this.sim.emit('tele', { shape: 'circle', x: tx, z: tz, r: 4.2, dur: this.T, col: '#b46bff' });
     } else if (mv === 'skulls') {
       this.T = 0.75 / k; this.S = { n: [6, 8, 10][this.phase - 1] };
+    } else if (mv === 'ripple') {     // rings roll out from the boss, each with a gap to slip through
+      this.T = 0.85 / k; this.S = { x: e.x, z: e.z };
+      this.sim.emit('tele', { shape: 'circle', x: e.x, z: e.z, r: 3.4, dur: this.T, col: '#ff3030' });
+    } else if (mv === 'pull') {       // a whirlpool / black hole drags everyone toward the boss, then bursts: run out of the circle
+      const r = this.phase > 1 ? 4.6 : 4.0, dur = 2.1; this.T = 0.6 / k; this.S = { x: e.x, z: e.z, r, R: 15, dur };
+      this.sim.emit('tele', { shape: 'circle', x: e.x, z: e.z, r, dur: this.T + dur, col: '#ff3030' });
+    } else if (mv === 'beam') {       // one, two or three beams sweep around the boss
+      const n = [1, 2, 3][this.phase - 1], yaws = []; for (let i = 0; i < n; i++) yaws.push(e.rot + i * TAU / n);
+      this.T = 0.95 / k; this.S = { x: e.x, z: e.z, yaws, dir: Math.random() < 0.5 ? 1 : -1, w: 1.6 };
+      for (const y of yaws) this.sim.emit('tele', { shape: 'rect', x: e.x + Math.sin(y) * 1.2, z: e.z + Math.cos(y) * 1.2, yaw: y, w: 1.6, l: beamLen(this.g.map, e.x, e.z, y) - 1.2, dur: this.T, col: '#ff3030' });
+    } else if (mv === 'cross') {      // lines of spikes in a cross, then again, turned
+      const n = this.phase > 1 ? 6 : 4, ns = this.phase > 2 ? 3 : 2, step = TAU / n, sets = [];
+      for (let s = 0; s < ns; s++) { const ys = []; for (let i = 0; i < n; i++) ys.push(e.rot + i * step + s * step / ns); sets.push(ys); }
+      this.T = 0.95 / k; this.S = { x: e.x, z: e.z, sets, l: 17, w: 2.4 };
+      for (const y of sets[0]) this.sim.emit('tele', { shape: 'rect', x: e.x + Math.sin(y) * 1.2, z: e.z + Math.cos(y) * 1.2, yaw: y, w: 2.4, l: 17, dur: this.T, col: '#ff3030' });
+    } else if (mv === 'bolts') {      // lightning falls where everyone stands, again and again: keep moving
+      this.T = 0.55 / k; this.S = { n: [4, 5, 6][this.phase - 1], gap: [0.5, 0.44, 0.38][this.phase - 1] };
+    } else if (mv === 'burst') {      // rings of projectiles in every direction, each ring turned a little: weave between them
+      this.T = 0.6 / k; this.S = { n: [10, 12, 14][this.phase - 1], v: this.phase > 2 ? 4 : 3 };
     }
     this.emit({ a: 'wind', mv, dur: this.T, name: this.def.names[mv] });
   }
@@ -156,16 +225,13 @@ class BossBrain {
       for (const q of this.players()) if (Math.hypot(q.x - S.x, q.z - S.z) < S.r + 0.4) this.hitP(q, this.dmg(1), S.x, S.z, S.r + 0.6, 'slam', 11);
     } else if (mv === 'line') {
       this.emit({ a: 'line', x: S.x, z: S.z, yaws: S.yaws, l: S.l, w: S.w });
-      for (const q of this.players()) for (const y of S.yaws) {
-        const dx = q.x - S.x, dz = q.z - S.z, f = dx * Math.sin(y) + dz * Math.cos(y), s = Math.abs(dx * Math.cos(y) - dz * Math.sin(y));
-        if (f > 0 && f < S.l + 1.2 && s < S.w / 2 + 0.45) { this.hitP(q, this.dmg(0.8), S.x + Math.sin(y) * f, S.z + Math.cos(y) * f, S.w / 2 + 0.6, 'line', 7); break; }
-      }
+      this.lines(S.x, S.z, S.yaws, S.l, S.w, 0.8);
     } else if (mv === 'rain') {
       this.emit({ a: 'rainhit', pts: S.pts, r: S.r });
       for (const q of this.players()) for (const [x, z] of S.pts) if (Math.hypot(q.x - x, q.z - z) < S.r + 0.35) { this.hitP(q, this.dmg(0.65), x, z, S.r + 0.6, 'rain', 6); break; }
     } else if (mv === 'charge') {
       this.st = 'charge'; e.st = 'lunge'; this.chargeHit.clear();
-      this.ch = { x0: e.x, z0: e.z, x1: e.x + Math.sin(S.yaw) * S.l, z1: e.z + Math.cos(S.yaw) * S.l, t: 0, dur: S.l / (24 * k) };
+      this.ch = { x0: e.x, z0: e.z, x1: e.x + Math.sin(S.yaw) * S.l, z1: e.z + Math.cos(S.yaw) * S.l, t: 0, dur: S.l / ((this.def.chSpd || 24) * k) };
       e.rot = S.yaw; this.emit({ a: 'charge', x: e.x, z: e.z, yaw: S.yaw, l: S.l, dur: this.ch.dur });
     } else if (mv === 'sweep') {
       this.emit({ a: 'sweep', x: S.x, z: S.z, r: S.r });
@@ -194,8 +260,104 @@ class BossBrain {
       }
       this.emit({ a: 'skulls', x: e.x, z: e.z });
       this.T = 0.75 / k;
+    } else if (mv === 'ripple') {
+      const R = this.rm, n = [3, 4, 5][this.phase - 1], spd = 6.4 + 0.8 * (k - 1), gapW = 3.6, w = 0.5, pl = this.players();
+      const Rmax = Math.hypot(Math.abs(S.x - R.x) + R.rx, Math.abs(S.z - R.z) + R.rz) + 1;
+      // the first gap opens near someone, every next one a bit to the side
+      const tq = pl[(Math.random() * pl.length) | 0];
+      let gap = tq ? Math.atan2(tq.x - S.x, tq.z - S.z) + rand(-0.6, 0.6) : Math.random() * TAU;
+      const rings = [];
+      for (let i = 0; i < n; i++) { rings.push([i * 0.95, gap]); gap += (Math.random() < 0.5 ? -1 : 1) * rand(0.45, 0.85); }
+      this.emit({ a: 'ripple', x: S.x, z: S.z, rings, spd, gapW, w, Rmax });
+      const hit = rings.map(() => new Set());
+      this.act.push({ t: 0, dur: rings[n - 1][0] + Rmax / spd + 0.1, tick: (t) => {
+        for (let i = 0; i < n; i++) {
+          const rr = (t - rings[i][0]) * spd; if (rr <= 0.3 || rr > Rmax) continue;
+          for (const q of this.players()) {
+            if (hit[i].has(q.id)) continue;
+            const dx = q.x - S.x, dz = q.z - S.z, dd = Math.hypot(dx, dz) || 1;
+            if (Math.abs(dd - rr) > w + 0.4) continue;
+            if (Math.abs(wrapAngle(Math.atan2(dx, dz) - rings[i][1])) * dd < gapW / 2 - 0.35) continue;     // slipped through the gap
+            hit[i].add(q.id); this.hitP(q, this.dmg(0.55), S.x + dx / dd * rr, S.z + dz / dd * rr, w + 0.9, 'ripple', 9);
+          }
+        }
+      } });
+      this.T = 0.8 / k;
+    } else if (mv === 'pull') {
+      this.emit({ a: 'pull', x: S.x, z: S.z, r: S.r, R: S.R, dur: S.dur });
+      this.st = 'cast'; this.T = S.dur; e.st = 'wind';
+      this.cast = { t: 0, rec: 1.0, stop: () => this.emit({ a: 'castoff' }), end: () => {
+        this.emit({ a: 'pullboom', x: S.x, z: S.z, r: S.r });
+        for (const q of this.players()) if (Math.hypot(q.x - S.x, q.z - S.z) < S.r + 0.4) this.hitP(q, this.dmg(1.15), S.x, S.z, S.r + 0.6, 'slam', 13);
+      } };
+    } else if (mv === 'beam') {
+      const dur = 3.4, w = (0.8 + 0.12 * this.phase) * S.dir * Math.min(1.25, k), hitT = new Map(), map = this.g.map;
+      this.emit({ a: 'beam', x: S.x, z: S.z, yaws: S.yaws, w, dur, bw: S.w });
+      this.st = 'cast'; this.T = dur; e.st = 'wind';
+      this.cast = { t: 0, rec: 1.0, stop: () => this.emit({ a: 'castoff' }), tick: (dt, t) => {
+        e.rot = S.yaws[0] + w * t;
+        for (const [id, v] of hitT) hitT.set(id, v - dt);
+        for (const q of this.players()) {
+          if ((hitT.get(q.id) || 0) > 0) continue;
+          for (const y of S.yaws) {
+            const yy = y + w * t, sx = Math.sin(yy), cz = Math.cos(yy), dx = q.x - S.x, dz = q.z - S.z, f = dx * sx + dz * cz, s = Math.abs(dx * cz - dz * sx);
+            if (f > 0.8 && s < S.w / 2 + 0.4 && f < beamLen(map, S.x, S.z, yy) + 0.4) { hitT.set(q.id, 0.5); this.hitP(q, this.dmg(0.4), S.x + sx * f, S.z + cz * f, S.w / 2 + 0.8, 'beam', 6); break; }
+          }
+        }
+      } };
+    } else if (mv === 'cross') {
+      const hitSet = i => { const ys = S.sets[i]; this.emit({ a: 'line', x: S.x, z: S.z, yaws: ys, l: S.l, w: S.w }); this.lines(S.x, S.z, ys, S.l, S.w, 0.75); };
+      hitSet(0);
+      const gapT = 0.75 / Math.min(1.2, k);
+      this.st = 'cast'; this.T = gapT * (S.sets.length - 1) + 0.1; e.st = 'wind'; this.cast = { t: 0, rec: 0.9 };
+      for (let i = 1; i < S.sets.length; i++) {
+        this.later(gapT * (i - 1), () => { if (this.dead) return; for (const y of S.sets[i]) this.sim.emit('tele', { shape: 'rect', x: S.x + Math.sin(y) * 1.2, z: S.z + Math.cos(y) * 1.2, yaw: y, w: S.w, l: S.l, dur: gapT, col: '#ff3030' }); });
+        this.later(gapT * i, () => { if (!this.dead) hitSet(i); });
+      }
+    } else if (mv === 'bolts') {
+      const n = S.n, gap = S.gap / Math.min(1.2, k);
+      this.st = 'cast'; this.T = (n - 1) * gap + 0.85; e.st = 'wind'; this.cast = { t: 0, rec: 0.8 };
+      this.emit({ a: 'storm', x: e.x, z: e.z, dur: this.T });
+      for (let i = 0; i < n; i++) this.later(i * gap, () => {
+        if (this.dead) return;
+        for (const q of this.players()) {
+          const x = q.x + rand(-0.4, 0.4), z = q.z + rand(-0.4, 0.4), r = 1.9;
+          this.sim.emit('tele', { shape: 'circle', x, z, r, dur: 0.72, col: '#ff3030' });
+          this.later(0.72, () => { if (this.dead) return; this.emit({ a: 'bolt', x, z, r }); for (const o of this.players()) if (Math.hypot(o.x - x, o.z - z) < r + 0.35) this.hitP(o, this.dmg(0.5), x, z, r + 0.6, 'bolt', 6); });
+        }
+      });
+    } else if (mv === 'burst') {
+      const n = S.n, vol = S.v, gap = 0.42, el = this.def.elem, pc = this.def.pcol;
+      this.st = 'cast'; this.T = (vol - 1) * gap + 0.35; e.st = 'wind'; this.cast = { t: 0, rec: 0.8 };
+      let off = Math.random() * TAU;
+      for (let v = 0; v < vol; v++) this.later(v * gap, () => {
+        if (this.dead) return;
+        for (let i = 0; i < n; i++) {
+          const y = off + i * TAU / n, sp = 7.2;
+          const pr = { id: this.sim.nextId++, x: e.x + Math.sin(y) * 1.8, z: e.z + Math.cos(y) * 1.8, vx: Math.sin(y) * sp, vz: Math.cos(y) * sp, t: 0, life: 2.6, dmg: this.dmg(0.38), r: 0.8, elem: el };
+          this.sim.proj.push(pr); this.sim.emit('eproj', { id: pr.id, x: pr.x, z: pr.z, vx: pr.vx, vz: pr.vz, life: pr.life, src: e.id, elem: el, big: true, col: pc && pc[0], rim: pc && pc[1] });
+        }
+        off += TAU / n / 3;
+        this.emit({ a: 'burst', x: e.x, z: e.z });
+      });
     }
   }
+  // spikes along straight lines from (x, z): everyone standing in one is hit once
+  lines(x, z, yaws, l, w, m) {
+    for (const q of this.players()) for (const y of yaws) {
+      const dx = q.x - x, dz = q.z - z, f = dx * Math.sin(y) + dz * Math.cos(y), s = Math.abs(dx * Math.cos(y) - dz * Math.sin(y));
+      if (f > 0 && f < l + 1.2 && s < w / 2 + 0.45) { this.hitP(q, this.dmg(m), x + Math.sin(y) * f, z + Math.cos(y) * f, w / 2 + 0.6, 'line', 7); break; }
+    }
+  }
+  // aim a charge at a player: the warning lane stops at walls
+  aimCharge(e, p, T) {
+    const d = Math.hypot(p.x - e.x, p.z - e.z), yaw = Math.atan2(p.x - e.x, p.z - e.z), want = clamp(d + 4, 7, 17);
+    e.rot = yaw; this.T = T;
+    const f = this.g.map.ray(e.x, e.z, e.x + Math.sin(yaw) * want, e.z + Math.cos(yaw) * want, e.r * 0.8), L = Math.max(2, want * f);
+    this.S = { yaw, l: L };
+    this.sim.emit('tele', { shape: 'rect', x: e.x, z: e.z, yaw, w: e.r * 2 + 0.6, l: L + 1, dur: T, col: '#ff3030' });
+  }
+  nearest(e) { let b = null, bd = 1e9; for (const q of this.players()) { const d = Math.hypot(q.x - e.x, q.z - e.z); if (d < bd) { bd = d; b = q; } } return b; }
   // the shield: minions crawl out and the boss only takes a little damage until the team kills them all
   summon(e) {
     const np = this.players().length || 1, n = Math.min(10, 3 + np * 2 + (this.phase === 3 ? 2 : 0)), pts = this.g.map.spawnPts(this.room, Math.min(5, n), this.players(), Math.random);
@@ -217,7 +379,7 @@ class BossBrain {
   onDeath(e) {
     if (this.dead) return; this.dead = true; this.shield = false; this.walk = 0;
     for (const m of this.sim.enemies) if (m !== e && m.st !== 'dead') this.sim.kill(m, { kb: 6, kx: m.x - e.x, kz: m.z - e.z, elem: 'normal' });
-    this.sim.queue.length = 0; this.sim.proj.length = 0;
+    this.sim.queue.length = 0; this.sim.proj.length = 0; this.act.length = 0; this.pending.length = 0; this.cast = null;
     this.sim.giveCoins(Math.round(this.def.coin * this.D.coin * this.SC.coin * this.SC.reward * 2));
     this.emit({ a: 'death', x: e.x, z: e.z });
     this.winT = 4.6;
@@ -225,12 +387,13 @@ class BossBrain {
   update(dt) {
     const e = this.e;
     for (let i = this.pending.length - 1; i >= 0; i--) { const q = this.pending[i]; q.t -= dt; if (q.t <= 0) { this.pending.splice(i, 1); q.f(); } }
+    for (let i = this.act.length - 1; i >= 0; i--) { const A = this.act[i]; A.t += dt; A.tick(A.t); if (A.t >= A.dur) this.act.splice(i, 1); }
     if (this.st === 'intro') {
       this.T -= dt; e.spawn = clamp(1 - this.T / INTRO, 0, 1); e.st = 'rise';
       if (this.T <= 0) { this.st = 'rec'; this.T = 0.6; e.st = 'rec'; e.spawn = 1; this.emit({ a: 'roar', x: e.x, z: e.z }); }
     }
     e.walk = damp(e.walk, this.walk, 8, dt);
-    if (this.shield && !this.dead) { this.shieldT += dt; if (this.shieldT > 1.5 && (this.minionsLeft() === 0 || this.shieldT > 28)) { this.shield = false; this.stunT = 3.5; this.st = 'stun'; this.emit({ a: 'shield', on: false, x: e.x, z: e.z }); } }
+    if (this.shield && !this.dead) { this.shieldT += dt; if (this.shieldT > 1.5 && (this.minionsLeft() === 0 || this.shieldT > 28)) { this.shield = false; this.stunT = 3.5; this.st = 'stun'; if (this.cast && this.cast.stop) this.cast.stop(); this.cast = null; this.emit({ a: 'shield', on: false, x: e.x, z: e.z }); } }
     if (this.winT > 0) { this.winT -= dt; if (this.winT <= 0) { this.winT = -1; this.sim.paused = true; this.g.emit('win', { wave: this.sim.wave, coins: this.sim.coins }); } }
   }
 }
@@ -246,7 +409,7 @@ class BossView {
     this.g = game; this.def = def; this.name = def.name; this.title = def.title; this.hpf = 1; this.shield = false; this.enraged = false; this.stunned = false;
     this.introT = INTRO; this.deathT = -1; this.timers = []; this.e = null; this.cols = def.cols; this.dead = false;
     this.grp = new THREE.Group(); this.mid = new THREE.Group(); this.body = new THREE.Group(); this.grp.add(this.mid); this.mid.add(this.body);
-    this.parts = []; this.build(def); game.stage.scene.add(this.grp); this.grp.visible = false;
+    this.parts = []; this.spin = []; this.puffs = []; this.rips = []; this.beams = []; this.myRifts = []; this.build(def); game.stage.scene.add(this.grp); this.grp.visible = false;
     // the shield bubble
     this.shMat = new THREE.ShaderMaterial({ vertexShader: SHIELD_VS, fragmentShader: SHIELD_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { col: { value: new THREE.Color(def.cols[1]) }, alpha: { value: 0 }, time: { value: 0 } } });
     this.shMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), this.shMat); this.shMesh.position.y = 0.8; this.shMesh.scale.setScalar(1.25); fxLayer(this.shMesh); this.mid.add(this.shMesh); this.shK = 0;
@@ -309,6 +472,109 @@ class BossView {
       });
       [[-0.55, 0.2, -0.55], [0.5, 0.35, -0.55], [0.1, 0.1, -0.85], [-0.25, 0.55, -0.6], [0.6, -0.1, -0.3]].forEach((dir) => along(add(sac, spore, true), dir, 0.49));
       const collar = new THREE.TorusGeometry(0.46, 0.06, 6, 18); const c = add(collar, moss); c.rotation.x = Math.PI / 2; c.position.y = 0.5;
+    } else if (def.look === 'tide') {
+      // The Tidecaller: a crown of coral, scallop-shell pauldrons, barnacles, kelp down its back, a trident and water orbs circling it
+      const coral = T('#ff7a6a', { emissive: '#a02a2a', ei: 0.25 }), coralL = T('#ffb08a'), shell = T('#f2dcc4'), kelp = T('#2a7a52'), barn = T('#cfc6b4'), metal = T('#3aa8a8', { emissive: '#0a4a5a', ei: 0.3 }), glow = G('#8af8ff'), glowW = G('#e8ffff');
+      const st = new THREE.CylinderGeometry(0.022, 0.04, 0.3, 6); st.translate(0, 0.15, 0);
+      const knob = new THREE.SphereGeometry(0.04, 8, 6);
+      [[-0.28, 1, 0.05, 0.9], [-0.12, 1, 0.12, 1.15], [0.05, 1, 0.14, 1.3], [0.2, 1, 0.08, 1.05], [0.32, 1, -0.05, 0.85], [-0.05, 1, -0.22, 0.9]].forEach(([x, y, z, k], i) => {
+        const dir = new THREE.Vector3(x, y, z).normalize(), m = along(add(st, i % 2 ? coral : coralL), [x, y, z], 0.46); m.scale.setScalar(k);
+        const tip = add(knob, i % 2 ? coralL : coral); tip.position.copy(m.position).addScaledVector(dir, 0.3 * k);
+        const b = add(st, coral); b.position.copy(m.position).addScaledVector(dir, 0.13 * k); b.quaternion.copy(m.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, i % 2 ? 0.8 : -0.8))); b.scale.setScalar(k * 0.6);
+      });
+      const sg = new THREE.SphereGeometry(0.24, 16, 8, 0, TAU, 0, Math.PI / 2);
+      { const p = sg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), q = 1 + 0.08 * Math.abs(Math.sin(Math.atan2(z, x) * 6)); p.setX(i, x * q); p.setZ(i, z * q); } sg.computeVertexNormals(); }
+      for (const sx of [-1, 1]) { const m = add(sg, shell); m.position.set(sx * 0.44, 0.96, -0.02); m.rotation.set(0, 0, -sx * 0.7); m.scale.set(1, 0.55, 1.1); }
+      const bg = new THREE.CylinderGeometry(0.035, 0.055, 0.05, 7); bg.translate(0, 0.025, 0);
+      [[-0.5, 0.2, 0.55], [0.55, 0.05, 0.5], [0.3, -0.3, 0.75], [-0.6, 0.5, -0.3], [0.65, 0.55, -0.2], [-0.2, 0.1, -0.85], [0.25, 0.4, -0.8]].forEach(dir => along(add(bg, barn), dir, 0.49));
+      const kg = new THREE.BoxGeometry(0.06, 0.55, 0.012, 1, 6, 1);
+      { const p = kg.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) + Math.sin(y * 9) * 0.03); p.setZ(i, p.getZ(i) - (y - 0.28) * (y - 0.28) * 0.35); } kg.translate(0, -0.27, 0); kg.computeVertexNormals(); }
+      for (let i = 0; i < 6; i++) { const a = (i - 2.5) * 0.32, m = add(kg, kelp); m.position.set(Math.sin(a) * 0.42, 0.92, -Math.cos(a) * 0.38); m.rotation.set(0.25, a, 0); m.scale.setScalar(0.8 + (i % 3) * 0.2); }
+      const pole = add(new THREE.CylinderGeometry(0.022, 0.026, 1.7, 6), metal); pole.position.set(0.64, 0.8, 0.16);
+      const prong = new THREE.ConeGeometry(0.03, 0.22, 5); prong.translate(0, 0.11, 0);
+      for (const sx of [-1, 0, 1]) { const m = add(prong, metal); m.position.set(0.64 + sx * 0.08, 1.64 + (sx ? -0.03 : 0), 0.16); m.rotation.z = -sx * 0.15; }
+      const bar = add(new THREE.BoxGeometry(0.2, 0.025, 0.025), metal); bar.position.set(0.64, 1.64, 0.16);
+      const gem = add(new THREE.OctahedronGeometry(0.05, 0), glowW, true); gem.position.set(0.64, 1.57, 0.16);
+      this.orbit = new THREE.Group(); this.orbit.position.y = 0.92; this.body.add(this.orbit); this.orbCol = '#8af0ff';
+      for (let i = 0; i < 4; i++) { const o = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), i % 2 ? glow : glowW); fxLayer(o); const a = i * TAU / 4; o.position.set(Math.cos(a) * 0.82, Math.sin(i * 2.1) * 0.1, Math.sin(a) * 0.82); this.orbit.add(o); this.parts.push(o); }
+    } else if (def.look === 'gear') {
+      // Gearjaw: turning cogs where the top of its head should be, a smoking chimney, riveted iron plates, a furnace grille glowing in its belly
+      const iron = T('#4a4a54'), ironD = T('#2e2e36'), brass = T('#c8963a', { emissive: '#5a3a0a', ei: 0.2 }), hot = G('#ffb02a');
+      const parts = [new THREE.TorusGeometry(0.2, 0.05, 6, 20).toNonIndexed().rotateX(Math.PI / 2), new THREE.CylinderGeometry(0.06, 0.06, 0.1, 10).toNonIndexed()];
+      for (let i = 0; i < 10; i++) parts.push(new THREE.BoxGeometry(0.07, 0.07, 0.09).toNonIndexed().translate(0, 0, 0.26).rotateY(i / 10 * TAU));
+      for (let i = 0; i < 4; i++) parts.push(new THREE.BoxGeometry(0.03, 0.03, 0.4).toNonIndexed().rotateY(i * Math.PI / 4));
+      const cg = merge(parts);
+      for (const [x, y, z, rx, rz, sc, v, mat] of [[0, 1.17, 0.02, 0.15, 0, 1, 1.6, brass], [-0.3, 1.07, -0.18, 0.3, 0.5, 0.6, -2.7, iron], [0.28, 1.09, -0.2, 0.25, -0.55, 0.5, -3.1, brass]]) {
+        const piv = new THREE.Group(); piv.position.set(x, y, z); piv.rotation.set(rx, 0, rz); this.body.add(piv);
+        const m = new THREE.Mesh(cg, mat); m.castShadow = true; m.scale.setScalar(sc); piv.add(m); this.parts.push(m); this.spin.push({ m, ax: 'y', v });
+      }
+      const ch = add(new THREE.CylinderGeometry(0.07, 0.09, 0.5, 10), ironD); ch.position.set(0.18, 1.06, -0.42); ch.rotation.x = -0.25;
+      const rim = add(new THREE.TorusGeometry(0.08, 0.022, 6, 12), brass); rim.position.set(0.18, 1.3, -0.48); rim.rotation.x = Math.PI / 2 - 0.25;
+      this.puffs.push({ o: rim, rate: 14, mk: p => ({ x: p.x, y: p.y + 0.2, z: p.z, vx: rand(-0.3, 0.3), vy: rand(1.5, 2.6), vz: rand(-0.3, 0.3), life: rand(0.9, 1.5), s0: 0.5, s1: 1.6, col: '#3a3438', a: 0.5, f: PF.smoke, add: false, drag: 1 }) });
+      const plate = new THREE.BoxGeometry(0.34, 0.05, 0.26), rivet = new THREE.SphereGeometry(0.018, 6, 4);
+      [[0, 0.25, 1, 1.15], [-0.75, 0.35, 0.45, 0.9], [0.75, 0.35, 0.45, 0.9], [-0.7, -0.1, -0.6, 0.85], [0.7, -0.1, -0.6, 0.85]].forEach(([x, y, z, k], i) => {
+        const m = along(add(plate, i ? iron : ironD), [x, y, z], 0.5); m.scale.setScalar(k);
+        for (const [rx, rz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const r = add(rivet, brass); r.position.set(rx * 0.14, 0.03, rz * 0.1).applyQuaternion(m.quaternion).multiplyScalar(k).add(m.position); }
+      });
+      const gr = along(add(new THREE.BoxGeometry(0.3, 0.03, 0.2), hot, true), [0, -0.2, 1], 0.5);
+      for (let i = 0; i < 4; i++) { const b = add(new THREE.BoxGeometry(0.02, 0.05, 0.22), ironD); b.position.set(-0.105 + i * 0.07, 0.02, 0).applyQuaternion(gr.quaternion).add(gr.position); b.quaternion.copy(gr.quaternion); }
+      this.puffs.push({ o: gr, rate: 10, mk: p => ({ x: p.x + rand(-0.15, 0.15), y: p.y, z: p.z + rand(-0.15, 0.15), vx: rand(-0.8, 0.8), vy: rand(0.5, 2), vz: rand(-0.8, 0.8), life: rand(0.3, 0.6), s0: 0.07, s1: 0.02, col: Math.random() < 0.5 ? '#ffd27a' : '#ff8a1a', f: PF.spark, st: 0.03, g: 4 }) });
+      for (const sx of [-1, 1]) { const pp = add(new THREE.CylinderGeometry(0.04, 0.04, 0.32, 8), brass); pp.position.set(sx * 0.38, 1.02, -0.2); pp.rotation.set(-0.4, 0, sx * 0.35); }
+    } else if (def.look === 'sand') {
+      // The Sand King: a striped royal headdress, a broad golden collar with gems, bandages, a sun disc on its brow and a crook
+      const gold = T('#e8b840', { emissive: '#7a4a0a', ei: 0.25 }), blue = T('#2a4aa8'), wrap = T('#e6dcc0'), wrapD = T('#bfb294'), sun = G('#ffe070'), gem = G('#4ad8ff');
+      const hd = add(new THREE.SphereGeometry(0.535, 22, 10, 0, TAU, 0, Math.PI * 0.36), gold); hd.position.y = 0.74;
+      for (const th of [0.42, 0.72, 1.0]) { const r = add(new THREE.TorusGeometry(0.538 * Math.sin(th), 0.014, 5, 30), blue); r.rotation.x = Math.PI / 2; r.position.y = 0.74 + 0.538 * Math.cos(th); }
+      const flap = new THREE.BoxGeometry(0.15, 0.44, 0.05), stripe = new THREE.BoxGeometry(0.155, 0.03, 0.056);
+      for (const sx of [-1, 1]) {
+        const f = add(flap, gold); f.position.set(sx * 0.5, 0.68, 0.1); f.rotation.set(0.05, sx * 0.55, sx * 0.06);
+        for (let i = 0; i < 3; i++) { const b = add(stripe, blue); b.position.set(0, 0.13 - i * 0.12, 0).applyQuaternion(f.quaternion).add(f.position); b.quaternion.copy(f.quaternion); }
+      }
+      const tail = add(new THREE.BoxGeometry(0.3, 0.38, 0.05), gold); tail.position.set(0, 0.84, -0.5); tail.rotation.x = 0.3;
+      const cl = add(new THREE.CylinderGeometry(0.47, 0.6, 0.13, 26, 1, true), new THREE.MeshToonMaterial({ color: '#e8b840', side: THREE.DoubleSide })); cl.position.y = 0.42;
+      for (const [r, y] of [[0.475, 0.485], [0.6, 0.355]]) { const t = add(new THREE.TorusGeometry(r, 0.02, 5, 30), blue); t.rotation.x = Math.PI / 2; t.position.y = y; }
+      for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.32, m = add(new THREE.OctahedronGeometry(0.035, 0), gem, true); m.position.set(Math.sin(a) * 0.55, 0.42, Math.cos(a) * 0.55); }
+      along(add(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 16), sun, true), [0, 0.62, 0.78], 0.54);
+      for (const [tilt, yaw, k] of [[0.35, 0.4, 1], [-0.3, -0.6, 0.97], [0.18, 1.9, 0.94]]) { const t = add(new THREE.TorusGeometry(0.5, 0.022, 4, 30), k > 0.99 ? wrap : wrapD); t.rotation.set(Math.PI / 2 + tilt, 0, yaw); t.position.y = 0.6; t.scale.setScalar(k); }
+      const pole = add(new THREE.CylinderGeometry(0.022, 0.026, 1.5, 6), gold); pole.position.set(0.62, 0.75, 0.2);
+      const hook = add(new THREE.TorusGeometry(0.1, 0.022, 6, 14, Math.PI * 1.3), gold); hook.position.set(0.53, 1.5, 0.2); hook.rotation.z = -0.4;
+      for (let i = 0; i < 4; i++) { const b = add(new THREE.CylinderGeometry(0.03, 0.03, 0.04, 8), blue); b.position.set(0.62, 0.35 + i * 0.3, 0.2); }
+    } else if (def.look === 'storm') {
+      // Thunderhead: a storm cloud for a crown (lightning flickers inside it), copper lightning rods, a coil on its back, crystals circling it
+      const cloud = T('#4a5468'), cloudL = T('#6a7488'), copper = T('#c8783a', { emissive: '#5a2a0a', ei: 0.25 }), spark = G('#c8f8ff'), sparkB = G('#6ad8ff');
+      const puff = new THREE.SphereGeometry(0.16, 12, 8);
+      this.cloud = new THREE.Group(); this.cloud.position.set(0, 1.3, -0.02); this.body.add(this.cloud);
+      [[0, 0.05, 0, 1.4], [-0.2, 0, 0.05, 1.1], [0.21, 0.01, 0.02, 1.15], [-0.08, 0.06, -0.18, 1.1], [0.12, 0.08, -0.16, 1.0], [0.34, -0.04, -0.06, 0.8], [-0.34, -0.05, -0.04, 0.85], [0.02, 0.15, 0.04, 0.95]].forEach(([x, y, z, k], i) => {
+        const m = new THREE.Mesh(puff, i % 3 ? cloud : cloudL); m.position.set(x, y, z); m.scale.set(k, k * 0.8, k); m.castShadow = true; this.cloud.add(m); this.parts.push(m);
+      });
+      for (const sx of [-1, 1]) {
+        const r = add(new THREE.CylinderGeometry(0.018, 0.026, 0.55, 6), copper); r.position.set(sx * 0.4, 1.1, -0.1); r.rotation.z = -sx * 0.4;
+        for (let i = 0; i < 3; i++) { const t = add(new THREE.TorusGeometry(0.035, 0.012, 5, 10), copper); t.position.set(sx * (0.36 + i * 0.05), 1.0 + i * 0.1, -0.1); t.rotation.set(Math.PI / 2, 0, -sx * 0.4); }
+        const tip = add(new THREE.SphereGeometry(0.045, 8, 6), spark, true); tip.position.set(sx * 0.51, 1.35, -0.1);
+        this.puffs.push({ o: tip, rate: 9, mk: p => ({ x: p.x, y: p.y, z: p.z, vx: rand(-1, 1), vy: rand(-1, 1), vz: rand(-1, 1), life: 0.14, s0: 0.5, s1: 0.2, col: '#c8f8ff', f: PF.zap, rot: rand(0, TAU), fin: 0.01 }) });
+      }
+      for (let i = 0; i < 4; i++) { const t = add(new THREE.TorusGeometry(0.1 - i * 0.015, 0.022, 6, 14), copper); t.position.set(0, 0.68 + i * 0.09, -0.5); t.rotation.x = Math.PI / 2; }
+      const ball = add(new THREE.SphereGeometry(0.06, 10, 8), sparkB, true); ball.position.set(0, 1.06, -0.5);
+      this.orbit = new THREE.Group(); this.orbit.position.y = 0.95; this.body.add(this.orbit); this.orbCol = '#c8f8ff';
+      for (let i = 0; i < 3; i++) { const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), i ? sparkB : spark); fxLayer(o); const a = i * TAU / 3; o.position.set(Math.cos(a) * 0.85, Math.sin(i * 2.1) * 0.12, Math.sin(a) * 0.85); this.orbit.add(o); this.parts.push(o); }
+    } else if (def.look === 'emperor') {
+      // The Void Emperor: a floating crown of void crystals, a halo, a royal cape, obsidian pauldrons with glowing seams and shards circling it
+      const obs = T('#241a30', { emissive: '#3a0a5a', ei: 0.35 }), goldE = T('#e8c060', { emissive: '#6a4a0a', ei: 0.3 }), glow = G('#ff8af0'), glowW = G('#fff0ff'), deep = G('#b44aff');
+      const crown = new THREE.Group(); crown.position.set(0, 1.42, 0); this.body.add(crown); this.spin.push({ m: crown, ax: 'y', v: 0.7 });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.025, 6, 24), goldE); ring.rotation.x = Math.PI / 2; ring.castShadow = true; crown.add(ring); this.parts.push(ring);
+      const cr = new THREE.OctahedronGeometry(1, 0); cr.scale(0.05, 0.16, 0.05); cr.translate(0, 0.12, 0);
+      for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, m = new THREE.Mesh(cr, i % 2 ? obs : deep); m.position.set(Math.cos(a) * 0.26, 0, Math.sin(a) * 0.26); m.scale.setScalar(i === 0 ? 1.4 : 1); if (i % 2 === 0) fxLayer(m); else m.castShadow = true; crown.add(m); this.parts.push(m); }
+      const halo = add(new THREE.TorusGeometry(0.42, 0.018, 6, 40), glow, true); halo.position.set(0, 1.0, -0.44);
+      const cp = new THREE.CylinderGeometry(0.5, 0.74, 0.86, 18, 3, true, Math.PI * 0.55, Math.PI * 0.9).toNonIndexed(), cpp = cp.attributes.position;
+      for (let i = 0; i < cpp.count; i++) if (cpp.getY(i) < -0.3) cpp.setY(i, cpp.getY(i) + Math.abs(Math.sin(Math.atan2(cpp.getX(i), cpp.getZ(i)) * 6)) * 0.1);
+      cp.computeVertexNormals(); const cm = add(cp, new THREE.MeshToonMaterial({ color: '#3a1660', side: THREE.DoubleSide })); cm.position.y = 0.42;
+      const cc = add(new THREE.TorusGeometry(0.5, 0.03, 6, 26), goldE); cc.rotation.x = Math.PI / 2; cc.position.y = 0.85;
+      for (const sx of [-1, 1]) {
+        const m = add(rockGeo(0.2, sx > 0 ? 41 : 57, 0, 0.6), obs); m.position.set(sx * 0.42, 0.98, -0.06); m.scale.set(1.15, 0.8, 1.05);
+        const seam = add(new THREE.BoxGeometry(0.22, 0.016, 0.02), glow, true); seam.position.set(sx * 0.45, 1.06, 0.08); seam.rotation.z = sx * 0.3;
+      }
+      this.orbit = new THREE.Group(); this.orbit.position.y = 0.95; this.body.add(this.orbit); this.orbCol = '#ff8af0';
+      for (let i = 0; i < 5; i++) { const o = new THREE.Mesh(cr, i % 2 ? glow : glowW); fxLayer(o); const a = i * TAU / 5; o.position.set(Math.cos(a) * 0.9, Math.sin(i * 2.1) * 0.14, Math.sin(a) * 0.9); this.orbit.add(o); this.parts.push(o); }
     } else {
       // Magma Pea Behemoth: cooled lava plates with glowing cracks and two horns
       const plate = rockGeo(0.2, 11, 0, 0.55), horn = new THREE.ConeGeometry(0.07, 0.38, 7); horn.translate(0, 0.19, 0);
@@ -345,10 +611,17 @@ class BossView {
       else if (t[3] < 0.2 || t[3] === base[3]) t.splice(0, 4, ...base);
       // the shield bubble
       this.shK = damp(this.shK, this.shield ? 1 : 0, 6, rdt); this.shMat.uniforms.alpha.value = this.shK * (0.8 + 0.2 * Math.sin(g.time * 6)); this.shMat.uniforms.time.value = g.time; this.shMesh.visible = this.shK > 0.01;
-      if (this.orbit) { this.orbit.rotation.y += gdt * 1.7; if (Math.random() < gdt * 12) { const o = this.orbit.children[(Math.random() * 3) | 0], wp = _p; o.getWorldPosition(wp); fx.spawn({ x: wp.x, y: wp.y, z: wp.z, vy: rand(0.2, 0.6), life: 0.6, s0: 0.35, s1: 0.05, col: '#7dffb0', f: 7 }); } }
+      if (this.orbit) { this.orbit.rotation.y += gdt * 1.7; if (Math.random() < gdt * 12) { const o = this.orbit.children[(Math.random() * 3) | 0], wp = _p; o.getWorldPosition(wp); fx.spawn({ x: wp.x, y: wp.y, z: wp.z, vy: rand(0.2, 0.6), life: 0.6, s0: 0.35, s1: 0.05, col: this.orbCol || '#7dffb0', f: 7 }); } }
+      for (const s of this.spin) s.m.rotation[s.ax] += s.v * gdt;
+      if (this.grp.visible && !this.dead) {
+        for (const p of this.puffs) if (Math.random() < gdt * p.rate) { p.o.getWorldPosition(_p); fx.spawn(p.mk(_p)); }
+        // lightning flickering inside the storm cloud
+        if (this.cloud && Math.random() < gdt * (this.storming > g.time ? 9 : 2)) { const C = this.cloud.children, a = C[(Math.random() * C.length) | 0], b = C[(Math.random() * C.length) | 0]; if (a !== b) { a.getWorldPosition(_p); b.getWorldPosition(_l); fx.bolt({ x: _p.x, y: _p.y, z: _p.z }, { x: _l.x, y: _l.y, z: _l.z }, { cols: this.cols, w: 0.14, dur: 0.12 }); } }
+      }
       if (this.enraged && Math.random() < gdt * 14) fx.burst(this.def.elem === 'fire' ? 'fire' : this.def.elem === 'poison' ? 'poison' : 'magic', e.x + rand(-1, 1), rand(0.5, 3), e.z + rand(-1, 1), { cols: this.cols, n: 2 });
       if (this.stunned && Math.random() < gdt * 10) fx.burst('shock', e.x + rand(-1, 1), 3.6 + rand(0, 0.6), e.z + rand(-1, 1), { n: 2 });
     }
+    this.updMoves(gdt);
     // intro: the camera swings to the boss while it climbs out of the ground
     if (this.introT > 0 && e) {
       this.introT -= rdt; const u = clamp(1 - this.introT / INTRO, 0, 1), C = this.cc;
@@ -396,30 +669,53 @@ class BossView {
           for (let s = 2; s < d.l; s += 3) this.later(s * 0.025, () => fx.burst('debris', d.x + Math.sin(y) * s, 0, d.z + Math.cos(y) * s, { n: 4 }));
         }
         sfx('shatter', d.x, d.z, 0.9); sfx('bslam', d.x, d.z, 0.7); g.shake(0.8, d.x, d.z, false); break; }
-      case 'rain':
-        for (const [x, z] of d.pts) this.later(Math.max(0, d.dur - 0.42), () => this.faller(x, z, 0.42));
-        sfx('ultcharge', undefined, undefined, 0.4); break;
+      case 'rain': {
+        const fl = el === 'spark' ? 0.9 : 0.42;     // bombs are lobbed: they fly longer
+        for (const [x, z] of d.pts) this.later(Math.max(0, d.dur - fl), () => this.faller(x, z, fl));
+        if (el === 'spark') { if (e) fx.burst('smoke', e.x, 3, e.z, { n: 6 }); sfx('throw', undefined, undefined, 0.8); }
+        sfx('ultcharge', undefined, undefined, 0.4); break; }
       case 'rainhit':
+        if (el === 'water') { for (const [x, z] of d.pts) fx.pillar({ x, z, r: d.r * 0.42, h: 5, dur: 0.65, col: '#1ab0d0', rim: '#bff8ff', a: 0.7 }); sfx('wave', d.pts[0][0], d.pts[0][1], 0.8); }
         for (const [x, z] of d.pts) { fx.ring({ x, z, r0: 0.3, r1: d.r * 1.2, dur: 0.4, cols: C, flash: false }); fx.burst('explosion', x, 0.2, z, { cols: C, scale: 0.75 }); this.themed(x, z, 0.7); fx.light({ x, y: 1, z, col: C[1], i: 4, d: 7, dur: 0.3 }); }
         sfx('explode', d.pts[0][0], d.pts[0][1], 1); g.shake(0.7, d.pts[0][0], d.pts[0][1], false); break;
       case 'charge': {
         sfx('roar', d.x, d.z, 0.8); sfx('dash', d.x, d.z, 1);
-        const n = Math.ceil(d.l / 1.2); for (let i = 0; i < n; i++) this.later(d.dur * i / n, () => { const s = i * 1.2; const x = d.x + Math.sin(d.yaw) * s, z = d.z + Math.cos(d.yaw) * s; fx.burst('dust', x, 0, z, { n: 4, scale: 1.4 }); if (el === 'fire') fx.burst('fire', x, 0.2, z, { n: 3 }); });
+        const n = Math.ceil(d.l / 1.2); for (let i = 0; i < n; i++) this.later(d.dur * i / n, () => { const s = i * 1.2; const x = d.x + Math.sin(d.yaw) * s, z = d.z + Math.cos(d.yaw) * s; fx.burst('dust', x, 0, z, { n: 4, scale: 1.4 }); if (el === 'fire') fx.burst('fire', x, 0.2, z, { n: 3 }); else if (el === 'shock') fx.burst('shock', x, 0.6, z, { n: 3 }); else if (el === 'spark') fx.burst('smoke', x, 0.4, z, { n: 2, col: '#d8d0c8' }); else if (el === 'water') this.themed(x, z, 0.3); });
+        if (el === 'shock') sfx('zap', d.x, d.z, 1);
         break; }
       case 'chargeend': fx.ring({ x: d.x, z: d.z, r0: 0.5, r1: d.r * 1.2, dur: 0.45, cols: C }); fx.burst('debris', d.x, 0, d.z, { n: 12, scale: 1.3 }); this.themed(d.x, d.z, 0.8); sfx('bslam', d.x, d.z, 1); g.shake(0.9, d.x, d.z, false); break;
       case 'sweep': {
         const m = fx.arc({ x: d.x, y: 0.8, z: d.z, yaw: 0, span: TAU * 0.98, r0: 1.4, r1: d.r, dur: 0.45, cols: C, a: 1.6 });
-        m.rotation.y = e ? e.rot : 0; if (el === 'void') { fx.burst('souls', d.x, 1, d.z, { n: 6 }); fx.burst('magic', d.x, 1, d.z, { n: 20, cols: C }); } else fx.burst('petals', d.x, 1, d.z, { n: 24, cols: ['#9aff4a', '#3f8a2a', '#c8ff4a'] }); fx.burst('dust', d.x, 0, d.z, { n: 16, scale: 1.8 });
+        m.rotation.y = e ? e.rot : 0;
+        if (el === 'void') { if (this.def.look === 'lich') fx.burst('souls', d.x, 1, d.z, { n: 6 }); fx.burst('magic', d.x, 1, d.z, { n: 20, cols: C }); }
+        else if (el === 'sand') { for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, rr = rand(1.5, d.r); fx.burst('dust', d.x + Math.sin(a) * rr, 0.2, d.z + Math.cos(a) * rr, { n: 2, col: '#d8b070', scale: 1.7 }); } sfx('gust', d.x, d.z, 1); }
+        else if (el === 'poison') fx.burst('petals', d.x, 1, d.z, { n: 24, cols: ['#9aff4a', '#3f8a2a', '#c8ff4a'] });
+        else this.themed(d.x, d.z, 1.4); fx.burst('dust', d.x, 0, d.z, { n: 16, scale: 1.8 });
         sfx('whirr', d.x, d.z, 1); sfx('heavyslash', d.x, d.z, 1); g.shake(0.8, d.x, d.z, false); break; }
       case 'spit': if (e) { fx.burst('fire', e.x, 2.5, e.z, { n: 12 }); fx.burst('smoke', e.x, 3, e.z, { n: 6 }); } sfx('explode', d.x, d.z, 0.6); break;
       case 'skulls': if (e) { fx.burst('souls', e.x, 2.6, e.z, { n: 5 }); fx.burst('magic', e.x, 2.4, e.z, { n: 14, cols: C }); } sfx('void', d.x, d.z, 0.9); break;
       case 'nova': {     // frost bursts out in a ring, leaving the space next to the giant untouched
+        if (el === 'shock') {     // Static Nova: lightning arcs out from the giant into the whole ring
+          fx.ring({ x: d.x, z: d.z, r0: d.r0, r1: d.r1 * 1.05, dur: 0.55, cols: C }); fx.ring({ x: d.x, z: d.z, r0: d.r0 * 1.4, r1: d.r1 * 0.9, dur: 0.7, cols: ['#ffffff', '#c8f8ff', '#6ad8ff'], a: 0.7 });
+          for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + rand(-0.25, 0.25), rr = rand(d.r0 + 1.5, d.r1); fx.bolt({ x: d.x + Math.sin(a) * d.r0, y: 1.2, z: d.z + Math.cos(a) * d.r0 }, { x: d.x + Math.sin(a) * rr, y: 0.15, z: d.z + Math.cos(a) * rr }, { cols: C, w: 0.22, dur: 0.28 }); fx.burst('shock', d.x + Math.sin(a) * rr, 0.5, d.z + Math.cos(a) * rr, { n: 4 }); }
+          fx.light({ x: d.x, y: 2, z: d.z, col: C[1], i: 9, d: 18, dur: 0.5 }); sfx('thunder', d.x, d.z, 1.1); sfx('zap', d.x, d.z, 1); g.shake(1, d.x, d.z, false); g.flash('#e0f4ff', 0.25); break;
+        }
         fx.ring({ x: d.x, z: d.z, r0: d.r0, r1: d.r1 * 1.05, dur: 0.6, cols: C }); fx.ring({ x: d.x, z: d.z, r0: d.r0 * 1.4, r1: d.r1 * 0.9, dur: 0.75, cols: ['#ffffff', '#dff8ff', '#8ae8ff'], a: 0.7 });
         for (const rr of [d.r0 + 1.2, (d.r0 + d.r1) / 2 + 0.4, d.r1 - 0.8]) { const pts = [], n = Math.round(rr * 2.1); for (let i = 0; i < n; i++) { const a = i / n * TAU + rr; pts.push([d.x + Math.cos(a) * rr, d.z + Math.sin(a) * rr]); } this.spikes(pts, 1.5 + rr * 0.06, 0.006); }
         for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, rr = rand(d.r0 + 1, d.r1); fx.burst('ice', d.x + Math.cos(a) * rr, 0.6, d.z + Math.sin(a) * rr, { n: 4, cols: C }); }
         fx.burst('snow', d.x, 1, d.z, { n: 30, scale: 2 }); fx.light({ x: d.x, y: 2, z: d.z, col: C[1], i: 9, d: 18, dur: 0.6 });
         sfx('shatter', d.x, d.z, 1.2); sfx('ice', d.x, d.z, 1); sfx('bslam', d.x, d.z, 0.8); g.shake(1, d.x, d.z, false); g.flash('#bdf1ff', 0.25); break; }
       case 'sink':     // Grave Step: the lich melts into a pool of souls; a dark puddle bubbles where it will come back up
+        if (el === 'sand') {     // Sand Dive: it sinks into the sand; the sand churns where it will burst out
+          fx.decal({ x: d.x, z: d.z, r: 3, dur: 0.6, col: '#8a6a3a' }); fx.burst('dust', d.x, 0, d.z, { n: 18, col: '#d8b070', scale: 2 }); fx.burst('debris', d.x, 0, d.z, { n: 10, col: '#b08a50' });
+          for (let i = 0; i < 6; i++) this.later(i * d.dur / 6, () => { fx.burst('dust', d.tx + rand(-1.4, 1.4), 0, d.tz + rand(-1.4, 1.4), { n: 3, col: '#d8b070', scale: 1.3 }); fx.burst('debris', d.tx + rand(-1, 1), 0, d.tz + rand(-1, 1), { n: 2, col: '#b08a50', scale: 0.8 }); });
+          sfx('crack', d.x, d.z, 0.8); sfx('growl', d.x, d.z, 0.7); break;
+        }
+        if (this.def.look !== 'lich') {     // Rift Step: it steps into a rift and comes out of another one
+          fx.decal({ x: d.x, z: d.z, r: 3, dur: 0.6, col: '#5a1a8a' }); fx.burst('magic', d.x, 1, d.z, { n: 22, cols: C }); fx.ring({ x: d.x, z: d.z, r0: 3, r1: 0.4, dur: 0.5, cols: C });
+          for (let i = 0; i < 6; i++) this.later(i * d.dur / 6, () => fx.burst('magic', d.tx + rand(-1.2, 1.2), 0.3, d.tz + rand(-1.2, 1.2), { n: 3, cols: C }));
+          sfx('rift', d.x, d.z, 0.9); sfx('void', d.x, d.z, 0.8); break;
+        }
         fx.decal({ x: d.x, z: d.z, r: 3, dur: 0.6, col: '#5a2a9a' }); fx.burst('souls', d.x, 1.5, d.z, { n: 5 }); fx.burst('smoke', d.x, 0.6, d.z, { n: 10, scale: 1.6 }); fx.burst('magic', d.x, 1, d.z, { n: 16, cols: C });
         for (let i = 0; i < 6; i++) this.later(i * d.dur / 6, () => { fx.burst('souls', d.tx + rand(-1.2, 1.2), 0.2, d.tz + rand(-1.2, 1.2), { n: 1 }); fx.burst('goo', d.tx + rand(-1, 1), 0.2, d.tz + rand(-1, 1), { n: 3, col: '#3a1a5a' }); });
         sfx('void', d.x, d.z, 1); sfx('growl', d.x, d.z, 0.7); break;
@@ -431,17 +727,43 @@ class BossView {
       case 'shield':
         this.shield = d.on; this.stunned = !d.on;
         if (d.on) { g.ui.announce('SHIELD UP!', `Kill all ${d.n} minions to break it`, 'boss'); sfx('roar', undefined, undefined, 1); g.shake(0.6, 0, 0, true); if (e) fx.ring({ x: e.x, z: e.z, r0: 1, r1: 9, dur: 0.7, cols: C }); }
-        else { g.ui.announce('SHIELD BROKEN!', 'The boss is stunned. Hit it hard!', 'clear'); if (e) { fx.burst('ice', e.x, 2.4, e.z, { n: 30, scale: 2, cols: C }); fx.dome({ x: e.x, y: 1.2, z: e.z, r0: 3, r1: 6, dur: 0.5, col: C[1], rim: C[0] }); } sfx('shatter', undefined, undefined, 1.2); g.shake(0.8, 0, 0, true); this.later(3.5, () => { this.stunned = false; }); }
+        else { this.stopCasts(); g.ui.announce('SHIELD BROKEN!', 'The boss is stunned. Hit it hard!', 'clear'); if (e) { fx.burst('ice', e.x, 2.4, e.z, { n: 30, scale: 2, cols: C }); fx.dome({ x: e.x, y: 1.2, z: e.z, r0: 3, r1: 6, dur: 0.5, col: C[1], rim: C[0] }); } sfx('shatter', undefined, undefined, 1.2); g.shake(0.8, 0, 0, true); this.later(3.5, () => { this.stunned = false; }); }
         break;
       case 'enrage': this.enraged = true; g.ui.announce('ENRAGED!', this.name + ' gets faster and angrier', 'boss'); sfx('roar', undefined, undefined, 1.3); g.flash('#ff2020', 0.35); g.shake(1, 0, 0, true); if (e) fx.ring({ x: e.x, z: e.z, r0: 1, r1: 14, dur: 0.9, cols: ['#ffffff', '#ff4040', '#8a0a0a'] }); break;
-      case 'death': this.die(d); break;
+      case 'ripple': this.addRipple(d); sfx(el === 'water' ? 'wave' : 'rift', d.x, d.z, 1); g.shake(0.4, d.x, d.z, false); if (e) fx.ring({ x: d.x, z: d.z, r0: 1, r1: 4, dur: 0.4, cols: C }); break;
+      case 'pull': {
+        const RC = RIFT_COLS[el] || RIFT_COLS.void, r = g.hzfx && g.hzfx.addRift({ x: d.x, z: d.z, R: d.R, dur: d.dur, k: 1.15, vis: 7.5, cols: RC });
+        if (r) this.myRifts.push(r);
+        fx.ring({ x: d.x, z: d.z, r0: d.R * 0.6, r1: 1, dur: 0.6, cols: C, flash: false }); sfx('vortex', d.x, d.z, 1); if (el === 'water') sfx('wave', d.x, d.z, 0.7);
+        if (!this.pullHint) { this.pullHint = true; g.ui.toast(el === 'water' ? 'The whirlpool pulls you in: run out of the red circle!' : 'The black hole pulls you in: run out of the red circle!'); } break; }
+      case 'pullboom':
+        fx.dome({ x: d.x, y: 0, z: d.z, r0: 0.5, r1: d.r * 0.95, dur: 0.45, col: C[1], rim: C[0], squash: 0.55 }); fx.ring({ x: d.x, z: d.z, r0: 0.6, r1: d.r * 1.25, dur: 0.5, cols: C });
+        { const pts = []; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; pts.push([d.x + Math.cos(a) * d.r * 0.8, d.z + Math.sin(a) * d.r * 0.8]); } this.spikes(pts, 1.6); }
+        if (el === 'water') fx.pillar({ x: d.x, z: d.z, r: d.r * 0.5, h: 6.5, dur: 0.75, col: '#1ab0d0', rim: '#bff8ff', a: 0.7 });
+        this.themed(d.x, d.z, 1.6); fx.light({ x: d.x, y: 1.5, z: d.z, col: C[1], i: 9, d: 16, dur: 0.5 }); sfx('bslam', d.x, d.z, 1.1); sfx('explode', d.x, d.z, 0.9); g.shake(1.1, d.x, d.z, false); break;
+      case 'beam': this.addBeam(d); sfx('beam', d.x, d.z, 1); if (el === 'spark') sfx('hiss', d.x, d.z, 0.8); break;
+      case 'castoff': this.stopCasts(); break;
+      case 'storm': this.storming = g.time + d.dur; sfx('thunder', d.x, d.z, 0.7); if (e) fx.burst('shock', e.x, 4, e.z, { n: 10, scale: 1.4 }); break;
+      case 'bolt':
+        fx.bolt({ x: d.x + rand(-1.5, 1.5), y: 16, z: d.z + rand(-1.5, 1.5) }, { x: d.x, y: 0.1, z: d.z }, { cols: C, w: 0.55, dur: 0.3 });
+        fx.ring({ x: d.x, z: d.z, r0: 0.3, r1: d.r * 1.2, dur: 0.35, cols: C, flash: false }); fx.disc({ x: d.x, z: d.z, r: d.r, dur: 0.5, col: C[1], a: 0.5 });
+        fx.burst('shock', d.x, 0.6, d.z, { n: 10, scale: 1.3 }); fx.burst('sparks', d.x, 0.3, d.z, { n: 12, cols: C });
+        sfx('thunder', d.x, d.z, 0.6); sfx('zap', d.x, d.z, 0.9); g.shake(0.35, d.x, d.z, false); break;
+      case 'burst':
+        fx.ring({ x: d.x, z: d.z, r0: 1, r1: 4.5, dur: 0.35, cols: C, flash: false }); this.themed(d.x, d.z, 0.8);
+        sfx(el === 'shock' ? 'zap' : el === 'spark' ? 'clang' : 'void', d.x, d.z, 0.9); break;
+      case 'death': this.stopCasts(); this.die(d); break;
     }
   }
   // element look for impacts
   themed(x, z, k) {
     const fx = this.g.fx, el = this.def.elem;
     if (el === 'ice') { fx.burst('ice', x, 0.6, z, { n: Math.round(10 * k), cols: this.cols }); if (this.def.look === 'chill') fx.burst('snow', x, 0.5, z, { n: Math.round(8 * k) }); }
-    else if (el === 'void') { fx.burst('magic', x, 0.5, z, { n: Math.round(10 * k), cols: this.cols }); fx.burst('souls', x, 0.4, z, { n: Math.max(1, Math.round(2 * k)) }); }
+    else if (el === 'void') { fx.burst('magic', x, 0.5, z, { n: Math.round(10 * k), cols: this.cols }); if (this.def.look === 'lich') fx.burst('souls', x, 0.4, z, { n: Math.max(1, Math.round(2 * k)) }); else fx.burst('magic', x, 1, z, { n: Math.round(6 * k), cols: ['#ffffff', '#ff8af0', '#6a1aaa'] }); }
+    else if (el === 'water') { fx.burst('magic', x, 0.5, z, { n: Math.round(10 * k), cols: this.cols }); for (let i = 0; i < Math.round(8 * k); i++) fx.spawn({ x: x + rand(-0.8, 0.8), y: rand(0.2, 1), z: z + rand(-0.8, 0.8), vx: rand(-2, 2), vy: rand(2, 5), vz: rand(-2, 2), life: rand(0.5, 0.8), s0: rand(0.12, 0.24), s1: 0.04, col: '#e8ffff', f: PF.bubble, add: false, g: 9 }); }
+    else if (el === 'spark') { fx.burst('sparks', x, 0.4, z, { n: Math.round(14 * k), cols: this.cols }); fx.burst('smoke', x, 0.3, z, { n: Math.max(1, Math.round(4 * k)) }); }
+    else if (el === 'sand') { fx.burst('dust', x, 0, z, { n: Math.round(8 * k), col: '#d8b070', scale: 1.4 }); fx.burst('debris', x, 0, z, { n: Math.round(6 * k), col: '#b08a50' }); }
+    else if (el === 'shock') { fx.burst('shock', x, 0.5, z, { n: Math.round(8 * k), scale: 1.2 }); fx.burst('sparks', x, 0.4, z, { n: Math.round(8 * k), cols: this.cols }); }
     else if (el === 'poison') { fx.burst('poison', x, 0.4, z, { n: Math.round(10 * k) }); fx.burst('petals', x, 0.5, z, { n: Math.round(5 * k), cols: ['#9aff4a', '#3f8a2a', '#6a4a20'] }); }
     else { fx.burst('fire', x, 0.3, z, { n: Math.round(12 * k) }); fx.burst('embers', x, 0.3, z, { n: Math.round(8 * k) }); }
   }
@@ -454,11 +776,94 @@ class BossView {
   // a crystal shard / spore bomb / meteor falling onto its warning circle
   faller(x, z, dur) {
     const fx = this.g.fx, C = this.cols, el = this.def.elem;
+    if (el === 'water') {     // geysers: the floor bubbles, then a column of water shoots up (on the hit)
+      fx.addFx(new THREE.Object3D(), dur, () => { if (Math.random() < 0.7) fx.spawn({ x: x + rand(-1, 1), y: 0.1, z: z + rand(-1, 1), vy: rand(0.5, 1.8), life: 0.5, s0: 0.2, s1: 0.05, col: '#bff8ff', f: PF.bubble, add: false }); });
+      return;
+    }
+    if (el === 'spark') {     // a hot bomb lobbed from the furnace in a high arc
+      const e = this.e, sx = e ? e.x : x, sz = e ? e.z : z, b = fx.orb({ x: sx, y: 3, z: sz, r: 0.45, col: '#ff8a1a', rim: '#fff0b0', dur: dur + 0.05 });
+      fx.addFx(new THREE.Object3D(), dur, (q, k) => { b.position.set(lerp(sx, x, k), lerp(3.2, 0.3, k) + 9 * k * (1 - k), lerp(sz, z, k)); if (Math.random() < 0.8) fx.spawn({ x: b.position.x, y: b.position.y, z: b.position.z, vx: rand(-1, 1), vy: rand(0, 1.5), vz: rand(-1, 1), life: 0.3, s0: 0.1, s1: 0.02, col: '#ffd27a', f: PF.spark, st: 0.03 }); });
+      return;
+    }
     const o = fx.orb({ x: x + 3, y: 14, z: z - 3, r: el === 'fire' ? 0.75 : 0.55, col: el === 'poison' ? '#9aff4a' : C[1], rim: C[0], dur: dur + 0.05 });
     fx.addFx(new THREE.Object3D(), dur, (q, k) => {
       const kk = k * k; o.position.set(x + 3 * (1 - kk), 14 * (1 - kk) + 0.3, z - 3 * (1 - kk));
       fx.spawn({ x: o.position.x, y: o.position.y, z: o.position.z, vx: rand(-0.5, 0.5), vy: rand(0, 1), vz: rand(-0.5, 0.5), life: 0.35, s0: el === 'fire' ? 0.6 : 0.35, s1: 0.05, col: el === 'fire' ? '#ff8a1a' : C[1], add: true });
     });
+  }
+  // ----- the newer moves: rings with a gap, sweeping beams -----
+  addRipple(d) {
+    const water = this.def.elem === 'water', c1 = new THREE.Color(water ? '#40d4f4' : '#b44af0'), c2 = new THREE.Color(water ? '#f0ffff' : '#ffe0ff'), rings = [];
+    for (const [t0, gap] of d.rings) {
+      const U = { c1: { value: c1 }, c2: { value: c2 }, uA: { value: 0 }, uT: { value: 0 } };
+      const mat = new THREE.ShaderMaterial({ vertexShader: RING_VS, fragmentShader: RING_FS, uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(ringGeo(), mat); mesh.position.set(d.x, 0, d.z); mesh.frustumCulled = false; mesh.visible = false; fxLayer(mesh); this.g.stage.scene.add(mesh);
+      rings.push({ t0, gap, mesh, mat, U });
+    }
+    this.rips.push({ d, t: 0, rings, water, h: water ? 1.15 : 0.95 });
+  }
+  addBeam(d) {
+    const C = this.cols, list = [];
+    for (const y0 of d.yaws) {
+      const grp = new THREE.Group(); grp.position.set(d.x, 0, d.z); grp.rotation.y = y0;
+      const core = new THREE.Mesh(BEAM_GEO, glowMat(C[0], '#ffffff')), glow = new THREE.Mesh(BEAM_GEO, glowMat(C[1], C[0])), strip = new THREE.Mesh(STRIP_GEO, G(C[1], { add: true }).clone());
+      core.position.y = glow.position.y = 1.0; core.scale.set(d.bw * 0.2, d.bw * 0.2, 1); glow.scale.set(d.bw * 0.48, d.bw * 0.48, 1); strip.position.y = 0.07; strip.scale.set(d.bw * 1.1, 1, 1);
+      for (const m of [core, glow, strip]) { m.frustumCulled = false; fxLayer(m); grp.add(m); }
+      this.g.stage.scene.add(grp); list.push({ y0, grp, core, glow, strip });
+    }
+    this.beams.push({ d, t: 0, list, lt: 0 });
+  }
+  updMoves(dt) {
+    const g = this.g, fx = g.fx;
+    for (let i = this.rips.length - 1; i >= 0; i--) {
+      const R = this.rips[i], d = R.d; R.t += dt; let live = false;
+      for (const r of R.rings) {
+        const rr = (R.t - r.t0) * d.spd;
+        if (rr > d.Rmax) { r.mesh.visible = false; continue; }
+        live = true; if (rr <= 0.3) continue;
+        const gh = Math.min(Math.PI - 0.02, (d.gapW / 2) / rr), a0 = r.gap + gh, span = TAU - 2 * gh, pos = r.mesh.geometry.attributes.position, A = pos.array;
+        for (let j = 0; j <= RING_N; j++) { const a = a0 + span * j / RING_N, x = Math.sin(a) * rr, z = Math.cos(a) * rr; A[j * 6] = x; A[j * 6 + 1] = 0.03; A[j * 6 + 2] = z; A[j * 6 + 3] = x; A[j * 6 + 4] = R.h; A[j * 6 + 5] = z; }
+        pos.needsUpdate = true; r.mesh.visible = true;
+        r.U.uA.value = Math.min(1, (rr - 0.3) / 1.2) * Math.min(1, (d.Rmax - rr) / 1.5); r.U.uT.value = g.time;
+        // foam / sparkles along the crest, and a bright mark on both sides of the gap
+        for (let k = 0; k < 3; k++) {
+          const a = a0 + span * Math.random(), x = d.x + Math.sin(a) * rr, z = d.z + Math.cos(a) * rr;
+          if (g.map.sample(x, z) < 0) continue;
+          fx.spawn({ x, y: R.h * rand(0.6, 1), z, vx: Math.sin(a) * d.spd * 0.5, vy: rand(0.5, 2), vz: Math.cos(a) * d.spd * 0.5, life: rand(0.3, 0.5), s0: rand(0.14, 0.26), s1: 0.04, col: R.water ? '#effeff' : '#ffc8ff', f: R.water ? (k ? PF.bubble : PF.dot) : PF.star, add: !R.water, drag: 1.5, g: R.water ? 6 : 0 });
+        }
+        for (const a of [a0, a0 + span]) if (Math.random() < 0.7) fx.spawn({ x: d.x + Math.sin(a) * rr, y: R.h, z: d.z + Math.cos(a) * rr, vy: rand(1, 3), life: 0.35, s0: 0.3, s1: 0.05, col: R.water ? '#ffffff' : '#ffe0ff', f: PF.dot });
+      }
+      if (!live) { for (const r of R.rings) { r.mesh.removeFromParent(); r.mesh.geometry.dispose(); r.mat.dispose(); } this.rips.splice(i, 1); }
+    }
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      const B = this.beams[i], d = B.d; B.t += dt; B.lt -= dt;
+      const k = B.t < 0.15 ? B.t / 0.15 : B.t > d.dur ? Math.max(0, 1 - (B.t - d.dur) / 0.2) : 1;
+      for (const L of B.list) {
+        const yy = L.y0 + d.w * Math.min(B.t, d.dur), len = beamLen(g.map, d.x, d.z, yy), sx = Math.sin(yy), cz = Math.cos(yy);
+        L.grp.rotation.y = yy; L.core.scale.z = L.glow.scale.z = L.strip.scale.z = len;
+        L.core.material.uniforms.alpha.value = 1.2 * k; L.glow.material.uniforms.alpha.value = 0.6 * k * (0.85 + 0.15 * Math.sin(g.time * 30)); L.strip.material.opacity = 0.32 * k;
+        L.core.material.uniforms.time.value = L.glow.material.uniforms.time.value = g.time;
+        if (k > 0.5) {
+          const ex = d.x + sx * len, ez = d.z + cz * len;
+          for (let n = 0; n < 2; n++) fx.spawn({ x: ex, y: 1, z: ez, vx: rand(-4, 4) - sx * 3, vy: rand(1, 5), vz: rand(-4, 4) - cz * 3, life: rand(0.25, 0.45), s0: 0.1, s1: 0.02, col: Math.random() < 0.5 ? this.cols[0] : this.cols[1], f: PF.spark, st: 0.04, g: 12 });
+          const s = rand(1.5, len); fx.spawn({ x: d.x + sx * s, y: rand(0.8, 1.2), z: d.z + cz * s, vx: rand(-0.6, 0.6), vy: rand(0.4, 1.4), vz: rand(-0.6, 0.6), life: 0.5, s0: 0.16, s1: 0.03, col: this.cols[1], f: PF.dot });
+          if (B.lt <= 0) fx.light({ x: d.x + sx * len * 0.5, y: 1.2, z: d.z + cz * len * 0.5, col: this.cols[1], i: 4, d: len * 0.7, dur: 0.14 });
+        }
+      }
+      if (B.lt <= 0) B.lt = 0.12;
+      if (B.t > d.dur + 0.25) { for (const L of B.list) { L.grp.removeFromParent(); L.core.material.dispose(); L.glow.material.dispose(); L.strip.material.dispose(); } this.beams.splice(i, 1); }
+    }
+  }
+  // the boss was stunned or killed mid-move: beams and its whirlpool fade right away (rings already rolling keep going)
+  stopCasts() {
+    for (const B of this.beams) B.d.dur = Math.min(B.d.dur, B.t);
+    for (const r of this.myRifts) r.d.dur = Math.min(r.d.dur, r.t);
+    this.myRifts.length = 0;
+  }
+  clearMoves() {
+    for (const R of this.rips) for (const r of R.rings) { r.mesh.removeFromParent(); r.mesh.geometry.dispose(); r.mat.dispose(); }
+    for (const B of this.beams) for (const L of B.list) { L.grp.removeFromParent(); L.core.material.dispose(); L.glow.material.dispose(); L.strip.material.dispose(); }
+    this.rips.length = this.beams.length = 0; this.stopCasts();
   }
   die(d) {
     const g = this.g, fx = g.fx, C = this.cols;
@@ -482,5 +887,5 @@ class BossView {
       this.body.visible = false;
     });
   }
-  dispose() { const A = this.g.stage.anchors, i = A.indexOf(this.lightA); if (i >= 0) A.splice(i, 1); this.grp.removeFromParent(); this.shMesh.geometry.dispose(); this.shMat.dispose(); if (this.g.stage.cineCam === this.cc) this.g.stage.cineCam = null; }
+  dispose() { this.clearMoves(); const A = this.g.stage.anchors, i = A.indexOf(this.lightA); if (i >= 0) A.splice(i, 1); this.grp.removeFromParent(); this.shMesh.geometry.dispose(); this.shMat.dispose(); if (this.g.stage.cineCam === this.cc) this.g.stage.cineCam = null; }
 }

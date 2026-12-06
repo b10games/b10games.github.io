@@ -67,7 +67,7 @@ void main(){
   a *= smoothstep(1.0, 0.94, s) * 0.6 + 0.4;
   gl_FragColor = vec4(col * 1.25, clamp(a, 0., 1.));
 }`;
-function energyMat(cols, mode = 0) {
+export function energyMat(cols, mode = 0) {
   return new THREE.ShaderMaterial({
     vertexShader: E_VS, fragmentShader: E_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { c0: { value: new THREE.Color(cols[0]) }, c1: { value: new THREE.Color(cols[1]) }, c2: { value: new THREE.Color(cols[2]) }, time: { value: 0 }, alpha: { value: 1 }, head: { value: 0 }, tail: { value: 0.5 }, mode: { value: mode }, tNoise: { value: noiseTex() } }
@@ -79,7 +79,7 @@ const F_FS = `uniform vec3 col; uniform vec3 rim; uniform float alpha; uniform f
 void main(){ float f = 1. - abs(dot(vN, vV)); float n = texture2D(tNoise, vec2(vUv.x * 2. + time * 0.3, vUv.y * 1.5 - time * 0.8)).r;
   float a = (pow(f, 1.6) * 0.9 + 0.12 + n * 0.25) * alpha; if (vfade > 0.) a *= smoothstep(1., 1. - vfade, vUv.y) * smoothstep(0., 0.08, vUv.y);
   vec3 c = mix(col, rim, pow(f, 2.)); gl_FragColor = vec4(c * 1.2, clamp(a, 0., 1.)); }`;
-function glowMat(col, rim, vfade = 0) {
+export function glowMat(col, rim, vfade = 0) {
   return new THREE.ShaderMaterial({ vertexShader: F_VS, fragmentShader: F_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { col: { value: new THREE.Color(col) }, rim: { value: new THREE.Color(rim || '#ffffff') }, alpha: { value: 1 }, time: { value: 0 }, vfade: { value: vfade }, tNoise: { value: noiseTex() } } });
 }
