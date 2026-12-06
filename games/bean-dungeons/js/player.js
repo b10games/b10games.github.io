@@ -129,6 +129,7 @@ export class Player {
     }
     if (!this.mv) { this.x += this.vx * dt; this.z += this.vz * dt; }
     if (this.y > 0 || this.vy > 0) if (!this.mv) { this.vy -= GRAV * dt; this.y += this.vy * dt; if (this.y <= 0) { this.y = 0; this.vy = 0; this.land(); } }
+    if (g.hzfx && !this.mv && this.alive) { const f = g.hzfx.pull(this.x, this.z); if (f) { this.x += f[0] * dt; this.z += f[1] * dt; } }     // a void rift pulls you in
     if (g.map && !this.mv) g.map.collide(this, this.r);
     // ----- facing: toward the aim while fighting, toward where you walk otherwise -----
     let tgt = null;

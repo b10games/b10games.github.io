@@ -11,6 +11,7 @@ import { Player, RemotePlayer, ULT_NEED, newMods } from './player.js';
 import { Cinematics } from './cinematic.js';
 import { makeBoss } from './boss.js';
 import { Intro } from './intro.js';
+import { HazardFx } from './hazards.js';
 import { rollUpgrades, applyUpgrade, applyMods } from './upgrades.js';
 import { ELEM_COLS, PF } from './fx.js';
 import { dressBean, looksOf, unpackArmor, applyArmor, lootItem, mapSet, salvageValue, itemName, RARITY, SETS } from './armor.js';
@@ -37,7 +38,7 @@ export class Game {
     this.rmods = {}; this.ultCharge = {}; this.hitBudget = {}; this.best = cfg.mode === 'infinity' ? (app.save.d.best[cfg.map] || 0) : 0;
     this.found = [];     // armor you found this run (already in your bag)
     this.target = 0; this.lockE = null; this.mkMarker();
-    this.abil = new AbilitySystem(this);
+    this.abil = new AbilitySystem(this); this.hzfx = new HazardFx(this);
     this.beans = [];
     const party = cfg.party && cfg.party.length ? cfg.party : [cfg.me];
     party.forEach((p, i) => {
@@ -211,6 +212,7 @@ export class Game {
       case 'resume': this.ui.hideUpgrades(); if (this.state === 'upgrade') this.state = 'play'; break;
       case 'bossroom': this.startBoss(d); break;
       case 'boss': if (this.boss) this.boss.onEvent(d); break;
+      case 'hz': this.hzfx.on(d); break;     // traps and pea traits of the later dungeons
       case 'win': this.finish(true, d); break;
       case 'lose': this.finish(false, d); break;
       case 'cine': this.cine.start(d); if (d.pid === me) { this.local.ult = 0; this.ultReady = false; } break;
@@ -425,7 +427,7 @@ export class Game {
       if (this.net && this.net.active && !cine) { this.snapT -= rdt; if (this.snapT <= 0) { this.snapT = 1 / 14; this.net.broadcast({ t: 'snap', s: this.sim.snapshot() }); } }
     } else this.updateMirrors(rdt, frozen);
     if (this.net && this.net.active) { this.sendT -= rdt; if (this.sendT <= 0) { this.sendT = 1 / 15; this.net.sendState(L); } }
-    if (!frozen) { this.abil.update(gdt); this.updateEProj(gdt); }
+    if (!frozen) { this.abil.update(gdt); this.updateEProj(gdt); this.hzfx.update(gdt); }
     if (this.boss) this.boss.update(gdt, rdt);
     if (cine) this.cine.update(rdt);
     if (op) op.update(rdt);
@@ -481,14 +483,14 @@ export class Game {
       m.y = damp(m.y, m.ty || 0, 14, dt); m.rot = dampAngle(m.rot, m.trot ?? m.rot, 12, dt); m.atk = damp(m.atk, m.tatk || 0, 14, dt);
       m.hit = Math.max(0, m.hit - dt * 5); m.phase += dt * (3 + m.walk * 4);
       const f = m.flags || 0, t = m.tint, pulse = 0.5 + 0.5 * Math.sin(this.time * 10 + m.seed * 20);
-      if (f & 1) t.splice(0, 4, 0.75, 0.93, 1, 0.7); else if (f & 16) t.splice(0, 4, 1, 1, 0.55, 0.35 + pulse * 0.4); else if (f & 2) t.splice(0, 4, 1, 0.45, 0.1, 0.25 + pulse * 0.25); else if (f & 4) t.splice(0, 4, 0.45, 1, 0.25, 0.3 + pulse * 0.15); else if (f & 8) t.splice(0, 4, 1, 0.12, 0.2, 0.3); else if (f & 32) t.splice(0, 4, 0.55, 0.85, 1, 0.3); else if (f & 64) t.splice(0, 4, 0.45, 1, 0.72, 0.2 + pulse * 0.14); else if (m.elite) t.splice(0, 4, 0.72, 0.3, 1, 0.22 + pulse * 0.12); else t[3] = 0;
-      m.wob = f & 16 ? m.wob + dt : 0;
+      if (f & 1) t.splice(0, 4, 0.75, 0.93, 1, 0.7); else if (f & 16) t.splice(0, 4, 1, 1, 0.55, 0.35 + pulse * 0.4); else if (f & 2) t.splice(0, 4, 1, 0.45, 0.1, 0.25 + pulse * 0.25); else if (f & 4) t.splice(0, 4, 0.45, 1, 0.25, 0.3 + pulse * 0.15); else if (f & 8) t.splice(0, 4, 1, 0.12, 0.2, 0.3); else if (f & 32) t.splice(0, 4, 0.55, 0.85, 1, 0.3); else if (f & 512) t.splice(0, 4, 0.55, 0.95, 1, 0.3 + pulse * 0.35); else if (f & 256) t.splice(0, 4, 1, 0.5, 0.12, 0.12 + pulse * 0.2); else if (f & 1024) t.splice(0, 4, 0.5, 0.2, 0.95, 0.5); else if (f & 64) t.splice(0, 4, 0.45, 1, 0.72, 0.2 + pulse * 0.14); else if (m.elite) t.splice(0, 4, 0.72, 0.3, 1, 0.22 + pulse * 0.12); else t[3] = 0;
+      m.wob = f & 16 ? m.wob + dt : 0; m.bub = f & 128; m.dig = f & 2048;
       E[w++] = m;
     }
     E.length = w;
   }
   dispose() {
-    clearTimeout(this.pickTimer); if (this.intro) this.intro.dispose();
+    clearTimeout(this.pickTimer); if (this.intro) this.intro.dispose(); this.hzfx.dispose();
     for (const b of this.beans) { if (b.trail) this.fx.removeTrail(b.trail); b.dispose(); }
     for (const p of this.eproj.values()) p.orb.visible = false;
     if (this.boss) this.boss.dispose();

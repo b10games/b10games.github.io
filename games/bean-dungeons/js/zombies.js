@@ -261,7 +261,7 @@ if (uZSkin > 0.5) {
   } else if (uZSkin < 8.5) {
     if (green) diffuseColor.rgb = mix(c, vec3(0.2, 0.24, 0.36) * (0.6 + lum * 2.4), 0.72);
     float cr = abs(zN3(d * 6. + vZSeed * 23.) - 0.5);
-    if (vZBody > 0.5 && cr < 0.03) { diffuseColor.rgb = vec3(0.6, 0.95, 1.); zEm += vec3(0.4, 0.85, 1.) * 1.1; }
+    if (vZBody > 0.5 && cr < 0.018) { diffuseColor.rgb = vec3(0.6, 0.95, 1.); zEm += vec3(0.4, 0.85, 1.) * 0.9; }
   } else {
     if (green) diffuseColor.rgb = mix(c, vec3(0.12, 0.07, 0.2) * (0.7 + lum * 2.6), 0.8);
     if (vZBody > 0.5 && zH3(floor(d * 38. + vZSeed * 7.)) > 0.975) { diffuseColor.rgb = vec3(1.); zEm += vec3(1., 0.85, 1.) * 0.9; }
@@ -285,6 +285,11 @@ function patch(mat, depth) {
 const MAT = patch(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient() }), false);
 const DEPTH = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), true);
 
+// a bubble shield: a soft glowing shell (Sunken Temple peas)
+const BUB_MAT = new THREE.ShaderMaterial({
+  vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.); vN = mat3(modelViewMatrix * instanceMatrix) * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `varying vec3 vN; varying vec3 vV; void main(){ float f = 1. - abs(dot(normalize(vN), normalize(vV))); float a = pow(f, 2.4) * 0.9 + 0.05; gl_FragColor = vec4(mix(vec3(0.55, 1., 0.95), vec3(1.), pow(f, 5.)) * a, 1.); }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 // ---------- the horde renderer ----------
 const CAP = 72;
 export class Horde {
@@ -301,12 +306,13 @@ export class Horde {
     }
     // little health bars over hurt peas (one draw call)
     this.bars = new HpBars(scene, 160);
+    this.bub = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), BUB_MAT, CAP); this.bub.count = 0; this.bub.frustumCulled = false; this.bub.instanceMatrix.setUsage(THREE.DynamicDrawUsage); fxLayer(this.bub); scene.add(this.bub);
   }
   // list: [{ v (model), x, y, z, rot, scale, phase, walk, atk, hit, dead, wob, seed, spawn, tint:[r,g,b,k], hp (0..1), bar }]
   // cut (films only): { c: camera, p: the caster } — peas right in front of the film camera shrink away
   draw(list, camera, cut) {
     for (const M of this.meshes) M.n = 0;
-    this.bars.begin();
+    this.bars.begin(); let nb = 0;
     let cx = 0, cy = 0, cz = 0, nx = 0, ny = 0, nz = 0, L = 0;
     if (cut) { cx = cut.c.x; cy = cut.c.y; cz = cut.c.z; nx = cut.p.x - cx; ny = cut.p.y - cy; nz = cut.p.z - cz; L = Math.hypot(nx, ny, nz) || 1; nx /= L; ny /= L; nz /= L; }
     for (const z of list) {
@@ -322,12 +328,14 @@ export class Horde {
       this.m4.compose(this.p, this.q, this.s); M.m.setMatrixAt(i, this.m4);
       M.A.setXYZW(i, z.phase, z.walk, z.atk, z.hit); M.B.setXYZW(i, z.dead, z.wob, z.seed, z.spawn);
       const t = z.tint; M.C.setXYZW(i, t ? t[0] : 0, t ? t[1] : 0, t ? t[2] : 0, t ? t[3] : 0);
-      if (z.bar && (z.hpf < 1 || z.lock) && z.dead <= 0) this.bars.add(z.x, (z.y || 0) + 1.55 * z.scale, z.z, z.hpf, z.lock ? 1.45 : z.elite ? 1.3 : 0.9, (z.elite ? 1 : 0) + (z.lock ? 2 : 0));
+      if (z.bub && z.dead <= 0 && (z.spawn ?? 1) > 0.6 && nb < CAP) { const b = sc * (0.98 + 0.03 * Math.sin(z.phase * 1.7)); this.s.setScalar(b); this.p.set(z.x, (z.y || 0) + 0.76 * sc, z.z); this.m4.compose(this.p, this.q, this.s); this.bub.setMatrixAt(nb++, this.m4); }
+      if (z.bar && (z.hpf < 1 || z.lock) && z.dead <= 0 && (z.spawn ?? 1) > 0.35) this.bars.add(z.x, (z.y || 0) + 1.55 * z.scale, z.z, z.hpf, z.lock ? 1.45 : z.elite ? 1.3 : 0.9, (z.elite ? 1 : 0) + (z.lock ? 2 : 0));
     }
     for (const M of this.meshes) { M.m.count = M.n; if (M.n) { M.m.instanceMatrix.needsUpdate = true; M.A.needsUpdate = M.B.needsUpdate = M.C.needsUpdate = true; } }
+    this.bub.count = nb; if (nb) this.bub.instanceMatrix.needsUpdate = true;
     this.bars.end();
   }
-  dispose() { for (const M of this.meshes) { M.m.removeFromParent(); M.m.geometry.dispose(); } this.bars.mesh.removeFromParent(); }
+  dispose() { for (const M of this.meshes) { M.m.removeFromParent(); M.m.geometry.dispose(); } this.bars.mesh.removeFromParent(); this.bub.removeFromParent(); }
 }
 
 const BAR_VS = `attribute vec3 iPos; attribute vec3 iVal; varying vec2 vUv; varying vec3 vVal;
