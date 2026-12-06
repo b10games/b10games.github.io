@@ -272,7 +272,7 @@ export const ABIL = {
     run(c) {
       c.anim('slashV', { dur: 0.5 }); c.lock(0.5, 0); c.sfx('charge');
       c.at(0.24, () => {
-        c.sfx('wave'); c.shake(0.35); c.light(c.cx, c.cz, c.cols[1], 6, 10, 0.4);
+        c.sfx('surge'); c.shake(0.35); c.light(c.cx, c.cz, c.cols[1], 6, 10, 0.4);
         c.proj({ vis: 'crescent', speed: 19, range: c.L(14), r: c.A(1.9), mul: 3.0, kb: 9, up: 2, pierce: true, span: 150, r0: 1.1, r1: c.A(2.7), y: 0.9 });
       });
     } }),

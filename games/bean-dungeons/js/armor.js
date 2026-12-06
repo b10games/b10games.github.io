@@ -1,5 +1,6 @@
 // Armor from the dungeons. Five slots (helmet, chest, gloves, legs, boots), one set from every dungeon
-// (Amethyst, Wildwood, Frostbound, Gravewarden, Magmaforged) and five rarities, Common to Legendary.
+// (Amethyst, Wildwood, Frostbound, Gravewarden, Magmaforged, and from the five harder dungeons Tidebound,
+// Gearwright, Sunscarab, Thunderborn and Voidborn) and five rarities, Common to Legendary.
 // Every piece adds stats. Uncommon and better add the set's own stat, Rare and better the set's special
 // effect, and wearing 2 or 4 pieces of one set unlocks set bonuses.
 // Every piece is a real 3D part on the bean: helmets and chest plates follow the bean's round shape,
@@ -12,7 +13,7 @@ import { beanProfile } from './bean.js';
 export const SLOTS = ['helmet', 'chest', 'gloves', 'legs', 'boots'];
 export const SLOT_NAME = { helmet: 'Helmet', chest: 'Chest', gloves: 'Gloves', legs: 'Legs', boots: 'Boots' };
 export const SLOT_ICON = { helmet: 'helmet', chest: 'chestplate', gloves: 'glove', legs: 'greaves', boots: 'boot' };
-export const SETS = ['crystal', 'forest', 'frost', 'grave', 'lava'];
+export const SETS = ['crystal', 'forest', 'frost', 'grave', 'lava', 'temple', 'foundry', 'tomb', 'spire', 'void'];
 export const RARITY = [
   { id: 'common', name: 'Common', col: '#c9cfdc', k: 1, w: 58 },
   { id: 'uncommon', name: 'Uncommon', col: '#6bdc6a', k: 1.22, w: 27 },
@@ -21,7 +22,7 @@ export const RARITY = [
   { id: 'legendary', name: 'Legendary', col: '#ffb43a', k: 2.3, w: 0.9 }
 ];
 export const MAX_LVL = 10;
-export const TIER = { crystal: 1, forest: 2, frost: 3, grave: 4, lava: 5 };
+export const TIER = { crystal: 1, forest: 2, frost: 3, grave: 4, lava: 5, temple: 6, foundry: 7, tomb: 8, spire: 9, void: 10 };
 const f1 = v => (Math.round(v * 10) / 10).toString();
 // u: how strong the special effect is (adds up over all pieces of the set you wear)
 export const SET_INFO = {
@@ -39,7 +40,23 @@ export const SET_INFO = {
     names: ['Bone Crown', 'Ribcage Mail', 'Gravedigger Gloves', 'Shroud Leggings', 'Tombstone Boots'] },
   lava: { name: 'Magmaforged', from: 'Lava Caverns', stat: 'dmg', statV: 1.2, eff: 'Ember Touch', effDesc: u => `${f1(5 * u)}% chance on hit to set a pea on fire`,
     two: '+8% damage', four: 'Magma Heart: +25% damage to burning peas, and 15% more burn chance',
-    names: ['Magma Helm', 'Obsidian Plate', 'Ember Gauntlets', 'Molten Greaves', 'Cinder Boots'] }
+    names: ['Magma Helm', 'Obsidian Plate', 'Ember Gauntlets', 'Molten Greaves', 'Cinder Boots'] },
+  // the five harder dungeons
+  temple: { name: 'Tidebound', from: 'Sunken Temple', stat: 'hp', statV: 7, eff: 'Tidal Splash', effDesc: u => `${f1(5 * u)}% chance on hit to make a splash that hits every pea around`,
+    two: '+50 max HP', four: 'Undertow: after a dodge roll your next hit sends a tidal wave through the peas around it (every 3 seconds at most)',
+    names: ['Coral Crown', 'Nautilus Plate', 'Tide Gauntlets', 'Kelpweave Greaves', 'Seafoam Boots'] },
+  foundry: { name: 'Gearwright', from: 'Clockwork Foundry', stat: 'crit', statV: 0.5, eff: 'Overclock', effDesc: u => `Critical hits take ${f1(0.06 * u)} s off your ability cooldowns`,
+    two: '+5% crit chance', four: 'Overdrive: critical hits do 2.4x damage instead of 1.8x',
+    names: ['Goggle Helm', 'Boiler Plate', 'Piston Gauntlets', 'Cogwheel Greaves', 'Steamstride Boots'] },
+  tomb: { name: 'Sunscarab', from: 'Scorched Tomb', stat: 'def', statV: 0.8, eff: 'Sand Curse', effDesc: u => `${f1(5 * u)}% chance on hit to curse a pea: it takes 15% more damage from everyone for 4 seconds`,
+    two: '+8% defense', four: 'Eternal Wraps: while you are under half HP you take 25% less damage',
+    names: ['Scarab Crown', 'Gilded Chestguard', 'Sandwrap Gloves', 'Dune Greaves', 'Sunstep Sandals'] },
+  spire: { name: 'Thunderborn', from: 'Storm Spire', stat: 'spd', statV: 1, eff: 'Static Charge', effDesc: u => `${f1(6 * u)}% chance on hit to fork lightning into 3 peas nearby`,
+    two: '+8% move speed', four: 'Thunderstrike: every 7th hit calls lightning down from the sky onto the pea (every 1.5 seconds at most)',
+    names: ['Stormcrest Helm', 'Thunderplate', 'Arcspark Gauntlets', 'Galeguard Greaves', 'Cloudstriders'] },
+  void: { name: 'Voidborn', from: 'Void Rift', stat: 'dmg', statV: 1.3, eff: 'Void Rend', effDesc: u => `${f1(4 * u)}% chance on hit to rend a pea for 4% of its max HP (bosses 1%)`,
+    two: '+10% damage', four: 'Void Hunger: +30% damage to peas under half HP',
+    names: ['Starcrown Visor', 'Nebula Plate', 'Riftgrasp Gauntlets', 'Eclipse Greaves', 'Starfall Boots'] }
 };
 export const STAT_LABEL = { hp: 'Max HP', def: 'Defense', dmg: 'Damage', crit: 'Crit chance', spd: 'Move speed', cdr: 'Cooldowns', ult: 'Ult charge' };
 export const STAT_ORDER = ['hp', 'def', 'dmg', 'crit', 'spd', 'cdr', 'ult'];
@@ -94,6 +111,7 @@ export function armorTotals(items) {
   for (const s of SETS) { U[s] = 0; N[s] = 0; }
   for (const it of items || []) { if (!validItem(it)) continue; const st = itemStats(it); for (const k in st) S[k] += st[k]; U[it.set] += EFF_U[it.rar]; N[it.set]++; }
   if (N.crystal >= 2) S.def += 6; if (N.forest >= 2) S.hp += 35; if (N.frost >= 2) S.cdr += 8; if (N.grave >= 2) S.ult += 15; if (N.lava >= 2) S.dmg += 8;
+  if (N.temple >= 2) S.hp += 50; if (N.foundry >= 2) S.crit += 5; if (N.tomb >= 2) S.def += 8; if (N.spire >= 2) S.spd += 8; if (N.void >= 2) S.dmg += 10;
   for (const k in CAP) S[k] = Math.min(S[k], CAP[k]);
   for (const k in S) S[k] = k === 'hp' ? Math.round(S[k]) : Math.round(S[k] * 10) / 10;
   return { S, U, N };
@@ -106,7 +124,10 @@ export function applyArmor(m, items) {
   m.prism = N.crystal >= 4; m.permafrost = N.frost >= 4; m.undying = N.grave >= 4; m.magma = N.lava >= 4;
   if (N.forest >= 4) { m.hpK = 1.12; m.regen += 0.01; }
   if (m.magma) m.burnHit += 0.15;
-  m.armorFx = !!(m.block || m.regen || m.chillHit || m.leech || m.burnHit || m.prism || m.permafrost || m.undying);
+  // the harder dungeons' sets: splash, overclock (seconds off your cooldowns per crit), curse, forked lightning, rend
+  m.splash = U.temple * 0.05; m.overclock = U.foundry * 0.06; m.curseHit = U.tomb * 0.05; m.staticHit = U.spire * 0.06; m.rendHit = U.void * 0.04;
+  m.undertow = N.temple >= 4; m.overdrive = N.foundry >= 4; m.wraps = N.tomb >= 4; m.thunder = N.spire >= 4; m.hunger = N.void >= 4;
+  m.armorFx = !!(m.block || m.regen || m.chillHit || m.leech || m.burnHit || m.prism || m.permafrost || m.undying || m.splash || m.overclock || m.curseHit || m.staticHit || m.rendHit || m.undertow || m.overdrive || m.thunder || m.hunger);
   return m;
 }
 // which set bonuses are on, as text
@@ -155,7 +176,12 @@ const PAL = {
   forest: { a: '#4f8a3a', b: '#3a2716', wood: '#6b4a2a', trim: '#a6d65a', x: '#7fbf4a', glow: '#d8ff5a', glow2: '#ffe14d', petal: '#ff8fb8' },
   frost: { a: '#7398c6', b: '#43628e', trim: '#bfcad8', x: '#7fbde4', glow: '#4ab4f0', glow2: '#bfeaff' },
   grave: { a: '#3d3550', b: '#211c2c', trim: '#ece2c8', x: '#c8bc9c', glow: '#7dffb0', glow2: '#b46bff' },
-  lava: { a: '#2e2429', b: '#161114', trim: '#5a3a34', x: '#4a3a3e', glow: '#ff7a1a', glow2: '#ffd23a' }
+  lava: { a: '#2e2429', b: '#161114', trim: '#5a3a34', x: '#4a3a3e', glow: '#ff7a1a', glow2: '#ffd23a' },
+  temple: { a: '#2a9a96', b: '#0e4658', trim: '#f2e8cc', x: '#ff8072', glow: '#5af0ff', glow2: '#d8fffa', pearl: '#fff4f0' },
+  foundry: { a: '#b8742a', b: '#3a3236', trim: '#ecc878', x: '#e0a040', glow: '#ffa21a', glow2: '#fff0a0', steel: '#7a7e88' },
+  tomb: { a: '#e8b84a', b: '#1f4c94', trim: '#fff0c0', x: '#36b8b0', glow: '#ffd84a', glow2: '#6af8e8', wrap: '#e8dcc0', wrap2: '#c4ae84' },
+  spire: { a: '#34467a', b: '#181e3e', trim: '#d0dcf0', x: '#d08a40', glow: '#7ae4ff', glow2: '#ffffff' },
+  void: { a: '#281a3e', b: '#0c0618', trim: '#c8a0f0', x: '#6a3aaa', glow: '#d86bff', glow2: '#ff9af0', star: '#fff0ff' }
 };
 function sp(a, v, out) { v = clamp(v, 0, 1); const r = PF.r(v); return out.set(Math.sin(a) * r, v * H, Math.cos(a) * r * PF.depth + PF.bz(v)); }
 // a point on the bean's skin at angle a (0 = the face) and height v (0 = bottom, 1 = top), pushed out along the skin's normal
@@ -242,6 +268,46 @@ function bone(len, r) {   // a cartoon bone along +Y
   for (const y of [0, len + 2 * r]) for (const x of [-1, 1]) parts.push(ball(r * 1.45).translate(x * r * 0.95, y, 0));
   return parts;
 }
+// a flat gear (its axis +Y, sitting on y = 0): a disc with teeth round it and a hub
+function cog(R, th, n = 8) {
+  const out = [new THREE.CylinderGeometry(R, R, th, 18), new THREE.CylinderGeometry(R * 0.36, R * 0.36, th * 1.7, 10)];
+  for (let i = 0; i < n; i++) out.push(new THREE.BoxGeometry(R * 0.34, th, R * 0.3).translate(R * 1.04, 0, 0).rotateY(i / n * TAU));
+  for (const g of out) g.translate(0, th / 2, 0);
+  return out;
+}
+// a zigzag lightning bolt in the XY plane, from the origin up to h
+function zig(h, w, t = 0.012) {
+  const P = [[0, 0], [w * 0.55, h * 0.45], [-w * 0.1, h * 0.52], [w * 0.4, h]], out = [];
+  for (let i = 0; i < 3; i++) {
+    const [x0, y0] = P[i], [x1, y1] = P[i + 1], L = Math.hypot(x1 - x0, y1 - y0);
+    out.push(new THREE.BoxGeometry(t * 2, L + t, t).rotateZ(-Math.atan2(x1 - x0, y1 - y0)).translate((x0 + x1) / 2, (y0 + y1) / 2, 0));
+  }
+  return out;
+}
+// a scallop shell facing +Z: ribs fanning up from the hinge
+function scallop(s = 1) {
+  const out = [ball(0.014 * s, 1.5, 0.8, 0.7, 8, 6)];
+  for (let k = -2; k <= 2; k++) out.push(ball(1, 0.017 * s, 0.05 * s, 0.009 * s, 8, 6).translate(0, 0.042 * s, 0).rotateZ(k * 0.34));
+  return out;
+}
+// a branch of coral: a bent stalk with two side branches, round tips (built along +Y)
+function coral(len, r) {
+  const out = [horn(len, r, 0.025, 6), ball(r * 1.15, 1, 1, 1, 8, 6).translate(0.025, len, 0)], Z = new THREE.Vector3(0, 0, 1);
+  for (const [l, k, rz, y] of [[0.55, 0.75, 0.75, 0.35], [0.45, 0.7, -0.8, 0.6]]) {
+    const bend = rz > 0 ? -0.02 : 0.02, tip = new THREE.Vector3(bend, len * l, 0).applyAxisAngle(Z, rz).add(new THREE.Vector3(0, len * y, 0));
+    out.push(horn(len * l, r * k, bend, 6).rotateZ(rz).translate(0, len * y, 0), ball(r * k * 1.1, 1, 1, 1, 8, 6).translate(tip.x, tip.y, tip.z));
+  }
+  return out;
+}
+// a golden scarab with its wings spread, at p (its back along dir, facing out of the bean)
+function scarab(B, p, dir, s, C, glow) {
+  const sd = new THREE.Vector3(1, 0, 0);
+  B.t(aim(ball(0.03 * s, 1, 1.3, 0.62), p, dir, sd), C.a).t(aim(ball(0.017 * s, 1, 0.8, 0.7).translate(0, 0.04 * s, 0), p, dir, sd), C.a);
+  for (const k of [-1, 1]) B.tg(aim(ball(1, 0.058 * s, 0.022 * s, 0.008).rotateZ(k * 0.4).translate(k * 0.058 * s, 0.012 * s, -0.006), p, dir, sd), C.x, glow);
+}
+// which way is "up along the skin" at angle a between the heights v0 and v1 (to lay flat parts on the bean)
+const along = (a, v0, v1, off = 0.04) => skin(a, v1, off).sub(skin(a, v0, off)).normalize();
+const onSkinAll = (list, a, v, off, o) => list.map(g => onSkin(g, a, v, off, o));
 // the parts of one piece, sorted by look: toon (lit) or glow (unlit, blooms); each one painted in its colour
 class Parts {
   constructor() { this.toon = []; this.glow = []; }
@@ -319,27 +385,83 @@ function helmet(set, rar, P) {
     if (rar >= 3) { B.g(edge(a => 0.9 + 0.015 * Math.sin(a * 7 + 1), 0.04, 0.011, { a0: 0.6, a1: 2.8, n: 24, rs: 4 }), C.glow); B.g(edge(a => 0.9 + 0.015 * Math.sin(a * 7 + 1), 0.04, 0.011, { a0: -2.8, a1: -0.6, n: 24, rs: 4 }), C.glow); }
     if (rar >= 2) B.tg(onSkin(spike(0.035, 0.14, 5), 0, 0.97, 0.02, { up: 0.6 }), ep ? C.glow2 : C.x, ep);
     if (rar === 4) for (const s of [-1, 1]) B.g(onSkin(ball(0.032).translate(-0.14, len, 0), s * 1.25, 0.86, 0.015, { up: 0.5, side: new THREE.Vector3(0, 0.3, 1) }), C.glow2);
+  } else if (set === 'temple') {
+    const lo = band(0.875, 0.76, 0.6);
+    B.t(shell(lo, null, 0.035, { top: true, nv: 10 }), C.a).t(edge(lo, 0.05, 0.03), trim);
+    if (rar >= 1) B.t(edge(a => 0.935 + 0.012 * Math.sin(a * 8), 0.04, 0.011, { n: 64, rs: 4 }), C.b);   // a wavy ridge like a shell's
+    // branches of coral growing out of the sides
+    const len = rar === 0 ? 0.12 : rar >= 2 ? 0.27 : 0.2;
+    for (const s of [-1, 1]) B.t(onSkinAll(coral(len, 0.026), s * 1.2, 0.87, 0.015, { up: 0.45, side: new THREE.Vector3(s, 0.2, 0) }), C.x);
+    // a scallop shell on the forehead, pearls along the rim
+    if (rar >= 1) B.t(onSkinAll(scallop(rar >= 3 ? 1.25 : 1), 0, lo(0) + 0.03, 0.05, { dir: new THREE.Vector3(0, 1, 0.3), side: new THREE.Vector3(1, 0, 0) }), trim);
+    if (rar >= 2) for (let i = 0; i < 10; i++) { if (i === 4 || i === 5) continue; const a = (i - 4.5) * 0.3; B.tg(onSkin(ball(0.019), a, lo(a) + 0.01, 0.068), ep ? C.glow2 : C.pearl, ep); }
+    if (rar >= 3) B.g(onSkin(ball(0.022, 1, 1, 0.7), 0, lo(0) + 0.03, 0.075), C.glow);
+    if (rar === 4) for (let i = 0; i < 6; i++) B.g(onSkin(spike(0.016, 0.1, 5), i / 6 * TAU + 0.5, 0.965, 0.02, { up: 0.7 }), C.glow);
+  } else if (set === 'foundry') {
+    const lo = band(0.875, 0.78, 0.64);
+    B.t(shell(lo, null, 0.035, { top: true, nv: 10 }), C.a).t(edge(lo, 0.05, 0.032), rar === 4 ? GOLD : C.steel);
+    // goggles pushed up on the forehead: a strap all round and two round lenses
+    B.t(edge(() => 0.92, 0.042, 0.015), C.b);
+    for (const s of [-1, 1]) { B.t(onSkin(cyl(0.05, 0.05, 0.045, 0.022, 14), s * 0.3, 0.92, 0.03), C.steel); B.tg(onSkin(cyl(0.038, 0.038, 0.012, 0.046, 14), s * 0.3, 0.92, 0.03), rar >= 2 ? C.glow : '#2a2630', rar >= 2); }
+    if (rar >= 1) B.t(onSkinAll(cog(0.07, 0.022, 8), 1.5, 0.82, 0.03), rar === 4 ? GOLD : C.x);   // a cog on the side
+    if (rar >= 2) for (let i = 0; i < 14; i++) { const a = (i + 0.5) / 14 * TAU; B.t(onSkin(ball(0.012), a, lo(a) + 0.045, 0.04), C.steel); }   // rivets
+    if (rar >= 3) { const p = skin(Math.PI, 0.93, 0.025), d = new THREE.Vector3(0, 1, -0.45), sd = new THREE.Vector3(1, 0, 0); B.t(aim(cyl(0.028, 0.028, 0.15, 0.075, 10), p, d, sd), C.steel).t(aim(cyl(0.036, 0.036, 0.025, 0.15, 10), p, d, sd), C.b); B.g(aim(ball(0.024).translate(0, 0.17, 0), p, d, sd), C.glow); }   // a little chimney with an ember
+    if (rar === 4) B.t(onSkinAll(cog(0.055, 0.02, 7), -1.5, 0.84, 0.03), GOLD);
+  } else if (set === 'tomb') {
+    const lo = band(0.875, 0.74, 0.58);
+    B.t(shell(lo, null, 0.034, { top: true, nv: 10 }), C.wrap);
+    // linen wraps round the head and a gold circlet (with lapis from Rare up)
+    for (let i = 0; i < 3; i++) B.t(edge(a => lo(a) + (1 - lo(a)) * (0.38 + 0.2 * i) + 0.008 * Math.sin(a * 2 + i * 1.7), 0.04, 0.009, { n: 48, rs: 4 }), C.wrap2);
+    B.t(edge(lo, 0.048, 0.026), C.a);
+    if (rar >= 2) B.t(edge(a => lo(a) + 0.028, 0.045, 0.012), C.b);
+    if (rar >= 1) scarab(B, skin(0, lo(0) + 0.04, 0.05), new THREE.Vector3(0, 1, 0.25), rar >= 3 ? 1.25 : 1, C, ep);
+    if (rar === 4) { const y = H + 0.13, z = PF.bz(1); B.g(new THREE.TorusGeometry(0.075, 0.011, 6, 24).translate(0, y, z), GOLD).g(ball(0.05, 1, 1, 0.25).translate(0, y, z), '#ffe28a'); }   // a sun disc
+  } else if (set === 'spire') {
+    const lo = band(0.875, 0.78, 0.66);
+    B.t(shell(lo, null, 0.035, { top: true, nv: 10 }), C.a).t(edge(lo, 0.05, 0.03), rar === 4 ? GOLD : C.x);
+    if (rar >= 1) B.t(edge(() => 0.945, 0.04, 0.012), C.x);   // a copper band
+    // a lightning rod on top with copper coils and a glowing tip
+    const p = new THREE.Vector3(0, H + 0.02, PF.bz(1)), sd = new THREE.Vector3(1, 0, 0);
+    if (rar >= 1) B.t(aim(cyl(0.016, 0.011, 0.22, 0.11, 8), p, UP, sd), rar === 4 ? GOLD : C.x).tg(aim(ball(0.028).translate(0, 0.23, 0), p, UP, sd), C.glow, rar >= 2);
+    if (rar >= 3) for (const y of [0.06, 0.1, 0.14]) B.t(aim(ringY(0.026, 0.006, y), p, UP, sd), C.x);
+    // lightning bolts on the sides like wings
+    if (rar >= 2) for (const s of [-1, 1]) B.tg(onSkinAll(zig(0.19, 0.09, 0.013), s * 1.4, 0.85, 0.03, { up: 0.55, side: new THREE.Vector3(0, 0.2, -1) }), C.glow, ep);
+    if (rar === 4) B.g(onSkinAll(zig(0.1, 0.05, 0.009), 0, lo(0) + 0.03, 0.05, { dir: new THREE.Vector3(0, 1, 0.3), side: new THREE.Vector3(1, 0, 0) }), C.glow2);
+  } else if (set === 'void') {
+    const lo = band(0.875, 0.78, 0.64);
+    B.t(shell(lo, null, 0.035, { top: true, nv: 10 }), C.a).t(edge(lo, 0.05, 0.028), trim);
+    if (rar >= 1) B.g(edge(a => lo(a) + 0.04 + 0.01 * Math.sin(a * 6), 0.04, 0.009, { a0: -1.7, a1: 1.7, n: 34, rs: 4 }), C.glow);   // a glowing seam over the brow
+    // star shards floating in a ring above the head, and a halo
+    const n = rar >= 2 ? 5 : rar >= 1 ? 3 : 0;
+    for (let i = 0; i < n; i++) { const a = i / n * TAU, R = 0.21; B.tg(aim(shard(0.028, 0.13), new THREE.Vector3(Math.sin(a) * R, H + 0.08, Math.cos(a) * R + PF.bz(1)), new THREE.Vector3(Math.sin(a) * 0.35, 1, Math.cos(a) * 0.35), new THREE.Vector3(Math.cos(a), 0, -Math.sin(a))), i === 0 ? C.glow2 : C.x, ep || i === 0); }
+    if (rar >= 2) B.tg(new THREE.TorusGeometry(0.2, 0.01, 6, 32).rotateX(Math.PI / 2).translate(0, H + 0.07, PF.bz(1)), rar === 4 ? GOLD : C.glow, true);
+    if (rar >= 3) for (let i = 0; i < 8; i++) B.g(onSkin(ball(0.011), i * 0.79 + 0.3, 0.9 + 0.025 * (i % 3), 0.04), C.star);
   }
 }
 // ---------- chest plates (with shoulder pads) ----------
 function chest(set, rar, P) {
   const B = P.body, C = PAL[set], trim = rar === 4 ? GOLD : C.trim, ep = rar >= 3;
   const lo = () => 0.15, hi = a => { const f = (1 - Math.cos(a)) / 2; return 0.4 + 0.2 * Math.pow(f, 0.8); };
-  const main = set === 'forest' ? C.wood : C.a;
+  const main = set === 'forest' ? C.wood : set === 'tomb' ? C.b : C.a;
   B.t(shell(lo, hi, 0.03, { nv: 7 }), main);
-  if (set === 'frost') B.t(edge(hi, 0.05, 0.045, { fluff: 0.38, rs: 7 }), C.trim); else B.t(edge(hi, 0.045, 0.026), set === 'grave' ? C.b : trim);
-  B.t(edge(lo, 0.045, 0.028), set === 'forest' ? C.b : C.b);
+  if (set === 'frost') B.t(edge(hi, 0.05, 0.045, { fluff: 0.38, rs: 7 }), C.trim); else B.t(edge(hi, 0.045, 0.026), set === 'grave' ? C.b : set === 'tomb' ? C.a : trim);
+  B.t(edge(lo, 0.045, 0.028), set === 'tomb' ? C.a : C.b);
   // shoulder pads
   for (const s of [-1, 1]) {
     const n = new THREE.Vector3(), p = skin(s * Math.PI / 2, 0.57, 0.03, new THREE.Vector3(), n), dir = n.clone().lerp(UP, 0.55).normalize(), side = new THREE.Vector3(0, 0, s);
     const pad = (g, col, glow) => B.tg(aim(g, p, dir, side), col, glow);
     pad(dome(0.17, 1, 0.75, 1.05), set === 'forest' ? C.a : set === 'grave' ? C.trim : C.a);
-    pad(ringY(0.168, 0.02, 0.0).scale(1, 1, 1.05), set === 'grave' ? C.b : trim);
+    pad(ringY(0.168, 0.02, 0.0).scale(1, 1, 1.05), set === 'grave' || set === 'tomb' ? C.b : rar === 4 ? GOLD : set === 'foundry' ? C.steel : set === 'spire' ? C.x : trim);
     if (set === 'crystal' && rar >= 1) for (let k = 0; k < (rar >= 2 ? 3 : 1); k++) pad(at(shard(0.04, 0.2 - k * 0.04), (k - 1) * 0.06 * s, 0.08, (k - 1) * 0.05, (k - 1) * 0.3, 0, -s * 0.35 * (k + 1) / 2), k === 0 ? C.glow : C.x, ep);
     if (set === 'forest' && rar >= 1) for (let k = 0; k < (rar >= 2 ? 3 : 2); k++) pad(at(leaf(0.06, 0.12), 0, 0.06, 0, 0.7 - k * 0.7, 0, -s * 0.9), k === 1 ? C.trim : C.x);
     if (set === 'frost') { pad(furRing(0.17, 0.03, -0.01, 0.4), C.trim); if (rar >= 2) for (let k = -1; k <= 1; k++) B.tg(aim(spike(0.024, 0.13 - Math.abs(k) * 0.03, 6), p.clone().add(new THREE.Vector3(s * 0.12, -0.05, k * 0.08)), new THREE.Vector3(0, -1, 0), new THREE.Vector3(1, 0, 0)), C.x, ep); }
     if (set === 'grave' && rar >= 1) for (let k = 0; k < (rar >= 2 ? 3 : 1); k++) pad(at(spike(0.024, 0.12, 6), (k - (rar >= 2 ? 1 : 0)) * 0.07, 0.1, 0, 0, 0, -s * 0.5), C.trim);
     if (set === 'lava') { pad(at(horn(rar >= 2 ? 0.2 : 0.11, 0.04, 0.05 * s), 0, 0.08, 0, 0, 0, -s * 0.4), rar === 4 ? GOLD : C.x); if (rar >= 1) pad(ringY(0.134, 0.012, 0.08), C.glow, true); }
+    if (set === 'temple' && rar >= 1) { for (const g of coral(rar >= 2 ? 0.17 : 0.12, 0.022)) pad(at(g, 0, 0.09, 0, 0, 0, -s * 0.35), C.x); if (rar >= 2) pad(ball(0.026).translate(0.06, 0.1, 0.05), ep ? C.glow2 : C.pearl, ep); }
+    if (set === 'foundry') { if (rar >= 1) for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; pad(ball(0.013).translate(Math.cos(a) * 0.143, 0.065, Math.sin(a) * 0.143), C.steel); } if (rar >= 2) for (const g of cog(0.06, 0.02, 7)) pad(at(g, 0, 0.12, 0), rar === 4 ? GOLD : C.x); }
+    if (set === 'tomb') { if (rar >= 1) pad(ringY(0.135, 0.013, 0.06), C.b); if (rar >= 2) pad(new THREE.OctahedronGeometry(1, 0).scale(0.03, 0.045, 0.03).translate(0, 0.15, 0), C.x, ep); }
+    if (set === 'spire' && rar >= 1) { pad(cyl(0.014, 0.01, 0.17, 0.17, 8), rar === 4 ? GOLD : C.x); pad(ball(0.024).translate(0, 0.27, 0), C.glow, rar >= 2); if (rar >= 2) for (const y of [0.15, 0.19]) pad(ringY(0.024, 0.006, y), C.x); }
+    if (set === 'void' && rar >= 1) { pad(at(shard(0.032, 0.13), 0, 0.2, 0), rar >= 2 ? C.glow2 : C.x, ep); if (rar >= 2) pad(ringY(0.15, 0.009, 0.05), C.glow, true); }
   }
   // the front
   if (set === 'crystal') {
@@ -370,14 +492,44 @@ function chest(set, rar, P) {
     if (rar >= 1) B.g(edge(a => 0.3 + 0.03 * Math.sin(a * 6), 0.04, 0.012, { a0: -1.3, a1: 1.3, n: 30, rs: 4 }), C.glow);
     if (rar >= 2) { B.g(edge(a => 0.22 + 0.025 * Math.sin(a * 5 + 2), 0.04, 0.011, { a0: -1.1, a1: 1.1, n: 26, rs: 4 }), C.glow); B.tg(onSkin(ball(0.05, 1, 1, 0.55), 0, 0.27, 0.04), C.glow2, true); }
     if (rar >= 3) B.g(edge(a => 0.3 + 0.03 * Math.sin(a * 6), 0.04, 0.012, { a0: 1.9, a1: 4.4, n: 30, rs: 4 }), C.glow);
+  } else if (set === 'temple') {
+    B.t(edge(a => 0.24 + 0.022 * Math.sin(a * 6), 0.042, 0.012, { a0: -1.45, a1: 1.45, n: 40, rs: 4 }), C.b);   // waves
+    if (rar >= 1) { B.t(onSkinAll(scallop(1.5), 0, 0.27, 0.035, { dir: along(0, 0.2, 0.34), side: new THREE.Vector3(1, 0, 0) }), trim); B.tg(onSkin(ball(0.03, 1, 1, 0.75), 0, 0.29, 0.06), rar >= 2 ? C.glow2 : C.pearl, rar >= 2); }
+    if (rar >= 2) B.tg(edge(a => 0.19 + 0.02 * Math.sin(a * 6 + 1.6), 0.042, 0.01, { a0: -1.3, a1: 1.3, n: 36, rs: 4 }), C.glow, ep);
+    if (rar === 4) B.t(edge(a => 0.33 + 0.02 * Math.sin(a * 6 + 3), 0.042, 0.01, { a0: -1.1, a1: 1.1, n: 30, rs: 4 }), GOLD);
+  } else if (set === 'foundry') {
+    // a round boiler hatch with rivets, straps up the sides, a pressure gauge, glowing vents
+    B.t(onSkin(cyl(0.09, 0.09, 0.022, 0.011, 20), 0, 0.27, 0.025), C.steel);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; B.t(onSkin(ball(0.011).translate(Math.cos(a) * 0.072, 0.024, Math.sin(a) * 0.072), 0, 0.27, 0.025), C.b); }
+    if (rar >= 1) for (const s of [-1, 1]) B.t(shell(() => 0.16, () => 0.4, 0.045, { a0: s * 0.62 - 0.05, a1: s * 0.62 + 0.05, na: 3, nv: 6 }), C.steel);
+    if (rar >= 2) { B.t(onSkin(cyl(0.05, 0.05, 0.014, 0.03, 16), 0, 0.27, 0.025), C.trim); B.tg(onSkin(cyl(0.04, 0.04, 0.006, 0.04, 16), 0, 0.27, 0.025), C.glow, true); }
+    if (rar >= 3) for (const s of [-1, 1]) for (const v of [0.19, 0.225, 0.26]) B.g(edge(() => v, 0.04, 0.006, { a0: s > 0 ? 0.85 : -1.2, a1: s > 0 ? 1.2 : -0.85, n: 8, rs: 3 }), C.glow);
+    if (rar === 4) B.t(onSkinAll(cog(0.1, 0.028, 10), Math.PI, 0.33, 0.03), GOLD);
+  } else if (set === 'tomb') {
+    // a broad collar of turquoise and gold, a scarab, a linen sash
+    for (let i = 0; i < 3; i++) B.t(edge(a => hi(a) - 0.035 - i * 0.03, 0.045, 0.013, { a0: -1.55, a1: 1.55, n: 32, rs: 4 }), [C.x, C.a, C.x][i]);
+    if (rar >= 1) scarab(B, skin(0, 0.24, 0.045), along(0, 0.18, 0.3), rar >= 3 ? 1.6 : 1.35, C, ep);
+    if (rar >= 2) B.t(edge(() => 0.175, 0.045, 0.011), C.wrap);
+    if (rar === 4) B.g(onSkin(new THREE.TorusGeometry(0.04, 0.008, 6, 20).rotateX(Math.PI / 2), 0, 0.345, 0.04), GOLD);
+  } else if (set === 'spire') {
+    B.t(edge(() => 0.18, 0.045, 0.014), C.x);   // a copper band
+    if (rar >= 1) B.tg(onSkinAll(zig(0.15, 0.075, 0.013), 0, 0.21, 0.04, { dir: along(0, 0.21, 0.34), side: new THREE.Vector3(1, 0, 0) }), rar >= 2 ? C.glow : C.trim, rar >= 2);
+    if (rar >= 2) for (const s of [-1, 1]) B.t(onSkin(ball(0.016), s * 0.45, 0.3, 0.045), C.x);
+    if (rar >= 3) B.g(onSkin(ball(0.032, 1, 1, 0.6), 0, 0.37, 0.045), C.glow2);
+    if (rar === 4) B.t(edge(() => 0.155, 0.045, 0.01), GOLD);
+  } else if (set === 'void') {
+    if (rar >= 1) { B.t(onSkin(ball(0.045, 1, 1, 0.55), 0, 0.29, 0.035), '#050208'); B.tg(onSkin(new THREE.TorusGeometry(0.052, 0.009, 6, 22).rotateX(Math.PI / 2), 0, 0.29, 0.042), C.glow, true); }   // a little black hole
+    if (rar >= 2) for (const s of [-1, 1]) B.g(edge(a => 0.27 + 0.035 * Math.sin(a * 11) * Math.abs(Math.sin(a * 2.5)), 0.04, 0.009, { a0: s > 0 ? 0.2 : -1.3, a1: s > 0 ? 1.3 : -0.2, n: 26, rs: 4 }), C.glow);   // rift cracks
+    if (rar >= 3) for (let i = 0; i < 9; i++) B.g(onSkin(ball(0.01), (i - 4) * 0.33 + 0.1 * (i % 2), 0.19 + 0.035 * ((i * 7) % 3), 0.04), C.star);
+    if (rar === 4) B.t(edge(() => 0.33, 0.042, 0.01, { a0: -1.2, a1: 1.2, n: 30, rs: 4 }), GOLD);
   }
 }
 // ---------- gloves (on each hand: the arm hangs along -Y, the hand is at y -0.3) ----------
 function gloves(set, rar, P) {
   const A = P.arm, C = PAL[set], trim = rar === 4 ? GOLD : C.trim, ep = rar >= 3;
-  const glove = set === 'forest' ? C.wood : set === 'grave' ? C.b : C.a;
+  const glove = set === 'forest' ? C.wood : set === 'grave' ? C.b : set === 'tomb' ? C.wrap : C.a;
   A.t(ball(0.103, 1, 1.05, 1).translate(0, -0.3, 0), glove);
-  if (set === 'frost') A.t(furRing(0.085, 0.034, -0.215), C.trim); else A.t(cyl(0.078, 0.09, 0.085, -0.215), set === 'grave' ? C.trim : trim);
+  if (set === 'frost') A.t(furRing(0.085, 0.034, -0.215), C.trim); else A.t(cyl(0.078, 0.09, 0.085, -0.215), set === 'grave' ? C.trim : rar === 4 ? GOLD : set === 'tomb' ? C.a : set === 'foundry' ? C.steel : set === 'spire' ? C.x : trim);
   const around = (n, f) => { for (let i = 0; i < n; i++) f(i / n * TAU + 0.4); };
   if (set === 'crystal' && rar >= 1) around(rar >= 2 ? 3 : 2, a => A.tg(aim(shard(0.026, 0.1), new THREE.Vector3(Math.cos(a) * 0.085, -0.2, Math.sin(a) * 0.085), new THREE.Vector3(Math.cos(a), 0.9, Math.sin(a)), UP), C.x, ep));
   if (set === 'crystal' && rar >= 3) A.g(ball(0.03).translate(0, -0.4, 0), C.glow);
@@ -386,15 +538,21 @@ function gloves(set, rar, P) {
   if (set === 'frost' && rar >= 2) around(3, a => A.tg(aim(shard(0.022, 0.08), new THREE.Vector3(Math.cos(a) * 0.09, -0.3, Math.sin(a) * 0.09), new THREE.Vector3(Math.cos(a), 0.2, Math.sin(a)), UP), C.x, ep));
   if (set === 'grave') { if (rar >= 1) around(4, a => A.tg(ball(0.022).translate(Math.cos(a) * 0.098, -0.33, Math.sin(a) * 0.098), ep ? C.glow : C.trim, ep)); if (rar >= 2) A.t(ringY(0.1, 0.012, -0.27), C.trim); }
   if (set === 'lava') { A.g(ringY(0.104, 0.009, -0.3), C.glow); if (rar >= 1) around(rar >= 2 ? 3 : 2, a => A.t(aim(spike(0.022, rar >= 2 ? 0.09 : 0.06, 5), new THREE.Vector3(Math.cos(a) * 0.088, -0.2, Math.sin(a) * 0.088), new THREE.Vector3(Math.cos(a), 0.6, Math.sin(a)), UP), rar === 4 ? GOLD : C.x)); if (ep) A.g(ringY(0.1, 0.009, -0.34), C.glow2); }
+  if (set === 'temple') { if (rar >= 1) around(3, a => A.t(aim(horn(0.075, 0.014, 0.012, 6), new THREE.Vector3(Math.cos(a) * 0.088, -0.2, Math.sin(a) * 0.088), new THREE.Vector3(Math.cos(a), 0.7, Math.sin(a)), UP), C.x)); if (rar >= 2) A.tg(ball(0.024).translate(0, -0.27, 0.098), ep ? C.glow2 : C.pearl, ep); if (rar === 4) A.g(ringY(0.104, 0.008, -0.3), C.glow); }
+  if (set === 'foundry') { if (rar >= 1) for (let k = 0; k < 4; k++) A.t(ball(0.015).translate((k - 1.5) * 0.034, -0.335, 0.093), C.steel); if (rar >= 2) A.t(cyl(0.02, 0.02, 0.13, -0.15, 8).translate(0, 0, -0.085), C.steel).t(cyl(0.028, 0.028, 0.03, -0.2, 8).translate(0, 0, -0.085), C.b); if (ep) A.g(ringY(0.1, 0.009, -0.27), C.glow); }
+  if (set === 'tomb') { A.t(ringY(0.104, 0.008, -0.28), C.wrap2).t(ringY(0.1, 0.008, -0.335), C.wrap2); if (rar >= 1) A.t(ringY(0.091, 0.012, -0.2), C.b); if (rar >= 2) A.tg(new THREE.OctahedronGeometry(1, 0).scale(0.02, 0.028, 0.012).translate(0, -0.215, 0.093), C.x, ep); }
+  if (set === 'spire') { if (rar >= 1) for (const y of [-0.255, -0.28]) A.t(ringY(0.1, 0.0075, y), C.x); if (rar >= 2) A.tg(ball(0.025).translate(0, -0.3, 0.1), C.glow, true); }
+  if (set === 'void') { if (rar >= 1) for (const k of [-1, 0, 1]) A.tg(aim(shard(0.014, 0.075), new THREE.Vector3(k * 0.042, -0.37, 0.065), new THREE.Vector3(k * 0.35, -1, 0.55), new THREE.Vector3(1, 0, 0)), C.x, ep); if (rar >= 2) A.g(ringY(0.104, 0.008, -0.3), C.glow); }
 }
 // ---------- legs: a belt with plates around the bottom of the bean, and knee guards ----------
 function legs(set, rar, P) {
   const B = P.body, L = P.leg, C = PAL[set], trim = rar === 4 ? GOLD : C.trim, ep = rar >= 3;
-  const plate = set === 'forest' ? C.wood : set === 'frost' ? C.a : C.a;
-  B.t(edge(() => 0.145, 0.04, 0.032), set === 'grave' ? C.b : trim);
-  for (const [a0, a1] of [[-0.95, -0.14], [0.14, 0.95], [-2.6, -1.25], [1.25, 2.6]]) B.t(skirt(a0, a1, 0.0, 0.15, 0.4, 0.39), plate);
+  const plate = set === 'forest' ? C.wood : set === 'tomb' ? C.wrap : C.a, SK = [[-0.95, -0.14], [0.14, 0.95], [-2.6, -1.25], [1.25, 2.6]];
+  B.t(edge(() => 0.145, 0.04, 0.032), set === 'grave' ? C.b : rar === 4 ? GOLD : set === 'tomb' ? C.a : set === 'foundry' ? C.steel : set === 'spire' ? C.x : trim);
+  for (const [a0, a1] of SK) B.t(skirt(a0, a1, 0.0, 0.15, 0.4, 0.39), plate);
+  if (set === 'tomb') for (const [a0, a1] of SK) B.t(skirt(a0, a1, 0.0, 0.028, 0.41, 0.408), C.a);   // the linen kilt's gold hem
   B.t(onSkin(new THREE.BoxGeometry(0.09, 0.07, 0.03), 0, 0.145, 0.055, { dir: UP, side: new THREE.Vector3(1, 0, 0) }), rar === 4 ? GOLD : set === 'grave' ? C.trim : C.b);
-  L.t(cyl(0.086, 0.092, 0.11, -0.07), plate);
+  L.t(cyl(0.086, 0.092, 0.11, -0.07), set === 'tomb' ? C.a : plate);
   L.t(ball(0.05, 1, 1, 0.75).translate(0, -0.055, 0.078), trim);
   if (set === 'crystal' && rar >= 1) L.tg(aim(shard(0.025, 0.09), new THREE.Vector3(0, -0.05, 0.11), new THREE.Vector3(0, 0.5, 1), new THREE.Vector3(1, 0, 0)), C.x, ep);
   if (set === 'crystal' && rar >= 2) B.tg(onSkin(new THREE.OctahedronGeometry(1, 0).scale(0.032, 0.02, 0.042), 0, 0.145, 0.07), C.glow, true);
@@ -403,20 +561,31 @@ function legs(set, rar, P) {
   if (set === 'frost') { L.t(furRing(0.088, 0.026, -0.012), C.trim); if (rar >= 2) L.tg(aim(spike(0.02, 0.08, 6), new THREE.Vector3(0, -0.05, 0.11), new THREE.Vector3(0, 0.4, 1), new THREE.Vector3(1, 0, 0)), C.x, ep); }
   if (set === 'grave' && rar >= 1) { const [b, d] = skull(0.7), p = new THREE.Vector3(0, -0.05, 0.1), dir = new THREE.Vector3(0, 1, 0.1), sd = new THREE.Vector3(1, 0, 0); L.t(xform(b, g => aim(g, p, dir, sd)), C.trim); L.tg(xform(d, g => aim(g, p, dir, sd)), ep ? C.glow : '#120e18', ep); }
   if (set === 'lava') { L.g(ringY(0.092, 0.008, -0.04), C.glow); if (rar >= 1) L.t(aim(spike(0.022, rar >= 2 ? 0.1 : 0.06, 5), new THREE.Vector3(0, -0.05, 0.11), new THREE.Vector3(0, 0.3, 1), new THREE.Vector3(1, 0, 0)), rar === 4 ? GOLD : C.x); if (ep) B.g(edge(() => 0.08, 0.055, 0.009, { a0: -0.9, a1: 0.9, n: 20, rs: 4 }), C.glow); }
+  if (set === 'temple') { if (rar >= 1) L.t(xform(scallop(0.85), g => aim(g, new THREE.Vector3(0, -0.075, 0.118), new THREE.Vector3(0, 1, 0.35), new THREE.Vector3(1, 0, 0))), C.x); if (rar >= 2) B.tg(edge(a => 0.085 + 0.015 * Math.sin(a * 10), 0.052, 0.009, { n: 72, rs: 4 }), C.glow, ep); }
+  if (set === 'foundry') { if (rar >= 1) L.t(xform(cog(0.045, 0.016, 7), g => aim(g, new THREE.Vector3(0, -0.055, 0.11), new THREE.Vector3(0, 0.15, 1), new THREE.Vector3(1, 0, 0))), rar === 4 ? GOLD : C.x); if (rar >= 2) for (let i = 0; i < 10; i++) { const a = (i + 0.5) / 10 * TAU; B.t(onSkin(ball(0.011), a, 0.145, 0.072), C.trim); } if (ep) B.g(edge(() => 0.08, 0.055, 0.008, { a0: -0.7, a1: 0.7, n: 16, rs: 3 }), C.glow); }
+  if (set === 'tomb') { if (rar >= 1) { B.t(edge(() => 0.1, 0.052, 0.009, { a0: -0.95, a1: 0.95, n: 24, rs: 4 }), C.b); L.t(ringY(0.093, 0.009, -0.035), C.b); } if (rar >= 2) B.tg(onSkin(new THREE.OctahedronGeometry(1, 0).scale(0.022, 0.03, 0.012), 0, 0.145, 0.078, { dir: UP, side: new THREE.Vector3(1, 0, 0) }), C.x, ep); }
+  if (set === 'spire') { if (rar >= 1) L.tg(xform(zig(0.08, 0.04, 0.008), g => aim(g, new THREE.Vector3(-0.012, -0.1, 0.112), new THREE.Vector3(0, 1, 0.1), new THREE.Vector3(1, 0, 0))), rar >= 2 ? C.glow : C.trim, rar >= 2); if (rar >= 2) L.t(ringY(0.094, 0.007, -0.02), C.x); }
+  if (set === 'void') { if (rar >= 1) B.g(edge(() => 0.08, 0.055, 0.009, { a0: -0.9, a1: 0.9, n: 20, rs: 4 }), C.glow); if (rar >= 2) L.tg(aim(shard(0.022, 0.09), new THREE.Vector3(0, -0.05, 0.11), new THREE.Vector3(0, 0.5, 1), new THREE.Vector3(1, 0, 0)), C.x, ep); if (rar === 4) L.t(ringY(0.094, 0.008, -0.02), GOLD); }
 }
 // ---------- boots (the foot is at (0, -0.2, 0.05) in the leg) ----------
 function boots(set, rar, P) {
   const L = P.leg, C = PAL[set], trim = rar === 4 ? GOLD : C.trim, ep = rar >= 3;
-  const boot = set === 'forest' ? C.wood : set === 'grave' ? C.b : C.a;
+  const boot = set === 'forest' ? C.wood : set === 'grave' ? C.b : set === 'tomb' ? C.wrap : C.a;
   L.t(ball(1, 0.124, 0.088, 0.168, 14, 10).translate(0, -0.197, 0.055), boot);
-  L.t(ball(1, 0.128, 0.03, 0.172, 14, 6).translate(0, -0.262, 0.055), set === 'frost' ? C.b : set === 'lava' ? '#0c0a0c' : '#2a2026');
-  if (set === 'frost') L.t(furRing(0.09, 0.036, -0.128), C.trim); else L.t(cyl(0.1, 0.092, 0.085, -0.135), trim);
+  L.t(ball(1, 0.128, 0.03, 0.172, 14, 6).translate(0, -0.262, 0.055), set === 'frost' || set === 'temple' || set === 'spire' ? C.b : set === 'lava' || set === 'void' ? '#0c0a0c' : set === 'tomb' ? C.a : set === 'foundry' ? C.steel : '#2a2026');
+  if (set === 'frost') L.t(furRing(0.09, 0.036, -0.128), C.trim); else L.t(cyl(0.1, 0.092, 0.085, -0.135), rar === 4 ? GOLD : set === 'tomb' ? C.a : set === 'foundry' ? C.steel : set === 'spire' ? C.x : trim);
+  const onBoot = (th, ph) => new THREE.Vector3(0.124 * Math.sin(th) * Math.cos(ph) * 1.03, -0.197 + 0.088 * Math.cos(th) * 1.03, 0.055 + 0.168 * Math.sin(th) * Math.sin(ph) * 1.03), sole = ringY(0.126, 0.008, -0.235).scale(1, 1, 1.33).translate(0, 0, 0.055);
   if (set === 'crystal' && rar >= 1) { L.tg(aim(shard(0.03, rar >= 2 ? 0.14 : 0.09), new THREE.Vector3(0, -0.15, -0.07), new THREE.Vector3(0, 0.6, -1), new THREE.Vector3(1, 0, 0)), C.x, ep); if (rar >= 2) L.tg(ball(0.03, 1, 0.8, 1).translate(0, -0.17, 0.2), C.glow, true); }
   if (set === 'forest' && rar >= 1) { for (const s of [-1, 1]) L.t(aim(horn(0.09, 0.016, 0.03 * s), new THREE.Vector3(s * 0.05, -0.235, 0.17), new THREE.Vector3(s * 0.4, -0.3, 1), new THREE.Vector3(s, 0, 0)), C.b); L.t(aim(leaf(0.04, 0.08), new THREE.Vector3(0.06, -0.11, 0.05), new THREE.Vector3(0.6, 1, 0.3), new THREE.Vector3(0, 0, 1)), C.x); }
   if (set === 'forest' && rar >= 3) L.g(ball(0.016).translate(-0.07, -0.11, 0.06), C.glow2);
   if (set === 'frost' && rar >= 2) L.tg(aim(spike(0.024, 0.1, 6), new THREE.Vector3(0, -0.18, -0.09), new THREE.Vector3(0, 0.3, -1), new THREE.Vector3(1, 0, 0)), C.x, ep);
   if (set === 'grave') { if (rar >= 1) L.t(ball(1, 0.1, 0.06, 0.07, 12, 8).translate(0, -0.2, 0.17), C.trim); if (rar >= 2) L.t(ringY(0.125, 0.012, -0.19).scale(1, 1, 1.32).translate(0, 0, 0.055), C.trim); if (ep) L.g(ball(0.018).translate(0, -0.17, 0.235), C.glow); }
   if (set === 'lava') { L.g(ringY(0.126, 0.008, -0.235).scale(1, 1, 1.33).translate(0, 0, 0.055), C.glow); if (rar >= 1) for (const s of [-1, 1]) L.t(aim(spike(0.02, rar >= 2 ? 0.09 : 0.06, 5), new THREE.Vector3(s * 0.05, -0.16, -0.08), new THREE.Vector3(s * 0.4, 0.4, -1), new THREE.Vector3(1, 0, 0)), rar === 4 ? GOLD : C.x); }
+  if (set === 'temple') { if (rar >= 1) L.t(aim(leaf(0.045, 0.075), new THREE.Vector3(0, -0.15, -0.075), new THREE.Vector3(0, 0.55, -1), new THREE.Vector3(0, 1, 0)), C.x); if (rar >= 2) L.tg(ball(0.024).translate(0, -0.165, 0.205), ep ? C.glow2 : C.pearl, ep); if (rar === 4) L.g(sole, C.glow); }
+  if (set === 'foundry') { if (rar >= 1) L.t(xform(cog(0.04, 0.014, 7), g => aim(g, new THREE.Vector3(0, -0.14, 0.125), new THREE.Vector3(0, 0.3, 1), new THREE.Vector3(1, 0, 0))), rar === 4 ? GOLD : C.x); if (rar >= 2) L.t(cyl(0.022, 0.022, 0.06, -0.21, 8).translate(0, 0, -0.115), C.steel); if (ep) L.g(sole, C.glow); }
+  if (set === 'tomb') { L.t(ringY(0.117, 0.007, -0.205).scale(1, 1, 1.3).translate(0, 0, 0.05), C.wrap2); if (rar >= 1) L.t(ringY(0.104, 0.012, -0.165), C.b); if (rar >= 2) L.tg(new THREE.OctahedronGeometry(1, 0).scale(0.022, 0.016, 0.03).translate(0, -0.168, 0.21), C.x, ep); }
+  if (set === 'spire') { if (rar >= 1) for (const s of [-1, 1]) L.t(aim(leaf(0.028, 0.065), new THREE.Vector3(s * 0.105, -0.13, -0.03), new THREE.Vector3(s * 0.7, 0.55, -0.8), new THREE.Vector3(0, 1, 0)), C.trim); if (rar >= 2) L.tg(xform(zig(0.07, 0.035, 0.007), g => aim(g, new THREE.Vector3(-0.012, -0.2, 0.19), new THREE.Vector3(0, 0.8, 0.6), new THREE.Vector3(1, 0, 0))), C.glow, ep); }
+  if (set === 'void') { if (rar >= 1) L.g(sole, C.glow); if (rar >= 2) L.tg(aim(shard(0.026, 0.12), new THREE.Vector3(0, -0.15, -0.075), new THREE.Vector3(0, 0.6, -1), new THREE.Vector3(1, 0, 0)), C.x, ep); if (ep) for (const ph of [0.6, 1.57, 2.5]) L.g(ball(0.011).translate(...onBoot(0.8, ph).toArray()), C.star); }
 }
 const BUILD = { helmet, chest, gloves, legs, boots };
 const cache = new Map();

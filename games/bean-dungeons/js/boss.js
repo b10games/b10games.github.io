@@ -675,7 +675,7 @@ class BossView {
         if (el === 'spark') { if (e) fx.burst('smoke', e.x, 3, e.z, { n: 6 }); sfx('throw', undefined, undefined, 0.8); }
         sfx('ultcharge', undefined, undefined, 0.4); break; }
       case 'rainhit':
-        if (el === 'water') { for (const [x, z] of d.pts) fx.pillar({ x, z, r: d.r * 0.42, h: 5, dur: 0.65, col: '#1ab0d0', rim: '#bff8ff', a: 0.7 }); sfx('wave', d.pts[0][0], d.pts[0][1], 0.8); }
+        if (el === 'water') { for (const [x, z] of d.pts) fx.pillar({ x, z, r: d.r * 0.42, h: 5, dur: 0.65, col: '#1ab0d0', rim: '#bff8ff', a: 0.7 }); sfx('surge', d.pts[0][0], d.pts[0][1], 0.8); }
         for (const [x, z] of d.pts) { fx.ring({ x, z, r0: 0.3, r1: d.r * 1.2, dur: 0.4, cols: C, flash: false }); fx.burst('explosion', x, 0.2, z, { cols: C, scale: 0.75 }); this.themed(x, z, 0.7); fx.light({ x, y: 1, z, col: C[1], i: 4, d: 7, dur: 0.3 }); }
         sfx('explode', d.pts[0][0], d.pts[0][1], 1); g.shake(0.7, d.pts[0][0], d.pts[0][1], false); break;
       case 'charge': {
@@ -734,7 +734,7 @@ class BossView {
       case 'pull': {
         const RC = RIFT_COLS[el] || RIFT_COLS.void, r = g.hzfx && g.hzfx.addRift({ x: d.x, z: d.z, R: d.R, dur: d.dur, k: 1.15, vis: 7.5, cols: RC });
         if (r) this.myRifts.push(r);
-        fx.ring({ x: d.x, z: d.z, r0: d.R * 0.6, r1: 1, dur: 0.6, cols: C, flash: false }); sfx('vortex', d.x, d.z, 1); if (el === 'water') sfx('wave', d.x, d.z, 0.7);
+        fx.ring({ x: d.x, z: d.z, r0: d.R * 0.6, r1: 1, dur: 0.6, cols: C, flash: false }); sfx('vortex', d.x, d.z, 1); if (el === 'water') sfx('surge', d.x, d.z, 0.7);
         if (!this.pullHint) { this.pullHint = true; g.ui.toast(el === 'water' ? 'The whirlpool pulls you in: run out of the red circle!' : 'The black hole pulls you in: run out of the red circle!'); } break; }
       case 'pullboom':
         fx.dome({ x: d.x, y: 0, z: d.z, r0: 0.5, r1: d.r * 0.95, dur: 0.45, col: C[1], rim: C[0], squash: 0.55 }); fx.ring({ x: d.x, z: d.z, r0: 0.6, r1: d.r * 1.25, dur: 0.5, cols: C });

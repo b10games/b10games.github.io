@@ -30,7 +30,7 @@ const VIEWS = {
   fuse: { x: 0, y: 0.95, d: 5.4, h: 0.5, yaw: 0.2 }
 };
 const FZ_AT = new THREE.Vector3(BX, 0.95, BZ + 0.45);   // where fusing pieces meet, in front of the bean
-const SET_COL = { crystal: '#c9b8ff', forest: '#a6d65a', frost: '#8ccdf2', grave: '#7dffb0', lava: '#ff8a2a' };
+const SET_COL = { crystal: '#c9b8ff', forest: '#a6d65a', frost: '#8ccdf2', grave: '#7dffb0', lava: '#ff8a2a', temple: '#3ae0d8', foundry: '#e0a060', tomb: '#ffe066', spire: '#6aa8ff', void: '#e070ff' };
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const _p = new THREE.Vector3(), _l = new THREE.Vector3();
 // an armor picture; the ones not made yet are filled in a few per frame (fillThumbs)
@@ -81,17 +81,18 @@ export class Inventory {
     const srGold = new THREE.Mesh(new THREE.RingGeometry(0.47, 0.56, 40), G('#ffd23f', { add: true, opacity: 0.9 }).clone()); srGold.rotation.x = -Math.PI / 2; srGold.position.set(WX, 0.026, WZ); fxLayer(srGold); g.add(srGold); this.standRings = [sr, srGold];   // the gold ring has its own material: it takes the top evolution's colour
     this.whold = new THREE.Group(); this.whold.position.set(WX, WY, WZ); g.add(this.whold); this.wmodel = null; this.wid = null;
     // a banner for every armor set behind, each with a glowing gem
-    const SB = { crystal: '#5a3f9a', forest: '#2f5a2a', frost: '#2f4f7a', grave: '#3a3450', lava: '#7a2a14' };
+    const SB = { crystal: '#5a3f9a', forest: '#2f5a2a', frost: '#2f4f7a', grave: '#3a3450', lava: '#7a2a14', temple: '#165a5c', foundry: '#5e3a1c', tomb: '#1f3c7a', spire: '#1e2a5a', void: '#2a1040' };
     this.anchors = [
       { x: BX + 1.2, y: 3.4, z: BZ + 2.8, col: new THREE.Color('#f2eaff'), i: 3.2, d: 12, pri: 1 },
       { x: WX + 0.4, y: 2.6, z: WZ + 1.4, col: new THREE.Color('#bfe6ff'), i: 2, d: 7, pri: 1 }
     ];
+    const NB = SETS.length, BW = NB > 5 ? 1 : 1.2;     // ten banners stand closer together, a little narrower
     SETS.forEach((s, i) => {
-      const a = (i - 2) * 0.34, x = OX + Math.sin(a) * 8.6, z = OZ - 6.4 + (1 - Math.cos(a)) * 6, ry = -a;
+      const a = (i - (NB - 1) / 2) * (NB > 5 ? 0.19 : 0.34), x = OX + Math.sin(a) * 8.6, z = OZ - 6.4 + (1 - Math.cos(a)) * 6, ry = -a;
       const flag = new THREE.Group(); flag.position.set(x, 0, z); flag.rotation.y = ry; g.add(flag);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 8), T('#c9a24a')); pole.rotation.z = Math.PI / 2; pole.position.y = 4.1; flag.add(pole);
-      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.8, 1, 4), T(SB[s], { side: THREE.DoubleSide })); cloth.position.y = 2.65; cloth.receiveShadow = true; flag.add(cloth);
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.6, 0.45, 3), T(SB[s])); tip.rotation.z = Math.PI; tip.rotation.y = Math.PI / 2; tip.scale.set(1, 1, 0.02); tip.position.y = 1.05; flag.add(tip);
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(BW, 2.8, 1, 4), T(SB[s], { side: THREE.DoubleSide })); cloth.position.y = 2.65; cloth.receiveShadow = true; flag.add(cloth);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(BW / 2, 0.45, 3), T(SB[s])); tip.rotation.z = Math.PI; tip.rotation.y = Math.PI / 2; tip.scale.set(1, 1, 0.02); tip.position.y = 1.05; flag.add(tip);
       const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), G(SET_COL[s])); gem.scale.set(0.8, 1.2, 0.5); gem.position.set(0, 2.9, 0.05); fxLayer(gem); flag.add(gem);
       this.anchors.push({ x: x * 0.85 + BX * 0.15, y: 2.6, z: z + 1, col: new THREE.Color(SET_COL[s]), i: 1.6, d: 6 });
     });

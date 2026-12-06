@@ -1,13 +1,14 @@
 // Parties for Bean Dungeons, over WebRTC (PeerJS finds the other players over the internet). Up to 4 players.
 // The party leader's browser is the server: it runs the dungeon simulation, checks every hit and ultimate,
 // and passes each player's messages on to the others. Codes look like BEAN42.
+import { SETS } from './armor.js';
 const PREFIX = 'b10games-beandun-';
 const MAX = 4;
 const WORDS = ['BEAN', 'PEAS', 'CAVE', 'GLOW', 'LAVA', 'MOSS', 'RUNE', 'DOOM', 'GOLD', 'SOUP', 'BOLT', 'FANG', 'GRIM', 'JADE', 'MINT', 'NOVA', 'ONYX', 'PODS', 'RUBY', 'SAGE', 'TOMB', 'VINE', 'WISP', 'ZAPS', 'AXES', 'BOOM', 'CLAW', 'DUSK', 'FIRE', 'HERO', 'IRON', 'KING', 'LOOT', 'MAGE', 'OOZE', 'PUNK', 'ROAR', 'STAR', 'TUSK', 'YETI'];
 const OPTS = { debug: 1 };
 export function cleanCode(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 // what a player wears, as 5 small number lists (see packArmor in armor.js); anything odd is dropped
-const okPiece = c => Array.isArray(c) && c.length === 4 && c.every(Number.isInteger) && c[0] >= 0 && c[0] <= 4 && c[1] >= 0 && c[1] <= 4 && c[2] >= 0 && c[2] <= 10 && c[3] >= 90 && c[3] <= 110;
+const okPiece = c => Array.isArray(c) && c.length === 4 && c.every(Number.isInteger) && c[0] >= 0 && c[0] < SETS.length && c[1] >= 0 && c[1] <= 4 && c[2] >= 0 && c[2] <= 10 && c[3] >= 90 && c[3] <= 110;
 export const cleanArm = a => Array.isArray(a) && a.length === 5 ? a.map(c => okPiece(c) ? c.slice() : 0) : 0;
 
 export class Net {

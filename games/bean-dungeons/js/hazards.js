@@ -226,7 +226,7 @@ export class HazardFx {
   on(d) {
     const g = this.g, fx = g.fx;
     switch (d.k) {
-      case 'wave': this.addWave(d); g.sfx('wave', d.x + d.dx * d.L / 2, d.z + d.dz * d.L / 2, 0.9); this.hint('wave'); break;
+      case 'wave': this.addWave(d); g.sfx('surge', d.x + d.dx * d.L / 2, d.z + d.dz * d.L / 2, 0.9); this.hint('wave'); break;
       case 'hiss': for (let i = 0; i < 3; i++) fx.spawn({ x: d.x + rand(-0.5, 0.5), y: 0.2, z: d.z + rand(-0.5, 0.5), vx: rand(-0.2, 0.2), vy: rand(0.8, 1.6), vz: rand(-0.2, 0.2), life: rand(0.8, 1.2), s0: 0.3, s1: 1, col: '#f0ece4', a: 0.35, f: PF.smoke, add: false, drag: 0.5 }); g.sfx('hiss', d.x, d.z, 0.35); this.hint('steam'); break;
       case 'steam':
         for (let i = 0; i < 26; i++) fx.spawn({ x: d.x + rand(-0.6, 0.6), y: rand(0.1, 0.6), z: d.z + rand(-0.6, 0.6), vx: rand(-0.7, 0.7), vy: rand(5, 9.5), vz: rand(-0.7, 0.7), life: rand(0.7, 1.2), s0: rand(0.4, 0.7), s1: rand(1.6, 2.4), col: i % 3 ? '#f4f0e8' : '#ffd8a8', a: 0.5, f: PF.smoke, add: false, drag: 1.6, vr: rand(-2, 2) });

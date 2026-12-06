@@ -16,9 +16,11 @@ const HEAVY_ANIMS = { heavy: 1, slam: 1, jump: 1 };
 const AROUND = { spin: 1, staffSpin: 1 };    // swings that hit all the way round
 // mods: everything that changes how you fight (upgrade picks + armor). dmg: all damage, abil: E/R/T damage, swing: normal attacks,
 // crit: extra crit chance, armorK: armor effects, def: damage taken is cut by this share, spd: move speed, hpK: max HP factor.
-// Armor effects (see armor.js): block, regen, chillHit, leech, burnHit and the 4-piece bonuses prism, permafrost, undying, magma
+// Armor effects (see armor.js): block, regen, chillHit, leech, burnHit, splash, overclock, curseHit, staticHit, rendHit and the
+// 4-piece bonuses prism, permafrost, undying, magma, undertow, overdrive, wraps, thunder, hunger
 export const newMods = () => ({ dmg: 1, cd: 1, aoe: 1, range: 1, dotK: 1, durK: 1, atk: 1, ultK: 1, vamp: 0, hp: 0, shock: 0, chain: 0, echo: 0, burn: 0, toxic: 0, frost: 0,
-  abil: 1, swing: 1, crit: 0, armorK: 1, def: 0, spd: 1, hpK: 1, block: 0, regen: 0, chillHit: 0, leech: 0, burnHit: 0, prism: false, permafrost: false, undying: false, magma: false, armorFx: false, evo: false, evoR: false, evoT: false, evoV: false, wl: 0, picks: [] });
+  abil: 1, swing: 1, crit: 0, armorK: 1, def: 0, spd: 1, hpK: 1, block: 0, regen: 0, chillHit: 0, leech: 0, burnHit: 0, prism: false, permafrost: false, undying: false, magma: false,
+  splash: 0, overclock: 0, curseHit: 0, staticHit: 0, rendHit: 0, undertow: false, overdrive: false, wraps: false, thunder: false, hunger: false, armorFx: false, evo: false, evoR: false, evoT: false, evoV: false, wl: 0, picks: [] });
 // which upgrades show on your weapon (fire, goo, frost, sparks...): a small bitmask that is also sent to the party
 export const auraBits = m => (m.burn ? 1 : 0) | (m.toxic ? 2 : 0) | (m.frost ? 4 : 0) | (m.chain ? 8 : 0) | (m.vamp ? 16 : 0) | (m.echo ? 32 : 0) | (m.shock ? 64 : 0) | (m.dmg * (m.swing || 1) > 1.5 ? 128 : 0) | (m.evo ? 256 : 0) | (m.evoR ? 512 : 0) | (m.evoT ? 1024 : 0) | (m.evoV ? 2048 : 0);
 const _ab = new THREE.Vector3(), _at = new THREE.Vector3();
@@ -67,7 +69,7 @@ export class Player {
     this.prismT = 0; this.undyT = 0;      // armor set bonuses that recharge: the crystal shield and the grave's last stand
     this.rollT = 0; this.rollCd = 0; this.rdx = 0; this.rdz = 1; this.inv = 0; this.lockT = 0; this.lockK = 1; this.noAtk = false; this.mv = null;
     this.atkT = 0; this.ci = 0; this.lastAtk = -9; this.buffer = 0; this.aimYaw = Math.PI; this.faceT = 0;
-    this.cd = { E: 0, R: 0, T: 0 }; this.ult = 0; this.vanishT = 0; this.chillT = 0; this.critNext = false; this.busyWeapon = 0; this.hurtT = 0; this.stats = { dmg: 0, kills: 0 };
+    this.cd = { E: 0, R: 0, T: 0 }; this.ult = 0; this.vanishT = 0; this.chillT = 0; this.critNext = false; this.waveT = 0; this.busyWeapon = 0; this.hurtT = 0; this.stats = { dmg: 0, kills: 0 };
   }
   setWeapon(wid) { this.wid = wid; this.W = WEAPONS[wid]; this.B = BASIC[wid]; this.bean.setWeapon(wid); }
   abilityId(slot) { return this.W.abil['ERTV'.indexOf(slot)]; }
@@ -90,7 +92,7 @@ export class Player {
   update(dt, inp, aim, frozen) {
     const g = this.g;
     this.cd.E = Math.max(0, this.cd.E - dt); this.cd.R = Math.max(0, this.cd.R - dt); this.cd.T = Math.max(0, this.cd.T - dt);
-    this.rollCd -= dt; this.inv -= dt; this.lockT -= dt; this.atkT -= dt; this.buffer -= dt; this.faceT -= dt; this.hurtT -= dt; if (this.guardT > 0) this.guardT -= dt;
+    this.rollCd -= dt; this.inv -= dt; this.lockT -= dt; this.waveT -= dt; this.atkT -= dt; this.buffer -= dt; this.faceT -= dt; this.hurtT -= dt; if (this.guardT > 0) this.guardT -= dt;
     const M = this.mods; this.prismT = Math.max(0, this.prismT - dt); this.undyT = Math.max(0, this.undyT - dt);
     if (M.prism) {
       if (this.prismT <= 0 && !this.prismOn) { this.prismOn = true; if (this.alive && g.time > 1) { g.fx.burst('magic', this.x, 1, this.z, { n: 8, cols: ['#ffffff', '#c9b8ff', '#6a4fc4'] }); g.sfx('ice', this.x, this.z, 0.5); } }
@@ -166,6 +168,7 @@ export class Player {
     if (d < 0.2) { dx = Math.sin(this.yaw); dz = Math.cos(this.yaw); d = 1; }
     this.rdx = dx / d; this.rdz = dz / d; this.rollT = ROLL_T; this.rollCd = ROLL_T + ROLL_CD; this.inv = ROLL_T + 0.05; this.atkT = 0; this.lockT = 0;
     this.bean.stopAct(); this.y = 0; this.vy = 0;
+    if (this.mods.undertow) this.waveT = 2;    // armor: Undertow (your next hit sends a tidal wave)
     this.g.sfx('roll', this.x, this.z); this.g.netAct('roll', { dx: this.rdx, dz: this.rdz });
   }
   tryJump() { if (this.y > 0.01 || this.mv || this.rollT > 0 || this.lockT > 0) return; this.vy = JUMP_V; this.y = 0.01; this.g.sfx('jump', this.x, this.z, 0.6); this.g.netAct('jump', {}); }
@@ -250,6 +253,8 @@ export class Player {
     }
     let dmg = Math.max(1, Math.round(d.dmg * (1 - clamp(M.def || 0, 0, 0.6)) * (1 - (this.W.def || 0)) * (this.guardT > 0 ? 1 - this.guardK : 1)));    // a shield (Aegis) and a barrier take a share too
     if (this.guardT > 0) { g.fx.burst('magic', this.x, 1.2, this.z, { n: 6, cols: ['#ffffff', '#ffe98a', '#ffb43a'] }); g.sfx('clang', this.x, this.z, 0.4); }
+    // the tomb set's wraps: under half HP, hits do a quarter less
+    if (M.wraps && this.hp < this.maxHp * 0.5) { dmg = Math.max(1, Math.round(dmg * 0.75)); g.fx.burst('dust', this.x, 0.9, this.z, { n: 4, col: '#e8dcc0' }); }
     // the grave set's last stand: once a minute a knock-out blow leaves you standing
     if (this.hp - dmg <= 0 && M.undying && this.undyT <= 0) {
       this.undyT = 60; dmg = 0; this.hp = Math.max(this.hp, Math.round(this.maxHp * 0.3)); this.inv = Math.max(this.inv, 1.5);

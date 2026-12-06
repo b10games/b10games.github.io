@@ -15,6 +15,8 @@ import { HazardFx } from './hazards.js';
 import { rollUpgrades, applyUpgrade, applyMods } from './upgrades.js';
 import { ELEM_COLS, PF } from './fx.js';
 import { dressBean, looksOf, unpackArmor, applyArmor, lootItem, mapSet, salvageValue, itemName, RARITY, SETS } from './armor.js';
+// the colours of the armor effects (splashes, lightning, rends, curses, overclock sparks)
+const ARM_COLS = { water: ['#f0ffff', '#5ae8ff', '#1a8ab8'], shock: ['#ffffff', '#bff4ff', '#3a8aff'], void: ['#ffe0ff', '#d86bff', '#4a1a8a'], sand: ['#fff4d0', '#ffd060', '#a8641a'], gear: ['#fff6d0', '#ffb02a', '#c2400a'] };
 
 const ST = ['rise', 'move', 'wind', 'lunge', 'rec', 'dead'];
 // spit and boss projectiles: core colour, rim colour, trail colour per element (each map has its own spit)
@@ -82,37 +84,103 @@ export class Game {
   hit(pid, hits, o = {}) {
     if (!hits.length || this.state === 'over') return;
     const fx = this.fx, mine = pid === this.me; let sum = 0, crit = false, cx = 0, cz = 0;
-    if (mine && this.local.mods.armorFx) this.armorOnHit(hits);
+    // armor effects; the extra hits they make (splash, lightning, rend...) are dealt after this one
+    const extra = mine && !o.armor && this.local.mods.armorFx ? this.armorOnHit(hits) : null;
     for (const h of hits) {
-      const e = h.e; sum += h.dmg; crit = crit || h.crit; cx += e.x; cz += e.z;
+      const e = h.e; if (!h.rend) sum += h.dmg; crit = crit || h.crit; cx += e.x; cz += e.z;
       const y = 0.9 * (e.scale || 1) + (e.y || 0);
-      if (mine) { fx.num(e.x, y + 0.7 * (e.scale || 1), e.z, h.dmg, h.elem, h.crit); e.hit = 1; if (!this.host) { e.kx = (e.kx || 0) + h.kx * Math.min(6, h.kb || 0) * 0.6; e.kz = (e.kz || 0) + h.kz * Math.min(6, h.kb || 0) * 0.6; } }
+      if (mine) { if (!h.rend) fx.num(e.x, y + 0.7 * (e.scale || 1), e.z, h.dmg, h.elem, h.crit); e.hit = 1; if (!this.host) { e.kx = (e.kx || 0) + h.kx * Math.min(6, h.kb || 0) * 0.6; e.kz = (e.kz || 0) + h.kz * Math.min(6, h.kb || 0) * 0.6; } }
       fx.burst('hit', e.x, y, e.z, { cols: o.cols, scale: o.heavy ? 1.25 : 0.85 });
       this.elemBurst(h.elem, e.x, y, e.z);
       if (Math.random() < 0.5) fx.burst('goo', e.x, y, e.z, { n: 3 });
     }
     cx /= hits.length; cz /= hits.length;
     if (mine) {
-      this.sfx(o.heavy ? 'heavyhit' : 'hit', cx, cz); if (crit) this.sfx('crit', cx, cz, 0.7);
+      if (!o.armor) { this.sfx(o.heavy ? 'heavyhit' : 'hit', cx, cz); if (crit) this.sfx('crit', cx, cz, 0.7); }
       const L = this.local; L.ult = Math.min(1, L.ult + sum / (ULT_NEED / (L.mods.ultK || 1))); L.stats.dmg += sum;
       const life = (L.mods.vamp || 0) + (L.mods.leech || 0) * (L.mods.armorK || 1); if (life) L.heal(life * sum / L.maxHp);
     }
-    const list = hits.map(h => ({ id: h.e.id, dmg: h.dmg, elem: h.elem, crit: h.crit, kb: h.kb, kx: h.kx, kz: h.kz, stun: h.stun, slow: h.slow, freeze: h.freeze, up: h.up, float: h.float, drop: h.drop, dotK: h.dotK, durK: h.durK, burn: h.burn ? 1 : 0 }));
+    const list = hits.map(h => { const r = { id: h.e.id, dmg: h.dmg, elem: h.elem, crit: h.crit, kb: h.kb, kx: h.kx, kz: h.kz, stun: h.stun, slow: h.slow, freeze: h.freeze, up: h.up, float: h.float, drop: h.drop, dotK: h.dotK, durK: h.durK, burn: h.burn ? 1 : 0 }; if (h.curse) r.curse = 1; if (h.rend) r.rend = 1; return r; });
     if (this.host) this.sim.applyHits(pid, list);
     else if (mine) this.net.send({ t: 'hits', l: list });
+    if (extra) for (const x of extra) this.hit(pid, x.hits, { ...x.o, armor: true });
   }
   // your armor's effects on your hits: Ember Touch sets peas on fire, Frostbite chills them, Permafrost freezes them
-  // solid, Magma Heart hits burning peas harder (the leader checks that you really wear what does this)
+  // solid, Magma Heart hits burning peas harder (the leader checks that you really wear what does this).
+  // The harder dungeons' sets: Overdrive hits harder with crits, Void Hunger hits hurt peas harder, Sand Curse curses
+  // peas, Void Rend tears a share of a pea's HP away (the leader works out how much), Overclock cuts your cooldowns,
+  // Tidal Splash, Static Charge, Thunderstrike and Undertow hit the peas around. Returns those extra hits.
   armorOnHit(hits) {
-    const M = this.local.mods, k = M.armorK || 1, fx = this.fx;
+    const L = this.local, M = L.mods, k = M.armorK || 1, fx = this.fx, now = this.time, extra = [];
+    const T = this.armT || (this.armT = { rend: 0, oc: 0, splash: 0, stat: 0, thun: 0, und: 0, n: 0 });
+    let first = null, crit = false;
     for (const h of hits) {
       const e = h.e; if (!e || h.dot) continue; const y = 0.9 * (e.scale || 1) + (e.y || 0);
+      if (!first && e.st !== 'dead') first = e; if (h.crit) crit = true;
       if (M.magma && (e.burn > 0 || (e.flags & 2))) h.dmg *= 1.25;
+      if (M.overdrive && h.crit) h.dmg *= 2.4 / 1.8;
+      if (M.hunger && (e.hpf ?? 1) < 0.5) { h.dmg *= 1.3; if (Math.random() < 0.35) fx.burst('magic', e.x, y, e.z, { n: 3, cols: ARM_COLS.void }); }
+      if (M.curseHit && Math.random() < M.curseHit * k) { h.curse = 1; fx.burst('magic', e.x, y, e.z, { n: 6, cols: ARM_COLS.sand }); fx.burst('dust', e.x, y - 0.4, e.z, { n: 3, col: '#e0b860' }); }
+      if (M.rendHit && now >= T.rend && Math.random() < M.rendHit * k) {
+        T.rend = now + 0.12;
+        extra.push({ hits: [{ e, dmg: this.armBase() * 3, elem: 'void', crit: false, kb: 0, kx: 0, kz: 1, rend: 1 }], o: { cols: ARM_COLS.void, elem: 'void' } });
+        fx.ring({ x: e.x, z: e.z, r0: 1.3, r1: 0.25, dur: 0.28, cols: ARM_COLS.void, flash: false }); fx.burst('magic', e.x, y, e.z, { n: 9, cols: ARM_COLS.void }); this.sfx('rift', e.x, e.z, 0.35);
+      }
       if (M.burnHit && Math.random() < M.burnHit * k) { h.burn = 1; fx.burst('fire', e.x, y - 0.3, e.z, { n: 3 }); }
       if (M.chillHit && Math.random() < M.chillHit * k) { h.slow = [Math.max(0.4, h.slow ? h.slow[0] : 0), Math.max(2, h.slow ? h.slow[1] : 0)]; fx.burst('ice', e.x, y, e.z, { n: 3 }); }
       if (M.permafrost && !e.boss && Math.random() < 0.12 * k) { h.freeze = Math.max(h.freeze || 0, 1.2); fx.burst('ice', e.x, y, e.z, { n: 7 }); }
     }
+    if (!first) return extra;
+    const base = this.armBase(), x0 = first.x, z0 = first.z;
+    // Overclock: a critical hit takes time off your ability cooldowns
+    if (M.overclock && crit && now >= T.oc) {
+      T.oc = now + 0.4; const s = M.overclock * k;
+      for (const sl of ['E', 'R', 'T']) L.cd[sl] = Math.max(0, L.cd[sl] - s);
+      fx.burst('sparks', L.x, 1.1, L.z, { n: 5, cols: ARM_COLS.gear }); this.sfx('whirr', L.x, L.z, 0.35);
+    }
+    // Tidal Splash: a splash that hits every pea around
+    if (M.splash && now >= T.splash && Math.random() < M.splash * k) {
+      T.splash = now + 0.25;
+      fx.ring({ x: x0, z: z0, r0: 0.3, r1: 2.4, dur: 0.35, cols: ARM_COLS.water, flash: false }); fx.burst('magic', x0, 0.5, z0, { n: 12, cols: ARM_COLS.water }); this.sfx('splat', x0, z0, 0.6);
+      const list = this.armNear(x0, z0, 2.4, first);
+      if (list.length) extra.push({ hits: this.armHits(list, base * 0.5, 'water', 5, x0, z0), o: { cols: ARM_COLS.water, elem: 'water' } });
+    }
+    // Static Charge: lightning forks from the pea into up to 3 others
+    if (M.staticHit && now >= T.stat && Math.random() < M.staticHit * k) {
+      T.stat = now + 0.3;
+      const seen = new Set([first.id]), out = []; let from = first;
+      for (let i = 0; i < 3; i++) {
+        let nx = null, best = 1e9;
+        for (const e of this.armNear(from.x, from.z, 5, null)) { if (seen.has(e.id)) continue; const d = Math.hypot(e.x - from.x, e.z - from.z); if (d < best) { best = d; nx = e; } }
+        if (!nx) break; seen.add(nx.id); out.push(nx);
+        fx.bolt({ x: from.x, y: 1, z: from.z }, { x: nx.x, y: 1, z: nx.z }, { cols: ARM_COLS.shock, w: 0.2, dur: 0.22 }); from = nx;
+      }
+      if (out.length) { this.sfx('zap', x0, z0, 0.5); extra.push({ hits: this.armHits(out, base * 0.45, 'shock', 1, x0, z0), o: { cols: ARM_COLS.shock, elem: 'shock' } }); }
+    }
+    // Thunderstrike: every 7th hit calls lightning down from the sky
+    if (M.thunder && ++T.n >= 7 && now >= T.thun) {
+      T.n = 0; T.thun = now + 1.5;
+      fx.bolt({ x: x0 + 0.4, y: 11, z: z0 - 0.5 }, { x: x0, y: 0.3, z: z0 }, { cols: ARM_COLS.shock, w: 0.42, dur: 0.32 });
+      fx.ring({ x: x0, z: z0, r0: 0.4, r1: 2.4, dur: 0.3, cols: ARM_COLS.shock }); fx.burst('shock', x0, 0.8, z0, { n: 10 }); fx.light({ x: x0, y: 3, z: z0, col: '#9ae8ff', i: 6, d: 9, dur: 0.25 });
+      this.sfx('thunder', x0, z0, 0.8); this.shake(0.25, x0, z0);
+      const list = this.armNear(x0, z0, 2.4, null);
+      if (list.length) extra.push({ hits: this.armHits(list, base * 2.2, 'shock', 3, x0, z0).map(h => ({ ...h, stun: 0.5 })), o: { cols: ARM_COLS.shock, elem: 'shock', heavy: true } });
+    }
+    // Undertow: the first hit after a dodge roll sends a tidal wave through the peas around it
+    if (M.undertow && L.waveT > 0 && now >= T.und) {
+      T.und = now + 3; L.waveT = 0;
+      fx.ring({ x: x0, z: z0, r0: 0.5, r1: 3.6, dur: 0.45, cols: ARM_COLS.water }); fx.ring({ x: x0, z: z0, r0: 0.3, r1: 2.6, dur: 0.6, cols: ['#ffffff', '#8af0ff', '#1a8ab8'], flash: false });
+      fx.burst('magic', x0, 0.6, z0, { n: 22, cols: ARM_COLS.water }); fx.pillar({ x: x0, z: z0, r: 1.1, h: 2.6, dur: 0.5, col: '#1ab0d0', rim: '#bff8ff', a: 0.55 });
+      this.sfx('surge', x0, z0, 0.9); this.shake(0.3, x0, z0);
+      const list = this.armNear(x0, z0, 3.6, null);
+      if (list.length) extra.push({ hits: this.armHits(list, base * 1.6, 'water', 9, x0, z0), o: { cols: ARM_COLS.water, elem: 'water', heavy: true } });
+    }
+    return extra;
   }
+  // a normal hit of your weapon (what the armor's extra hits are measured in)
+  armBase() { const L = this.local; return (L.W ? L.W.dmg : 10) * (L.mods.dmg || 1); }
+  armNear(x, z, r, skip) { return this.enemies.filter(e => e !== skip && e.st !== 'dead' && !(e.st === 'rise' && (e.spawn || 0) < 0.5) && Math.hypot(e.x - x, e.z - z) < r + (e.r || 0.5) * 0.7); }
+  armHits(list, dmg, elem, kb, x, z) { return list.map(e => { const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz) || 1; return { e, dmg, elem, crit: false, kb, kx: dx / d, kz: dz / d }; }); }
   elemBurst(el, x, y, z) {
     const fx = this.fx;
     if (el === 'fire') fx.burst('fire', x, y - 0.4, z, { n: 4 });
@@ -195,7 +263,7 @@ export class Game {
         else if (el === 'shock') { fx.burst('shock', d.x, 0.8, d.z, { n: 6 }); fx.burst('sparks', d.x, 0.8, d.z, { n: 6, cols: ELEM_COLS.shock }); this.sfx('zap', d.x, d.z, 0.4); }
         else { fx.burst('goo', d.x, 0.8, d.z, { n: 8, scale: 1.1 }); fx.burst('poison', d.x, 0.5, d.z, { n: 4 }); this.sfx('splat', d.x, d.z, 0.6); }
         break; }
-      case 'hit': if (d.pid !== me || d.dot || d.u) { const e = this.findE(d.id); const x = e ? e.x : d.x, z = e ? e.z : d.z; fx.num(x, 1.6 + (e && e.y || 0) + (d.u ? 0.6 : 0), z, d.dmg, d.u ? d.elem + ' ult' : d.dot ? d.elem + ' dot' : d.elem + (d.pid === me ? '' : ' other'), d.crit); if (!d.dot && e) { e.hit = 1; this.elemBurst(d.elem, x, 0.9, z); } } break;
+      case 'hit': if (d.pid !== me || d.dot || d.u || d.r) { const e = this.findE(d.id); const x = e ? e.x : d.x, z = e ? e.z : d.z; fx.num(x, 1.6 + (e && e.y || 0) + (d.u ? 0.6 : 0), z, d.dmg, d.u ? d.elem + ' ult' : d.dot ? d.elem + ' dot' : d.elem + (d.pid === me ? '' : ' other'), d.crit); if (!d.dot && e) { e.hit = 1; this.elemBurst(d.elem, x, 0.9, z); } } break;
       case 'die': {
         fx.burst('goo', d.x, 0.6, d.z, { n: 14, scale: 1.3 }); fx.burst('dust', d.x, 0, d.z, { n: 4 }); fx.burst('coins', d.x, 0.6, d.z, { n: Math.min(8, 2 + d.coins) });
         if (d.elite) fx.burst('magic', d.x, 0.6, d.z, { cols: ELEM_COLS.void, n: 14 });
@@ -295,8 +363,8 @@ export class Game {
     for (const h of list.slice(0, 40)) {
       if (B.n >= 90) break;
       const e = this.sim.byId.get(h.id); if (!e || e.st === 'dead') continue;
-      if (Math.hypot(e.x - pl.x, e.z - pl.z) > 24) continue;
-      B.n++; ok.push({ id: h.id, dmg: clamp(+h.dmg || 0, 0, cap), elem: typeof h.elem === 'string' ? h.elem : 'normal', crit: !!h.crit, kb: clamp(+h.kb || 0, -8, 14), kx: clamp(+h.kx || 0, -1, 1), kz: clamp(+h.kz || 0, -1, 1), stun: clamp(+h.stun || 0, 0, 3), slow: Array.isArray(h.slow) ? [clamp(+h.slow[0] || 0, 0, 0.8), clamp(+h.slow[1] || 0, 0, 5)] : undefined, freeze: clamp(+h.freeze || 0, 0, 4), up: clamp(+h.up || 0, 0, 10), float: clamp(+h.float || 0, 0, 2.5), drop: h.drop ? 1 : 0, dotK: clamp(+h.dotK || 1, 1, 4), durK: clamp(+h.durK || 1, 1, 4), burn: h.burn && (M.burnHit > 0 || M.burn > 0) ? 1 : 0 });
+      if (Math.hypot(e.x - pl.x, e.z - pl.z) > 24 || (h.rend && !(M.rendHit > 0))) continue;
+      B.n++; ok.push({ id: h.id, dmg: clamp(+h.dmg || 0, 0, cap), elem: typeof h.elem === 'string' ? h.elem : 'normal', crit: !!h.crit, kb: clamp(+h.kb || 0, -8, 14), kx: clamp(+h.kx || 0, -1, 1), kz: clamp(+h.kz || 0, -1, 1), stun: clamp(+h.stun || 0, 0, 3), slow: Array.isArray(h.slow) ? [clamp(+h.slow[0] || 0, 0, 0.8), clamp(+h.slow[1] || 0, 0, 5)] : undefined, freeze: clamp(+h.freeze || 0, 0, 4), up: clamp(+h.up || 0, 0, 10), float: clamp(+h.float || 0, 0, 2.5), drop: h.drop ? 1 : 0, dotK: clamp(+h.dotK || 1, 1, 4), durK: clamp(+h.durK || 1, 1, 4), burn: h.burn && (M.burnHit > 0 || M.burn > 0) ? 1 : 0, curse: h.curse && M.curseHit > 0 ? 1 : 0, rend: h.rend ? 1 : 0 });
     }
     if (ok.length) this.sim.applyHits(pid, ok);
   }
@@ -487,7 +555,7 @@ export class Game {
       m.y = damp(m.y, m.ty || 0, 14, dt); m.rot = dampAngle(m.rot, m.trot ?? m.rot, 12, dt); m.atk = damp(m.atk, m.tatk || 0, 14, dt);
       m.hit = Math.max(0, m.hit - dt * 5); m.phase += dt * (3 + m.walk * 4);
       const f = m.flags || 0, t = m.tint, pulse = 0.5 + 0.5 * Math.sin(this.time * 10 + m.seed * 20);
-      if (f & 1) t.splice(0, 4, 0.75, 0.93, 1, 0.7); else if (f & 16) t.splice(0, 4, 1, 1, 0.55, 0.35 + pulse * 0.4); else if (f & 2) t.splice(0, 4, 1, 0.45, 0.1, 0.25 + pulse * 0.25); else if (f & 4) t.splice(0, 4, 0.45, 1, 0.25, 0.3 + pulse * 0.15); else if (f & 8) t.splice(0, 4, 1, 0.12, 0.2, 0.3); else if (f & 32) t.splice(0, 4, 0.55, 0.85, 1, 0.3); else if (f & 512) t.splice(0, 4, 0.55, 0.95, 1, 0.3 + pulse * 0.35); else if (f & 256) t.splice(0, 4, 1, 0.5, 0.12, 0.12 + pulse * 0.2); else if (f & 1024) t.splice(0, 4, 0.5, 0.2, 0.95, 0.5); else if (f & 64) t.splice(0, 4, 0.45, 1, 0.72, 0.2 + pulse * 0.14); else if (m.elite) t.splice(0, 4, 0.72, 0.3, 1, 0.22 + pulse * 0.12); else t[3] = 0;
+      if (f & 1) t.splice(0, 4, 0.75, 0.93, 1, 0.7); else if (f & 16) t.splice(0, 4, 1, 1, 0.55, 0.35 + pulse * 0.4); else if (f & 2) t.splice(0, 4, 1, 0.45, 0.1, 0.25 + pulse * 0.25); else if (f & 4) t.splice(0, 4, 0.45, 1, 0.25, 0.3 + pulse * 0.15); else if (f & 8) t.splice(0, 4, 1, 0.12, 0.2, 0.3); else if (f & 4096) t.splice(0, 4, 1, 0.78, 0.22, 0.3 + pulse * 0.22); else if (f & 32) t.splice(0, 4, 0.55, 0.85, 1, 0.3); else if (f & 512) t.splice(0, 4, 0.55, 0.95, 1, 0.3 + pulse * 0.35); else if (f & 256) t.splice(0, 4, 1, 0.5, 0.12, 0.12 + pulse * 0.2); else if (f & 1024) t.splice(0, 4, 0.5, 0.2, 0.95, 0.5); else if (f & 64) t.splice(0, 4, 0.45, 1, 0.72, 0.2 + pulse * 0.14); else if (m.elite) t.splice(0, 4, 0.72, 0.3, 1, 0.22 + pulse * 0.12); else t[3] = 0;
       m.wob = f & 16 ? m.wob + dt : 0; m.bub = f & 128; m.dig = f & 2048;
       E[w++] = m;
     }

@@ -219,7 +219,7 @@ export class Sim {
     // status effects
     this.dots(e, dt); if (e.st === 'dead') return;
     if (e.frenzyT > 0) e.frenzyT -= dt;
-    e.slowT = Math.max(0, e.slowT - dt); e.freezeT = Math.max(0, e.freezeT - dt); e.stunT = Math.max(0, e.stunT - dt); e.shockT = Math.max(0, e.shockT - dt);
+    e.slowT = Math.max(0, e.slowT - dt); e.freezeT = Math.max(0, e.freezeT - dt); if (e.curseT > 0) e.curseT -= dt; e.stunT = Math.max(0, e.stunT - dt); e.shockT = Math.max(0, e.shockT - dt);
     const held = e.freezeT > 0 || e.stunT > 0 || e.shockT > 0;
     e.wob = e.stunT > 0 || e.shockT > 0 ? e.wob + dt : 0;
     let mx = 0, mz = 0, face = null, spd = e.spd * (e.slowT > 0 ? 1 - e.slowK : 1) * (e.poison > 0 ? 0.85 : 1) * (e.frenzyT > 0 ? 1.45 : 1);
@@ -324,6 +324,7 @@ export class Sim {
     else if (e.burn > 0) { t[0] = 1; t[1] = 0.45; t[2] = 0.1; t[3] = 0.25 + pulse * 0.25; }
     else if (e.poison > 0) { t[0] = 0.45; t[1] = 1; t[2] = 0.25; t[3] = 0.3 + pulse * 0.15; }
     else if (e.bleed > 0) { t[0] = 1; t[1] = 0.12; t[2] = 0.2; t[3] = 0.25 + pulse * 0.15; }
+    else if (e.curseT > 0) { t[0] = 1; t[1] = 0.78; t[2] = 0.22; t[3] = 0.3 + pulse * 0.22; }
     else if (e.slowT > 0) { t[0] = 0.55; t[1] = 0.85; t[2] = 1; t[3] = 0.3; }
     else if (e.frenzyT > 0) { t[0] = 0.55; t[1] = 0.95; t[2] = 1; t[3] = 0.3 + pulse * 0.35; }
     else if (e.vol) { t[0] = 1; t[1] = 0.5; t[2] = 0.12; t[3] = 0.12 + pulse * 0.2; }
@@ -338,7 +339,9 @@ export class Sim {
   // h: { dmg, elem, crit, kb, kx, kz, stun, slow: [k, t], freeze, dot, pid, up (launch) }
   damage(e, h) {
     if (!e || e.st === 'dead' || e.st === 'rise' && e.spawn < 0.5) return 0;
-    let d = h.dmg * (e.freezeT > 0 && !h.dot ? 1.25 : 1);
+    let d = h.dmg * (e.freezeT > 0 && !h.dot ? 1.25 : 1) * (e.curseT > 0 ? 1.15 : 1);
+    if (h.rend) d = Math.min(d, e.max * (e.boss ? 0.01 : 0.04));     // armor: Void Rend tears away a share of the pea's HP
+    if (h.curse && !h.dot) e.curseT = Math.max(e.curseT || 0, 4);   // armor: Sand Curse (15% more damage from everyone)
     if (e.boss && this.boss) d = this.boss.onDamage(e, d, h);
     d = Math.max(0, d);
     const shielded = e.bub > 0 && !h.dot; if (shielded) d = bubbleAbsorb(this, e, d);
@@ -364,7 +367,7 @@ export class Sim {
       if (h.up && e.y <= 0) e.vy = h.up * (e.K.heavy ? 0.4 : 1);
       if (e.st === 'wind' && k > 4 && !e.K.slam) { e.st = 'rec'; e.t = 0.3; }
     }
-    if (!h.silent && !((e.boss || shielded) && d <= 0)) this.emit('hit', { id: e.id, dmg: d, elem: el, crit: !!h.crit, pid: h.pid, dot: !!h.dot, u: h.ult ? 1 : 0, x: e.x, z: e.z });
+    if (!h.silent && !((e.boss || shielded) && d <= 0)) { const ev = { id: e.id, dmg: d, elem: el, crit: !!h.crit, pid: h.pid, dot: !!h.dot, u: h.ult ? 1 : 0, x: e.x, z: e.z }; if (h.rend) ev.r = 1; this.emit('hit', ev); }
     if (e.hp <= 0) this.kill(e, h);
     return d;
   }
@@ -392,7 +395,7 @@ export class Sim {
     const E = [];
     for (const e of this.enemies) E.push([e.id, e.v, Math.round(e.x * 100) / 100, Math.round(e.z * 100) / 100, Math.round(e.rot * 100) / 100, Math.round(e.hpf * 1000) / 1000,
       { rise: 0, move: 1, wind: 2, lunge: 3, rec: 4, dead: 5 }[e.st] ?? 1, Math.round(e.atk * 100) / 100, Math.round(e.walk * 100) / 100, e.elite ? 1 : 0,
-      (e.freezeT > 0 ? 1 : 0) | (e.burn > 0 ? 2 : 0) | (e.poison > 0 ? 4 : 0) | (e.bleed > 0 ? 8 : 0) | (e.shockT > 0 || e.stunT > 0 ? 16 : 0) | (e.slowT > 0 ? 32 : 0) | (e.cursed ? 64 : 0) | (e.bub > 0 ? 128 : 0) | (e.vol ? 256 : 0) | (e.frenzyT > 0 ? 512 : 0) | (e.shade ? 1024 : 0) | (e.dig ? 2048 : 0),
+      (e.freezeT > 0 ? 1 : 0) | (e.burn > 0 ? 2 : 0) | (e.poison > 0 ? 4 : 0) | (e.bleed > 0 ? 8 : 0) | (e.shockT > 0 || e.stunT > 0 ? 16 : 0) | (e.slowT > 0 ? 32 : 0) | (e.cursed ? 64 : 0) | (e.bub > 0 ? 128 : 0) | (e.vol ? 256 : 0) | (e.frenzyT > 0 ? 512 : 0) | (e.shade ? 1024 : 0) | (e.dig ? 2048 : 0) | (e.curseT > 0 ? 4096 : 0),
       Math.round(e.scale * 100) / 100, Math.round(e.y * 100) / 100, Math.round(e.dead * 100) / 100, Math.round(e.spawn * 100) / 100, e.boss ? 1 : 0]);
     return { t: this.t, E, phase: this.phase, room: this.room, wave: this.wave, coins: this.coins };
   }
