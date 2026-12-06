@@ -12,7 +12,8 @@ export const DIFF = {
   hard:   { name: 'Hard',   k: 1.15, waves: 40, perRoom: 8, unlock: { runner: 2, spitter: 3, biter: 4, brute: 6 }, coin: 2.2 }
 };
 // how dangerous each dungeon is, easiest first. Lava on Easy (2.95 x 0.75) is still harder than the Graveyard on Hard (1.85 x 1.15).
-export const MAPK = { crystal: 1, forest: 1.2, frost: 1.45, grave: 1.85, lava: 2.95 };
+// The five later dungeons each step up about a fifth again, and their traps and pea traits make them harder still.
+export const MAPK = { crystal: 1, forest: 1.2, frost: 1.45, grave: 1.85, lava: 2.95, temple: 3.6, foundry: 4.4, tomb: 5.3, spire: 6.4, void: 7.8 };
 // The challenge (map x difficulty) and the party size, spread over many stats so no single number explodes:
 // a party of N meets about N times the total fight (more peas, tougher peas, a bit more damage, faster spawns, more elites).
 // how many waves a dungeon run has: the difficulty's standard, or what the leader picked in map selection (5-100)
@@ -52,7 +53,7 @@ export class Sim {
   // o: { map, mode: 'normal'|'infinity', diff, waves, seed, players: [{ id }] }, emit(type, data)
   constructor(o, emit) {
     this.map = o.map; this.mapId = o.mapId || 'crystal'; this.mode = o.mode; this.D = DIFF[o.diff] || DIFF.medium; this.diffId = o.diff; this.emit = emit;
-    this.projElem = { forest: 'poison', frost: 'ice', grave: 'void', lava: 'fire' }[this.mapId] || 'poison';
+    this.projElem = { forest: 'poison', frost: 'ice', grave: 'void', lava: 'fire', temple: 'water', foundry: 'spark', tomb: 'sand', spire: 'shock', void: 'void' }[this.mapId] || 'poison';
     this.meleeElem = this.mapId === 'frost' ? 'chill' : undefined;     // frozen peas: every bite chills you for a moment
     this.R = rng(o.seed || 1234); this.LR = rng(((o.seed || 1234) ^ 0x5bd1e995) >>> 0); this.t = 0; this.nextId = 1; this.eliteWave = false;
     this.enemies = []; this.proj = []; this.queue = []; this.byId = new Map();
@@ -262,7 +263,7 @@ export class Sim {
     const K = e.K; e.st = 'wind'; e.t = K.wind * (e.elite ? 0.85 : 1); e.rot = Math.atan2(p.x - e.x, p.z - e.z); e.hitP = false;
     if (K.lunge) this.emit('tele', { shape: 'rect', x: e.x, z: e.z, yaw: e.rot, w: 1.5, l: K.lunge + 1, dur: e.t, col: '#ff3030' });
     else if (K.slam) { e.lx = e.x + Math.sin(e.rot) * 1.3; e.lz = e.z + Math.cos(e.rot) * 1.3; this.emit('tele', { shape: 'circle', x: e.lx, z: e.lz, r: K.slam, dur: e.t, col: '#ff3030' }); }
-    else if (K.ranged) this.emit('tele', { shape: 'rect', x: e.x, z: e.z, yaw: e.rot, w: 0.9, l: Math.min(d + 1, 11), dur: e.t, col: { poison: '#7dff4a', ice: '#9ee8ff', void: '#c78bff', fire: '#ff9a3a' }[this.projElem] });
+    else if (K.ranged) this.emit('tele', { shape: 'rect', x: e.x, z: e.z, yaw: e.rot, w: 0.9, l: Math.min(d + 1, 11), dur: e.t, col: { poison: '#7dff4a', ice: '#9ee8ff', void: '#c78bff', fire: '#ff9a3a', water: '#6ae8ff', spark: '#ffc23a', sand: '#f0c070', shock: '#9ae8ff' }[this.projElem] });
     else this.emit('tele', { shape: 'rect', x: e.x, z: e.z, yaw: e.rot, w: 1.3, l: K.reach + 0.7, dur: e.t, col: '#ff5a3a', pid: p.id, soft: 1 });   // a small warning, only shown to the bean it bites
     this.emit('eatk', { id: e.id, kind: e.kind, phase: 'wind', dur: e.t });
   }

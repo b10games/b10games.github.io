@@ -97,7 +97,7 @@ export class Player {
       this.prismShards(dt);
     }
     if (M.regen && this.alive && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * M.regen * (M.armorK || 1) * dt);
-    if (this.chillT > 0) { this.chillT -= dt; if (Math.random() < 0.35) g.fx.spawn({ x: this.x + rand(-0.4, 0.4), y: rand(0.3, 1.4), z: this.z + rand(-0.4, 0.4), vy: rand(-0.2, 0.3), life: 0.6, s0: 0.14, s1: 0.03, col: '#dff8ff', f: 11, vr: rand(-3, 3) }); }
+    if (this.chillT > 0) { this.chillT -= dt; if (Math.random() < 0.35) g.fx.spawn({ x: this.x + rand(-0.4, 0.4), y: rand(0.3, 1.4), z: this.z + rand(-0.4, 0.4), vy: rand(-0.2, 0.3), life: 0.6, s0: 0.14, s1: 0.03, col: this.chillCol || '#dff8ff', f: this.chillCol ? 0 : 11, vr: rand(-3, 3) }); } else this.chillCol = null;
     if (this.vanishT > 0) { this.vanishT -= dt; this.setGhost(this.vanishT > 0); }
     if (!this.alive || frozen) { this.syncBean(dt, frozen); return; }
     const ay = Math.atan2(aim.x - this.x, aim.z - this.z);
@@ -261,7 +261,11 @@ export class Player {
     this.vx += dx / L * kb; this.vz += dz / L * kb;
     this.g.fx.num(this.x, 2.2, this.z, dmg, 'hurt'); this.g.fx.burst('hit', this.x, 1, this.z, { cols: ['#ffffff', '#ff5050', '#8a0a1a'], scale: 0.8 });
     if (d.elem === 'poison') this.g.fx.burst('goo', this.x, 1, this.z, { n: 6 });
-    if (d.elem === 'ice' && !M.permafrost) { this.chillT = 1.4; this.g.fx.burst('ice', this.x, 1, this.z, { n: 6 }); }   // frost spit chills you for a moment
+    if (d.elem === 'ice' && !M.permafrost) { this.chillT = 1.4; this.chillCol = null; this.g.fx.burst('ice', this.x, 1, this.z, { n: 6 }); }   // frost spit chills you for a moment
+    if (d.elem === 'water') { this.chillT = Math.max(this.chillT, 0.8); this.chillCol = '#9af0ff'; this.vx += dx / L * 3; this.vz += dz / L * 3; this.g.fx.burst('magic', this.x, 1, this.z, { n: 8, cols: ['#e8ffff', '#8af0ff', '#2ad0f0'] }); }   // a splash soaks you and pushes you back
+    if (d.elem === 'sand') { this.chillT = Math.max(this.chillT, 0.9); this.chillCol = '#f0d08a'; this.g.fx.burst('dust', this.x, 0.8, this.z, { n: 6, col: '#d8a85a' }); }   // sand in your eyes slows you down
+    if (d.elem === 'spark') this.g.fx.burst('fire', this.x, 0.8, this.z, { n: 6, scale: 0.6 });
+    if (d.elem === 'shock') { this.chillT = Math.max(this.chillT, 0.5); this.chillCol = '#c8f8ff'; this.g.fx.burst('shock', this.x, 1, this.z, { n: 6 }); }   // a jolt of lightning makes you stumble
     if (d.elem === 'chill' && !M.permafrost) { this.chillT = Math.max(this.chillT, 0.9); this.g.fx.burst('ice', this.x, 1, this.z, { n: 4 }); }   // so does the bite of a frozen pea (not with Permafrost)
     this.g.shake(0.3 + Math.min(0.5, dmg / 60), this.x, this.z, true); this.g.sfx('hurt', this.x, this.z); this.g.ui.hurt(dmg / this.maxHp);
     if (this.hp <= 0) this.die();

@@ -11,7 +11,8 @@ import { $, esc } from './ui.js';
 const sm = k => k * k * (3 - 2 * k);
 const DROP_H = 12, FALL = 0.55, GAP = 0.24;
 // the title colours per dungeon: [fill, shadow]
-const TITLE = { crystal: ['#d6b8ff', '#5a2aa8'], forest: ['#b8ff9a', '#1f6a2a'], frost: ['#c8eeff', '#2a5a8a'], grave: ['#d0f5b8', '#3a2a6a'], lava: ['#ffbe7a', '#8a2a0a'] };
+const TITLE = { crystal: ['#d6b8ff', '#5a2aa8'], forest: ['#b8ff9a', '#1f6a2a'], frost: ['#c8eeff', '#2a5a8a'], grave: ['#d0f5b8', '#3a2a6a'], lava: ['#ffbe7a', '#8a2a0a'],
+  temple: ['#b8fff0', '#0a5a6a'], foundry: ['#ffd89a', '#7a4a10'], tomb: ['#ffe6a8', '#8a5a1a'], spire: ['#cfe8ff', '#2a3a9a'], void: ['#f0c8ff', '#5a1a8a'] };
 
 export class Intro {
   constructor(g) {

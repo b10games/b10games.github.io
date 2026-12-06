@@ -190,7 +190,7 @@ export class Lobby {
     for (const id of MAP_ORDER) {
       const M = MAPS[id], b = document.createElement('button'); b.className = 'mcard ' + id + (s.map === id ? ' on' : ''); b.disabled = !canPick;
       const cl = ['easy', 'medium', 'hard'].map(d => save.cleared[id + '-' + d] ? `<i class="ok">${DIFF[d].name}</i>` : '').join('');
-      const pips = [1, 2, 3, 4, 5].map(i => `<i${i <= M.tier ? ' class="on"' : ''}></i>`).join(''), B = BOSSES[M.boss];
+      const pips = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => `<i${i <= M.tier ? ' class="on"' : ''}></i>`).join(''), B = BOSSES[M.boss];
       b.innerHTML = `<div class="art"></div><b>${esc(M.name)}</b><div class="danger"><span>Danger</span>${pips}</div><p>${esc(M.blurb)}</p>${B ? `<small class="bossn">Boss: ${esc(B.name)}</small>` : ''}<div class="meta">${save.best[id] ? `<span>Infinity best: wave ${save.best[id]}</span>` : ''}${cl}</div>`;
       b.addEventListener('click', () => { a.setSel({ map: id }); a.audio.ui('click'); this.renderMap(); });
       box.appendChild(b);

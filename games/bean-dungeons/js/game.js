@@ -17,9 +17,11 @@ import { dressBean, looksOf, unpackArmor, applyArmor, lootItem, mapSet, salvageV
 
 const ST = ['rise', 'move', 'wind', 'lunge', 'rec', 'dead'];
 // spit and boss projectiles: core colour, rim colour, trail colour per element (each map has its own spit)
-const PROJ = { poison: ['#5aff3a', '#e0ffb0', '#7dff4a'], ice: ['#7fd8ff', '#f0fcff', '#bdf1ff'], void: ['#a46bff', '#f0e0ff', '#c79bff'], fire: ['#ff8a1a', '#fff3c0', '#ffb04a'] };
-const LOCK_MSG = { crystal: 'The cave seals behind you!', forest: 'Thorny roots close the way behind you!', frost: 'Walls of ice seal the way behind you!', grave: 'The crypt gates slam shut behind you!', lava: 'Molten rock seals the way behind you!' };
-const ROOM_WORD = { crystal: 'cave room', forest: 'clearing', frost: 'ice cave', grave: 'crypt yard', lava: 'cavern' };
+const PROJ = { poison: ['#5aff3a', '#e0ffb0', '#7dff4a'], ice: ['#7fd8ff', '#f0fcff', '#bdf1ff'], void: ['#a46bff', '#f0e0ff', '#c79bff'], fire: ['#ff8a1a', '#fff3c0', '#ffb04a'],
+  water: ['#2ad0f0', '#e8ffff', '#8af0ff'], spark: ['#ffb02a', '#fff6d0', '#ffd27a'], sand: ['#d8a85a', '#fff0c0', '#f0d08a'], shock: ['#5ae8ff', '#ffffff', '#c8f8ff'] };
+const LOCK_MSG = { crystal: 'The cave seals behind you!', forest: 'Thorny roots close the way behind you!', frost: 'Walls of ice seal the way behind you!', grave: 'The crypt gates slam shut behind you!', lava: 'Molten rock seals the way behind you!',
+  temple: 'Coral grows over the door behind you!', foundry: 'Iron shutters slam down behind you!', tomb: 'A stone slab grinds shut behind you!', spire: 'A wall of lightning seals the way behind you!', void: 'The rift closes behind you!' };
+const ROOM_WORD = { crystal: 'cave room', forest: 'clearing', frost: 'ice cave', grave: 'crypt yard', lava: 'cavern', temple: 'flooded hall', foundry: 'workshop', tomb: 'burial chamber', spire: 'storm deck', void: 'island' };
 const _sA = { x: 0, y: 0, vis: true }, _sB = { x: 0, y: 0, vis: true }, _gp = { x: 0, z: 0 };
 const segD = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, t = L ? clamp(((px - ax) * dx + (py - ay) * dy) / L, 0, 1) : 0; return Math.hypot(px - ax - dx * t, py - ay - dy * t); };
 const MODEL_KIND = {}; for (const k in KINDS) for (const m of KINDS[k].models) MODEL_KIND[m] = k;
@@ -240,7 +242,11 @@ export class Game {
       p.t += dt; p.x += p.vx * dt; p.z += p.vz * dt;
       if (p.dead || p.t > p.life) { p.orb.visible = false; this.eproj.delete(id); continue; }
       p.orb.position.set(p.x, 1.1 + Math.sin(p.t * 9) * 0.05, p.z);
-      if (Math.random() < 0.7) this.fx.spawn(p.el === 'fire' ? { x: p.x, y: 1.1, z: p.z, vx: rand(-0.6, 0.6), vy: rand(0, 1), vz: rand(-0.6, 0.6), life: 0.4, s0: p.big ? 0.5 : 0.3, s1: 0.05, col: p.tc, f: PF.flame } : p.el === 'ice' ? { x: p.x, y: 1.1, z: p.z, vx: rand(-0.5, 0.5), vy: rand(-0.5, 0.5), vz: rand(-0.5, 0.5), life: 0.45, s0: 0.2, s1: 0.03, col: p.tc, f: PF.snow, vr: rand(-4, 4) } : p.el === 'void' ? { x: p.x, y: 1.1, z: p.z, vx: rand(-0.4, 0.4), vy: rand(0, 0.8), vz: rand(-0.4, 0.4), life: 0.5, s0: 0.26, s1: 0.03, col: p.tc, f: PF.soul } : { x: p.x, y: 1.1, z: p.z, vx: rand(-0.5, 0.5), vy: rand(-0.5, 0.5), vz: rand(-0.5, 0.5), life: 0.35, s0: 0.22, s1: 0.05, col: p.tc, f: PF.goo, add: false });
+      if (Math.random() < 0.7) this.fx.spawn(p.el === 'water' ? { x: p.x, y: 1.1, z: p.z, vx: rand(-0.5, 0.5), vy: rand(-0.2, 0.8), vz: rand(-0.5, 0.5), life: 0.45, s0: 0.2, s1: 0.04, col: p.tc, f: PF.bubble }
+        : p.el === 'spark' ? { x: p.x, y: 1.1, z: p.z, vx: rand(-2, 2), vy: rand(0, 3), vz: rand(-2, 2), life: 0.3, s0: 0.1, s1: 0.02, col: p.tc, f: PF.spark, st: 0.03, g: 10 }
+        : p.el === 'sand' ? { x: p.x, y: 1.1, z: p.z, vx: rand(-0.6, 0.6), vy: rand(-0.3, 0.4), vz: rand(-0.6, 0.6), life: 0.5, s0: 0.24, s1: 0.5, col: p.tc, a: 0.6, f: PF.smoke, add: false }
+        : p.el === 'shock' ? { x: p.x, y: 1.1, z: p.z, vx: rand(-1, 1), vy: rand(-1, 1), vz: rand(-1, 1), life: 0.16, s0: 0.4, s1: 0.15, col: p.tc, f: PF.zap, rot: rand(0, TAU), fin: 0.01 }
+        : p.el === 'fire' ? { x: p.x, y: 1.1, z: p.z, vx: rand(-0.6, 0.6), vy: rand(0, 1), vz: rand(-0.6, 0.6), life: 0.4, s0: p.big ? 0.5 : 0.3, s1: 0.05, col: p.tc, f: PF.flame } : p.el === 'ice' ? { x: p.x, y: 1.1, z: p.z, vx: rand(-0.5, 0.5), vy: rand(-0.5, 0.5), vz: rand(-0.5, 0.5), life: 0.45, s0: 0.2, s1: 0.03, col: p.tc, f: PF.snow, vr: rand(-4, 4) } : p.el === 'void' ? { x: p.x, y: 1.1, z: p.z, vx: rand(-0.4, 0.4), vy: rand(0, 0.8), vz: rand(-0.4, 0.4), life: 0.5, s0: 0.26, s1: 0.03, col: p.tc, f: PF.soul } : { x: p.x, y: 1.1, z: p.z, vx: rand(-0.5, 0.5), vy: rand(-0.5, 0.5), vz: rand(-0.5, 0.5), life: 0.35, s0: 0.22, s1: 0.05, col: p.tc, f: PF.goo, add: false });
     }
   }
   // ---------- boss ----------

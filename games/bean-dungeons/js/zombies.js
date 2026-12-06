@@ -197,9 +197,10 @@ void zDeform(inout vec3 p, inout vec3 n){
   p.y *= 1. - hit * 0.14 - smoothstep(0.45, 1., dead) * 0.75; p.xz *= 1. + hit * 0.08 + smoothstep(0.45, 1., dead) * 0.35;
   p.y -= (1. - spawn) * 1.5;
 }`;
-// the dungeon dresses its peas: 0 plain, 1 mossy (forest), 2 frozen with snow on the head (frost), 3 ghoul with a hood and glowing eyes (graveyard), 4 charred with glowing cracks (lava)
+// the dungeon dresses its peas: 0 plain, 1 mossy (forest), 2 frozen with snow on the head (frost), 3 ghoul with a hood and glowing eyes (graveyard), 4 charred with glowing cracks (lava),
+// 5 barnacled sea pea (temple), 6 riveted iron (foundry), 7 wrapped in bandages (tomb), 8 crackling with lightning (spire), 9 starry void (rift)
 export const ZSKIN = { value: 0 };
-export const SKIN_OF = { forest: 1, frost: 2, grave: 3, lava: 4 };
+export const SKIN_OF = { forest: 1, frost: 2, grave: 3, lava: 4, temple: 5, foundry: 6, tomb: 7, spire: 8, void: 9 };
 const FRAG_DECL = `
 uniform float uZSkin;
 float zH3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -235,10 +236,36 @@ if (uZSkin > 0.5) {
     if (green) diffuseColor.rgb = mix(c, vec3(0.3, 0.33, 0.28) * (0.5 + lum * 2.6), 0.65);
     if (vZBody > 0.5) { float hood = d.y + max(0., -d.z) * 0.8 + 0.07 * sin(atan(d.x, d.z) * 9. + vZSeed * 20.); if (hood > 0.48) diffuseColor.rgb = vec3(0.1, 0.075, 0.14) * (0.75 + nz * 0.5); }
     else if (max(max(c.r, c.g), c.b) < 0.008) { diffuseColor.rgb = vec3(0.3, 1., 0.55); zEm += vec3(0.3, 1., 0.55) * 0.8; }
-  } else {
+  } else if (uZSkin < 4.5) {
     if (green) diffuseColor.rgb = mix(c, vec3(0.1, 0.075, 0.06) * (0.8 + lum * 3.), 0.7);
     float cr = abs(zN3(d * 5.5 + vZSeed * 31.) - 0.5);
     if (vZBody > 0.5 && cr < 0.04) { diffuseColor.rgb = vec3(1., 0.45, 0.1); zEm += vec3(1., 0.4, 0.06) * 1.1; }
+  } else if (uZSkin < 5.5) {
+    if (green) diffuseColor.rgb = mix(c, vec3(0.12, 0.42, 0.4) * (0.6 + lum * 2.2), 0.65);
+    if (vZBody > 0.5) {
+      float b = zN3(d * 9. + vZSeed * 13.);
+      if (b > 0.72) diffuseColor.rgb = vec3(0.86, 0.84, 0.74) * (0.8 + (b - 0.72) * 2.);
+      else if (nz > 0.7 && d.y < 0.3) { diffuseColor.rgb = vec3(1., 0.42, 0.55); zEm += vec3(1., 0.3, 0.45) * 0.35; }
+    }
+  } else if (uZSkin < 6.5) {
+    if (green) diffuseColor.rgb = mix(c, vec3(0.42, 0.38, 0.33) * (0.55 + lum * 2.4), 0.75);
+    if (vZBody > 0.5) {
+      float band = abs(fract(d.y * 2.6 + 0.3) - 0.5);
+      if (band < 0.035) diffuseColor.rgb = vec3(0.12, 0.1, 0.09);
+      else if (band < 0.09 && fract(atan(d.x, d.z) * 1.91) < 0.12) diffuseColor.rgb = vec3(0.85, 0.66, 0.32);
+    } else if (max(max(c.r, c.g), c.b) < 0.008) { diffuseColor.rgb = vec3(1., 0.6, 0.15); zEm += vec3(1., 0.55, 0.12) * 0.9; }
+  } else if (uZSkin < 7.5) {
+    if (vZBody > 0.5) { float w = fract((d.y * 1.6 + atan(d.x, d.z) * 0.12 + nz * 0.08) * 5.); diffuseColor.rgb = mix(vec3(0.84, 0.76, 0.58), vec3(0.62, 0.52, 0.36), smoothstep(0.75, 0.85, w)) * (0.85 + nz * 0.3); if (w < 0.05) diffuseColor.rgb *= 0.5; }
+    else if (green) diffuseColor.rgb = mix(c, vec3(0.7, 0.6, 0.42) * (0.6 + lum * 2.), 0.7);
+    else if (max(max(c.r, c.g), c.b) < 0.008) { diffuseColor.rgb = vec3(1., 0.8, 0.25); zEm += vec3(1., 0.75, 0.2) * 0.9; }
+  } else if (uZSkin < 8.5) {
+    if (green) diffuseColor.rgb = mix(c, vec3(0.2, 0.24, 0.36) * (0.6 + lum * 2.4), 0.72);
+    float cr = abs(zN3(d * 6. + vZSeed * 23.) - 0.5);
+    if (vZBody > 0.5 && cr < 0.03) { diffuseColor.rgb = vec3(0.6, 0.95, 1.); zEm += vec3(0.4, 0.85, 1.) * 1.1; }
+  } else {
+    if (green) diffuseColor.rgb = mix(c, vec3(0.12, 0.07, 0.2) * (0.7 + lum * 2.6), 0.8);
+    if (vZBody > 0.5 && zH3(floor(d * 38. + vZSeed * 7.)) > 0.975) { diffuseColor.rgb = vec3(1.); zEm += vec3(1., 0.85, 1.) * 0.9; }
+    else if (max(max(c.r, c.g), c.b) < 0.008) { diffuseColor.rgb = vec3(1., 0.3, 0.85); zEm += vec3(1., 0.3, 0.85) * 0.9; }
   }
 }
 diffuseColor.rgb = mix(diffuseColor.rgb, vZTint.rgb, vZTint.a);`;

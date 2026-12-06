@@ -25,7 +25,7 @@ export class Stage {
     this.keyLight = new THREE.PointLight('#d8d0ff', 0, 16, 1.6); this.scene.add(this.keyLight);
     this.focus = new THREE.Vector3(); this.camT = new THREE.Vector3(); this.camP = new THREE.Vector3(); this.look = new THREE.Vector3();
     this.dist = CAM.dist; this.pitch = CAM.pitch; this.shakeK = 0; this.cineCam = null; this.anchors = []; this.anchorT = 0; this.near = [];
-    this.moteT = 0; this.mapView = null; this.th = null;
+    this.moteT = 0; this.rainT = 0; this.boltT = 3; this.boltK = 0; this.emT = 0; this.mapView = null; this.th = null;
     this.setQuality(quality);
   }
   setQuality(q) {
@@ -125,6 +125,41 @@ export class Stage {
         if (Math.random() < 0.035 && this.map.sample(x, z) > 0.5) fx.spawn({ x, y: rand(0.4, 1.2), z, vx: rand(-0.25, 0.25), vy: rand(0.25, 0.5), vz: rand(-0.1, 0.1), life: rand(3, 4.5), s0: 0.45, s1: 0.8, col: '#9dffc8', a: 0.32, f: 10, fin: 0.25, fpow: 1.3, rot: 0 });   // a little ghost drifting up
       }
       if (th.lava && Math.random() < 0.5) for (const o of this.map.obst) if (o.kind === 'pool' && Math.hypot(o.x - f.x, o.z - f.z) < 22) { const a = rand(0, TAU), r = rand(0, o.r); fx.burst('embers', o.x + Math.cos(a) * r, 0.1, o.z + Math.sin(a) * r, { n: 2 }); }
+      // bubbles rising through the drowned temple
+      if (th.bubbles && Math.random() < 0.6) fx.spawn({ x: x + rand(-1, 1), y: rand(0, 0.6), z, vx: rand(-0.12, 0.12), vy: rand(0.7, 1.5), vz: rand(-0.12, 0.12), life: rand(2.2, 3.6), s0: rand(0.05, 0.15), s1: 0.12, col: '#d8fff8', a: 0.75, f: 8, drag: 0.2, fin: 0.25, fpow: 1, vr: rand(-1, 1) });
+      // sand blowing across the tomb floor
+      if (th.sand) {
+        if (Math.random() < 0.5) fx.spawn({ x: x - 3, y: rand(0.08, 0.5), z, vx: rand(2.2, 3.6), vy: rand(0, 0.15), vz: rand(-0.3, 0.3), life: rand(1.6, 2.6), s0: rand(0.9, 1.5), s1: rand(2, 3), col: '#e0c08a', a: 0.14, f: 3, fin: 0.25, fpow: 1.2, add: false, vr: rand(-0.4, 0.4) });
+        for (let k = 0; k < 2; k++) fx.spawn({ x: x - 2 + rand(-1, 1), y: rand(0.1, 1.6), z: z + rand(-1, 1), vx: rand(3, 5), vy: rand(-0.2, 0.3), vz: rand(-0.4, 0.4), life: rand(1, 1.8), s0: rand(0.03, 0.06), s1: 0.02, col: '#f0d8a0', a: 0.8, f: 0, add: false, fin: 0.2 });
+      }
+      // a low haze of steam in the foundry
+      if (th.steam && Math.random() < 0.25) fx.spawn({ x, y: rand(0.05, 0.3), z, vx: rand(0.1, 0.3), vy: rand(0, 0.05), vz: rand(-0.1, 0.1), life: rand(4, 6), s0: rand(2, 3), s1: rand(3.5, 4.5), col: '#8a7e74', a: 0.12, f: 3, fin: 0.35, fpow: 1.5, add: false, vr: rand(-0.15, 0.15) });
+      // little sparkles drifting up out of the void
+      if (th.stars && Math.random() < 0.4) fx.spawn({ x, y: rand(-1, 2), z, vx: rand(-0.2, 0.2), vy: rand(0.2, 0.6), vz: rand(-0.2, 0.2), life: rand(2, 3.5), s0: rand(0.08, 0.16), s1: 0.02, col: Math.random() < 0.5 ? '#ff9ae8' : '#9ae8ff', a: 0.9, f: 2, fin: 0.3, fpow: 1, vr: rand(-1, 1) });
+    }
+    // the storm tower: rain and lightning in the distance that lights everything up for a moment
+    if (th.rain) {
+      this.rainT -= dt * fx.q;
+      while (this.rainT < 0) { this.rainT += 0.007; const y = rand(6, 11); fx.spawn({ x: f.x + rand(-16, 14), y, z: f.z + rand(-14, 10), vx: 2.2, vy: -16, vz: 0.4, life: y / 16, s0: 0.07, s1: 0.07, col: '#b4c8ff', a: 0.6, f: 1, st: 0.035, fin: 0.05, add: false }); }
+      this.boltT -= dt;
+      if (this.boltT < 0) {
+        this.boltT = rand(3.5, 9); this.boltK = 1;
+        const a = rand(0, Math.PI), x = f.x + Math.cos(a) * rand(14, 22), z = f.z - Math.sin(a) * rand(12, 20);
+        fx.bolt({ x, y: 24, z }, { x: x + rand(-3, 3), y: -5, z: z + rand(-3, 3) }, { w: 0.9, dur: 0.35, cols: ['#ffffff', '#cfe8ff', '#5ae8ff'] });
+        if (this.onThunder) this.onThunder(x, z);
+      }
+    }
+    if (this.boltK > 0) { this.boltK = Math.max(0, this.boltK - dt * 2.6); this.hemi.intensity = th.hemi[2] * (1 + this.boltK * this.boltK * 1.8); }
+    // chimney smoke, brazier flames and hissing steam vents near the action
+    const E = this.mapView && this.mapView.emitters;
+    if (E && E.length && (this.emT -= dt) < 0) {
+      this.emT = 0.1;
+      for (const e of E) {
+        if (Math.abs(e.x - f.x) > 24 || e.z - f.z > 14 || f.z - e.z > 26) continue;
+        if (e.kind === 'smoke') { if (Math.random() < 0.6) fx.spawn({ x: e.x + rand(-0.2, 0.2), y: e.y, z: e.z + rand(-0.2, 0.2), vx: rand(0.2, 0.6), vy: rand(1.2, 2), vz: rand(-0.2, 0.2), life: rand(2.5, 3.5), s0: 0.6 * e.s, s1: 2.2 * e.s, col: '#4a423c', a: 0.4, f: 3, add: false, drag: 0.3, vr: rand(-0.5, 0.5), fin: 0.2 }); }
+        else if (e.kind === 'fire') { for (let k = 0; k < 2; k++) fx.spawn({ x: e.x + rand(-0.12, 0.12) * e.s, y: e.y, z: e.z + rand(-0.12, 0.12) * e.s, vx: rand(-0.2, 0.2), vy: rand(0.8, 1.6), vz: rand(-0.2, 0.2), life: rand(0.35, 0.6), s0: 0.45 * e.s, s1: 0.08, col: Math.random() < 0.5 ? '#ffb43a' : '#ff6a1a', f: 7, fin: 0.1 }); if (Math.random() < 0.3) fx.burst('embers', e.x, e.y, e.z, { n: 1 }); }
+        else if (e.kind === 'steam' && Math.random() < 0.35) fx.spawn({ x: e.x + rand(-0.4, 0.4), y: e.y, z: e.z + rand(-0.4, 0.4), vx: rand(-0.1, 0.1), vy: rand(0.6, 1.1), vz: rand(-0.1, 0.1), life: rand(1.2, 1.8), s0: 0.3, s1: 1.1, col: '#e8e4dc', a: 0.22, f: 3, add: false, drag: 0.4, vr: rand(-0.6, 0.6), fin: 0.2 });
+      }
     }
   }
   drawEnemies(list, cut) { this.horde.draw(list, this.cam, cut); }
