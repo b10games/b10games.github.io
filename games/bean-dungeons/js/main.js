@@ -144,7 +144,10 @@ class App {
     });
   }
   // ---------- settings ----------
-  openSettings() { $('settings').classList.remove('hidden'); this.renderSettings(); this.audio.ui('click'); }
+  openSettings() {
+    $('settings').classList.remove('hidden'); this.renderSettings(); this.audio.ui('click');
+    $('setTutSub').textContent = this.game ? 'The control tips start again right now, the tour in the lobby' : 'See the step-by-step tour and the controls again';
+  }
   renderSettings() {
     const S = this.settings;
     for (const b of $('setQ').children) b.classList.toggle('on', b.dataset.q === this.q);

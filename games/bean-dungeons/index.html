@@ -384,6 +384,12 @@ body.cine #tutHand, body.cine #tutJoy, body.cine .tut-rip { opacity: 0; }
 .pl.empty { opacity: .45; } .pl .kick { border: 0; background: rgba(255,74,90,.3); width: 30px; height: 30px; border-radius: 8px; cursor: pointer; }
 #settings .row { display: flex; align-items: center; gap: 12px; margin: 10px 0; } #settings .row span { width: 130px; font-weight: 600; }
 #settings input[type=range] { flex: 1; accent-color: var(--purple); }
+#setTut { width: 100%; margin: 10px 0 4px; padding: 12px 18px 14px; justify-content: flex-start; gap: 14px; text-align: left; border-radius: 18px; color: #3a1a00; background: linear-gradient(180deg, #ffe066, #ffb703 55%, #ff8a00); box-shadow: 0 6px 0 #a85a00, 0 0 24px rgba(255,190,40,.35); }
+#setTut .ic { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 29px; font-style: normal; background: rgba(255,255,255,.38); box-shadow: inset 0 0 0 2px rgba(130,64,0,.25); }
+#setTut span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+#setTut b { font: 400 30px var(--title); letter-spacing: .04em; line-height: 1; }
+#setTut small { font: 700 13px var(--ui); opacity: .82; }
+@media (max-width: 520px), (max-height: 520px) { #setTut { padding: 10px 14px 12px; gap: 11px; } #setTut .ic { width: 42px; height: 42px; font-size: 23px; } #setTut b { font-size: 23px; } #setTut small { font-size: 12px; } }
 .seg { display: flex; gap: 8px; } .seg button { flex: 1; padding: 10px; border-radius: 12px; border: 2px solid var(--line); background: rgba(255,255,255,.06); cursor: pointer; text-align: left; }
 .seg button b { display: block; font: 400 19px var(--title); } .seg button small { opacity: .7; font-size: 12px; }
 .seg button.on { border-color: var(--gold); background: rgba(255,210,63,.14); }
@@ -885,6 +891,7 @@ body.nonums #nums { display: none; }
 
 <div id="settings" class="panel hidden"><div class="pbox"><button class="x">✕</button>
   <h2>Settings</h2>
+  <button id="setTut" class="btn"><i class="ic">🎓</i><span><b>REVIEW TUTORIAL</b><small id="setTutSub">See the step-by-step tour and the controls again</small></span></button>
   <h3>Graphics</h3>
   <div id="setQ" class="seg"><button data-q="high"><b>High</b><small>Normal · shadows, glow, everything</small></button><button data-q="fast"><b>Fast</b><small>Smaller shadows, less glow</small></button><button data-q="ultra"><b>Ultra Fast</b><small>For slow devices</small></button></div>
   <h3>Sound &amp; camera</h3>

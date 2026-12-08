@@ -166,6 +166,7 @@ export class Tutorial {
     const j = this.joyEl = document.createElement('div'); j.id = 'tutJoy'; j.className = 'hidden'; j.innerHTML = '<i></i><b>Slide to walk</b>';
     document.body.appendChild(j); this.joyT = 0; this.joyWait = 0;
     $('bHelp').addEventListener('click', () => { this.app.audio.ui('click'); this.startTour(); });
+    $('setTut').addEventListener('click', () => this.review());
     addEventListener('keydown', e => {
       if (this.si < 0 || this.card.classList.contains('hidden') || e.target.closest('input, select, textarea')) return;
       if (e.code === 'Enter' || e.code === 'ArrowRight') { e.preventDefault(); this.next(); } else if (e.code === 'ArrowLeft') { e.preventDefault(); this.back(); }
@@ -186,7 +187,7 @@ export class Tutorial {
       { ic: '🛒', demo: 'shop', hl: ['#bShop'], title: 'Shop', text: () => 'Peas drop *coins*. Spend them on new *weapons*: every weapon has its own attacks, 3 abilities and an ultimate.' },
       { ic: '🎒', demo: 'inv', hl: ['#bInv'], title: 'Inventory', text: () => 'Peas drop *armor* too. Put it on here, *fuse* pieces into rarer ones and *level up* your weapon to make its abilities evolve.' },
       { ic: '👥', demo: 'party', hl: ['#bParty'], title: 'Party', text: () => 'Play together with up to *3 friends*: make a party and send them the code.' },
-      { ic: '⚙️', demo: 'settings', hl: ['#bSettings', '#bHelp'], title: 'Settings', text: () => `Graphics, sound and ${tch() ? '*button size*' : '*your keys*'}. Press *?* at the top to see this tutorial again.` },
+      { ic: '⚙️', demo: 'settings', hl: ['#bSettings', '#bHelp'], title: 'Settings', text: () => `Graphics, sound and ${tch() ? '*button size*' : '*your keys*'}. Press *Review tutorial* in there, or *?* at the top, to see this tutorial again.` },
       { ic: '⚔️', demo: 'play', hl: ['#bPlay'], title: 'Ready? Press PLAY!', text: () => 'Clear room after room of *waves*, pick an *upgrade* every 5 waves and beat the *boss* at the end. I\'ll show you the controls in the dungeon!', last: true }
     ];
   }
@@ -229,6 +230,17 @@ export class Tutorial {
   startTour() {
     this.T.tour = 0; this.T.hints = 1; this.T.seen = {}; this.save();
     this.si = 0; this.lobbyT = 0; $('bPlay').classList.remove('tut-glow'); this.renderCard();
+  }
+  // the big REVIEW TUTORIAL button in Settings: the whole tutorial again. In the lobby the tour starts right away;
+  // in a run (pause menu -> Settings) the game goes on and the control tips start again from STEP 1, and the tour
+  // shows the next time you are in the lobby
+  review() {
+    const a = this.app; a.audio.ui('click');
+    $('settings').classList.add('hidden'); a.keyListen = null; $('keyNote').textContent = '';
+    if (!a.game) return this.startTour();
+    this.T.tour = 0; this.T.hints = 1; this.T.seen = {}; this.save();
+    this.runStart(a.game);
+    if (!$('pause').classList.contains('hidden')) a.ui.togglePause(a.game);
   }
   next() { if (this.si < 0) return; if (this.si >= this.steps.length - 1) return this.endTour(); this.si++; this.app.audio.ui('click'); this.renderCard(1); }
   back() { if (this.si <= 0) return; this.si--; this.app.audio.ui('back'); this.renderCard(-1); }
