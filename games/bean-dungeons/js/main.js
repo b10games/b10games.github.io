@@ -11,6 +11,7 @@ import { Lobby } from './lobby.js';
 import { Shop } from './shop.js';
 import { Inventory } from './inventory.js';
 import { Game } from './game.js';
+import { Tutorial } from './tutorial.js';
 import { DIFF, runWaves } from './sim.js';
 import { MAPS } from './maps.js';
 import { WEAPONS, applyWeaponLvl } from './weapons.js';
@@ -31,7 +32,7 @@ class App {
     this.sel = { map: MAPS[this.save.d.map] ? this.save.d.map : 'crystal', mode: this.save.d.mode === 'infinity' ? 'infinity' : 'normal', diff: DIFF[this.save.d.diff] ? this.save.d.diff : 'medium' };
     this.sel.waves = runWaves(this.sel.diff, this.save.d.waves);
     this.settings = S; this.game = null; this.lastCfg = null;
-    this.lobby = new Lobby(this); this.shop = new Shop(this); this.inv = new Inventory(this);
+    this.lobby = new Lobby(this); this.shop = new Shop(this); this.inv = new Inventory(this); this.tut = new Tutorial(this);
     this.bindNet(); this.bindSettings();
     addEventListener('resize', () => this.resize()); this.resize();
     document.body.classList.toggle('touch', TOUCH);
@@ -63,6 +64,7 @@ class App {
       else if (this.inv.on) this.inv.update(rdt);
       else this.lobby.update(rdt);
     } catch (e) { console.error(e); }
+    try { this.tut.update(rdt); } catch (e) { console.error(e); }      // the tutorial's tour and tips
     // the inventory's live ability video is drawn into a corner first, then the main frame covers that corner
     if (draw) { if (this.inv.on) { try { this.inv.drawPreview(); } catch (e) { console.error(e); } } this.stage.render(); }
   }

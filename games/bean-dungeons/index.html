@@ -95,6 +95,40 @@ input.txt:focus { border-color: var(--purple); }
 #tags .tag span { display: inline-block; margin-top: 3px; font: 700 10px var(--ui); letter-spacing: .08em; padding: 1px 7px; border-radius: 99px; }
 .lead { background: var(--gold); color: #3a2400; } .rdy { background: var(--green); color: #063a12; } .wait { background: rgba(255,255,255,.18); }
 
+/* the tutorial: the lobby tour's card, the tips in a run / the shop / the inventory, and the glowing rings */
+.helpbtn { width: 44px; height: 44px; padding: 0; justify-content: center; font: 400 24px var(--title); color: #fff; cursor: pointer; flex: none; transition: transform .12s, border-color .12s; }
+.helpbtn:hover { transform: translateY(-2px); border-color: rgba(255,210,63,.7); }
+#tutCard { position: fixed; left: max(18px, env(safe-area-inset-left)); bottom: 22px; width: min(430px, calc(100vw - 36px)); z-index: 12; padding: 12px 16px 14px; border-radius: 20px;
+  background: linear-gradient(160deg, rgba(44,28,96,.95), rgba(16,10,36,.95)); border: 2px solid rgba(255,210,63,.6); box-shadow: 0 0 0 4px rgba(255,210,63,.12), 0 14px 40px rgba(0,0,0,.55); }
+#tutCard.pop { animation: tcpop .35s cubic-bezier(.2,1.4,.4,1); } @keyframes tcpop { from { transform: translateY(14px) scale(.96); opacity: 0; } }
+body.tutour .lhelp { visibility: hidden; }
+.tc-top { display: flex; align-items: center; gap: 10px; }
+.tc-ic { font-size: 30px; line-height: 1; filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)); }
+.tc-step { font: 700 12px var(--ui); letter-spacing: .12em; opacity: .6; }
+.tc-skip { margin-left: auto; background: none; border: 0; color: #fff; opacity: .6; font: 700 13px var(--ui); cursor: pointer; padding: 6px 2px; text-decoration: underline; }
+.tc-skip:hover { opacity: 1; }
+.tc-title { font: 400 25px var(--title); font-weight: 400; margin: 6px 0 4px; color: #ffe9a8; text-shadow: 0 3px 0 rgba(0,0,0,.35); }
+.tc-text { font-size: 16px; font-weight: 600; line-height: 1.4; }
+.tc-text em, .tt-tx em { font-style: normal; color: var(--gold); }
+.tc-text kbd, .tt-tx kbd { display: inline-block; min-width: 22px; text-align: center; font: 400 14px/20px var(--title); background: #0b0918; border: 2px solid rgba(255,255,255,.35); border-radius: 7px; padding: 0 6px; margin: 0 1px; }
+.tc-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.tc-dots { display: flex; gap: 6px; margin-right: auto; } .tc-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.2); }
+.tc-dots i.done { background: rgba(255,210,63,.5); } .tc-dots i.on { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+.tc-foot .btn { font-size: 18px; padding: 9px 18px; }
+.tut-ring { position: fixed; z-index: 13; pointer-events: none; border: 3px solid var(--gold); box-shadow: 0 0 18px 4px rgba(255,210,63,.6), inset 0 0 12px rgba(255,210,63,.35); animation: tring 1.1s ease-in-out infinite; }
+@keyframes tring { 50% { box-shadow: 0 0 30px 9px rgba(255,210,63,.85), inset 0 0 16px rgba(255,210,63,.5); transform: scale(1.04); } }
+.btn.play.tut-glow { animation: tglow 1.2s ease-in-out infinite; } @keyframes tglow { 50% { box-shadow: 0 7px 0 #a85a00, 0 0 40px 12px rgba(255,210,63,.8); } }
+#tutTip { position: fixed; left: max(16px, env(safe-area-inset-left)); top: 76px; width: min(350px, calc(100vw - 32px)); z-index: 15; display: flex; align-items: flex-start; gap: 10px; padding: 10px 36px 11px 12px; border-radius: 16px;
+  background: linear-gradient(160deg, rgba(44,28,96,.93), rgba(16,10,36,.93)); border: 2px solid rgba(255,210,63,.6); box-shadow: 0 10px 30px rgba(0,0,0,.5); pointer-events: none; transition: border-color .2s; }
+#tutTip.pop { animation: ttpop .45s cubic-bezier(.2,1.5,.4,1); } @keyframes ttpop { from { transform: translateX(-30px); opacity: 0; } }
+.tt-ic { font-size: 26px; line-height: 1.15; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+.tt-tx b { display: block; font: 400 19px var(--title); color: #ffe9a8; } .tt-tx span { display: block; font-size: 14px; font-weight: 600; line-height: 1.38; margin-top: 2px; }
+.tt-x { position: absolute; right: 7px; top: 7px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: #fff; font-size: 12px; cursor: pointer; pointer-events: auto; }
+.tt-x:hover { background: rgba(255,255,255,.25); }
+.tt-ok { display: none; position: absolute; right: -10px; top: -10px; width: 30px; height: 30px; border-radius: 50%; background: var(--green); color: #063a12; font: 900 18px/30px var(--ui); font-style: normal; text-align: center; box-shadow: 0 0 14px rgba(107,220,106,.8); }
+#tutTip.ok { border-color: var(--green); } #tutTip.ok .tt-ok { display: block; animation: tcpop .3s; } #tutTip.ok .tt-x { display: none; }
+body.cine #tutTip { opacity: 0; }
+
 /* panels */
 .panel { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(5,3,14,.55); z-index: 20; padding: 16px; }
 .pbox { position: relative; width: min(720px, 96vw); max-height: 92vh; overflow-y: auto; background: linear-gradient(180deg, rgba(34,24,72,.97), rgba(16,10,36,.97)); border: 2px solid var(--line); border-radius: 22px; padding: 22px 24px; box-shadow: 0 30px 80px rgba(0,0,0,.6); touch-action: pan-y; }
@@ -522,6 +556,7 @@ body.bossfight #waveBox { display: none; } body.bossfight #bossBar { top: 12px; 
 .uin { text-align: center; width: min(980px, 96vw); }
 #upWave { font-weight: 700; letter-spacing: .25em; color: var(--green); } .uin h2 { font: 400 clamp(34px, 5vw, 54px) var(--title); margin: 4px 0 18px; text-shadow: 0 4px 0 #3a2a8a; }
 #upCards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+#upTip { margin: -8px auto 16px; max-width: 620px; padding: 8px 16px; border-radius: 12px; background: rgba(255,210,63,.13); border: 1px solid rgba(255,210,63,.55); color: #fff3cf; font-weight: 700; font-size: 15px; line-height: 1.35; animation: tcpop .35s cubic-bezier(.2,1.4,.4,1); } #upTip em { font-style: normal; color: var(--gold); }
 .card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 16px 20px; border-radius: 20px; border: 2px solid rgba(255,255,255,.22); background: linear-gradient(180deg, rgba(60,40,130,.92), rgba(22,14,52,.95)); cursor: pointer; animation: cardin .45s backwards; transition: transform .15s, border-color .15s, opacity .3s; }
 .card:hover { transform: translateY(-6px) scale(1.02); border-color: var(--gold); box-shadow: 0 16px 40px rgba(255,210,63,.25); }
 @keyframes cardin { from { opacity: 0; transform: translateY(40px) rotate(-3deg); } }
@@ -566,14 +601,19 @@ body.nonums #nums { display: none; }
   .wavesbox { grid-template-columns: 44px minmax(0, 1fr) 44px; } .wval { grid-column: 1 / -1; text-align: center; }
   .ltop .brand { font-size: 28px; } .lside { width: min(330px, 46vw); bottom: 14px; } .btn.play { font-size: 36px; padding: 12px; } .mbtn { padding: 8px 10px; } .mbtn b { font-size: 18px; }
   .lhelp, body.touch .lhelp.tch { display: none; } #mapCards { grid-template-columns: 1fr; gap: 8px; } .mcard { display: grid; grid-template-columns: 64px 1fr; column-gap: 10px; align-items: start; } .mcard .art { height: 64px; margin: 0; grid-row: 1 / span 5; } .mcard p { display: none; } .mcard b { font-size: 18px; }
+  #upTip { font-size: 13px; padding: 6px 12px; margin: -10px auto 10px; }
   #upCards { grid-template-columns: 1fr; gap: 8px; } .card { flex-direction: row; text-align: left; padding: 10px 14px; flex-wrap: wrap; } .card img { width: 56px; height: 56px; } .card p { width: 100%; font-size: 13px; }
   #waveNum { font-size: 34px; } #bossBar { top: 70px; } #sList { grid-template-columns: repeat(5, 1fr); }
   .spanel { width: min(400px, 50vw); }
   .mbtn.wide { padding: 6px 10px; } .islot small { font-size: 8.5px; } .ihead { grid-template-columns: 56px 1fr; } .ihead img { width: 56px; height: 56px; } .ihead h2 { font-size: 19px; }
   #iWCard h2 { font-size: 24px; } .evrow b { font-size: 19px; }
+  #tutCard { bottom: 12px; left: max(12px, env(safe-area-inset-left)); width: min(400px, 47vw); padding: 10px 13px 11px; } .tc-title { font-size: 21px; margin: 3px 0 2px; } .tc-text { font-size: 14px; } .tc-ic { font-size: 24px; }
+  .tc-foot { margin-top: 8px; } .tc-foot .btn { font-size: 16px; padding: 7px 14px; } .helpbtn { width: 38px; height: 38px; font-size: 20px; }
+  #tutTip { width: min(320px, calc(100vw - 24px)); padding: 8px 34px 9px 10px; } .tt-tx b { font-size: 17px; } .tt-tx span { font-size: 13px; } .tt-ic { font-size: 22px; }
 }
 /* a screen that stands upright (iPad held upright, phones): shop and inventory panels sit at the bottom, the 3D view above */
 @media (max-aspect-ratio: 11/10) {
+  #tutCard { top: 84px; bottom: auto; left: 12px; right: 12px; margin: 0 auto; width: auto; max-width: 560px; }
   .spanel { top: auto; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); width: auto; height: 52vh; }
   #iHint { display: none; }
 }
@@ -591,7 +631,7 @@ body.nonums #nums { display: none; }
 <div id="tags"></div>
 
 <div id="lobby" class="hidden">
-  <div class="ltop"><div class="brand"><b>BEAN</b><span>DUNGEONS</span></div><div class="chip"><em class="coin"></em><span id="lCoins">0</span></div><a class="home" href="/">B10GAMES</a></div>
+  <div class="ltop"><div class="brand"><b>BEAN</b><span>DUNGEONS</span></div><div class="chip"><em class="coin"></em><span id="lCoins">0</span></div><button id="bHelp" class="chip helpbtn" title="How to play" aria-label="How to play">?</button><a class="home" href="/">B10GAMES</a></div>
   <div class="lside">
     <button id="lSummary" class="summary"></button>
     <button id="bPlay" class="btn play">PLAY</button>
@@ -716,7 +756,7 @@ body.nonums #nums { display: none; }
 <div id="cineBars"><div class="top"></div><div class="bot"><small id="cineWho"></small><b id="cineName"></b></div></div>
 <div id="introCard"><small id="icTop"></small><b id="icName"></b><span id="icSub"></span><div id="icParty"></div></div>
 <div id="introSkip"></div>
-<div id="upgrades" class="hidden"><div class="uin"><small id="upWave"></small><h2>CHOOSE AN UPGRADE</h2><div id="upCards"></div><p id="upWait" class="hidden">Waiting for your party to pick…</p></div></div>
+<div id="upgrades" class="hidden"><div class="uin"><small id="upWave"></small><h2>CHOOSE AN UPGRADE</h2><p id="upTip" class="hidden"></p><div id="upCards"></div><p id="upWait" class="hidden">Waiting for your party to pick…</p></div></div>
 <div id="death" class="hidden"><h2>YOU'RE DOWN!</h2><p id="deathSub"></p></div>
 <div id="pause" class="hidden"><div class="pin"><h2>PAUSED</h2><p id="pNote"></p><button id="pResume" class="btn orange">Resume</button><button id="pSettings" class="btn ghost">Settings</button><button id="pLeave" class="btn red">Leave run</button></div></div>
 <div id="results" class="hidden"><div class="rin"><h1 id="resTitle"></h1><p id="resSub"></p><div id="resStats"></div><div id="resLoot"></div><p class="bank">Your coins: <em class="coin"></em> <b id="resBank"></b></p><div class="rbtns"><button id="rAgain" class="btn orange">Play again</button><button id="rLobby" class="btn ghost">Lobby</button></div></div></div>

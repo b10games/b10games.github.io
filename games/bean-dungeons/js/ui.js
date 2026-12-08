@@ -66,7 +66,7 @@ export class UI {
     $('buffs').innerHTML = B.map(b => `<span class="buff ${b[1]}"${b[0] ? ` data-b="${b[0]}"` : ''}><i></i>${b[2]}<em></em></span>`).join('');
     $('lootBox').innerHTML = '';
   }
-  endRun() { document.body.classList.remove('inrun', 'bossfight'); this.hudEl.classList.add('hidden'); this.cine(false); this.hideUpgrades(); this.hidePause(); $('death').classList.add('hidden'); $('bossBar').classList.add('hidden'); $('lootBox').innerHTML = ''; this.g = null; }
+  endRun() { document.body.classList.remove('inrun', 'bossfight'); this.hudEl.classList.add('hidden'); this.cine(false); this.hideUpgrades(); this.hidePause(); $('death').classList.add('hidden'); $('bossBar').classList.add('hidden'); $('lootBox').innerHTML = ''; clearTimeout(this.annT); $('announce').className = ''; this.g = null; }
   // ---------- per frame ----------
   set(key, val, f) { if (this.last[key] !== val) { this.last[key] = val; f(val); } }
   hud(g) {

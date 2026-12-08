@@ -1,5 +1,5 @@
 // Your progress: coins, the weapons you own and use, your armor (the bag and what you wear), your bean,
-// best Infinity waves, cleared dungeons and settings.
+// best Infinity waves, cleared dungeons, how far you got in the tutorial and settings.
 // Stored in this browser (and synced to your B10GAMES account when you are logged in).
 import { TOUCH, clamp } from './engine.js';
 import { WEAPONS, WMAX, wUpCost } from './weapons.js';
@@ -13,7 +13,7 @@ export class Save {
   constructor() {
     let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
     const def = { v: 1, name: 'Bean' + (100 + ((Math.random() * 900) | 0)), color: COLORS[(Math.random() * 5) | 0], coins: 0, owned: ['basic'], wid: 'basic',
-      best: {}, cleared: {}, map: 'crystal', mode: 'normal', diff: 'medium', stats: { kills: 0, runs: 0, wins: 0 }, armor: [], eq: [0, 0, 0, 0, 0], aid: 1, wlvl: {},
+      best: {}, cleared: {}, map: 'crystal', mode: 'normal', diff: 'medium', stats: { kills: 0, runs: 0, wins: 0 }, armor: [], eq: [0, 0, 0, 0, 0], aid: 1, wlvl: {}, tut: { tour: 0, hints: 1, seen: {} },
       settings: { q: TOUCH ? 'fast' : 'high', sfx: 0.8, music: 0.5, zoom: 21, hitstop: true, shake: true, nums: true } };
     this.d = Object.assign(def, d || {}); this.d.settings = Object.assign(def.settings, (d && d.settings) || {}); this.d.stats = Object.assign(def.stats, (d && d.stats) || {});
     if (!this.d.owned.includes('basic')) this.d.owned.unshift('basic');
