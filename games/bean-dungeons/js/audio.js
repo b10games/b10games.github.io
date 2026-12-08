@@ -204,5 +204,10 @@ export const SOUNDS = {
     a.tone(2093, 3136, 0.8, 'sine', 0.05, 1.12, 0.02, 0.7);
     if (r >= 4) { a.tone(130, 130, 1, 'sawtooth', 0.09, 1.0, 0.05, 0.6); a.tone(196, 196, 1, 'sawtooth', 0.07, 1.02, 0.05, 0.6); a.noise(0.9, 'highpass', 5000, 9000, 0.1, 1.05, 0.1, 1, 0.5); }
   },
-  ultready: a => { a.tone(523, 1046, 0.4, 'sawtooth', 0.08, 0, 0.01, 0.4); a.tone(784, 1568, 0.4, 'sine', 0.1, 0.1, 0.01, 0.4); }
+  // the ultimate is charged: its button catches fire (a whoosh of flame and a few crackles) and a bright chord
+  ultready: a => {
+    a.noise(0.55, 'bandpass', 240, 2600, 0.16, 0, 0.02, 1.3, 0.3); a.noise(0.9, 'lowpass', 900, 180, 0.08, 0.12, 0.05, 1, 0.3);
+    for (let i = 0; i < 6; i++) a.noise(0.03, 'highpass', 2600, 5200, 0.06, 0.18 + i * 0.08 + Math.random() * 0.05, 0.002, 1, 0);
+    a.tone(523, 1046, 0.4, 'sawtooth', 0.07, 0.04, 0.01, 0.4); a.tone(784, 1568, 0.4, 'sine', 0.1, 0.14, 0.01, 0.4);
+  }
 };

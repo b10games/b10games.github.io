@@ -5,7 +5,16 @@ import { WEAPONS } from './weapons.js';
 import { ABIL, TIERS } from './abilities.js';
 
 export const SPEED = 6.4, ROLL_T = 0.34, ROLL_D = 5.4, ROLL_CD = 0.38, JUMP_V = 8.6, GRAV = 26;
-export const ULT_NEED = 2500;            // damage dealt to fill the ultimate meter (kills add a little)
+// The ultimate (V) fills from the damage you deal, measured against your own weapon's power: what its plain swings
+// do in a second, times your damage bonuses. So a strong or levelled weapon fills it no faster than the Basic Sword:
+// about a minute of steady fighting. Higher weapon levels need a bit more (their evolved abilities hit wider), a kill
+// adds a little, and it can never be full again sooner than ULT_MIN seconds after the last one. Ult charge bonuses
+// (armor, the Ult Battery upgrade) make it quicker.
+export const ULT_SECS = 150, ULT_MIN = 30, ULT_KILL = 0.004;
+export function ultNeed(wid, M) {
+  const W = WEAPONS[wid] || WEAPONS.basic, step = W.combo.reduce((s, c) => s + c[1], 0) / W.combo.length;
+  return ULT_SECS * W.dmg / step * ((M && M.dmg) || 1) * (1 + 0.04 * ((M && M.wl) || 0)) / ((M && M.ultK) || 1);
+}
 export const BASE_HP = 260;
 // what a weapon's normal swings do on top of damage
 export const BASIC = { basic: { elem: 'normal', kb: 4 }, great: { elem: 'fire', kb: 7, heavy: true }, katana: { elem: 'bleed', kb: 3 }, daggers: { elem: 'poison', kb: 2 },
@@ -69,8 +78,10 @@ export class Player {
     this.prismT = 0; this.undyT = 0;      // armor set bonuses that recharge: the crystal shield and the grave's last stand
     this.rollT = 0; this.rollCd = 0; this.rdx = 0; this.rdz = 1; this.inv = 0; this.lockT = 0; this.lockK = 1; this.noAtk = false; this.mv = null;
     this.atkT = 0; this.ci = 0; this.lastAtk = -9; this.buffer = 0; this.aimYaw = Math.PI; this.faceT = 0;
-    this.cd = { E: 0, R: 0, T: 0 }; this.ult = 0; this.vanishT = 0; this.chillT = 0; this.critNext = false; this.waveT = 0; this.busyWeapon = 0; this.hurtT = 0; this.stats = { dmg: 0, kills: 0 };
+    this.cd = { E: 0, R: 0, T: 0 }; this.ult = 0; this.ultT = 0; this.vanishT = 0; this.chillT = 0; this.critNext = false; this.waveT = 0; this.busyWeapon = 0; this.hurtT = 0; this.stats = { dmg: 0, kills: 0 };
   }
+  // fill the ultimate meter by x (never past what ULT_MIN seconds since the last ultimate allow)
+  addUlt(x) { this.ult = Math.max(this.ult, Math.min(1, this.ultT / ULT_MIN, this.ult + x)); }
   setWeapon(wid) { this.wid = wid; this.W = WEAPONS[wid]; this.B = BASIC[wid]; this.bean.setWeapon(wid); }
   abilityId(slot) { return this.W.abil['ERTV'.indexOf(slot)]; }
   // evolved abilities recharge faster (E from weapon level 5, R from 10, T from 15)

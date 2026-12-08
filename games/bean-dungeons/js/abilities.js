@@ -1333,6 +1333,9 @@ export const ULTS = {
   doomsday_cannon: { name: 'Doomsday Cannon', mul: 13.5, r: 12, elem: 'blast', icon: ['cannon', 'blast'], desc: 'Plant the gunblade and turn it into a giant cannon. Mark every pea, load the shell, and fire one huge blast that splits into a carpet of explosions.' },
   grand_finale: { name: 'Grand Finale', mul: 14.5, r: 12, elem: 'sonic', icon: ['finale', 'sonic'], desc: 'A stage rises out of the ground with speakers and spotlights. Shred a solo that hits every pea in time with the beat, then end it with a power slide and a sound blast.' }
 };
+// ultimates take about a minute of fighting to charge, so they hit hard: 2.5x the numbers above
+export const ULT_DMG_K = 2.5;
+for (const u of Object.values(ULTS)) u.mul *= ULT_DMG_K;
 
 // ---------- evolutions ----------
 // Weapon levels (inventory) evolve the abilities: E at level 5, R at 10, T at 15 and the ultimate (V) at 20. An

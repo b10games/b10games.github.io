@@ -346,7 +346,7 @@ export class Sim {
     d = Math.max(0, d);
     const shielded = e.bub > 0 && !h.dot; if (shielded) d = bubbleAbsorb(this, e, d);
     e.hp -= d; if (!h.dot) e.hit = 1;
-    const P = this.P.get(h.pid); if (P) { P.dmg += d; P.ultGain = (P.ultGain || 0) + d; }
+    const P = this.P.get(h.pid); if (P) { P.dmg += d; if (!h.ult) P.ultGain = (P.ultGain || 0) + d; }
     const el = h.elem || 'normal';
     if (el === 'fire') { e.burn = Math.max(e.burn, h.dot ? e.burn : 3); if (!h.dot) e.burnD = Math.max(e.burnD, d * 0.16 * (h.dotK || 1)); e.dotBy = h.pid; }
     else if (h.burn && !h.dot) { e.burn = Math.max(e.burn, 3); e.burnD = Math.max(e.burnD, 3, d * 0.16 * (h.dotK || 1)); e.dotBy = h.pid; }    // armor: Ember Touch

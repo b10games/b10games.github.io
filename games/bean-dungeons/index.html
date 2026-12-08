@@ -494,8 +494,13 @@ body.bossfight #lootBox { top: 104px; }
 .abil.ult img, .abil.ult .sweep { inset: 7px; width: calc(100% - 14px); height: calc(100% - 14px); border-radius: 50%; }
 .abil.ult .ultring { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--ult) 0deg, rgba(255,255,255,.12) 0); }
 .abil.ult .cdnum { font-size: 18px; }
-.abil.ult.ready .ultring { animation: ultglow 1s infinite; } @keyframes ultglow { 0%, 100% { box-shadow: 0 0 10px 2px var(--ult); } 50% { box-shadow: 0 0 26px 8px var(--ult); } }
-.abil.ult.ready img { filter: brightness(1.15); }
+/* a charged ultimate is on fire: a spinning ring of flame colours, a flickering orange glow, the flames (canvas) */
+.abil.ult.ready .ultring { background: conic-gradient(#fff3b0, #ffb02e, #ff4a12, #ffb02e, #fff3b0) !important; animation: ultspin 1.3s linear infinite, ultburn .22s ease-in-out infinite alternate; }
+@keyframes ultspin { to { transform: rotate(360deg); } } @keyframes ultburn { from { box-shadow: 0 0 14px 3px rgba(255,120,20,.75), 0 0 4px 1px #fff3b0; } to { box-shadow: 0 0 26px 8px rgba(255,80,10,.85), 0 0 8px 2px #fff3b0; } }
+.abil.ult.ready img { filter: brightness(1.18) saturate(1.3); box-shadow: 0 0 0 2px rgba(255,180,60,.6), 0 6px 14px rgba(0,0,0,.5); }
+.abil.ult .ultfire { position: absolute; left: -70%; bottom: -30%; width: 240%; height: 290%; pointer-events: none; z-index: 1; mix-blend-mode: screen; }
+.abil.ult kbd { z-index: 2; }
+.abil.ult.ignite { animation: ignite .6s cubic-bezier(.2,1.4,.4,1); } @keyframes ignite { 0% { transform: scale(1); } 22% { transform: scale(1.32); filter: brightness(2.2) saturate(1.6); } 100% { transform: scale(1); filter: none; } }
 /* touch */
 #joyZone, #joy, #tbtns { display: none; }
 body.touch #joyZone { display: block; position: absolute; left: 0; top: 30%; bottom: 0; width: 45%; }

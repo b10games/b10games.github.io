@@ -7,7 +7,7 @@ import { WEAPONS, applyWeaponLvl } from './weapons.js';
 import { buildMap, CUT } from './maps.js';
 import { Sim, KINDS, DIFF, runWaves } from './sim.js';
 import { AbilitySystem, ABIL, ULTS, TIERS } from './abilities.js';
-import { Player, RemotePlayer, ULT_NEED, newMods } from './player.js';
+import { Player, RemotePlayer, ultNeed, ULT_KILL, newMods } from './player.js';
 import { Cinematics } from './cinematic.js';
 import { makeBoss } from './boss.js';
 import { Intro } from './intro.js';
@@ -97,7 +97,7 @@ export class Game {
     cx /= hits.length; cz /= hits.length;
     if (mine) {
       if (!o.armor) { this.sfx(o.heavy ? 'heavyhit' : 'hit', cx, cz); if (crit) this.sfx('crit', cx, cz, 0.7); }
-      const L = this.local; L.ult = Math.min(1, L.ult + sum / (ULT_NEED / (L.mods.ultK || 1))); L.stats.dmg += sum;
+      const L = this.local; L.addUlt(sum / ultNeed(L.wid, L.mods)); L.stats.dmg += sum;
       const life = (L.mods.vamp || 0) + (L.mods.leech || 0) * (L.mods.armorK || 1); if (life) L.heal(life * sum / L.maxHp);
     }
     const list = hits.map(h => { const r = { id: h.e.id, dmg: h.dmg, elem: h.elem, crit: h.crit, kb: h.kb, kx: h.kx, kz: h.kz, stun: h.stun, slow: h.slow, freeze: h.freeze, up: h.up, float: h.float, drop: h.drop, dotK: h.dotK, durK: h.durK, burn: h.burn ? 1 : 0 }; if (h.curse) r.curse = 1; if (h.rend) r.rend = 1; return r; });
@@ -269,7 +269,7 @@ export class Game {
         if (d.elite) fx.burst('magic', d.x, 0.6, d.z, { cols: ELEM_COLS.void, n: 14 });
         this.sfx('zdie', d.x, d.z, 0.9); if (Math.random() < 0.4) this.sfx('coin', d.x, d.z, 0.4);
         this.kills++; this.addCoins(d.coins);
-        if (d.pid === me) { this.local.stats.kills++; this.local.ult = Math.min(1, this.local.ult + 0.012); }
+        if (d.pid === me) { this.local.stats.kills++; this.local.addUlt(ULT_KILL * (this.local.mods.ultK || 1)); }
         if (!this.host) { const m = this.mirror.get(d.id); if (m) { m.st = 'dead'; m.dvx = d.kx; m.dvz = d.kz; } }
         break; }
       case 'coins': this.addCoins(d.n); if (d.n > 0) this.ui.coinPop(d.n); break;
@@ -287,7 +287,7 @@ export class Game {
       case 'hz': this.hzfx.on(d); break;     // traps and pea traits of the later dungeons
       case 'win': this.finish(true, d); break;
       case 'lose': this.finish(false, d); break;
-      case 'cine': this.cine.start(d); if (d.pid === me) { this.local.ult = 0; this.ultReady = false; } break;
+      case 'cine': this.cine.start(d); if (d.pid === me) { this.local.ult = 0; this.local.ultT = 0; this.ultReady = false; } break;
     }
   }
   // the leader rolled armor for every player after a wave (or the boss): yours goes into your bag, never onto your bean
@@ -371,7 +371,7 @@ export class Game {
   // the leader keeps its own count of each member's ultimate charge from the damage it accepted
   chargeUlts() {
     if (!this.sim) return;
-    for (const r of this.remotes.values()) { const gain = this.sim.takeUlt(r.id); if (gain) this.ultCharge[r.id] = Math.min(1, (this.ultCharge[r.id] || 0) + gain / (ULT_NEED / (this.modsOf(r.id).ultK || 1))); }
+    for (const r of this.remotes.values()) { const gain = this.sim.takeUlt(r.id); if (gain) this.ultCharge[r.id] = Math.min(1, (this.ultCharge[r.id] || 0) + gain / ultNeed(r.wid, this.modsOf(r.id))); }
     this.sim.takeUlt(this.me);
   }
   validUlt(pid) { const r = this.remotes.get(pid); if (!r || !r.alive) return false; if ((this.ultCharge[pid] || 0) < 0.85) return false; this.ultCharge[pid] = 0; return true; }
@@ -526,9 +526,11 @@ export class Game {
     // screen effects fade
     const F = this.stage.post.fx;
     this.flashK = Math.max(0, this.flashK - rdt * 2.5); if (!cine) { F.flash = this.flashK; F.impact = 0; F.sat = damp(F.sat, L.alive ? 1 : 0.25, 3, rdt); F.dark = 0; F.tintK = damp(F.tintK, L.hurtT > 0 ? 0.35 : 0, 10, rdt); F.tint.set('#ff6060'); F.vign = damp(F.vign, 0.32 + (L.hp < L.maxHp * 0.3 && L.alive ? 0.25 : 0), 4, rdt); F.aberr = damp(F.aberr, 0, 6, rdt); }
+    if (this.state === 'play' && !cine) L.ultT += rdt;
     if (L.ult >= 1 && !this.ultReady && L.alive) { this.ultReady = true; this.audio.ui('ultready'); this.ui.ultReady(); }
     this.stage.drawEnemies(this.enemies, cine && this.cine.bean ? { c: this.stage.cam.position, p: CUT.p.value } : null);
     this.ui.hud(this);
+    this.ui.fireTick(rdt, L.ult >= 1 && L.alive && !cine);      // V's button burns while the ultimate is charged
     inp.endFrame();
   }
   spectate() { for (const r of this.remotes.values()) if (r.alive) return r; return this.local; }

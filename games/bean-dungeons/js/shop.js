@@ -242,7 +242,7 @@ export class Shop {
     $('aName').textContent = ev ? ev.name : def.name; $('aName').style.setProperty('--c1', ev ? Tr.cols[1] : W.col[1]); $('sAbil').classList.toggle('evo', !!ev); for (const k of 'ERTV') $('sAbil').classList.toggle('ev' + k, !!ev && k === slot);
     $('aDesc').textContent = ev ? `${def.desc} ${Tr.name.toUpperCase()}: ${ev.desc} Also ${tierPerks(slot)}.` : def.desc + (EVOLVE[aid] ? ` Evolves into ${EVOLVE[aid].name} at weapon level ${EVO_AT[slot]} (Inventory).` : '');
     const facts = slot === 'V'
-      ? [['Damage', Math.round(W.dmg * def.mul * dk) + ' to every pea'], ['Area', +(def.r * (ev ? Tr.aoe : 1)).toFixed(1) + ' m'], ['Element', ELEM_NAME[def.elem] || 'Physical'], ['Charge', 'Deal damage and kill peas']]
+      ? [['Damage', Math.round(W.dmg * def.mul * dk) + ' to every pea'], ['Area', +(def.r * (ev ? Tr.aoe : 1)).toFixed(1) + ' m'], ['Element', ELEM_NAME[def.elem] || 'Physical'], ['Charge', 'Fills as you deal damage']]
       : [['Cooldown', +(def.cd * (ev ? Tr.cd : 1)).toFixed(2) + ' s'], ['Damage', Math.round(W.dmg * def.mul * dk) + (def.type ? ' · ' + def.type : '')], ['Element', ELEM_NAME[def.elem] || 'Physical'], ['Hits', def.aoe || 'Single target']];
     $('aFacts').innerHTML = facts.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
     this.abilSys.clear(); this.caster.busyWeapon = 0; this.bean.showWeapon(true); if (this.cine.active) this.cine.end();
