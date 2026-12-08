@@ -310,7 +310,8 @@ export class Horde {
   }
   // list: [{ v (model), x, y, z, rot, scale, phase, walk, atk, hit, dead, wob, seed, spawn, tint:[r,g,b,k], hp (0..1), bar }]
   // cut (films only): { c: camera, p: the caster } — peas right in front of the film camera shrink away
-  draw(list, camera, cut) {
+  // film: an ultimate film is playing, so no health bars (up close they would fill the screen)
+  draw(list, camera, cut, film) {
     for (const M of this.meshes) M.n = 0;
     this.bars.begin(); let nb = 0;
     let cx = 0, cy = 0, cz = 0, nx = 0, ny = 0, nz = 0, L = 0;
@@ -329,7 +330,7 @@ export class Horde {
       M.A.setXYZW(i, z.phase, z.walk, z.atk, z.hit); M.B.setXYZW(i, z.dead, z.wob, z.seed, z.spawn);
       const t = z.tint; M.C.setXYZW(i, t ? t[0] : 0, t ? t[1] : 0, t ? t[2] : 0, t ? t[3] : 0);
       if (z.bub && z.dead <= 0 && (z.spawn ?? 1) > 0.6 && nb < CAP) { const b = sc * (0.98 + 0.03 * Math.sin(z.phase * 1.7)); this.s.setScalar(b); this.p.set(z.x, (z.y || 0) + 0.76 * sc, z.z); this.m4.compose(this.p, this.q, this.s); this.bub.setMatrixAt(nb++, this.m4); }
-      if (z.bar && (z.hpf < 1 || z.lock) && z.dead <= 0 && (z.spawn ?? 1) > 0.35) this.bars.add(z.x, (z.y || 0) + 1.55 * z.scale, z.z, z.hpf, z.lock ? 1.45 : z.elite ? 1.3 : 0.9, (z.elite ? 1 : 0) + (z.lock ? 2 : 0));
+      if (!film && z.bar && (z.hpf < 1 || z.lock) && z.dead <= 0 && (z.spawn ?? 1) > 0.35) this.bars.add(z.x, (z.y || 0) + 1.55 * z.scale, z.z, z.hpf, z.lock ? 1.45 : z.elite ? 1.3 : 0.9, (z.elite ? 1 : 0) + (z.lock ? 2 : 0));
     }
     for (const M of this.meshes) { M.m.count = M.n; if (M.n) { M.m.instanceMatrix.needsUpdate = true; M.A.needsUpdate = M.B.needsUpdate = M.C.needsUpdate = true; } }
     this.bub.count = nb; if (nb) this.bub.instanceMatrix.needsUpdate = true;

@@ -162,7 +162,7 @@ export class Stage {
       }
     }
   }
-  drawEnemies(list, cut) { this.horde.draw(list, this.cam, cut); }
+  drawEnemies(list, cut, film) { this.horde.draw(list, this.cam, cut, film); }
   render(rect) { ZSKIN.value = this.map ? SKIN_OF[this.map.id] || 0 : 0; this.post.render(this.scene, this.cam, rect); }
   // world position -> screen pixels
   toScreen(x, y, z, out = { x: 0, y: 0, vis: true }) {

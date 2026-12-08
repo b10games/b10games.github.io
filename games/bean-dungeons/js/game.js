@@ -528,7 +528,7 @@ export class Game {
     this.flashK = Math.max(0, this.flashK - rdt * 2.5); if (!cine) { F.flash = this.flashK; F.impact = 0; F.sat = damp(F.sat, L.alive ? 1 : 0.25, 3, rdt); F.dark = 0; F.tintK = damp(F.tintK, L.hurtT > 0 ? 0.35 : 0, 10, rdt); F.tint.set('#ff6060'); F.vign = damp(F.vign, 0.32 + (L.hp < L.maxHp * 0.3 && L.alive ? 0.25 : 0), 4, rdt); F.aberr = damp(F.aberr, 0, 6, rdt); }
     if (this.state === 'play' && !cine) L.ultT += rdt;
     if (L.ult >= 1 && !this.ultReady && L.alive) { this.ultReady = true; this.audio.ui('ultready'); this.ui.ultReady(); }
-    this.stage.drawEnemies(this.enemies, cine && this.cine.bean ? { c: this.stage.cam.position, p: CUT.p.value } : null);
+    this.stage.drawEnemies(this.enemies, cine && this.cine.bean ? { c: this.stage.cam.position, p: CUT.p.value } : null, !!cine);
     this.ui.hud(this);
     this.ui.fireTick(rdt, L.ult >= 1 && L.alive && !cine);      // V's button burns while the ultimate is charged
     inp.endFrame();
