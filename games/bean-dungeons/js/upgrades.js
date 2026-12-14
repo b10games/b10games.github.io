@@ -1,4 +1,4 @@
-// Upgrade picks every 5 waves (Dungeon and Infinity). There are 70 of them in five rarities: Common ones are small
+// Upgrade picks every 5 waves (Dungeon and Infinity). There are 71 of them in five rarities: Common ones are small
 // boosts, Rare ones add an effect to your hits, Epic ones add a whole new way to fight (blades that circle you, meteors,
 // a spirit shield...), Legendary ones change your run and Mythic ones are game changers.
 // In a Dungeon run the cards get better the further you get: early picks are mostly Common and Rare, the last ones are
