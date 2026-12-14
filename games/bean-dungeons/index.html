@@ -769,13 +769,28 @@ body.cine #hud, body.cine #nums, body.cine #announce, body.cine #toasts { opacit
 body.intro #introSkip { opacity: .75; animation: skipPulse 1.6s ease-in-out infinite; }
 @keyframes skipPulse { 50% { opacity: .4; } }
 body.bossfight #waveBox { display: none; } body.bossfight #bossBar { top: 12px; }
-#upgrades { position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; background: radial-gradient(circle at 50% 50%, rgba(40,20,90,.75), rgba(5,3,14,.9)); padding: 16px; }
-.uin { text-align: center; width: min(980px, 96vw); }
+#upgrades { position: fixed; inset: 0; z-index: 15; display: flex; overflow-y: auto; overscroll-behavior: contain; background: radial-gradient(circle at 50% 50%, rgba(40,20,90,.75), rgba(5,3,14,.9)); padding: 16px; }
+.uin { text-align: center; width: min(980px, 96vw); margin: auto; }   /* auto margins: centred when it fits, scrollable when it does not */
 #upWave { font-weight: 700; letter-spacing: .25em; color: var(--green); } .uin h2 { font: 400 clamp(34px, 5vw, 54px) var(--title); margin: 4px 0 18px; text-shadow: 0 4px 0 #3a2a8a; }
 #upCards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 #upTip { margin: -8px auto 16px; max-width: 620px; padding: 8px 16px; border-radius: 12px; background: rgba(255,210,63,.13); border: 1px solid rgba(255,210,63,.55); color: #fff3cf; font-weight: 700; font-size: 15px; line-height: 1.35; animation: tcpop .35s cubic-bezier(.2,1.4,.4,1); } #upTip em { font-style: normal; color: var(--gold); }
 .card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 16px 20px; border-radius: 20px; border: 2px solid rgba(255,255,255,.22); background: linear-gradient(180deg, rgba(60,40,130,.92), rgba(22,14,52,.95)); cursor: pointer; animation: cardin .45s backwards; transition: transform .15s, border-color .15s, opacity .3s; }
-.card:hover { transform: translateY(-6px) scale(1.02); border-color: var(--gold); box-shadow: 0 16px 40px rgba(255,210,63,.25); }
+.card:hover { transform: translateY(-6px) scale(1.02); box-shadow: 0 16px 40px var(--rg); }
+/* upgrade rarities: Common grey, Rare blue, Epic purple, Legendary gold, Mythic a moving rainbow */
+.r0 { --rc: #c9cfdc; --rg: rgba(201,207,220,.2); } .r1 { --rc: #4aa8ff; --rg: rgba(74,168,255,.3); } .r2 { --rc: #c86bff; --rg: rgba(200,107,255,.32); } .r3 { --rc: #ffb43a; --rg: rgba(255,180,58,.36); } .r4 { --rc: #ff4f8b; --rg: rgba(255,79,139,.4); }
+.card[class*=" r"] { border-color: var(--rc); background: radial-gradient(circle at 50% 20%, var(--rg), transparent 62%), linear-gradient(180deg, rgba(60,40,130,.92), rgba(22,14,52,.95)); }
+.card .rar { font: 400 15px var(--title); letter-spacing: .14em; text-transform: uppercase; color: var(--rc); text-shadow: 0 0 14px var(--rc); }
+.card.r2 { box-shadow: 0 0 22px rgba(200,107,255,.28); } .card.r3 { box-shadow: 0 0 32px rgba(255,180,58,.42); }
+.card.r4 { border-color: transparent; background: radial-gradient(circle at 50% 20%, rgba(255,79,139,.42), transparent 62%) padding-box, linear-gradient(180deg, rgba(74,22,80,.95), rgba(26,8,36,.97)) padding-box, linear-gradient(115deg, #ff4f8b, #ffd23f, #3ff0ff, #c86bff, #ff4f8b) border-box; background-size: auto, auto, 300% 300%; animation: cardin .45s backwards, mythB 2.4s linear infinite; box-shadow: 0 0 40px rgba(255,79,139,.5); }
+.card.r4 .rar { background: linear-gradient(90deg, #ff8ab4, #ffe27a, #8af4ff, #e0a8ff); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+@keyframes mythB { to { background-position: 0 0, 0 0, 300% 0; } }
+.card.r3::after, .card.r4::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.2) 50%, transparent 62%); background-size: 260% 100%; animation: cshine 2.8s ease-in-out infinite; }
+@keyframes cshine { from { background-position: 160% 0; } to { background-position: -110% 0; } }
+#upOdds { margin: -8px auto 14px; max-width: 640px; font-weight: 700; }
+#upOdds .obar { display: flex; height: 8px; border-radius: 99px; overflow: hidden; background: rgba(255,255,255,.1); } #upOdds .obar i { display: block; background: var(--rc); }
+#upOdds .olab { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; margin-top: 6px; font-size: 12px; letter-spacing: .04em; } #upOdds .olab span { color: var(--rc); }
+#upOdds small { display: block; opacity: .65; font-size: 11px; margin-top: 2px; letter-spacing: .06em; }
+#upOdds .oinf { display: inline-block; padding: 5px 16px; border-radius: 99px; background: linear-gradient(90deg, #ff4f8b, #ffb43a, #4aa8ff, #c86bff); background-size: 300% 100%; animation: mythB 3s linear infinite; color: #fff; letter-spacing: .12em; font-size: 13px; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
 @keyframes cardin { from { opacity: 0; transform: translateY(40px) rotate(-3deg); } }
 .card img { width: 110px; height: 110px; border-radius: 22px; } .card b { font: 400 26px var(--title); } .card em { font-style: normal; font-weight: 700; color: var(--gold); font-size: 13px; }
 .card .tag { font: 700 11px var(--ui); letter-spacing: .15em; text-transform: uppercase; background: rgba(255,255,255,.14); padding: 2px 10px; border-radius: 99px; }
@@ -819,6 +834,7 @@ body.nonums #nums { display: none; }
   .ltop .brand { font-size: 28px; } .lside { width: min(330px, 46vw); bottom: 14px; } .btn.play { font-size: 36px; padding: 12px; } .mbtn { padding: 8px 10px; } .mbtn b { font-size: 18px; }
   .lhelp, body.touch .lhelp.tch { display: none; } #mapCards { grid-template-columns: 1fr; gap: 8px; } .mcard { display: grid; grid-template-columns: 64px 1fr; column-gap: 10px; align-items: start; } .mcard .art { height: 64px; margin: 0; grid-row: 1 / span 5; } .mcard p { display: none; } .mcard b { font-size: 18px; }
   #upTip { font-size: 13px; padding: 6px 12px; margin: -10px auto 10px; }
+  .card .rar { position: absolute; right: 12px; top: 8px; font-size: 12px; } #upOdds { margin: -10px auto 8px; } #upOdds small { display: none; } #upOdds .olab { font-size: 10.5px; gap: 0 8px; margin-top: 4px; } #upOdds .obar { height: 6px; }
   #upCards { grid-template-columns: 1fr; gap: 8px; } .card { flex-direction: row; text-align: left; padding: 10px 14px; flex-wrap: wrap; } .card img { width: 56px; height: 56px; } .card p { width: 100%; font-size: 13px; }
   #waveNum { font-size: 34px; } #bossBar { top: 70px; } #sList { grid-template-columns: repeat(5, 1fr); }
   .spanel { width: min(400px, 50vw); }
@@ -829,6 +845,12 @@ body.nonums #nums { display: none; }
   #tutTip { width: min(320px, calc(100vw - 24px)); padding: 8px 34px 9px 10px; } .tt-tx > b { font-size: 17px; } .tt-tx > span { font-size: 13px; } .tt-ic { font-size: 22px; }
   .tc-demo { height: 66px; margin-top: 7px; } .tdm { transform: scale(.78); } .tc-bar { margin-top: 6px; } #tutHand .th.f { font-size: 38px; }
   .tt-tx .tt-demo { margin-top: 6px; } .tt-tx .tt-prog { margin-top: 6px; } #tutJoy b { font-size: 15px; }
+}
+@media (max-height: 520px) and (min-width: 560px) {   /* phones held sideways: three short cards side by side so all of them fit */
+  #upgrades { padding: 8px 16px; } #upWave { font-size: 12px; } .uin h2 { font-size: 30px; margin: 0 0 12px; }
+  #upCards { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .card { flex-direction: column; flex-wrap: nowrap; text-align: center; padding: 24px 10px 10px; gap: 3px; }
+  .card img { width: 44px; height: 44px; border-radius: 12px; } .card b { font-size: 19px; } .card em { font-size: 11px; } .card p { font-size: 12px; line-height: 1.3; }
 }
 /* a screen that stands upright (iPad held upright, phones): shop and inventory panels sit at the bottom, the 3D view above */
 @media (max-aspect-ratio: 11/10) {
@@ -976,7 +998,7 @@ body.nonums #nums { display: none; }
 <div id="cineBars"><div class="top"></div><div class="bot"><small id="cineWho"></small><b id="cineName"></b></div></div>
 <div id="introCard"><small id="icTop"></small><b id="icName"></b><span id="icSub"></span><div id="icParty"></div></div>
 <div id="introSkip"></div>
-<div id="upgrades" class="hidden"><div class="uin"><small id="upWave"></small><h2>CHOOSE AN UPGRADE</h2><p id="upTip" class="hidden"></p><div id="upCards"></div><p id="upWait" class="hidden">Waiting for your party to pick…</p></div></div>
+<div id="upgrades" class="hidden"><div class="uin"><small id="upWave"></small><h2>CHOOSE AN UPGRADE</h2><div id="upOdds"></div><p id="upTip" class="hidden"></p><div id="upCards"></div><p id="upWait" class="hidden">Waiting for your party to pick…</p></div></div>
 <div id="death" class="hidden"><h2>YOU'RE DOWN!</h2><p id="deathSub"></p></div>
 <div id="pause" class="hidden"><div class="pin"><h2>PAUSED</h2><p id="pNote"></p><button id="pResume" class="btn orange">Resume</button><button id="pSettings" class="btn ghost">Settings</button><button id="pLeave" class="btn red">Leave run</button></div></div>
 <div id="results" class="hidden"><div class="rin"><h1 id="resTitle"></h1><p id="resSub"></p><div id="resStats"></div><div id="resLoot"></div><p class="bank">Your coins: <em class="coin"></em> <b id="resBank"></b></p><div class="rbtns"><button id="rAgain" class="btn orange">Play again</button><button id="rLobby" class="btn ghost">Lobby</button></div></div></div>

@@ -12,7 +12,8 @@ import { Cinematics } from './cinematic.js';
 import { makeBoss } from './boss.js';
 import { Intro } from './intro.js';
 import { HazardFx } from './hazards.js';
-import { rollUpgrades, applyUpgrade, applyMods } from './upgrades.js';
+import { rollUpgrades, applyUpgrade, applyMods, capK, rarityOdds, runProgress } from './upgrades.js';
+import { Perks, PerkLooks } from './perks.js';
 import { ELEM_COLS, PF } from './fx.js';
 import { dressBean, looksOf, unpackArmor, applyArmor, lootItem, mapSet, salvageValue, itemName, RARITY, SETS } from './armor.js';
 // the colours of the armor effects (splashes, lightning, rends, curses, overclock sparks)
@@ -50,6 +51,7 @@ export class Game {
       else { const r = new RemotePlayer(this, { ...p, bean, x: sx, z: sz }); (this.remotes || (this.remotes = new Map())).set(p.id, r); }
     });
     if (!this.remotes) this.remotes = new Map();
+    this.perks = new Perks(this, this.local); this.looks = new PerkLooks(this);     // the upgrades that act on their own, and their looks on every bean
     // the leader knows what everybody wears, so it can check their hits against their real damage
     for (const p of party) if (p.id !== this.me) this.rmods[p.id] = applyWeaponLvl(applyArmor(newMods(), unpackArmor(p.arm)), p.wl);
     if (this.host) {
@@ -84,8 +86,9 @@ export class Game {
   hit(pid, hits, o = {}) {
     if (!hits.length || this.state === 'over') return;
     const fx = this.fx, mine = pid === this.me; let sum = 0, crit = false, cx = 0, cz = 0;
+    if (mine && this.perks) this.perks.mod(hits, o);      // upgrades: crit damage, Executioner, Giant Slayer, Avatar...
     // armor effects; the extra hits they make (splash, lightning, rend...) are dealt after this one
-    const extra = mine && !o.armor && this.local.mods.armorFx ? this.armorOnHit(hits) : null;
+    const extra = mine && !o.armor && !o.perk && this.local.mods.armorFx ? this.armorOnHit(hits) : null;
     for (const h of hits) {
       const e = h.e; if (!h.rend) sum += h.dmg; crit = crit || h.crit; cx += e.x; cz += e.z;
       const y = 0.9 * (e.scale || 1) + (e.y || 0);
@@ -100,10 +103,11 @@ export class Game {
       const L = this.local; L.addUlt(sum / ultNeed(L.wid, L.mods)); L.stats.dmg += sum;
       const life = (L.mods.vamp || 0) + (L.mods.leech || 0) * (L.mods.armorK || 1); if (life) L.heal(life * sum / L.maxHp);
     }
-    const list = hits.map(h => { const r = { id: h.e.id, dmg: h.dmg, elem: h.elem, crit: h.crit, kb: h.kb, kx: h.kx, kz: h.kz, stun: h.stun, slow: h.slow, freeze: h.freeze, up: h.up, float: h.float, drop: h.drop, dotK: h.dotK, durK: h.durK, burn: h.burn ? 1 : 0 }; if (h.curse) r.curse = 1; if (h.rend) r.rend = 1; return r; });
+    const list = hits.map(h => { const r = { id: h.e.id, dmg: h.dmg, elem: h.elem, crit: h.crit, kb: h.kb, kx: h.kx, kz: h.kz, stun: h.stun, slow: h.slow, freeze: h.freeze, up: h.up, float: h.float, drop: h.drop, dotK: h.dotK, durK: h.durK, burn: h.burn ? 1 : 0 }; if (h.curse) r.curse = 1; if (h.rend) r.rend = 1; if (h.exe) r.exe = 1; return r; });
     if (this.host) this.sim.applyHits(pid, list);
     else if (mine) this.net.send({ t: 'hits', l: list });
     if (extra) for (const x of extra) this.hit(pid, x.hits, { ...x.o, armor: true });
+    if (mine && !o.armor && !o.perk && this.perks) this.perks.onHits(hits);     // upgrades: meteors, Stormcaller, Chaos Blade
   }
   // your armor's effects on your hits: Ember Touch sets peas on fire, Frostbite chills them, Permafrost freezes them
   // solid, Magma Heart hits burning peas harder (the leader checks that you really wear what does this).
@@ -200,7 +204,7 @@ export class Game {
   netAct(a, d) { if (this.net && this.net.active) this.net.send({ t: 'act', a, d }); }
   castAbility(p, id, P, slot) {
     this.abil.cast(p, id, P); if (slot) this.ui.used(slot);
-    if (this.net && this.net.active) this.net.send({ t: 'ab', id, P: { x: P.x, z: P.z, yaw: P.yaw, ax: P.ax, az: P.az, tgt: P.tgt || 0, seed: P.seed, mods: { aoe: P.mods.aoe, range: P.mods.range, echo: P.mods.echo, durK: P.mods.durK, evo: P.mods.evo ? 1 : 0, evoR: P.mods.evoR ? 1 : 0, evoT: P.mods.evoT ? 1 : 0 } } });
+    if (this.net && this.net.active) this.net.send({ t: 'ab', id, P: { x: P.x, z: P.z, yaw: P.yaw, ax: P.ax, az: P.az, tgt: P.tgt || 0, seed: P.seed, mods: { aoe: P.mods.aoe, range: P.mods.range, echo: P.mods.echo, durK: P.mods.durK, evo: P.mods.evo ? 1 : 0, evoR: P.mods.evoR ? 1 : 0, evoT: P.mods.evoT ? 1 : 0, dbl: P.mods.dbl || 0 } } });
   }
   // ---------- ultimates ----------
   requestUlt(p, yaw) {
@@ -222,7 +226,7 @@ export class Game {
       else inside = Math.hypot(e.x - x, e.z - z) < R;
       if (inside) tg.push([e.id, Math.round(e.x * 100) / 100, Math.round(e.z * 100) / 100]);
     }
-    const msg = { t: 'cine', pid, wid: pl.wid, id: ultId, x, z, yaw, seed: (Math.random() * 1e9) | 0, tg, dmg: WEAPONS[pl.wid].dmg * U.mul * M.dmg * (ev ? TIERS.V.dmg : 1), ev: ev ? 1 : 0, at: this.net && this.net.active ? this.net.now() + 0.18 : 0 };
+    const msg = { t: 'cine', pid, wid: pl.wid, id: ultId, x, z, yaw, seed: (Math.random() * 1e9) | 0, tg, dmg: WEAPONS[pl.wid].dmg * U.mul * M.dmg * (M.ultD || 1) * (ev ? TIERS.V.dmg : 1), ev: ev ? 1 : 0, at: this.net && this.net.active ? this.net.now() + 0.18 : 0 };
     this.cine.pending = true;
     if (this.net && this.net.active) this.net.broadcast(msg);
     this.onEvent('cine', msg);
@@ -269,7 +273,7 @@ export class Game {
         if (d.elite) fx.burst('magic', d.x, 0.6, d.z, { cols: ELEM_COLS.void, n: 14 });
         this.sfx('zdie', d.x, d.z, 0.9); if (Math.random() < 0.4) this.sfx('coin', d.x, d.z, 0.4);
         this.kills++; this.addCoins(d.coins);
-        if (d.pid === me) { this.local.stats.kills++; this.local.addUlt(ULT_KILL * (this.local.mods.ultK || 1)); }
+        if (d.pid === me) { this.local.stats.kills++; this.local.addUlt(ULT_KILL * (this.local.mods.ultK || 1)); this.perks.onKill(d); }
         if (!this.host) { const m = this.mirror.get(d.id); if (m) { m.st = 'dead'; m.dvx = d.kx; m.dvz = d.kz; } }
         break; }
       case 'coins': this.addCoins(d.n); if (d.n > 0) this.ui.coinPop(d.n); break;
@@ -331,11 +335,11 @@ export class Game {
   // ---------- upgrades every 5 waves ----------
   openUpgrades(wave) {
     this.state = 'upgrade'; this.input.reset(); this.sfx('upgrade');
-    const cards = rollUpgrades(this.local, wave);
+    const inf = this.cfg.mode === 'infinity', cards = rollUpgrades(this.local, wave, { inf, total: this.waveTotal });
     this.ui.showUpgrades(cards, wave, (card) => {
       applyUpgrade(this.local, card); this.audio.ui('buy');
       if (this.host) this.markPicked(this.me); else this.net.send({ t: 'picked', id: card.id });
-    }, this.cfg.party && this.cfg.party.length > 1);
+    }, this.cfg.party && this.cfg.party.length > 1, { inf, odds: inf ? null : rarityOdds(runProgress(wave, this.waveTotal)) });
     if (this.host) { clearTimeout(this.pickTimer); this.picks.clear(); this.pickTimer = setTimeout(() => this.allPicked(), 30000); }
   }
   modsOf(pid) { return this.rmods[pid] || (this.rmods[pid] = newMods()); }
@@ -357,14 +361,14 @@ export class Game {
   // for their weapon and upgrades, and nobody can send an endless stream of hits
   remoteHits(pid, list) {
     const pl = this.remotes.get(pid); if (!pl || !pl.alive || this.cine.active) return;
-    const W = WEAPONS[pl.wid] || WEAPONS.basic, M = this.modsOf(pid), cap = W.dmg * 16 * M.dmg * Math.max(M.abil || 1, M.swing || 1) * 1.8 * (pl.dmgK || 1.6) + 40, now = this.time;
+    const W = WEAPONS[pl.wid] || WEAPONS.basic, M = this.modsOf(pid), cap = W.dmg * 16 * M.dmg * Math.max(M.abil || 1, M.swing || 1) * 1.8 * (pl.dmgK || 1.6) * capK(M) + 40, now = this.time;
     const B = this.hitBudget[pid] || (this.hitBudget[pid] = { t: now, n: 0 }); if (now - B.t > 1) { B.t = now; B.n = 0; }
     const ok = [];
     for (const h of list.slice(0, 40)) {
       if (B.n >= 90) break;
       const e = this.sim.byId.get(h.id); if (!e || e.st === 'dead') continue;
       if (Math.hypot(e.x - pl.x, e.z - pl.z) > 24 || (h.rend && !(M.rendHit > 0))) continue;
-      B.n++; ok.push({ id: h.id, dmg: clamp(+h.dmg || 0, 0, cap), elem: typeof h.elem === 'string' ? h.elem : 'normal', crit: !!h.crit, kb: clamp(+h.kb || 0, -8, 14), kx: clamp(+h.kx || 0, -1, 1), kz: clamp(+h.kz || 0, -1, 1), stun: clamp(+h.stun || 0, 0, 3), slow: Array.isArray(h.slow) ? [clamp(+h.slow[0] || 0, 0, 0.8), clamp(+h.slow[1] || 0, 0, 5)] : undefined, freeze: clamp(+h.freeze || 0, 0, 4), up: clamp(+h.up || 0, 0, 10), float: clamp(+h.float || 0, 0, 2.5), drop: h.drop ? 1 : 0, dotK: clamp(+h.dotK || 1, 1, 4), durK: clamp(+h.durK || 1, 1, 4), burn: h.burn && (M.burnHit > 0 || M.burn > 0) ? 1 : 0, curse: h.curse && M.curseHit > 0 ? 1 : 0, rend: h.rend ? 1 : 0 });
+      B.n++; ok.push({ id: h.id, dmg: clamp(+h.dmg || 0, 0, cap), elem: typeof h.elem === 'string' ? h.elem : 'normal', crit: !!h.crit, kb: clamp(+h.kb || 0, -8, 14), kx: clamp(+h.kx || 0, -1, 1), kz: clamp(+h.kz || 0, -1, 1), stun: clamp(+h.stun || 0, 0, 3), slow: Array.isArray(h.slow) ? [clamp(+h.slow[0] || 0, 0, 0.8), clamp(+h.slow[1] || 0, 0, 5)] : undefined, freeze: clamp(+h.freeze || 0, 0, 4), up: clamp(+h.up || 0, 0, 10), float: clamp(+h.float || 0, 0, 2.5), drop: h.drop ? 1 : 0, dotK: clamp(+h.dotK || 1, 1, 4), durK: clamp(+h.durK || 1, 1, 4), burn: h.burn && (M.burnHit > 0 || M.burn > 0) ? 1 : 0, curse: h.curse && M.curseHit > 0 ? 1 : 0, rend: h.rend ? 1 : 0, exe: h.exe && M.exe > 0 ? 1 : 0 });
     }
     if (ok.length) this.sim.applyHits(pid, ok);
   }
@@ -377,7 +381,7 @@ export class Game {
   validUlt(pid) { const r = this.remotes.get(pid); if (!r || !r.alive) return false; if ((this.ultCharge[pid] || 0) < 0.85) return false; this.ultCharge[pid] = 0; return true; }
   removeRemote(id) {
     const r = this.remotes.get(id); if (!r) return;
-    this.remotes.delete(id); if (r.bean.trail) this.fx.removeTrail(r.bean.trail); r.bean.dispose();
+    this.remotes.delete(id); if (r.bean.trail) this.fx.removeTrail(r.bean.trail); r.bean.dispose(); this.looks.forget(id);
     if (this.sim) this.sim.removePlayer(id); this.picks.delete(id);
     if (this.state === 'upgrade' && this.host) this.markPicked(null);
     this.ui.toast((r.name || 'A player') + ' left the dungeon');
@@ -499,7 +503,9 @@ export class Game {
       if (this.net && this.net.active && !cine) { this.snapT -= rdt; if (this.snapT <= 0) { this.snapT = 1 / 14; this.net.broadcast({ t: 'snap', s: this.sim.snapshot() }); } }
     } else this.updateMirrors(rdt, frozen);
     if (this.net && this.net.active) { this.sendT -= rdt; if (this.sendT <= 0) { this.sendT = 1 / 15; this.net.sendState(L); } }
-    if (!frozen) { this.abil.update(gdt); this.updateEProj(gdt); this.hzfx.update(gdt); }
+    if (!frozen) { this.abil.update(gdt); this.updateEProj(gdt); this.hzfx.update(gdt); this.perks.update(gdt); }
+    this.looks.draw(L, this.perks.bits(), frozen ? 0 : gdt); for (const r of this.remotes.values()) this.looks.draw(r, r.pk || 0, frozen ? 0 : gdt);
+    this.looks.update(frozen ? 0 : gdt);
     if (this.boss) this.boss.update(gdt, rdt);
     if (cine) this.cine.update(rdt);
     if (op) op.update(rdt);
@@ -564,7 +570,7 @@ export class Game {
     E.length = w;
   }
   dispose() {
-    clearTimeout(this.pickTimer); if (this.intro) this.intro.dispose(); this.hzfx.dispose();
+    clearTimeout(this.pickTimer); if (this.intro) this.intro.dispose(); this.hzfx.dispose(); this.looks.dispose();
     for (const b of this.beans) { if (b.trail) this.fx.removeTrail(b.trail); b.dispose(); }
     for (const p of this.eproj.values()) p.orb.visible = false;
     if (this.boss) this.boss.dispose();

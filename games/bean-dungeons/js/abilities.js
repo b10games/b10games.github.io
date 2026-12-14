@@ -26,6 +26,7 @@ function serpentMesh(cols, s = 1) {
 }
 export const ELEM_NAME = { normal: 'Physical', fire: 'Fire', poison: 'Poison', ice: 'Ice', shock: 'Lightning', bleed: 'Bleed', blast: 'Explosive', void: 'Void', holy: 'Holy', wind: 'Wind', sonic: 'Sonic' };
 export const NOMODS = { dmg: 1, cd: 1, aoe: 1, range: 1, dotK: 1, durK: 1 };
+const DBL_COLS = ['#ffffff', '#ffe27a', '#ff9ad8'];     // the Double Cast spirit
 
 // ---------- the script context ----------
 class Ctx {
@@ -1159,6 +1160,11 @@ export const ABIL = {
     } }),
 
   // ===== Blast Gunblade: shells, recoil and a barrage =====
+  // upgrade Sword Waves: every 3rd (level 2: 2nd) normal swing throws a crescent that flies through peas
+  up_wave: ab({ name: 'Sword Wave', slot: 'B', basic: true, elem: 'normal', cd: 0, mul: 1.2, desc: 'A normal swing throws a crescent wave.',
+    run(c) { c.sfx('whoosh', c.cx, c.cz, 0.5); c.proj({ vis: 'crescent', speed: 22, range: c.L(9), r: c.A(1.3), mul: 1.2, kb: 5, pierce: true, span: 130, r0: 0.7, r1: c.A(1.8), y: 0.9, a: 1.2 }); } }),
+  up_wave2: ab({ name: 'Sword Wave', slot: 'B', basic: true, elem: 'normal', cd: 0, mul: 1.2, desc: 'A normal swing throws a big crescent wave.',
+    run(c) { c.sfx('whoosh', c.cx, c.cz, 0.6); c.proj({ vis: 'crescent', speed: 24, range: c.L(11), r: c.A(1.7), mul: 1.2, kb: 6, pierce: true, span: 150, r0: 0.9, r1: c.A(2.3), y: 0.9, a: 1.4 }); } }),
   gun_shell: ab({ name: 'Gun Shell', slot: 'B', basic: true, elem: 'blast', cd: 0, mul: 0.5, desc: 'The firing swing shoots a shell that explodes on the first pea.',
     run(c) {
       const [mx, mz] = c.fwd(1.3, c.yaw, c.cx, c.cz);
@@ -1528,6 +1534,8 @@ export class AbilitySystem {
     if (P.ghost || def.slot === 'V' || def.basic) return c;
     // upgrade: Echo repeats the ability a moment later as a ghost at half damage
     if (P.mods && P.mods.echo) this.ghostCast(caster, def, P, ev, -0.65, 1);
+    // upgrades Double Cast (40%) / Twin Souls (always): a spirit casts it again at full damage (the seed decides, so every machine agrees)
+    if (P.mods && P.mods.dbl && rng((P.seed || 1) * 31 + 7)() < P.mods.dbl) this.ghostCast(caster, def, P, ev, -0.32, 9, DBL_COLS, 1);
     // evolved E: a golden echo of the ability 0.4 s later at half damage
     if (ev === 'E') this.ghostCast(caster, def, P, ev, -0.4, 2, TIERS.E.cols, TIERS.E.echo);
     // ascended R: two azure twins appear beside you and cast it with you
@@ -2218,6 +2226,7 @@ export class AbilitySystem {
     if (m.burn) { c.deal(list, 0.12 * m.burn, { elem: 'fire', kb: 0, noExtra: true }); for (const e of list) c.fx.burst('fire', e.x, 0.4, e.z, { n: 3 }); }
     if (m.toxic) { c.deal(list, 0.1 * m.toxic, { elem: 'poison', kb: 0, noExtra: true }); }
     if (m.frost) { c.deal(list, 0.08, { elem: 'ice', kb: 0, slow: [0.4, 2], noExtra: true }); for (const e of list) c.fx.burst('ice', e.x, 0.8, e.z, { n: 3 }); }
+    if (m.bleed) { c.deal(list, 0.1 * m.bleed, { elem: 'bleed', kb: 0, noExtra: true }); for (const e of list) c.fx.burst('bleed', e.x, 0.9, e.z, { n: 3 }); }
   }
   update(dt) {
     for (const c of this.ctxs) c.update(dt);

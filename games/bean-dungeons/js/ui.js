@@ -4,6 +4,7 @@
 import { WEAPONS } from './weapons.js';
 import { ABIL, ULTS, EVOLVE } from './abilities.js';
 import { icon } from './icons.js';
+import { RARS } from './upgrades.js';
 import { TOUCH } from './engine.js';
 import { RARITY, SET_INFO, SLOT_NAME, itemName, itemThumb, statText, effectText } from './armor.js';
 
@@ -188,12 +189,19 @@ export class UI {
     if (on) { $('cineWho').textContent = o.label !== undefined ? o.label : o.who ? o.who.toUpperCase() + (o.who === 'You' ? '' : ' USED') : ''; $('cineName').textContent = o.name.toUpperCase(); if (o.cols) $('cineName').style.setProperty('--c1', o.cols[1]); }
   }
   // ---------- upgrades every 5 waves ----------
-  showUpgrades(cards, wave, onPick, multi) {
+  // info: { inf (Infinity: every card is 100% random), odds (how likely each rarity is right now) }
+  showUpgrades(cards, wave, onPick, multi, info = {}) {
     const box = $('upCards'); box.innerHTML = ''; this.cards = cards; $('upWave').textContent = 'WAVE ' + wave + ' CLEARED';
     $('upWait').classList.add('hidden'); $('upgrades').classList.remove('hidden');
+    const od = $('upOdds');
+    if (info.inf) od.innerHTML = '<b class="oinf">INFINITY · EVERY CARD IS 100% RANDOM</b>';
+    else if (info.odds) od.innerHTML = `<div class="obar">${info.odds.map((k, r) => k > 0.004 ? `<i class="r${r}" style="flex:${k.toFixed(3)}"></i>` : '').join('')}</div>`
+      + `<div class="olab">${info.odds.map((k, r) => k > 0.004 ? `<span class="r${r}">${RARS[r].name} ${Math.max(1, Math.round(k * 100))}%</span>` : '').join('')}</div><small>THE FURTHER YOU GET, THE BETTER THE CARDS</small>`;
+    else od.innerHTML = '';
+    const top = Math.max(0, ...cards.map(c => c.rar | 0)); if (top >= 2) setTimeout(() => this.app.audio.ui('loot', top), 250);   // a fanfare for Epic and better
     cards.forEach((c, i) => {
-      const b = document.createElement('button'); b.className = 'card';
-      b.innerHTML = `<span class="key">${i + 1}</span><img src="${icon(c.icon[0], c.icon[1], 160)}" alt=""><span class="tag">${esc(c.tag)}</span><b>${esc(c.name)}</b><em>${c.max > 1 ? 'Level ' + c.lv + ' / ' + c.max : 'Unique'}</em><p>${esc(c.desc)}</p>`;
+      const r = c.rar | 0, b = document.createElement('button'); b.className = 'card r' + r;
+      b.innerHTML = `<span class="key">${i + 1}</span><span class="rar">${RARS[r].name}</span><img src="${icon(c.icon[0], c.icon[1], 160)}" alt=""><span class="tag">${esc(c.tag)}</span><b>${esc(c.name)}</b><em>${c.max > 1 ? 'Level ' + c.lv + ' / ' + c.max : 'Unique'}</em><p>${esc(c.desc)}</p>`;
       b.style.animationDelay = (i * 0.08) + 's';
       b.addEventListener('click', () => {
         if (!this.cards) return; this.cards = null;

@@ -3,6 +3,7 @@
 import { THREE, clamp, damp, dampAngle, wrapAngle, lerp, rand, TAU, DEG, fxLayer } from './engine.js';
 import { WEAPONS } from './weapons.js';
 import { ABIL, TIERS } from './abilities.js';
+import { perkFx } from './perks.js';
 
 export const SPEED = 6.4, ROLL_T = 0.34, ROLL_D = 5.4, ROLL_CD = 0.38, JUMP_V = 8.6, GRAV = 26;
 // The ultimate (V) fills from the damage you deal, measured against your own weapon's power: what its plain swings
@@ -29,7 +30,10 @@ const AROUND = { spin: 1, staffSpin: 1 };    // swings that hit all the way roun
 // 4-piece bonuses prism, permafrost, undying, magma, undertow, overdrive, wraps, thunder, hunger
 export const newMods = () => ({ dmg: 1, cd: 1, aoe: 1, range: 1, dotK: 1, durK: 1, atk: 1, ultK: 1, vamp: 0, hp: 0, shock: 0, chain: 0, echo: 0, burn: 0, toxic: 0, frost: 0,
   abil: 1, swing: 1, crit: 0, armorK: 1, def: 0, spd: 1, hpK: 1, block: 0, regen: 0, chillHit: 0, leech: 0, burnHit: 0, prism: false, permafrost: false, undying: false, magma: false,
-  splash: 0, overclock: 0, curseHit: 0, staticHit: 0, rendHit: 0, undertow: false, overdrive: false, wraps: false, thunder: false, hunger: false, armorFx: false, evo: false, evoR: false, evoT: false, evoV: false, wl: 0, picks: [] });
+  splash: 0, overclock: 0, curseHit: 0, staticHit: 0, rendHit: 0, undertow: false, overdrive: false, wraps: false, thunder: false, hunger: false, armorFx: false, evo: false, evoR: false, evoT: false, evoV: false, wl: 0, picks: [],
+  // upgrade perks (see upgrades.js / perks.js)
+  critX: 0, exec: 0, slayer: 0, bleed: 0, killCd: 0, killHeal: 0, ambush: 0, rollCut: 0, rollK: 1, thorns: 0, statT: 0, orbit: 0, meteorN: 0, dburst: 0, thunderN: 0, frenzy: 0,
+  shieldT: 0, frostArm: 0, waves: 0, stunCh: 0, ultD: 1, lives: 0, phoenix: 0, immortal: 0, dbl: 0, reset: 0, hole: 0, giant: 0, storm: 0, infAura: 0, exe: 0, avatar: 0, apoc: 0, nova: 0, chaos: 0, regenU: 0 });
 // which upgrades show on your weapon (fire, goo, frost, sparks...): a small bitmask that is also sent to the party
 export const auraBits = m => (m.burn ? 1 : 0) | (m.toxic ? 2 : 0) | (m.frost ? 4 : 0) | (m.chain ? 8 : 0) | (m.vamp ? 16 : 0) | (m.echo ? 32 : 0) | (m.shock ? 64 : 0) | (m.dmg * (m.swing || 1) > 1.5 ? 128 : 0) | (m.evo ? 256 : 0) | (m.evoR ? 512 : 0) | (m.evoT ? 1024 : 0) | (m.evoV ? 2048 : 0);
 const _ab = new THREE.Vector3(), _at = new THREE.Vector3();
@@ -98,6 +102,7 @@ export class Player {
   busy() { return this.rollT > 0 || !!this.mv || this.lockT > 0 || !!this.busyWeapon; }
   face(yaw) { this.yaw = this.aimYaw = yaw; this.faceT = 0.3; }
   get aura() { return auraBits(this.mods); }
+  get pk() { return this.g.perks ? this.g.perks.bits() : 0; }
   vanish(t) { this.vanishT = t; }
   // ----- input -----
   update(dt, inp, aim, frozen) {
@@ -127,7 +132,7 @@ export class Player {
     }
     // ----- movement -----
     let mx = inp ? inp.move.x : 0, mz = inp ? inp.move.z : 0;
-    let k = this.mods.spd || 1; if (this.atkT > 0) k *= 0.32; if (this.lockT > 0) k = Math.min(k, this.lockK); if (this.chillT > 0) k *= 0.65;
+    let k = (this.mods.spd || 1) * (g.perks ? g.perks.spdK : 1); if (this.atkT > 0) k *= 0.32; if (this.lockT > 0) k = Math.min(k, this.lockK); if (this.chillT > 0) k *= 0.65;
     if (this.mv) {
       const M = this.mv; M.t += dt; const u = Math.min(1, M.t / M.dur), e = M.ease ? 1 - Math.pow(1 - u, 2.2) : u;
       this.x = lerp(M.x0, M.x1, e); this.z = lerp(M.z0, M.z1, e); this.y = M.h * 4 * u * (1 - u);
@@ -177,9 +182,10 @@ export class Player {
     if (this.rollCd > 0 || this.mv || (this.lockT > 0 && this.lockK === 0)) return;
     let dx = inp.move.x, dz = inp.move.z, d = Math.hypot(dx, dz);
     if (d < 0.2) { dx = Math.sin(this.yaw); dz = Math.cos(this.yaw); d = 1; }
-    this.rdx = dx / d; this.rdz = dz / d; this.rollT = ROLL_T; this.rollCd = ROLL_T + ROLL_CD; this.inv = ROLL_T + 0.05; this.atkT = 0; this.lockT = 0;
+    this.rdx = dx / d; this.rdz = dz / d; this.rollT = ROLL_T; this.rollCd = Math.max(ROLL_T + 0.04, (ROLL_T + ROLL_CD) * (this.mods.rollK || 1)); this.inv = ROLL_T + 0.05; this.atkT = 0; this.lockT = 0;
     this.bean.stopAct(); this.y = 0; this.vy = 0;
     if (this.mods.undertow) this.waveT = 2;    // armor: Undertow (your next hit sends a tidal wave)
+    if (this.g.perks) this.g.perks.onRoll();
     this.g.sfx('roll', this.x, this.z); this.g.netAct('roll', { dx: this.rdx, dz: this.rdz });
   }
   tryJump() { if (this.y > 0.01 || this.mv || this.rollT > 0 || this.lockT > 0) return; this.vy = JUMP_V; this.y = 0.01; this.g.sfx('jump', this.x, this.z, 0.6); this.g.netAct('jump', {}); }
@@ -191,10 +197,10 @@ export class Player {
     if (now - this.lastAtk > 0.55) this.ci = 0;
     let [anim, dur, mirror, sp] = W.combo[this.ci % W.combo.length]; const fin = this.ci % W.combo.length === W.combo.length - 1; this.ci++;
     if (this.y > 0.5) { anim = 'jump'; dur = 0.62; this.vy = Math.min(this.vy, 2); sp = null; }
-    dur /= this.mods.atk;
+    dur /= this.mods.atk * (g.perks ? g.perks.atkK : 1);
     this.aimYaw = ay; this.yaw = dampAngle(this.yaw, ay, 1, 0.9);
     this.atkT = dur * 0.9; this.lastAtk = now + dur;
-    this.bean.play(anim, { dur, mirror: !!mirror, onHit: i => { if (sp && i === 0) this.basicSpecial(sp); this.swingHit(anim, i, fin); } });
+    this.bean.play(anim, { dur, mirror: !!mirror, onHit: i => { if (sp && i === 0) this.basicSpecial(sp); if (i === 0 && g.perks && anim !== 'jump') g.perks.onSwing(this); this.swingHit(anim, i, fin); } });
     if (anim !== 'jump') { this.vx += Math.sin(ay) * 3.2; this.vz += Math.cos(ay) * 3.2; }
     g.sfx('swing', this.x, this.z, 1, W.sound); g.netAct('atk', { a: anim, d: dur, m: mirror ? 1 : 0, y: ay });
   }
@@ -219,7 +225,7 @@ export class Player {
     g.hit(this.id, hits, { cols: W.col, heavy: B.heavy || fin, elem: B.elem, swing: true });
     if (W.lifesteal) this.heal(W.lifesteal * hits.reduce((s, h) => s + h.dmg, 0) / this.maxHp);
     g.hitstop(fin || B.heavy ? 0.065 : 0.035);
-    const M = this.mods; if (M.shock || M.chain || M.burn || M.toxic || M.frost) g.abil.extras({ m: this.mods, own: true, c: this, cx: this.x, cz: this.z, x: this.x, z: this.z, yaw: this.yaw, fx: g.fx, W, ...EXTRA_SHIM(g, this) }, list.filter(() => Math.random() < 0.34));
+    const M = this.mods; if (M.shock || M.chain || M.burn || M.toxic || M.frost || M.bleed) g.abil.extras({ m: this.mods, own: true, c: this, cx: this.x, cz: this.z, x: this.x, z: this.z, yaw: this.yaw, fx: g.fx, W, ...EXTRA_SHIM(g, this) }, list.filter(() => Math.random() < 0.34));
   }
   // some weapons do something extra on one swing of their combo (a sun bolt, a cannon shell, a gust...): a small
   // script like an ability (slot 'B' in abilities.js), seen by the whole party; its damage counts as a normal attack
@@ -248,9 +254,11 @@ export class Player {
   // an enemy attack reached us (the host says so; we check our own dodge/position)
   onHit(d) {
     if (!this.alive) return false;
-    if (this.inv > 0 || this.rollT > 0 || (this.mv && this.mv.h > 0.5)) { if (Math.hypot(this.x - d.x, this.z - d.z) < d.r + 0.5) this.g.fx.num(this.x, 2.3, this.z, 'DODGE', 'dodge'); return false; }
+    const M = this.mods, g = this.g, P = g.perks;
+    if (this.inv > 0 || this.rollT > 0 || (this.mv && this.mv.h > 0.5)) { if (Math.hypot(this.x - d.x, this.z - d.z) < d.r + 0.5) this.g.fx.num(this.x, 2.3, this.z, P && P.avatarT > 0 ? 'IMMUNE' : 'DODGE', 'dodge'); return false; }
     if (Math.hypot(this.x - d.x, this.z - d.z) > d.r + 0.4) return false;
-    const M = this.mods, g = this.g;
+    // upgrade: Spirit Shield takes a whole hit
+    if (P && P.block(d)) return false;
     // armor: the crystal set's shield takes a whole hit, shard block can stop one, defense makes the rest smaller
     if (M.prism && this.prismOn) {
       this.prismOn = false; this.prismT = 10; this.inv = Math.max(this.inv, 0.35);
@@ -262,7 +270,7 @@ export class Player {
       g.fx.num(this.x, 2.3, this.z, 'BLOCK', 'block'); g.fx.burst('magic', this.x, 1, this.z, { n: 8, cols: ['#ffffff', '#c9b8ff', '#6a4fc4'] }); g.sfx('ice', this.x, this.z, 0.7);
       return false;
     }
-    let dmg = Math.max(1, Math.round(d.dmg * (1 - clamp(M.def || 0, 0, 0.6)) * (1 - (this.W.def || 0)) * (this.guardT > 0 ? 1 - this.guardK : 1)));    // a shield (Aegis) and a barrier take a share too
+    let dmg = Math.max(1, Math.round(d.dmg * (1 - clamp(M.def || 0, 0, 0.6)) * (1 - (this.W.def || 0)) * (this.guardT > 0 ? 1 - this.guardK : 1) * (P ? P.hurtK(d) : 1)));    // a shield (Aegis) and a barrier take a share too
     if (this.guardT > 0) { g.fx.burst('magic', this.x, 1.2, this.z, { n: 6, cols: ['#ffffff', '#ffe98a', '#ffb43a'] }); g.sfx('clang', this.x, this.z, 0.4); }
     // the tomb set's wraps: under half HP, hits do a quarter less
     if (M.wraps && this.hp < this.maxHp * 0.5) { dmg = Math.max(1, Math.round(dmg * 0.75)); g.fx.burst('dust', this.x, 0.9, this.z, { n: 4, col: '#e8dcc0' }); }
@@ -273,6 +281,8 @@ export class Player {
       g.fx.ring({ x: this.x, z: this.z, r0: 0.5, r1: 3, dur: 0.5, cols: ['#e0fff0', '#7dffb0', '#1f6e4a'] }); g.sfx('souls', this.x, this.z, 1); g.flash('#7dffb0', 0.25);
       return true;
     }
+    // upgrades: Phoenix Heart / Immortal bring you back
+    if (this.hp - dmg <= 0 && P && P.cheatDeath()) return true;
     this.hp -= dmg; this.hurtT = 0.4; this.bean.hit(1);
     const dx = this.x - d.x, dz = this.z - d.z, L = Math.hypot(dx, dz) || 1, kb = d.kb || 3;
     this.vx += dx / L * kb; this.vz += dz / L * kb;
@@ -285,6 +295,7 @@ export class Player {
     if (d.elem === 'shock') { this.chillT = Math.max(this.chillT, 0.5); this.chillCol = '#c8f8ff'; this.g.fx.burst('shock', this.x, 1, this.z, { n: 6 }); }   // a jolt of lightning makes you stumble
     if (d.elem === 'chill' && !M.permafrost) { this.chillT = Math.max(this.chillT, 0.9); this.g.fx.burst('ice', this.x, 1, this.z, { n: 4 }); }   // so does the bite of a frozen pea (not with Permafrost)
     this.g.shake(0.3 + Math.min(0.5, dmg / 60), this.x, this.z, true); this.g.sfx('hurt', this.x, this.z); this.g.ui.hurt(dmg / this.maxHp);
+    if (P) P.hurt(d);    // upgrade: Thorns
     if (this.hp <= 0) this.die();
     return true;
   }
@@ -308,10 +319,10 @@ export class RemotePlayer {
   constructor(game, o) {
     this.g = game; this.id = o.id; this.name = o.name; this.color = o.color; this.bean = o.bean; this.wid = o.wid; this.W = WEAPONS[o.wid]; this.bean.setWeapon(o.wid);
     this.x = o.x || 0; this.z = o.z || 0; this.y = 0; this.yaw = 0; this.alive = true; this.hp = BASE_HP; this.maxHp = BASE_HP; this.r = 0.42;
-    this.buf = []; this.speed = 0; this.rollT = 0; this.ult = 0; this.vanishT = 0; this.busyWeapon = 0; this.critNext = false; this.aura = 0; this.auraSt = {};
+    this.buf = []; this.speed = 0; this.rollT = 0; this.ult = 0; this.vanishT = 0; this.busyWeapon = 0; this.critNext = false; this.aura = 0; this.pk = 0; this.auraSt = {};
   }
   // a network state: { t, x, z, y, yaw, hp, mhp, al, ult }
-  push(s) { this.buf.push(s); if (this.buf.length > 20) this.buf.shift(); this.hp = s.hp; this.maxHp = s.mhp || this.maxHp; this.ult = s.ult || 0; if (s.al !== undefined) { if (this.alive && !s.al) this.bean.stopAct(); this.alive = !!s.al; } if (s.w && s.w !== this.wid && WEAPONS[s.w]) { this.wid = s.w; this.W = WEAPONS[s.w]; this.bean.setWeapon(s.w); } this.aura = (s.au | 0) & 4095; }
+  push(s) { this.buf.push(s); if (this.buf.length > 20) this.buf.shift(); this.hp = s.hp; this.maxHp = s.mhp || this.maxHp; this.ult = s.ult || 0; if (s.al !== undefined) { if (this.alive && !s.al) this.bean.stopAct(); this.alive = !!s.al; } if (s.w && s.w !== this.wid && WEAPONS[s.w]) { this.wid = s.w; this.W = WEAPONS[s.w]; this.bean.setWeapon(s.w); } this.aura = (s.au | 0) & 4095; this.pk = (s.pk | 0) & 63; }
   update(dt, now, frozen) {
     if (frozen) { this.bean.update(0, { frozen: true }); return; }
     // show other players ~110 ms in the past, smoothly between the two states around that time
@@ -332,6 +343,7 @@ export class RemotePlayer {
     if (a === 'atk') { this.yaw = d.y; this.bean.play(d.a, { dur: d.d, mirror: !!d.m }); }
     else if (a === 'roll') { this.rollT = ROLL_T; this.bean.stopAct(); }
     else if (a === 'jump') this.bean.bounce(1);
+    else if (a === 'pfx' && typeof d.k === 'string') perkFx(this.g, d.k, d);    // a party member's upgrade went off (a meteor, a bolt...)
   }
   dash() {} leap() {} lock() {} iframes() {} heal() {} teleport() {} face(y) { this.yaw = y; } vanish(t) { this.vanishT = t; }
 }

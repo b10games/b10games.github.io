@@ -341,6 +341,7 @@ export class Sim {
     if (!e || e.st === 'dead' || e.st === 'rise' && e.spawn < 0.5) return 0;
     let d = h.dmg * (e.freezeT > 0 && !h.dot ? 1.25 : 1) * (e.curseT > 0 ? 1.15 : 1);
     if (h.rend) d = Math.min(d, e.max * (e.boss ? 0.01 : 0.04));     // armor: Void Rend tears away a share of the pea's HP
+    if (h.exe && !e.boss && !h.dot && e.hp < e.max * 0.205) d = Math.max(d, e.hp);   // upgrade: Reaper's Mark (peas under 20% HP die at once)
     if (h.curse && !h.dot) e.curseT = Math.max(e.curseT || 0, 4);   // armor: Sand Curse (15% more damage from everyone)
     if (e.boss && this.boss) d = this.boss.onDamage(e, d, h);
     d = Math.max(0, d);

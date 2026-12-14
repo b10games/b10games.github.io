@@ -87,6 +87,9 @@ const GLYPH = {
   heart: (g) => { g.beginPath(); g.moveTo(50, 84); g.bezierCurveTo(4, 52, 18, 12, 50, 34); g.bezierCurveTo(82, 12, 96, 52, 50, 84); g.fill(); },
   clock: (g) => { ring(g, 50, 50, 34, 7); g.fillRect(47, 26, 6, 26); g.fillRect(47, 47, 22, 6); },
   burst: (g) => { star(g, 50, 50, 44, 10, 0.45); },
+  // upgrade cards: a lucky star, and a critical hit (a sharp burst with a slash through it)
+  star: (g) => { star(g, 50, 52, 42, 5, 0.42, -Math.PI / 2); },
+  crit: (g, C) => { star(g, 50, 50, 44, 8, 0.32, 0.2); g.fillStyle = C[2]; blade(g, 18, 82, 84, 16, 8); },
   echo: (g) => { g.globalAlpha = 0.35; crescent(g, 30, 50, 34, -1.1, 1.1, 12); g.globalAlpha = 0.65; crescent(g, 42, 50, 34, -1.1, 1.1, 12); g.globalAlpha = 1; crescent(g, 54, 50, 34, -1.1, 1.1, 12); },
   chain: (g) => { bolt(g, 30, 44, 0.5); bolt(g, 66, 56, 0.5); g.lineWidth = 4; g.beginPath(); g.moveTo(34, 60); g.lineTo(62, 40); g.stroke(); },
   drop: (g) => { drop(g, 50, 54, 1.2); },
