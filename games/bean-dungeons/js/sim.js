@@ -362,8 +362,11 @@ export class Sim {
     if (h.drop && e.floatT > 0) { e.floatT = 0; e.vy = -18; }
     // wind pushes harder, a sonic hit leaves the pea dazed (slower for a moment)
     if (el === 'sonic' && !h.dot && !e.boss) { e.slowT = Math.max(e.slowT, 1.2); e.slowK = Math.max(e.slowK, 0.3); }
+    // water drags the pea (slower for a moment, and pushed further), time slows it down a lot
+    if (el === 'water' && !h.dot && !e.boss) { e.slowT = Math.max(e.slowT, 1.5); e.slowK = Math.max(e.slowK, 0.3); }
+    if (el === 'time' && !h.dot && !e.boss) { e.slowT = Math.max(e.slowT, 1.8); e.slowK = Math.max(e.slowK, 0.45); }
     if (!e.boss && h.kb) {
-      const k = h.kb * (e.K.heavy ? 0.35 : 1) * (e.elite ? 0.6 : 1) * (el === 'wind' ? 1.35 : 1);
+      const k = h.kb * (e.K.heavy ? 0.35 : 1) * (e.elite ? 0.6 : 1) * (el === 'wind' ? 1.35 : el === 'water' ? 1.2 : 1);
       e.kvx += (h.kx || 0) * k; e.kvz += (h.kz || 0) * k;
       if (h.up && e.y <= 0) e.vy = h.up * (e.K.heavy ? 0.4 : 1);
       if (e.st === 'wind' && k > 4 && !e.K.slam) { e.st = 'rec'; e.t = 0.3; }

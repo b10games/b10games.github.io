@@ -12,7 +12,7 @@ import { newMods } from './player.js';
 import { PV, PV_ULT, Caster, floatHit } from './shop.js';
 
 const NONE = new Map(), NOINPUT = { reset() {} };
-const TINT = { fire: [1, 0.45, 0.1], poison: [0.45, 1, 0.25], ice: [0.75, 0.93, 1], shock: [1, 1, 0.55], bleed: [1, 0.12, 0.2], void: [0.7, 0.3, 1], holy: [1, 0.9, 0.5], blast: [1, 0.6, 0.2], wind: [0.55, 1, 0.8], sonic: [1, 0.4, 0.8] };
+const TINT = { fire: [1, 0.45, 0.1], poison: [0.45, 1, 0.25], ice: [0.75, 0.93, 1], shock: [1, 1, 0.55], bleed: [1, 0.12, 0.2], void: [0.7, 0.3, 1], holy: [1, 0.9, 0.5], blast: [1, 0.6, 0.2], wind: [0.55, 1, 0.8], sonic: [1, 0.4, 0.8], water: [0.4, 0.85, 1], time: [1, 0.9, 0.55] };
 
 export class AbilityPreview {
   constructor(app) {

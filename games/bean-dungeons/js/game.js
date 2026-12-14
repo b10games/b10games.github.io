@@ -196,6 +196,8 @@ export class Game {
     else if (el === 'holy') fx.burst('magic', x, y - 0.2, z, { n: 3, cols: ELEM_COLS.holy });
     else if (el === 'wind') fx.burst('sparks', x, y, z, { n: 3, cols: ELEM_COLS.wind });
     else if (el === 'sonic') fx.burst('magic', x, y, z, { n: 3, cols: ELEM_COLS.sonic });
+    else if (el === 'water') { fx.burst('magic', x, y - 0.2, z, { n: 2, cols: ELEM_COLS.water }); for (let i = 0; i < 3; i++) fx.spawn({ x: x + rand(-0.4, 0.4), y: y + rand(-0.3, 0.3), z: z + rand(-0.4, 0.4), vy: rand(0.8, 2), life: 0.6, s0: rand(0.12, 0.24), s1: 0.3, col: '#bff4ff', f: PF.bubble, add: false }); }
+    else if (el === 'time') fx.burst('magic', x, y, z, { n: 3, cols: ELEM_COLS.time });
   }
   sfx(n, x, z, v = 1, variant) { this.audio.play(n, x, z, v, variant); }
   shake(k, x, z, own) { if (own) this.stage.shake(k); else { const d = Math.hypot(x - this.local.x, z - this.local.z); this.stage.shake(k * clamp(1 - d / 22, 0, 1) * 0.6); } }

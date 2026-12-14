@@ -87,7 +87,13 @@ const SWING = {
   gunblade: a => { a.noise(0.2, 'bandpass', 600, 2400, 0.4, 0, 0.012, 1.3); a.tone(220, 140, 0.07, 'square', 0.04); a.noise(0.04, 'highpass', 3000, 5000, 0.2, 0.12, 0.002, 1); },
   fan: a => { a.noise(0.24, 'bandpass', 1200, 3600, 0.32, 0, 0.04, 0.9); a.noise(0.1, 'bandpass', 2400, 2000, 0.15, 0.08, 0.01, 3); },
   aegis: a => { a.noise(0.15, 'bandpass', 1000, 3400, 0.33, 0, 0.006, 1.5); a.tone(900, 1100, 0.12, 'triangle', 0.03); },
-  guitar: a => { a.noise(0.3, 'bandpass', 300, 1200, 0.42, 0, 0.03, 1.1); a.tone(196, 190, 0.28, 'sawtooth', 0.05, 0.02); a.tone(294, 290, 0.24, 'sawtooth', 0.03, 0.03); }
+  guitar: a => { a.noise(0.3, 'bandpass', 300, 1200, 0.42, 0, 0.03, 1.1); a.tone(196, 190, 0.28, 'sawtooth', 0.05, 0.02); a.tone(294, 290, 0.24, 'sawtooth', 0.03, 0.03); },
+  // the five newest: a bubbly wand, a flick of cards, a ticking staff, a bowstring and a humming magnet punch
+  bubble: a => { a.noise(0.18, 'bandpass', 900, 2400, 0.25, 0, 0.03, 1.2); a.tone(600, 1300, 0.08, 'sine', 0.06, 0.05); a.tone(900, 1800, 0.06, 'sine', 0.04, 0.09); },
+  cards: a => { a.noise(0.08, 'highpass', 2500, 5000, 0.35, 0, 0.002, 1.2); a.noise(0.12, 'bandpass', 1500, 3200, 0.2, 0.03, 0.01, 1.4); },
+  chrono: a => { a.noise(0.2, 'bandpass', 700, 2000, 0.28, 0, 0.03, 1.3); a.tone(2400, 2400, 0.02, 'square', 0.05, 0.06); a.tone(1800, 1800, 0.02, 'square', 0.04, 0.16); },
+  bow: a => { a.tone(220, 160, 0.22, 'triangle', 0.12, 0, 0.002); a.noise(0.06, 'bandpass', 1800, 900, 0.3, 0, 0.002, 2); a.noise(0.2, 'highpass', 3000, 1500, 0.12, 0.02, 0.01, 1); },
+  magnet: a => { a.noise(0.12, 'bandpass', 600, 1800, 0.35, 0, 0.005, 1.3); a.tone(110, 120, 0.2, 'sawtooth', 0.05, 0.02); a.tone(220, 240, 0.16, 'square', 0.02, 0.02); }
 };
 export const SOUNDS = {
   swing: (a, v) => (SWING[v] || SWING.blade)(a),
@@ -209,5 +215,18 @@ export const SOUNDS = {
     a.noise(0.55, 'bandpass', 240, 2600, 0.16, 0, 0.02, 1.3, 0.3); a.noise(0.9, 'lowpass', 900, 180, 0.08, 0.12, 0.05, 1, 0.3);
     for (let i = 0; i < 6; i++) a.noise(0.03, 'highpass', 2600, 5200, 0.06, 0.18 + i * 0.08 + Math.random() * 0.05, 0.002, 1, 0);
     a.tone(523, 1046, 0.4, 'sawtooth', 0.07, 0.04, 0.01, 0.4); a.tone(784, 1568, 0.4, 'sine', 0.1, 0.14, 0.01, 0.4);
-  }
+  },
+  // the five newest weapons: bubbles and water, cards and magic tricks, clocks and time, bows and traps, magnets
+  pop: a => { a.tone(500, 1400, 0.05, 'sine', 0.2, 0, 0.001); a.noise(0.04, 'highpass', 2000, 4000, 0.2, 0, 0.001, 1); },
+  splash: a => { a.noise(0.5, 'lowpass', 2400, 400, 0.45, 0, 0.005, 0.8, 0.2); a.noise(0.3, 'bandpass', 1200, 3000, 0.2, 0.05, 0.01, 1.2); a.tone(180, 70, 0.25, 'sine', 0.2); },
+  bubbles: a => { for (let i = 0; i < 5; i++) a.tone(400 + Math.random() * 600, 900 + Math.random() * 900, 0.06, 'sine', 0.06, i * 0.05 + Math.random() * 0.03, 0.002); },
+  card: a => { a.noise(0.06, 'highpass', 3000, 6000, 0.3, 0, 0.001, 1); a.tone(1400, 900, 0.04, 'triangle', 0.05); },
+  trick: a => { [1318, 1568, 2093, 2637].forEach((f, i) => a.tone(f, f * 1.01, 0.25, 'sine', 0.05, i * 0.05, 0.002, 0.4)); },
+  tick: a => { a.tone(2600, 2600, 0.015, 'square', 0.12, 0, 0.001); a.tone(1300, 1300, 0.02, 'square', 0.05, 0.005); },
+  clock: a => { a.tone(392, 390, 1.2, 'triangle', 0.18, 0, 0.003, 0.5); a.tone(784, 780, 0.9, 'sine', 0.08, 0, 0.003, 0.5); a.tone(1176, 1170, 0.5, 'sine', 0.04, 0.01, 0.003, 0.5); },
+  rewind: a => { a.tone(900, 200, 0.5, 'sawtooth', 0.06); a.noise(0.5, 'bandpass', 3000, 400, 0.15, 0, 0.02, 2); },
+  twang: a => { a.tone(240, 170, 0.25, 'triangle', 0.16, 0, 0.002); a.noise(0.08, 'bandpass', 2000, 800, 0.25, 0, 0.002, 2); },
+  arrow: a => { a.noise(0.18, 'bandpass', 2600, 1200, 0.2, 0, 0.01, 3); },
+  trap: a => { a.noise(0.05, 'highpass', 2000, 4000, 0.6, 0, 0.001, 1); a.tone(1800, 600, 0.06, 'square', 0.12); a.tone(300, 120, 0.12, 'sine', 0.2, 0.01); },
+  magnet: a => { a.tone(80, 160, 0.5, 'sawtooth', 0.08, 0, 0.05); a.tone(160, 320, 0.5, 'square', 0.03, 0, 0.05); a.noise(0.5, 'bandpass', 300, 900, 0.1, 0, 0.05, 4); }
 };

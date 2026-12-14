@@ -21,7 +21,8 @@ export const BASE_HP = 260;
 export const BASIC = { basic: { elem: 'normal', kb: 4 }, great: { elem: 'fire', kb: 7, heavy: true }, katana: { elem: 'bleed', kb: 3 }, daggers: { elem: 'poison', kb: 2 },
   axe: { elem: 'bleed', kb: 6, heavy: true }, spear: { elem: 'shock', kb: 4 }, hammer: { elem: 'normal', kb: 9, heavy: true, stun: 0.5 }, scythe: { elem: 'void', kb: 5 }, crystal: { elem: 'ice', kb: 4 }, energy: { elem: 'void', kb: 5 },
   whip: { elem: 'poison', kb: 3 }, claws: { elem: 'bleed', kb: 2 }, frostblade: { elem: 'ice', kb: 4, slow: [0.55, 1.6] }, maul: { elem: 'shock', kb: 9, heavy: true, stun: 0.4 }, reaper: { elem: 'void', kb: 5 },
-  fans: { elem: 'wind', kb: 5 }, sunstaff: { elem: 'holy', kb: 4 }, aegis: { elem: 'normal', kb: 5, stun: 0.35 }, gunblade: { elem: 'blast', kb: 6 }, guitar: { elem: 'sonic', kb: 6, heavy: true } };
+  fans: { elem: 'wind', kb: 5 }, sunstaff: { elem: 'holy', kb: 4 }, aegis: { elem: 'normal', kb: 5, stun: 0.35 }, gunblade: { elem: 'blast', kb: 6 }, guitar: { elem: 'sonic', kb: 6, heavy: true },
+  bubble: { elem: 'water', kb: 4 }, cards: { elem: 'normal', kb: 3 }, bow: { elem: 'bleed', kb: 3 }, chrono: { elem: 'time', kb: 4 }, magnet: { elem: 'shock', kb: 5 } };
 const HEAVY_ANIMS = { heavy: 1, slam: 1, jump: 1 };
 const AROUND = { spin: 1, staffSpin: 1 };    // swings that hit all the way round
 // mods: everything that changes how you fight (upgrade picks + armor). dmg: all damage, abil: E/R/T damage, swing: normal attacks,
@@ -196,16 +197,17 @@ export class Player {
     const W = this.W, g = this.g, now = g.time;
     if (now - this.lastAtk > 0.55) this.ci = 0;
     let [anim, dur, mirror, sp] = W.combo[this.ci % W.combo.length]; const fin = this.ci % W.combo.length === W.combo.length - 1; this.ci++;
-    if (this.y > 0.5) { anim = 'jump'; dur = 0.62; this.vy = Math.min(this.vy, 2); sp = null; }
+    if (this.y > 0.5 && !W.ranged) { anim = 'jump'; dur = 0.62; this.vy = Math.min(this.vy, 2); sp = null; }
     dur /= this.mods.atk * (g.perks ? g.perks.atkK : 1);
     this.aimYaw = ay; this.yaw = dampAngle(this.yaw, ay, 1, 0.9);
     this.atkT = dur * 0.9; this.lastAtk = now + dur;
     this.bean.play(anim, { dur, mirror: !!mirror, onHit: i => { if (sp && i === 0) this.basicSpecial(sp); if (i === 0 && g.perks && anim !== 'jump') g.perks.onSwing(this); this.swingHit(anim, i, fin); } });
-    if (anim !== 'jump') { this.vx += Math.sin(ay) * 3.2; this.vz += Math.cos(ay) * 3.2; }
+    if (anim !== 'jump' && !W.ranged) { this.vx += Math.sin(ay) * 3.2; this.vz += Math.cos(ay) * 3.2; }
     g.sfx('swing', this.x, this.z, 1, W.sound); g.netAct('atk', { a: anim, d: dur, m: mirror ? 1 : 0, y: ay });
   }
   swingHit(anim, i, fin) {
     const W = this.W, B = this.B, g = this.g, spin = !!AROUND[anim];
+    if (W.ranged) return;      // a bow's attacks are its arrows (the basic special on every shot)
     const range = W.range * Math.sqrt(this.mods.aoe) * (anim === 'jump' ? 1.15 : 1), arc = spin ? 360 : W.arc;
     let list = arcQuery(g.enemies, this.x, this.z, this.yaw, arc, range);
     const heavyHit = HEAVY_ANIMS[anim] && B.heavy;

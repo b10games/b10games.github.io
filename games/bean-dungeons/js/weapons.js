@@ -1,6 +1,6 @@
-// The 20 weapons: their 3D models, stats, attack combos and colours. Models are built along +Y with the
+// The 25 weapons: their 3D models, stats, attack combos and colours. Models are built along +Y with the
 // hand at the origin; the cutting edge faces -X (the leading side of a swing) and the flat faces ±Z.
-import { THREE, T, G, fxLayer } from './engine.js';
+import { THREE, T, G, fxLayer, canvasTex } from './engine.js';
 
 // ---------- model helpers ----------
 function mesh(geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m; }
@@ -435,8 +435,120 @@ const BUILD = {
       for (const [x, y] of [[0.16, 0.98], [0.22, 1.08]]) g.add(mesh(cyl(0.022, 0.022, 0.02, 10), chrome, x, y, z * 0.038, Math.PI / 2, 0, 0));
     }
     return G0;
+  },
+  // ---- the five newest ----
+  // a sea-glass wand with a pearl and a scallop shell, ending in a golden loop with a shimmering soap film
+  bubble() {
+    const g = new THREE.Group(), gold = T('#f0c45a'), glass = T('#5ad8e8', { emissive: '#1a8aa8', ei: 0.3 }), shell = T('#ffc8b4'), pearl = T('#fffaf0', { emissive: '#ffe8f4', ei: 0.35 });
+    grip(g, -0.14, 0.14, 0.032, '#ff7a8a', '#ffe0a0');
+    g.add(mesh(new THREE.SphereGeometry(0.055, 14, 10), pearl, 0, -0.18, 0));
+    g.add(mesh(cyl(0.024, 0.018, 0.86, 10), glass, 0, 0.58, 0));
+    for (const y of [0.17, 0.5, 0.86]) g.add(mesh(cyl(0.03, 0.03, 0.03, 10), gold, 0, y, 0));
+    // a scallop shell over the hand
+    const sc = new THREE.Group(); sc.position.set(0, 0.2, 0); g.add(sc);
+    for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 2.2; sc.add(mesh(new THREE.BoxGeometry(0.034, 0.17, 0.02), shell, Math.sin(a) * 0.07, Math.cos(a) * 0.07, 0, 0, 0, -a)); }
+    // the loop and its soap film, and a few bubbles drifting off it
+    const lp = 1.17;
+    g.add(mesh(new THREE.TorusGeometry(0.2, 0.026, 8, 30), gold, 0, lp, 0));
+    g.add(mesh(cyl(0.03, 0.02, 0.1, 8), gold, 0, lp - 0.24, 0));
+    g.add(glowFx(mesh(new THREE.CircleGeometry(0.185, 28), G('#bff4ff', { add: true, opacity: 0.32, double: true }), 0, lp, 0)));
+    for (const [x, y, z, r] of [[0.17, 1.44, 0.02, 0.06], [-0.13, 1.52, -0.04, 0.045], [0.04, 1.62, 0.05, 0.035]]) g.add(glowFx(mesh(new THREE.SphereGeometry(r, 12, 8), G('#c8f8ff', { add: true, opacity: 0.45 }), x, y, z)));
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; g.add(mesh(new THREE.SphereGeometry(0.02, 8, 6), pearl, Math.cos(a) * 0.2, lp + Math.sin(a) * 0.2, 0.025)); }
+    return g;
+  },
+  // a fanned hand of five razor-edged playing cards (one in each hand), the joker glowing in the middle
+  cards(left) {
+    const g = new THREE.Group(), geo = new THREE.BoxGeometry(0.2, 0.3, 0.006), edge = T('#f6efe0'), faces = cardFaces();
+    g.add(mesh(new THREE.SphereGeometry(0.04, 10, 8), T('#3a1a5a'), 0, 0, 0));
+    for (let i = 0; i < 5; i++) {
+      const a = (i - 2) * 0.32, piv = new THREE.Group(); piv.rotation.z = -a; g.add(piv);
+      const f = faces[i], c = new THREE.Mesh(geo, [edge, edge, edge, edge, f, faces.back]); c.position.set(0, 0.17, (i - 2) * 0.008); piv.add(c);
+      if (i === 2) piv.add(glowFx(mesh(new THREE.BoxGeometry(0.22, 0.32, 0.002), G('#c86aff', { add: true, opacity: 0.45 }), 0, 0.17, 0.006)));
+    }
+    if (left) g.scale.x = -1;
+    return g;
+  },
+  // a dark staff with a brass hourglass and a clock on top inside a ring of gears
+  chrono() {
+    const g = new THREE.Group(), wood = T('#3a2a4a'), brass = T('#e8b84a', { emissive: '#6a4a00', ei: 0.25 }), teal = G('#4af0d8'), hy = 1.84;
+    g.add(mesh(cyl(0.03, 0.036, 2.1, 10), wood, 0, 0.55, 0));
+    for (const y of [-0.12, 0.12, 1.0, 1.5]) g.add(mesh(cyl(0.042, 0.042, 0.05, 10), brass, 0, y, 0));
+    g.add(mesh(new THREE.ConeGeometry(0.045, 0.16, 8), brass, 0, -0.53, 0, Math.PI));
+    // the hourglass in the shaft
+    g.add(mesh(cyl(0.07, 0.07, 0.02, 12), brass, 0, 1.08, 0)); g.add(mesh(cyl(0.07, 0.07, 0.02, 12), brass, 0, 1.42, 0));
+    for (const s of [-1, 1]) g.add(mesh(new THREE.ConeGeometry(0.06, 0.15, 12), G('#dff8ff', { add: true, opacity: 0.4 }), 0, 1.25 - s * 0.08, 0, s > 0 ? Math.PI : 0));
+    g.add(mesh(new THREE.ConeGeometry(0.04, 0.06, 10), T('#ffd86a', { emissive: '#ffb43a', ei: 0.4 }), 0, 1.13, 0));
+    for (const a of [0, 2.1, 4.2]) g.add(mesh(cyl(0.008, 0.008, 0.34, 6), brass, Math.cos(a) * 0.065, 1.25, Math.sin(a) * 0.065));
+    // the clock: a face, two hands, a ring of gear teeth and a glowing centre
+    const head = new THREE.Group(); head.position.y = hy; g.add(head);
+    g.add(mesh(cyl(0.05, 0.03, 0.14, 10), brass, 0, hy - 0.26, 0));
+    head.add(mesh(new THREE.CircleGeometry(0.2, 28), clockFace(), 0, 0, 0.012)); head.add(mesh(new THREE.CircleGeometry(0.2, 28), clockFace(), 0, 0, -0.012, 0, Math.PI, 0));
+    head.add(mesh(new THREE.TorusGeometry(0.21, 0.03, 8, 32), brass));
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; head.add(mesh(new THREE.BoxGeometry(0.06, 0.05, 0.05), brass, Math.cos(a) * 0.26, Math.sin(a) * 0.26, 0, 0, 0, a)); }
+    for (const z of [-1, 1]) { head.add(mesh(new THREE.BoxGeometry(0.022, 0.13, 0.006), T('#2a1a10'), 0.035, 0.05, z * 0.02, 0, 0, -0.6)); head.add(mesh(new THREE.BoxGeometry(0.016, 0.17, 0.006), T('#2a1a10'), -0.02, 0.075, z * 0.022, 0, 0, 0.25)); }
+    head.add(mesh(new THREE.SphereGeometry(0.03, 10, 8), teal));
+    head.add(glowFx(mesh(new THREE.SphereGeometry(0.3, 16, 12), G('#4af0d8', { add: true, opacity: 0.16 }))));
+    return g;
+  },
+  // a recurve hunting bow (limbs to the sides) with an arrow nocked along +Y, ready to fire
+  bow() {
+    const g = new THREE.Group(), wood = T('#8a5a2a'), dark = T('#4a2a14'), green = T('#5a8a2a'), str = G('#f4f0e0');
+    grip(g, -0.07, 0.07, 0.035, '#3a2a1a', '#c8a24a');
+    for (const s of [-1, 1]) {
+      const L = blade(smoothPts([[0, -0.04], [0.2, 0.02], [0.4, -0.06], [0.54, -0.2], [0.6, -0.3], [0.56, -0.31], [0.5, -0.22], [0.37, -0.1], [0.2, -0.02], [0, 0.04]].map(([x, y]) => [x * s, y]), 3), 0.04, 0.01);
+      g.add(mesh(L, wood));
+      g.add(mesh(new THREE.BoxGeometry(0.05, 0.03, 0.05), green, s * 0.2, 0.0, 0));
+    }
+    // the string, pulled back a little, and the arrow
+    for (const s of [-1, 1]) { const dx = 0.58 * s, dy = -0.31, L = Math.hypot(dx, dy + 0.4); g.add(mesh(cyl(0.006, 0.006, L, 4), str, dx / 2, (dy - 0.4) / 2, 0, 0, 0, Math.atan2(-dx, dy + 0.4))); }
+    g.add(mesh(cyl(0.012, 0.012, 1.1, 6), T('#c89a5a'), 0, 0.15, 0));
+    g.add(mesh(new THREE.ConeGeometry(0.035, 0.12, 4), T('#d8dce8', { emissive: '#5a6a8a', ei: 0.3 }), 0, 0.76, 0));
+    for (const r of [0, Math.PI / 2]) g.add(mesh(new THREE.BoxGeometry(0.06, 0.12, 0.004), T('#c8ff6a'), 0, -0.32, 0, 0, r, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), dark, 0, -0.4, 0));
+    return g;
+  },
+  // a big horseshoe magnet on a coiled gauntlet: red north pole, blue south pole (one on each fist)
+  magnet(left) {
+    const g = new THREE.Group(), steel = T('#3a3f4a'), copper = T('#d87a3a', { emissive: '#6a2a00', ei: 0.2 }), red = T('#e8303a', { emissive: '#ff2a2a', ei: 0.35 }), blue = T('#2a5ae8', { emissive: '#2a6aff', ei: 0.35 }), tip = T('#e8ecf4');
+    g.add(mesh(cyl(0.072, 0.062, 0.32, 12), steel, 0, -0.08, 0));
+    for (let i = 0; i < 6; i++) g.add(mesh(new THREE.TorusGeometry(0.075, 0.012, 5, 14), copper, 0, -0.2 + i * 0.042, 0, Math.PI / 2));
+    g.add(mesh(new THREE.BoxGeometry(0.16, 0.09, 0.21), steel, 0, 0.12, 0));
+    // the horseshoe: a half ring under, two legs up, pole caps
+    const R = 0.11, cy = 0.27;
+    g.add(mesh(new THREE.TorusGeometry(R, 0.04, 8, 16, Math.PI), red, 0, cy, 0, 0, 0, Math.PI));
+    for (const s of [-1, 1]) {
+      g.add(mesh(cyl(0.04, 0.04, 0.16, 10), s < 0 ? red : blue, s * R, cy + 0.08, 0));
+      g.add(mesh(cyl(0.043, 0.043, 0.06, 10), tip, s * R, cy + 0.19, 0));
+      g.add(glowFx(mesh(new THREE.SphereGeometry(0.05, 10, 8), G(s < 0 ? '#ff6a6a' : '#6a9aff', { add: true, opacity: 0.5 }), s * R, cy + 0.23, 0)));
+    }
+    g.add(mesh(new THREE.TorusGeometry(R, 0.042, 8, 8, Math.PI / 2), blue, 0, cy, 0, 0, 0, Math.PI * 1.5));
+    if (left) g.scale.x = -1;
+    return g;
   }
 };
+// the painted faces of the Joker's Deck cards (shared by both hands)
+let CARD_FACES = null;
+function cardFaces() {
+  if (CARD_FACES) return CARD_FACES;
+  const face = (rank, suit, red, joker) => new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(64, 96, (g, w, h) => {
+    g.fillStyle = joker ? '#2a1040' : '#fffdf6'; g.fillRect(0, 0, w, h); g.strokeStyle = joker ? '#c86aff' : '#c8b8a0'; g.lineWidth = 3; g.strokeRect(2, 2, w - 4, h - 4);
+    g.fillStyle = joker ? '#ffd23f' : red ? '#e8203a' : '#1a1024'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 15px sans-serif'; g.fillText(rank, 11, 12); g.font = (joker ? 'bold 40px' : '44px') + ' serif'; g.fillText(joker ? '★' : suit, w / 2, h / 2 + 4);
+  }) });
+  CARD_FACES = [face('A', '♠'), face('K', '♥', true), face('J', '★', false, true), face('Q', '♦', true), face('10', '♣')];
+  CARD_FACES.back = new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(64, 96, (g, w, h) => { g.fillStyle = '#3a1a5a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd23f'; g.lineWidth = 3; g.strokeRect(6, 6, w - 12, h - 12); g.fillStyle = '#ff4a6a'; for (let y = 14; y < h - 8; y += 10) for (let x = 14; x < w - 8; x += 10) g.fillRect(x - 1.5, y - 1.5, 3, 3); }) });
+  return CARD_FACES;
+}
+// the Chrono Staff's clock face (both sides)
+let CLOCK_FACE = null;
+function clockFace() {
+  return CLOCK_FACE || (CLOCK_FACE = new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(128, 128, (g, w) => {
+    const c = w / 2; g.fillStyle = '#fff6dc'; g.beginPath(); g.arc(c, c, c - 2, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#5a3a10'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 17px serif';
+    const R = ['XII', 'III', 'VI', 'IX']; for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 - Math.PI / 2; g.fillText(R[i], c + Math.cos(a) * (c - 20), c + Math.sin(a) * (c - 20)); }
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.beginPath(); g.arc(c + Math.cos(a) * (c - 8), c + Math.sin(a) * (c - 8), 2.5, 0, Math.PI * 2); g.fill(); }
+  }) }));
+}
 // a little lightning-bolt plate (facing ±Z): the maul's sigils
 function BOLT_GEO(k = 1) { return blade([[0.03, 0.16], [-0.07, -0.02], [-0.005, -0.02], [-0.04, -0.16], [0.075, 0.03], [0.01, 0.03]].map(([x, y]) => [x * k, y * k]), 0.01, 0); }
 const WHIP_N = 14, WHIP_L = 0.15;
@@ -487,9 +599,20 @@ export const WEAPONS = {
   gunblade: { name: 'Blast Gunblade', price: 7200, tier: 'Explosive', desc: 'A sword with a cannon in it. Every third swing fires an exploding shell, and its abilities blast, bombard and blow up whole crowds.', dmg: 32, range: 3.0, arc: 150, len: 1.52, tr0: 0.32, col: ['#fff8e0', '#ffd23a', '#ff6a00'], build: BUILD.gunblade, abil: ['recoil_blast', 'mortar_volley', 'overdrive', 'doomsday_cannon'],
     combo: [['slashH', 0.42], ['slashBack', 0.42], ['fire', 0.48, false, 'gun_shell']], rest: { az: -28, el: 38, r: 0.32 }, runPose: { az: -150, el: 10, r: 0.34 }, sound: 'gunblade', stats: { dmg: 4, spd: 3, rng: 4 } },
   guitar: { name: 'Rock Guitar', price: 7800, tier: 'Sonic', desc: 'A rock guitar you swing like an axe. Strum it and sound waves knock the peas around, set up a giant amp and tie the peas up in glowing strings.', dmg: 30, range: 3.0, arc: 165, len: 1.5, tr0: 0.85, col: ['#ffffff', '#ff5ab8', '#2ad8ff'], build: BUILD.guitar, two: true, abil: ['power_chord', 'amp_stack', 'string_snare', 'grand_finale'],
-    combo: [['slashD', 0.46], ['slashBack', 0.46], ['strum', 0.5, false, 'riff_wave'], ['slam', 0.82]], rest: { az: 168, el: 44, r: 0.12, hx: -0.2, hy: 0.05, hz: 0.22 }, runPose: { az: 172, el: 30, r: 0.1, hx: -0.2, hy: 0.05, hz: 0.24 }, sound: 'guitar', stats: { dmg: 4, spd: 2, rng: 3 } }
+    combo: [['slashD', 0.46], ['slashBack', 0.46], ['strum', 0.5, false, 'riff_wave'], ['slam', 0.82]], rest: { az: 168, el: 44, r: 0.12, hx: -0.2, hy: 0.05, hz: 0.22 }, runPose: { az: 172, el: 30, r: 0.1, hx: -0.2, hy: 0.05, hz: 0.24 }, sound: 'guitar', stats: { dmg: 4, spd: 2, rng: 3 } },
+  // ---- the five newest (arsenal.js): water and bubbles, card tricks, time, arrows from far away, magnetism
+  bubble: { name: 'Bubble Wand', price: 5200, tier: 'Water', desc: 'A wand that blows giant soap bubbles. Trap peas inside bubbles and float them away, wash the room with a tidal wave and call a whale up from the deep.', dmg: 23, range: 3.0, arc: 150, len: 1.4, tr0: 0.95, col: ['#f4ffff', '#6ae4ff', '#1a7ad8'], build: BUILD.bubble, abil: ['bubble_trap', 'tidal_wave', 'whale_breach', 'leviathan'],
+    combo: [['slashH', 0.4], ['slashBack', 0.4], ['cast', 0.5, false, 'bubble_shot']], rest: { az: -28, el: 38, r: 0.32 }, runPose: { az: -150, el: 10, r: 0.34 }, sound: 'bubble', stats: { dmg: 3, spd: 3, rng: 4 } },
+  cards: { name: "Joker's Deck", price: 5400, tier: 'Trick', desc: 'Razor-sharp playing cards in both hands. Fast cuts and thrown cards, a random card trick every time, a magic hat full of surprises and a house of cards that falls on the peas.', dmg: 13, crit: 0.2, range: 2.6, arc: 150, len: 0.5, tr0: 0.12, col: ['#ffffff', '#ff4a6a', '#6a2aa8'], build: BUILD.cards, dual: true, abil: ['pick_a_card', 'magic_hat', 'house_of_cards', 'royal_flush'],
+    combo: [['double', 0.26], ['double', 0.26, true], ['cross', 0.36, false, 'card_throw']], rest: { az: -40, el: 12, r: 0.3, azL: 40, elL: 12, rL: 0.3 }, runPose: { az: -150, el: -8, r: 0.3, azL: 150, elL: -8, rL: 0.3 }, sound: 'cards', stats: { dmg: 2, spd: 5, rng: 3 } },
+  bow: { name: "Hunter's Bow", price: 5800, tier: 'Ranged', desc: 'The only weapon that fights from far away: every attack shoots arrows. Rain arrows down on the peas, set bear traps that snap shut and build a ballista that fires on its own.', dmg: 20, range: 2.2, arc: 120, len: 0.8, tr0: 0.3, col: ['#ffffff', '#c8ff6a', '#3a8a2a'], build: BUILD.bow, ranged: true, abil: ['arrow_rain', 'bear_traps', 'ballista', 'arrow_storm'],
+    combo: [['shoot', 0.34, false, 'arrow_shot'], ['shoot', 0.34, false, 'arrow_shot'], ['shoot', 0.48, false, 'arrow_volley']], rest: { az: -30, el: 20, r: 0.32 }, runPose: { az: -150, el: 0, r: 0.34 }, sound: 'bow', stats: { dmg: 3, spd: 4, rng: 5 } },
+  chrono: { name: 'Chrono Staff', price: 6800, tier: 'Time', desc: 'A staff with a clock on top that bends time. Every third swing plants a time bomb, and you can swing a giant pendulum, freeze time in a bubble and drop a clock tower on the peas.', dmg: 26, range: 3.3, arc: 140, len: 2.08, tr0: 1.5, col: ['#fffbe8', '#ffd86a', '#2ad8c8'], build: BUILD.chrono, two: true, abil: ['pendulum', 'stasis_field', 'clock_tower', 'zero_hour'],
+    combo: [['slashD', 0.44], ['staffSpin', 0.52], ['cast', 0.5, false, 'tick_tock']], rest: { az: -10, el: 62, r: 0.16, hx: -0.16, hy: -0.1, hz: 0.1 }, runPose: { az: -160, el: 20, r: 0.2, hx: -0.1 }, sound: 'chrono', stats: { dmg: 3, spd: 3, rng: 4 } },
+  magnet: { name: 'Magnet Gauntlets', price: 7400, tier: 'Magnetic', desc: 'Two huge horseshoe magnets on your fists. Punch fast, pull peas in from far away, charge them plus and minus so they smash into each other and fling a storm of scrap metal.', dmg: 16, range: 2.5, arc: 130, len: 0.62, tr0: 0.3, col: ['#ffffff', '#ff4a4a', '#4a7aff'], build: BUILD.magnet, dual: true, abil: ['magnet_pull', 'polarity', 'scrap_storm', 'magnetar'],
+    combo: [['punch', 0.28], ['punchL', 0.28], ['punch', 0.28], ['slam', 0.62, false, 'mag_pulse']], rest: { az: -38, el: 4, r: 0.32, azL: 38, elL: 4, rL: 0.32 }, runPose: { az: -150, el: -10, r: 0.32, azL: 150, elL: -10, rL: 0.32 }, sound: 'magnet', stats: { dmg: 3, spd: 4, rng: 2 } }
 };
-export const WEAPON_ORDER = ['basic', 'katana', 'daggers', 'great', 'spear', 'axe', 'whip', 'hammer', 'claws', 'scythe', 'frostblade', 'fans', 'crystal', 'sunstaff', 'aegis', 'maul', 'gunblade', 'guitar', 'energy', 'reaper'];
+export const WEAPON_ORDER = ['basic', 'katana', 'daggers', 'great', 'spear', 'axe', 'whip', 'hammer', 'claws', 'scythe', 'frostblade', 'fans', 'crystal', 'bubble', 'cards', 'sunstaff', 'bow', 'aegis', 'maul', 'chrono', 'gunblade', 'magnet', 'guitar', 'energy', 'reaper'];
 // weapons are drawn chunkier than real life so they read well from the high camera
 const SX = 1.45, SY = 1.12;
 for (const id in WEAPONS) {
