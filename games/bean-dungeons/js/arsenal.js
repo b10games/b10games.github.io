@@ -471,7 +471,7 @@ Object.assign(NEW_ABIL, {
     } }
 });
 Object.assign(NEW_EVO, {
-  pick_a_card: { name: 'Royal Guard', icon: ['guards'], mul: 0.85, aoe: '4 card soldiers · 3 stabs · 8 m march', type: 'Summon',
+  pick_a_card: { name: 'Royal Guard', icon: ['guards'], mul: 1.7, aoe: '4 card soldiers · 3 stabs · 8 m march', type: 'Summon',
     desc: 'Four giant card soldiers (King, Queen, Jack and Ace) jump out of your deck, march 8 m forward side by side and stab every pea in front of them three times, then fall flat on the peas.',
     run(c) {
       c.anim('raise', { dur: 0.45 }); c.lock(0.45, 0.3); c.sfx('trick');
@@ -489,12 +489,12 @@ Object.assign(NEW_EVO, {
         });
       }
       stabT.forEach(s => c.at(s, () => {
-        for (let i = 0; i < 4; i++) { const [x, z] = pos(i, s), ex = x + dx * c.A(2.8), ez = z + dz * c.A(2.8); c.deal(c.line(x, z, ex, ez, c.A(1.4)), 0.85, { kb: 4, from: [x, z] }); c.streak(x + sx * 1.3, z + sz * 1.3, ex + sx * 1.3, ez + sz * 1.3, { w: 0.6, dur: 0.2, cols: CARD, y: 1.6 }); }
+        for (let i = 0; i < 4; i++) { const [x, z] = pos(i, s), ex = x + dx * c.A(2.8), ez = z + dz * c.A(2.8); c.deal(c.line(x, z, ex, ez, c.A(1.4)), 1.7, { kb: 4, from: [x, z] }); c.streak(x + sx * 1.3, z + sz * 1.3, ex + sx * 1.3, ez + sz * 1.3, { w: 0.6, dur: 0.2, cols: CARD, y: 1.6 }); }
         c.sfx('stab'); c.sfx('slash', null, null, 0.5);
       }));
       c.at(0.5 + dur, () => {
         const d = D + 1.4, ax = x0 + dx * d, az = z0 + dz * d, w = 2 * sp + 1.2;
-        c.deal(c.line(ax + sx * w, az + sz * w, ax - sx * w, az - sz * w, 3.0), 1.4, { kb: 6, up: 2, stun: 0.8, fromE: e => [e.x - dx, e.z - dz] });
+        c.deal(c.line(ax + sx * w, az + sz * w, ax - sx * w, az - sz * w, 3.0), 2.8, { kb: 6, up: 2, stun: 0.8, fromE: e => [e.x - dx, e.z - dz] });
         for (let i = 0; i < 4; i++) { const [x, z] = pos(i, 9); c.fx.burst('dust', x + dx * 1.4, 0.2, z + dz * 1.4, { n: 6 }); }
         c.shake(0.45); c.sfx('slam', ax, az, 0.8); confetti(c, ax, az, 24, 0.6);
       });
