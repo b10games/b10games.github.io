@@ -140,7 +140,7 @@ export class AbilityPreview {
       this.abil.update(dt); this.caster.update(dt);
       const alive = this.stepPeas(dt);
       this.loopT -= dt;
-      if (this.loopT <= 0) {
+      if (this.loopT <= 0 && !(this.loopT > -5 && this.abil.ctxs.some(x => x.busy))) {   // let a long ability finish first
         const missed = this.enemies.some(e => e.st !== 'dead' && !e.hits);
         if (!alive || this.cine.m || this.casts >= 3 || (this.casts > 0 && !missed)) { this.cine.m = null; this.abil.clear(true); this.title = ''; this.spawnPeas(); this.loopT = 0.8; }
         else this.cast();

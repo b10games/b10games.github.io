@@ -5,7 +5,7 @@
 import { THREE, clamp, lerp, damp, dampAngle, rand, TAU, T, G, fxLayer, TOUCH } from './engine.js';
 import { Bean } from './bean.js';
 import { WEAPONS, WEAPON_ORDER, WMAX, EVO_AT, wDmgK, wUpCost, nextEvo, evoAt, evoCount, topEvo } from './weapons.js';
-import { ABIL, ULTS, EVOLVE, TIERS, tierPerks, rune } from './abilities.js';
+import { ABIL, ULTS, EVOLVE, TIERS, tierPerks, rune, evoDef } from './abilities.js';
 import { AbilityPreview } from './preview.js';
 import { SLOTS, SLOT_NAME, SETS, RARITY, SET_INFO, MAX_LVL, STAT_LABEL, STAT_ORDER, fmtStat, itemName, itemStats, effectText, upCost, salvageValue,
   armorTotals, dressBean, looksOf, armorThumb, hasThumb, score, EFF_U, FUSE_N } from './armor.js';
@@ -495,7 +495,7 @@ export class Inventory {
     const s = this.app.save, id = this.wsel, W = WEAPONS[id], lv = s.wlvl(id), eq = this.app.me.wid === id;
     const max = lv >= WMAX, cost = max ? 0 : wUpCost(id, lv), can = !max && s.coins >= cost, nev = evoCount(lv);
     const d0 = Math.round(W.dmg * wDmgK(lv)), d1 = Math.round(W.dmg * wDmgK(lv + 1));
-    const slot = this.evSlot(lv), { def, ev } = abilOf(id, slot), done = evoAt(lv, slot), at = EVO_AT[slot], left = at - lv, nx = nextEvo(lv);
+    const slot = this.evSlot(lv), { aid, def, ev } = abilOf(id, slot), EI = (slot !== 'V' && evoDef(aid)) || def, done = evoAt(lv, slot), at = EVO_AT[slot], left = at - lv, nx = nextEvo(lv);
     const track = Array.from({ length: WMAX }, (_, k) => { const L = k + 1, m = MS[L]; return `<i class="${L <= lv ? 'on' : ''}${m ? ' ms ev' + m : ''}${L === lv + 1 ? ' nx' : ''}" title="Level ${L}${m ? ': ' + m + ' ' + VERB[m] : ''}">${m ? `<b>${m}</b>` : ''}</i>`; }).join('');
     const tabs = SLOTS4.map(x => { const ok = evoAt(lv, x); return `<button class="evtab ev${x}${ok ? ' done' : ''}${x === slot ? ' on' : ''}" data-ev="${x}" title="${esc(abilOf(id, x).ev.name)}"><b>${x}</b><small>${ok ? '✓' : 'Lv ' + EVO_AT[x]}</small></button>`; }).join('');
     const head = done ? `${slot} · ${TIERS[slot].name.toUpperCase()}` : slot === nx ? `NEXT EVOLUTION · LEVEL ${at}` : `${slot} · LEVEL ${at}`;
@@ -514,7 +514,7 @@ export class Inventory {
       <p class="upnext">${next}${!max && !can ? ` · <span class="need">${(cost - s.coins).toLocaleString()} more coins</span>` : ''}</p>
       <div class="evsec ev${slot}${done ? ' done' : ''}">
         <div class="evhead"><span>${head}</span><div class="evtabs">${tabs}</div></div>
-        <div class="etile"><img src="${icon(def.icon[0], def.icon[1] || def.elem, 96)}" alt=""><div><em>${sub}</em><b>${done ? esc(ev.name) : `${esc(def.name)} <span class="arrow">➜</span> ${esc(ev.name)}`}</b><p>${esc(ev.desc)} Also ${tierPerks(slot)}.</p></div></div>
+        <div class="etile"><img src="${icon(EI.icon[0], EI.icon[1] || EI.elem, 96)}" alt=""><div><em>${sub}</em><b>${done ? esc(ev.name) : `${esc(def.name)} <span class="arrow">➜</span> ${esc(ev.name)}`}</b><p>${esc(ev.desc)} Also ${tierPerks(slot)}.</p></div></div>
         <div class="pvbox" id="iPv"><div class="pvtop"><span class="pvlive">LIVE</span><span class="pvname" id="iPvName"></span></div>
           <div class="pvbar"><div class="pvseg"><button data-pv="0">NORMAL</button><button data-pv="1">${SHOUT[slot]}</button></div><button class="pvic" data-pv="snd" title="Sound on / off"></button><button class="pvic" data-pv="re" title="Play it again">${SVG.re}</button></div></div>
       </div>`;
@@ -594,7 +594,7 @@ export class Inventory {
   }
   showEvoBanner() {
     const W = WEAPONS[this.evoW], sl = this.evoS, { def, ev } = abilOf(this.evoW, sl), B = $('evoBanner');
-    $('evoWeapon').textContent = W.name + ' · Level ' + EVO_AT[sl]; $('evoIcon').src = icon(def.icon[0], def.icon[1] || def.elem, 160);
+    $('evoWeapon').textContent = W.name + ' · Level ' + EVO_AT[sl]; const EI = (sl !== 'V' && evoDef(abilOf(this.evoW, sl).aid)) || def; $('evoIcon').src = icon(EI.icon[0], EI.icon[1] || EI.elem, 160);
     $('evoTitle').textContent = sl + ' ' + SHOUT[sl] + '!';
     $('evoFrom').textContent = def.name; $('evoTo').textContent = ev.name; $('evoDesc').textContent = ev.desc;
     const p = tierPerks(sl); $('evoPlus').textContent = p.charAt(0).toUpperCase() + p.slice(1);

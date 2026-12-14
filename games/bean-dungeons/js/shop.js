@@ -5,7 +5,7 @@
 import { THREE, clamp, lerp, damp, rand, TAU, T, G, fxLayer } from './engine.js';
 import { Bean } from './bean.js';
 import { WEAPONS, WEAPON_ORDER, wDmgK, applyWeaponLvl, EVO_AT, evoAt, evoCount, topEvo } from './weapons.js';
-import { AbilitySystem, ABIL, ULTS, ELEM_NAME, EVOLVE, TIERS, tierPerks } from './abilities.js';
+import { AbilitySystem, ABIL, ULTS, ELEM_NAME, EVOLVE, TIERS, tierPerks, evoDef } from './abilities.js';
 import { Cinematics } from './cinematic.js';
 import { newMods } from './player.js';
 import { icon } from './icons.js';
@@ -204,9 +204,9 @@ export class Shop {
     $('sStats').innerHTML = bars.map(([n, v, mx]) => `<div><span>${n}</span><i><u style="width:${clamp(v / mx, 0.08, 1) * 100}%;background:${W.col[1]}"></u></i><b>${n === 'Damage' ? Math.round(v) : n === 'Range' ? v.toFixed(1) + ' m' : (1 / spd).toFixed(1) + '/s'}</b></div>`).join('');
     const ab = $('sAbils'); ab.innerHTML = '';
     W.abil.forEach((aid, i) => {
-      const slot = 'ERTV'[i], def = slot === 'V' ? ULTS[aid] : ABIL[aid], b = document.createElement('button'), ev = this.evoOn(id, slot) && EVOLVE[aid], Tr = TIERS[slot];
+      const slot = 'ERTV'[i], def = slot === 'V' ? ULTS[aid] : ABIL[aid], b = document.createElement('button'), ev = this.evoOn(id, slot) && EVOLVE[aid], Tr = TIERS[slot], D = (ev && slot !== 'V' && evoDef(aid)) || def;
       b.className = 'atile' + (slot === 'V' ? ' ult' : '') + (ev ? ' evo ev' + slot : '');
-      b.innerHTML = `<img src="${icon(def.icon[0], def.icon[1] || def.elem, 96)}" alt=""><span class="k">${slot}</span><b>${esc(ev ? ev.name : def.name)}</b><small>${slot === 'V' ? (ev ? Tr.name + ' ultimate' : 'Ultimate') : ev ? Tr.name + ' · ' + +(def.cd * Tr.cd).toFixed(2) + 's' : def.cd + 's · ' + (ELEM_NAME[def.elem] || 'Physical')}</small>`;
+      b.innerHTML = `<img src="${icon(D.icon[0], D.icon[1] || D.elem, 96)}" alt=""><span class="k">${slot}</span><b>${esc(ev ? ev.name : def.name)}</b><small>${slot === 'V' ? (ev ? Tr.name + ' ultimate' : 'Ultimate') : ev ? Tr.name + ' · ' + +(def.cd * Tr.cd).toFixed(2) + 's' : def.cd + 's · ' + (ELEM_NAME[def.elem] || 'Physical')}</small>`;
       b.addEventListener('click', () => { this.app.audio.ui('click'); this.showAbility(aid, slot); });
       ab.appendChild(b);
     });
@@ -236,22 +236,24 @@ export class Shop {
   showcase() { this.mode = 'show'; this.loopT = 1.2; this.caster.teleport(BX, BZ, 0.5); }
   showAbility(aid, slot) {
     const def = slot === 'V' ? ULTS[aid] : ABIL[aid], W = WEAPONS[this.sel], ev = this.evoOn(this.sel, slot) && EVOLVE[aid], Tr = TIERS[slot], dk = wDmgK(this.lvl(this.sel)) * (ev ? Tr.dmg : 1);
-    this.abil = { id: aid, slot, def }; this.mode = 'abil';
+    const D = (ev && slot !== 'V' && evoDef(aid)) || def;   // an evolved E R T is a brand-new ability
+    this.abil = { id: aid, slot, def: D }; this.mode = 'abil';
     $('sInfo').classList.add('hidden'); $('sAbil').classList.remove('hidden');
-    $('aIcon').src = icon(def.icon[0], def.icon[1] || def.elem, 160); $('aKey').textContent = slot;
+    $('aIcon').src = icon(D.icon[0], D.icon[1] || D.elem, 160); $('aKey').textContent = slot;
     $('aName').textContent = ev ? ev.name : def.name; $('aName').style.setProperty('--c1', ev ? Tr.cols[1] : W.col[1]); $('sAbil').classList.toggle('evo', !!ev); for (const k of 'ERTV') $('sAbil').classList.toggle('ev' + k, !!ev && k === slot);
-    $('aDesc').textContent = ev ? `${def.desc} ${Tr.name.toUpperCase()}: ${ev.desc} Also ${tierPerks(slot)}.` : def.desc + (EVOLVE[aid] ? ` Evolves into ${EVOLVE[aid].name} at weapon level ${EVO_AT[slot]} (Inventory).` : '');
+    $('aDesc').textContent = ev ? (slot === 'V' ? `${def.desc} ${Tr.name.toUpperCase()}: ${ev.desc} Also ${tierPerks(slot)}.` : `${Tr.name.toUpperCase()}: a brand-new ability that replaces ${def.name}. ${D.desc} Also ${tierPerks(slot)}.`)
+      : def.desc + (EVOLVE[aid] ? ` At weapon level ${EVO_AT[slot]} it evolves into ${EVOLVE[aid].name}${slot === 'V' ? '' : ', a brand-new ability'} (Inventory).` : '');
     const facts = slot === 'V'
       ? [['Damage', Math.round(W.dmg * def.mul * dk) + ' to every pea'], ['Area', +(def.r * (ev ? Tr.aoe : 1)).toFixed(1) + ' m'], ['Element', ELEM_NAME[def.elem] || 'Physical'], ['Charge', 'Fills as you deal damage']]
-      : [['Cooldown', +(def.cd * (ev ? Tr.cd : 1)).toFixed(2) + ' s'], ['Damage', Math.round(W.dmg * def.mul * dk) + (def.type ? ' · ' + def.type : '')], ['Element', ELEM_NAME[def.elem] || 'Physical'], ['Hits', def.aoe || 'Single target']];
+      : [['Cooldown', +(def.cd * (ev ? Tr.cd : 1)).toFixed(2) + ' s'], ['Damage', Math.round(W.dmg * D.mul * dk) + (D.type ? ' · ' + D.type : '')], ['Element', ELEM_NAME[D.elem] || 'Physical'], ['Hits', D.aoe || 'Single target']];
     $('aFacts').innerHTML = facts.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
     this.abilSys.clear(); this.caster.busyWeapon = 0; this.bean.showWeapon(true); if (this.cine.active) this.cine.end();
-    this.spawnPeas(def); this.loopT = 1.1;
+    this.spawnPeas(D); this.loopT = 1.1;
   }
   clearPeas() { this.enemies.length = 0; this.stage.drawEnemies(this.enemies); }
   // five peas in front of the bean; their health is set so the strongest hits kill some of them
   spawnPeas(def) {
-    this.enemies.length = 0; const W = WEAPONS[this.sel], base = W.dmg * (def.mul || 2);
+    this.enemies.length = 0; const W = WEAPONS[this.sel], base = W.dmg * (def.evolved ? Math.max(2, def.mul) : def.mul || 2);
     const k = [0.45, 0.8, 1.4, 2.2, 3.4].sort(() => Math.random() - 0.5), models = [0, 1, 3, 4, 7, 9, 2, 5].sort(() => Math.random() - 0.5);
     const pts = (this.abil && PV[this.abil.id]) || PV_ULT; this.casts = 0;
     pts.forEach(([dx, dz], i) => {
@@ -311,7 +313,7 @@ export class Shop {
       this.abilSys.update(dt); this.caster.update(dt);
       const alive = this.stepPeas(dt);
       this.loopT -= dt;
-      if (this.mode === 'abil' && this.loopT <= 0) {
+      if (this.mode === 'abil' && this.loopT <= 0 && !(this.loopT > -5 && this.abilSys.ctxs.some(x => x.busy))) {   // let a long ability finish first
         const missed = this.enemies.some(e => e.st !== 'dead' && !e.hits);
         if (!alive || this.cine.m || this.casts >= 3 || (this.casts > 0 && !missed)) { this.cine.m = null; this.spawnPeas(this.abil.def); this.loopT = 1.0; }
         else this.cast();

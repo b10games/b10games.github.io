@@ -2,7 +2,7 @@
 // icons with cooldown sweeps and countdowns, the ultimate meter, coins, big announcements, the upgrade cards,
 // the pause menu, the death screen, the results and the letterbox bars of the ultimate films.
 import { WEAPONS } from './weapons.js';
-import { ABIL, ULTS, EVOLVE } from './abilities.js';
+import { ABIL, ULTS, EVOLVE, evoDef } from './abilities.js';
 import { icon } from './icons.js';
 import { RARS } from './upgrades.js';
 import { TOUCH } from './engine.js';
@@ -49,8 +49,8 @@ export class UI {
     for (const s of ['E', 'R', 'T', 'V']) {
       const id = W.abil['ERTV'.indexOf(s)], def = s === 'V' ? ULTS[id] : ABIL[id], sl = this.slots[s];
       // evolved abilities get a frame in their tier's colour: E gold (weapon level 5), R azure (10), T crimson (15), V prismatic (20)
-      const evo = L.mods[{ E: 'evo', R: 'evoR', T: 'evoT', V: 'evoV' }[s]] && EVOLVE[id];
-      sl.img.src = icon(def.icon[0], def.icon[1] || def.elem, 128); sl.el.title = evo ? evo.name : def.name; sl.el.classList.remove('ready', 'used', 'deny'); sl.el.classList.toggle('evo', !!evo); sl.el.classList.toggle('ev' + s, !!evo);
+      const evo = L.mods[{ E: 'evo', R: 'evoR', T: 'evoT', V: 'evoV' }[s]] && EVOLVE[id], D = (evo && s !== 'V' && evoDef(id)) || def;   // E R T evolve into a brand-new ability
+      sl.img.src = icon(D.icon[0], D.icon[1] || D.elem, 128); sl.el.title = evo ? evo.name : def.name; sl.el.classList.remove('ready', 'used', 'deny'); sl.el.classList.toggle('evo', !!evo); sl.el.classList.toggle('ev' + s, !!evo);
     }
     $('hpName').textContent = L.name || 'You';
     $('bossBar').classList.add('hidden'); $('death').classList.add('hidden'); $('results').classList.add('hidden'); $('upgrades').classList.add('hidden'); $('pause').classList.add('hidden');
