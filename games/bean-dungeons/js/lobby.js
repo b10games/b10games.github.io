@@ -196,7 +196,7 @@ export class Lobby {
       box.appendChild(b);
     }
     const modes = $('modeBtns'); modes.innerHTML = '';
-    for (const [m, label, sub] of [['normal', 'Dungeon', 'Rooms of waves and a boss at the end'], ['infinity', 'Infinity', 'Endless waves that keep getting harder']]) {
+    for (const [m, label, sub] of [['normal', 'Dungeon', 'Rooms of waves, a boss every 10 waves and a final boss'], ['infinity', 'Infinity', 'Endless waves and a tougher boss every 10 waves']]) {
       const b = document.createElement('button'); b.className = 'opt' + (s.mode === m ? ' on' : ''); b.disabled = !canPick; b.innerHTML = `<b>${label}</b><small>${sub}</small>`;
       b.addEventListener('click', () => { a.setSel({ mode: m }); a.audio.ui('click'); this.renderMap(); }); modes.appendChild(b);
     }
@@ -215,7 +215,7 @@ export class Lobby {
     if (inf) return;
     const R = $('wRange'); R.value = n; R.disabled = !canPick; $('wMinus').disabled = !canPick || n <= WAVES.min; $('wPlus').disabled = !canPick || n >= WAVES.max;
     const plan = wavePlan(n), lo = Math.min(...plan), hi = Math.max(...plan);
-    $('wNum').textContent = n; $('wInfo').textContent = `waves · ${lo === hi ? lo : lo + '-' + hi} per room, then the boss` + (n === std ? ' · standard' : n < std ? ' · shorter run' : ' · longer run');
+    $('wNum').textContent = n; $('wInfo').textContent = `waves · ${lo === hi ? lo : lo + '-' + hi} per room` + (n >= 10 ? ` · ${Math.floor(n / 10)} boss wave${n >= 20 ? 's' : ''}` : '') + ', then the final boss' + (n === std ? ' · standard' : n < std ? ' · shorter run' : ' · longer run');
     const box = $('wChips'); box.innerHTML = '';
     for (const v of [...new Set([10, 20, 30, 40, 50, 75, 100, std])].sort((x, y) => x - y)) {
       const b = document.createElement('button'); b.className = (v === n ? 'on' : '') + (v === std ? ' std' : ''); b.textContent = v + (v === std ? ' (standard)' : ''); b.disabled = !canPick;

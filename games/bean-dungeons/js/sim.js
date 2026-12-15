@@ -49,6 +49,23 @@ export const KINDS = {
   brute:   { models: [6], hp: 340, dmg: 30, spd: 1.95, r: 0.82, reach: 2.7, slam: 3.3, wind: 1.2, rec: 1.05, cd: 3.1, cost: 6, coin: 12, w: 1.5, heavy: true }
 };
 export const ELEM = ['normal', 'fire', 'poison', 'ice', 'shock', 'bleed', 'blast', 'void', 'holy'];
+// ---------- boss waves ----------
+// Every 10th wave is a boss wave. The bosses come in this order (the first dungeon's guardian first, the Void Emperor
+// last); in a normal run the dungeon's own boss is saved for the end. Once every boss has been fought, they come back
+// in new forms (other colours, extra armour, a new name), so no two boss waves look the same.
+export const BOSS_ORDER = ['titan', 'rotroot', 'chill', 'lich', 'behemoth', 'tidecaller', 'gearjaw', 'sandking', 'thunderhead', 'emperor'];
+export const FORM_ORDER = ['shadow', 'golden', 'infernal', 'spectral', 'prism'];
+export function bossFor(n, mapBoss, inf) {
+  const list = inf ? BOSS_ORDER : BOSS_ORDER.filter(k => k !== mapBoss), i = (n - 1) % list.length, cyc = Math.floor((n - 1) / list.length);
+  return { kind: list[i], form: cyc ? FORM_ORDER[(cyc - 1) % FORM_ORDER.length] : '', cyc };
+}
+// how tough the peas of wave w are, in total (the boss of a boss wave is worth a few waves of them)
+export function waveHp(sim, w) {
+  const inf = sim.mode === 'infinity', S = sim.scale();
+  const budget = (inf ? 5 + w * 1.5 : 4 + w * 1.15) * S.count, hpMul = inf ? 1 + 0.14 * (w - 1) + 0.004 * (w - 1) * (w - 1) : 1 + 0.028 * (w - 1);
+  return 55 * budget * hpMul * S.hp;
+}
+export const waveDmg = (sim, w) => sim.mode === 'infinity' ? 1 + 0.035 * (w - 1) : 1 + 0.012 * (w - 1);
 
 export class Sim {
   // o: { map, mode: 'normal'|'infinity', diff, waves, seed, players: [{ id }] }, emit(type, data)
@@ -88,7 +105,7 @@ export class Sim {
       if (rm && this.alivePlayers().some(p => ellipseSdf(rm, p.x, p.z) > 2.6)) this.lockRoom();
     } else if (this.phase === 'fight') {
       if (this.waveT > 0) { this.waveT -= dt; if (this.waveT <= 0) this.startWave(); }
-      else if (this.waveT === 0 && !this.queue.length && !this.enemies.some(e => e.st !== 'dead')) this.waveDone();
+      else if (this.waveT === 0 && !this.queue.length && !this.boss && !this.enemies.some(e => e.st !== 'dead')) this.waveDone();
     }
     // the spawn queue: zombies crawl out of the ground in groups
     for (let i = this.queue.length - 1; i >= 0; i--) {
@@ -107,15 +124,17 @@ export class Sim {
     const g = map.gates[rm.gIn];
     for (const p of this.P.values()) if (ellipseSdf(rm, p.x, p.z) < 1) { const x = g.x + g.nx * 3.2, z = g.z + g.nz * 3.2; this.emit('tp', { pid: p.id, x, z }); p.x = x; p.z = z; }
     this.emit('lock', { room: this.room, gates: [rm.gIn, rm.gOut] });
-    if (rm.kind === 'boss') { this.phase = 'boss'; this.emit('bossroom', { room: this.room }); }
+    if (rm.kind === 'boss') { this.phase = 'boss'; this.emit('bossroom', { room: this.room, kind: this.map.boss, lvl: Math.floor(this.totalWaves / 10) + 1 }); }
     else { this.phase = 'fight'; this.roomWave = 0; this.waveT = 1.4; }
   }
   startWave() {
     this.waveT = 0; this.wave++; this.roomWave++;
     const w = this.wave, D = this.D, inf = this.mode === 'infinity', S = this.S = this.scale();
+    if (w % 10 === 0) return this.bossWave(w);
     // early waves are small and friendly; later ones grow, and harder maps and bigger parties bring more
     let budget = Math.round((inf ? 5 + w * 1.5 : 4 + w * 1.15) * S.count);
-    if (inf && w % 10 === 0) budget = Math.round(budget * 1.25);
+    const eliteW = inf && w % 10 === 5 && w > 10;     // Infinity: an elite wave halfway between two boss waves
+    if (eliteW) budget = Math.round(budget * 1.25);
     const U = inf ? { runner: 2, spitter: 4, biter: 6, brute: 9 } : D.unlock, R = this.R;
     const pool = Object.keys(KINDS).filter(k => k === 'walker' || w >= U[k]);
     const eliteP = inf ? Math.min(0.32, 0.02 + w * 0.006 + S.elite) : Math.min(0.25, S.elite + w * S.eliteW);
@@ -133,8 +152,15 @@ export class Sim {
     // groups appear at different places, a little apart in time (closer together on hard maps and in big parties)
     const avoid = this.alivePlayers(), groups = Math.min(5, 1 + Math.ceil(list.length / 5)), pts = this.map.spawnPts(this.room, groups, avoid, R);
     list.forEach((s, i) => { const g = i % groups, p = pts[g]; this.queue.push({ ...s, x: p.x + (R() - 0.5) * 2.2, z: p.z + (R() - 0.5) * 2.2, t: (0.2 + Math.floor(i / groups) * 0.6 + g * 0.35) * S.gap }); });
-    this.eliteWave = inf && w % 10 === 0;
+    this.eliteWave = eliteW;
     this.emit('wave', { wave: w, total: this.totalWaves, roomWave: this.roomWave, perRoom: inf ? 0 : this.roomWaves(), room: this.room, n: list.length, elite: this.eliteWave });
+  }
+  // a boss wave: the boss climbs out of the ground in this arena (boss.js makes it, on the leader's machine too)
+  bossWave(w) {
+    const n = w / 10, inf = this.mode === 'infinity', B = bossFor(n, this.map.boss, inf);
+    this.eliteWave = false;
+    this.emit('wave', { wave: w, total: this.totalWaves, roomWave: this.roomWave, perRoom: inf ? 0 : this.roomWaves(), room: this.room, n: 1, elite: false, boss: 1 });
+    this.emit('bossroom', { room: this.room, kind: B.kind, form: B.form, cyc: B.cyc, lvl: n, wave: w });
   }
   waveDone() {
     const w = this.wave, inf = this.mode === 'infinity';

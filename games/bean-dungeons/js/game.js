@@ -9,7 +9,7 @@ import { Sim, KINDS, DIFF, runWaves } from './sim.js';
 import { AbilitySystem, ABIL, ULTS, TIERS } from './abilities.js';
 import { Player, RemotePlayer, ultNeed, ULT_KILL, newMods } from './player.js';
 import { Cinematics } from './cinematic.js';
-import { makeBoss } from './boss.js';
+import { makeBoss, BOSSES } from './boss.js';
 import { Intro } from './intro.js';
 import { HazardFx } from './hazards.js';
 import { rollUpgrades, applyUpgrade, applyMods, capK, rarityOdds, runProgress } from './upgrades.js';
@@ -280,7 +280,8 @@ export class Game {
         if (!this.host) { const m = this.mirror.get(d.id); if (m) { m.st = 'dead'; m.dvx = d.kx; m.dvz = d.kz; } }
         break; }
       case 'coins': this.addCoins(d.n); if (d.n > 0) this.ui.coinPop(d.n); break;
-      case 'wave': this.wave = d.wave; this.room = d.room; this.waveTotal = d.total === Infinity || d.total === null ? 0 : d.total; this.roomWave = d.roomWave; this.sfx('wave'); this.audio.cue('wave'); this.ui.announce(d.elite ? 'ELITE WAVE ' + d.wave : 'WAVE ' + d.wave, d.total !== null && d.total !== Infinity && d.total ? `of ${d.total}` : (this.cfg.mode === 'infinity' ? 'Infinity Mode' : ''), 'wave'); break;
+      case 'wave': this.wave = d.wave; this.room = d.room; this.waveTotal = d.total === Infinity || d.total === null ? 0 : d.total; this.roomWave = d.roomWave; this.sfx('wave'); this.audio.cue('wave'); if (d.boss) { this.ui.announce('BOSS WAVE ' + d.wave, 'A boss is coming. Watch the floor!', 'boss'); break; }
+        this.ui.announce(d.elite ? 'ELITE WAVE ' + d.wave : 'WAVE ' + d.wave, d.total !== null && d.total !== Infinity && d.total ? `of ${d.total}` : (this.cfg.mode === 'infinity' ? 'Infinity Mode' : ''), 'wave'); break;
       case 'wavedone': this.sfx('wavedone'); this.stage.punch(2.5); if (this.solo && this.slowT <= 0 && !this.boss) { this.slowT = 0.55; this.slowK = 0.3; } break;
       case 'loot': this.onLoot(d); break;
       case 'lock': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = true; this.ui.toast(LOCK_MSG[this.cfg.map] || LOCK_MSG.crystal); this.sfx('slam', this.local.x, this.local.z, 0.5); break;
@@ -290,7 +291,7 @@ export class Game {
       case 'upgrade': this.openUpgrades(d.wave); break;
       case 'resume': this.ui.hideUpgrades(); if (this.state === 'upgrade') this.state = 'play'; break;
       case 'bossroom': this.startBoss(d); break;
-      case 'boss': if (this.boss) this.boss.onEvent(d); break;
+      case 'boss': if (d.a === 'gone') this.endBoss(); else if (this.boss) this.boss.onEvent(d); break;
       case 'hz': this.hzfx.on(d); break;     // traps and pea traits of the later dungeons
       case 'win': this.finish(true, d); break;
       case 'lose': this.finish(false, d); break;
@@ -341,9 +342,16 @@ export class Game {
     }
   }
   // ---------- boss ----------
+  // d.kind: which boss (a boss wave brings another dungeon's boss; the boss room has the dungeon's own)
   startBoss(d) {
-    this.boss = makeBoss(this, this.map.boss, d); this.audio.setMusic('boss');
-    this.ui.cine(true, { label: this.boss.title.toUpperCase(), name: this.boss.name, cols: this.boss.cols });
+    if (this.boss) this.endBoss(true);
+    this.boss = makeBoss(this, BOSSES[d.kind] ? d.kind : this.map.boss, d); this.audio.setMusic('boss');
+    this.ui.cine(true, { label: d.wave ? 'BOSS WAVE ' + d.wave + ' · LEVEL ' + this.boss.lvl : this.boss.title.toUpperCase(), name: this.boss.name, cols: this.boss.cols });
+  }
+  // a boss wave's boss is gone: back to the waves
+  endBoss(quiet) {
+    if (this.boss) { this.boss.dispose(); this.boss = null; }
+    if (!quiet) this.audio.setMusic('run');
   }
   // ---------- upgrades every 5 waves ----------
   openUpgrades(wave) {

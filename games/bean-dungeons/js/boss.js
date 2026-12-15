@@ -1,9 +1,11 @@
-// The ten bosses at the end of a normal run: giant zombie peas with their own armour, attacks, phases,
-// a minion shield that the team has to break, an enrage and a big death. The brain (decisions, hits) runs in
-// the leader's simulation; the view (armour, effects, intro and death camera, HP bar data) runs on every machine.
+// The ten bosses: giant zombie peas with their own armour, attacks, phases, a minion shield that the team has to
+// break, an enrage and a big death. Each dungeon ends with its own boss, and every 10th wave is a boss wave where one
+// of the others (or a new form of one) climbs out of the ground; every boss after the first is a level higher: more
+// health, harder hits, quicker attacks, more minions and extra moves. The brain (decisions, hits) runs in the
+// leader's simulation; the view (armour, effects, intro and death camera, HP bar data) runs on every machine.
 import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, rand, TAU, T, G, rockGeo, merge, place, tint, fxLayer } from './engine.js';
 import { ELEM_COLS, glowMat, PF } from './fx.js';
-import { KINDS } from './sim.js';
+import { KINDS, BOSS_ORDER, waveHp, waveDmg } from './sim.js';
 import { ellipseSdf } from './maps.js';
 
 export const BOSSES = {
@@ -46,6 +48,42 @@ export const BOSSES = {
     names: { blink: 'Rift Step', pull: 'Black Hole', burst: 'Star Spiral', beam: 'Void Beam', ripple: 'Void Rings', rain: 'Starfall' } }
 };
 const INTRO = 3.0;
+// ----- boss forms: once every boss has been fought, they come back looking different -----
+// pre: the name, tint: the pea's skin, cols: its effects, mat/em/glow: the armour's new colours, extra: the form's own parts
+export const FORMS = {
+  shadow:   { pre: 'Shadow',    tint: [0.1, 0.03, 0.06, 0.8],  cols: ['#ffe6ea', '#ff2a4a', '#1a0408'], mat: '#1c1218', em: '#8a0018', glow: '#ff3a5a', extra: 'horns' },
+  golden:   { pre: 'Golden',    tint: [1, 0.78, 0.18, 0.82],    cols: ['#fffbe0', '#ffd23f', '#b8780a'], mat: '#e8b830', em: '#8a5a00', glow: '#ffd84a', extra: 'crown' },
+  infernal: { pre: 'Infernal',  tint: [0.5, 0.08, 0.03, 0.72], cols: ['#fff0c0', '#ff5a1a', '#7a0a0a'], mat: '#2a1410', em: '#ff3a0a', glow: '#ffb03a', extra: 'flames' },
+  spectral: { pre: 'Spectral',  tint: [0.28, 0.85, 0.76, 0.62], cols: ['#effffa', '#5affd0', '#0a5a4a'], mat: '#5affd0', em: '#1aa88a', glow: '#8affd8', extra: 'halo' },
+  prism:    { pre: 'Prismatic', tint: [0.78, 0.36, 0.8, 0.56],  cols: ['#ffffff', '#ff7ae0', '#4ab8ff'], mat: '#e87ad8', em: '#2a3aa8', glow: '#d85ad0', extra: 'shards' }
+};
+// the armour's materials, recoloured once per form (the originals are shared, so they are copied)
+const FORM_MATS = new Map();
+function formMat(F, M) {
+  if (!M || Array.isArray(M) || !M.color) return M;
+  const key = F.pre + '|' + M.uuid; let N = FORM_MATS.get(key);
+  if (!N) {
+    N = M.clone();
+    if (N.isMeshBasicMaterial) N.color.set(F.glow);
+    else { N.color.lerp(new THREE.Color(F.mat), 0.75); if (N.emissive) { N.emissive.set(F.em); N.emissiveIntensity = 0.45; } }
+    FORM_MATS.set(key, N);
+  }
+  return N;
+}
+// the boss of a boss wave, in its form (if any)
+function bossDef(kind, d = {}) {
+  const def = { ...(BOSSES[kind] || BOSSES.titan), key: BOSSES[kind] ? kind : 'titan' }, F = FORMS[d.form];
+  if (!F) return def;
+  return { ...def, form: d.form, F, name: F.pre + ' ' + def.name.replace(/^The /, ''), tint: F.tint, cols: F.cols, spike: [F.mat, F.glow], pcol: [F.glow, '#ffffff'] };
+}
+// higher-level bosses learn extra moves (named here, as the dungeon bosses never had them)
+const EXTRA = ['ripple', 'burst', 'cross', 'beam', 'bolts'];
+const EXTRA_NAMES = { ripple: 'Shock Rings', burst: 'Bullet Storm', cross: 'Spike Cross', beam: 'Doom Beam', bolts: 'Sky Strikes' };
+function extraMoves(def, lvl) {
+  const n = lvl >= 7 ? 2 : lvl >= 4 ? 1 : 0, pool = EXTRA.filter(m => !def.moves.includes(m)), i0 = Math.max(0, BOSS_ORDER.indexOf(def.key)), out = [];
+  for (let j = 0; j < n && pool.length; j++) { const m = pool[(i0 + j * 2) % pool.length]; if (!out.includes(m)) out.push(m); }
+  return out;
+}
 const _p = new THREE.Vector3(), _l = new THREE.Vector3();
 // ----- shapes shared by the brain and the view of the newer bosses -----
 // how far a beam reaches from (x, z) toward yaw before a wall or a pillar stops it (pillars are cover)
@@ -70,38 +108,64 @@ const STRIP_GEO = new THREE.PlaneGeometry(1, 1); STRIP_GEO.rotateX(-Math.PI / 2)
 // the pull of a whirlpool / black hole (colours for the rift shader in hazards.js)
 const RIFT_COLS = { water: { a1: '#05405a', a2: '#5ad8ee', rim: '#d0ffff', core: '#00101e', p: ['#d8ffff', '#4ae0e8'] }, void: { a1: '#4a0670', a2: '#f05ae6', rim: '#ffd0ff', core: '#030006', p: ['#ff9ae8', '#d86bff'] } };
 
+// d: { room, kind, lvl (1 = the run's first boss), wave (a boss wave: it isn't the end of the run), form, cyc }
 export function makeBoss(game, kind, d) {
-  const def = BOSSES[kind] || BOSSES.titan, view = new BossView(game, def, d);
-  if (game.host && game.sim) { view.brain = new BossBrain(game, def, d.room); game.sim.boss = view.brain; }
+  const def = bossDef(kind, d), view = new BossView(game, def, d);
+  if (game.host && game.sim) { view.brain = new BossBrain(game, def, d); game.sim.boss = view.brain; }
   return view;
 }
 
 // ======================= the brain (leader only) =======================
 class BossBrain {
-  constructor(game, def, room) {
+  constructor(game, def, d) {
+    const room = d.room;
     this.g = game; this.sim = game.sim; this.def = def; this.D = this.sim.D; this.room = room;
     const map = game.map, rm = map.rooms[room], gi = map.gates[rm.gIn];
     const nx = gi ? gi.nx : 0, nz = gi ? gi.nz : -1;
     this.rm = rm; this.st = 'intro'; this.T = INTRO; this.cd = 1.4; this.last = null; this.stunT = 0; this.shield = false; this.shieldT = 0;
-    this.enraged = false; this.summons = 0; this.dead = false; this.winT = -1; this.pending = []; this.walk = 0; this.chargeHit = new Set();
+    this.enraged = false; this.summons = 0; this.dead = false; this.winT = -1; this.goneT = -1; this.pending = []; this.walk = 0; this.chargeHit = new Set();
     this.act = []; this.cast = null; this.chainN = 0;     // act: rings still rolling out; cast: a move the boss is channelling (beam, whirlpool, storm)
-    // boss health and damage follow the map, the difficulty and the party size (a party of 4 fights a much tougher boss)
-    const S = this.SC = this.sim.scale(), hp = Math.round(def.hp * S.bossHp * (this.sim.wavesK || 1));
-    this.gapK = S.bossGap * ({ easy: 1.2, hard: 0.9 }[this.sim.diffId] || 1) * (def.gapK || 1);
-    const K = { ...KINDS.brute, hp, dmg: def.dmg, spd: def.spd, r: def.r, coin: def.coin, heavy: true };
-    const x = rm.x + nx * rm.rx * 0.28, z = rm.z + nz * rm.rz * 0.28;
-    const e = { id: this.sim.nextId++, kind: 'boss', K, v: def.model, x, y: 0, z, vy: 0, kvx: 0, kvz: 0, rot: Math.atan2(-nx, -nz),
-      max: hp, hp, dmg: def.dmg * S.bossDmg, spd: def.spd * S.spd, r: def.r, elite: false, scale: def.scale, st: 'rise', t: 0, cd: 2, tgt: null, tgtT: 0, lx: 0, lz: 0,
+    // its level: the run's first boss is level 1, and every boss after it is a level higher
+    const sim = this.sim, lvl = this.lvl = Math.max(1, d.lvl | 0), L = lvl - 1, wave = this.wave = d.wave | 0;
+    // health and damage follow the map, the difficulty and the party size (a party of 4 fights a much tougher boss).
+    // A boss wave's boss is worth a few waves of peas of that wave; the dungeon's last boss is always tougher than the
+    // boss wave before it.
+    const S = this.SC = sim.scale(), last = isFinite(sim.totalWaves) ? Math.floor(sim.totalWaves / 10) * 10 : 0;
+    let hp, dk;
+    if (wave) { hp = 1.6 * waveHp(sim, wave); dk = 0.8 * waveDmg(sim, wave); }
+    else { hp = def.hp * S.bossHp * (sim.wavesK || 1); dk = 1; if (last) { hp = Math.max(hp, 1.3 * 1.6 * waveHp(sim, last)); dk = Math.max(1, 0.85 * waveDmg(sim, last)); } }
+    hp = Math.round(hp);
+    this.gapK = S.bossGap * ({ easy: 1.2, hard: 0.9 }[sim.diffId] || 1) * (def.gapK || 1) * Math.max(0.62, 1 - 0.045 * L);   // less rest between attacks
+    this.lvK = Math.min(1.22, 1 + 0.022 * L);                  // quicker wind-ups
+    this.enrageAt = 0.3 + Math.min(0.15, 0.02 * L);            // enrages sooner
+    this.moves = def.moves.concat(extraMoves(def, lvl));       // and knows more moves
+    const sc = def.scale * (wave ? Math.min(1, 0.86 + 0.03 * L) + 0.08 * (d.cyc || 0) : 1 + Math.min(0.12, 0.02 * L)), r = def.r * sc / def.scale;
+    const K = { ...KINDS.brute, hp, dmg: def.dmg, spd: def.spd, r, coin: def.coin, heavy: true };
+    let x = rm.x + nx * rm.rx * 0.28, z = rm.z + nz * rm.rz * 0.28;
+    if (wave) [x, z] = this.spot(map, rm, r);     // a wave arena: it climbs out of the open spot furthest from everyone
+    const e = { id: sim.nextId++, kind: 'boss', K, v: def.model, x, y: 0, z, vy: 0, kvx: 0, kvz: 0, rot: wave ? Math.atan2(rm.x - x, rm.z - z) : Math.atan2(-nx, -nz),
+      max: hp, hp, dmg: def.dmg * S.bossDmg * dk, spd: def.spd * S.spd * Math.min(1.3, 1 + 0.03 * L), r, elite: false, scale: sc, st: 'rise', t: 0, cd: 2, tgt: null, tgtT: 0, lx: 0, lz: 0,
       burn: 0, burnD: 0, poison: 0, poisonD: 0, bleed: 0, bleedD: 0, slowT: 0, slowK: 0, freezeT: 0, stunT: 0, shockT: 0, dotT: 0,
       phase: 0, walk: 0, atk: 0, hit: 0, dead: 0, wob: 0, seed: 0.37, spawn: 0, tint: [0, 0, 0, 0], hpf: 1, bar: false, boss: true };
     this.e = e; this.sim.enemies.push(e); this.sim.byId.set(e.id, e);
     this.emit({ a: 'rise', x, z, id: e.id });
   }
   emit(d) { this.sim.emit('boss', d); }
+  // the open spot in the arena furthest from the players
+  spot(map, rm, r) {
+    const pl = this.players(); let best = null, bs = -1;
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * TAU, f = i % 2 ? 0.28 : 0.45, x = rm.x + Math.cos(a) * rm.rx * f, z = rm.z + Math.sin(a) * rm.rz * f;
+      if (map.sample(x, z) < r + 0.8) continue;
+      let dm = 99; for (const q of pl) dm = Math.min(dm, Math.hypot(q.x - x, q.z - z));
+      if (dm > bs) { bs = dm; best = [x, z]; }
+    }
+    return best || [rm.x, rm.z];
+  }
   get hpf() { return this.e.hp / this.e.max; }
   get phase() { const f = this.hpf; return f > 0.66 ? 1 : f > 0.33 ? 2 : 3; }
   // how much faster everything gets in later phases
-  get k() { return (this.enraged ? 1.3 : 1) * (this.phase === 2 ? 1.1 : 1) * (this.sim.diffId === 'hard' ? 1.12 : this.sim.diffId === 'easy' ? 0.85 : 1); }
+  get k() { return (this.enraged ? 1.3 : 1) * (this.phase === 2 ? 1.1 : 1) * (this.sim.diffId === 'hard' ? 1.12 : this.sim.diffId === 'easy' ? 0.85 : 1) * this.lvK; }
   dmg(m) { return this.e.dmg * m; }
   later(t, f) { this.pending.push({ t, f }); }
   players() { return [...this.sim.P.values()].filter(p => p.alive); }
@@ -153,7 +217,7 @@ class BossBrain {
     const W = { slam: d < 6.5 ? 4 : 0.4, line: 2.2, rain: this.phase > 1 ? 2.4 : 1.4, charge: d > 7 ? 3 : 0.7, sweep: d < 7.5 ? 3 : 0.5, spit: d > 5 ? 2.6 : 1,
       nova: d < 4.5 ? 1 : 2.8, blink: d > 6 ? 3.4 : 1.1, skulls: d > 5 ? 2.6 : 1.2,
       ripple: 2.6, pull: d < 9 ? 2.4 : 1.6, beam: d < 10 ? 2.6 : 1.6, cross: 2.6, bolts: d > 5 ? 3 : 1.8, burst: 2.4 };
-    const opts = this.def.moves.filter(m => m !== this.last);
+    const opts = this.moves.filter(m => m !== this.last);
     let tot = 0; for (const m of opts) tot += W[m]; let r = Math.random() * tot, mv = opts[0];
     for (const m of opts) { r -= W[m]; if (r <= 0) { mv = m; break; } }
     this.last = mv; this.mv = mv; this.st = 'wind'; e.st = 'wind'; const k = this.k;
@@ -215,7 +279,7 @@ class BossBrain {
     } else if (mv === 'burst') {      // rings of projectiles in every direction, each ring turned a little: weave between them
       this.T = 0.6 / k; this.S = { n: [10, 12, 14][this.phase - 1], v: this.phase > 2 ? 4 : 3 };
     }
-    this.emit({ a: 'wind', mv, dur: this.T, name: this.def.names[mv] });
+    this.emit({ a: 'wind', mv, dur: this.T, name: this.def.names[mv] || EXTRA_NAMES[mv] });
   }
   strike(e, p) {
     const S = this.S, mv = this.mv, k = this.k;
@@ -360,8 +424,8 @@ class BossBrain {
   nearest(e) { let b = null, bd = 1e9; for (const q of this.players()) { const d = Math.hypot(q.x - e.x, q.z - e.z); if (d < bd) { bd = d; b = q; } } return b; }
   // the shield: minions crawl out and the boss only takes a little damage until the team kills them all
   summon(e) {
-    const np = this.players().length || 1, n = Math.min(10, 3 + np * 2 + (this.phase === 3 ? 2 : 0)), pts = this.g.map.spawnPts(this.room, Math.min(5, n), this.players(), Math.random);
-    for (let i = 0; i < n; i++) { const p = pts[i % pts.length]; this.sim.queue.push({ kind: this.def.minions[i % 2 === 0 ? 0 : 1], elite: this.phase === 3 && i === 0, x: p.x + rand(-1.2, 1.2), z: p.z + rand(-1.2, 1.2), t: 0.5 + i * 0.18, minion: true }); }
+    const np = this.players().length || 1, L = this.lvl - 1, n = Math.min(14, 3 + np * 2 + (this.phase === 3 ? 2 : 0) + Math.floor(L / 2)), pts = this.g.map.spawnPts(this.room, Math.min(5, n), this.players(), Math.random);
+    for (let i = 0; i < n; i++) { const p = pts[i % pts.length]; this.sim.queue.push({ kind: this.def.minions[i % 2 === 0 ? 0 : 1], elite: (this.phase === 3 && i === 0) || (L >= 3 && i % 5 === 1), x: p.x + rand(-1.2, 1.2), z: p.z + rand(-1.2, 1.2), t: 0.5 + i * 0.18, minion: true }); }
     this.shield = true; this.shieldT = 0; this.st = 'rec'; this.T = 1.6; e.st = 'rec'; this.summons++;
     this.emit({ a: 'shield', on: true, n });
   }
@@ -373,16 +437,17 @@ class BossBrain {
     if (this.stunT > 0) d *= 1.5;
     const before = e.hp / e.max, after = (e.hp - d) / e.max;
     if (!this.shield && ((before > 0.66 && after <= 0.66) || (before > 0.33 && after <= 0.33))) { this.want = 'summon'; if (this.st === 'rec' || this.st === 'chase') { this.st = 'chase'; this.cd = 0; } }
-    if (!this.enraged && after <= 0.3) { this.enraged = true; this.emit({ a: 'enrage' }); }
+    if (!this.enraged && after <= this.enrageAt) { this.enraged = true; this.emit({ a: 'enrage' }); }
     return d;
   }
   onDeath(e) {
     if (this.dead) return; this.dead = true; this.shield = false; this.walk = 0;
     for (const m of this.sim.enemies) if (m !== e && m.st !== 'dead') this.sim.kill(m, { kb: 6, kx: m.x - e.x, kz: m.z - e.z, elem: 'normal' });
     this.sim.queue.length = 0; this.sim.proj.length = 0; this.act.length = 0; this.pending.length = 0; this.cast = null;
-    this.sim.giveCoins(Math.round(this.def.coin * this.D.coin * this.SC.coin * this.SC.reward * 2));
-    this.emit({ a: 'death', x: e.x, z: e.z });
-    this.winT = 4.6;
+    this.sim.giveCoins(Math.round(this.def.coin * this.D.coin * this.SC.coin * this.SC.reward * (this.wave ? 0.7 + 0.15 * (this.lvl - 1) : 2)));
+    this.emit({ a: 'death', x: e.x, z: e.z, wave: this.wave });
+    // the dungeon's last boss ends the run; a boss wave's boss only ends its wave (once the death camera is done)
+    if (this.wave) this.goneT = 3.6; else this.winT = 4.6;
   }
   update(dt) {
     const e = this.e;
@@ -395,6 +460,7 @@ class BossBrain {
     e.walk = damp(e.walk, this.walk, 8, dt);
     if (this.shield && !this.dead) { this.shieldT += dt; if (this.shieldT > 1.5 && (this.minionsLeft() === 0 || this.shieldT > 28)) { this.shield = false; this.stunT = 3.5; this.st = 'stun'; if (this.cast && this.cast.stop) this.cast.stop(); this.cast = null; this.emit({ a: 'shield', on: false, x: e.x, z: e.z }); } }
     if (this.winT > 0) { this.winT -= dt; if (this.winT <= 0) { this.winT = -1; this.sim.paused = true; this.g.emit('win', { wave: this.sim.wave, coins: this.sim.coins }); } }
+    if (this.goneT > 0) { this.goneT -= dt; if (this.goneT <= 0) { this.goneT = -1; if (this.sim.boss === this) this.sim.boss = null; this.emit({ a: 'gone' }); } }
   }
 }
 
@@ -406,10 +472,12 @@ void main(){ float f = pow(1. - abs(dot(vN, vV)), 2.2); float hex = 0.5 + 0.5 * 
 
 class BossView {
   constructor(game, def, d) {
-    this.g = game; this.def = def; this.name = def.name; this.title = def.title; this.hpf = 1; this.shield = false; this.enraged = false; this.stunned = false;
+    const lvl = Math.max(1, d.lvl | 0);
+    this.g = game; this.def = def; this.name = def.name; this.hpf = 1; this.shield = false; this.enraged = false; this.stunned = false; this.wave = d.wave | 0; this.lvl = lvl;
+    this.title = this.wave ? `Boss wave ${this.wave} · level ${lvl}` : lvl > 1 ? `${def.title} · level ${lvl}` : def.title;
     this.introT = INTRO; this.deathT = -1; this.timers = []; this.e = null; this.cols = def.cols; this.dead = false;
     this.grp = new THREE.Group(); this.mid = new THREE.Group(); this.body = new THREE.Group(); this.grp.add(this.mid); this.mid.add(this.body);
-    this.parts = []; this.spin = []; this.puffs = []; this.rips = []; this.beams = []; this.myRifts = []; this.build(def); game.stage.scene.add(this.grp); this.grp.visible = false;
+    this.parts = []; this.spin = []; this.puffs = []; this.rips = []; this.beams = []; this.myRifts = []; this.build(def); if (def.F) this.formLook(def.F); game.stage.scene.add(this.grp); this.grp.visible = false;
     // the shield bubble
     this.shMat = new THREE.ShaderMaterial({ vertexShader: SHIELD_VS, fragmentShader: SHIELD_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { col: { value: new THREE.Color(def.cols[1]) }, alpha: { value: 0 }, time: { value: 0 } } });
     this.shMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), this.shMat); this.shMesh.position.y = 0.8; this.shMesh.scale.setScalar(1.25); fxLayer(this.shMesh); this.mid.add(this.shMesh); this.shK = 0;
@@ -586,7 +654,54 @@ class BossView {
       [[-0.3, 0.9, 0.3], [0.3, 0.9, 0.3]].forEach((dir, i) => { const h = along(add(horn, T('#1a1210')), dir, 0.45); h.rotateZ(i ? -0.35 : 0.35); });
     }
   }
-  find() { for (const e of this.g.enemies) if (e.boss) return e; return null; }
+  // a boss in a new form: its armour takes the form's colours and it gets the form's own parts
+  formLook(F) {
+    for (const m of this.parts) m.material = formMat(F, m.material);
+    const add = (geo, mat, glow, par = this.body) => { const m = new THREE.Mesh(geo, mat); if (glow) fxLayer(m); else m.castShadow = true; par.add(m); this.parts.push(m); return m; };
+    const dark = T(F.mat, { emissive: F.em, ei: 0.4 }), glow = G(F.glow), mid = G(F.cols[1]);
+    const anchor = (x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); this.body.add(o); return o; };
+    if (F.extra === 'horns') {
+      // two huge curling horns with glowing tips, and a cloak of dark smoke
+      const seg = new THREE.ConeGeometry(0.08, 0.26, 7); seg.translate(0, 0.13, 0);
+      for (const sx of [-1, 1]) {
+        let px = sx * 0.26, py = 1.04;
+        for (let i = 0; i < 5; i++) { const rz = -sx * (1.15 - i * 0.3), k = 1 - i * 0.16, m = add(seg, i === 4 ? glow : dark, i === 4); m.position.set(px, py, 0.04); m.rotation.z = rz; m.scale.set(k, 1, k); px += -Math.sin(rz) * 0.2; py += Math.cos(rz) * 0.2; }
+      }
+      const a = anchor(0, 0.7, -0.2);
+      this.puffs.push({ o: a, rate: 14, mk: p => ({ x: p.x + rand(-1.4, 1.4), y: p.y + rand(-0.8, 1.2), z: p.z + rand(-1.4, 1.4), vx: rand(-0.3, 0.3), vy: rand(0.6, 1.5), vz: rand(-0.3, 0.3), life: rand(0.8, 1.3), s0: 0.6, s1: 1.6, col: '#1a0a2a', a: 0.5, f: PF.smoke, add: false, drag: 1 }) });
+      this.puffs.push({ o: a, rate: 6, mk: p => ({ x: p.x + rand(-1.2, 1.2), y: p.y + rand(-0.5, 1.5), z: p.z + rand(-1.2, 1.2), vy: rand(0.4, 1), life: 0.7, s0: 0.3, s1: 0.02, col: F.glow, f: PF.dot }) });
+    } else if (F.extra === 'crown') {
+      // a big floating golden crown with gems, and golden sparkles
+      const crown = new THREE.Group(); crown.position.set(0, 1.48, 0); this.body.add(crown); this.spin.push({ m: crown, ax: 'y', v: 0.6 });
+      const gold = T('#ffd23f', { emissive: '#a86a00', ei: 0.45 }), ring = add(new THREE.TorusGeometry(0.3, 0.04, 6, 28), gold, false, crown); ring.rotation.x = Math.PI / 2;
+      const sp = new THREE.ConeGeometry(0.06, 0.22, 6); sp.translate(0, 0.11, 0); const gem = new THREE.OctahedronGeometry(0.05, 0);
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, m = add(sp, gold, false, crown); m.position.set(Math.cos(a) * 0.3, 0.02, Math.sin(a) * 0.3); m.scale.setScalar(i % 2 ? 0.75 : 1.1); if (i % 2 === 0) { const g2 = add(gem, i % 4 ? G('#ff4a6a') : G('#4ad8ff'), true, crown); g2.position.set(Math.cos(a) * 0.3, 0.28, Math.sin(a) * 0.3); } }
+      this.puffs.push({ o: crown, rate: 10, mk: p => ({ x: p.x + rand(-1.6, 1.6), y: p.y + rand(-2.5, 0.4), z: p.z + rand(-1.6, 1.6), vy: rand(0.3, 1), life: 0.8, s0: 0.3, s1: 0.02, col: Math.random() < 0.5 ? '#fff0a0' : '#ffd23f', f: PF.star, vr: rand(-3, 3) }) });
+    } else if (F.extra === 'flames') {
+      // burning horns and flames pouring off the shoulders
+      for (const sx of [-1, 1]) {
+        const h = add(new THREE.ConeGeometry(0.09, 0.46, 7), G('#ff6a1a'), true); h.position.set(sx * 0.22, 1.3, 0.06); h.rotation.z = -sx * 0.38;
+        const c = add(new THREE.ConeGeometry(0.05, 0.32, 7), G('#ffe08a'), true); c.position.set(sx * 0.2, 1.3, 0.08); c.rotation.z = -sx * 0.38;
+        const a = anchor(sx * 0.42, 1.0, -0.05);
+        this.puffs.push({ o: a, rate: 16, mk: p => ({ x: p.x + rand(-0.4, 0.4), y: p.y, z: p.z + rand(-0.4, 0.4), vx: rand(-0.4, 0.4), vy: rand(1.8, 3.4), vz: rand(-0.4, 0.4), life: rand(0.35, 0.6), s0: rand(0.6, 0.9), s1: 0.1, col: Math.random() < 0.5 ? '#ff8a1a' : '#ffd23a', f: PF.flame, drag: 1 }) });
+      }
+      const b = anchor(0, 0.3, 0);
+      this.puffs.push({ o: b, rate: 8, mk: p => ({ x: p.x + rand(-1.6, 1.6), y: 0.2, z: p.z + rand(-1.6, 1.6), vy: rand(1, 2.5), life: 0.6, s0: 0.18, s1: 0.02, col: '#ffb03a', f: PF.spark, st: 0.03 }) });
+    } else if (F.extra === 'halo') {
+      // a glowing halo, a ghostly shell around the body and drifting wisps
+      const halo = add(new THREE.TorusGeometry(0.34, 0.03, 6, 36), glow, true); halo.position.set(0, 1.52, 0); halo.rotation.x = Math.PI / 2 - 0.25;
+      const shell = add(new THREE.SphereGeometry(0.64, 20, 14), G(F.cols[1], { add: true, opacity: 0.08 }), true); shell.position.y = 0.74;
+      this.puffs.push({ o: shell, rate: 9, mk: p => ({ x: p.x + rand(-1.6, 1.6), y: p.y + rand(-1, 1.4), z: p.z + rand(-1.6, 1.6), vy: rand(0.5, 1.2), life: rand(0.9, 1.4), s0: 0.45, s1: 0.1, col: Math.random() < 0.5 ? F.glow : F.cols[1], f: PF.soul }) });
+    } else if (F.extra === 'shards') {
+      // a ring of rainbow prisms circling it, throwing off sparkles
+      const ring = new THREE.Group(); ring.position.y = 0.9; this.body.add(ring); this.spin.push({ m: ring, ax: 'y', v: 1.4 });
+      const pr = new THREE.OctahedronGeometry(1, 0); pr.scale(0.07, 0.2, 0.07);
+      ['#ff7ae0', '#7ae8ff', '#ffe87a', '#9aff7a', '#c88aff', '#ffffff'].forEach((c, i) => { const a = i / 6 * TAU, m = add(pr, G(c), true, ring); m.position.set(Math.cos(a) * 0.95, Math.sin(i * 2.3) * 0.15, Math.sin(a) * 0.95); });
+      this.puffs.push({ o: ring, rate: 12, mk: p => ({ x: p.x + rand(-2.6, 2.6), y: p.y + rand(-0.6, 0.8), z: p.z + rand(-2.6, 2.6), vy: rand(0.2, 0.8), life: 0.6, s0: 0.28, s1: 0.02, col: ['#ff7ae0', '#7ae8ff', '#ffe87a'][(Math.random() * 3) | 0], f: PF.star, vr: rand(-4, 4) }) });
+    }
+    void mid;
+  }
+  find() { let d = null; for (const e of this.g.enemies) if (e.boss) { if (e.st !== 'dead') return e; d = d || e; } return d; }
   later(t, f) { this.timers.push({ t, f }); }
   get introActive() { return this.introT > 0; }
   update(gdt, rdt) {
@@ -870,9 +985,10 @@ class BossView {
     const g = this.g, fx = g.fx, C = this.cols;
     this.dead = true; this.shield = false; this.stunned = false; this.deathT = 0; this.dx = d.x; this.dz = d.z;
     this.dyaw = Math.atan2(g.stage.cam.position.x - d.x, g.stage.cam.position.z - d.z);
-    g.slowK = 0.3; g.slowT = 2.4; g.flash('#ffffff', 0.8); g.shake(1.4, d.x, d.z, false);
+    g.slowK = 0.3; g.slowT = this.wave ? 1.6 : 2.4; g.flash('#ffffff', 0.8); g.shake(1.4, d.x, d.z, false);
     g.sfx('ultboom', d.x, d.z, 1.2); g.sfx('roar', d.x, d.z, 1.2);
-    g.ui.announce('VICTORY!', this.name + ' is defeated', 'win');
+    if (this.wave) g.ui.announce('BOSS DEFEATED!', this.name + ' is down · the waves go on', 'win');
+    else g.ui.announce('VICTORY!', this.name + ' is defeated', 'win');
     for (let i = 0; i < 9; i++) this.later(0.15 + i * 0.22, () => {
       const x = d.x + rand(-2.4, 2.4), z = d.z + rand(-2.4, 2.4), y = rand(0.8, 3.5);
       fx.burst('explosion', x, y, z, { cols: C, scale: 1.2 }); fx.burst('goo', x, y, z, { n: 12, scale: 1.4 }); this.themed(x, z, 0.6);

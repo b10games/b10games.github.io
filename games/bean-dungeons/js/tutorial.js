@@ -188,7 +188,7 @@ export class Tutorial {
       { ic: '🎒', demo: 'inv', hl: ['#bInv'], title: 'Inventory', text: () => 'Peas drop *armor* too. Put it on here, *fuse* pieces into rarer ones and *level up* your weapon to make its abilities evolve.' },
       { ic: '👥', demo: 'party', hl: ['#bParty'], title: 'Party', text: () => 'Play together with up to *3 friends*: make a party and send them the code.' },
       { ic: '⚙️', demo: 'settings', hl: ['#bSettings', '#bHelp'], title: 'Settings', text: () => `Graphics, sound and ${tch() ? '*button size*' : '*your keys*'}. Press *Review tutorial* in there, or *?* at the top, to see this tutorial again.` },
-      { ic: '⚔️', demo: 'play', hl: ['#bPlay'], title: 'Ready? Press PLAY!', text: () => 'Clear room after room of *waves*, pick an *upgrade* every 5 waves and beat the *boss* at the end. I\'ll show you the controls in the dungeon!', last: true }
+      { ic: '⚔️', demo: 'play', hl: ['#bPlay'], title: 'Ready? Press PLAY!', text: () => 'Clear room after room of *waves*, pick an *upgrade* every 5 waves, fight a *boss* every 10 waves and beat the big boss at the end. I\'ll show you the controls in the dungeon!', last: true }
     ];
   }
   // the little looping cartoon on each card
