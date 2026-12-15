@@ -22,7 +22,8 @@ export const BASIC = { basic: { elem: 'normal', kb: 4 }, great: { elem: 'fire', 
   axe: { elem: 'bleed', kb: 6, heavy: true }, spear: { elem: 'shock', kb: 4 }, hammer: { elem: 'normal', kb: 9, heavy: true, stun: 0.5 }, scythe: { elem: 'void', kb: 5 }, crystal: { elem: 'ice', kb: 4 }, energy: { elem: 'void', kb: 5 },
   whip: { elem: 'poison', kb: 3 }, claws: { elem: 'bleed', kb: 2 }, frostblade: { elem: 'ice', kb: 4, slow: [0.55, 1.6] }, maul: { elem: 'shock', kb: 9, heavy: true, stun: 0.4 }, reaper: { elem: 'void', kb: 5 },
   fans: { elem: 'wind', kb: 5 }, sunstaff: { elem: 'holy', kb: 4 }, aegis: { elem: 'normal', kb: 5, stun: 0.35 }, gunblade: { elem: 'blast', kb: 6 }, guitar: { elem: 'sonic', kb: 6, heavy: true },
-  bubble: { elem: 'water', kb: 4 }, cards: { elem: 'normal', kb: 3 }, bow: { elem: 'bleed', kb: 3 }, chrono: { elem: 'time', kb: 4 }, magnet: { elem: 'shock', kb: 5 } };
+  bubble: { elem: 'water', kb: 4 }, cards: { elem: 'normal', kb: 3 }, bow: { elem: 'bleed', kb: 3 }, chrono: { elem: 'time', kb: 4 }, magnet: { elem: 'shock', kb: 5 },
+  yoyo: { elem: 'normal', kb: 4 }, pan: { elem: 'fire', kb: 6, stun: 0.3 }, hive: { elem: 'poison', kb: 3 }, pickaxe: { elem: 'blast', kb: 7, heavy: true }, brush: { elem: 'paint', kb: 4 } };
 const HEAVY_ANIMS = { heavy: 1, slam: 1, jump: 1 };
 const AROUND = { spin: 1, staffSpin: 1 };    // swings that hit all the way round
 // mods: everything that changes how you fight (upgrade picks + armor). dmg: all damage, abil: E/R/T damage, swing: normal attacks,

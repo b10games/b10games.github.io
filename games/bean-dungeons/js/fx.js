@@ -238,7 +238,7 @@ const CYL_GEO = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true); CYL_GEO.transl
 const CONE_GEO = new THREE.ConeGeometry(1, 1, 5); CONE_GEO.translate(0, 0.5, 0);
 const PLANE_GEO = new THREE.PlaneGeometry(1, 1); PLANE_GEO.rotateX(-Math.PI / 2);
 
-const COLS = { fire: ['#fff3c4', '#ff9a2a', '#ff3a10'], poison: ['#f0ffd0', '#7dff4a', '#1f8e3a'], ice: ['#ffffff', '#8ae8ff', '#3a6bff'], shock: ['#ffffff', '#fff27a', '#3a8aff'], bleed: ['#ffe0e0', '#ff3a3a', '#7a0a1a'], blast: ['#fff6d8', '#ffb43a', '#ff4a1a'], void: ['#f6e8ff', '#b46bff', '#4a148c'], holy: ['#ffffff', '#ffe98a', '#ffb43a'], normal: ['#ffffff', '#cfe8ff', '#7aa6ff'], wind: ['#f4fff8', '#8affc8', '#1f9a7a'], sonic: ['#ffffff', '#ff5ab8', '#2ad8ff'] , water: ['#f4ffff', '#6ae4ff', '#1a7ad8'], time: ['#fffbe8', '#ffd86a', '#2ad8c8'] };
+const COLS = { fire: ['#fff3c4', '#ff9a2a', '#ff3a10'], poison: ['#f0ffd0', '#7dff4a', '#1f8e3a'], ice: ['#ffffff', '#8ae8ff', '#3a6bff'], shock: ['#ffffff', '#fff27a', '#3a8aff'], bleed: ['#ffe0e0', '#ff3a3a', '#7a0a1a'], blast: ['#fff6d8', '#ffb43a', '#ff4a1a'], void: ['#f6e8ff', '#b46bff', '#4a148c'], holy: ['#ffffff', '#ffe98a', '#ffb43a'], normal: ['#ffffff', '#cfe8ff', '#7aa6ff'], wind: ['#f4fff8', '#8affc8', '#1f9a7a'], sonic: ['#ffffff', '#ff5ab8', '#2ad8ff'] , water: ['#f4ffff', '#6ae4ff', '#1a7ad8'], time: ['#fffbe8', '#ffd86a', '#2ad8c8'], paint: ['#ffffff', '#ff4ad8', '#4a6aff'] };
 export const ELEM_COLS = COLS;
 // where coins fly to (the game moves it onto your bean every frame) and how many arrived since it last looked
 const HOME = { on: false, x: 0, y: 1, z: 0, got: 0 };

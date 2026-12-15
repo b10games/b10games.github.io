@@ -5,6 +5,8 @@ import { clamp, lerp, damp, dampAngle, wrapAngle, rng, TAU } from './engine.js';
 import { ellipseSdf } from './maps.js';
 import { rollLoot, mapSet, TIER } from './armor.js';
 import { HAZARD, TRAIT, stepHazards, traitSpawn, traitKill, bubbleAbsorb, maybeDig, digStep } from './hazards.js';
+// the colours a painted pea is splashed with (Paint Brush): pink, blue, yellow or green, one per pea
+export const PAINT_TINT = [[1, 0.3, 0.85], [0.35, 0.55, 1], [1, 0.85, 0.2], [0.4, 1, 0.5]];
 
 // Easy / Medium / Hard: how many waves, how soon the nastier peas show up, coins, and a challenge factor (k)
 export const DIFF = {
@@ -245,7 +247,7 @@ export class Sim {
     // status effects
     this.dots(e, dt); if (e.st === 'dead') return;
     if (e.frenzyT > 0) e.frenzyT -= dt;
-    e.slowT = Math.max(0, e.slowT - dt); e.freezeT = Math.max(0, e.freezeT - dt); if (e.curseT > 0) e.curseT -= dt; e.stunT = Math.max(0, e.stunT - dt); e.shockT = Math.max(0, e.shockT - dt);
+    e.slowT = Math.max(0, e.slowT - dt); e.freezeT = Math.max(0, e.freezeT - dt); if (e.curseT > 0) e.curseT -= dt; if (e.paintT > 0) e.paintT -= dt; e.stunT = Math.max(0, e.stunT - dt); e.shockT = Math.max(0, e.shockT - dt);
     const held = e.freezeT > 0 || e.stunT > 0 || e.shockT > 0;
     e.wob = e.stunT > 0 || e.shockT > 0 ? e.wob + dt : 0;
     let mx = 0, mz = 0, face = null, spd = e.spd * (e.slowT > 0 ? 1 - e.slowK : 1) * (e.poison > 0 ? 0.85 : 1) * (e.frenzyT > 0 ? 1.45 : 1);
@@ -351,6 +353,7 @@ export class Sim {
     else if (e.poison > 0) { t[0] = 0.45; t[1] = 1; t[2] = 0.25; t[3] = 0.3 + pulse * 0.15; }
     else if (e.bleed > 0) { t[0] = 1; t[1] = 0.12; t[2] = 0.2; t[3] = 0.25 + pulse * 0.15; }
     else if (e.curseT > 0) { t[0] = 1; t[1] = 0.78; t[2] = 0.22; t[3] = 0.3 + pulse * 0.22; }
+    else if (e.paintT > 0) { const p = PAINT_TINT[(e.id | 0) % 4]; t[0] = p[0]; t[1] = p[1]; t[2] = p[2]; t[3] = 0.42 + pulse * 0.12; }
     else if (e.slowT > 0) { t[0] = 0.55; t[1] = 0.85; t[2] = 1; t[3] = 0.3; }
     else if (e.frenzyT > 0) { t[0] = 0.55; t[1] = 0.95; t[2] = 1; t[3] = 0.3 + pulse * 0.35; }
     else if (e.vol) { t[0] = 1; t[1] = 0.5; t[2] = 0.12; t[3] = 0.12 + pulse * 0.2; }
@@ -365,7 +368,7 @@ export class Sim {
   // h: { dmg, elem, crit, kb, kx, kz, stun, slow: [k, t], freeze, dot, pid, up (launch) }
   damage(e, h) {
     if (!e || e.st === 'dead' || e.st === 'rise' && e.spawn < 0.5) return 0;
-    let d = h.dmg * (e.freezeT > 0 && !h.dot ? 1.25 : 1) * (e.curseT > 0 ? 1.15 : 1);
+    let d = h.dmg * (e.freezeT > 0 && !h.dot ? 1.25 : 1) * (e.curseT > 0 ? 1.15 : 1) * (e.paintT > 0 ? 1.2 : 1);
     if (h.rend) d = Math.min(d, e.max * (e.boss ? 0.01 : 0.04));     // armor: Void Rend tears away a share of the pea's HP
     if (h.exe && !e.boss && !h.dot && e.hp < e.max * 0.205) d = Math.max(d, e.hp);   // upgrade: Reaper's Mark (peas under 20% HP die at once)
     if (h.curse && !h.dot) e.curseT = Math.max(e.curseT || 0, 4);   // armor: Sand Curse (15% more damage from everyone)
@@ -391,6 +394,8 @@ export class Sim {
     // water drags the pea (slower for a moment, and pushed further), time slows it down a lot
     if (el === 'water' && !h.dot && !e.boss) { e.slowT = Math.max(e.slowT, 1.5); e.slowK = Math.max(e.slowK, 0.3); }
     if (el === 'time' && !h.dot && !e.boss) { e.slowT = Math.max(e.slowT, 1.8); e.slowK = Math.max(e.slowK, 0.45); }
+    // paint marks the pea for 4 s: it takes 20% more damage from everyone (bosses too)
+    if (el === 'paint' && !h.dot) e.paintT = Math.max(e.paintT || 0, 4 * (h.durK || 1));
     if (!e.boss && h.kb) {
       const k = h.kb * (e.K.heavy ? 0.35 : 1) * (e.elite ? 0.6 : 1) * (el === 'wind' ? 1.35 : el === 'water' ? 1.2 : 1);
       e.kvx += (h.kx || 0) * k; e.kvz += (h.kz || 0) * k;
@@ -425,7 +430,7 @@ export class Sim {
     const E = [];
     for (const e of this.enemies) E.push([e.id, e.v, Math.round(e.x * 100) / 100, Math.round(e.z * 100) / 100, Math.round(e.rot * 100) / 100, Math.round(e.hpf * 1000) / 1000,
       { rise: 0, move: 1, wind: 2, lunge: 3, rec: 4, dead: 5 }[e.st] ?? 1, Math.round(e.atk * 100) / 100, Math.round(e.walk * 100) / 100, e.elite ? 1 : 0,
-      (e.freezeT > 0 ? 1 : 0) | (e.burn > 0 ? 2 : 0) | (e.poison > 0 ? 4 : 0) | (e.bleed > 0 ? 8 : 0) | (e.shockT > 0 || e.stunT > 0 ? 16 : 0) | (e.slowT > 0 ? 32 : 0) | (e.cursed ? 64 : 0) | (e.bub > 0 ? 128 : 0) | (e.vol ? 256 : 0) | (e.frenzyT > 0 ? 512 : 0) | (e.shade ? 1024 : 0) | (e.dig ? 2048 : 0) | (e.curseT > 0 ? 4096 : 0),
+      (e.freezeT > 0 ? 1 : 0) | (e.burn > 0 ? 2 : 0) | (e.poison > 0 ? 4 : 0) | (e.bleed > 0 ? 8 : 0) | (e.shockT > 0 || e.stunT > 0 ? 16 : 0) | (e.slowT > 0 ? 32 : 0) | (e.cursed ? 64 : 0) | (e.bub > 0 ? 128 : 0) | (e.vol ? 256 : 0) | (e.frenzyT > 0 ? 512 : 0) | (e.shade ? 1024 : 0) | (e.dig ? 2048 : 0) | (e.curseT > 0 ? 4096 : 0) | (e.paintT > 0 ? 8192 : 0),
       Math.round(e.scale * 100) / 100, Math.round(e.y * 100) / 100, Math.round(e.dead * 100) / 100, Math.round(e.spawn * 100) / 100, e.boss ? 1 : 0]);
     return { t: this.t, E, phase: this.phase, room: this.room, wave: this.wave, coins: this.coins };
   }

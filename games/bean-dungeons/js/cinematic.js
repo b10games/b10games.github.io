@@ -1,4 +1,4 @@
-// The twenty-five ultimate cinematics. When anyone presses V the whole dungeon freezes, every machine plays the same
+// The thirty ultimate cinematics. When anyone presses V the whole dungeon freezes, every machine plays the same
 // short film from the same camera at the same moment (the leader picks the start time), and when it ends
 // the damage lands and everything continues exactly where it stopped.
 import { THREE, clamp, lerp, rand, TAU, damp, T, G, fxLayer } from './engine.js';
@@ -7,6 +7,9 @@ import { WEAPONS } from './weapons.js';
 import { ULTS, EVOLVE, TIERS, rune, eqBars, notes as noteFx, ampMesh } from './abilities.js';
 import { ELEM_COLS, PF } from './fx.js';
 import { cardMesh, clockMesh, arrowMesh, gearMesh, SUITS, CARD as CARD_C, HUNT as HUNT_C, MAG as MAG_C, GOLD as GOLD_C } from './arsenal.js';
+import { PLANE as FPLANE, yoyoMesh, cometMesh, beeMesh, queenMesh, hiveMesh, flap, panMesh, potMesh, dynamiteMesh, frameMesh, paintMat, splatTex, starBurst, paintBurst, honeyDrops, gemRain, fuseSparks,
+  STAR as STAR_C, HONEY as HONEY_C, CHEF as CHEF_C, PAINTS } from './armory.js';
+import { mk, BEAM, BOX, GEM, SPH, CYL, CONE } from './evolved.js';
 
 const sm = k => k * k * (3 - 2 * k);
 const SPHG = new THREE.SphereGeometry(1, 16, 12), CONEG = new THREE.ConeGeometry(1, 1, 7), TORG = new THREE.TorusGeometry(1, 0.03, 6, 48);
@@ -188,6 +191,33 @@ function centroid(c, d = 5) {
   let x = 0, z = 0; for (const Tg of c.tg) { x += Tg.e.x; z += Tg.e.z; }
   return [x / c.tg.length, z / c.tg.length];
 }
+// ---------- for the five newest films (their props live in armory.js) ----------
+function addObj(c, o) { c.g.stage.scene.add(o); c.objs.push(o); return o; }
+// point a unit beam (0..1 along +Z) from a to b
+function aimBeam(s, ax, ay, az, bx, by, bz, w) { s.position.set(ax, ay, az); s.scale.set(w, w, Math.max(0.05, Math.hypot(bx - ax, by - ay, bz - az))); s.lookAt(bx, by, bz); }
+// turn the bean (and the film) toward (x, z)
+function faceTo(c, x, z) { if (c.tg.length && Math.hypot(x - c.x, z - c.z) > 1.5) { c.yaw = Math.atan2(x - c.x, z - c.z); c.B.yaw = c.yaw; } }
+// a splat of paint on the floor
+function filmSplat(c, x, z, r, col) {
+  const m = addObj(c, new THREE.Mesh(FPLANE, paintMat(col, 0.92, splatTex()))), t0 = c.t;
+  m.position.set(x, 0.07 + Math.random() * 0.012, z); m.rotation.y = rand(0, TAU); m.renderOrder = 1; m.scale.setScalar(0.01);
+  c.span(t0, t0 + 0.12, k => m.scale.setScalar(Math.max(0.01, r * 2 * sm(k))));
+  return m;
+}
+// colour a pea for the rest of the film (its own colour comes back when the film ends)
+const _pc = new THREE.Color();
+function paintPea(Tg, col, a = 0.75) { if (!Tg.e.tint) return; _pc.set(col); Tg.e.tint.splice(0, 4, _pc.r, _pc.g, _pc.b, a); }
+// a glowing crack in the floor from (x0, z0) to (x1, z1) that zigzags and opens up from t0
+function floorCrack(c, x0, z0, x1, z1, n, t0, col = '#ffb84a', w = 0.22) {
+  let px = x0, pz = z0; const dx = (x1 - x0) / n, dz = (z1 - z0) / n, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
+  for (let j = 1; j <= n; j++) {
+    const off = j < n ? rand(-0.45, 0.45) * L : 0, qx = x0 + dx * j + nx * off, qz = z0 + dz * j + nz * off, len = Math.hypot(qx - px, qz - pz);
+    const m = addObj(c, mk(BOX, G(col, { add: true, opacity: 0.9 }), w, 0.02, 0.01, (px + qx) / 2, 0.065, (pz + qz) / 2)); m.rotation.y = Math.atan2(qx - px, qz - pz); m.visible = false;
+    const t = t0 + j * 0.025; c.span(t, t + 0.06, k => { m.visible = true; m.scale.z = Math.max(0.01, len * k); });
+    px = qx; pz = qz;
+  }
+}
+const PITG = new THREE.CylinderGeometry(1, 1, 1, 40);
 // the rings of the magnetic star (Magnetar)
 const STAR_TOR = new THREE.TorusGeometry(1, 0.06, 8, 56);
 
@@ -270,6 +300,7 @@ class Ctx {
   hitT(T, k = 1) { T.e.hit = Math.max(T.e.hit || 0, k); }
   burstAt(T, type, o = {}) { this.fx.burst(type, T.e.x, this.ty(T), T.e.z, o); }
   elem(T, el = this.U.elem, n = 8) {
+    if (el === 'paint') { paintBurst(this, T.e.x, T.e.z, 1.6, n + 4, this.ty(T)); this.burstAt(T, 'hit', { cols: ELEM_COLS.paint, scale: 1.2 }); return; }
     const t = { fire: 'fire', poison: 'poison', ice: 'ice', shock: 'shock', bleed: 'bleed', void: 'magic', holy: 'magic', wind: 'sparks', sonic: 'magic', water: 'magic', time: 'magic' }[el] || 'hit';
     this.burstAt(T, t, { n, cols: ELEM_COLS[el] }); this.burstAt(T, 'hit', { cols: ELEM_COLS[el] || this.cols, scale: 1.2 });
   }
@@ -324,7 +355,7 @@ class Ctx {
   cleanup() {
     for (const T of this.tg) { const e = T.e; e.x = T.x; e.y = T.y; e.z = T.z; e.rot = T.rot; e.hit = Math.max(T.hit, 0.6); if (T.tint && e.tint) e.tint.splice(0, 4, ...T.tint); if (e.tx !== undefined) { e.tx = T.x; e.tz = T.z; } }
     for (const o of this.clones) { o.b.dispose(); this.fx.removeTrail(o.tr); }
-    for (const o of this.objs) { o.removeFromParent(); o.traverse(m => { if (m.geometry && m.geometry.userData.film) m.geometry.dispose(); }); }
+    for (const o of this.objs) { o.removeFromParent(); o.traverse(m => { if (m.geometry && m.geometry.userData.film) m.geometry.dispose(); const M = m.material; if (M && M.userData && M.userData.own) M.dispose(); }); }
     this.clones.length = 0; this.objs.length = 0;
   }
 }
@@ -513,10 +544,53 @@ const STRIKE = {
       c.at(t + d + 0.18, () => { c.burstAt(T, 'bleed', { n: 4 }); c.fx.burst('hit', tx, y, tz, { cols, scale: 0.9 }); c.hitT(T); if (j === 0 && i % 2 === 0) c.sfx('arrow', 0.8, x, z); });
     }
     c.at(t + 0.3, () => { c.fx.ring({ x, z, r0: 0.3, r1: 2.2, dur: 0.35, cols }); c.light(x, z, cols[1], 6, 8, 0.3); });
+  },
+  // a blazing comet falls out of the night sky onto it
+  comets(c, Tg, E, i) {
+    const x = Tg.e.x, z = Tg.e.z, y = c.ty(Tg), t = c.t, cols = E.cols, a = rand(0, TAU), sx = x + Math.cos(a) * 5, sz = z + Math.sin(a) * 5, m = addObj(c, cometMesh(0.42));
+    m.position.set(sx, 12, sz); m.lookAt(x, y, z);
+    c.span(t, t + 0.26, k => { const u = k * k; m.visible = k < 1; m.position.set(lerp(sx, x, u), lerp(12, y, u), lerp(sz, z, u)); if (Math.random() < 0.7) c.fx.spawn({ x: m.position.x, y: m.position.y, z: m.position.z, life: 0.35, s0: 0.3, s1: 0.03, col: cols[1 + (i % 2)], f: PF.star }); });
+    c.at(t + 0.26, () => { starBurst(c, x, z, 1.4, 8, y); c.fx.ring({ x, z, r0: 0.3, r1: 2.4, dur: 0.35, cols }); c.hitT(Tg); c.elem(Tg, E.el, 6); c.light(x, z, cols[1], 7, 9, 0.3); if (i % 2 === 0) c.sfx('chime', 0.6, x, z); });
+  },
+  // a cloud of bees streams in from every side and stings it
+  bees(c, Tg, E, i) {
+    const x = Tg.e.x, z = Tg.e.z, y = c.ty(Tg), t = c.t, cols = E.cols, B = [];
+    for (let j = 0; j < 6; j++) { const a = j / 6 * TAU + rand(-0.3, 0.3), r = rand(3, 4.5), b = addObj(c, beeMesh(2.4)); B.push([b, x + Math.cos(a) * r, rand(1.5, 4), z + Math.sin(a) * r, rand(0, TAU)]); b.visible = false; }
+    c.span(t, t + 0.3, k => { const u = sm(k); for (const [b, bx, by, bz, o] of B) { b.visible = k < 1; b.position.set(lerp(bx, x, u) + Math.sin(c.t * 40 + o) * 0.1, lerp(by, y, u), lerp(bz, z, u)); if (k < 0.95) b.lookAt(x, y, z); flap(b, c.t + o); } });
+    c.at(t + 0.3, () => { c.burstAt(Tg, 'poison', { n: 8 }); honeyDrops(c, x, z, 1.4, 6); c.fx.ring({ x, z, r0: 0.3, r1: 2.2, dur: 0.35, cols }); c.hitT(Tg); c.elem(Tg, E.el, 6); c.light(x, z, cols[1], 6, 8, 0.3); if (i % 2 === 0) c.sfx('buzz', 0.6, x, z); });
+  },
+  // a giant red-hot frying pan comes down and BONKs it
+  pans(c, Tg, E, i) {
+    const x = Tg.e.x, z = Tg.e.z, y = c.ty(Tg), t = c.t, cols = E.cols, g = addObj(c, new THREE.Group()), m = panMesh(1.25);
+    m.rotation.x = Math.PI; g.add(m); g.position.set(x, y + 4, z); g.rotation.y = rand(0, TAU);
+    c.span(t, t + 0.2, k => { g.position.y = lerp(y + 4, y + 0.95, k * k); g.rotation.z = (1 - k) * 0.8; });
+    c.at(t + 0.2, () => { c.burstAt(Tg, 'fire', { n: 6 }); c.burstAt(Tg, 'hit', { cols, scale: 1.4 }); c.fx.ring({ x, z, r0: 0.3, r1: 2.4, dur: 0.35, cols }); c.hitT(Tg); c.elem(Tg, E.el, 6); c.shake(0.25); c.light(x, z, cols[1], 7, 9, 0.3); if (i % 2 === 0) c.sfx('bonk', 0.8, x, z); });
+    c.span(t + 0.2, t + 0.45, k => { g.position.y = y + 0.95 + k * 1.5; g.scale.setScalar(Math.max(0.01, 1 - k)); });
+    c.span(t + 0.2, t + 0.45, k => { Tg.e.y = Tg.y + Math.sin(k * Math.PI) * 0.5; });
+  },
+  // giant glowing crystals burst out of the ground under it and throw it up
+  crystals(c, Tg, E, i) {
+    const x = Tg.e.x, z = Tg.e.z, t = c.t, cols = E.cols, g = addObj(c, new THREE.Group());
+    for (let j = 0; j < 5; j++) {
+      const a = j / 5 * TAU + rand(-0.3, 0.3), r = j ? 0.75 : 0, h = j ? rand(1.4, 2.2) : 3.2, k = mk(GEM, j % 2 ? G(cols[1]) : T(cols[2], { emissive: cols[1], ei: 0.6 }), 0.34, h, 0.34, Math.cos(a) * r, 0, Math.sin(a) * r);
+      if (j) k.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); g.add(k);
+    }
+    g.position.set(x, 0, z); g.scale.set(1, 0.01, 1);
+    c.span(t, t + 0.16, k => g.scale.set(1, Math.max(0.01, sm(k)), 1));
+    c.at(t + 0.08, () => { c.fx.burst('debris', x, 0.2, z, { n: 6 }); c.fx.burst('ice', x, 1, z, { n: 6 }); c.fx.ring({ x, z, r0: 0.3, r1: 2.4, dur: 0.35, cols }); c.hitT(Tg); c.elem(Tg, E.el, 6); c.light(x, z, cols[1], 7, 9, 0.3); if (i % 2 === 0) c.sfx('shatter', 0.6, x, z); });
+    c.span(t + 0.08, t + 0.5, k => { Tg.e.y = Tg.y + Math.sin(k * Math.PI) * 1.3; });
+    c.span(t + 0.5, t + 0.75, k => g.scale.setScalar(Math.max(0.01, 1 - k)));
+  },
+  // a giant blob of paint falls on it and splashes all over the floor
+  splats(c, Tg, E, i) {
+    const x = Tg.e.x, z = Tg.e.z, y = c.ty(Tg), t = c.t, col = PAINTS[i % PAINTS.length], b = addObj(c, mk(SPH, T(col, { emissive: col, ei: 0.45 }), 0.7));
+    b.position.set(x, 11, z);
+    c.span(t, t + 0.26, k => { b.visible = k < 1; b.position.y = lerp(11, y, k * k); b.scale.set(0.7 - k * 0.15, 0.7 + k * 0.5, 0.7 - k * 0.15); });
+    c.at(t + 0.26, () => { filmSplat(c, x, z, 1.5, col); paintBurst(c, x, z, 1.8, 10, y); paintPea(Tg, col); c.fx.ring({ x, z, r0: 0.3, r1: 2.4, dur: 0.35, cols: ['#ffffff', col, col] }); c.hitT(Tg); c.light(x, z, col, 6, 8, 0.3); if (i % 2 === 0) c.sfx('splat', 0.7, x, z); });
   }
 };
 
-// ---------- the twenty-five films ----------
+// ---------- the thirty films ----------
 const SCRIPTS = {
   // Basic Sword: a pillar of holy light, a leap and a giant judgment strike
   heros_judgment(c) {
@@ -1493,5 +1567,360 @@ const SCRIPTS = {
     c.span(2.35, 2.95, k => { const u = sm(k); for (const o of orb) { const e = o.Tg.e; e.x = lerp(o.px, o.Tg.x, u); e.z = lerp(o.pz, o.Tg.z, u); e.y = lerp(o.py, o.Tg.y, u) + Math.sin(k * Math.PI) * 2.2; e.rot += 0.3; } });
     c.span(2.4, 2.75, k => { c.B.y = 3.2 * (1 - k * k); });
     c.at(2.75, () => { c.B.y = 0; c.anim('slam', { dur: 0.3 }); c.fx.burst('dust', c.x, 0.1, c.z, { n: 12 }); c.fx.ring({ x: c.x, z: c.z, r0: 0.3, r1: 3, dur: 0.4, cols: BLUE }); c.sfx('land', 0.8); });
+  },
+  // Comet Yo-Yo: the yo-yo loops round the bean until the sky turns to night, glowing strings tie up every pea and yank
+  // them into the sky, and the yo-yo falls back on them all as a giant falling star
+  starfall_trick(c) {
+    const S = STAR_C, N = c.tg.length, H = 6.2, HC = H + 0.8; c.dur = 3.25; c.P.dark = 0.42; c.P.sat = 0.8; c.P.tint.set('#4a4aff'); c.P.tintK = 0.08; c.P.aberr = 0.004;
+    const [ax, az] = centroid(c); faceTo(c, ax, az);
+    const D = Math.max(3, Math.hypot(ax - c.x, az - c.z)), fx_ = Math.sin(c.yaw), fz_ = Math.cos(c.yaw), sx_ = Math.cos(c.yaw), sz_ = -Math.sin(c.yaw);
+    c.cam([[0, 0.55, 4.6, 1.3, 1.6, 46], [0.85, 0.8, 6, 1.8, 2.4, 50], [0.87, 2.75, 6.5, 0.9, 3.4, 56, D, 1], [1.55, 2.85, 7.5, 0.6, 6, 60, D],
+      [1.57, 2.4, 9, 1.2, 6.6, 58, D, 1], [2.1, 2.3, 10, 1.6, 7.4, 58, D], [2.12, 1.3, 16, 2.2, 8.5, 60, D, 1], [2.5, 1.2, 15, 2.6, 6.5, 56, D],
+      [2.52, 0.8, 17, 11.5, 0, 42, D * 0.6, 1], [3.25, 0.9, 18, 12, 0, 40, D * 0.6]]);
+    c.slow(2.42, 2.6, 0.25);
+    // the bean's own yo-yo hides while the film's one is out
+    const w = c.bean && c.bean.wpn && c.bean.wpn[0]; if (w && w.userData.yo) w.userData.away = performance.now() + 3400;
+    // around the world: the yo-yo loops faster and faster in front of the bean
+    const yo = addObj(c, yoyoMesh(0.9)), str = addObj(c, mk(BEAM, G('#e8f4ff', { add: true, opacity: 0.85 }), 0.03, 0.03, 1));
+    const hand = () => [c.B.x + Math.sin(c.B.yaw) * 0.45, c.B.y + 1.2, c.B.z + Math.cos(c.B.yaw) * 0.45];
+    let ang = 0, spin = 0, yx = c.x, yy = 1, yz = c.z;
+    c.anim('twirl', { dur: 0.9 }); c.sfx('yoyo', 1); c.sfx('whirr', 0.7);
+    c.at(0.45, () => c.sfx('whirr', 0.9));
+    c.span(0, 1.95, (k, dt) => {
+      if (c.t >= 1.95) return;
+      const sp = 7 + 15 * clamp(c.t / 0.9, 0, 1); ang += dt * sp; spin += dt * sp * 3;
+      const [hx, hy, hz] = hand(), f = Math.sin(ang) * 1.7 + 0.5, u = 1.15 - Math.cos(ang) * 1.7;
+      yx = hx + Math.sin(c.B.yaw) * f; yy = Math.max(0.35, hy + u - 0.3); yz = hz + Math.cos(c.B.yaw) * f;
+      yo.position.set(yx, yy, yz); yo.rotation.set(spin, c.B.yaw, 0, 'YXZ'); aimBeam(str, hx, hy, hz, yx, yy, yz, 0.03);
+      if (Math.random() < 0.9) c.fx.spawn({ x: yx, y: yy, z: yz, vx: rand(-0.4, 0.4), vy: rand(-0.2, 0.5), vz: rand(-0.4, 0.4), life: rand(0.3, 0.6), s0: rand(0.16, 0.32), s1: 0.02, col: S[(Math.random() * 3) | 0], f: PF.star });
+    });
+    // the night falls: the sky fills with stars
+    c.span(0.45, 0.8, k => { c.P.dark = lerp(0.42, 0.72, k); c.P.tintK = lerp(0.08, 0.3, k); });
+    c.at(0.5, () => {
+      c.flash('#c8d8ff', 0.35); c.shake(0.3); c.sfx('surge', 0.8); c.sfx('chime', 0.6);
+      rune(c.fx, ax, az, Math.min(c.r, 9), S[1], 2.7, { y: 11, spin: 0.5, a: 0.8 });
+      for (let i = 0, n = c.fx.n(70); i < n; i++) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * (c.r + 4); c.fx.spawn({ x: ax + Math.cos(a) * r, y: rand(8, 15), z: az + Math.sin(a) * r, life: rand(2.3, 2.8), s0: rand(0.14, 0.36), s1: rand(0.05, 0.2), col: S[i % 3], f: PF.star, vr: rand(-1, 1) }); }
+      c.light(ax, az, S[1], 6, 30, 2.4, 10);
+    });
+    // a glowing string shoots out to every pea
+    const step = N > 1 ? Math.min(0.05, 0.5 / (N - 1)) : 0, hang = [];
+    c.at(0.9, () => { c.anim('raise', { dur: 0.6, hold: true }); c.sfx('twang', 0.8); c.sfx('chime', 0.5); });
+    c.tg.forEach((Tg, i) => {
+      const a = i * 2.4, rr = N > 1 ? 0.8 + 0.5 * Math.sqrt(i) : 0, t0 = 0.92 + i * step;
+      hang.push({ Tg, x: ax + Math.cos(a) * rr, y: H + (i % 3) * 0.45 - 0.45, z: az + Math.sin(a) * rr });
+      const s = addObj(c, mk(BEAM, G('#e8f4ff', { add: true, opacity: 0.8 }), 0.022, 0.022, 1)); s.visible = false;
+      c.span(t0, 1.95, () => {
+        s.visible = c.t < 1.95; if (!s.visible) return;
+        const [hx, hy, hz] = hand(), e = Tg.e, u = Math.min(1, (c.t - t0) / 0.12);
+        aimBeam(s, hx, hy, hz, lerp(hx, e.x, u), lerp(hy, (e.y || 0) + 0.8, u), lerp(hz, e.z, u), 0.022);
+      });
+      c.at(t0 + 0.12, () => { c.hitT(Tg, 0.6); starBurst(c, Tg.e.x, Tg.e.z, 0.8, 4, c.ty(Tg)); if (i % 3 === 0) c.sfx('twang', 0.45, Tg.e.x, Tg.e.z); });
+    });
+    // one yank: every pea flies up into the night sky
+    c.at(1.5, () => { c.anim('uppercut', { dur: 0.4 }); c.sfx('whoosh', 1); c.sfx('yoyo', 0.8); c.shake(0.4); });
+    c.span(1.5, 1.85, (k, dt) => { const u = sm(k); for (const h of hang) { const e = h.Tg.e; e.x = lerp(h.Tg.x, h.x, u); e.z = lerp(h.Tg.z, h.z, u); e.y = lerp(h.Tg.y, h.y, u) + Math.sin(k * Math.PI) * 0.8; e.rot = (e.rot || 0) + dt * 12; } });
+    c.span(1.85, 2.5, (k, dt) => { for (const h of hang) { const e = h.Tg.e; e.x = h.x; e.z = h.z; e.y = h.y + Math.sin(c.t * 9 + h.x) * 0.12; e.rot = (e.rot || 0) + dt * 5; } });
+    // the yo-yo is flung up into the stars and comes back down as a falling star
+    let fx0 = 0, fy0 = 0, fz0 = 0;
+    c.at(1.95, () => { fx0 = yx; fy0 = yy; fz0 = yz; str.visible = false; c.anim('raise', { dur: 0.55, hold: true }); c.sfx('throw', 0.9); c.sfx('whoosh', 0.8); });
+    c.span(1.95, 2.12, k => { yo.visible = k < 1; yo.position.set(lerp(fx0, ax, k), lerp(fy0, 24, k * k), lerp(fz0, az, k)); if (Math.random() < 0.9) c.fx.spawn({ x: yo.position.x, y: yo.position.y, z: yo.position.z, life: 0.5, s0: 0.3, s1: 0.03, col: S[1], f: PF.star }); });
+    const cm = addObj(c, cometMesh(1.5)), sx = ax + sx_ * 11 - fx_ * 4, sz = az + sz_ * 11 - fz_ * 4; cm.visible = false;
+    c.at(2.12, () => { cm.visible = true; c.sfx('ultcharge', 0.8); c.sfx('whistle', 0.7, ax, az); c.flash('#ffffff', 0.25); });
+    c.span(2.12, 2.5, k => {
+      if (c.t >= 2.5) return;
+      const u = k * k, x = lerp(sx, ax, u), y = lerp(18, HC, u), z = lerp(sz, az, u);
+      cm.position.set(x, y, z); cm.lookAt(ax, HC, az); cm.scale.setScalar(0.6 + 0.6 * k);
+      for (let j = 0; j < 3; j++) c.fx.spawn({ x: x + rand(-0.6, 0.6), y: y + rand(-0.6, 0.6), z: z + rand(-0.6, 0.6), life: rand(0.4, 0.8), s0: rand(0.3, 0.6), s1: 0.05, col: S[j], f: PF.star, vr: rand(-4, 4) });
+    });
+    // the star hits them all at once
+    c.at(2.5, () => {
+      cm.visible = false; c.anim('slam', { dur: 0.35 }); c.impacts(3); c.flash('#ffffff', 0.9); c.shake(1.6); c.sfx('ultboom', 1.4); c.sfx('nova', 1); c.sfx('chime', 0.8);
+      c.fx.dome({ x: ax, y: HC, z: az, r0: 1, r1: 5.5, dur: 0.6, col: S[1], rim: '#ffffff', squash: 1 });
+      c.fx.dome({ x: ax, y: 0, z: az, r0: 1, r1: c.r * 0.85, dur: 0.85, col: S[2], rim: '#ffffff', squash: 0.55 });
+      c.fx.ring({ x: ax, z: az, r0: 1, r1: c.r * 1.1, dur: 0.8, cols: S, a: 1.8 });
+      c.fx.pillar({ x: ax, z: az, r: 1.4, h: 16, dur: 0.7, col: S[1], rim: '#ffffff' });
+      starBurst(c, ax, az, 5, 40, HC);
+      for (const h of hang) { c.hitT(h.Tg); c.elem(h.Tg, 'normal', 8); }
+      c.light(ax, az, S[1], 16, 30, 1.0, HC);
+    });
+    c.span(2.5, 2.9, k => { c.P.dark = lerp(0.72, 0.4, k); c.P.tintK = lerp(0.3, 0.1, k); });
+    // and they all fall back down
+    c.span(2.5, 3.05, k => { const u = sm(k); for (const h of hang) { const e = h.Tg.e; e.x = lerp(h.x, h.Tg.x, u); e.z = lerp(h.z, h.Tg.z, u); e.y = lerp(h.y, h.Tg.y, k * k); } });
+    c.at(3.05, () => { for (const h of hang) c.fx.burst('dust', h.Tg.x, 0.1, h.Tg.z, { n: 4 }); c.shake(0.5); c.sfx('thud', 0.9, ax, az); });
+  },
+  // Hive Staff: a giant hive bursts out of the ground, the queen bee rises out of it, her swarm dives through every pea
+  // one after another and she drops a giant drop of honey on them all
+  royal_swarm(c) {
+    const HO = HONEY_C, N = c.tg.length; c.dur = 3.3; c.P.dark = 0.36; c.P.sat = 0.9; c.P.tint.set('#ffc83a'); c.P.tintK = 0.2;
+    const [ax, az] = centroid(c); faceTo(c, ax, az);
+    const fx_ = Math.sin(c.yaw), fz_ = Math.cos(c.yaw), sx_ = Math.cos(c.yaw), sz_ = -Math.sin(c.yaw);
+    const hx = c.x - fx_ * 1.4 - sx_ * 2.6, hz = c.z - fz_ * 1.4 - sz_ * 2.6, hy = 3.0, face = Math.atan2(ax - hx, az - hz);
+    c.cam([[0, 0.5, 5.5, 1.3, 1.6, 46], [0.55, 0.65, 8, 1.6, 2.6, 50], [0.6, 0.3, 7.5, 0.8, 4.4, 56, 0, 1], [1.15, 0.45, 8, 1.0, 5.4, 56],
+      [1.17, 1.5, 13, 5, 1, 52, 0, 1], [2.1, 1.8, 12.5, 4.6, 1, 52], [2.12, 0.9, 15, 7, 4, 50, 0, 1], [2.6, 0.8, 16, 8, 1.6, 48],
+      [2.62, 0.7, 17, 11.5, 0, 42, 0, 1], [3.3, 0.8, 18, 12, 0, 40]]);
+    c.at(0.6, () => { c.ax = hx; c.az = hz; });
+    c.at(1.17, () => { c.ax = ax; c.az = az; });
+    c.slow(2.55, 2.7, 0.3);
+    // the hive bursts out of the ground
+    const hive = addObj(c, hiveMesh(1.5)); hive.position.set(hx, -3.4, hz); hive.rotation.y = face;
+    c.anim('plant', { dur: 0.5 }); c.sfx('charge', 0.6);
+    c.at(0.22, () => { c.shake(0.7); c.sfx('rumble', 1, hx, hz); c.sfx('bslam', 0.6, hx, hz); c.fx.burst('debris', hx, 0.2, hz, { n: 18 }); c.fx.burst('dust', hx, 0.1, hz, { n: 16, scale: 1.6 }); c.fx.ring({ x: hx, z: hz, r0: 0.5, r1: 4, dur: 0.5, cols: HO }); });
+    c.span(0.22, 0.5, k => { hive.position.y = -3.4 + 3.4 * (1 - Math.pow(1 - k, 3)) + Math.sin(k * Math.PI) * 0.5; });
+    // the queen rises out of it
+    const queen = addObj(c, queenMesh()), qp = [hx, hy, hz]; queen.scale.setScalar(3); queen.visible = false;
+    c.at(0.55, () => { queen.visible = true; c.sfx('buzz', 1, hx, hz); c.sfx('surge', 0.6); c.light(hx, hz, HO[1], 9, 16, 1.4, 5); });
+    c.span(0.55, 2.0, () => {
+      const t = c.t - 0.55, up = sm(Math.min(1, t / 0.55));
+      qp[0] = hx; qp[1] = hy + 2.6 * up + Math.sin(t * 5) * 0.15; qp[2] = hz;
+      queen.position.set(qp[0], qp[1], qp[2]); queen.rotation.y = face + Math.sin(t * 3) * 0.2; flap(queen, c.t);
+      if (Math.random() < 0.5) c.fx.spawn({ x: qp[0] + rand(-1, 1), y: qp[1] + rand(-0.5, 0.8), z: qp[2] + rand(-1, 1), vy: rand(0.2, 1), life: 0.6, s0: 0.25, s1: 0.04, col: HO[(Math.random() * 2) | 0], f: PF.star });
+    });
+    c.at(0.98, () => { c.fx.ring({ x: hx, z: hz, r0: 0.5, r1: 5, dur: 0.5, cols: HO }); c.fx.burst('magic', qp[0], qp[1] + 1, qp[2], { cols: HO, n: 14, scale: 1.4 }); c.sfx('chime', 0.7); c.flash(HO[1], 0.25); });
+    // the swarm: out of the hive and through every pea, one after another
+    const order = c.tg.slice().sort((a, b) => Math.atan2(a.x - ax, a.z - az) - Math.atan2(b.x - ax, b.z - az));
+    const pts = [new THREE.Vector3(hx + Math.sin(face) * 1.6, 1.4, hz + Math.cos(face) * 1.6)];
+    for (const Tg of order) pts.push(new THREE.Vector3(Tg.x, Tg.y + 0.9, Tg.z));
+    if (!order.length) { const [px, pz] = c.fwd(6); pts.push(new THREE.Vector3(px, 1.2, pz)); }
+    pts.push(new THREE.Vector3(ax, 7, az));
+    const path = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), M = pts.length - 1, t0 = 1.15, T1 = 2.05, bees = [];
+    for (let j = 0; j < 34; j++) { const b = addObj(c, beeMesh(2.2)); b.visible = false; bees.push({ b, d: j * 0.011, o: rand(0, TAU), r: rand(0.15, 0.55) }); }
+    c.at(t0, () => { c.sfx('buzz', 1); c.sfx('whoosh', 0.6); c.anim('staffSpin', { dur: 0.8 }); });
+    c.span(t0, T1 + 0.4, () => {
+      const u0 = (c.t - t0) / (T1 - t0);
+      for (const B of bees) {
+        const u = u0 - B.d; B.b.visible = u > 0 && u < 1; if (!B.b.visible) continue;
+        const p = path.getPoint(u), q = path.getPoint(Math.min(1, u + 0.01)), a = B.o + c.t * 9;
+        B.b.position.set(p.x + Math.cos(a) * B.r, p.y + Math.sin(a * 1.3) * B.r, p.z + Math.sin(a) * B.r); B.b.lookAt(q.x, q.y, q.z); flap(B.b, c.t + B.o);
+      }
+    });
+    order.forEach((Tg, m) => c.at(t0 + (m + 1) / M * (T1 - t0), () => {
+      c.hitT(Tg); c.elem(Tg, 'poison', 6); honeyDrops(c, Tg.e.x, Tg.e.z, 1, 4); if (m % 3 === 0) c.sfx('buzz', 0.5, Tg.e.x, Tg.e.z); if (m % 2 === 0) c.sfx('stab', 0.4, Tg.e.x, Tg.e.z);
+      const t = c.t; c.span(t, t + 0.3, k => { Tg.e.y = Tg.y + Math.sin(k * Math.PI) * 0.7; });
+    }));
+    // the queen flies over the peas and drops a giant drop of honey on them
+    let qx0 = hx, qy0 = hy + 2.6, qz0 = hz;
+    c.at(2.0, () => { qx0 = qp[0]; qy0 = qp[1]; qz0 = qp[2]; });
+    c.span(2.0, 3.3, () => {
+      const t = c.t, u = sm(clamp((t - 2.0) / 0.3, 0, 1));
+      queen.position.set(lerp(qx0, ax, u), lerp(qy0, 8.5, u) + Math.sin(t * 5) * 0.15 + Math.max(0, t - 2.6) * 3, lerp(qz0, az, u)); flap(queen, t);
+      if (u < 1) queen.rotation.y = Math.atan2(ax - qx0, az - qz0);
+    });
+    const drop = addObj(c, new THREE.Group()), dm = mk(SPH, T(HO[1], { emissive: HO[2], ei: 0.55 }), 1.3, 1.7, 1.3); drop.add(dm); drop.add(mk(SPH, G(HO[1], { add: true, opacity: 0.25 }), 2.0)); drop.visible = false;
+    c.at(2.3, () => { drop.visible = true; c.sfx('pop', 0.9, ax, az); c.sfx('whistle', 0.5, ax, az); });
+    c.span(2.3, 2.6, k => { drop.visible = k < 1; drop.position.set(ax, lerp(7.2, 0.8, k * k), az); dm.scale.set(1.3 - k * 0.2, 1.7 + k * 0.5, 1.3 - k * 0.2); if (Math.random() < 0.7) c.fx.spawn({ x: ax + rand(-0.6, 0.6), y: drop.position.y + 1, z: az + rand(-0.6, 0.6), vy: 2, life: 0.4, s0: 0.3, s1: 0.05, col: HO[1], f: PF.dot }); });
+    c.at(2.6, () => {
+      c.impacts(3); c.flash(HO[1], 0.85); c.shake(1.5); c.sfx('ultboom', 1.3); c.sfx('splash', 1.2, ax, az); c.sfx('splat', 1, ax, az);
+      c.fx.dome({ x: ax, y: 0, z: az, r0: 1, r1: c.r * 0.85, dur: 0.85, col: HO[1], rim: '#ffffff', squash: 0.5 });
+      c.fx.ring({ x: ax, z: az, r0: 1, r1: c.r * 1.1, dur: 0.8, cols: HO, a: 1.8 }); c.fx.ring({ x: ax, z: az, r0: 0.5, r1: c.r * 0.7, dur: 0.6, cols: ELEM_COLS.poison });
+      honeyDrops(c, ax, az, 6, 40);
+      for (const Tg of c.tg) { c.hitT(Tg); c.elem(Tg, 'poison', 10); paintPea(Tg, '#ffc83a', 0.55); }
+      c.light(ax, az, HO[1], 16, 30, 0.9);
+    });
+    c.at(2.75, () => c.anim('cheer', { dur: 0.6 }));
+    c.span(2.8, 3.3, k => { hive.position.y = -3.4 * sm(k); });
+  },
+  // Chef's Pan: a giant pot drops from the sky, giant pans flip every pea into it, the soup is stirred until it boils
+  // and then it boils over in a huge eruption
+  pea_soup(c) {
+    const CH = CHEF_C, SOUP = ['#e8ffb0', '#8ad84a', '#3a8a1a'], N = c.tg.length; c.dur = 3.35; c.P.dark = 0.32; c.P.sat = 0.9; c.P.tint.set('#ffb070'); c.P.tintK = 0.14;
+    const [ax, az] = centroid(c); faceTo(c, ax, az);
+    const D = Math.hypot(ax - c.x, az - c.z), pd = clamp(D * 0.55, 3.8, 6), [px, pz] = c.fwd(pd), PS = 1.45, R = 2.3 * PS, TOP = 2.23 * PS;
+    c.cam([[0, 2.35, 7.5, 3.4, 2.4, 50, pd], [0.55, 2.25, 8.5, 3.8, 2.4, 50, pd], [0.57, 1.0, 14, 7, 1.6, 50, 0, 1], [1.5, 1.2, 13.5, 7.5, 2.0, 50],
+      [1.52, 0.7, 7, 9.5, TOP, 50, 0, 1], [2.38, 1.0, 6.5, 9, TOP, 52], [2.4, 0.6, 15, 2.2, 4.5, 56, 0, 1], [2.75, 0.55, 15.5, 2.6, 5.5, 58], [3.35, 0.5, 16.5, 4.5, 2.5, 50]]);
+    c.at(0.57, () => { c.ax = px; c.az = pz; });
+    c.slow(2.58, 2.74, 0.3);
+    // the pot drops out of the sky
+    const pot = addObj(c, potMesh(2.3)), soup = mk(CYL, T(SOUP[1], { emissive: SOUP[2], ei: 0.55 }), 2.22, 0.06, 2.22, 0, 2.2, 0);
+    pot.add(soup); pot.userData.lid.visible = false; pot.scale.setScalar(PS); pot.position.set(px, 18, pz); pot.rotation.y = c.yaw;
+    c.anim('raise', { dur: 0.45 }); c.sfx('whistle', 0.7, px, pz);
+    c.span(0, 0.4, k => { pot.position.y = 18 * (1 - k * k); });
+    c.at(0.4, () => { pot.position.y = 0; c.shake(1.0); c.impacts(1); c.sfx('bslam', 1, px, pz); c.sfx('clang', 0.9, px, pz); c.fx.burst('dust', px, 0.1, pz, { n: 20, scale: 2 }); c.fx.burst('debris', px, 0.2, pz, { n: 12 }); c.fx.ring({ x: px, z: pz, r0: R, r1: R + 4, dur: 0.5, cols: CH }); c.flash('#ffffff', 0.25); c.light(px, pz, '#ff8a2a', 7, 12, 2.6, 0.6); });
+    // the burner under it
+    c.span(0.45, 3.0, () => { if (Math.random() < 0.6) { const a = rand(0, TAU); c.fx.spawn({ x: px + Math.cos(a) * R * 0.95, y: 0.2, z: pz + Math.sin(a) * R * 0.95, vx: Math.cos(a) * 0.6, vy: rand(1.5, 3), vz: Math.sin(a) * 0.6, life: rand(0.3, 0.5), s0: rand(0.4, 0.7), s1: 0.1, col: Math.random() < 0.5 ? '#ff9a2a' : '#ffd23f', f: PF.flame }); } });
+    // a giant pan flips every pea into the pot
+    const step = N > 1 ? Math.min(0.06, 0.75 / (N - 1)) : 0, inPot = [];
+    let swirl = 0;
+    c.at(0.5, () => { c.anim('flurry', { dur: 1.0 }); c.sfx('whoosh', 0.8); });
+    c.tg.forEach((Tg, i) => {
+      const t0 = 0.55 + i * step, a = i * 2.4, rr = N > 1 ? Math.min(R * 0.72, 0.5 + 0.42 * Math.sqrt(i)) : 0, P = { Tg, x: px + Math.cos(a) * rr, z: pz + Math.sin(a) * rr, y: TOP - 1.05, ph: rand(0, TAU), in: false, s0: 0 };
+      inPot.push(P);
+      const pan = addObj(c, panMesh(1.15)), yaw = Math.atan2(px - Tg.x, pz - Tg.z); pan.visible = false;
+      c.span(t0 - 0.12, t0 + 0.32, () => {
+        pan.visible = c.t < t0 + 0.32;
+        const grow = Math.min(1, (c.t - t0 + 0.12) / 0.1), flip = clamp((c.t - t0) / 0.1, 0, 1), out = clamp((c.t - t0 - 0.14) / 0.18, 0, 1);
+        pan.position.set(Tg.x, 0.15 + flip * 0.7, Tg.z); pan.rotation.set(flip * 1.0, yaw, 0, 'YXZ'); pan.scale.setScalar(Math.max(0.01, grow * (1 - out)));
+      });
+      c.at(t0, () => { c.hitT(Tg, 0.7); c.fx.burst('fire', Tg.x, 0.3, Tg.z, { n: 4 }); if (i % 2 === 0) c.sfx('bonk', 0.6, Tg.x, Tg.z); });
+      c.span(t0, t0 + 0.45, (k, dt) => { if (P.in) return; const e = Tg.e; e.x = lerp(Tg.x, P.x, k); e.z = lerp(Tg.z, P.z, k); e.y = lerp(Tg.y, P.y, k) + 18 * k * (1 - k); e.rot = (e.rot || 0) + dt * 14; });
+      c.at(t0 + 0.45, () => { P.in = true; P.s0 = swirl; c.fx.burst('goo', P.x, TOP + 0.3, P.z, { n: 6, col: SOUP[1] }); if (i % 2 === 0) c.sfx('splash', 0.5, P.x, P.z); });
+    });
+    // stir: a giant ladle swirls the soup round and round until it boils
+    const ladle = addObj(c, new THREE.Group()), steel = T('#dfe4ee', { emissive: '#5a5a6a', ei: 0.25 });
+    ladle.add(mk(CYL, steel, 0.13, 4.4, 0.13, 0, 2.2, 0)); ladle.add(mk(SPH, steel, 0.75, 0.38, 0.75, 0, 0, 0)); ladle.visible = false;
+    c.at(1.5, () => { ladle.visible = true; c.sfx('clang', 0.7, px, pz); c.sfx('bubbles', 0.8, px, pz); c.anim('twirl', { dur: 0.9 }); });
+    c.span(1.5, 2.6, (k, dt) => {
+      if (c.t >= 2.6) return;
+      const sp = 2.5 + 7 * sm(clamp((c.t - 1.5) / 1.0, 0, 1)); swirl += dt * sp;
+      ladle.position.set(px + Math.cos(swirl) * R * 0.45, TOP - 0.25, pz + Math.sin(swirl) * R * 0.45); ladle.rotation.set(Math.sin(swirl) * 0.35, 0, -Math.cos(swirl) * 0.35);
+      for (const P of inPot) {
+        if (!P.in) continue;
+        const e = P.Tg.e, r = Math.hypot(P.x - px, P.z - pz), a = Math.atan2(P.z - pz, P.x - px) + (swirl - P.s0) * 0.8;
+        e.x = px + Math.cos(a) * r; e.z = pz + Math.sin(a) * r; e.y = P.y + Math.sin(c.t * 8 + P.ph) * 0.12 + k * 0.25; e.rot = (e.rot || 0) + dt * 4;
+      }
+      if (Math.random() < 0.4 + k * 0.6) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * R * 0.9; c.fx.spawn({ x: px + Math.cos(a) * r, y: TOP + 0.1, z: pz + Math.sin(a) * r, vy: rand(0.5, 2) * (0.5 + k), life: rand(0.3, 0.6), s0: rand(0.2, 0.45), s1: 0.5, col: SOUP[(Math.random() * 2) | 0], f: PF.bubble, add: false }); }
+      if (Math.random() < 0.3 + k * 0.5) c.fx.spawn({ x: px + rand(-R, R) * 0.6, y: TOP + 0.4, z: pz + rand(-R, R) * 0.6, vy: rand(1.5, 3), life: rand(0.8, 1.2), s0: rand(0.6, 1), s1: 1.6, col: '#ffffff', f: PF.smoke, a: 0.35, add: false });
+      const j = k > 0.5 ? (k - 0.5) * 0.12 : 0; pot.position.set(px + rand(-j, j), 0, pz + rand(-j, j)); soup.position.y = 2.2 + k * 0.12;
+    });
+    c.at(1.9, () => c.sfx('bubbles', 1, px, pz)); c.at(2.2, () => { c.sfx('sizzle', 1, px, pz); c.sfx('bubbles', 1, px, pz); });
+    // it boils over...
+    c.at(2.38, () => { ladle.visible = false; c.sfx('rumble', 0.9, px, pz); c.sfx('hiss', 0.8, px, pz); c.anim('charge', { dur: 0.3 }); });
+    c.span(2.38, 2.62, () => {
+      if (c.t >= 2.62) return;
+      for (let j = 0; j < 3; j++) { const a = rand(0, TAU), v = rand(1, 2.5); c.fx.spawn({ x: px + Math.cos(a) * R, y: TOP + 0.2, z: pz + Math.sin(a) * R, vx: Math.cos(a) * v, vy: rand(1, 3), vz: Math.sin(a) * v, life: rand(0.4, 0.7), s0: rand(0.25, 0.45), s1: 0.1, col: SOUP[j % 3], f: PF.goo, g: 14, add: false }); }
+      pot.position.set(px + rand(-0.12, 0.12), 0, pz + rand(-0.12, 0.12));
+    });
+    // ...and erupts: every pea flies out and lands where it stood
+    c.at(2.62, () => {
+      pot.position.set(px, 0, pz); c.impacts(3); c.flash('#ffffff', 0.9); c.shake(1.6); c.sfx('ultboom', 1.4); c.sfx('explode', 1, px, pz); c.sfx('splash', 1.2, px, pz); c.anim('cheer', { dur: 0.7 });
+      c.fx.pillar({ x: px, z: pz, r: R * 0.8, h: 18, dur: 0.8, col: SOUP[1], rim: '#ffffff' });
+      c.fx.dome({ x: px, y: 0, z: pz, r0: 1, r1: c.r * 0.9, dur: 0.85, col: CH[1], rim: '#ffffff', squash: 0.55 });
+      c.fx.ring({ x: px, z: pz, r0: 1, r1: c.r * 1.15, dur: 0.8, cols: CH, a: 1.8 }); c.fx.ring({ x: px, z: pz, r0: 0.5, r1: c.r * 0.8, dur: 0.6, cols: SOUP });
+      c.fx.burst('explosion', px, TOP, pz, { cols: CH, scale: 2.2 }); c.fx.burst('fire', px, 0.5, pz, { n: 24, scale: 2 }); c.fx.burst('goo', px, TOP + 0.5, pz, { n: 30, scale: 2.2, col: SOUP[1] });
+      for (const P of inPot) { c.hitT(P.Tg); c.elem(P.Tg, 'fire', 10); P.ox = P.Tg.e.x; P.oy = P.Tg.e.y; P.oz = P.Tg.e.z; }
+      c.light(px, pz, CH[1], 16, 30, 1.0, 3);
+    });
+    c.span(2.62, 2.8, k => pot.scale.set(PS * (1 + k * 0.25), PS * Math.max(0.01, 1 - k), PS * (1 + k * 0.25)));
+    c.at(2.8, () => { pot.visible = false; c.fx.burst('debris', px, 1, pz, { n: 20, scale: 2 }); });
+    c.span(2.62, 3.2, (k, dt) => { for (const P of inPot) { if (P.ox === undefined) continue; const e = P.Tg.e; e.x = lerp(P.ox, P.Tg.x, k); e.z = lerp(P.oz, P.Tg.z, k); e.y = lerp(P.oy, P.Tg.y, k) + 24 * k * (1 - k); e.rot = (e.rot || 0) + dt * 10; } });
+    c.at(3.2, () => { for (const P of inPot) c.fx.burst('dust', P.Tg.x, 0.1, P.Tg.z, { n: 4 }); c.shake(0.5); c.sfx('thud', 0.9, px, pz); });
+  },
+  // Miner's Pickaxe: one huge strike cracks the ground open into a glowing crystal cave, every pea falls in, a chain of
+  // dynamite goes off down there and a geyser of gold, gems and peas blasts out of the ground
+  motherlode(c) {
+    const CR = ['#ffffff', '#7af0ff', '#3a8aff'], GOLD = ['#fff6c8', '#ffd23f', '#c88a00'], N = c.tg.length; c.dur = 3.3; c.P.dark = 0.45; c.P.sat = 0.85; c.P.tint.set('#ffd28a'); c.P.tintK = 0.1;
+    const [ax, az] = centroid(c); faceTo(c, ax, az);
+    const PR = clamp(c.r * 0.55, 4.5, 7), fx_ = Math.sin(c.yaw), fz_ = Math.cos(c.yaw);
+    c.cam([[0, 0.6, 4.4, 1.5, 1.7, 46], [0.52, 0.45, 4.0, 0.9, 1.3, 52], [0.56, 1.0, 13, 10, 0, 48, 0, 1], [1.25, 1.1, 12.5, 9.5, -0.5, 50],
+      [1.27, 2.6, 10, 3.4, 0, 52, 0, 1], [1.95, 2.45, 11, 3.8, 1, 52], [1.97, 0.9, 15, 1.6, 5, 58, 0, 1], [2.6, 0.8, 16, 2.2, 6.5, 58], [3.3, 0.8, 17, 6, 2, 48]]);
+    c.at(0.56, () => { c.ax = ax; c.az = az; });
+    c.slow(2.0, 2.16, 0.25);
+    // wind up and strike the ground
+    c.anim('charge', { dur: 0.45, hold: true }); c.sfx('charge', 0.8);
+    c.span(0, 0.45, () => { if (Math.random() < 0.7) { const a = rand(0, TAU), r = rand(1.5, 2.6); c.fx.spawn({ x: c.x + Math.cos(a) * r, y: rand(0.3, 2.4), z: c.z + Math.sin(a) * r, vx: -Math.cos(a) * r * 3, vz: -Math.sin(a) * r * 3, life: 0.3, s0: 0.16, s1: 0.04, col: GOLD[(Math.random() * 2) | 0], f: PF.spark }); } });
+    c.at(0.45, () => c.anim('slam', { dur: 0.4 }));
+    c.at(0.52, () => {
+      const sx = c.x + fx_ * 1.2, sz = c.z + fz_ * 1.2;
+      c.impacts(2); c.flash('#ffffff', 0.5); c.shake(1.2); c.sfx('bslam', 1.2); c.sfx('crack', 1); c.sfx('rumble', 1, ax, az);
+      c.fx.burst('debris', sx, 0.2, sz, { n: 18 }); c.fx.burst('dust', sx, 0.1, sz, { n: 14, scale: 1.5 }); c.fx.ring({ x: sx, z: sz, r0: 0.3, r1: 3.5, dur: 0.4, cols: GOLD });
+      floorCrack(c, sx, sz, ax, az, 7, c.t);
+      for (let j = 0; j < 7; j++) { const a = j / 7 * TAU + rand(-0.2, 0.2); floorCrack(c, ax, az, ax + Math.cos(a) * PR * 1.25, az + Math.sin(a) * PR * 1.25, 4, c.t + 0.12); }
+    });
+    // the ground opens into a glowing crystal cave
+    const pit = addObj(c, new THREE.Group()); pit.position.set(ax, 0, az); pit.scale.setScalar(0.01);
+    pit.add(mk(PITG, T('#07060c'), PR, 0.03, PR, 0, 0.04, 0)); pit.add(mk(PITG, G(CR[1], { add: true, opacity: 0.32 }), PR * 0.8, 0.02, PR * 0.8, 0, 0.07, 0));
+    for (let j = 0; j < 16; j++) { const a = j / 16 * TAU + rand(-0.1, 0.1), r = PR * rand(0.92, 1.05), k = mk(GEM, j % 3 ? T(CR[2], { emissive: CR[1], ei: 0.7 }) : G(CR[1]), 0.35, rand(0.9, 2.2), 0.35, Math.cos(a) * r, 0, Math.sin(a) * r); k.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45); pit.add(k); }
+    c.span(0.7, 0.95, k => pit.scale.setScalar(Math.max(0.01, sm(k))));
+    c.at(0.7, () => { c.sfx('shatter', 0.8, ax, az); c.light(ax, az, CR[1], 10, 20, 2.4, 1); c.fx.burst('debris', ax, 0.3, az, { n: 20, scale: 2 }); });
+    // every pea tumbles in
+    const step = N > 1 ? Math.min(0.03, 0.3 / (N - 1)) : 0, fall = [];
+    c.tg.forEach((Tg, i) => {
+      const t0 = 0.95 + i * step, d = Math.hypot(Tg.x - ax, Tg.z - az), f = d > PR * 0.7 ? PR * 0.7 / d : 1, F = { Tg, x: ax + (Tg.x - ax) * f, z: az + (Tg.z - az) * f };
+      fall.push(F);
+      c.span(t0, t0 + 0.45, (k, dt) => { const e = Tg.e, h = sm(Math.min(1, k * 1.8)), dn = k > 0.45 ? (k - 0.45) / 0.55 : 0; e.x = lerp(Tg.x, F.x, h); e.z = lerp(Tg.z, F.z, h); e.y = Tg.y + Math.sin(Math.min(1, k * 1.8) * Math.PI) * 0.6 - 3.8 * dn * dn; e.rot = (e.rot || 0) + dt * 8; });
+      if (i % 3 === 0) c.at(t0, () => c.sfx('whoosh', 0.4, Tg.x, Tg.z));
+    });
+    // dynamite down the hole: a chain of explosions in the cave
+    c.at(1.3, () => { c.anim('cast', { dur: 0.4 }); c.sfx('throw', 0.8); c.sfx('fizz', 0.8); });
+    for (let j = 0; j < 3; j++) {
+      const dm = addObj(c, dynamiteMesh()), a = c.yaw + (j - 1) * 0.5, tx = ax + Math.sin(a) * PR * 0.3 - fx_ * PR * 0.2, tz = az + Math.cos(a) * PR * 0.3 - fz_ * PR * 0.2, t0 = 1.38 + j * 0.06;
+      dm.visible = false; dm.scale.setScalar(1.6);
+      c.span(t0, t0 + 0.4, k => { const x0 = c.x + fx_ * 0.6, z0 = c.z + fz_ * 0.6; dm.visible = k < 1; dm.position.set(lerp(x0, tx, k), 1.4 + 12 * k * (1 - k) - 2.5 * k * k, lerp(z0, tz, k)); dm.rotation.set(c.t * 10, 0, c.t * 6); fuseSparks(c, dm.position.x, dm.position.y + 0.6, dm.position.z); });
+    }
+    [1.62, 1.72, 1.82, 1.92].forEach((t, j) => c.at(t, () => {
+      const a = rand(0, TAU), r = rand(0, PR * 0.6), x = ax + Math.cos(a) * r, z = az + Math.sin(a) * r;
+      c.fx.burst('fire', x, 0.2, z, { n: 14, scale: 1.4 }); c.fx.burst('smoke', x, 0.5, z, { n: 6 }); c.fx.ring({ x, z, r0: 0.4, r1: 3, dur: 0.35, cols: ELEM_COLS.fire });
+      c.light(x, z, '#ff8a2a', 12, 14, 0.3, 0.5); c.shake(0.5 + j * 0.15); c.sfx('explode', 0.7 + j * 0.1, x, z); c.flash('#ffb84a', 0.2);
+    }));
+    // the geyser: gold, gems and every pea blast out of the ground
+    c.at(2.0, () => {
+      c.impacts(3); c.flash('#ffffff', 0.9); c.shake(1.7); c.sfx('ultboom', 1.4); c.sfx('nova', 1); c.sfx('chime', 0.8); c.anim('cheer', { dur: 0.7 });
+      c.fx.pillar({ x: ax, z: az, r: PR * 0.55, h: 22, dur: 1.0, col: GOLD[1], rim: '#ffffff' });
+      c.fx.dome({ x: ax, y: 0, z: az, r0: 1, r1: c.r * 0.9, dur: 0.85, col: GOLD[1], rim: '#ffffff', squash: 0.55 });
+      c.fx.ring({ x: ax, z: az, r0: PR * 0.5, r1: c.r * 1.15, dur: 0.8, cols: GOLD, a: 1.8 }); c.fx.ring({ x: ax, z: az, r0: 0.5, r1: c.r * 0.8, dur: 0.6, cols: CR });
+      c.fx.burst('explosion', ax, 0.4, az, { cols: GOLD, scale: 2.4 }); c.fx.burst('debris', ax, 0.3, az, { n: 24, scale: 2 });
+      gemRain(c, ax, az, 46, PR * 0.8);
+      for (let i = 0, n = c.fx.n(40); i < n; i++) { const a = rand(0, TAU), v = rand(1, 5); c.fx.spawn({ x: ax + rand(-1, 1), y: 1, z: az + rand(-1, 1), vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rand(10, 20), life: rand(0.9, 1.4), s0: rand(0.25, 0.45), s1: 0.1, col: i % 2 ? '#ffd23f' : '#fff4a0', f: PF.star, g: 14, vr: rand(-8, 8) }); }
+      for (const F of fall) { c.hitT(F.Tg); c.burstAt(F.Tg, 'hit', { cols: GOLD, scale: 1.3 }); }
+      c.light(ax, az, GOLD[1], 18, 32, 1.1, 3);
+    });
+    c.span(2.0, 2.95, (k, dt) => { for (const F of fall) { const e = F.Tg.e; e.x = lerp(F.x, F.Tg.x, k); e.z = lerp(F.z, F.Tg.z, k); e.y = lerp(F.Tg.y - 3.8, F.Tg.y, k) + 40 * k * (1 - k); e.rot = (e.rot || 0) + dt * 9; } });
+    c.at(2.95, () => { for (const F of fall) c.fx.burst('dust', F.Tg.x, 0.1, F.Tg.z, { n: 4 }); c.shake(0.6); c.sfx('thud', 1, ax, az); });
+    c.span(2.6, 3.1, k => pit.scale.setScalar(Math.max(0.01, 1 - sm(k))));
+  },
+  // Paint Brush: the world turns into a pencil sketch inside a giant golden frame, a giant brush paints every pea in its
+  // own colour and signs the picture with a golden flourish, and the painting explodes in a blast of rainbow paint
+  masterpiece(c) {
+    const N = c.tg.length, RB = ['#ff4a4a', '#ff9a2a', '#ffd23f', '#5aff7a', '#4ad8ff', '#4a6aff', '#c86aff'];
+    c.dur = 3.35; c.P.dark = 0.15; c.P.sat = 1; c.P.tint.set('#f4e6c8'); c.P.tintK = 0;
+    const [ax, az] = centroid(c); faceTo(c, ax, az);
+    const FS = clamp(c.r * 1.7, 12, 20), fx_ = Math.sin(c.yaw), fz_ = Math.cos(c.yaw), sx_ = Math.cos(c.yaw), sz_ = -Math.sin(c.yaw);
+    const sgx = ax - fx_ * FS * 0.36 + sx_ * FS * 0.22, sgz = az - fz_ * FS * 0.36 + sz_ * FS * 0.22;   // where the signature goes
+    c.cam([[0, 0.5, 4.6, 1.3, 1.6, 46], [0.42, 0.7, 6, 2, 2.2, 50], [0.44, 0.95, 16, 12, 0, 46, 0, 1], [1.9, 1.25, 14.5, 10, 0.5, 48],
+      [1.92, 0.25, 6.5, 4.8, 0.2, 52, 0, 1], [2.5, 0.4, 7, 5.2, 0.2, 52], [2.52, 0.8, 17, 11.5, 0, 44, 0, 1], [3.35, 0.9, 18, 12, 0, 42]]);
+    c.at(0.44, () => { c.ax = ax; c.az = az; });
+    c.at(1.92, () => { c.ax = sgx; c.az = sgz; });
+    c.at(2.52, () => { c.ax = ax; c.az = az; });
+    // the world turns into a sketch, inside a giant golden frame
+    c.anim('raise', { dur: 0.5, hold: true }); c.sfx('paint', 0.9); c.sfx('surge', 0.7);
+    c.span(0.1, 0.45, k => { c.P.sat = lerp(1, 0.04, sm(k)); c.P.tintK = lerp(0, 0.36, sm(k)); c.P.dark = lerp(0.15, 0.22, k); });
+    c.at(0.3, () => c.flash('#ffffff', 0.45));
+    const frame = addObj(c, frameMesh(FS)); frame.userData.canvas.visible = false; frame.position.set(ax, 9, az); frame.rotation.y = c.yaw;
+    c.span(0.3, 0.58, k => { frame.position.y = 9 * (1 - k * k); });
+    c.at(0.58, () => { frame.position.y = 0; c.shake(0.7); c.sfx('clang', 1, ax, az); c.sfx('thud', 0.9, ax, az); c.fx.burst('dust', ax, 0.1, az, { n: 20, scale: 2 }); });
+    // the giant brush
+    const brush = addObj(c, new THREE.Group());
+    brush.add(mk(CYL, T('#c8304a', { emissive: '#5a0a1a', ei: 0.3 }), 0.22, 4.2, 0.22, 0, 3.15, 0));
+    brush.add(mk(CYL, T('#e8c040', { emissive: '#8a6a00', ei: 0.5 }), 0.3, 0.6, 0.3, 0, 0.75, 0));
+    const bristle = mk(CONE, T('#f4e0c0'), 0.38, 0.9, 0.38, 0, 0, 0); bristle.rotation.x = Math.PI; brush.add(bristle);
+    const tip = mk(SPH, T(RB[0], { emissive: RB[0], ei: 0.5 }), 0.3, 0.42, 0.3, 0, -0.38, 0); brush.add(tip);
+    brush.scale.setScalar(1.6); brush.visible = false;
+    // it paints every pea, one after another, and the colour comes back to the world
+    const order = c.tg.slice().sort((a, b) => Math.atan2(a.x - ax, a.z - az) - Math.atan2(b.x - ax, b.z - az));
+    const P0 = [c.x + fx_ * 1.5, 3.2, c.z + fz_ * 1.5], stops = order.map(Tg => [Tg.x, (Tg.y || 0) + 2.3, Tg.z]);
+    if (!stops.length) { const [x, z] = c.fwd(5); stops.push([x, 2.3, z]); }
+    const T0 = 0.65, T1 = 1.85, M = stops.length, seg = (T1 - T0) / M;
+    c.at(T0 - 0.05, () => { brush.visible = true; c.sfx('whoosh', 0.8); c.anim('cross', { dur: 0.5 }); });
+    c.span(T0 - 0.05, T1, (k, dt) => {
+      const t = Math.max(0, c.t - T0), s = Math.min(M - 1, Math.floor(t / seg)), u = Math.min(1, (t - s * seg) / seg), A = s ? stops[s - 1] : P0, B = stops[s];
+      const x = lerp(A[0], B[0], sm(u)), y = lerp(A[1], B[1], u) + 7 * u * (1 - u), z = lerp(A[2], B[2], sm(u));
+      brush.position.set(x, y, z); brush.rotation.set((B[2] - A[2]) * 0.03 * (1 - u), 0, -(B[0] - A[0]) * 0.03 * (1 - u));
+      c.fx.spawn({ x, y: y - 0.6, z, life: 0.9, s0: 0.5, s1: 0.2, col: RB[s % 7], f: PF.dot });
+      const q = clamp((c.t - T0) / (T1 - T0), 0, 1); c.P.sat = lerp(0.04, 1.1, q); c.P.tintK = lerp(0.36, 0.06, q);
+    });
+    order.forEach((Tg, s) => c.at(T0 + (s + 1) * seg, () => {
+      const col = RB[s % 7]; paintPea(Tg, col, 0.8); filmSplat(c, Tg.x, Tg.z, 1.1, col); paintBurst(c, Tg.x, Tg.z, 1.3, 8, c.ty(Tg)); c.hitT(Tg, 0.7);
+      tip.material = T(RB[(s + 1) % 7], { emissive: RB[(s + 1) % 7], ei: 0.5 }); if (s % 2 === 0) c.sfx('paint', 0.6, Tg.x, Tg.z); else c.sfx('splat', 0.5, Tg.x, Tg.z);
+    }));
+    // the signature: a golden flourish in the corner of the picture
+    const sig = u => { const lx = (u - 0.5) * 4.4 + 0.35 * Math.sin(u * TAU * 4), lz = 0.65 * Math.cos(u * TAU * 4) * Math.sin(u * Math.PI); return [sgx + sx_ * lx + fx_ * lz, sgz + sz_ * lx + fz_ * lz]; };
+    c.at(1.9, () => { c.sfx('paint', 0.9, sgx, sgz); tip.material = T('#ffd23f', { emissive: '#ffb81a', ei: 0.8 }); });
+    c.span(1.9, 2.4, k => {
+      const [x, z] = sig(k); brush.position.set(x, 1.0 + 0.25 * Math.sin(k * 30), z); brush.rotation.set(0, 0, 0.3);
+      for (let j = 0; j < 3; j++) { const [qx, qz] = sig(Math.max(0, k - j * 0.006)); c.fx.spawn({ x: qx, y: 0.14, z: qz, life: 1.4, s0: 0.3, s1: 0.22, col: j ? '#ffd23f' : '#fff6c8', f: PF.dot }); }
+    });
+    c.at(2.42, () => { const [x, z] = sig(1); c.fx.burst('magic', x + sx_ * 0.6, 0.3, z + sz_ * 0.6, { cols: ['#ffffff', '#ffd23f', '#c88a00'], n: 12 }); c.sfx('chime', 0.9, x, z); c.flash('#fff6c8', 0.3); });
+    // the painting explodes in a blast of rainbow paint
+    c.at(2.55, () => {
+      brush.visible = false; c.impacts(3); c.flash('#ffffff', 0.95); c.shake(1.5); c.sfx('ultboom', 1.4); c.sfx('splat', 1.2); c.sfx('explode', 0.9, ax, az); c.sfx('chime', 0.8); c.anim('cheer', { dur: 0.7 });
+      c.P.sat = 1.3; c.P.tintK = 0;
+      RB.forEach((col, j) => c.fx.ring({ x: ax, z: az, r0: 0.5 + j * 0.4, r1: c.r * (0.6 + j * 0.09), dur: 0.7 + j * 0.04, cols: ['#ffffff', col, col], a: 1.6 }));
+      c.fx.dome({ x: ax, y: 0, z: az, r0: 1, r1: c.r * 0.85, dur: 0.85, col: '#ff4ad8', rim: '#ffffff', squash: 0.55 });
+      c.fx.burst('explosion', ax, 0.4, az, { cols: ['#ffffff', '#ff4ad8', '#4a6aff'], scale: 2.2 });
+      for (let i = 0, n = c.fx.n(60); i < n; i++) { const a = rand(0, TAU), v = rand(4, 12); c.fx.spawn({ x: ax, y: 1, z: az, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rand(4, 11), life: rand(0.7, 1.1), s0: rand(0.25, 0.45), s1: 0.12, col: RB[i % 7], f: PF.goo, g: 14, add: false }); }
+      order.forEach((Tg, s) => { const col = RB[s % 7]; filmSplat(c, Tg.x + rand(-0.5, 0.5), Tg.z + rand(-0.5, 0.5), 1.8, col); paintBurst(c, Tg.e.x, Tg.e.z, 2, 8, c.ty(Tg)); c.hitT(Tg); c.burstAt(Tg, 'hit', { cols: ['#ffffff', col, col], scale: 1.3 }); });
+      c.light(ax, az, '#ffffff', 16, 30, 1.0, 3);
+    });
+    c.span(2.55, 2.95, k => { for (const Tg of c.tg) Tg.e.y = Tg.y + Math.sin(k * Math.PI) * 1.2; });
+    c.span(2.55, 3.1, k => { frame.position.y = k * 6; frame.scale.setScalar(Math.max(0.01, 1 - sm(k))); });
   }
 };

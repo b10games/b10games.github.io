@@ -1,4 +1,4 @@
-// The 25 weapons: their 3D models, stats, attack combos and colours. Models are built along +Y with the
+// The 30 weapons: their 3D models, stats, attack combos and colours. Models are built along +Y with the
 // hand at the origin; the cutting edge faces -X (the leading side of a swing) and the flat faces ±Z.
 import { THREE, T, G, fxLayer, canvasTex } from './engine.js';
 
@@ -524,8 +524,106 @@ const BUILD = {
     g.add(mesh(new THREE.TorusGeometry(R, 0.042, 8, 8, Math.PI / 2), blue, 0, cy, 0, 0, 0, Math.PI * 1.5));
     if (left) g.scale.x = -1;
     return g;
+  },
+  // ---- the five newest of all (armory.js) ----
+  // a glowing comet yo-yo on a starlit string, a ring on the finger (userData.yo is the yo-yo: it hides while it flies)
+  yoyo() {
+    const g = new THREE.Group(), shell = T('#3a2a8a', { emissive: '#2a1a7a', ei: 0.45 }), rim = T('#7ae8ff', { emissive: '#3ab8ff', ei: 0.55 }), star = G('#ffffff');
+    const out = new THREE.Group(), ring = mesh(new THREE.TorusGeometry(0.05, 0.014, 6, 16), T('#e8d8ff', { emissive: '#8a6aff', ei: 0.4 }), 0, -0.02, 0, Math.PI / 2);
+    g.add(ring, out); out.add(mesh(cyl(0.007, 0.007, 0.3, 4), G('#e8f4ff'), 0, 0.15, 0));
+    const yo = new THREE.Group(); yo.position.set(0, 0.36, 0); out.add(yo); g.userData.yo = yo;
+    ring.onBeforeRender = () => { out.visible = !(g.userData.away > performance.now()); };   // hidden while a thrown yo-yo is out (armory.js)
+    const sp = []; for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.04 : 0.095; sp.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    const starG = blade(sp, 0.008, 0);
+    for (const s of [-1, 1]) {
+      yo.add(mesh(cyl(0.17, 0.11, 0.075, 24), shell, 0, 0, s * 0.055, s * Math.PI / 2));
+      yo.add(mesh(new THREE.TorusGeometry(0.165, 0.018, 6, 28), rim, 0, 0, s * 0.092));
+      yo.add(mesh(starG, star, 0, 0, s * 0.096));
+    }
+    yo.add(mesh(cyl(0.03, 0.03, 0.05, 8), T('#d8dce8'), 0, 0, 0, Math.PI / 2));
+    yo.add(glowFx(mesh(new THREE.SphereGeometry(0.27, 14, 10), G('#7ae8ff', { add: true, opacity: 0.16 }))));
+    for (const [x, y, r] of [[0.14, -0.16, 0.05], [0.22, -0.28, 0.035], [0.27, -0.38, 0.024]]) yo.add(glowFx(mesh(new THREE.SphereGeometry(r, 8, 6), G('#c86aff', { add: true, opacity: 0.6 }), x, y, 0)));
+    return g;
+  },
+  // a red-hot cast-iron frying pan on a wooden handle, with a fried egg in it (the cooking side is +Z)
+  pan() {
+    const g = new THREE.Group(), iron = T('#2c2a30', { emissive: '#2a0e04', ei: 0.35 }), inner = T('#45444e'), steel = T('#c8ccd8'), py = 0.8, R = 0.37;
+    grip(g, -0.16, 0.32, 0.036, '#8a5a2a', '#5a3a1a');
+    g.add(mesh(new THREE.TorusGeometry(0.045, 0.012, 6, 14), steel, 0, -0.22, 0));
+    g.add(mesh(cyl(0.03, 0.04, 0.16, 8), steel, 0, 0.38, 0));
+    for (const s of [-1, 1]) g.add(mesh(new THREE.SphereGeometry(0.018, 8, 6), steel, 0, 0.36, s * 0.04));
+    g.add(mesh(cyl(R, R * 0.84, 0.09, 30), iron, 0, py, 0, Math.PI / 2));
+    g.add(mesh(new THREE.TorusGeometry(R, 0.026, 6, 32), iron, 0, py, 0.045));
+    g.add(mesh(new THREE.CircleGeometry(R * 0.92, 30), inner, 0, py, 0.047));
+    const white = mesh(new THREE.SphereGeometry(0.17, 16, 8), T('#fffaf0'), 0.04, py + 0.03, 0.05); white.scale.set(1.15, 0.9, 0.16); g.add(white);
+    const yolk = mesh(new THREE.SphereGeometry(0.07, 14, 10), T('#ffb81a', { emissive: '#ff8a00', ei: 0.35 }), 0.06, py + 0.05, 0.074); yolk.scale.z = 0.55; g.add(yolk);
+    g.add(glowFx(mesh(new THREE.CircleGeometry(R * 0.8, 28), G('#ff6a1a', { add: true, opacity: 0.55, double: true }), 0, py, -0.05)));
+    g.add(glowFx(mesh(new THREE.TorusGeometry(R * 0.9, 0.03, 6, 30), G('#ffb03a', { add: true, opacity: 0.5 }), 0, py, -0.048)));
+    return g;
+  },
+  // a staff of dark wood with a golden straw beehive on top, dripping honey, and bees buzzing around it
+  hive() {
+    const g = new THREE.Group(), wood = T('#4a3020'), straw = T('#ffd24a', { emissive: '#8a5a00', ei: 0.25 }), honey = G('#ffb81a'), hy = 1.8;
+    g.add(mesh(cyl(0.03, 0.036, 2.1, 10), wood, 0, 0.55, 0));
+    for (const y of [-0.12, 0.12, 1.12]) g.add(mesh(cyl(0.042, 0.042, 0.05, 10), straw, 0, y, 0));
+    g.add(mesh(new THREE.ConeGeometry(0.045, 0.16, 8), straw, 0, -0.53, 0, Math.PI));
+    // a vine with two leaves climbing up to the hive
+    for (const [y, s] of [[1.32, 1], [1.46, -1]]) { const l = mesh(new THREE.SphereGeometry(0.07, 10, 6), T('#5aa83a'), s * 0.07, y, 0); l.scale.set(1, 0.4, 0.5); l.rotation.z = s * 0.6; g.add(l); }
+    const H = new THREE.Group(); H.position.y = hy; g.add(H);
+    const core = mesh(new THREE.SphereGeometry(0.2, 14, 10), T('#ffb81a', { emissive: '#a85a00', ei: 0.3 })); core.scale.y = 1.25; H.add(core);
+    for (const [r, y] of [[0.2, -0.17], [0.245, -0.07], [0.25, 0.04], [0.225, 0.14], [0.175, 0.23], [0.1, 0.3]]) H.add(mesh(new THREE.TorusGeometry(r, 0.055, 8, 24), straw, 0, y, 0, Math.PI / 2));
+    H.add(mesh(new THREE.CircleGeometry(0.06, 14), T('#2a1404'), 0, -0.04, 0.262));
+    for (const [x, z, l] of [[0.14, 0.13, 2.6], [-0.16, 0.07, 1.8], [0.04, -0.21, 3]]) { const d = mesh(new THREE.SphereGeometry(0.03, 8, 6), honey, x, -0.2 - l * 0.02, z); d.scale.y = l; H.add(d); }
+    H.add(glowFx(mesh(new THREE.SphereGeometry(0.36, 14, 10), G('#ffd23f', { add: true, opacity: 0.12 }))));
+    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.4, b = beeModel(); b.position.set(Math.cos(a) * 0.42, hy + 0.08 + (i - 1) * 0.13, Math.sin(a) * 0.42); b.rotation.y = -a; g.add(b); }
+    return g;
+  },
+  // a miner's pickaxe: a long ash handle, a curved steel pick with glowing gems in it and a little lantern
+  pickaxe() {
+    const g = new THREE.Group(), steel = T('#8a909c', { emissive: '#22242c', ei: 0.25 }), edge = T('#eef2f8'), band = T('#5a3a1a'), hy = 1.22;
+    grip(g, -0.3, 1.14, 0.036, '#a8743a', null);
+    for (const y of [-0.22, 0.0, 0.2]) g.add(mesh(cyl(0.043, 0.043, 0.06, 10), band, 0, y, 0));
+    g.add(mesh(new THREE.SphereGeometry(0.05, 10, 8), band, 0, -0.33, 0));
+    const P = [[-0.76, -0.2], [-0.56, -0.04], [-0.3, 0.06], [0, 0.11], [0.3, 0.08], [0.52, 0.02], [0.64, -0.05], [0.66, -0.17], [0.5, -0.11], [0.3, -0.06], [0, -0.07], [-0.3, -0.07], [-0.56, -0.13]];
+    g.add(mesh(blade(P.map(([x, y]) => [x, y + hy]), 0.09, 0.02), steel));
+    g.add(mesh(blade([[-0.76, hy - 0.2], [-0.56, hy - 0.04], [-0.5, hy - 0.06], [-0.56, hy - 0.13]], 0.1, 0.01), edge));
+    g.add(mesh(new THREE.BoxGeometry(0.17, 0.24, 0.14), steel, 0, hy - 0.01, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.19, 0.04, 0.16), band, 0, hy - 0.11, 0));
+    for (const [x, col] of [[-0.3, '#4affd8'], [0.3, '#ff4a9a'], [0, '#ffd23f']]) for (const s of [-1, 1]) g.add(mesh(new THREE.OctahedronGeometry(0.045), G(col), x, hy + 0.01, s * 0.06));
+    // the lantern hanging off the collar
+    const L = new THREE.Group(); L.position.set(0.14, hy - 0.3, 0.09); g.add(L);
+    L.add(mesh(cyl(0.004, 0.004, 0.12, 4), band, 0, 0.12, 0));
+    L.add(mesh(cyl(0.05, 0.05, 0.1, 8), G('#ffcf5a', { add: true, opacity: 0.9 }), 0, 0, 0));
+    for (const y of [-0.06, 0.06]) L.add(mesh(cyl(0.06, 0.06, 0.02, 8), band, 0, y, 0));
+    L.add(glowFx(mesh(new THREE.SphereGeometry(0.14, 10, 8), G('#ffb84a', { add: true, opacity: 0.22 }))));
+    return g;
+  },
+  // a giant painter's brush: a lacquered handle with rainbow bands, a silver ferrule and bristles dripping glowing paint
+  brush() {
+    const g = new THREE.Group(), lac = T('#2a1a3a', { emissive: '#1a0a2a', ei: 0.3 }), silver = T('#dfe4ee', { emissive: '#5a5a6a', ei: 0.2 }), pink = G('#ff4ad8'), blue = G('#4a6aff');
+    g.add(mesh(cyl(0.042, 0.024, 0.92, 12), lac, 0, 0.2, 0));
+    g.add(mesh(new THREE.SphereGeometry(0.034, 10, 8), lac, 0, -0.27, 0));
+    ['#ff4ad8', '#ffd23f', '#4ad8ff', '#7aff6a'].forEach((c, i) => g.add(mesh(new THREE.TorusGeometry(0.036 + i * 0.002, 0.009, 5, 14), T(c, { emissive: c, ei: 0.4 }), 0, 0.34 + i * 0.07, 0, Math.PI / 2)));
+    g.add(mesh(cyl(0.062, 0.044, 0.24, 14), silver, 0, 0.77, 0));
+    for (const y of [0.7, 0.84]) g.add(mesh(new THREE.TorusGeometry(0.058, 0.008, 5, 16), silver, 0, y, 0, Math.PI / 2));
+    const base = mesh(cyl(0.066, 0.062, 0.16, 14), T('#f0d8a8'), 0, 0.97, 0); base.scale.z = 0.55; g.add(base);
+    const tip = mesh(new THREE.ConeGeometry(0.07, 0.3, 14), pink, 0, 1.2, 0); tip.scale.z = 0.55; g.add(tip);
+    const mid = mesh(cyl(0.07, 0.066, 0.06, 14), blue, 0, 1.06, 0); mid.scale.z = 0.56; g.add(mid);
+    for (const [x, y, l, c] of [[0.05, 1.0, 2.2, pink], [-0.045, 1.04, 1.6, blue], [0.01, 1.09, 2.6, pink]]) { const d = mesh(new THREE.SphereGeometry(0.022, 8, 6), c, x, y - l * 0.03, 0.045); d.scale.y = l; g.add(d); }
+    g.add(glowFx(mesh(new THREE.SphereGeometry(0.22, 12, 10), G('#ff7ae8', { add: true, opacity: 0.18 }), 0, 1.16, 0)));
+    return g;
   }
 };
+// a little bee (the Hive Staff and its abilities): yellow and black, two see-through wings, facing +Z
+export function beeModel(s = 1) {
+  const g = new THREE.Group(), body = new THREE.Mesh(new THREE.SphereGeometry(0.06 * s, 10, 8), T('#ffd23f', { emissive: '#8a6a00', ei: 0.3 }));
+  body.scale.set(0.9, 0.85, 1.3); g.add(body);
+  for (const z of [-0.012, 0.03]) g.add(mesh(new THREE.TorusGeometry(0.052 * s, 0.014 * s, 5, 14), T('#1a1208'), 0, 0, z * s));
+  g.add(mesh(new THREE.SphereGeometry(0.035 * s, 8, 6), T('#1a1208'), 0, 0.005 * s, 0.075 * s));
+  g.add(mesh(new THREE.ConeGeometry(0.014 * s, 0.05 * s, 5), T('#1a1208'), 0, 0, -0.09 * s, -Math.PI / 2));
+  for (const x of [-1, 1]) { const w = mesh(new THREE.SphereGeometry(0.045 * s, 8, 6), G('#e8f8ff', { add: true, opacity: 0.55 }), x * 0.05 * s, 0.05 * s, -0.005); w.scale.set(1, 0.2, 0.55); w.rotation.z = x * 0.5; g.add(w); }
+  return g;
+}
 // the painted faces of the Joker's Deck cards (shared by both hands)
 let CARD_FACES = null;
 function cardFaces() {
@@ -610,9 +708,20 @@ export const WEAPONS = {
   chrono: { name: 'Chrono Staff', price: 6800, tier: 'Time', desc: 'A staff with a clock on top that bends time. Every third swing plants a time bomb, and you can swing a giant pendulum, freeze time in a bubble and drop a clock tower on the peas.', dmg: 26, range: 3.3, arc: 140, len: 2.08, tr0: 1.5, col: ['#fffbe8', '#ffd86a', '#2ad8c8'], build: BUILD.chrono, two: true, abil: ['pendulum', 'stasis_field', 'clock_tower', 'zero_hour'],
     combo: [['slashD', 0.44], ['staffSpin', 0.52], ['cast', 0.5, false, 'tick_tock']], rest: { az: -10, el: 62, r: 0.16, hx: -0.16, hy: -0.1, hz: 0.1 }, runPose: { az: -160, el: 20, r: 0.2, hx: -0.1 }, sound: 'chrono', stats: { dmg: 3, spd: 3, rng: 4 } },
   magnet: { name: 'Magnet Gauntlets', price: 7400, tier: 'Magnetic', desc: 'Two huge horseshoe magnets on your fists. Punch fast, pull peas in from far away, charge them plus and minus so they smash into each other and fling a storm of scrap metal.', dmg: 16, range: 2.5, arc: 130, len: 0.62, tr0: 0.3, col: ['#ffffff', '#ff4a4a', '#4a7aff'], build: BUILD.magnet, dual: true, abil: ['magnet_pull', 'polarity', 'scrap_storm', 'magnetar'],
-    combo: [['punch', 0.28], ['punchL', 0.28], ['punch', 0.28], ['slam', 0.62, false, 'mag_pulse']], rest: { az: -38, el: 4, r: 0.32, azL: 38, elL: 4, rL: 0.32 }, runPose: { az: -150, el: -10, r: 0.32, azL: 150, elL: -10, rL: 0.32 }, sound: 'magnet', stats: { dmg: 3, spd: 4, rng: 2 } }
+    combo: [['punch', 0.28], ['punchL', 0.28], ['punch', 0.28], ['slam', 0.62, false, 'mag_pulse']], rest: { az: -38, el: 4, r: 0.32, azL: 38, elL: 4, rL: 0.32 }, runPose: { az: -150, el: -10, r: 0.32, azL: 150, elL: -10, rL: 0.32 }, sound: 'magnet', stats: { dmg: 3, spd: 4, rng: 2 } },
+  // ---- the five newest of all (armory.js): a comet yo-yo, a frying pan, a beehive staff, a pickaxe and a paint brush
+  yoyo: { name: 'Comet Yo-Yo', price: 6000, tier: 'Cosmic', desc: 'A glowing yo-yo made from a falling star. It fights from a distance: every attack flicks it out and back through the peas. Walk it across the floor like a buzzsaw, tie the peas up in a cat\'s cradle of strings and bring it down as a comet.', dmg: 18, range: 2.4, arc: 120, len: 0.5, tr0: 0.15, col: ['#ffffff', '#7ae8ff', '#c86aff'], build: BUILD.yoyo, ranged: true, abil: ['walk_the_dog', 'cats_cradle', 'moonshot', 'starfall_trick'],
+    combo: [['punch', 0.3, false, 'yoyo_flick'], ['slashBack', 0.32, false, 'yoyo_flick'], ['slashV', 0.54, false, 'yoyo_slam']], rest: { az: -30, el: 10, r: 0.32 }, runPose: { az: -150, el: -6, r: 0.34 }, sound: 'yoyo', stats: { dmg: 2, spd: 5, rng: 4 } },
+  hive: { name: 'Hive Staff', price: 6100, tier: 'Nature', desc: 'A staff with a living beehive on top. Every third swing sends out stinging bees. A swarm jumps from pea to pea, honey glues them to the floor and a hive tower sends out bees all by itself.', dmg: 21, range: 3.2, arc: 140, len: 2.0, tr0: 1.5, col: ['#fffbe0', '#ffd23f', '#8a5a0a'], build: BUILD.hive, two: true, abil: ['swarm', 'honey_trap', 'hive_tower', 'royal_swarm'],
+    combo: [['slashD', 0.44], ['staffSpin', 0.52], ['cast', 0.48, false, 'bee_sting']], rest: { az: -10, el: 62, r: 0.16, hx: -0.16, hy: -0.1, hz: 0.1 }, runPose: { az: -160, el: 20, r: 0.2, hx: -0.1 }, sound: 'hive', stats: { dmg: 2, spd: 3, rng: 4 } },
+  pan: { name: "Chef's Pan", price: 6400, tier: 'Kitchen', desc: 'A red-hot cast-iron frying pan. Every hit BONKs and burns, and the last swing flips the peas into the air like pancakes. Fry them in hot oil, flatten them with a giant rolling pin and grill them on a giant grill.', dmg: 34, range: 2.8, arc: 160, len: 1.3, tr0: 0.75, col: ['#fff6e0', '#ffb03a', '#e8451a'], build: BUILD.pan, abil: ['hot_oil', 'rolling_pin', 'grill_slam', 'pea_soup'],
+    combo: [['slashH', 0.44], ['slashBack', 0.44], ['slashV', 0.58, false, 'pancake_flip']], rest: { az: -28, el: 38, r: 0.32 }, runPose: { az: -150, el: 10, r: 0.34 }, sound: 'pan', stats: { dmg: 4, spd: 3, rng: 3 } },
+  pickaxe: { name: "Miner's Pickaxe", price: 6600, tier: 'Heavy', desc: 'A huge pickaxe with gems in the steel. Slow, crushing blows that crack the floor and throw rocks. Throw dynamite, send a mine cart rolling through the peas and drill a geyser of diamonds out of the ground.', dmg: 42, range: 2.9, arc: 150, len: 1.5, tr0: 1.0, col: ['#fff4d8', '#ffb84a', '#5a3a1a'], build: BUILD.pickaxe, two: true, abil: ['dynamite', 'mine_cart', 'diamond_drill', 'motherlode'],
+    combo: [['heavy', 0.72], ['slashBack', 0.6], ['slam', 0.84, false, 'ore_burst']], rest: { az: 170, el: 40, r: 0.12, hx: -0.2, hy: 0.05, hz: 0.24 }, runPose: { az: 172, el: 28, r: 0.1, hx: -0.2, hy: 0.05, hz: 0.26 }, sound: 'pick', stats: { dmg: 5, spd: 1, rng: 3 } },
+  brush: { name: 'Paint Brush', price: 7000, tier: 'Art', desc: 'A giant magic paint brush. Painted peas take 20% more damage from everyone. Dash through them in a stripe of paint, spill a bucket of paint on the floor and paint them into a picture.', dmg: 19, range: 2.9, arc: 160, len: 1.3, tr0: 0.9, col: ['#ffffff', '#ff4ad8', '#4a6aff'], build: BUILD.brush, abil: ['color_dash', 'paint_bucket', 'picture_frame', 'masterpiece'],
+    combo: [['slashH', 0.36], ['slashBack', 0.36], ['slashD', 0.38], ['cross', 0.46, false, 'paint_splat']], rest: { az: -28, el: 38, r: 0.32 }, runPose: { az: -150, el: 10, r: 0.34 }, sound: 'brush', stats: { dmg: 2, spd: 4, rng: 3 } }
 };
-export const WEAPON_ORDER = ['basic', 'katana', 'daggers', 'great', 'spear', 'axe', 'whip', 'hammer', 'claws', 'scythe', 'frostblade', 'fans', 'crystal', 'bubble', 'cards', 'sunstaff', 'bow', 'aegis', 'maul', 'chrono', 'gunblade', 'magnet', 'guitar', 'energy', 'reaper'];
+export const WEAPON_ORDER = ['basic', 'katana', 'daggers', 'great', 'spear', 'axe', 'whip', 'hammer', 'claws', 'scythe', 'frostblade', 'fans', 'crystal', 'bubble', 'cards', 'sunstaff', 'bow', 'yoyo', 'hive', 'aegis', 'pan', 'maul', 'pickaxe', 'chrono', 'brush', 'gunblade', 'magnet', 'guitar', 'energy', 'reaper'];
 // weapons are drawn chunkier than real life so they read well from the high camera
 const SX = 1.45, SY = 1.12;
 for (const id in WEAPONS) {

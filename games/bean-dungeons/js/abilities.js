@@ -1,4 +1,4 @@
-// The weapon abilities (E, R, T for each of the 25 weapons) + the 25 ultimates. Every ability is a short script:
+// The weapon abilities (E, R, T for each of the 30 weapons) + the 30 ultimates. Every ability is a short script:
 // it plays bean animations, spawns effects at set times and deals damage. The script runs on every machine
 // so everybody sees it, but only the caster's own machine decides who got hit (the host checks it).
 import { THREE, clamp, lerp, rng, TAU, DEG, rand, wrapAngle, G, T } from './engine.js';
@@ -7,6 +7,7 @@ import { ELEM_COLS, PF } from './fx.js';
 import { Bean } from './bean.js';
 import { EVO_ABIL } from './evolved.js';
 import { NEW_ABIL, NEW_EVO, NEW_ULTS, NEW_EVOLVE_V } from './arsenal.js';
+import { ARM_ABIL, ARM_EVO, ARM_ULTS, ARM_EVOLVE_V } from './armory.js';
 
 const C = ELEM_COLS;
 const segDist = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz; const t = L ? clamp(((px - ax) * dx + (pz - az) * dz) / L, 0, 1) : 0; return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
@@ -26,7 +27,7 @@ export function serpentMesh(cols, s = 1) {
   g.userData.body = body; g.userData.head = head;
   return g;
 }
-export const ELEM_NAME = { normal: 'Physical', fire: 'Fire', poison: 'Poison', ice: 'Ice', shock: 'Lightning', bleed: 'Bleed', blast: 'Explosive', void: 'Void', holy: 'Holy', wind: 'Wind', sonic: 'Sonic', water: 'Water', time: 'Time' };
+export const ELEM_NAME = { normal: 'Physical', fire: 'Fire', poison: 'Poison', ice: 'Ice', shock: 'Lightning', bleed: 'Bleed', blast: 'Explosive', void: 'Void', holy: 'Holy', wind: 'Wind', sonic: 'Sonic', water: 'Water', time: 'Time', paint: 'Paint' };
 export const NOMODS = { dmg: 1, cd: 1, aoe: 1, range: 1, dotK: 1, durK: 1 };
 const DBL_COLS = ['#ffffff', '#ffe27a', '#ff9ad8'];     // the Double Cast spirit
 
@@ -1337,6 +1338,8 @@ export const ABIL = {
 };
 // the five newest weapons (Bubble Wand, Joker's Deck, Chrono Staff, Hunter's Bow, Magnet Gauntlets) live in arsenal.js
 Object.assign(ABIL, NEW_ABIL);
+// and the five after them (Comet Yo-Yo, Hive Staff, Chef's Pan, Miner's Pickaxe, Paint Brush) in armory.js
+Object.assign(ABIL, ARM_ABIL);
 for (const k in ABIL) ABIL[k].id = k;
 
 // the ultimates (V): the cinematic lives in cinematic.js; this is the info + damage
@@ -1363,7 +1366,7 @@ export const ULTS = {
   grand_finale: { name: 'Grand Finale', mul: 14.5, r: 12, elem: 'sonic', icon: ['finale', 'sonic'], desc: 'A stage rises out of the ground with speakers and spotlights. Shred a solo that hits every pea in time with the beat, then end it with a power slide and a sound blast.' }
 };
 // ultimates take about a minute of fighting to charge, so they hit hard: 2.5x the numbers above
-Object.assign(ULTS, NEW_ULTS);
+Object.assign(ULTS, NEW_ULTS, ARM_ULTS);
 export const ULT_DMG_K = 2.5;
 for (const u of Object.values(ULTS)) u.mul *= ULT_DMG_K;
 
@@ -1407,9 +1410,9 @@ export const EVOLVE = {
   doomsday_cannon: { name: 'Armageddon Barrage', style: 'shells',  el: 'blast',  desc: 'Encore: shells whistle down from the sky onto every pea.' },
   grand_finale:    { name: 'Standing Ovation',   style: 'notes',   el: 'sonic',  desc: 'Encore: giant music notes crash down on every pea in time with the beat.' }
 };
-Object.assign(EVOLVE, NEW_EVOLVE_V);
+Object.assign(EVOLVE, NEW_EVOLVE_V, ARM_EVOLVE_V);
 for (const k in EVOLVE) { const e = EVOLVE[k]; e.cols = e.cols || (e.el ? ELEM_COLS[e.el] : null); }
-Object.assign(EVO_ABIL, NEW_EVO);
+Object.assign(EVO_ABIL, NEW_EVO, ARM_EVO);
 for (const k in EVO_ABIL) EVOLVE[k] = EVO_ABIL[k];
 // the evolved E/R/T as a full ability (what cast() runs and the shop shows): the new script, name, icon, element and
 // numbers, with the old ability's slot and cooldown

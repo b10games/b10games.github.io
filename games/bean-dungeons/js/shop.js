@@ -293,7 +293,7 @@ export class Shop {
       if (e.st === 'rise') { e.spawn = Math.min(1, e.spawn + dt / 0.7); if (e.spawn >= 1) e.st = 'move'; }
       else if (e.st === 'dead') e.dead = Math.min(1.25, e.dead + dt / 0.8);
       else alive++;
-      const t = e.tint; if (e.status && e.status.t > 0 && e.st !== 'dead') { e.status.t -= dt; const C = { fire: [1, 0.45, 0.1], poison: [0.45, 1, 0.25], ice: [0.75, 0.93, 1], shock: [1, 1, 0.55], bleed: [1, 0.12, 0.2], void: [0.7, 0.3, 1], holy: [1, 0.9, 0.5], blast: [1, 0.6, 0.2], wind: [0.55, 1, 0.8], sonic: [1, 0.4, 0.8], water: [0.4, 0.85, 1], time: [1, 0.9, 0.55] }[e.status.el] || [1, 1, 1]; t[0] = C[0]; t[1] = C[1]; t[2] = C[2]; t[3] = 0.35 * Math.min(1, e.status.t); } else t[3] = 0;
+      const t = e.tint; if (e.status && e.status.t > 0 && e.st !== 'dead') { e.status.t -= dt; const C = { fire: [1, 0.45, 0.1], poison: [0.45, 1, 0.25], ice: [0.75, 0.93, 1], shock: [1, 1, 0.55], bleed: [1, 0.12, 0.2], void: [0.7, 0.3, 1], holy: [1, 0.9, 0.5], blast: [1, 0.6, 0.2], wind: [0.55, 1, 0.8], sonic: [1, 0.4, 0.8], water: [0.4, 0.85, 1], time: [1, 0.9, 0.55], paint: [1, 0.3, 0.85] }[e.status.el] || [1, 1, 1]; t[0] = C[0]; t[1] = C[1]; t[2] = C[2]; t[3] = 0.35 * Math.min(1, e.status.t); } else t[3] = 0;
     }
     return alive;
   }

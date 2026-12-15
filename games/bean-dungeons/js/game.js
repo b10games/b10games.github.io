@@ -5,7 +5,7 @@ import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, rand, TAU, TOUCH, fxLay
 import { Bean } from './bean.js';
 import { WEAPONS, applyWeaponLvl } from './weapons.js';
 import { buildMap, CUT } from './maps.js';
-import { Sim, KINDS, DIFF, runWaves } from './sim.js';
+import { Sim, KINDS, DIFF, runWaves, PAINT_TINT } from './sim.js';
 import { AbilitySystem, ABIL, ULTS, TIERS } from './abilities.js';
 import { Player, RemotePlayer, ultNeed, ULT_KILL, newMods } from './player.js';
 import { Cinematics } from './cinematic.js';
@@ -15,6 +15,7 @@ import { HazardFx } from './hazards.js';
 import { rollUpgrades, applyUpgrade, applyMods, capK, rarityOdds, runProgress } from './upgrades.js';
 import { Perks, PerkLooks } from './perks.js';
 import { ELEM_COLS, PF } from './fx.js';
+const PAINTS = ['#ff4ad8', '#4a8aff', '#ffd23f', '#5aff7a'];   // paint splats (Paint Brush)
 import { dressBean, looksOf, unpackArmor, applyArmor, lootItem, mapSet, salvageValue, itemName, RARITY, SETS } from './armor.js';
 // the colours of the armor effects (splashes, lightning, rends, curses, overclock sparks)
 const ARM_COLS = { water: ['#f0ffff', '#5ae8ff', '#1a8ab8'], shock: ['#ffffff', '#bff4ff', '#3a8aff'], void: ['#ffe0ff', '#d86bff', '#4a1a8a'], sand: ['#fff4d0', '#ffd060', '#a8641a'], gear: ['#fff6d0', '#ffb02a', '#c2400a'] };
@@ -199,6 +200,7 @@ export class Game {
     else if (el === 'sonic') fx.burst('magic', x, y, z, { n: 3, cols: ELEM_COLS.sonic });
     else if (el === 'water') { fx.burst('magic', x, y - 0.2, z, { n: 2, cols: ELEM_COLS.water }); for (let i = 0; i < 3; i++) fx.spawn({ x: x + rand(-0.4, 0.4), y: y + rand(-0.3, 0.3), z: z + rand(-0.4, 0.4), vy: rand(0.8, 2), life: 0.6, s0: rand(0.12, 0.24), s1: 0.3, col: '#bff4ff', f: PF.bubble, add: false }); }
     else if (el === 'time') fx.burst('magic', x, y, z, { n: 3, cols: ELEM_COLS.time });
+    else if (el === 'paint') { const P = ELEM_COLS.paint; for (let i = 0; i < 5; i++) { const a = rand(0, TAU), v = rand(2, 4.5); fx.spawn({ x, y, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rand(1, 4), life: rand(0.35, 0.6), s0: rand(0.14, 0.24), s1: 0.06, col: PAINTS[i % 4], f: PF.goo, g: 14, add: false }); } fx.burst('sparks', x, y, z, { n: 2, cols: P }); }
   }
   sfx(n, x, z, v = 1, variant) { this.audio.play(n, x, z, v, variant); }
   shake(k, x, z, own) { if (own) this.stage.shake(k); else { const d = Math.hypot(x - this.local.x, z - this.local.z); this.stage.shake(k * clamp(1 - d / 22, 0, 1) * 0.6); } }
@@ -589,7 +591,7 @@ export class Game {
       m.y = damp(m.y, m.ty || 0, 14, dt); m.rot = dampAngle(m.rot, m.trot ?? m.rot, 12, dt); m.atk = damp(m.atk, m.tatk || 0, 14, dt);
       m.hit = Math.max(0, m.hit - dt * 5); m.phase += dt * (3 + m.walk * 4);
       const f = m.flags || 0, t = m.tint, pulse = 0.5 + 0.5 * Math.sin(this.time * 10 + m.seed * 20);
-      if (f & 1) t.splice(0, 4, 0.75, 0.93, 1, 0.7); else if (f & 16) t.splice(0, 4, 1, 1, 0.55, 0.35 + pulse * 0.4); else if (f & 2) t.splice(0, 4, 1, 0.45, 0.1, 0.25 + pulse * 0.25); else if (f & 4) t.splice(0, 4, 0.45, 1, 0.25, 0.3 + pulse * 0.15); else if (f & 8) t.splice(0, 4, 1, 0.12, 0.2, 0.3); else if (f & 4096) t.splice(0, 4, 1, 0.78, 0.22, 0.3 + pulse * 0.22); else if (f & 32) t.splice(0, 4, 0.55, 0.85, 1, 0.3); else if (f & 512) t.splice(0, 4, 0.55, 0.95, 1, 0.3 + pulse * 0.35); else if (f & 256) t.splice(0, 4, 1, 0.5, 0.12, 0.12 + pulse * 0.2); else if (f & 1024) t.splice(0, 4, 0.5, 0.2, 0.95, 0.5); else if (f & 64) t.splice(0, 4, 0.45, 1, 0.72, 0.2 + pulse * 0.14); else if (m.elite) t.splice(0, 4, 0.72, 0.3, 1, 0.22 + pulse * 0.12); else t[3] = 0;
+      if (f & 1) t.splice(0, 4, 0.75, 0.93, 1, 0.7); else if (f & 16) t.splice(0, 4, 1, 1, 0.55, 0.35 + pulse * 0.4); else if (f & 2) t.splice(0, 4, 1, 0.45, 0.1, 0.25 + pulse * 0.25); else if (f & 4) t.splice(0, 4, 0.45, 1, 0.25, 0.3 + pulse * 0.15); else if (f & 8) t.splice(0, 4, 1, 0.12, 0.2, 0.3); else if (f & 4096) t.splice(0, 4, 1, 0.78, 0.22, 0.3 + pulse * 0.22); else if (f & 8192) { const p = PAINT_TINT[(m.id | 0) % 4]; t.splice(0, 4, p[0], p[1], p[2], 0.42 + pulse * 0.12); } else if (f & 32) t.splice(0, 4, 0.55, 0.85, 1, 0.3); else if (f & 512) t.splice(0, 4, 0.55, 0.95, 1, 0.3 + pulse * 0.35); else if (f & 256) t.splice(0, 4, 1, 0.5, 0.12, 0.12 + pulse * 0.2); else if (f & 1024) t.splice(0, 4, 0.5, 0.2, 0.95, 0.5); else if (f & 64) t.splice(0, 4, 0.45, 1, 0.72, 0.2 + pulse * 0.14); else if (m.elite) t.splice(0, 4, 0.72, 0.3, 1, 0.22 + pulse * 0.12); else t[3] = 0;
       m.wob = f & 16 ? m.wob + dt : 0; m.bub = f & 128; m.dig = f & 2048;
       E[w++] = m;
     }

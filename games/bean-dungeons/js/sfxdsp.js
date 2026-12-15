@@ -253,7 +253,12 @@ const SW = {
   cards: r => { const o = buf(0.2); add(o, amp(hp(noise(0.02, r), glide(2500, 6000, 0.015), 0.8), ad(0.0005, 0.012)), 0, 0.9); const f = bp(noise(0.12, r), 2600, 2); for (let i = 0; i < f.length; i++) f[i] *= (0.5 + 0.5 * Math.sin(TAU * 68 * i / SR)) * Math.exp(-i / SR * 25); add(o, f, 0.015, 0.6); add(o, whoosh(r, 0.14, 1500, 4000, { q: 1.4 }), 0, 0.4); return o; },
   chrono: r => { const o = buf(0.36); add(o, whoosh(r, 0.28, 700, 2200), 0, 0.85); add(o, wood(0.05, 2600, 0.02), 0.06, 0.5); add(o, wood(0.05, 1900, 0.02), 0.17, 0.4); return o; },
   bow: r => { const o = buf(0.5); add(o, lp(pluck(0.45, glide(196 + r() * 10, 182, 0.2), r, { t60: 0.35, bright: 0.35, tone: 0.5 }), 1600), 0, 0.7); add(o, amp(bp(noise(0.2, r), glide(2600, 1100, 0.18), 3), swell(0.02, 0.15)), 0.01, 0.35); add(o, click(r, 1800, 0.006), 0, 0.3); return o; },
-  magnet: r => { const o = buf(0.4); add(o, whoosh(r, 0.22, 600, 1800), 0, 0.85); add(o, amp(fm(0.36, glide(105, 150, 0.3), 2.01, 3), swell(0.08, 0.25)), 0, 0.22); return o; }
+  magnet: r => { const o = buf(0.4); add(o, whoosh(r, 0.22, 600, 1800), 0, 0.85); add(o, amp(fm(0.36, glide(105, 150, 0.3), 2.01, 3), swell(0.08, 0.25)), 0, 0.22); return o; },
+  yoyo: r => { const o = buf(0.36); const w = whoosh(r, 0.3, 900, 2800, { q: 2 }); for (let i = 0; i < w.length; i++) w[i] *= 0.6 + 0.4 * Math.sin(TAU * 40 * i / SR); add(o, w, 0, 1); add(o, click(r, 3500, 0.005), 0.28, 0.25); return o; },
+  hive: r => { const o = buf(0.45); add(o, whoosh(r, 0.3, 600, 2200), 0, 0.85); add(o, amp(bp(osc(0.35, 210 + r() * 40, 'saw', { vib: 0.05, vr: 22 }), 1000, 1.4), swell(0.08, 0.22)), 0.02, 0.18); return o; },
+  pan: r => { const o = buf(0.42); add(o, whoosh(r, 0.36, 300, 1500, { q: 1.1, tp: 0.15 }), 0, 1); add(o, amp(osc(0.35, glide(130, 85, 0.3)), swell(0.14, 0.18)), 0, 0.3); return o; },
+  pick: r => { const o = buf(0.55); add(o, whoosh(r, 0.5, 160, 950, { q: 1, tp: 0.22 }), 0, 1); add(o, amp(osc(0.45, glide(90, 52, 0.35)), swell(0.2, 0.2)), 0, 0.42); add(o, metal(0.12, 1900 + r() * 200, 0.05), 0.2, 0.06); return o; },
+  brush: r => { const o = buf(0.36); add(o, whoosh(r, 0.3, 700, 2600, { q: 0.9, c: 'pink' }), 0, 0.9); add(o, amp(lp(noise(0.25, r, 'pink'), glide(1800, 500, 0.2), 1.2), swell(0.06, 0.18)), 0.02, 0.3); return o; }
 };
 for (const k in SW) { S['sw_' + k] = SW[k]; V['sw_' + k] = k === 'guitar' || k === 'bow' ? 3 : 4; }
 
@@ -354,6 +359,27 @@ S.twang = r => { const o = buf(0.6); add(o, sat(pluck(0.55, glide(225, 200, 0.25
 V.arrow = 3;
 S.arrow = r => { const o = buf(0.45); add(o, amp(bp(noise(0.42, r), glide(2900, 1300, 0.4), 5), swell(0.12, 0.25)), 0, 0.8); add(o, amp(osc(0.4, glide(2900, 1300, 0.4)), swell(0.12, 0.25)), 0, 0.04); return o; };
 S.chord = r => { const o = buf(1.1); add(o, lp(sat(strum(r, 1.05, [45, 52, 57, 64], { t60: 1.4, gap: 0.009, bright: 0.6 }), 3), 3200), 0, 0.8); add(o, click(r, 2500, 0.005), 0, 0.3); return o; };
+// ===== the five newest weapons =====
+// Comet Yo-Yo: a spinning whirr up the string
+S.yoyo = r => { const o = buf(0.5); const w = whoosh(r, 0.45, 900, 2600, { q: 2.2, tp: 0.2 }); for (let i = 0; i < w.length; i++) w[i] *= 0.55 + 0.45 * Math.sin(TAU * 34 * i / SR); add(o, w, 0, 0.9); add(o, amp(osc(0.42, glide(520, 980, 0.35), 'tri'), swell(0.15, 0.25)), 0, 0.08); add(o, sparkle(r, 0.45, 4, 3000, 6000), 0.1, 0.25); return o; };
+// Hive Staff: a swarm of bees
+V.buzz = 3;
+S.buzz = r => { const d = 0.7, o = buf(d); for (let k = 0; k < 4; k++) { const f = 170 + r() * 90; add(o, amp(bp(osc(d, f, 'saw', { vib: 0.06, vr: 18 + r() * 14 }), 900 + r() * 500, 1.2), swell(0.12, 0.35)), r() * 0.05, 0.3); } add(o, amp(bp(noise(d, r), 1400, 2), swell(0.12, 0.35)), 0, 0.08); return o; };
+// Chef's Pan: a cartoon frying-pan BONK, and hot oil
+V.bonk = 3;
+S.bonk = r => { const o = buf(0.9); const f = 380 + r() * 80; add(o, click(r, 2200, 0.01), 0, 0.7); add(o, punch(0.25, 300, 90, 0.06, { t60: 0.18, drive: 2 }), 0, 0.8); add(o, metal(0.85, f, 0.55), 0.002, 0.55); add(o, amp(osc(0.5, glide(f * 2.02, f * 1.98, 0.4)), ad(0.002, 0.45)), 0, 0.08); return o; };
+S.sizzle = r => { const d = 0.9, o = buf(d); add(o, amp(hp(crackle(d, r, 900, { len: 0.0008 }), 3500), swell(0.06, 0.6)), 0, 0.7); add(o, amp(bp(noise(d, r), 6000, 0.7), swell(0.08, 0.6)), 0, 0.35); return o; };
+// Miner's Pickaxe: the ground rumbles, a pick bites into dirt, a drill grinds, a fuse burns
+S.rumble = r => { const d = 1.0, o = buf(d); add(o, amp(lp(noise(d, r, 'brown'), 260, 0.7), swell(0.15, 0.7)), 0, 1); add(o, amp(osc(d, glide(55, 38, 0.8)), swell(0.2, 0.6)), 0, 0.5); add(o, amp(lp(crackle(d, r, 60, { len: 0.004 }), 1800), swell(0.2, 0.6)), 0, 0.3); return o; };
+V.dig = 3;
+S.dig = r => { const o = buf(0.4); add(o, amp(bp(noise(0.25, r, 'pink'), glide(1800, 500, 0.15), 1.1), ad(0.002, 0.18)), 0, 0.9); add(o, punch(0.25, 160, 60, 0.08, { t60: 0.2 }), 0, 0.6); add(o, amp(lp(crackle(0.3, r, 220, { len: 0.003 }), 3000), ad(0.01, 0.25)), 0.02, 0.35); return o; };
+S.drill = r => { const d = 1.1, o = buf(d); const x = lp(saws(d, glide(140, 260, 0.5), r, 3, 0.01), 2400, 1.2); for (let i = 0; i < x.length; i++) x[i] *= 0.6 + 0.4 * Math.sin(TAU * 45 * i / SR); add(o, amp(x, swell(0.08, 0.5)), 0, 0.5); add(o, amp(hp(crackle(d, r, 500, { len: 0.001 }), 2500), swell(0.1, 0.5)), 0, 0.35); add(o, amp(bp(noise(d, r), glide(1200, 2600, 0.6), 2), swell(0.1, 0.5)), 0, 0.25); return o; };
+S.fizz = r => { const d = 0.8, o = buf(d); add(o, amp(hp(crackle(d, r, 1400, { len: 0.0006 }), 4200), swell(0.03, 0.6)), 0, 0.8); add(o, amp(bp(noise(d, r), 5200, 1.2), swell(0.03, 0.6)), 0, 0.3); return o; };
+// Paint Brush: a wet stroke, a canvas tearing, a big rubber stamp
+V.paint = 4;
+S.paint = r => { const o = buf(0.5); add(o, whoosh(r, 0.32, 500, 1800, { q: 0.9, c: 'pink' }), 0, 0.7); add(o, amp(lp(noise(0.3, r, 'pink'), glide(2200, 600, 0.25), 1.4), ad(0.01, 0.25)), 0.03, 0.5); for (let i = 0; i < 3; i++) add(o, drop(300 + r() * 300, 700 + r() * 600, 0.05), 0.08 + r() * 0.25, 0.18); return o; };
+S.tear = r => { const d = 0.55, o = buf(d); add(o, amp(bp(crackle(d, r, glide(300, 1400, 0.4), { len: 0.002 }), glide(900, 2600, 0.45), 1.4), swell(0.05, 0.45)), 0, 1); add(o, amp(bp(noise(d, r), glide(1200, 3200, 0.45), 1.5), swell(0.05, 0.4)), 0, 0.35); return o; };
+S.stamp = r => { const o = buf(0.5); add(o, punch(0.35, 140, 50, 0.08, { t60: 0.28, drive: 2.2 }), 0, 1); add(o, amp(bp(noise(0.12, r, 'pink'), 1100, 1), ad(0.001, 0.09)), 0, 0.7); add(o, wood(0.2, 420 + r() * 40, 0.12), 0, 0.3); return o; };
 
 // ===== the bean =====
 S.hurt = r => { const o = buf(0.38); add(o, punch(0.2, 170, 60, 0.06, { t60: 0.15 }), 0, 0.6); add(o, amp(lp(noise(0.12, r, 'pink'), 1600), ad(0.001, 0.08)), 0, 0.5); add(o, voice(r, 0.25, glide(380, 250, 0.2), 'o', 'u', { type: 'square', env: ad(0.01, 0.18), vib: 0.04, vr: 12 }), 0.02, 0.4); return o; };

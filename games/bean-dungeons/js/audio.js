@@ -17,14 +17,15 @@ const MIX = {
   tick: 0.36, clock: 0.56, rewind: 0.46, twang: 0.5, arrow: 0.42, chord: 0.56, hurt: 0.66, death: 0.75, cheer: 0.46,
   ultcharge: 0.75, ultriser: 0.55, ultready: 0.55,
   click: 0.42, hover: 0.22, back: 0.38, deny: 0.46, coin: 0.3, ping: 0.32, buy: 0.55, ready: 0.46, lock: 0.42, wave: 0.62,
-  clear: 0.6, wavedone: 0.46, upgrade: 0.55, win: 0.75, lose: 0.66, loot: 0.55, equip: 0.5, salvage: 0.5, evolve: 0.75, fuse: 0.7, multi: 0.5
+  clear: 0.6, wavedone: 0.46, upgrade: 0.55, win: 0.75, lose: 0.66, loot: 0.55, equip: 0.5, salvage: 0.5, evolve: 0.75, fuse: 0.7, multi: 0.5,
+  yoyo: 0.46, buzz: 0.42, bonk: 0.55, sizzle: 0.36, rumble: 0.7, dig: 0.48, drill: 0.46, fizz: 0.34, paint: 0.46, tear: 0.5, stamp: 0.6
 };
 const SWING_MIX = 0.4;
 // how far (in semitones) each copy may drift in pitch; tuned sounds (bells, chords, coins) stay in tune
-const JIT = { hit: 1.2, heavyhit: 0.8, zdie: 1.5, splat: 1, stab: 1, step: 1.6, growl: 1.6, pop: 2, bubbles: 1, crit: 0.3, land: 1, thud: 0.8, slash: 0.6, whoosh: 0.9, dodge: 0.9, dash: 0.6, roll: 0.8, bite: 1, spit: 1, card: 1 };
+const JIT = { hit: 1.2, heavyhit: 0.8, zdie: 1.5, splat: 1, stab: 1, step: 1.6, growl: 1.6, pop: 2, bubbles: 1, crit: 0.3, land: 1, thud: 0.8, slash: 0.6, whoosh: 0.9, dodge: 0.9, dash: 0.6, roll: 0.8, bite: 1, spit: 1, card: 1, buzz: 1, bonk: 0.6, paint: 1, dig: 1, stamp: 0.6 };
 const TUNED = new Set(['coin', 'ping', 'chime', 'heal', 'trick', 'buy', 'ready', 'wave', 'clear', 'wavedone', 'upgrade', 'win', 'lose', 'loot', 'equip', 'evolve', 'fuse', 'multi', 'ultready', 'clock', 'chord', 'sw_guitar', 'sw_staff', 'salvage', 'cheer', 'twang', 'sw_bow']);
 // how much cave echo each sound gets (more when it is far away)
-const WET = { explode: 0.34, ultboom: 0.38, bslam: 0.34, slam: 0.28, thunder: 0.4, roar: 0.3, dragon: 0.3, nova: 0.34, chime: 0.3, heal: 0.26, beam: 0.24, souls: 0.4, void: 0.3, clock: 0.34, evolve: 0.3, win: 0.26, clear: 0.24, crit: 0.2, gunshot: 0.3, crack: 0.24, wave: 0.3, warn: 0.15, growl: 0.2, spawn: 0.25, click: 0.04, hover: 0.03, back: 0.04, deny: 0.04, lock: 0.06, step: 0.05, hit: 0.1, zdie: 0.12, coin: 0.1, ping: 0.12 };
+const WET = { rumble: 0.3, explode: 0.34, ultboom: 0.38, bslam: 0.34, slam: 0.28, thunder: 0.4, roar: 0.3, dragon: 0.3, nova: 0.34, chime: 0.3, heal: 0.26, beam: 0.24, souls: 0.4, void: 0.3, clock: 0.34, evolve: 0.3, win: 0.26, clear: 0.24, crit: 0.2, gunshot: 0.3, crack: 0.24, wave: 0.3, warn: 0.15, growl: 0.2, spawn: 0.25, click: 0.04, hover: 0.03, back: 0.04, deny: 0.04, lock: 0.06, step: 0.05, hit: 0.1, zdie: 0.12, coin: 0.1, ping: 0.12 };
 // at most this many copies of one sound at once (the oldest fades out)
 const CAP = { hit: 5, zdie: 5, coin: 6, step: 2, ping: 3, heavyhit: 3, crit: 3, pop: 4, tick: 3 };
 // big sounds briefly make the music step back: [how low, for how long]
@@ -158,7 +159,9 @@ export class Audio {
   ui(name, variant, semis = 0) { if (this.ctx) this.fire(name, null, null, 1, variant, semis); }
   fire(name, x, z, v, variant, semis) {
     let id = name, mix;
-    if (name === 'swing') { id = 'sw_' + (variant && this.has('sw_' + variant) ? variant : 'blade'); mix = SWING_MIX; } else mix = MIX[name] ?? 0.5;
+    if (name === 'swing') { id = 'sw_' + (variant && this.has('sw_' + variant) ? variant : 'blade'); mix = SWING_MIX; }
+    else if (MIX[name] === undefined && this.has('sw_' + name)) { id = 'sw_' + name; mix = SWING_MIX * 1.3; }   // a weapon's own swing (films)
+    else mix = MIX[name] ?? 0.5;
     const c = this.ctx, now = c.currentTime, key = id + (BYVAR[id] ? '' + variant : '') + (semis ? '|' + semis : '');
     if (this.last[key] && now - this.last[key] < 0.03) return; this.last[key] = now;
     let k = v * mix, pan = 0, wet = WET[id] ?? 0.14;
