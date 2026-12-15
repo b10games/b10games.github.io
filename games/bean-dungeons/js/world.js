@@ -24,7 +24,7 @@ export class Stage {
     // a soft light that follows the action so the fight is always readable in the dark cave
     this.keyLight = new THREE.PointLight('#d8d0ff', 0, 16, 1.6); this.scene.add(this.keyLight);
     this.focus = new THREE.Vector3(); this.camT = new THREE.Vector3(); this.camP = new THREE.Vector3(); this.look = new THREE.Vector3();
-    this.dist = CAM.dist; this.pitch = CAM.pitch; this.shakeK = 0; this.cineCam = null; this.anchors = []; this.anchorT = 0; this.near = [];
+    this.dist = CAM.dist; this.pitch = CAM.pitch; this.shakeK = 0; this.kx = 0; this.kz = 0; this.fovK = 0; this.cineCam = null; this.anchors = []; this.anchorT = 0; this.near = [];
     this.moteT = 0; this.rainT = 0; this.boltT = 3; this.boltK = 0; this.emT = 0; this.mapView = null; this.th = null;
     this.setQuality(quality);
   }
@@ -51,6 +51,9 @@ export class Stage {
   }
   clearMap() { if (this.mapView) { this.mapView.dispose(); this.mapView = null; } this.map = null; this.anchors = []; }
   shake(k) { if (this.shakeOff) return; this.shakeK = Math.min(1.4, Math.max(this.shakeK, k)); }
+  // a hit nudges the camera towards it for a moment; big moments zoom in a touch (k = degrees)
+  kick(dx, dz, k) { if (this.shakeOff) return; const L = Math.hypot(dx, dz) || 1; this.kx += dx / L * k; this.kz += dz / L * k; const m = Math.hypot(this.kx, this.kz); if (m > 0.45) { this.kx *= 0.45 / m; this.kz *= 0.45 / m; } }
+  punch(k) { if (this.shakeOff) return; this.fovK = Math.min(6, Math.max(this.fovK, k)); }
   snapCamera(x, z) { this.camT.set(x, 0, z); this.focus.set(x, 0, z); this.placeCam(0, true); }
   // dt: real seconds (camera keeps moving smoothly in slow motion)
   update(dt, gdt, fx, fz, ax = 0, az = 0) {
@@ -80,6 +83,8 @@ export class Stage {
       c.rotation.z += (vnoise(t * 0.7, 3.3) - 0.5) * 0.05 * k;
       this.shakeK = Math.max(0, this.shakeK - (dt || 0.016) * 1.9);
     }
+    if (this.kx || this.kz) { c.position.x += this.kx; c.position.z += this.kz; const d = Math.exp(-(dt || 0.016) * 16); this.kx *= d; this.kz *= d; if (Math.abs(this.kx) + Math.abs(this.kz) < 0.002) this.kx = this.kz = 0; }
+    if (this.fovK > 0.02 && !this.cineCam) { c.fov = CAM.fov - this.fovK; c.updateProjectionMatrix(); this.fovK *= Math.exp(-(dt || 0.016) * 8); } else if (this.fovK) { this.fovK = 0; if (!this.cineCam) { c.fov = CAM.fov; c.updateProjectionMatrix(); } }
     // the shadow box follows what you look at
     const f = this.cineCam ? this.cineCam.look : this.focus;
     this.sun.position.set(f.x - 9, 22, f.z + 11); this.sun.target.position.set(f.x, 0, f.z); this.sun.target.updateMatrixWorld();

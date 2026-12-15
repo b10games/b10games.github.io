@@ -70,7 +70,7 @@ export class Game {
       if (cfg.mode === 'infinity') this.ui.announce('INFINITY', 'Survive as long as you can', 'big');
       else this.ui.announce(this.map.name.toUpperCase(), (cfg.diffName || '') + ' · Walk into the first ' + this.roomWord, 'big');
     }
-    this.audio.setMenu(false);
+    this.audio.setMap(cfg.map); this.audio.setMusic('run');
   }
   get fx() { return this.stage.fx; }
   mkBean(p, me) {
@@ -100,6 +100,7 @@ export class Game {
     cx /= hits.length; cz /= hits.length;
     if (mine) {
       if (!o.armor) { this.sfx(o.heavy ? 'heavyhit' : 'hit', cx, cz); if (crit) this.sfx('crit', cx, cz, 0.7); }
+      if (!o.armor && !o.perk) { this.stage.kick(cx - this.local.x, cz - this.local.z, (o.heavy ? 0.2 : 0.09) + (crit ? 0.07 : 0)); if (crit) this.stage.punch(1.3); }
       const L = this.local; L.addUlt(sum / ultNeed(L.wid, L.mods)); L.stats.dmg += sum;
       const life = (L.mods.vamp || 0) + (L.mods.leech || 0) * (L.mods.armorK || 1); if (life) L.heal(life * sum / L.maxHp);
     }
@@ -271,16 +272,16 @@ export class Game {
         break; }
       case 'hit': if (d.pid !== me || d.dot || d.u || d.r) { const e = this.findE(d.id); const x = e ? e.x : d.x, z = e ? e.z : d.z; fx.num(x, 1.6 + (e && e.y || 0) + (d.u ? 0.6 : 0), z, d.dmg, d.u ? d.elem + ' ult' : d.dot ? d.elem + ' dot' : d.elem + (d.pid === me ? '' : ' other'), d.crit); if (!d.dot && e) { e.hit = 1; this.elemBurst(d.elem, x, 0.9, z); } } break;
       case 'die': {
-        fx.burst('goo', d.x, 0.6, d.z, { n: 14, scale: 1.3 }); fx.burst('dust', d.x, 0, d.z, { n: 4 }); fx.burst('coins', d.x, 0.6, d.z, { n: Math.min(8, 2 + d.coins) });
+        fx.burst('goo', d.x, 0.6, d.z, { n: 14, scale: 1.3 }); fx.burst('dust', d.x, 0, d.z, { n: 4 }); fx.burst('coins', d.x, 0.6, d.z, { n: Math.min(8, 2 + d.coins), home: true });
         if (d.elite) fx.burst('magic', d.x, 0.6, d.z, { cols: ELEM_COLS.void, n: 14 });
-        this.sfx('zdie', d.x, d.z, 0.9); if (Math.random() < 0.4) this.sfx('coin', d.x, d.z, 0.4);
+        this.sfx('zdie', d.x, d.z, 0.9);
         this.kills++; this.addCoins(d.coins);
-        if (d.pid === me) { this.local.stats.kills++; this.local.addUlt(ULT_KILL * (this.local.mods.ultK || 1)); this.perks.onKill(d); }
+        if (d.pid === me) { this.local.stats.kills++; this.local.addUlt(ULT_KILL * (this.local.mods.ultK || 1)); this.perks.onKill(d); this.killFx(d); }
         if (!this.host) { const m = this.mirror.get(d.id); if (m) { m.st = 'dead'; m.dvx = d.kx; m.dvz = d.kz; } }
         break; }
       case 'coins': this.addCoins(d.n); if (d.n > 0) this.ui.coinPop(d.n); break;
-      case 'wave': this.wave = d.wave; this.room = d.room; this.waveTotal = d.total === Infinity || d.total === null ? 0 : d.total; this.roomWave = d.roomWave; this.sfx('wave'); this.ui.announce(d.elite ? 'ELITE WAVE ' + d.wave : 'WAVE ' + d.wave, d.total !== null && d.total !== Infinity && d.total ? `of ${d.total}` : (this.cfg.mode === 'infinity' ? 'Infinity Mode' : ''), 'wave'); break;
-      case 'wavedone': break;
+      case 'wave': this.wave = d.wave; this.room = d.room; this.waveTotal = d.total === Infinity || d.total === null ? 0 : d.total; this.roomWave = d.roomWave; this.sfx('wave'); this.audio.cue('wave'); this.ui.announce(d.elite ? 'ELITE WAVE ' + d.wave : 'WAVE ' + d.wave, d.total !== null && d.total !== Infinity && d.total ? `of ${d.total}` : (this.cfg.mode === 'infinity' ? 'Infinity Mode' : ''), 'wave'); break;
+      case 'wavedone': this.sfx('wavedone'); this.stage.punch(2.5); if (this.solo && this.slowT <= 0 && !this.boss) { this.slowT = 0.55; this.slowK = 0.3; } break;
       case 'loot': this.onLoot(d); break;
       case 'lock': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = true; this.ui.toast(LOCK_MSG[this.cfg.map] || LOCK_MSG.crystal); this.sfx('slam', this.local.x, this.local.z, 0.5); break;
       case 'clear': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = false; this.ui.announce('ROOM CLEARED', `+${d.coins} coins · the way ahead is open`, 'clear'); this.sfx('clear'); if (this.local.alive) this.local.heal(0.35); break;
@@ -312,6 +313,16 @@ export class Game {
   }
   findE(id) { if (this.host) return this.sim.byId.get(id); return this.mirror.get(id); }
   addCoins(n) { this.coins += n; this.app.save.addCoins(n); }
+  get solo() { return !(this.cfg.party && this.cfg.party.length > 1); }
+  // your kills: each quick kill rings one note higher up the music's scale; three or more almost at once make a multi-kill
+  killFx(d) {
+    const now = this.time, gap = now - (this.kLast ?? -9);
+    this.kStreak = gap < 1.6 ? Math.min(this.kStreak + 1, 8) : 1; this.kBurst = gap < 0.45 ? this.kBurst + 1 : 1; this.kLast = now;
+    this.audio.play('ping', d.x, d.z, 0.75, 0, this.audio.streak(this.kStreak - 1));
+    this.fx.ring({ x: d.x, z: d.z, r0: 0.3, r1: 1.8, dur: 0.24, cols: ['#ffffff', '#c8ff8a'] });
+    if (this.kBurst >= 3) this.kPend = this.kBurst;    // shown once at the end of the frame (several can die in one frame)
+    else if (this.solo) this.hitstop(0.03);
+  }
   // ---------- enemy goo projectiles (just visuals: the leader decides hits) ----------
   addEProj(d) {
     const el = PROJ[d.elem] ? d.elem : d.col ? 'fire' : 'poison', C = PROJ[el];
@@ -331,7 +342,7 @@ export class Game {
   }
   // ---------- boss ----------
   startBoss(d) {
-    this.boss = makeBoss(this, this.map.boss, d);
+    this.boss = makeBoss(this, this.map.boss, d); this.audio.setMusic('boss');
     this.ui.cine(true, { label: this.boss.title.toUpperCase(), name: this.boss.name, cols: this.boss.cols });
   }
   // ---------- upgrades every 5 waves ----------
@@ -399,7 +410,7 @@ export class Game {
   checkLose() { if (!this.host || this.ended) return; const alive = [...this.sim.P.values()].some(p => p.alive); if (!alive) this.emit('lose', { wave: this.wave, coins: this.coins }); }
   finish(win, d) {
     if (this.ended) return; this.ended = true; this.state = 'over'; this.input.reset();
-    this.sfx(win ? 'win' : 'lose');
+    this.sfx(win ? 'win' : 'lose'); this.audio.setMusic('end'); this.fx.home.on = false;
     const best = this.cfg.mode === 'infinity' ? this.app.save.setBest(this.cfg.map, this.wave) : null;
     // a win only counts as clearing the dungeon on this difficulty with at least its standard number of waves
     if (win) { if (this.waveTotal >= (DIFF[this.cfg.diff] || DIFF.medium).waves) this.app.save.markCleared(this.cfg.map, this.cfg.diff); else this.app.save.stat('wins'); }
@@ -530,6 +541,11 @@ export class Game {
     if (op && op.active) op.cut(CUT);
     this.updateMarker(rdt);
     this.audio.listen(fxp.x, fxp.z);
+    if (this.kPend) { const n = this.kPend; this.kPend = 0; this.ui.multiKill(n); this.audio.ui('multi', Math.min(4, n - 3)); this.stage.punch(2 + Math.min(3, n - 3)); this.shake(0.35, 0, 0, true); if (this.solo) this.hitstop(0.06); }
+    const H = this.fx.home; H.on = L.alive && !cine; H.x = L.x; H.y = (L.y || 0) + 1; H.z = L.z;
+    if (H.got) { this.cStreak = this.time - (this.cLast ?? -9) < 0.6 ? Math.min(this.cStreak + 1, 9) : 0; this.cLast = this.time; H.got = 0; this.audio.play('coin', null, null, 0.8, 0, this.audio.streak(Math.min(this.cStreak, 6)) + 1); this.ui.coinBump(); }
+    const sx = L.x - (this.stepX ?? L.x), sz = L.z - (this.stepZ ?? L.z), sd = Math.hypot(sx, sz); this.stepX = L.x; this.stepZ = L.z;
+    if (L.alive && !frozen && !(L.y > 0.05) && L.rollT <= 0 && sd < 1) { this.stepD = (this.stepD || 0) + sd; if (this.stepD > 1.3) { this.stepD = 0; this.audio.play('step', L.x, L.z, 1); } }
     this.audio.setFight(this.enemies.length ? Math.min(1, this.enemies.length / 8) : 0);
     // screen effects fade
     const F = this.stage.post.fx;
@@ -572,6 +588,7 @@ export class Game {
     E.length = w;
   }
   dispose() {
+    this.fx.home.on = false;
     clearTimeout(this.pickTimer); if (this.intro) this.intro.dispose(); this.hzfx.dispose(); this.looks.dispose();
     for (const b of this.beans) { if (b.trail) this.fx.removeTrail(b.trail); b.dispose(); }
     for (const p of this.eproj.values()) p.orb.visible = false;

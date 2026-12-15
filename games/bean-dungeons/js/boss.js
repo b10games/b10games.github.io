@@ -603,7 +603,8 @@ class BossView {
       const sway = Math.sin(e.phase) * 0.1 * e.walk + Math.sin(e.wob * 47) * 0.07 * (e.wob > 0.01 ? 1 : 0);
       this.body.rotation.set(-fall * 1.5 + 0.12 * e.walk + e.atk * 0.38 - e.hit * 0.5, 0, sway, 'XZY');
       this.mid.position.set(0, Math.abs(Math.sin(e.phase)) * 0.06 * e.walk - (1 - e.spawn) * 1.5, e.atk * 0.25 - e.hit * 0.14);
-      this.mid.scale.set(1 + e.hit * 0.08 + squash * 0.35, 1 - e.hit * 0.14 - squash * 0.75, 1 + e.hit * 0.08 + squash * 0.35);
+      const jig = Math.sin((1 - e.hit) * 19) * e.hit;
+      this.mid.scale.set(1 + e.hit * 0.08 - jig * 0.035 + squash * 0.35, 1 - e.hit * 0.14 + jig * 0.06 - squash * 0.75, 1 + e.hit * 0.08 - jig * 0.035 + squash * 0.35);
       // colour: the boss's own skin, a red pulse when enraged, white-hot when stunned
       const t = e.tint, pulse = 0.5 + 0.5 * Math.sin(g.time * 9), base = this.def.tint;
       if (this.stunned) t.splice(0, 4, 1, 1, 0.7, 0.35 + pulse * 0.3);
@@ -730,7 +731,7 @@ class BossView {
         else { this.stopCasts(); g.ui.announce('SHIELD BROKEN!', 'The boss is stunned. Hit it hard!', 'clear'); if (e) { fx.burst('ice', e.x, 2.4, e.z, { n: 30, scale: 2, cols: C }); fx.dome({ x: e.x, y: 1.2, z: e.z, r0: 3, r1: 6, dur: 0.5, col: C[1], rim: C[0] }); } sfx('shatter', undefined, undefined, 1.2); g.shake(0.8, 0, 0, true); this.later(3.5, () => { this.stunned = false; }); }
         break;
       case 'enrage': this.enraged = true; g.ui.announce('ENRAGED!', this.name + ' gets faster and angrier', 'boss'); sfx('roar', undefined, undefined, 1.3); g.flash('#ff2020', 0.35); g.shake(1, 0, 0, true); if (e) fx.ring({ x: e.x, z: e.z, r0: 1, r1: 14, dur: 0.9, cols: ['#ffffff', '#ff4040', '#8a0a0a'] }); break;
-      case 'ripple': this.addRipple(d); sfx(el === 'water' ? 'wave' : 'rift', d.x, d.z, 1); g.shake(0.4, d.x, d.z, false); if (e) fx.ring({ x: d.x, z: d.z, r0: 1, r1: 4, dur: 0.4, cols: C }); break;
+      case 'ripple': this.addRipple(d); sfx(el === 'water' ? 'splash' : 'rift', d.x, d.z, 1); g.shake(0.4, d.x, d.z, false); if (e) fx.ring({ x: d.x, z: d.z, r0: 1, r1: 4, dur: 0.4, cols: C }); break;
       case 'pull': {
         const RC = RIFT_COLS[el] || RIFT_COLS.void, r = g.hzfx && g.hzfx.addRift({ x: d.x, z: d.z, R: d.R, dur: d.dur, k: 1.15, vis: 7.5, cols: RC });
         if (r) this.myRifts.push(r);

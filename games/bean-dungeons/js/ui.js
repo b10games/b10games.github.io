@@ -157,6 +157,14 @@ export class UI {
   }
   fireOut() { const F = this.fire; if (!F) return; F.p.length = 0; F.on = false; F.x.clearRect(0, 0, F.c.width, F.c.height); F.drawn = false; this.slots.V.el.classList.remove('ignite'); }
   hurt(k) { const el = $('hurt'); el.style.transition = 'none'; el.style.opacity = Math.min(0.85, 0.35 + k * 2.2); void el.offsetWidth; el.style.transition = 'opacity .55s ease-out'; el.style.opacity = 0; }
+  // several kills almost at once: a big word pops up in the middle of the screen
+  multiKill(n) {
+    const el = $('multiK'); if (!el) return;
+    el.textContent = ['', '', '', 'TRIPLE!', 'QUADRA!', 'PENTA!'][n] || 'MEGA ×' + n;
+    el.className = ''; void el.offsetWidth; el.className = 'go k' + Math.min(6, n);
+  }
+  // a coin reached you: the coin counter bumps
+  coinBump() { const el = $('coinBox'); if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
   coinPop(n) { const el = document.createElement('div'); el.className = 'coinpop'; el.textContent = '+' + n; $('coinBox').appendChild(el); setTimeout(() => el.remove(), 1100); }
   toast(text) {
     const el = document.createElement('div'); el.className = 'toast'; el.textContent = text; $('toasts').appendChild(el);

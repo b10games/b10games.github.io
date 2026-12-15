@@ -194,7 +194,8 @@ void zDeform(inout vec3 p, inout vec3 n){
   mat3 B = zRotX(-fall * 1.5) * zRotZ(sway) * zRotX(0.12 * walk + atk * 0.38 - hit * 0.5);
   p = B * p; n = B * n;
   p.z += atk * 0.25 - hit * 0.14;
-  p.y *= 1. - hit * 0.14 - smoothstep(0.45, 1., dead) * 0.75; p.xz *= 1. + hit * 0.08 + smoothstep(0.45, 1., dead) * 0.35;
+  float jig = sin((1. - hit) * 19.) * hit;      // a hit squashes the pea, then it wobbles back like jelly
+  p.y *= 1. - hit * 0.15 + jig * 0.07 - smoothstep(0.45, 1., dead) * 0.75; p.xz *= 1. + hit * 0.09 - jig * 0.04 + smoothstep(0.45, 1., dead) * 0.35;
   p.y -= (1. - spawn) * 1.5;
 }`;
 // the dungeon dresses its peas: 0 plain, 1 mossy (forest), 2 frozen with snow on the head (frost), 3 ghoul with a hood and glowing eyes (graveyard), 4 charred with glowing cracks (lava),
@@ -276,7 +277,7 @@ function patch(mat, depth) {
     if (depth) sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', 'vec3 zN = vec3(0., 1., 0.); vec3 zPos = position; zDeform(zPos, zN); vec3 transformed = zPos;');
     else {
       sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(normal); vec3 zPos = position; zDeform(zPos, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = zPos;');
-      sh.fragmentShader = FRAG_DECL + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_BITE).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vZGlow * 1.4 + vec3(vZHit * 0.75) + zEm;');
+      sh.fragmentShader = FRAG_DECL + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_BITE).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vZGlow * 1.4 + vec3(vZHit * vZHit * 1.5 + vZHit * 0.3) + zEm;');
     }
   };
   mat.customProgramCacheKey = () => depth ? 'zdepth' : 'zbody';

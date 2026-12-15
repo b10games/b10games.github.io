@@ -137,6 +137,12 @@ class Pool {
     for (let i = 0; i < L.length; i++) {
       const p = L[i]; p.t += dt;
       if (p.t >= p.life) continue;
+      if (p.hm && p.t > p.hm && HOME.on) {     // a coin flying home to you: it speeds up until it reaches you
+        const dx = HOME.x - p.x, dy = HOME.y - p.y, dz = HOME.z - p.z, d = Math.hypot(dx, dy, dz) || 1, a = (50 + (p.t - p.hm) * 160) * dt / d;
+        p.vx += dx * a; p.vy += dy * a + p.g * dt; p.vz += dz * a; const dd = Math.exp(-5 * dt); p.vx *= dd; p.vy *= dd; p.vz *= dd;
+        p.life = p.t / 0.3 + 0.001;
+        if (d < 0.6 || p.t > 3) { HOME.got++; continue; }
+      }
       const k = p.t / p.life;
       p.vy -= p.g * dt; const dr = Math.exp(-p.drag * dt); p.vx *= dr; p.vy *= dr; p.vz *= dr;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
@@ -234,6 +240,8 @@ const PLANE_GEO = new THREE.PlaneGeometry(1, 1); PLANE_GEO.rotateX(-Math.PI / 2)
 
 const COLS = { fire: ['#fff3c4', '#ff9a2a', '#ff3a10'], poison: ['#f0ffd0', '#7dff4a', '#1f8e3a'], ice: ['#ffffff', '#8ae8ff', '#3a6bff'], shock: ['#ffffff', '#fff27a', '#3a8aff'], bleed: ['#ffe0e0', '#ff3a3a', '#7a0a1a'], blast: ['#fff6d8', '#ffb43a', '#ff4a1a'], void: ['#f6e8ff', '#b46bff', '#4a148c'], holy: ['#ffffff', '#ffe98a', '#ffb43a'], normal: ['#ffffff', '#cfe8ff', '#7aa6ff'], wind: ['#f4fff8', '#8affc8', '#1f9a7a'], sonic: ['#ffffff', '#ff5ab8', '#2ad8ff'] , water: ['#f4ffff', '#6ae4ff', '#1a7ad8'], time: ['#fffbe8', '#ffd86a', '#2ad8c8'] };
 export const ELEM_COLS = COLS;
+// where coins fly to (the game moves it onto your bean every frame) and how many arrived since it last looked
+const HOME = { on: false, x: 0, y: 1, z: 0, got: 0 };
 
 export class FX {
   constructor(scene, camera, quality = 'high') {
@@ -243,7 +251,7 @@ export class FX {
     this.trails = []; this.effects = []; this.lights = []; this.nums = [];
     this.setQuality(quality);
     this.numLayer = document.getElementById('nums');
-    this.lightReq = [];
+    this.lightReq = []; this.home = HOME;
   }
   setQuality(q) { this.q = { high: 1, fast: 0.6, ultra: 0.35 }[q] ?? 1; }
   n(k) { return Math.max(1, Math.round(k * this.q)); }
@@ -255,7 +263,7 @@ export class FX {
     if (pool.list.length >= pool.max) return;
     const c = new THREE.Color(o.col || '#ffffff');
     pool.list.push({ x: o.x, y: o.y, z: o.z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, t: 0, life: o.life || 0.6, s0: o.s0 ?? o.s ?? 0.3, s1: o.s1 ?? o.s0 ?? o.s ?? 0.3,
-      r: c.r, gg: c.g, b: c.b, a: o.a ?? 1, f: o.f ?? 0, g: o.g || 0, drag: o.drag || 0, rot: o.rot ?? rand(0, TAU), vr: o.vr || 0, st: o.st || 0, fin: o.fin ?? 0.08, fpow: o.fpow ?? 1.4, floor: o.floor });
+      r: c.r, gg: c.g, b: c.b, a: o.a ?? 1, f: o.f ?? 0, g: o.g || 0, drag: o.drag || 0, rot: o.rot ?? rand(0, TAU), vr: o.vr || 0, st: o.st || 0, fin: o.fin ?? 0.08, fpow: o.fpow ?? 1.4, floor: o.floor, hm: o.hm || 0 });
   }
 
   // ---------- particle bursts ----------
@@ -291,7 +299,7 @@ export class FX {
       case 'souls': for (let i = 0; i < n(o.n || 6); i++) this.spawn({ x: x + rand(-0.3, 0.3), y: y + rand(0, 0.5), z: z + rand(-0.3, 0.3), vx: rand(-0.6, 0.6), vy: rand(1, 2.5), vz: rand(-0.6, 0.6), life: rand(0.7, 1.2), s0: 0.45, s1: 0.2, col: i % 2 ? '#c98aff' : '#7dff9a', f: PF.soul, rot: 0, drag: 1 }); break;
       case 'magic': { const C = o.cols || COLS.void; for (let i = 0; i < n(o.n || 12); i++) { const a = rand(0, TAU), v = rand(1, 5) * s; this.spawn({ x, y: y + rand(0, 0.6), z, vx: Math.cos(a) * v, vy: rand(0.5, 3), vz: Math.sin(a) * v, life: rand(0.5, 1), s0: rand(0.12, 0.3), s1: 0.02, col: C[i % 3], f: i % 2 ? PF.star : PF.dot, drag: 2, vr: rand(-4, 4) }); } break; }
       case 'heal': for (let i = 0; i < n(o.n || 8); i++) this.spawn({ x: x + rand(-0.5, 0.5), y: y + rand(0, 1), z: z + rand(-0.5, 0.5), vy: rand(1, 2.2), life: rand(0.6, 1), s0: 0.22, s1: 0.1, col: '#6aff8a', f: PF.plus, rot: 0, drag: 0.5 }); break;
-      case 'coins': for (let i = 0; i < n(o.n || 8); i++) { const a = rand(0, TAU), v = rand(1, 3); this.spawn({ x, y: y + 0.4, z, vx: Math.cos(a) * v, vy: rand(3, 6), vz: Math.sin(a) * v, life: rand(0.5, 0.8), s0: 0.2, s1: 0.06, col: '#ffd23a', f: PF.star, g: 12, vr: rand(-6, 6) }); } break;
+      case 'coins': for (let i = 0; i < n(o.n || 8); i++) { const a = rand(0, TAU), v = rand(1, 3); this.spawn({ x, y: y + 0.4, z, vx: Math.cos(a) * v, vy: rand(3, 6), vz: Math.sin(a) * v, life: rand(0.5, 0.8), s0: 0.2, s1: 0.06, col: '#ffd23a', f: PF.star, g: 12, vr: rand(-6, 6), hm: o.home ? rand(0.25, 0.4) : 0 }); } break;
       case 'explosion': {
         const C = o.cols || COLS.blast;
         this.spawn({ x, y: y + 0.4, z, life: 0.2, s0: 3 * s, s1: 5 * s, col: C[0], f: PF.dot, fin: 0.01 });
@@ -448,7 +456,7 @@ export class FX {
     let el = this.nums.find(n => !n.on);
     if (!el) { if (this.nums.length > 70) return; const d = document.createElement('div'); d.className = 'num'; this.numLayer.appendChild(d); el = { d, on: false }; this.nums.push(el); }
     el.on = true; el.t = 0; el.x = x + rand(-0.3, 0.3); el.y = y; el.z = z + rand(-0.2, 0.2); el.vx = rand(-0.6, 0.6);
-    el.d.className = 'num ' + type + (crit ? ' crit' : '');
+    el.d.className = 'num ' + type + (crit ? ' crit' : ''); el.crit = crit; el.d.style.color = '';
     el.d.textContent = typeof val === 'number' ? Math.round(val) + (crit ? '!' : '') : val;
     el.d.style.display = 'block';
   }
@@ -459,9 +467,12 @@ export class FX {
       n.t += dt; if (n.t > 0.95) { n.on = false; n.d.style.display = 'none'; continue; }
       v.set(n.x + n.vx * n.t, n.y + 1.6 * n.t - 1.4 * n.t * n.t, n.z).project(cam);
       if (v.z > 1) { n.d.style.display = 'none'; continue; }
-      const sc = n.t < 0.12 ? 0.6 + n.t / 0.12 * 0.7 : n.t < 0.25 ? 1.3 - (n.t - 0.12) / 0.13 * 0.3 : 1;
+      // pop in big, settle; crits pop bigger, flash white and wiggle
+      const sc = (n.t < 0.09 ? 0.45 + n.t / 0.09 * 1.0 : n.t < 0.24 ? 1.45 - (n.t - 0.09) / 0.15 * 0.45 : 1) * (n.crit ? 1.15 : 1);
+      const rot = n.crit && n.t < 0.32 ? Math.sin(n.t * 70) * 10 * (1 - n.t / 0.32) : 0;
+      if (n.crit) n.d.style.color = n.t < 0.07 ? '#ffffff' : '';
       n.d.style.display = 'block';
-      n.d.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px, ${(-v.y * 0.5 + 0.5) * H}px) translate(-50%, -50%) scale(${sc})`;
+      n.d.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px, ${(-v.y * 0.5 + 0.5) * H}px) translate(-50%, -50%) scale(${sc})` + (rot ? ` rotate(${rot.toFixed(1)}deg)` : '');
       n.d.style.opacity = n.t > 0.65 ? 1 - (n.t - 0.65) / 0.3 : 1;
     }
   }
