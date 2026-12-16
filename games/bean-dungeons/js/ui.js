@@ -40,11 +40,15 @@ export class UI {
     $('pSettings').addEventListener('click', () => { app.openSettings(); });
     $('rAgain').addEventListener('click', () => { this.hideResults(); app.playAgain(); });
     $('rLobby').addEventListener('click', () => { this.hideResults(); app.toLobby(); });
+    // watching a friend's run: switch player, or go back to the lobby
+    $('specPrev').addEventListener('click', () => { const g = app.game; if (g && g.spec) g.cycleWatch(-1); });
+    $('specNext').addEventListener('click', () => { const g = app.game; if (g && g.spec) g.cycleWatch(1); });
+    $('specLeave').addEventListener('click', () => { if (app.game && app.game.spec) { app.audio.ui('back'); app.leaveRun(); } });
     addEventListener('keydown', e => { if (this.cards && /^Digit[123]$/.test(e.code)) { const i = +e.code.slice(5) - 1; const b = $('upCards').children[i]; if (b) b.click(); } });
   }
   // ---------- run start ----------
   startRun(game) {
-    this.g = game; this.last = {}; document.body.classList.add('inrun'); this.hudEl.classList.remove('hidden');
+    this.g = game; this.last = {}; document.body.classList.add('inrun'); document.body.classList.toggle('spec', !!game.spec); this.hudEl.classList.remove('hidden');
     const L = game.local, W = WEAPONS[L.wid];
     for (const s of ['E', 'R', 'T', 'V']) {
       const id = W.abil['ERTV'.indexOf(s)], def = s === 'V' ? ULTS[id] : ABIL[id], sl = this.slots[s];
@@ -57,6 +61,7 @@ export class UI {
     $('party').innerHTML = ''; this.partyEls = new Map();
     for (const r of game.remotes.values()) {
       const d = document.createElement('div'); d.className = 'pm'; d.innerHTML = `<span class="dot" style="background:${esc(r.color)}"></span><b>${esc(r.name)}</b><i><u></u></i>`;
+      if (game.spec) d.addEventListener('click', () => { game.setWatch(r.id); this.app.audio.ui('click'); });     // watching: tap a name to follow them
       $('party').appendChild(d); this.partyEls.set(r.id, { d, bar: d.querySelector('u') });
     }
     $('modeTag').textContent = game.cfg.mode === 'infinity' ? 'INFINITY' : (game.cfg.diffName || '').toUpperCase();
@@ -68,12 +73,19 @@ export class UI {
     $('buffs').innerHTML = B.map(b => `<span class="buff ${b[1]}"${b[0] ? ` data-b="${b[0]}"` : ''}><i></i>${b[2]}<em></em></span>`).join('');
     $('lootBox').innerHTML = '';
   }
-  endRun() { document.body.classList.remove('inrun', 'bossfight'); this.hudEl.classList.add('hidden'); this.cine(false); this.hideUpgrades(); this.hidePause(); $('death').classList.add('hidden'); $('bossBar').classList.add('hidden'); $('lootBox').innerHTML = ''; clearTimeout(this.annT); $('announce').className = ''; this.fireOut(); this.g = null; }
+  partyGone(id) { const p = this.partyEls && this.partyEls.get(id); if (p) { p.d.remove(); this.partyEls.delete(id); } }
+  endRun() { document.body.classList.remove('inrun', 'bossfight', 'spec'); this.hudEl.classList.add('hidden'); this.cine(false); this.hideUpgrades(); this.hidePause(); $('death').classList.add('hidden'); $('bossBar').classList.add('hidden'); $('lootBox').innerHTML = ''; clearTimeout(this.annT); $('announce').className = ''; this.fireOut(); this.g = null; }
   // ---------- per frame ----------
   set(key, val, f) { if (this.last[key] !== val) { this.last[key] = val; f(val); } }
   hud(g) {
-    const L = g.local;
-    this.set('hp', Math.ceil(L.hp) + '/' + L.maxHp, () => { $('hpFill').style.width = Math.max(0, L.hp / L.maxHp * 100) + '%'; $('hpTxt').textContent = Math.max(0, Math.ceil(L.hp)) + ' / ' + L.maxHp; $('hpBox').classList.toggle('low', L.hp < L.maxHp * 0.3); });
+    const L = g.local, P = g.spec ? g.watched() : L, mhp = P.maxHp || 1;     // watching: the health of the friend you follow
+    this.set('hp', Math.ceil(P.hp) + '/' + mhp, () => { $('hpFill').style.width = Math.max(0, P.hp / mhp * 100) + '%'; $('hpTxt').textContent = Math.max(0, Math.ceil(P.hp)) + ' / ' + mhp; $('hpBox').classList.toggle('low', P.hp < mhp * 0.3); });
+    if (g.spec) this.set('spec', P.id + '|' + P.alive + '|' + g.state + '|' + g.remotes.size, () => {
+      $('hpName').textContent = P.name || 'Bean'; $('specName').textContent = P.name || 'Bean'; $('specName').style.color = P.color || '#fff';
+      $('specNote').textContent = g.state === 'upgrade' ? 'Your party is picking upgrades…' : g.state === 'over' ? '' : !P.alive ? (P.name || 'They') + ' is down!' : g.remotes.size > 1 ? (TOUCH ? 'Tap ◀ ▶ or a name to watch someone else' : 'A / D, ← / → or ◀ ▶ to watch someone else') : 'You play in the next run';
+      $('specBar').classList.toggle('one', g.remotes.size < 2);
+      if (this.partyEls) for (const [id, p] of this.partyEls) p.d.classList.toggle('watch', id === P.id);
+    });
     const inf = g.cfg.mode === 'infinity';
     this.set('wave', g.wave + '|' + g.waveTotal, () => { $('waveNum').textContent = g.wave || '–'; $('waveOf').textContent = inf ? (g.best ? 'BEST ' + g.best : 'ENDLESS') : 'OF ' + (g.waveTotal || '?'); });
     this.set('room', g.room + '|' + g.roomWave, () => {
@@ -81,12 +93,12 @@ export class UI {
       let h = ''; for (let i = 1; i < this.rooms; i++) { const boss = i === this.rooms - 1; h += `<span class="${i < g.room ? 'done' : i === g.room ? 'now' : ''}${boss ? ' boss' : ''}"></span>`; } $('rooms').innerHTML = h;
     });
     this.set('coins', g.coins, v => { $('runCoins').textContent = v; });
-    for (const s of ['E', 'R', 'T']) {
+    if (!g.spec) for (const s of ['E', 'R', 'T']) {
       const cd = L.cd[s], mx = L.cdMax(s), k = mx > 0 ? cd / mx : 0, sl = this.slots[s], n = cd > 0 ? (cd < 1 ? cd.toFixed(1) : Math.ceil(cd)) : '';
       this.set('cd' + s, Math.round(k * 200) + '|' + n, () => { sl.sweep.style.background = k > 0 ? `conic-gradient(rgba(6,4,16,.78) ${k * 360}deg, rgba(6,4,16,0) 0)` : 'none'; sl.num.textContent = n; sl.el.classList.toggle('cool', k > 0); });
     }
     const u = Math.min(1, L.ult), V = this.slots.V;
-    this.set('ult', Math.floor(u * 100), () => { V.ring.style.background = `conic-gradient(var(--ult) ${u * 360}deg, rgba(255,255,255,.12) 0)`; V.num.textContent = u >= 1 ? '' : Math.floor(u * 100) + '%'; V.el.classList.toggle('ready', u >= 1); V.el.classList.toggle('cool', u < 1); });
+    if (!g.spec) this.set('ult', Math.floor(u * 100), () => { V.ring.style.background = `conic-gradient(var(--ult) ${u * 360}deg, rgba(255,255,255,.12) 0)`; V.num.textContent = u >= 1 ? '' : Math.floor(u * 100) + '%'; V.el.classList.toggle('ready', u >= 1); V.el.classList.toggle('cool', u < 1); });
     // recharging armor bonuses
     if (L.mods.prism) this.set('bprism', L.prismOn ? 'on' : Math.ceil(L.prismT), v => { const el = document.querySelector('.buff[data-b="prism"]'); if (el) { el.classList.toggle('cool', v !== 'on'); el.querySelector('em').textContent = v === 'on' ? '' : v + 's'; } });
     if (L.mods.undying) this.set('bundy', L.undyT > 0 ? Math.ceil(L.undyT) : 'on', v => { const el = document.querySelector('.buff[data-b="undying"]'); if (el) { el.classList.toggle('cool', v !== 'on'); el.querySelector('em').textContent = v === 'on' ? '' : v + 's'; } });
@@ -226,9 +238,9 @@ export class UI {
   togglePause(g) {
     const el = $('pause'), open = el.classList.contains('hidden');
     el.classList.toggle('hidden', !open);
-    const solo = !g.net || !g.net.active;
-    g.paused = open && solo; $('pNote').textContent = solo ? 'The dungeon is paused.' : 'Your party keeps fighting while this menu is open!';
-    $('pLeave').textContent = g.net && g.net.active && g.host ? 'End run for everyone' : 'Leave run';
+    const solo = !g.spec && (!g.net || !g.net.active);
+    g.paused = open && solo; $('pNote').textContent = g.spec ? 'You are watching your party. The run goes on.' : solo ? 'The dungeon is paused.' : 'Your party keeps fighting while this menu is open!';
+    $('pLeave').textContent = g.spec ? 'Back to lobby' : g.net && g.net.active && g.host ? 'End run for everyone' : 'Leave run';
     if (open) g.input.reset();
     this.app.audio.ui('click');
   }

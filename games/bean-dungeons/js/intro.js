@@ -16,7 +16,7 @@ const TITLE = { crystal: ['#d6b8ff', '#5a2aa8'], forest: ['#b8ff9a', '#1f6a2a'],
 
 export class Intro {
   constructor(g) {
-    this.g = g; this.t = 0; this.active = !window.__noIntro; this.skipReq = false;
+    this.g = g; this.t = 0; this.active = !window.__noIntro && !g.spec; this.skipReq = false;
     this.cc = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 46 };
     this.base = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
     const map = g.map, R = map.rooms, inf = g.cfg.mode === 'infinity', S = map.start;

@@ -117,6 +117,8 @@ export class Player {
       this.prismShards(dt);
     }
     if (M.regen && this.alive && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * M.regen * (M.armorK || 1) * dt);
+    // everybody mends 1% of their max HP every 5 seconds (not while a film, a pause or the upgrade pick holds the run)
+    if (this.alive && !frozen) { this.mendT = (this.mendT || 0) + dt; if (this.mendT >= 5) { this.mendT -= 5; if (this.hp < this.maxHp) this.heal(0.01); } }
     if (this.chillT > 0) { this.chillT -= dt; if (Math.random() < 0.35) g.fx.spawn({ x: this.x + rand(-0.4, 0.4), y: rand(0.3, 1.4), z: this.z + rand(-0.4, 0.4), vy: rand(-0.2, 0.3), life: 0.6, s0: 0.14, s1: 0.03, col: this.chillCol || '#dff8ff', f: this.chillCol ? 0 : 11, vr: rand(-3, 3) }); } else this.chillCol = null;
     if (this.vanishT > 0) { this.vanishT -= dt; this.setGhost(this.vanishT > 0); }
     if (!this.alive || frozen) { this.syncBean(dt, frozen); return; }
@@ -325,7 +327,7 @@ export class RemotePlayer {
     this.buf = []; this.speed = 0; this.rollT = 0; this.ult = 0; this.vanishT = 0; this.busyWeapon = 0; this.critNext = false; this.aura = 0; this.pk = 0; this.auraSt = {};
   }
   // a network state: { t, x, z, y, yaw, hp, mhp, al, ult }
-  push(s) { this.buf.push(s); if (this.buf.length > 20) this.buf.shift(); this.hp = s.hp; this.maxHp = s.mhp || this.maxHp; this.ult = s.ult || 0; if (s.al !== undefined) { if (this.alive && !s.al) this.bean.stopAct(); this.alive = !!s.al; } if (s.w && s.w !== this.wid && WEAPONS[s.w]) { this.wid = s.w; this.W = WEAPONS[s.w]; this.bean.setWeapon(s.w); } this.aura = (s.au | 0) & 4095; this.pk = (s.pk | 0) & 63; }
+  push(s) { if (!this.got) { this.got = 1; this.x = s.x; this.z = s.z; this.y = s.y || 0; this.yaw = s.yaw || 0; } this.buf.push(s); if (this.buf.length > 20) this.buf.shift(); this.hp = s.hp; this.maxHp = s.mhp || this.maxHp; this.ult = s.ult || 0; if (s.al !== undefined) { if (this.alive && !s.al) this.bean.stopAct(); this.alive = !!s.al; } if (s.w && s.w !== this.wid && WEAPONS[s.w]) { this.wid = s.w; this.W = WEAPONS[s.w]; this.bean.setWeapon(s.w); } this.aura = (s.au | 0) & 4095; this.pk = (s.pk | 0) & 63; }
   update(dt, now, frozen) {
     if (frozen) { this.bean.update(0, { frozen: true }); return; }
     // show other players ~110 ms in the past, smoothly between the two states around that time

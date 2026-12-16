@@ -525,6 +525,7 @@ export class Tutorial {
     if (a.game) {
       if (this.si >= 0) this.cardHide();
       $('bPlay').classList.remove('tut-glow');
+      if (a.game.spec) { if (this.tip) this.hideTip(); this.joyOff(); this.hideRings(); this.hand.hideIf('tip:'); this.hand.update(dt); return; }   // only watching
       if (a.game !== this.g) this.runStart(a.game);
       this.updateRun(dt, a.game); this.hand.update(dt); return;
     }

@@ -701,6 +701,34 @@ body.bossfight #lootBox { top: 104px; }
 .buff em { font-style: normal; opacity: .8; } .buff.cool { opacity: .55; } .buff.cool i { box-shadow: none; }
 .buff.crystal { --bc: #c9b8ff; } .buff.forest { --bc: #a6d65a; } .buff.frost { --bc: #8ccdf2; } .buff.grave { --bc: #7dffb0; } .buff.lava { --bc: #ff8a2a; }
 /* ability bar */
+/* watching a friend's run from the lobby: no controls of your own, a bar to switch who you follow */
+.eye { display: inline-block; position: relative; width: 1.15em; height: .7em; border: .13em solid currentColor; border-radius: 50%; margin-right: .35em; vertical-align: -.02em; box-sizing: border-box; flex: none; }
+.eye::after { content: ''; position: absolute; left: 50%; top: 50%; width: .3em; height: .3em; margin: -.15em 0 0 -.15em; border-radius: 50%; background: currentColor; }
+.btn.play.spec { background: linear-gradient(180deg, #d4c6ff, #8a6af5 55%, #5a3ad8); color: #fff; box-shadow: 0 7px 0 #34208a, 0 14px 30px rgba(122,90,240,.4); text-shadow: 0 2px 0 rgba(0,0,0,.25); }
+.dun { background: #8a6af5; color: #fff; } .wtch { background: #3a8aff; color: #fff; }
+.pl em.dun { background: #8a6af5; color: #fff; } .pl em.wtch { background: #3a8aff; color: #fff; }
+#specBar { display: none; }
+body.spec #abar, body.spec #tbtns, body.spec #joyZone, body.spec #joy, body.spec #buffs { display: none !important; }
+body.spec #specBar { display: flex; position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); flex-direction: column; align-items: center; gap: 6px; text-align: center; width: max-content; max-width: calc(100vw - 32px); }
+#specBar > small { display: flex; align-items: center; font: 700 12px var(--ui); letter-spacing: .22em; color: #d4c6ff; text-shadow: 0 2px 4px #000; }
+#specBar .sb { display: flex; align-items: center; gap: 10px; background: rgba(12,8,30,.8); border: 2px solid rgba(180,160,255,.5); border-radius: 18px; padding: 6px 8px; }
+#specBar .sb b { font: 400 24px var(--title); min-width: 150px; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 2px 3px #000; }
+#specBar .sbtn { width: 48px; height: 48px; border-radius: 14px; border: 2px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); color: #fff; font: 400 20px var(--title); cursor: pointer; flex: none; }
+#specBar .sbtn:hover { background: rgba(255,255,255,.22); } #specBar .sbtn:active { transform: scale(.92); }
+#specBar.one .sbtn { visibility: hidden; }
+#specBar em { font-style: normal; font-size: 13px; font-weight: 600; opacity: .85; text-shadow: 0 2px 4px #000; min-height: 16px; }
+#specBar #specLeave { padding: 8px 18px; font-size: 16px; }
+body.touch #specBar .sbtn { width: 56px; height: 56px; font-size: 22px; }
+body.spec #party { pointer-events: auto; } body.spec #party .pm { cursor: pointer; padding: 2px 6px; margin-left: -6px; border-radius: 10px; }
+body.spec #party .pm.watch { background: rgba(180,160,255,.22); box-shadow: inset 0 0 0 2px rgba(180,160,255,.6); }
+body.spec #toasts { bottom: 178px; }
+@media (max-height: 520px) {   /* phones held sideways: label on top, then the player switch and the lobby button side by side */
+  body.spec #toasts { bottom: 104px; }
+  body.spec #specBar { display: grid; grid-template-columns: auto auto; grid-template-areas: "lab lab" "sb leave"; align-items: center; justify-items: center; column-gap: 10px; row-gap: 4px; bottom: max(8px, env(safe-area-inset-bottom)); }
+  #specBar > small { grid-area: lab; font-size: 11px; } #specBar .sb { grid-area: sb; padding: 4px 6px; gap: 8px; } #specBar #specLeave { grid-area: leave; padding: 8px 14px; font-size: 15px; }
+  #specBar .sb b { font-size: 20px; min-width: 110px; max-width: 34vw; } #specBar em { display: none; }
+  #specBar .sbtn, body.touch #specBar .sbtn { width: 46px; height: 46px; font-size: 18px; }
+}
 #abar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 12px; align-items: flex-end; }
 .abil { position: relative; width: 66px; height: 66px; border-radius: 16px; cursor: pointer; transition: transform .1s; }
 .abil img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 16px; box-shadow: 0 6px 14px rgba(0,0,0,.5); }
@@ -1000,6 +1028,7 @@ body.nonums #nums { display: none; }
     <div class="abil" data-slot="T" data-act="T"><img alt=""><div class="sweep"></div><span class="cdnum"></span><kbd>T</kbd></div>
     <div class="abil ult" data-slot="V" data-act="V"><div class="ultring"></div><img alt=""><div class="sweep"></div><span class="cdnum"></span><kbd>V</kbd></div>
   </div>
+  <div id="specBar"><small><i class="eye"></i>SPECTATING</small><div class="sb"><button id="specPrev" class="sbtn" aria-label="Watch the previous player">◀</button><b id="specName"></b><button id="specNext" class="sbtn" aria-label="Watch the next player">▶</button></div><em id="specNote"></em><button id="specLeave" class="btn ghost">Back to lobby</button></div>
 </div>
 <div id="hurt"></div>
 <div id="announce"><b id="annTitle"></b><span id="annSub"></span></div>

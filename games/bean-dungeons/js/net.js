@@ -6,6 +6,8 @@ const PREFIX = 'b10games-beandun-';
 const MAX = 4;
 const WORDS = ['BEAN', 'PEAS', 'CAVE', 'GLOW', 'LAVA', 'MOSS', 'RUNE', 'DOOM', 'GOLD', 'SOUP', 'BOLT', 'FANG', 'GRIM', 'JADE', 'MINT', 'NOVA', 'ONYX', 'PODS', 'RUBY', 'SAGE', 'TOMB', 'VINE', 'WISP', 'ZAPS', 'AXES', 'BOOM', 'CLAW', 'DUSK', 'FIRE', 'HERO', 'IRON', 'KING', 'LOOT', 'MAGE', 'OOZE', 'PUNK', 'ROAR', 'STAR', 'TUSK', 'YETI'];
 const OPTS = { debug: 1 };
+// what only the players in a run (and the friends watching it) need; the others in the lobby don't get it
+const RUN_T = new Set(['snap', 'ev', 'st', 'cine', 'ab', 'act']);
 export function cleanCode(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 // what a player wears, as 5 small number lists (see packArmor in armor.js); anything odd is dropped
 const okPiece = c => Array.isArray(c) && c.length === 4 && c.every(Number.isInteger) && c[0] >= 0 && c[0] < SETS.length && c[1] >= 0 && c[1] <= 4 && c[2] >= 0 && c[2] <= 10 && c[3] >= 90 && c[3] <= 110;
@@ -17,6 +19,8 @@ export class Net {
     this.peer = null; this.code = null; this.leader = false; this.leaderId = null;
     this.members = new Map(); this.conns = new Map(); this.conn = null; this.handlers = {};
     this.offset = 0; this.bestRtt = 1e9; this.pingTimer = null; this.inRun = false;
+    // the party's run: live while it can be watched (everybody knows); the leader also knows who plays in it and who watches
+    this.live = false; this.runIds = new Set(); this.watchers = new Set();
   }
   on(t, f) { (this.handlers[t] = this.handlers[t] || []).push(f); }
   emit(t, ...a) { (this.handlers[t] || []).forEach(f => { try { f(...a); } catch (e) { console.error('net', t, e); } }); }
@@ -25,7 +29,16 @@ export class Net {
   get inParty() { return !!this.code; }
   // seconds on the leader's clock
   now() { return (performance.now() + (this.leader || !this.code ? 0 : this.offset)) / 1000; }
-  list() { return [...this.members.values()]; }
+  // the leader marks who is in the dungeon (run) and who watches it (watch)
+  list() { return this.leader ? [...this.members.values()].map(p => ({ ...p, run: this.live && this.runIds.has(p.id) ? 1 : 0, watch: this.live && this.watchers.has(p.id) ? 1 : 0 })) : [...this.members.values()]; }
+  roster() { return { t: 'roster', members: this.list(), run: this.live ? 1 : 0 }; }
+  // leader: a run starts (ids: who plays in it), ends (nobody can watch it any more) or is left
+  runStart(ids) { this.runIds = new Set(ids); this.watchers.clear(); this.setLive(true); }
+  setLive(on) { if (!this.leader) return; this.live = !!on; if (!on) this.watchers.clear(); this.sendAll(this.roster()); this.emit('roster'); }
+  runOver() { this.runIds.clear(); this.watchers.clear(); if (this.live) this.setLive(false); }
+  runLeft(id) { if (!this.leader || !this.runIds.delete(id)) return; this.sendAll(this.roster()); this.emit('roster'); }
+  watch(id, on) { if (!this.leader || (on ? this.watchers.has(id) : !this.watchers.has(id))) return; if (on) this.watchers.add(id); else this.watchers.delete(id); this.sendAll(this.roster()); this.emit('roster'); }
+  wants(id) { return !this.inRun || this.runIds.has(id) || this.watchers.has(id); }
   profile() { return { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, ready: !!this.me.ready, arm: this.me.arm || 0, wl: this.me.wl | 0 }; }
 
   // ---------- create ----------
@@ -58,17 +71,17 @@ export class Net {
       if (!m || typeof m !== 'object') return;
       if (m.t === 'hello' && !id) {
         if (this.members.size >= MAX) { conn.send({ t: 'deny', why: 'full' }); setTimeout(() => conn.close(), 400); return; }
-        if (this.inRun) { conn.send({ t: 'deny', why: 'run' }); setTimeout(() => conn.close(), 400); return; }
-        id = String(m.p.id).slice(0, 40); this.conns.set(id, conn);
+        // joining while the party is in a dungeon is fine: you wait in the lobby (and can watch them) until the next run
+        id = String(m.p.id).slice(0, 40); this.conns.set(id, conn); this.runIds.delete(id); this.watchers.delete(id);
         this.members.set(id, { ...this.clean(m.p), id, leader: false });
-        conn.send({ t: 'welcome', code: this.code, leader: this.me.id, members: this.list() });
-        this.sendAll({ t: 'roster', members: this.list() }, id);
+        conn.send({ t: 'welcome', code: this.code, leader: this.me.id, members: this.list(), run: this.live ? 1 : 0 });
+        this.sendAll(this.roster(), id);
         this.emit('roster'); this.emit('joined', this.members.get(id));
         return;
       }
       if (!id) return;
       if (m.t === 'ping') { conn.send({ t: 'pong', c: m.c, h: performance.now() }); return; }
-      if (m.t === 'prof') { this.members.set(id, { ...this.clean(m.p), id, leader: false }); this.sendAll({ t: 'roster', members: this.list() }); this.emit('roster'); return; }
+      if (m.t === 'prof') { this.members.set(id, { ...this.clean(m.p), id, leader: false }); this.sendAll(this.roster()); this.emit('roster'); return; }
       if (m.t === 'bye') { this.drop(id); return; }
       m.from = id;
       if (m.r) this.sendAll(m, id);
@@ -80,9 +93,9 @@ export class Net {
   clean(p) { return { name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: String(p.wid || 'basic').slice(0, 12), ready: !!p.ready, arm: cleanArm(p.arm), wl: Math.min(20, Math.max(0, p.wl | 0)) }; }   // weapon level 0..20 (WMAX)
   drop(id) {
     if (!this.members.has(id)) return;
-    const p = this.members.get(id); this.members.delete(id);
+    const p = this.members.get(id); this.members.delete(id); this.runIds.delete(id); this.watchers.delete(id);
     const c = this.conns.get(id); this.conns.delete(id); try { c && c.close(); } catch (e) {}
-    this.sendAll({ t: 'roster', members: this.list() });
+    this.sendAll(this.roster());
     this.emit('roster'); this.emit('left', p);
   }
   // ---------- join ----------
@@ -105,11 +118,11 @@ export class Net {
           if (m.t === 'welcome') {
             settled = true; clearTimeout(timer);
             this.peer = peer; this.conn = conn; this.code = code; this.leader = false; this.leaderId = m.leader;
-            this.members.clear(); m.members.forEach(p => this.members.set(p.id, p));
+            this.members.clear(); m.members.forEach(p => this.members.set(p.id, p)); this.live = !!m.run;
             this.startPing(); this.emit('roster'); resolve(code); return;
           }
           if (m.t === 'pong') { const now = performance.now(), rtt = now - m.c; if (rtt < this.bestRtt * 1.5) { this.bestRtt = Math.min(this.bestRtt, rtt); this.offset = m.h + rtt / 2 - now; } return; }
-          if (m.t === 'roster') { this.members.clear(); m.members.forEach(p => this.members.set(p.id, p)); this.emit('roster'); return; }
+          if (m.t === 'roster') { this.members.clear(); m.members.forEach(p => this.members.set(p.id, p)); if (m.run !== undefined) this.live = !!m.run; this.emit('roster'); return; }
           if (m.t === 'end') { this.ended('The party leader closed the party.'); return; }
           if (m.t === 'kick') { this.ended('You were removed from the party.'); return; }
           this.emit('msg', m, m.from || this.leaderId);
@@ -129,7 +142,7 @@ export class Net {
   reset() {
     clearInterval(this.pingTimer); const peer = this.peer;
     this.peer = null; this.conn = null; this.code = null; this.leader = false; this.leaderId = null; this.inRun = false;
-    this.conns.clear(); this.members.clear();
+    this.conns.clear(); this.members.clear(); this.live = false; this.runIds.clear(); this.watchers.clear();
     setTimeout(() => { try { peer && peer.destroy(); } catch (e) {} }, 300);
     this.emit('roster');
   }
@@ -141,7 +154,7 @@ export class Net {
   }
   kick(id) { if (!this.leader) return; const c = this.conns.get(id); if (c) { try { c.send({ t: 'kick' }); } catch (e) {} } setTimeout(() => this.drop(id), 200); }
   // ---------- messages ----------
-  sendAll(m, except) { if (!this.leader) return; this.conns.forEach((c, id) => { if (id !== except && c.open) { try { c.send(m); } catch (e) {} } }); }
+  sendAll(m, except) { if (!this.leader) return; const run = RUN_T.has(m.t); this.conns.forEach((c, id) => { if (id !== except && c.open && (!run || this.wants(id))) { try { c.send(m); } catch (e) {} } }); }
   // leader: to everybody; member: to the leader (who passes it on when r = 1)
   send(m) { if (!this.code) return; if (this.leader) this.sendAll(m); else if (this.conn && this.conn.open) { try { this.conn.send(m); } catch (e) {} } }
   broadcast(m) { if (this.leader) this.sendAll(m); }
@@ -150,7 +163,7 @@ export class Net {
   sendState(p) { this.send({ t: 'st', r: 1, s: { t: this.now(), x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, y: Math.round(p.y * 100) / 100, yaw: Math.round(p.yaw * 100) / 100, hp: Math.round(p.hp), mhp: p.maxHp, al: p.alive ? 1 : 0, ult: Math.round(p.ult * 100) / 100, w: p.wid, au: p.aura | 0, pk: p.pk | 0 } }); }
   updateProfile() {
     if (!this.code) return;
-    if (this.leader) { this.members.set(this.me.id, { ...this.profile(), leader: true }); this.sendAll({ t: 'roster', members: this.list() }); this.emit('roster'); }
+    if (this.leader) { this.members.set(this.me.id, { ...this.profile(), leader: true }); this.sendAll(this.roster()); this.emit('roster'); }
     else if (this.conn && this.conn.open) this.conn.send({ t: 'prof', p: this.profile() });
   }
 }

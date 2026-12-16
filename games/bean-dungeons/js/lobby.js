@@ -110,7 +110,8 @@ export class Lobby {
     const box = $('tags'); box.innerHTML = ''; this.tags = [];
     list.forEach((p, i) => {
       const d = document.createElement('div'); d.className = 'tag' + (p.self ? ' me' : '');
-      const status = !this.app.net.code ? '' : p.leader ? '<span class="lead">LEADER</span>' : p.ready ? '<span class="rdy">READY</span>' : '<span class="wait">NOT READY</span>';
+      const net = this.app.net, status = !net.code ? '' : p.run ? '<span class="dun">IN DUNGEON</span>' : p.watch ? '<span class="wtch">WATCHING</span>' : net.live ? '<span class="wait">IN LOBBY</span>'
+        : p.leader ? '<span class="lead">LEADER</span>' : p.ready ? '<span class="rdy">READY</span>' : '<span class="wait">NOT READY</span>';
       d.innerHTML = `<b>${esc(p.name)}</b><small>${wLabel(p)}</small>${status}`;
       box.appendChild(d); this.tags.push({ d, i });
     });
@@ -169,14 +170,21 @@ export class Lobby {
     const s = this.app.sel, M = MAPS[s.map];
     $('lSummary').innerHTML = `<span class="mapdot ${s.map}"></span><div><b>${esc(M.name)}</b><small>${s.mode === 'infinity' ? 'Infinity Mode' : DIFF[s.diff].name + ' · ' + (s.waves || DIFF[s.diff].waves) + ' waves + boss'}</small></div><i>›</i>`;
   }
+  // a short message under the Play button (toasts only show in a run)
+  note(text) { this.noteTxt = text; this.noteT = performance.now() + 4500; this.renderPlay(); clearTimeout(this.noteTm); this.noteTm = setTimeout(() => this.renderPlay(), 4600); }
   renderPlay() {
     const a = this.app, b = $('bPlay'), n = $('playNote');
     if (!a.net.code || a.net.leader) {
       b.textContent = 'PLAY'; b.disabled = false;
       const others = a.net.code ? a.net.list().filter(p => !p.leader) : [], waiting = others.filter(p => !p.ready).length;
       n.textContent = !a.net.code ? 'Solo · make a party to play with friends' : others.length === 0 ? 'Party ' + a.net.code + ' · waiting for friends to join' : waiting ? `${waiting} not ready yet · you can start anyway` : 'Everyone is ready!';
+    } else if (a.net.live) {     // your party is in a dungeon: watch them until the next run
+      if (a.watchReq) b.textContent = 'CONNECTING…'; else b.innerHTML = '<i class="eye"></i>SPECTATE';
+      b.disabled = !!a.watchReq; n.textContent = 'Your party is in a dungeon · watch them, you join the next run';
     } else { const r = a.me.ready; b.textContent = r ? 'READY ✓' : 'READY UP'; b.disabled = false; n.textContent = r ? 'Waiting for the leader to start…' : 'Press when you are ready'; }
-    b.classList.toggle('isready', !!(a.net.code && !a.net.leader && a.me.ready));
+    const spec = !!(a.net.code && !a.net.leader && a.net.live);
+    b.classList.toggle('isready', !spec && !!(a.net.code && !a.net.leader && a.me.ready)); b.classList.toggle('spec', spec);
+    if (this.noteTxt && performance.now() < this.noteT) n.textContent = this.noteTxt;
   }
   // ----- map, mode and difficulty -----
   openMap() {
@@ -234,7 +242,7 @@ export class Lobby {
     const list = $('pList'); list.innerHTML = '';
     for (const p of n.list()) {
       const d = document.createElement('div'); d.className = 'pl';
-      d.innerHTML = `<span class="dot" style="background:${esc(p.color)}"></span><b>${esc(p.name)}${p.id === a.me.id ? ' (you)' : ''}</b><small>${wLabel(p)}</small>${p.leader ? '<em class="lead">Leader</em>' : p.ready ? '<em class="rdy">Ready</em>' : '<em>Not ready</em>'}`;
+      d.innerHTML = `<span class="dot" style="background:${esc(p.color)}"></span><b>${esc(p.name)}${p.id === a.me.id ? ' (you)' : ''}</b><small>${wLabel(p)}</small>${p.leader ? `<em class="lead">Leader${p.run ? ' · in dungeon' : ''}</em>` : p.run ? '<em class="dun">In dungeon</em>' : p.watch ? '<em class="wtch">Watching</em>' : n.live ? '<em>In lobby</em>' : p.ready ? '<em class="rdy">Ready</em>' : '<em>Not ready</em>'}`;
       if (n.leader && p.id !== a.me.id) { const k = document.createElement('button'); k.className = 'kick'; k.textContent = '✕'; k.title = 'Remove from party'; k.addEventListener('click', () => n.kick(p.id)); d.appendChild(k); }
       list.appendChild(d);
     }

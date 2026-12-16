@@ -87,33 +87,73 @@ class App {
   myMods() { return applyWeaponLvl(applyArmor(newMods(), this.save.equipped()), this.save.wlvl(this.me.wid)); }
   pressPlay() {
     this.audio.init(); const n = this.net;
+    if (n.code && !n.leader && n.live) { this.watchRun(); return; }     // your party is in a dungeon: watch them
     if (n.code && !n.leader) { this.me.ready = !this.me.ready; n.updateProfile(); this.lobby.refresh(); this.audio.ui(this.me.ready ? 'ready' : 'click'); return; }
     const party = this.partyList();
     const cfg = { ...this.sel, seed: (Math.random() * 1e9) | 0, party };
     if (n.code) n.send({ t: 'start', cfg });
     this.audio.ui('click'); this.startRun(cfg);
   }
-  startRun(cfg) {
+  // leave the lobby, the shop and every panel for a dungeon
+  leaveMenus() {
     if (this.game) this.endGame();
+    this.watchReq = 0; clearTimeout(this.watchTimer);
     if (this.shop.on) { this.shop.on = false; this.shop.grp.visible = false; $('shop').classList.add('hidden'); this.shop.clearPeas(); }
     if (this.inv.on) this.inv.close(true);
     for (const id of ['mapPanel', 'partyPanel', 'settings']) $(id).classList.add('hidden');
     this.lobby.hide(); this.stage.cam.clearViewOffset(); this.stage.cineCam = null;
+  }
+  startRun(cfg) {
+    this.leaveMenus();
     this.lastCfg = cfg; this.net.inRun = !!this.net.code; this.me.ready = false;
     const n = this.net, host = !n.code || n.leader;
     this.game = new Game(this, { map: cfg.map, mode: cfg.mode, diff: cfg.diff, waves: runWaves(cfg.diff, cfg.waves), diffName: DIFF[cfg.diff] ? DIFF[cfg.diff].name : '', seed: cfg.seed, host,
       me: { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm, wl: this.me.wl | 0, mods: this.myMods() },
       party: cfg.party.some(p => p.id === this.me.id) ? cfg.party : [...cfg.party, { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm, wl: this.me.wl | 0 }] });
+    if (n.leader) n.runStart(this.game.cfg.party.map(p => p.id));     // who plays (the others can watch)
     this.save.stat('runs');
     this.audio.setMenu(false);
   }
   endGame() {
-    if (!this.game) return; const g = this.game;
-    if (g.cfg.mode === 'infinity' && !g.ended && g.wave > 0) this.save.setBest(g.cfg.map, g.wave);   // leaving an Infinity run still counts
-    this.save.stat('kills', this.game.local.stats.kills); this.save.write(); this.game.dispose(); this.game = null; this.ui.endRun(); this.net.inRun = false; this.input.reset(); }
+    if (!this.game) return; const g = this.game, n = this.net;
+    if (g.spec) { if (n.code && !n.leader) n.send({ t: 'unwatch' }); }      // you were only watching: nothing to save
+    else {
+      if (g.cfg.mode === 'infinity' && !g.ended && g.wave > 0) this.save.setBest(g.cfg.map, g.wave);   // leaving an Infinity run still counts
+      this.save.stat('kills', g.local.stats.kills);
+    }
+    this.save.write(); g.dispose(); this.game = null; this.ui.endRun(); this.input.reset();
+    if (!g.spec) { n.inRun = false; if (n.leader) n.runOver(); }
+  }
+  // ---------- watching your party's run from the lobby ----------
+  watchRun() {
+    const n = this.net; if (!n.code || n.leader || !n.live || this.game || this.watchReq) return;
+    this.audio.ui('click'); n.send({ t: 'watch' }); this.watchReq = 1; this.lobby.renderPlay();
+    clearTimeout(this.watchTimer);
+    this.watchTimer = setTimeout(() => { if (!this.watchReq) return; this.watchReq = 0; this.lobby.note('Could not reach the dungeon. Try again!'); }, 9000);
+  }
+  // the leader sent what the run looks like right now: build the same dungeon, without a bean of your own
+  startWatch(m) {
+    const n = this.net, c = m.cfg;
+    if (!this.watchReq || this.game || !n.live) { n.send({ t: 'unwatch' }); return; }     // you didn't ask (or not any more)
+    if (!c || !MAPS[c.map] || !Array.isArray(c.party) || !c.party.length) { this.watchReq = 0; this.lobby.renderPlay(); return; }
+    this.leaveMenus();
+    const party = c.party.filter(p => p && p.id !== this.me.id).slice(0, 4).map(p => ({ id: String(p.id), name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: WEAPONS[p.wid] ? p.wid : 'basic', arm: p.arm || 0, wl: p.wl | 0 }));
+    this.game = new Game(this, { map: c.map, mode: c.mode === 'infinity' ? 'infinity' : 'normal', diff: DIFF[c.diff] ? c.diff : 'medium', waves: c.waves | 0, diffName: DIFF[c.diff] ? DIFF[c.diff].name : '', seed: c.seed | 0, host: false, spec: true,
+      me: { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: 0, wl: 0, mods: newMods() }, party });
+    this.game.lateJoin(m.st || {});
+    this.audio.setMenu(false); this.audio.ui('ready');
+  }
+  // leader: a friend in the lobby wants to watch the run
+  serveWatch(id) {
+    const n = this.net, g = this.game;
+    if (!g || g.spec || g.ended || !n.live || g.remotes.has(id)) { n.sendTo(id, { t: 'nowatch' }); return; }
+    n.watch(id, true);
+    n.sendTo(id, { t: 'runinfo', ...g.watchInfo() });     // first, so it arrives before the next snapshot
+    const p = n.members.get(id); g.emit('spec', { pid: id, name: p ? p.name : 'A friend' });
+  }
   toLobby() { this.endGame(); if (this.shop.on) this.shop.close(); if (this.inv.on) this.inv.close(true); this.lobby.show(); this.lobby.renderCoins(); if (this.net.code) this.net.updateProfile(); }
   playAgain() { if (!this.lastCfg) return this.toLobby(); const n = this.net; if (n.code && !n.leader) return this.toLobby(); const cfg = { ...this.lastCfg, seed: (Math.random() * 1e9) | 0, party: this.partyList() }; if (n.code) n.send({ t: 'start', cfg }); this.startRun(cfg); }
-  leaveRun() { const n = this.net; if (n.code && this.game) { if (n.leader) n.send({ t: 'runend' }); else n.send({ t: 'quit' }); } this.toLobby(); }
+  leaveRun() { const n = this.net; if (n.code && this.game && !this.game.spec) { if (n.leader) n.send({ t: 'runend' }); else n.send({ t: 'quit' }); } this.toLobby(); }
   // the shop (from the inventory's "See E live" its back button goes back to the inventory)
   openShop(wid, slot) { const fromInv = this.inv.on; if (fromInv) this.inv.close(true); this.lobby.hide(); this.shop.backTo = fromInv ? 'inv' : null; this.shop.open(wid, slot); }
   openInventory(tab, wid) { this.lobby.hide(); this.inv.open(tab, wid); }
@@ -134,19 +174,23 @@ class App {
     n.on('roster', () => { if (!this.game && !this.shop.on && !this.inv.on) this.lobby.refresh(); else this.lobby.renderParty(); });
     n.on('joined', p => { this.ui.toast(p.name + ' joined the party!'); this.audio.ui('ready'); if (n.leader) n.sendTo(p.id, { t: 'sel', sel: this.sel }); });
     n.on('left', p => { this.audio.ui('back'); if (this.game) this.game.removeRemote(p.id); else this.ui.toast(p.name + ' left the party'); });
-    n.on('ended', why => { if (this.game) this.toLobby(); this.ui.toast(why); this.me.ready = false; this.lobby.refresh(); });
+    n.on('ended', why => { if (this.game) this.toLobby(); this.ui.toast(why); this.me.ready = false; this.lobby.refresh(); this.lobby.note(why); });
     n.on('msg', (m, from) => {
       if (m.t === 'start' && !n.leader) { if (m.cfg && m.cfg.party) this.startRun(m.cfg); return; }
       if (m.t === 'sel' && !n.leader) { if (m.sel && MAPS[m.sel.map]) { Object.assign(this.sel, m.sel); this.lobby.renderSummary(); if (!$('mapPanel').classList.contains('hidden')) this.lobby.renderMap(); } return; }
-      if (m.t === 'runend' && !n.leader) { if (this.game) { this.toLobby(); this.ui.toast('The leader ended the run.'); } return; }
-      if (m.t === 'quit' && n.leader) { if (this.game) this.game.removeRemote(from); return; }
+      if (m.t === 'runend' && !n.leader) { if (this.game) { this.toLobby(); this.lobby.note('The leader ended the run.'); } return; }
+      if (m.t === 'quit' && n.leader) { n.runLeft(from); if (this.game) this.game.removeRemote(from); return; }
+      if (m.t === 'watch' && n.leader) { this.serveWatch(from); return; }
+      if (m.t === 'unwatch' && n.leader) { n.watch(from, false); return; }
+      if (m.t === 'runinfo' && !n.leader) { this.startWatch(m); return; }
+      if (m.t === 'nowatch' && !n.leader) { if (this.watchReq) { this.watchReq = 0; clearTimeout(this.watchTimer); this.lobby.note('The run just ended. Your party is coming back to the lobby!'); } return; }
       if (this.game) this.game.onNet(m, from);
     });
   }
   // ---------- settings ----------
   openSettings() {
     $('settings').classList.remove('hidden'); this.renderSettings(); this.audio.ui('click');
-    $('setTutSub').textContent = this.game ? 'The control tips start again right now, the tour in the lobby' : 'See the step-by-step tour and the controls again';
+    $('setTutSub').textContent = this.game && !this.game.spec ? 'The control tips start again right now, the tour in the lobby' : 'See the step-by-step tour and the controls again';
   }
   renderSettings() {
     const S = this.settings;

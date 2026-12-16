@@ -36,7 +36,8 @@ export class Game {
   constructor(app, cfg) {
     this.app = app; this.cfg = cfg; this.stage = app.stage; this.input = app.input; this.ui = app.ui; this.audio = app.audio; this.net = app.net;
     this.map = buildMap(cfg.map, cfg.mode); this.stage.setMap(this.map); this.stage.fx.clear();
-    this.host = cfg.host !== false; this.me = cfg.me.id; this.time = 0; this.hitT = 0; this.slowK = 1; this.slowT = 0; this.flashK = 0;
+    this.spec = !!cfg.spec;    // watching a friend's run from the lobby: no bean of your own in it
+    this.host = cfg.host !== false && !this.spec; this.me = cfg.me.id; this.time = 0; this.hitT = 0; this.slowK = 1; this.slowT = 0; this.flashK = 0;
     this.enemies = []; this.mirror = new Map(); this.eproj = new Map(); this.state = 'play'; this.coins = 0; this.wave = 0; this.room = 0; this.kills = 0;
     this.picks = new Set(); this.boss = null; this.dead = false; this.ended = false; this.snapT = 0; this.sendT = 0; this.waveTotal = cfg.mode === 'infinity' ? 0 : runWaves(cfg.diff, cfg.waves); this.roomWave = 0;
     this.rmods = {}; this.ultCharge = {}; this.hitBudget = {}; this.best = cfg.mode === 'infinity' ? (app.save.d.best[cfg.map] || 0) : 0;
@@ -44,7 +45,8 @@ export class Game {
     this.target = 0; this.lockE = null; this.mkMarker();
     this.abil = new AbilitySystem(this); this.hzfx = new HazardFx(this);
     this.beans = [];
-    const party = cfg.party && cfg.party.length ? cfg.party : [cfg.me];
+    // a friend on an older or newer copy of the game can hold a weapon this copy does not know: show them with the starter sword instead of failing the run
+    const party = (cfg.party && cfg.party.length ? cfg.party : [cfg.me]).map(p => WEAPONS[p.wid] ? p : { ...p, wid: 'basic' });
     party.forEach((p, i) => {
       const bean = this.mkBean(p, p.id === this.me);
       const sx = this.map.start.x + (i - (party.length - 1) / 2) * 1.6, sz = this.map.start.z;
@@ -52,6 +54,11 @@ export class Game {
       else { const r = new RemotePlayer(this, { ...p, bean, x: sx, z: sz }); (this.remotes || (this.remotes = new Map())).set(p.id, r); }
     });
     if (!this.remotes) this.remotes = new Map();
+    // watching: an invisible stand-in that never fights (everything that looks at "your" bean still works); the camera follows a friend
+    if (!this.local) {
+      const bean = this.mkBean(cfg.me, true); this.local = new Player(this, { ...cfg.me, bean }); this.local.x = this.map.start.x; this.local.z = this.map.start.z;
+      bean.root.visible = false; bean.root.removeFromParent(); this.watchId = party[0] ? party[0].id : null; this.camSnap = true; this.downT = 0;
+    }
     this.perks = new Perks(this, this.local); this.looks = new PerkLooks(this);     // the upgrades that act on their own, and their looks on every bean
     // the leader knows what everybody wears, so it can check their hits against their real damage
     for (const p of party) if (p.id !== this.me) this.rmods[p.id] = applyWeaponLvl(applyArmor(newMods(), unpackArmor(p.arm)), p.wl);
@@ -67,7 +74,8 @@ export class Game {
     this.roomWord = ROOM_WORD[cfg.map] || 'room';
     // the opening film (skippable); without it the run starts with the old title announcement
     this.intro = new Intro(this);
-    if (!this.intro.active) {
+    if (this.spec) this.ui.announce('SPECTATING', 'Watching your party in ' + this.map.name + ' · you join the next run', 'big');
+    else if (!this.intro.active) {
       if (cfg.mode === 'infinity') this.ui.announce('INFINITY', 'Survive as long as you can', 'big');
       else this.ui.announce(this.map.name.toUpperCase(), (cfg.diffName || '') + ' · Walk into the first ' + this.roomWord, 'big');
     }
@@ -252,7 +260,7 @@ export class Game {
       case 'curse': fx.burst('souls', d.x, 0.4, d.z, { n: 3 }); fx.decal({ x: d.x, z: d.z, r: 1.1, dur: 1.8, col: '#7dffb0' }); for (let i = 0; i < 6; i++) fx.spawn({ x: d.x + rand(-0.5, 0.5), y: rand(0.1, 0.6), z: d.z + rand(-0.5, 0.5), vy: rand(0.4, 1.2), life: rand(0.8, 1.4), s0: 0.3, s1: 0.05, col: '#7dffb0', f: PF.flame }); break;
       case 'spawn': if (d.cursed) { fx.burst('souls', d.x, 0.6, d.z, { n: 2 }); fx.burst('magic', d.x, 0.4, d.z, { cols: ['#e0fff0', '#7dffb0', '#1f6e4a'], n: 10 }); this.sfx('void', d.x, d.z, 0.4); }
         fx.decal({ x: d.x, z: d.z, r: 0.9 * (d.elite ? 1.4 : 1), dur: 0.8, col: d.elite ? '#b46bff' : d.cursed ? '#7dffb0' : '#5aff3a' }); fx.burst('dust', d.x, 0, d.z, { n: 5, col: '#3a4a2a' }); fx.burst('goo', d.x, 0.2, d.z, { n: 4 }); if (Math.random() < 0.3) this.sfx('spawn', d.x, d.z, 0.6); if (d.elite) fx.burst('magic', d.x, 0.3, d.z, { cols: ELEM_COLS.void, n: 8 }); break;
-      case 'tele': if (d.pid && d.pid !== me) break; if (d.shape === 'circle') fx.decal({ x: d.x, z: d.z, r: d.r, hole: d.hole, dur: d.dur, col: d.col }); else fx.decal({ x: d.x, z: d.z, w: d.w, l: d.l, yaw: d.yaw, dur: d.dur, col: d.col, a: d.soft ? 0.6 : 1 }); if (d.r > 2.5 || d.l > 6) this.sfx('warn', d.x, d.z, 0.5); break;
+      case 'tele': if (d.pid && d.pid !== me && !(this.spec && d.pid === this.watchId)) break; if (d.shape === 'circle') fx.decal({ x: d.x, z: d.z, r: d.r, hole: d.hole, dur: d.dur, col: d.col }); else fx.decal({ x: d.x, z: d.z, w: d.w, l: d.l, yaw: d.yaw, dur: d.dur, col: d.col, a: d.soft ? 0.6 : 1 }); if (d.r > 2.5 || d.l > 6) this.sfx('warn', d.x, d.z, 0.5); break;
       case 'eatk':
         if (d.phase === 'wind' && Math.random() < 0.35) this.sfx('growl', d.x ?? this.local.x, d.z ?? this.local.z, 0.6);
         if (d.phase === 'bite') { const e = this.findE(d.id); if (e) this.sfx('bite', e.x, e.z, 0.7); }
@@ -290,7 +298,7 @@ export class Game {
       case 'clear': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = false; this.ui.announce('ROOM CLEARED', `+${d.coins} coins · the way ahead is open`, 'clear'); this.sfx('clear'); if (this.local.alive) this.local.heal(0.35); break;
       case 'tp': if (d.pid === me) this.local.teleport(d.x, d.z); break;
       case 'revive': if (d.pid === me && !this.local.alive) { this.local.revive(d.hp); this.dead = false; this.ui.hideDeath(); } break;
-      case 'upgrade': this.openUpgrades(d.wave); break;
+      case 'upgrade': if (this.spec) { this.state = 'upgrade'; break; } this.openUpgrades(d.wave); break;     // watching: the run waits while they pick
       case 'resume': this.ui.hideUpgrades(); if (this.state === 'upgrade') this.state = 'play'; break;
       case 'bossroom': this.startBoss(d); break;
       case 'boss': if (d.a === 'gone') this.endBoss(); else if (this.boss) this.boss.onEvent(d); break;
@@ -298,6 +306,8 @@ export class Game {
       case 'win': this.finish(true, d); break;
       case 'lose': this.finish(false, d); break;
       case 'cine': this.cine.start(d); if (d.pid === me) { this.local.ult = 0; this.local.ultT = 0; this.ultReady = false; } break;
+      case 'spec': if (d.pid !== me) this.ui.toast((d.name || 'A friend') + (this.spec ? ' is watching too' : ' is watching your run!')); break;   // a friend in the lobby started watching
+      case 'gone': if (!this.host && d.pid !== me) this.removeRemote(d.pid); break;     // a player left the run (they may still be in the party)
     }
   }
   // the leader rolled armor for every player after a wave (or the boss): yours goes into your bag, never onto your bean
@@ -315,7 +325,7 @@ export class Game {
     }
   }
   findE(id) { if (this.host) return this.sim.byId.get(id); return this.mirror.get(id); }
-  addCoins(n) { this.coins += n; this.app.save.addCoins(n); }
+  addCoins(n) { this.coins += n; if (!this.spec) this.app.save.addCoins(n); }     // watching earns nothing
   get solo() { return !(this.cfg.party && this.cfg.party.length > 1); }
   // your kills: each quick kill rings one note higher up the music's scale; three or more almost at once make a multi-kill
   killFx(d) {
@@ -347,12 +357,12 @@ export class Game {
   // d.kind: which boss (a boss wave brings another dungeon's boss; the boss room has the dungeon's own)
   startBoss(d) {
     if (this.boss) this.endBoss(true);
-    this.boss = makeBoss(this, BOSSES[d.kind] ? d.kind : this.map.boss, d); this.audio.setMusic('boss');
+    this.bossD = d; this.boss = makeBoss(this, BOSSES[d.kind] ? d.kind : this.map.boss, d); this.audio.setMusic('boss');
     this.ui.cine(true, { label: d.wave ? 'BOSS WAVE ' + d.wave + ' · LEVEL ' + this.boss.lvl : this.boss.title.toUpperCase(), name: this.boss.name, cols: this.boss.cols });
   }
   // a boss wave's boss is gone: back to the waves
   endBoss(quiet) {
-    if (this.boss) { this.boss.dispose(); this.boss = null; }
+    if (this.boss) { this.boss.dispose(); this.boss = null; } this.bossD = null;
     if (!quiet) this.audio.setMusic('run');
   }
   // ---------- upgrades every 5 waves ----------
@@ -374,7 +384,7 @@ export class Game {
       case 'ab': { const r = this.remotes.get(from); if (r && m.P && ABIL[m.id]) { r.yaw = m.P.yaw; this.abil.cast(r, m.id, { ...m.P, own: false, mods: { ...newMods(), ...(m.P.mods || {}) } }); } break; }
       case 'hits': if (this.host && Array.isArray(m.l)) this.remoteHits(from, m.l); break;
       case 'ult': if (this.host && this.validUlt(from)) this.startUlt(from, +m.x || 0, +m.z || 0, +m.yaw || 0); break;
-      case 'picked': if (this.host) { applyMods(this.modsOf(from), m.id); this.markPicked(from); } break;
+      case 'picked': if (this.host && this.remotes.has(from)) { applyMods(this.modsOf(from), m.id); this.markPicked(from); } break;
       case 'snap': if (!this.host) this.onSnap(m.s); break;
       case 'ev': if (!this.host) this.onEvent(m.e, m.d); break;
       case 'cine': if (!this.host) this.onEvent('cine', m); break;
@@ -405,8 +415,9 @@ export class Game {
   removeRemote(id) {
     const r = this.remotes.get(id); if (!r) return;
     this.remotes.delete(id); if (r.bean.trail) this.fx.removeTrail(r.bean.trail); r.bean.dispose(); this.looks.forget(id);
-    if (this.sim) this.sim.removePlayer(id); this.picks.delete(id);
+    if (this.sim) this.sim.removePlayer(id); this.picks.delete(id); this.ui.partyGone(id);
     if (this.state === 'upgrade' && this.host) this.markPicked(null);
+    if (this.host) this.emit('gone', { pid: id });      // so the others (and anybody watching) drop their bean too
     this.ui.toast((r.name || 'A player') + ' left the dungeon');
   }
   markPicked(pid) { if (pid) this.picks.add(pid); const n = this.sim ? this.sim.P.size : 1; if (this.picks.size >= n) this.allPicked(); else if (pid) this.ui.toast(`Waiting for the others to pick (${this.picks.size}/${n})`); }
@@ -421,6 +432,12 @@ export class Game {
   finish(win, d) {
     if (this.ended) return; this.ended = true; this.state = 'over'; this.input.reset();
     this.sfx(win ? 'win' : 'lose'); this.audio.setMusic('end'); this.fx.home.on = false;
+    if (this.host && this.net && this.net.leader) this.net.setLive(false);       // a finished run can't be watched any more
+    if (this.spec) {     // you only watched: how it went, then back to the lobby (you are in the next run)
+      this.ui.announce(win ? 'VICTORY!' : 'DEFEATED', win ? 'Your party beat the dungeon!' : 'Your party fell in wave ' + this.wave, win ? 'win' : 'boss');
+      setTimeout(() => { if (this.app.game === this) { this.app.toLobby(); this.app.lobby.note('The run is over. You play in the next one!'); } }, 4200);
+      return;
+    }
     const best = this.cfg.mode === 'infinity' ? this.app.save.setBest(this.cfg.map, this.wave) : null;
     // a win only counts as clearing the dungeon on this difficulty with at least its standard number of waves
     if (win) { if (this.waveTotal >= (DIFF[this.cfg.diff] || DIFF.medium).waves) this.app.save.markCleared(this.cfg.map, this.cfg.diff); else this.app.save.stat('wins'); }
@@ -512,11 +529,11 @@ export class Game {
     if (inp.wheel && !cine) this.stage.dist = clamp(this.stage.dist + inp.wheel * 1.5, 16, 32);
     const op = this.intro && this.intro.active ? this.intro : null;   // the opening film is playing
     if (inp.pressed('pause') && this.state !== 'over' && !op) this.ui.togglePause(this);
-    this.updateTarget(inp);
+    if (this.spec) this.specInput(inp, rdt); else this.updateTarget(inp);
     const aim = this.aimPoint();
     const intro = this.boss && this.boss.introActive;
     const L = this.local, frozen = cine || paused || this.state === 'over' || intro;
-    if (!(cine && this.cine.bean === L.bean)) L.update(gdt, frozen || op ? null : inp, aim, frozen);
+    if (!(cine && this.cine.bean === L.bean)) L.update(gdt, frozen || op || this.spec ? null : inp, aim, frozen || this.spec);
     for (const r of this.remotes.values()) if (!(cine && this.cine.bean === r.bean)) r.update(rdt, this.net ? this.net.now() : 0, frozen);
     // the leader's simulation
     if (this.sim) {
@@ -525,7 +542,7 @@ export class Game {
       if (!cine && !paused && !op && !this.cine.pending && this.state !== 'over') { this.sim.step(gdt); this.chargeUlts(); if (this.state === 'play' && !this.ended) this.checkLose(); }
       if (this.net && this.net.active && !cine) { this.snapT -= rdt; if (this.snapT <= 0) { this.snapT = 1 / 14; this.net.broadcast({ t: 'snap', s: this.sim.snapshot() }); } }
     } else this.updateMirrors(rdt, frozen);
-    if (this.net && this.net.active) { this.sendT -= rdt; if (this.sendT <= 0) { this.sendT = 1 / 15; this.net.sendState(L); } }
+    if (this.net && this.net.active && !this.spec) { this.sendT -= rdt; if (this.sendT <= 0) { this.sendT = 1 / 15; this.net.sendState(L); } }
     if (!frozen) { this.abil.update(gdt); this.updateEProj(gdt); this.hzfx.update(gdt); this.perks.update(gdt); }
     this.looks.draw(L, this.perks.bits(), frozen ? 0 : gdt); for (const r of this.remotes.values()) this.looks.draw(r, r.pk || 0, frozen ? 0 : gdt);
     this.looks.update(frozen ? 0 : gdt);
@@ -536,14 +553,15 @@ export class Game {
     // the boss and pulls back a little, so you always see both of you
     let ax = clamp((aim.x - L.x) * 0.12, -1.6, 1.6), az = clamp((aim.z - L.z) * 0.12, -1.6, 1.6);
     if (aim.lock) { ax = clamp((aim.x - L.x) * 0.3, -3, 3); az = clamp((aim.z - L.z) * 0.3, -3, 3); }   // keep you and your target in view
-    const fxp = this.dead ? this.spectate() : L;
+    const fxp = this.spec ? this.watched() : this.dead ? this.spectate() : L, still = this.dead || this.spec;
+    if (this.spec && this.camSnap && fxp !== L && fxp.buf && fxp.buf.length) { this.camSnap = false; this.stage.snapCamera(fxp.x, fxp.z); }
     const be = this.boss && !this.boss.dead && !this.boss.introActive ? this.boss.e : null; let extra = 0;
     if (be && be.st !== 'dead') {
       const dx = be.x - fxp.x, dz = be.z - fxp.z, d = Math.hypot(dx, dz), k = clamp((d - 3) / 8, 0, 1);
       ax = lerp(ax, dx * 0.5, k); az = lerp(az, dz * 0.5, k); extra = clamp(d - 5, 0, 14) * 0.6;
     }
     this.stage.extraDist = damp(this.stage.extraDist || 0, extra, 2.5, rdt);
-    this.stage.update(rdt, cine ? this.cine.fxDt : gdt, fxp.x, fxp.z, this.dead && !be ? 0 : ax, this.dead && !be ? 0 : az);
+    this.stage.update(rdt, cine ? this.cine.fxDt : gdt, fxp.x, fxp.z, still && !be ? 0 : ax, still && !be ? 0 : az);
     // cut away the rock between the camera and the bean you are watching
     const cb = cine && this.cine.bean ? this.cine.bean.root.position : null;
     CUT.p.value.set(cb ? cb.x : fxp.x, (cb ? cb.y : (fxp.y || 0)) + 0.9, cb ? cb.z : fxp.z); CUT.c.value.copy(this.stage.cam.position); CUT.r.value = 2.6; CUT.k.value = cine ? 0.4 : 0;
@@ -552,7 +570,7 @@ export class Game {
     this.updateMarker(rdt);
     this.audio.listen(fxp.x, fxp.z);
     if (this.kPend) { const n = this.kPend; this.kPend = 0; this.ui.multiKill(n); this.audio.ui('multi', Math.min(4, n - 3)); this.stage.punch(2 + Math.min(3, n - 3)); this.shake(0.35, 0, 0, true); if (this.solo) this.hitstop(0.06); }
-    const H = this.fx.home; H.on = L.alive && !cine; H.x = L.x; H.y = (L.y || 0) + 1; H.z = L.z;
+    const hb = this.spec ? fxp : L, H = this.fx.home; H.on = hb.alive && !cine; H.x = hb.x; H.y = (hb.y || 0) + 1; H.z = hb.z;     // coins fly to you (or the friend you watch)
     if (H.got) { this.cStreak = this.time - (this.cLast ?? -9) < 0.6 ? Math.min(this.cStreak + 1, 9) : 0; this.cLast = this.time; H.got = 0; this.audio.play('coin', null, null, 0.8, 0, this.audio.streak(Math.min(this.cStreak, 6)) + 1); this.ui.coinBump(); }
     const sx = L.x - (this.stepX ?? L.x), sz = L.z - (this.stepZ ?? L.z), sd = Math.hypot(sx, sz); this.stepX = L.x; this.stepZ = L.z;
     if (L.alive && !frozen && !(L.y > 0.05) && L.rollT <= 0 && sd < 1) { this.stepD = (this.stepD || 0) + sd; if (this.stepD > 1.3) { this.stepD = 0; this.audio.play('step', L.x, L.z, 1); } }
@@ -568,6 +586,40 @@ export class Game {
     inp.endFrame();
   }
   spectate() { for (const r of this.remotes.values()) if (r.alive) return r; return this.local; }
+  // ---------- watching a friend's run from the lobby ----------
+  watched() { return this.remotes.get(this.watchId) || this.local; }
+  setWatch(id) {
+    const a = this.remotes.get(this.watchId), b = this.remotes.get(id); if (!b || id === this.watchId) return;
+    this.watchId = id; this.downT = 0; if (!a || Math.hypot(a.x - b.x, a.z - b.z) > 18) this.camSnap = true;     // far away: cut there, close by: glide
+  }
+  cycleWatch(dir) { const ids = [...this.remotes.keys()]; if (ids.length < 2) return; const i = Math.max(0, ids.indexOf(this.watchId)); this.setWatch(ids[(i + dir + ids.length) % ids.length]); this.audio.ui('click'); }
+  // A/D or the arrow keys (or Space) switch to another player; when the one you watch is down, the camera moves on by itself
+  specInput(inp, rdt) {
+    const mx = inp.move.x;
+    if (Math.abs(mx) > 0.6) { if (!this.specHeld) { this.specHeld = true; this.cycleWatch(mx > 0 ? 1 : -1); } } else if (Math.abs(mx) < 0.3) this.specHeld = false;
+    if (inp.pressed('jump')) this.cycleWatch(1);
+    let r = this.remotes.get(this.watchId); const alive = [...this.remotes.values()].filter(o => o.alive);
+    if (!r) { r = alive[0] || this.remotes.values().next().value; if (r) { this.watchId = null; this.setWatch(r.id); } return; }
+    if (!r.alive && alive.length) { this.downT += rdt; if (this.downT > 2.5) this.setWatch(alive[0].id); } else this.downT = 0;
+  }
+  // leader: what a friend who starts watching needs, to see the run as it is right now
+  watchInfo() {
+    const c = this.cfg, ids = new Set([this.me, ...this.remotes.keys()]), B = this.boss;
+    return { cfg: { map: c.map, mode: c.mode, diff: c.diff, waves: c.waves, seed: c.seed, party: (c.party || []).filter(p => ids.has(p.id)).map(p => ({ id: p.id, name: p.name, color: p.color, wid: p.wid, arm: p.arm || 0, wl: p.wl | 0 })) },
+      st: { wave: this.wave, room: this.room, total: this.waveTotal, roomWave: this.roomWave, coins: this.coins, kills: this.kills, state: this.state, gates: (this.map.gates || []).map(G => G.closed ? 1 : 0),
+        boss: B && !B.dead && this.bossD ? this.bossD : null, bs: B ? [B.shield ? 1 : 0, B.enraged ? 1 : 0] : 0 } };
+  }
+  // watching: catch up with the run (wave, room, closed gates, a boss in the middle of its fight, upgrade picks)
+  lateJoin(s) {
+    this.wave = s.wave | 0; this.room = s.room | 0; this.roomWave = s.roomWave | 0; this.coins = Math.max(0, s.coins | 0); this.kills = s.kills | 0;
+    if (this.cfg.mode !== 'infinity' && s.total > 0) this.waveTotal = s.total | 0;
+    const G = this.map.gates || []; if (Array.isArray(s.gates)) s.gates.forEach((c, i) => { if (G[i]) { G[i].closed = !!c; G[i].k = c ? 1 : 0; } });
+    if (s.boss && typeof s.boss === 'object') {
+      this.startBoss(s.boss); const B = this.boss;
+      if (B) { B.introT = 0; this.ui.cine(false); if (Array.isArray(s.bs)) { B.shield = !!s.bs[0]; B.enraged = !!s.bs[1]; } }     // no intro: the fight is already on
+    }
+    if (s.state === 'upgrade') this.state = 'upgrade';
+  }
   // ---------- party member: smooth copies of the leader's zombies ----------
   onSnap(s) {
     this.wave = s.wave; this.room = s.room; this.coinsHost = s.coins;

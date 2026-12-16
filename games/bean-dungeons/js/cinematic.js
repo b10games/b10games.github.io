@@ -228,7 +228,7 @@ export class Cinematics {
     const g = this.g;
     if (this.c) this.end();
     this.m = m; this.active = true; this.pending = false; this.c = null; this.fxDt = 0;
-    this.wait = m.at && g.net && g.net.active ? clamp(m.at - g.net.now(), 0, 0.6) : 0;
+    this.wait = m.at && g.net && (g.net.active || g.spec) ? clamp(m.at - g.net.now(), 0, 0.6) : 0;
     g.input.reset();
   }
   begin() {
@@ -272,7 +272,7 @@ export class Cinematics {
 class Ctx {
   constructor(sys, m, pl) {
     const g = sys.g;
-    this.sys = sys; this.g = g; this.fx = g.fx; this.m = m; this.U = ULTS[m.id] || { r: 10, elem: 'normal' }; this.W = WEAPONS[m.wid]; this.cols = this.W.col;
+    this.sys = sys; this.g = g; this.fx = g.fx; this.m = m; this.U = ULTS[m.id] || { r: 10, elem: 'normal' }; this.W = WEAPONS[m.wid] || WEAPONS.basic; this.cols = this.W.col;
     this.ec = ELEM_COLS[this.U.elem] || this.cols; this.x = m.x; this.z = m.z; this.yaw = m.yaw; this.r = this.U.r * (m.ev ? TIERS.V.aoe : 1);
     this.pl = pl; this.bean = pl ? pl.bean : null;
     this.B = { x: m.x, y: 0, z: m.z, yaw: m.yaw, s: 1, vis: true };
