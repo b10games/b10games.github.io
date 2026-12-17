@@ -189,8 +189,8 @@ export class UI {
     if (!it) { el.className = 'loot none'; el.textContent = 'No armor found this wave'; }
     else {
       const R = RARITY[it.rar];
-      el.className = 'loot r' + it.rar + (o.boss ? ' boss' : ''); el.style.cssText = rarStyle(it);
-      const sub = o.full ? `Your bag is full: melted down for ${o.full} coins` : SLOT_NAME[it.slot] + ' · ' + statText(it, undefined, ' · ');
+      el.className = 'loot r' + it.rar + (o.boss ? ' boss' : '') + (o.sold ? ' sold' : ''); el.style.cssText = rarStyle(it);
+      const sub = o.sold ? `Auto-sold for ${o.sold} coins` : o.full ? `Your bag is full: melted down for ${o.full} coins` : SLOT_NAME[it.slot] + ' · ' + statText(it, undefined, ' · ');
       el.innerHTML = `<img src="${itemThumb(it, 128)}" alt=""><div><em>${o.boss ? 'BOSS DROP · ' : ''}${R.name}</em><b>${esc(itemName(it))}</b><small>${esc(sub)}</small></div>`;
     }
     box.appendChild(el);
@@ -259,7 +259,8 @@ export class UI {
     const loot = (r.loot || []).slice().sort((a, b) => b.rar - a.rar || a.id - b.id);
     $('resLoot').innerHTML = loot.length
       ? `<h3>ARMOR FOUND <span>${loot.length}</span></h3><div class="lgrid">${loot.map((it, i) => `<div class="litem r${it.rar}" style="${rarStyle(it)};animation-delay:${Math.min(i, 12) * 0.06}s" title="${esc(RARITY[it.rar].name + ' ' + itemName(it) + ' — ' + statText(it))}"><img src="${itemThumb(it, 128)}" alt=""><b>${esc(itemName(it))}</b><small>${RARITY[it.rar].name}</small></div>`).join('')}</div><p class="lnote">Saved in your bag. Put it on in the lobby: <b>Inventory</b>.</p>`
-      : `<h3>ARMOR FOUND <span>0</span></h3><p class="lnote">No armor this time. Every wave you clear is another chance!</p>`;
+      : `<h3>ARMOR FOUND <span>0</span></h3><p class="lnote">${r.sold && r.sold.n ? 'Everything you found was auto-sold.' : 'No armor this time. Every wave you clear is another chance!'}</p>`;
+    if (r.sold && r.sold.n) $('resLoot').insertAdjacentHTML('beforeend', `<p class="lnote sold">Auto-sold ${r.sold.n} ${r.sold.n > 1 ? 'pieces' : 'piece'} for <b>+${r.sold.v.toLocaleString()}</b> coins</p>`);
     $('resBank').textContent = this.app.save.coins.toLocaleString();
     $('rAgain').classList.toggle('hidden', !!(this.app.net && this.app.net.code && !this.app.net.leader));
   }

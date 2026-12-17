@@ -3,7 +3,7 @@
 // Stored in this browser (and synced to your B10GAMES account when you are logged in).
 import { TOUCH, clamp } from './engine.js';
 import { WEAPONS, WMAX, wUpCost } from './weapons.js';
-import { SLOTS, MAX_LVL, validItem, upCost, salvageValue, score, fusePlan, fuseBase } from './armor.js';
+import { SLOTS, RARITY, MAX_LVL, validItem, upCost, salvageValue, score, fusePlan, fuseBase } from './armor.js';
 
 const KEY = 'bean-dungeons-v1';
 export const COLORS = ['#5cc94a', '#e8523a', '#3a9ae8', '#f0b43a', '#b46bff', '#ff6fae', '#3fd6c6', '#f2f2f2', '#ff8a2a', '#8a6a4a'];
@@ -23,6 +23,8 @@ export class Save {
     D.armor = (Array.isArray(D.armor) ? D.armor : []).filter(it => validItem(it) && it.id > 0 && !seen.has(it.id) && seen.add(it.id))
       .map(it => ({ id: it.id | 0, set: it.set, slot: it.slot, rar: it.rar | 0, q: clamp(Math.round((+it.q || 1) * 100) / 100, 0.9, 1.1), lvl: clamp(it.lvl | 0, 0, MAX_LVL), n: it.n ? 1 : 0, t: +it.t || 0 }));
     D.aid = D.armor.reduce((m, a) => Math.max(m, a.id + 1), Math.max(1, D.aid | 0));
+    // auto-sell: for every rarity, the slots whose new pieces are sold the moment you find them (keep: never one that beats what you wear)
+    const as = Array.isArray(D.as) ? D.as : []; D.as = RARITY.map((_, r) => clamp(as[r] | 0, 0, 31)); D.asKeep = D.asKeep !== false && D.asKeep !== 0;
     const eq = Array.isArray(D.eq) ? D.eq : [];
     D.eq = SLOTS.map((s, i) => { const it = D.armor.find(a => a.id === (eq[i] | 0)); return it && it.slot === s ? it.id : 0; });
     // weapon levels: only for weapons you own, 0..WMAX
@@ -62,6 +64,21 @@ export class Save {
   get newCount() { let n = 0; for (const a of this.d.armor) if (a.n) n++; return n; }
   // melt a piece you don't wear into coins
   salvage(id) { const it = this.item(id); if (!it || this.isWorn(id)) return 0; const v = salvageValue(it); this.d.armor = this.d.armor.filter(a => a !== it); this.d.coins += v; this.write(); return v; }
+  // sell many pieces at once (never one you wear): how many and the coins they were worth
+  sellMany(ids) {
+    const pick = new Set(ids), out = { n: 0, v: 0 };
+    this.d.armor = this.d.armor.filter(a => { if (!pick.has(a.id) || this.isWorn(a.id)) return true; out.n++; out.v += salvageValue(a); return false; });
+    if (out.n) { this.d.coins += out.v; this.write(); }
+    return out;
+  }
+  // ---------- auto-sell ----------
+  autoOn(rar, slot) { return !!((this.d.as[rar] >> SLOTS.indexOf(slot)) & 1); }
+  setAuto(rar, slot, on) { const b = 1 << SLOTS.indexOf(slot); this.d.as[rar] = on ? this.d.as[rar] | b : this.d.as[rar] & ~b; this.write(); }
+  get autoAny() { return this.d.as.some(Boolean); }
+  beatsWorn(it) { const w = this.item(this.d.eq[SLOTS.indexOf(it.slot)]); return !w || score(it) > score(w); }
+  autoSells(it) { return !!it && this.autoOn(it.rar | 0, it.slot) && !(this.d.asKeep && this.beatsWorn(it)); }
+  // the pieces in your bag the rules would sell now (never worn or upgraded ones)
+  autoMatches() { return this.d.armor.filter(a => !this.isWorn(a.id) && !a.lvl && this.autoSells(a)); }
   // the strongest piece you have for every slot (what you wear wins a tie), and putting all of it on
   best() {
     return SLOTS.map((slot, i) => {

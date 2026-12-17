@@ -414,6 +414,7 @@ body:not(.touch) .tonly, body.touch .ponly { display: none !important; }
 #shop > * { pointer-events: auto; }
 .stop { position: absolute; left: max(18px, env(safe-area-inset-left)); top: 14px; display: flex; align-items: center; gap: 14px; }
 .stop h1 { font: 400 32px var(--title); text-shadow: 0 3px 0 #3a2a8a; }
+@media (max-width: 440px) { .stop { gap: 8px; right: 10px; left: 10px; } .stop h1 { font-size: 22px; } .stop .btn { padding: 6px 10px; } }   /* narrow phones: the coins still fit */
 .spanel { position: absolute; right: max(14px, env(safe-area-inset-right)); top: 14px; bottom: 14px; width: min(460px, 42vw); display: flex; flex-direction: column; gap: 10px; background: linear-gradient(180deg, rgba(30,20,64,.9), rgba(14,9,32,.92)); border: 2px solid var(--line); border-radius: 20px; padding: 14px; overflow-y: auto; touch-action: pan-y; }
 #sList { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .wcard { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 4px 6px; border-radius: 12px; border: 2px solid var(--line); background: rgba(255,255,255,.05); cursor: pointer; overflow: hidden; }
@@ -543,6 +544,30 @@ body:not(.touch) .tonly, body.touch .ponly { display: none !important; }
 #iActs .btn { position: relative; font-size: 17px; padding: 8px; border-radius: 12px; }
 #iActs .btn.dim { filter: saturate(.3) brightness(.8); }
 #iActs .btn.deny { animation: deny .3s; }
+#iActs .btn.on { box-shadow: 0 0 0 2px #fff, 0 0 14px rgba(255,255,255,.4); }
+.badge.on { background: #26a352; }
+/* selling many pieces: picked ones get a red check, worn ones can't be picked */
+.iitem.pick { box-shadow: 0 0 0 3px #ff5a6a, 0 0 14px #ff5a6a; transform: scale(.93); }
+.iitem.pick::after { content: '✓'; position: absolute; right: 3px; bottom: 3px; width: 20px; height: 20px; border-radius: 50%; background: #ff4a5a; color: #fff; font: 700 13px/20px var(--ui); text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,.4); }
+.iitem.lock { opacity: .32; filter: grayscale(.7); cursor: not-allowed; }
+.iitem .aso { position: absolute; right: 4px; bottom: 4px; width: 13px; height: 13px; border-radius: 50%; background: #ffd23f; box-shadow: 0 0 0 2px #e8523a, 0 0 6px #ffd23f; }
+.smchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip2 { font: 700 12.5px var(--ui); padding: 6px 10px; border-radius: 99px; border: 2px solid var(--cc); background: rgba(0,0,0,.25); color: var(--cc); cursor: pointer; }
+.chip2 i { font-style: normal; opacity: .75; margin-left: 2px; }
+.chip2.on { background: var(--cc); color: #1a1030; } .chip2:disabled { opacity: .3; cursor: default; }
+#iSellBar { position: sticky; bottom: 0; margin: 0 -14px -14px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; background: linear-gradient(180deg, rgba(24,15,52,.94), rgba(14,9,32,.99)); border-top: 2px solid var(--line); z-index: 2; flex-shrink: 0; }
+#iSellTxt { flex: 1; font-weight: 600; font-size: 14px; } #iSellTxt b { font-size: 17px; } #iSellTxt .coin { width: 15px; height: 15px; vertical-align: -2px; margin: 0 3px 0 6px; }
+#iSellGo { font-size: 18px; padding: 9px 18px; border-radius: 12px; } #iSellGo:disabled { opacity: .45; }
+/* auto-sell: a tick for every rarity and slot */
+.amgrid { width: 100%; border-collapse: separate; border-spacing: 4px; margin-top: 6px; table-layout: fixed; }
+.amgrid tr > th:first-child { width: 27%; }
+.amgrid th button { font: 700 11px var(--ui); background: none; border: 0; color: #fff; opacity: .85; cursor: pointer; padding: 2px 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.amgrid tr th:first-child button { font-size: 12.5px; text-align: left; opacity: 1; }
+.amc { display: block; width: 100%; height: 30px; border-radius: 9px; border: 2px solid rgba(255,255,255,.18); background: rgba(0,0,0,.25); cursor: pointer; padding: 0; color: #1a1030; font: 700 16px var(--ui); }
+.amc.on { background: var(--cc); border-color: var(--cc); box-shadow: 0 0 9px var(--cc); } .amc.on::after { content: '✓'; }
+.amkeep { display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; margin-top: 8px; cursor: pointer; line-height: 1.3; } .amkeep input { width: 18px; height: 18px; flex-shrink: 0; accent-color: #26a352; }
+.loot.sold small { color: #ffd23f; opacity: 1; }
+.lnote.sold { color: #ffd23f; margin-top: 6px; }
 #iFuse.on { box-shadow: 0 0 0 2px #fff, 0 5px 0 #4c1d95; }
 .islot.pop { animation: slotpop .7s; } @keyframes slotpop { 30% { transform: scale(1.16); box-shadow: 0 0 0 2px #fff, 0 0 24px var(--rc); } }
 .fzrule { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: 11.5px; font-weight: 700; margin-top: 6px; }
@@ -989,11 +1014,12 @@ body.nonums #nums { display: none; }
     <div class="itabs"><button id="iTabArmor" class="on">Armor<em id="iNewA" class="badge"></em></button><button id="iTabWeapon">Weapons</button></div>
     <div id="iArmor">
       <div id="iSlots"></div>
-      <div id="iActs"><button id="iBest" class="btn green" title="Put on the strongest piece you have for every slot">EQUIP BEST<em id="iBestN" class="badge"></em></button><button id="iFuse" class="btn purple" title="5 Common → Uncommon · 4 Uncommon → Rare · 3 Rare → Epic · 2 Epic → Legendary">FUSE<em id="iFuseN" class="badge"></em></button></div>
+      <div id="iActs"><button id="iBest" class="btn green" title="Put on the strongest piece you have for every slot">EQUIP BEST<em id="iBestN" class="badge"></em></button><button id="iFuse" class="btn purple" title="5 Common → Uncommon · 4 Uncommon → Rare · 3 Rare → Epic · 2 Epic → Legendary">FUSE<em id="iFuseN" class="badge"></em></button><button id="iSell" class="btn red" title="Pick many pieces and sell them together">SELL</button><button id="iAuto" class="btn ghost" title="Sell new armor for coins the moment you find it">AUTO-SELL<em id="iAutoOn" class="badge on"></em></button></div>
       <div id="iCard" class="icard"></div>
       <div class="bhead"><h3>Bag <small id="iBagN"></small></h3><label>Sort <select id="iSort"><option value="rarity">Rarity</option><option value="power">Power</option><option value="newest">Newest</option><option value="set">Set</option><option value="slot">Slot</option></select></label></div>
       <div id="iFilter"></div>
       <div id="iBag"></div>
+      <div id="iSellBar" class="hidden"><span id="iSellTxt"></span><button id="iSellGo" class="btn red">SELL</button></div>
     </div>
     <div id="iWeapon" class="hidden">
       <div id="iWList"></div>

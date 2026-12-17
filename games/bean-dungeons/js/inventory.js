@@ -56,7 +56,7 @@ const SVG = {
 export class Inventory {
   constructor(app) {
     this.app = app; this.stage = app.stage; this.on = false; this.t = 0; this.busy = false; this.evoT = -1; this.flashK = 0; this.idleT = 4;
-    this.tab = 'armor'; this.view = 'full'; this.sel = 0; this.slotF = null; this.filter = 'all'; this.sort = 'rarity'; this.wsel = 'basic'; this.trying = null;
+    this.tab = 'armor'; this.view = 'full'; this.sel = 0; this.sm = null; this.am = false; this.slotF = null; this.filter = 'all'; this.sort = 'rarity'; this.wsel = 'basic'; this.trying = null;
     this.yaw = VIEWS.full.yaw; this.yawV = 0; this.yawGoal = this.yaw; this.goal = true; this.wyaw = 0; this.wyawV = 0; this.zoom = 1; this.drag = null; this.snap = true;
     this.cam = { pos: new THREE.Vector3(BX, 1.5, BZ + 6), look: new THREE.Vector3(BX, 0.8, BZ), fov: 30 };
     this.cpos = this.cam.pos.clone(); this.clook = this.cam.look.clone(); this.auraSt = {};
@@ -115,7 +115,7 @@ export class Inventory {
     S.hemi.color.set('#a8a6ff'); S.hemi.groundColor.set('#2a1838'); S.hemi.intensity = 1.0; S.sun.color.set('#f0e8ff'); S.sun.intensity = 1.25;
     S.anchors = this.anchors; S.anchorT = 0; S.fx.clear(); S.cineCam = this.cam;
     this.bean.setColor(a.me.color); this.holdWeapon(a.me.wid);
-    this.sel = 0; this.slotF = null; this.filter = 'all'; this.fz = null; this.evPick = null; this.pvEvo = true; this.wsel = wid && a.save.owns(wid) ? wid : a.me.wid; this.snap = true; this.busy = false; this.evoT = -1; this.yawV = 0; this.wyawV = 0;
+    this.sel = 0; this.slotF = null; this.filter = 'all'; this.fz = null; this.sm = null; this.am = false; this.evPick = null; this.pvEvo = true; this.wsel = wid && a.save.owns(wid) ? wid : a.me.wid; this.snap = true; this.busy = false; this.evoT = -1; this.yawV = 0; this.wyawV = 0;
     $('iHint').textContent = TOUCH ? 'Drag to turn' : 'Drag to turn · Scroll to zoom';
     $('inv').classList.remove('hidden'); $('inv').classList.remove('evolving'); $('evoBanner').classList.add('hidden');
     this.setTab(tab === 'weapon' ? 'weapon' : 'armor', true); this.dress();
@@ -138,6 +138,9 @@ export class Inventory {
     $('evoOk').addEventListener('click', () => this.endEvolve());
     $('iBest').addEventListener('click', () => this.equipBest());
     $('iFuse').addEventListener('click', () => this.openFuse());
+    $('iSell').addEventListener('click', () => this.openSell());
+    $('iAuto').addEventListener('click', () => this.openAuto());
+    $('iSellGo').addEventListener('click', e => this.sellAct('smgo', e.currentTarget));
     // the mouse wheel scrolls the weapon row sideways
     $('iWList').addEventListener('wheel', e => { const L = e.currentTarget; if (L.scrollWidth <= L.clientWidth + 2 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; L.scrollLeft += e.deltaY; e.preventDefault(); }, { passive: false });
     // "See it in action": the card's live video jumps to the evolution you just got
@@ -159,12 +162,13 @@ export class Inventory {
       if (!$('evoBanner').classList.contains('hidden')) this.endEvolve();
       else if (this.busy) return;
       else if (this.fz) this.act(this.fz.mode === 'prev' ? 'fzback' : 'fzclose');
+      else if (this.sm || this.am) { this.sm = null; this.am = false; this.render(); this.app.audio.ui('back'); }
       else if (this.sel || this.slotF) this.select(0);
       else $('invBack').click();
     });
   }
   setTab(tab, quiet) {
-    this.tab = tab; this.fz = null;
+    this.tab = tab; this.fz = null; this.sm = null; this.am = false;
     $('iTabArmor').classList.toggle('on', tab === 'armor'); $('iTabWeapon').classList.toggle('on', tab === 'weapon');
     $('iArmor').classList.toggle('hidden', tab !== 'armor'); $('iWeapon').classList.toggle('hidden', tab !== 'weapon');
     if (tab === 'weapon') { this.setView('weapon'); this.showWeapon(this.wsel); } else this.setView(this.slotF || 'full');
@@ -186,6 +190,7 @@ export class Inventory {
     const n = s.newCount; $('iNewA').textContent = n ? String(n) : '';
     const nb = s.betterCount, nf = this.readyCount(); $('iBestN').textContent = nb ? String(nb) : ''; $('iFuseN').textContent = nf ? String(nf) : '';
     $('iBest').classList.toggle('dim', !nb); $('iFuse').classList.toggle('on', !!this.fz);
+    $('iSell').classList.toggle('on', !!this.sm); $('iAuto').classList.toggle('on', this.am); $('iAutoOn').textContent = s.autoAny ? 'ON' : '';
     if (this.tab === 'armor') { this.renderSlots(); this.renderCard(); this.renderBag(); } else { this.renderWList(); this.renderWCard(); }
     this.renderTry();
   }
@@ -205,7 +210,7 @@ export class Inventory {
   // a worn slot: zoom in on it and show its piece (or the bag's pieces for it); a second tap zooms back out
   pickSlot(slot) {
     if (this.busy) return;
-    const it = this.app.save.equipped()[SLOTS.indexOf(slot)]; this.fz = null;
+    const it = this.app.save.equipped()[SLOTS.indexOf(slot)]; this.fz = null; this.sm = null; this.am = false;
     if (this.slotF === slot && (!it || this.sel === it.id)) { this.slotF = null; this.sel = 0; this.filter = 'all'; this.setView('full'); }
     else { this.slotF = slot; this.sel = it ? it.id : 0; this.filter = slot; this.setView(slot); }
     this.dress(); this.render(); this.app.audio.ui('click');
@@ -213,7 +218,7 @@ export class Inventory {
   select(id) {
     if (this.busy) return;
     const s = this.app.save, it = s.item(id);
-    this.sel = it ? it.id : 0; this.fz = null;
+    this.sel = it ? it.id : 0; this.fz = null; this.am = false;
     if (it) { s.seen(it.id); this.slotF = it.slot; this.setView(it.slot); }
     else { this.slotF = null; this.setView('full'); }
     this.dress(); this.render(); this.app.audio.ui('click');
@@ -233,7 +238,9 @@ export class Inventory {
   }
   renderCard() {
     const s = this.app.save, box = $('iCard'), it = s.item(this.sel);
-    if (this.fz) { box.className = 'icard fzcard'; box.removeAttribute('style'); box.innerHTML = this.fuseHtml(); }
+    if (this.sm) { box.className = 'icard smcard'; box.removeAttribute('style'); box.innerHTML = this.sellHtml(); }
+    else if (this.am) { box.className = 'icard amcard'; box.removeAttribute('style'); box.innerHTML = this.autoHtml(); }
+    else if (this.fz) { box.className = 'icard fzcard'; box.removeAttribute('style'); box.innerHTML = this.fuseHtml(); }
     else if (!it) {
       box.className = 'icard'; box.removeAttribute('style');
       box.innerHTML = this.slotF ? this.emptyHtml(this.slotF) : this.totalsHtml();
@@ -277,7 +284,7 @@ export class Inventory {
       <div class="iset" style="--sc:${SET_COL[it.set]}"><b>${I.name} set</b> from ${I.from} · ${worn ? 'you wear' : 'with this you wear'} ${nWith}/5<br><span class="${nWith >= 2 ? 'on' : 'off'}">2 pieces: ${esc(I.two)}</span><br><span class="${nWith >= 4 ? 'on' : 'off'}">4 pieces: ${esc(I.four)}</span></div>
       <div class="ibtns">
         ${worn ? '<button class="btn ghost" data-a="off">TAKE OFF</button>' : '<button class="btn green" data-a="wear">EQUIP</button>'}
-        <button class="btn red" data-a="salvage"${worn ? ' disabled title="Take it off first"' : ''}>SALVAGE <em class="coin"></em>${salvageValue(it).toLocaleString()}</button>
+        <button class="btn red" data-a="salvage"${worn ? ' disabled title="Take it off first"' : ''}>SELL <em class="coin"></em>${salvageValue(it).toLocaleString()}</button>
         <button class="btn orange" data-a="up"${can ? '' : ' disabled'}>${max ? 'MAX LEVEL' : `UPGRADE <em class="coin"></em>${cost.toLocaleString()}`}</button>
         ${fuseB}
       </div>
@@ -288,6 +295,8 @@ export class Inventory {
     const s = this.app.save, it = s.item(this.sel), au = this.app.audio;
     if (a === 'close') { this.select(0); return; }
     if (a.startsWith('fz')) { this.fuseAct(a, b); return; }
+    if (a.startsWith('sm')) { this.sellAct(a, b); return; }
+    if (a.startsWith('am')) { this.autoAct(a, b); return; }
     if (!it) return;
     if (a === 'wear') { s.wear(it.id); this.app.gearChanged(); this.dress(); this.bean.play('cheer', { dur: 0.9 }); this.bean.say('happy', 1.2); this.fxRing(RARITY[it.rar].col); au.ui('equip', it.rar); }
     else if (a === 'off') { s.takeOff(it.slot); this.app.gearChanged(); this.dress(); au.ui('back'); }
@@ -314,10 +323,12 @@ export class Inventory {
       set: (a, b) => SETS.indexOf(a.set) - SETS.indexOf(b.set) || SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || b.rar - a.rar, slot: (a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || b.rar - a.rar }[this.sort] || ((a, b) => b.rar - a.rar);
     const L = s.armor.filter(it => this.filter === 'all' || it.slot === this.filter).sort(by), cnt = this.fuseCounts();
     $('iBagN').textContent = `${s.armor.length}/${BAG}`;
+    const auto = this.am ? new Set(s.autoMatches().map(a => a.id)) : null, sm = this.sm;
     box.innerHTML = L.length
-      ? L.map(it => `<button class="iitem r${it.rar}${it.id === this.sel ? ' sel' : ''}" data-id="${it.id}" style="${rarStyle(it)}" title="${esc(RARITY[it.rar].name + ' ' + itemName(it))}">${thumbTag(it.set, it.slot, it.rar)}${it.lvl ? `<i class="lv">+${it.lvl}</i>` : ''}${it.n ? '<i class="new"></i>' : ''}${s.isWorn(it.id) ? '<i class="worn">ON</i>' : ''}${it.rar < 4 && cnt[it.slot + it.rar] >= FUSE_N[it.rar] ? '<i class="fz" title="Can be fused"></i>' : ''}</button>`).join('')
+      ? L.map(it => `<button class="iitem r${it.rar}${it.id === this.sel ? ' sel' : ''}${sm && sm.has(it.id) ? ' pick' : ''}${sm && s.isWorn(it.id) ? ' lock' : ''}" data-id="${it.id}" style="${rarStyle(it)}" title="${esc(RARITY[it.rar].name + ' ' + itemName(it))}">${thumbTag(it.set, it.slot, it.rar)}${it.lvl ? `<i class="lv">+${it.lvl}</i>` : ''}${it.n ? '<i class="new"></i>' : ''}${s.isWorn(it.id) ? '<i class="worn">ON</i>' : ''}${it.rar < 4 && cnt[it.slot + it.rar] >= FUSE_N[it.rar] ? '<i class="fz" title="Can be fused"></i>' : ''}${auto && auto.has(it.id) ? '<i class="aso"></i>' : ''}</button>`).join('')
       : `<p class="empty">${s.armor.length ? `No ${SLOT_NAME[this.filter].toLowerCase()} in your bag yet.` : 'Your bag is empty. Peas drop armor after every wave: go and play!'}</p>`;
-    for (const b of box.querySelectorAll('.iitem')) b.addEventListener('click', () => this.select(+b.dataset.id));
+    for (const b of box.querySelectorAll('.iitem')) b.addEventListener('click', () => this.sm ? this.togglePick(+b.dataset.id) : this.select(+b.dataset.id));
+    this.renderBar();
   }
   // ---------- equip best: your strongest piece for every slot ----------
   equipBest() {
@@ -334,13 +345,85 @@ export class Inventory {
     fx.num(BX, 1.45, BZ + 0.5, ch.length === 1 ? '1 better piece!' : ch.length + ' better pieces!', 'lvup');
     this.popSlots = ch.map(it => it.slot); this.render();
   }
+  // ---------- sell many: pick pieces in the bag (or a whole group) and sell them together ----------
+  openSell() {
+    if (this.busy) return;
+    if (this.sm) { this.sm = null; this.render(); this.app.audio.ui('back'); return; }
+    this.sm = new Set(); this.am = false; this.fz = null; this.sel = 0; this.slotF = null; this.setView('full'); this.dress(); this.render(); this.app.audio.ui('click');
+  }
+  togglePick(id) {
+    const s = this.app.save, it = s.item(id); if (!it || !this.sm) return;
+    if (s.isWorn(id)) { this.app.audio.ui('deny'); return; }
+    if (this.sm.has(id)) this.sm.delete(id); else { this.sm.add(id); s.seen(id); }
+    this.app.audio.ui('click'); this.renderCard(); this.renderBag();
+  }
+  // what a group chip picks: one rarity, or everything weaker than what you wear (never worn or upgraded pieces)
+  pickGroup(g) { const s = this.app.save; return s.armor.filter(a => !s.isWorn(a.id) && !a.lvl && (g === 'weak' ? !s.beatsWorn(a) : a.rar === +g)); }
+  sellSum() { const s = this.app.save; let n = 0, v = 0, big = 0; for (const id of this.sm || []) { const it = s.item(id); if (it && !s.isWorn(id)) { n++; v += salvageValue(it); if (it.rar >= 3 || it.lvl) big++; } } return { n, v, big }; }
+  sellHtml() {
+    const S = this.sellSum(), G = [...RARITY.map((R, r) => ({ g: String(r), name: R.name, col: R.col })), { g: 'weak', name: 'Weaker than what you wear', col: '#ffffff' }];
+    const chips = G.map(c => { const L = this.pickGroup(c.g), all = L.length && L.every(a => this.sm.has(a.id)); return `<button class="chip2${all ? ' on' : ''}" data-a="smg" data-g="${c.g}" style="--cc:${c.col}"${L.length ? '' : ' disabled'}>${c.name} <i>${L.length}</i></button>`; }).join('');
+    return `<button class="ix" data-a="smclose" title="Done">✕</button><h3>Sell armor <small>${S.n ? S.n + ' picked' : 'pick pieces in your bag'}</small></h3>
+      <p class="tip">Tap pieces in your bag below to pick them, or pick a whole group:</p><div class="smchips">${chips}</div>
+      <p class="tip">Pieces you wear can't be sold. Groups skip upgraded pieces (tap those to pick them).</p>`;
+  }
+  sellAct(a, b) {
+    const s = this.app.save, au = this.app.audio;
+    if (a === 'smclose') { this.sm = null; au.ui('back'); }
+    else if (a === 'smg') { if (!this.sm) return; const L = this.pickGroup(b.dataset.g), all = L.every(x => this.sm.has(x.id)); for (const x of L) { if (all) this.sm.delete(x.id); else { this.sm.add(x.id); s.seen(x.id); } } au.ui('click'); }
+    else if (a === 'smgo') {
+      if (!this.sm) return; const S = this.sellSum(); if (!S.n) { au.ui('deny'); return; }
+      if (S.big && !b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'SURE? TAP AGAIN'; clearTimeout(this.cfT); this.cfT = setTimeout(() => { if (this.on) this.renderBar(); }, 2500); return; }
+      const r = s.sellMany([...this.sm]); this.sm.clear();
+      if (r.n) { this.coinsFx(r.v); au.ui('salvage'); this.stage.fx.num(BX, 2, BZ + 0.5, `Sold ${r.n} ${r.n > 1 ? 'pieces' : 'piece'}!`, 'lvup'); }
+    }
+    this.render();
+  }
+  // the bar at the bottom of the panel while you pick: how many, how much, SELL
+  renderBar() {
+    const bar = $('iSellBar'), on = !!this.sm && this.tab === 'armor'; bar.classList.toggle('hidden', !on); if (!on) return;
+    const S = this.sellSum(), go = $('iSellGo');
+    $('iSellTxt').innerHTML = S.n ? `<b>${S.n}</b> picked<em class="coin"></em><b>${S.v.toLocaleString()}</b>` : 'Tap pieces to pick them';
+    go.classList.remove('confirm'); go.disabled = !S.n; go.textContent = S.n ? `SELL ${S.n}` : 'SELL';
+  }
+  // ---------- auto-sell: which new pieces are sold the moment you find them ----------
+  openAuto() {
+    if (this.busy) return;
+    if (this.am) { this.am = false; this.render(); this.app.audio.ui('back'); return; }
+    this.am = true; this.sm = null; this.fz = null; this.sel = 0; this.slotF = null; this.setView('full'); this.dress(); this.render(); this.app.audio.ui('click');
+  }
+  autoHtml() {
+    const s = this.app.save, M = s.autoMatches(), v = M.reduce((t, a) => t + salvageValue(a), 0);
+    const head = SLOTS.map(sl => `<th><button data-a="amcol" data-s="${sl}" title="Every ${SLOT_NAME[sl].toLowerCase()}">${SLOT_NAME[sl]}</button></th>`).join('');
+    const rows = RARITY.map((R, r) => `<tr><th><button data-a="amrow" data-r="${r}" style="color:${R.col}" title="Every ${R.name} piece">${R.name}</button></th>${SLOTS.map(sl => `<td><button class="amc${s.autoOn(r, sl) ? ' on' : ''}" data-a="amcell" data-r="${r}" data-s="${sl}" style="--cc:${R.col}" title="${R.name} ${SLOT_NAME[sl].toLowerCase()}"></button></td>`).join('')}</tr>`).join('');
+    return `<button class="ix" data-a="amclose" title="Done">✕</button><h3>Auto-sell <small>${s.autoAny ? 'on' : 'off'}</small></h3>
+      <p class="tip">Tick what you don't need. New armor you tick is sold for coins the moment you find it.</p>
+      <table class="amgrid"><tr><th></th>${head}</tr>${rows}</table>
+      <label class="amkeep"><input type="checkbox" data-a="amkeep"${s.d.asKeep ? ' checked' : ''}> Keep pieces that are better than what you wear</label>
+      <div class="ibtns"><button class="btn red wide" data-a="amnow"${M.length ? '' : ' disabled'}>${M.length ? `SELL ${M.length} IN YOUR BAG NOW <em class="coin"></em>${v.toLocaleString()}` : 'NOTHING IN YOUR BAG TO SELL'}</button></div>
+      <p class="tip">${M.length ? 'The pieces with a gold coin in your bag are the ones it sells. ' : ''}Pieces you wear and upgraded pieces are never sold.</p>`;
+  }
+  autoAct(a, b) {
+    const s = this.app.save, au = this.app.audio;
+    if (a === 'amclose') { this.am = false; au.ui('back'); }
+    else if (a === 'amcell') { const r = +b.dataset.r, sl = b.dataset.s; s.setAuto(r, sl, !s.autoOn(r, sl)); au.ui('click'); }
+    else if (a === 'amrow') { const r = +b.dataset.r, on = !SLOTS.every(sl => s.autoOn(r, sl)); for (const sl of SLOTS) s.setAuto(r, sl, on); au.ui('click'); }
+    else if (a === 'amcol') { const sl = b.dataset.s, on = !RARITY.every((_, r) => s.autoOn(r, sl)); RARITY.forEach((_, r) => s.setAuto(r, sl, on)); au.ui('click'); }
+    else if (a === 'amkeep') { s.d.asKeep = !!b.checked; s.write(); au.ui('click'); }
+    else if (a === 'amnow') {
+      const M = s.autoMatches(); if (!M.length) { au.ui('deny'); return; }
+      if (M.some(x => x.rar >= 3) && !b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'SURE? TAP AGAIN'; clearTimeout(this.cfT); this.cfT = setTimeout(() => { if (this.on) this.renderCard(); }, 2500); return; }
+      const r = s.sellMany(M.map(x => x.id)); if (r.n) { this.coinsFx(r.v); au.ui('salvage'); this.stage.fx.num(BX, 2, BZ + 0.5, `Sold ${r.n} ${r.n > 1 ? 'pieces' : 'piece'}!`, 'lvup'); }
+    }
+    this.render();
+  }
   // ---------- fusion ----------
   fuseCounts() { const c = {}; for (const a of this.app.save.armor) c[a.slot + a.rar] = (c[a.slot + a.rar] || 0) + 1; return c; }
   readyCount() { const c = this.fuseCounts(); let n = 0; for (const slot of SLOTS) for (let r = 0; r < 4; r++) if ((c[slot + r] || 0) >= FUSE_N[r]) n++; return n; }
   openFuse() {
     if (this.busy) return;
     if (this.fz && this.fz.mode === 'list') { this.fuseAct('fzclose'); return; }
-    this.fz = { mode: 'list' }; this.fzPlan = null; this.sel = 0; this.slotF = null; this.setView('full'); this.dress(); this.render(); this.app.audio.ui('click');
+    this.fz = { mode: 'list' }; this.sm = null; this.am = false; this.fzPlan = null; this.sel = 0; this.slotF = null; this.setView('full'); this.dress(); this.render(); this.app.audio.ui('click');
   }
   fuseAct(a, b) {
     const s = this.app.save, au = this.app.audio, F = this.fz;

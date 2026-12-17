@@ -50,6 +50,8 @@ export const KINDS = {
   spitter: { models: [8], hp: 55, dmg: 13, spd: 2.1, r: 0.55, reach: 9.5, ranged: true, wind: 0.85, rec: 0.55, cd: 2.9, cost: 2, coin: 4, w: 3 },
   brute:   { models: [6], hp: 340, dmg: 30, spd: 1.95, r: 0.82, reach: 2.7, slam: 3.3, wind: 1.2, rec: 1.05, cd: 3.1, cost: 6, coin: 12, w: 1.5, heavy: true }
 };
+// every pea (not the bosses) is this much tougher than the numbers above say
+export const PEA_HP = 1.6;
 export const ELEM = ['normal', 'fire', 'poison', 'ice', 'shock', 'bleed', 'blast', 'void', 'holy'];
 // ---------- boss waves ----------
 // Every 10th wave is a boss wave. The bosses come in this order (the first dungeon's guardian first, the Void Emperor
@@ -197,7 +199,7 @@ export class Sim {
   // ---------- zombies ----------
   spawn(q) {
     const K = KINDS[q.kind], R = this.R, w = Math.max(1, this.wave), inf = this.mode === 'infinity', S = this.S;
-    const hpMul = (inf ? 1 + 0.14 * (w - 1) + 0.004 * (w - 1) * (w - 1) : 1 + 0.028 * (w - 1)) * S.hp * (q.elite ? 3 : 1);
+    const hpMul = (inf ? 1 + 0.14 * (w - 1) + 0.004 * (w - 1) * (w - 1) : 1 + 0.028 * (w - 1)) * S.hp * PEA_HP * (q.elite ? 3 : 1);
     const dmgMul = (inf ? 1 + 0.035 * (w - 1) : 1 + 0.012 * (w - 1)) * S.dmg * (q.elite ? 1.4 : 1);
     const e = { id: this.nextId++, kind: q.kind, K, v: K.models[(R() * K.models.length) | 0], x: q.x, y: 0, z: q.z, vy: 0, kvx: 0, kvz: 0, rot: R() * TAU,
       max: Math.round(K.hp * hpMul), dmg: K.dmg * dmgMul, spd: K.spd * S.spd * (0.92 + R() * 0.16) * (q.elite ? 1.08 : 1), r: K.r * (q.elite ? 1.2 : 1),

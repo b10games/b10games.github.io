@@ -42,6 +42,7 @@ export class Game {
     this.picks = new Set(); this.boss = null; this.dead = false; this.ended = false; this.snapT = 0; this.sendT = 0; this.waveTotal = cfg.mode === 'infinity' ? 0 : runWaves(cfg.diff, cfg.waves); this.roomWave = 0;
     this.rmods = {}; this.ultCharge = {}; this.hitBudget = {}; this.best = cfg.mode === 'infinity' ? (app.save.d.best[cfg.map] || 0) : 0;
     this.found = [];     // armor you found this run (already in your bag)
+    this.sold = { n: 0, v: 0 };   // and what your auto-sell rules sold
     this.target = 0; this.lockE = null; this.mkMarker();
     this.abil = new AbilitySystem(this); this.hzfx = new HazardFx(this);
     this.beans = [];
@@ -317,6 +318,8 @@ export class Game {
       const it = code ? lootItem(set, code) : null;
       if (pid === this.me) {
         if (!it) { this.ui.lootToast(null, { wave: d.w }); continue; }
+        // your auto-sell rules: sold for coins the moment it drops
+        if (this.app.save.autoSells(it)) { const v = salvageValue(it); this.app.save.addCoins(v); this.sold.n++; this.sold.v += v; this.ui.lootToast(it, { sold: v }); this.audio.ui('salvage'); continue; }
         const saved = this.app.save.addArmor(it);
         if (saved) { this.found.push(saved); this.ui.lootToast(saved, { boss: !!d.boss }); }
         else { const v = salvageValue(it); this.app.save.addCoins(v); this.ui.lootToast(it, { full: v }); }
@@ -441,7 +444,7 @@ export class Game {
     const best = this.cfg.mode === 'infinity' ? this.app.save.setBest(this.cfg.map, this.wave) : null;
     // a win only counts as clearing the dungeon on this difficulty with at least its standard number of waves
     if (win) { if (this.waveTotal >= (DIFF[this.cfg.diff] || DIFF.medium).waves) this.app.save.markCleared(this.cfg.map, this.cfg.diff); else this.app.save.stat('wins'); }
-    setTimeout(() => this.app.game === this && this.ui.results({ win, mode: this.cfg.mode, map: this.map.name, diff: this.cfg.diffName, wave: this.wave, coins: this.coins, kills: this.local.stats.kills, dmg: Math.round(this.local.stats.dmg), best, loot: this.found.slice() }), win ? 1800 : 1200);
+    setTimeout(() => this.app.game === this && this.ui.results({ win, mode: this.cfg.mode, map: this.map.name, diff: this.cfg.diffName, wave: this.wave, coins: this.coins, kills: this.local.stats.kills, dmg: Math.round(this.local.stats.dmg), best, loot: this.found.slice(), sold: this.sold }), win ? 1800 : 1200);
   }
   // ---------- target lock: click (PC) or tap (iPad) a pea ----------
   mkMarker() {
