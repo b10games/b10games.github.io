@@ -706,6 +706,9 @@ body:not(.touch) .tonly, body.touch .ponly { display: none !important; }
 #rooms span.boss { width: 16px; height: 16px; background: rgba(255,74,90,.4); } #rooms span.boss.now { background: var(--red); box-shadow: 0 0 12px var(--red); }
 #coinBox { position: absolute; right: max(16px, env(safe-area-inset-right)); top: 14px; pointer-events: none; }
 #coinBox.bump { animation: coinbump .22s ease-out; }
+#runKeys { position: absolute; right: calc(max(16px, env(safe-area-inset-right)) + 112px); top: 69px; pointer-events: none; font-size: 20px; padding: 4px 14px 4px 10px; gap: 6px; display: none; border-color: rgba(255,210,63,.7); box-shadow: 0 0 14px rgba(255,210,63,.35); }
+#runKeys.on { display: inline-flex; animation: keypop .5s cubic-bezier(.3,1.6,.5,1); } #runKeys i { font-style: normal; font-size: 20px; } #runKeys b { font-weight: 400; color: #ffd23f; }
+@keyframes keypop { 0% { transform: scale(.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 @keyframes coinbump { 40% { transform: scale(1.2); } 100% { transform: scale(1); } }
 #multiK { position: fixed; left: 50%; top: 25%; transform: translate(-50%, -50%); font: 400 46px var(--title); color: #ffe14a; -webkit-text-stroke: 5px #12081f; paint-order: stroke fill; text-shadow: 0 6px 18px rgba(0,0,0,.55); pointer-events: none; z-index: 6; opacity: 0; white-space: nowrap; }
 #multiK.go { animation: multik 1.15s cubic-bezier(.2,1.5,.4,1) forwards; }
@@ -730,7 +733,7 @@ body.cine #multiK { opacity: 0 !important; }
 /* armor found after a wave */
 #lootBox { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; z-index: 2; width: max-content; max-width: 94vw; }
 body.bossfight #lootBox { top: 104px; }
-body.shopping #lootBox, body.shopping #waveBox, body.shopping #coinBox, body.shopping #joyZone, body.shopping #joy, body.shopping #tbtns, body.shopping #abar, body.shopping #party { visibility: hidden; }
+body.shopping #lootBox, body.shopping #waveBox, body.shopping #coinBox, body.shopping #runKeys, body.shopping #joyZone, body.shopping #joy, body.shopping #tbtns, body.shopping #abar, body.shopping #party { visibility: hidden; }
 .loot { --rc: #c9cfdc; --rg: rgba(201,207,220,.4); display: flex; align-items: center; gap: 10px; padding: 5px 18px 5px 5px; border-radius: 18px; background: linear-gradient(90deg, rgba(14,9,34,.94), rgba(14,9,34,.84)); border: 2px solid var(--rc); box-shadow: 0 0 18px var(--rg), 0 6px 16px rgba(0,0,0,.5); animation: lootin .5s cubic-bezier(.2,1.5,.4,1); transition: opacity .5s, transform .5s; text-align: left; max-width: 94vw; }
 .loot img { width: 58px; height: 58px; flex: none; border-radius: 13px; background: radial-gradient(circle, var(--rg), transparent 72%); }
 .loot em { display: block; font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--rc); }
@@ -1286,6 +1289,7 @@ body.touch .ew-ring kbd { display: none; }
   <div id="party"></div>
   <div id="waveBox"><small id="modeTag"></small><div><b id="waveNum">–</b><span id="waveWord">WAVE</span><em id="waveOf"></em></div><div id="rooms"></div></div>
   <div id="coinBox" class="chip"><em class="coin"></em><span id="runCoins">0</span></div>
+  <div id="runKeys" class="chip" title="Keys: they open the big chest in the secret room"><i>🗝️</i><b id="runKeyN">0</b></div>
   <button id="pauseBtn" data-act="pause">II</button>
   <button id="hEmo" class="hidden" title="Emotes (B)" aria-label="Emotes">😀</button>
   <div id="bossBar" class="hidden"><div class="bn"><b id="bossName"></b><small id="bossTitle"></small></div><div class="bb"><i id="bossFill"></i></div><div id="bossMove"></div></div>

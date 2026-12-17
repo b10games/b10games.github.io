@@ -140,10 +140,12 @@ export function activeBonuses(items) {
 // ---------- drops (rolled by the party leader after every wave, for every player) ----------
 // o: { tier, diff, wave, boss, elite } -> null, or [slot index, rarity, quality 90..110]
 export function rollLoot(R, o) {
-  const p = o.boss ? 1 : clamp(0.42 + 0.03 * o.tier + (o.diff === 'hard' ? 0.08 : o.diff === 'easy' ? -0.05 : 0) + (o.elite ? 0.2 : 0), 0.2, 0.85);
+  // a treasure chest (o.chest): small ones hold Rare or better about half the time, the big one always holds Epic or better
+  const p = o.boss || o.chest === 2 ? 1 : o.chest ? 0.55 : clamp(0.42 + 0.03 * o.tier + (o.diff === 'hard' ? 0.08 : o.diff === 'easy' ? -0.05 : 0) + (o.elite ? 0.2 : 0), 0.2, 0.85);
   if (R() >= p) return null;
-  const luck = 1 + 0.025 * Math.min(o.wave || 1, 120) + 0.12 * (o.tier - 1) + (o.diff === 'hard' ? 0.35 : o.diff === 'easy' ? 0 : 0.12) + (o.boss ? 1 : 0);
-  const w = RARITY.map((r, i) => (o.boss && i < 2) ? 0 : r.w * Math.pow(luck, i * 0.75));
+  const luck = 1 + 0.025 * Math.min(o.wave || 1, 120) + 0.12 * (o.tier - 1) + (o.diff === 'hard' ? 0.35 : o.diff === 'easy' ? 0 : 0.12) + (o.boss ? 1 : 0) + (o.chest === 2 ? 2 : o.chest ? 0.6 : 0);
+  const low = o.chest === 2 ? 3 : o.boss || o.chest ? 2 : 0;
+  const w = RARITY.map((r, i) => i < low ? 0 : r.w * Math.pow(luck, i * 0.75));
   let t = w.reduce((s, x) => s + x, 0) * R(), rar = 0;
   for (; rar < 4; rar++) { t -= w[rar]; if (t < 0) break; }
   return [(R() * 5) | 0, rar, 90 + ((R() * 21) | 0)];

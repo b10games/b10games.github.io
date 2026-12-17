@@ -19,12 +19,13 @@ const MIX = {
   click: 0.42, hover: 0.22, back: 0.38, deny: 0.46, coin: 0.3, ping: 0.32, buy: 0.55, ready: 0.46, lock: 0.42, wave: 0.62,
   clear: 0.6, wavedone: 0.46, upgrade: 0.55, win: 0.75, lose: 0.66, loot: 0.55, equip: 0.5, salvage: 0.5, evolve: 0.75, fuse: 0.7, multi: 0.5,
   emo_wave: 0.4, emo_dance: 0.42, emo_laugh: 0.4, emo_gg: 0.46, emo_flex: 0.42, emo_cry: 0.38,
-  yoyo: 0.46, buzz: 0.42, bonk: 0.55, sizzle: 0.36, rumble: 0.7, dig: 0.48, drill: 0.46, fizz: 0.34, paint: 0.46, tear: 0.5, stamp: 0.6
+  yoyo: 0.46, buzz: 0.42, bonk: 0.55, sizzle: 0.36, rumble: 0.7, dig: 0.48, drill: 0.46, fizz: 0.34, paint: 0.46, tear: 0.5, stamp: 0.6,
+  wallhit: 0.6, wallbreak: 0.85, chest: 0.6, bigchest: 0.7, key: 0.55, locked: 0.45
 };
 const SWING_MIX = 0.4;
 // how far (in semitones) each copy may drift in pitch; tuned sounds (bells, chords, coins) stay in tune
 const JIT = { hit: 1.2, heavyhit: 0.8, zdie: 1.5, splat: 1, stab: 1, step: 1.6, growl: 1.6, pop: 2, bubbles: 1, crit: 0.3, land: 1, thud: 0.8, slash: 0.6, whoosh: 0.9, dodge: 0.9, dash: 0.6, roll: 0.8, bite: 1, spit: 1, card: 1, buzz: 1, bonk: 0.6, paint: 1, dig: 1, stamp: 0.6 };
-const TUNED = new Set(['coin', 'ping', 'chime', 'heal', 'trick', 'buy', 'ready', 'wave', 'clear', 'wavedone', 'upgrade', 'win', 'lose', 'loot', 'equip', 'evolve', 'fuse', 'multi', 'ultready', 'clock', 'chord', 'sw_guitar', 'sw_staff', 'salvage', 'cheer', 'twang', 'sw_bow', 'emo_dance', 'emo_gg']);
+const TUNED = new Set(['coin', 'ping', 'chime', 'heal', 'trick', 'buy', 'ready', 'wave', 'clear', 'wavedone', 'upgrade', 'win', 'lose', 'loot', 'equip', 'evolve', 'fuse', 'multi', 'ultready', 'clock', 'chord', 'sw_guitar', 'sw_staff', 'salvage', 'cheer', 'twang', 'sw_bow', 'emo_dance', 'emo_gg', 'chest', 'bigchest', 'key', 'locked']);
 // how much cave echo each sound gets (more when it is far away)
 const WET = { rumble: 0.3, explode: 0.34, ultboom: 0.38, bslam: 0.34, slam: 0.28, thunder: 0.4, roar: 0.3, dragon: 0.3, nova: 0.34, chime: 0.3, heal: 0.26, beam: 0.24, souls: 0.4, void: 0.3, clock: 0.34, evolve: 0.3, win: 0.26, clear: 0.24, crit: 0.2, gunshot: 0.3, crack: 0.24, wave: 0.3, warn: 0.15, growl: 0.2, spawn: 0.25, click: 0.04, hover: 0.03, back: 0.04, deny: 0.04, lock: 0.06, step: 0.05, hit: 0.1, zdie: 0.12, coin: 0.1, ping: 0.12 };
 // at most this many copies of one sound at once (the oldest fades out)

@@ -29,7 +29,7 @@ export class StatsPage {
     $('stHead').innerHTML = `<div class="sth-lv"><small>LEVEL</small><b>${L.lvl}</b></div><div class="sth-main"><b class="sth-name" style="color:${esc(a.me.color)}">${esc(a.me.name)}</b>
       <div class="sth-bar"><i style="transform:scaleX(${L.need ? (L.xp / L.need).toFixed(3) : 1})"></i></div>
       <small>${L.need ? `${num(L.xp)} / ${num(L.need)} XP to level ${L.lvl + 1} · <em class="coin"></em> +${num(levelCoins(L.lvl + 1))}` : 'MAX LEVEL! You did it!'}</small>
-      <small class="sth-how">XP from runs: every pea, wave, boss, golden pea and friend you revive. Winning gives a big bonus.</small></div>`;
+      <small class="sth-how">XP from runs: every pea, wave, boss, golden pea, secret room, treasure chest and friend you revive. Winning gives a big bonus.</small></div>`;
     // the wardrobe rewards
     $('stRew').innerHTML = LEVEL_REWARDS.map(r => {
       const got = L.lvl >= r.lvl, pic = cosThumb(r.kind, r.it.id, { col: a.me.color, wid: a.me.wid });
@@ -41,6 +41,7 @@ export class StatsPage {
       ['🏃', num(st.runs), 'Runs'], ['🏆', num(st.wins), 'Wins'], ['🫛', num(st.kills), 'Peas defeated'], ['👑', num(st.bosses), 'Bosses defeated'],
       ['🌊', num(st.waves), 'Waves cleared'], ['✨', num(st.golden), 'Golden peas caught'], ['💚', num(st.revives), 'Friends revived'], ['💤', num(st.deaths), 'Times knocked out'],
       ['🪙', num(st.coins), 'Coins collected'], ['🛡️', num(st.armor), 'Armor found'], ['⚡', num(st.ults), 'Ultimates used'], ['🔥', num(st.maxKills), 'Most peas in one run'],
+      ['🗝️', num(st.secrets), 'Secret rooms found'], ['🎁', num(st.chests), 'Treasure chests opened'],
       ['⏱️', time(st.time), 'Time in dungeons'], ['🗺️', `${cleared} / ${MAP_ORDER.length * 3}`, 'Dungeons cleared'],
       ['⚔️', fav && WEAPONS[fav[0]] ? esc(WEAPONS[fav[0]].name) : '–', fav ? `Favourite weapon · ${num(fav[1])} runs` : 'Favourite weapon']
     ];

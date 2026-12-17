@@ -210,6 +210,7 @@ export class Player {
   }
   swingHit(anim, i, fin) {
     const W = this.W, B = this.B, g = this.g, spin = !!AROUND[anim];
+    if (i === 0 && g.secrets) g.secrets.swing(this);      // the secret cave's cracked wall
     if (W.ranged) return;      // a bow's attacks are its arrows (the basic special on every shot)
     const range = W.range * Math.sqrt(this.mods.aoe) * (anim === 'jump' ? 1.15 : 1), arc = spin ? 360 : W.arc;
     let list = arcQuery(g.enemies, this.x, this.z, this.yaw, arc, range);

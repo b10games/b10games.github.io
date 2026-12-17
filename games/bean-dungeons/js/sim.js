@@ -233,7 +233,7 @@ export class Sim {
   dropLoot(o = {}) {
     const set = mapSet(this.mapId), q = { tier: TIER[set] || 1, diff: this.mode === 'infinity' ? 'medium' : this.diffId, wave: this.rush ? rushWave(this.wave) : this.wave, ...o }, L = [];
     for (const p of this.P.values()) L.push([p.id, rollLoot(this.LR, q) || 0]);
-    this.emit('loot', { w: this.wave, set, boss: o.boss ? 1 : 0, L });
+    this.emit('loot', { w: this.wave, set, boss: o.boss ? 1 : 0, chest: o.chest | 0, L });
   }
 
   // ---------- zombies ----------

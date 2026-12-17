@@ -405,6 +405,19 @@ S.back = r => { const o = buf(0.14); add(o, wood(0.12, 760, 0.05), 0, 0.8); add(
 S.deny = r => { const o = buf(0.26); for (const [at, f] of [[0, 233], [0.09, 185]]) add(o, amp(lp(osc(0.12, f, 'square', { pw: 0.4 }), 900), ad(0.003, 0.09)), at, 0.55); return o; };
 V.coin = 3;
 S.coin = r => { const o = buf(0.5); add(o, bell(0.16, midi(83), 0.12), 0, 0.55); add(o, bell(0.45, midi(88), 0.32), 0.055, 0.7); add(o, amp(hp(noise(0.06, r), 6000), ad(0.001, 0.04)), 0.055, 0.12); return o; };
+// ===== the secret cave: the cracked wall, treasure chests and keys =====
+V.wallhit = 4;
+S.wallhit = r => { const o = buf(0.7); add(o, click(r, 1800, 0.008), 0, 0.9); add(o, punch(0.45, 120, 45, 0.12, { t60: 0.35, drive: 2.2 }), 0, 0.85); add(o, amp(lp(crackle(0.45, r, glide(420, 60, 0.4), { len: 0.004 }), 3200), ad(0.004, 0.35)), 0.01, 0.6); add(o, amp(bp(noise(0.3, r, 'pink'), glide(1600, 400, 0.25), 1.2), ad(0.002, 0.22)), 0, 0.5); add(o, glass(0.45, 1250 + r() * 300, 0.22), 0.02, 0.16); return echo(o, 0.1, 0.25, 0.3); };
+V.wallbreak = 2;
+S.wallbreak = r => { const o = buf(2.3); add(o, click(r, 900, 0.015), 0, 0.8); add(o, punch(1.0, 75, 24, 0.3, { t60: 0.9, drive: 3 }), 0, 1); add(o, amp(lp(noise(1.2, r, 'pink'), glide(2400, 90, 0.6), 0.8), ad(0.003, 0.9)), 0, 0.85); for (let i = 0; i < 6; i++) add(o, amp(lp(crackle(0.4, r, glide(300, 40, 0.3), { len: 0.004 }), 2600), ad(0.005, 0.3)), 0.12 + i * 0.13 + r() * 0.06, 0.45 - i * 0.05); add(o, amp(lp(noise(1.6, r, 'brown'), 180), swell(0.1, 1.2)), 0, 0.6); add(o, sparkle(r, 1.4, 12, 2400, 6200, { rise: true, at: 0.5 }), 0.45, 0.35); add(o, tune(1.2, [[76, 0, 0.6], [83, 0.1, 0.7], [88, 0.2, 0.8]], bell, 0.6), 0.55, 0.3); return o; };
+V.chest = 2;
+S.chest = r => { const o = buf(1.5); add(o, click(r, 2600, 0.005), 0, 0.6); add(o, amp(bp(saws(0.35, glide(180, 320, 0.3), r, 2, 0.02, 'tri'), 900, 2), swell(0.05, 0.25)), 0.02, 0.22); add(o, wood(0.3, midi(55), 0.2), 0.3, 0.45); for (let i = 0; i < 7; i++) add(o, metal(0.25, 2600 + r() * 2400, 0.1), 0.34 + i * 0.045 + r() * 0.03, 0.12); add(o, tune(1.1, [[76, 0.36, 0.7], [79, 0.44, 0.7], [84, 0.52, 0.9]], bell, 0.45), 0, 0.5); add(o, sparkle(r, 1, 9, 2800, 6200), 0.4, 0.3); return o; };
+V.bigchest = 2;
+S.bigchest = r => { const o = buf(2.8); add(o, click(r, 1800, 0.008), 0, 0.7); add(o, amp(bp(saws(0.6, glide(120, 260, 0.5), r, 3, 0.02, 'tri'), 700, 2), swell(0.1, 0.4)), 0.02, 0.28); add(o, punch(0.4, 110, 50, 0.1, { t60: 0.3 }), 0.55, 0.5); for (let i = 0; i < 16; i++) add(o, metal(0.3, 2400 + r() * 3000, 0.12), 0.6 + i * 0.05 + r() * 0.04, 0.11); add(o, tune(2, [[72, 0.6, 0.7], [76, 0.7, 0.7], [79, 0.8, 0.8], [84, 0.9, 0.9], [88, 1.0, 0.9]], bell, 0.6), 0, 0.5); for (const m of [60, 64, 67, 72]) add(o, brass(r, 1.6, m, { a: 0.08, h: 0.6, t60: 0.7 }), 0.9, 0.12); add(o, sparkle(r, 1.9, 18, 2600, 6400, { rise: true, at: 0.3 }), 0.6, 0.35); return o; };
+V.key = 2;
+S.key = r => { const o = buf(1.1); add(o, metal(0.3, 3100, 0.15), 0, 0.3); add(o, metal(0.3, 4200, 0.12), 0.05, 0.25); add(o, tune(1, [[81, 0.04, 0.8], [88, 0.12, 0.9], [93, 0.2, 0.7]], bell, 0.5), 0, 0.55); add(o, sparkle(r, 0.9, 8, 3000, 6400, { rise: true }), 0.05, 0.3); return o; };
+V.locked = 2;
+S.locked = r => { const o = buf(0.7); for (const at of [0, 0.12]) { add(o, wood(0.15, midi(45), 0.08), at, 0.6); add(o, metal(0.15, 1800 + r() * 400, 0.06), at + 0.01, 0.25); } add(o, tune(0.5, [[57, 0.22, 0.7], [53, 0.32, 0.8]], wood, 0.3), 0, 0.35); return o; };
 // a single bright note for hit streaks and coin streaks (the game picks the pitch)
 V.ping = 2;
 S.ping = r => { const o = buf(0.35); add(o, wood(0.3, midi(72), 0.22), 0, 0.8); add(o, bell(0.3, midi(84), 0.14), 0, 0.15); return o; };

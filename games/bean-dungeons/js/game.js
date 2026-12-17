@@ -18,6 +18,7 @@ import { Intro } from './intro.js';
 import { HazardFx } from './hazards.js';
 import { rollUpgrades, applyUpgrade, applyMods, capK, rarityOdds, runProgress } from './upgrades.js';
 import { Perks, PerkLooks } from './perks.js';
+import { Secrets } from './secrets.js';
 import { ELEM_COLS, PF } from './fx.js';
 const PAINTS = ['#ff4ad8', '#4a8aff', '#ffd23f', '#5aff7a'];
 const GOLDC = ['#fff6c0', '#ffd23f', '#ff9a1a'];   // the golden pea's sparkles
@@ -43,7 +44,7 @@ export class Game {
   // cfg: { map, mode, diff, seed, host, me: { id, name, color, wid, mods }, party: [{ id, name, color, wid }] }
   constructor(app, cfg) {
     this.app = app; this.cfg = cfg; this.stage = app.stage; this.input = app.input; this.ui = app.ui; this.audio = app.audio; this.net = app.net;
-    this.map = buildMap(cfg.map, cfg.mode); this.stage.setMap(this.map); this.stage.fx.clear();
+    this.map = buildMap(cfg.map, cfg.mode, cfg.seed); this.stage.setMap(this.map); this.stage.fx.clear();     // (the seed places the secret cave)
     this.spec = !!cfg.spec;    // watching a friend's run from the lobby: no bean of your own in it
     this.host = cfg.host !== false && !this.spec; this.me = cfg.me.id; this.time = 0; this.hitT = 0; this.slowK = 1; this.slowT = 0; this.flashK = 0;
     this.enemies = []; this.mirror = new Map(); this.eproj = new Map(); this.state = 'play'; this.coins = 0; this.wave = 0; this.room = 0; this.kills = 0;
@@ -53,7 +54,7 @@ export class Game {
     this.sold = { n: 0, v: 0 };   // and what your auto-sell rules sold
     this.target = 0; this.lockE = null; this.mkMarker();
     this.abil = new AbilitySystem(this); this.hzfx = new HazardFx(this); this.merch = new Merchant(this); this.revs = new ReviveMarks(this); this.goldT = 0; this.metKinds = new Set(); this.skips = new Set(); this.shopT = 0; this.lastShop = 0;
-    this.tally = { bosses: 0, golden: 0, revives: 0, deaths: 0, ults: 0 }; this.banked = false;     // for your bean's XP and the stats page
+    this.tally = { bosses: 0, golden: 0, revives: 0, deaths: 0, ults: 0, secrets: 0, chests: 0, big: 0 }; this.banked = false;     // for your bean's XP and the stats page
     this.beans = [];
     // a friend on an older or newer copy of the game can hold a weapon this copy does not know: show them with the starter sword instead of failing the run
     const party = (cfg.party && cfg.party.length ? cfg.party : [cfg.me]).map(p => WEAPONS[p.wid] ? p : { ...p, wid: 'basic' });
@@ -69,7 +70,8 @@ export class Game {
       const bean = this.mkBean(cfg.me, true); this.local = new Player(this, { ...cfg.me, bean }); this.local.x = this.map.start.x; this.local.z = this.map.start.z;
       bean.root.visible = false; bean.root.removeFromParent(); this.watchId = party[0] ? party[0].id : null; this.camSnap = true; this.downT = 0;
     }
-    this.perks = new Perks(this, this.local); this.looks = new PerkLooks(this);     // the upgrades that act on their own, and their looks on every bean
+    this.perks = new Perks(this, this.local); this.looks = new PerkLooks(this);
+    this.secrets = new Secrets(this);     // the cracked wall, the hidden cave and its treasure chests     // the upgrades that act on their own, and their looks on every bean
     // the leader knows what everybody wears, so it can check their hits against their real damage
     for (const p of party) if (p.id !== this.me) this.rmods[p.id] = applyWeaponLvl(applyArmor(newMods(), unpackArmor(p.arm)), p.wl);
     if (this.host) {
@@ -297,6 +299,7 @@ export class Game {
         break; }
       case 'hit': if (d.pid !== me || d.dot || d.u || d.r) { const e = this.findE(d.id); const x = e ? e.x : d.x, z = e ? e.z : d.z; fx.num(x, 1.6 + (e && e.y || 0) + (d.u ? 0.6 : 0), z, d.dmg, d.u ? d.elem + ' ult' : d.dot ? d.elem + ' dot' : d.b ? 'block' + (d.pid === me ? '' : ' other') : d.elem + (d.pid === me ? '' : ' other'), d.crit); if (!d.dot && e) { e.hit = 1; this.elemBurst(d.elem, x, 0.9, z); } } if (d.b && d.pid !== me) this.blockFx(d.x, d.z, false); break;
       case 'die': {
+        if (this.host) this.secrets.onKill(d);
         fx.burst('goo', d.x, 0.6, d.z, { n: 14, scale: 1.3 }); fx.burst('dust', d.x, 0, d.z, { n: 4 }); if (d.coins > 0) fx.burst('coins', d.x, 0.6, d.z, { n: Math.min(8, 2 + d.coins), home: true });
         if (d.kind === 'twin') { fx.burst('goo', d.x, 0.8, d.z, { n: 18, scale: 1.4 }); this.sfx('splat', d.x, d.z, 0.8); }
         if (d.elite) fx.burst('magic', d.x, 0.6, d.z, { cols: ELEM_COLS.void, n: 14 });
@@ -314,8 +317,10 @@ export class Game {
       case 'wave': this.wave = d.wave; this.room = d.room; this.waveTotal = d.total === Infinity || d.total === null ? 0 : d.total; this.roomWave = d.roomWave; this.sfx('wave'); this.audio.cue('wave'); if (d.boss) { if (d.rush) this.ui.announce(`BOSS ${d.wave} OF ${RUSH_N}`, d.wave >= RUSH_N ? 'The last one. Give it everything!' : 'Watch the floor!', 'boss'); else this.ui.announce('BOSS WAVE ' + d.wave, 'A boss is coming. Watch the floor!', 'boss'); break; }
         this.ui.announce(d.elite ? 'ELITE WAVE ' + d.wave : 'WAVE ' + d.wave, d.total !== null && d.total !== Infinity && d.total ? `of ${d.total}` : (this.cfg.mode === 'infinity' ? 'Infinity Mode' : ''), 'wave'); break;
       case 'wavedone': this.sfx('wavedone'); this.stage.punch(2.5); if (d.rush && !this.spec && this.local.alive) this.local.heal(0.4);     // Boss Rush: a breather between bosses
+        if (this.host) this.secrets.onWave();
         if (this.solo && this.slowT <= 0 && !this.boss) { this.slowT = 0.55; this.slowK = 0.3; } break;
       case 'loot': this.onLoot(d); break;
+      case 'crack': case 'secret': case 'chest': case 'key': this.secrets.onEvent(t, d); break;
       case 'lock': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = true; this.ui.toast(LOCK_MSG[this.cfg.map] || LOCK_MSG.crystal); this.sfx('slam', this.local.x, this.local.z, 0.5); break;
       case 'clear': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = false; this.ui.announce('ROOM CLEARED', `+${d.coins} coins · the way ahead is open`, 'clear'); this.sfx('clear'); if (this.local.alive) this.local.heal(0.35); break;
       case 'tp': if (d.pid === me) this.local.teleport(d.x, d.z); break;
@@ -361,11 +366,11 @@ export class Game {
     for (const [pid, code] of Array.isArray(d.L) ? d.L : []) {
       const it = code ? lootItem(set, code) : null;
       if (pid === this.me) {
-        if (!it) { this.ui.lootToast(null, { wave: d.w }); continue; }
+        if (!it) { if (!d.chest) this.ui.lootToast(null, { wave: d.w }); continue; }
         // your auto-sell rules: sold for coins the moment it drops
         if (this.app.save.autoSells(it)) { const v = salvageValue(it); this.app.save.addCoins(v); this.sold.n++; this.sold.v += v; this.ui.lootToast(it, { sold: v }); this.audio.ui('salvage'); continue; }
         const saved = this.app.save.addArmor(it);
-        if (saved) { this.found.push(saved); this.ui.lootToast(saved, { boss: !!d.boss }); }
+        if (saved) { this.found.push(saved); this.ui.lootToast(saved, { boss: !!d.boss, chest: d.chest | 0 }); }
         else { const v = salvageValue(it); this.app.save.addCoins(v); this.ui.lootToast(it, { full: v }); }
         this.audio.ui('loot', it.rar);
       } else if (it && it.rar >= 3) { const r = this.remotes.get(pid); if (r) this.ui.toast(`${r.name} found ${RARITY[it.rar].name} ${itemName(it)}!`); }
@@ -434,6 +439,7 @@ export class Game {
       case 'ult': if (this.host && this.validUlt(from)) this.startUlt(from, +m.x || 0, +m.z || 0, +m.yaw || 0); break;
       case 'picked': if (this.host && this.remotes.has(from)) { applyMods(this.modsOf(from), m.id); this.markPicked(from); } break;
       case 'skip': if (this.host && this.remotes.has(from)) this.markSkip(from); break;
+      case 'crack': if (this.host && this.remotes.has(from)) this.secrets.hostHit(from); break;
       case 'bought': if (this.host && this.remotes.has(from) && this.state === 'shop') this.merch.hostApply(from, String(m.id), String(m.u || '')); break;
       case 'snap': if (!this.host) this.onSnap(m.s); break;
       case 'ev': if (!this.host) this.onEvent(m.e, m.d); break;
@@ -528,11 +534,11 @@ export class Game {
     const s = this.app.save, st = s.d.stats, T = this.tally, inf = this.cfg.mode === 'infinity', kills = this.local.stats.kills | 0;
     if (win && !inf) T.bosses++;      // the big boss at the end
     const cleared = win ? this.wave : Math.max(0, this.wave - 1);
-    st.bosses += T.bosses; st.golden += T.golden; st.revives += T.revives; st.deaths += T.deaths; st.ults += T.ults;
+    st.bosses += T.bosses; st.golden += T.golden; st.revives += T.revives; st.deaths += T.deaths; st.ults += T.ults; st.secrets += T.secrets; st.chests += T.chests;
     st.waves += cleared; st.coins += this.coins | 0; st.armor += this.found.length; st.time += Math.round(this.time || 0); st.maxKills = Math.max(st.maxKills | 0, kills);
     const wid = this.cfg.me && this.cfg.me.wid; if (WEAPONS[wid]) s.d.wruns[wid] = (s.d.wruns[wid] | 0) + 1;
     const D = DIFF[this.cfg.diff] || DIFF.medium;
-    let xp = kills + cleared * 12 + T.bosses * 120 + T.golden * 40 + T.revives * 30;
+    let xp = kills + cleared * 12 + T.bosses * 120 + T.golden * 40 + T.revives * 30 + T.secrets * 50 + (T.chests - T.big) * 25 + T.big * 80;
     const dk = { easy: 0.7, medium: 1, hard: 1.5 }[this.cfg.diff] || 1;
     if (win && this.cfg.mode === 'rush') xp += Math.round(450 * dk);
     else if (win && !inf) xp += Math.round(250 * dk * clamp((this.waveTotal || D.waves) / D.waves, 0.5, 3));
@@ -642,6 +648,8 @@ export class Game {
     if (this.net && this.net.active && !this.spec) { this.sendT -= rdt; if (this.sendT <= 0) { this.sendT = 1 / 15; this.net.sendState(L); } }
     if (!frozen) { this.abil.update(gdt); this.updateEProj(gdt); this.hzfx.update(gdt); this.perks.update(gdt); }
     this.revs.update(rdt); this.goldFx(frozen ? 0 : gdt);
+    if (this.sim && !frozen && !op && this.state === 'play' && !this.ended) this.secrets.hostStep();
+    this.secrets.update(frozen ? 0 : gdt, frozen);
     this.looks.draw(L, this.perks.bits(), frozen ? 0 : gdt); for (const r of this.remotes.values()) this.looks.draw(r, r.pk || 0, frozen ? 0 : gdt);
     this.looks.update(frozen ? 0 : gdt);
     if (this.boss) this.boss.update(gdt, rdt);
@@ -706,7 +714,7 @@ export class Game {
     const c = this.cfg, ids = new Set([this.me, ...this.remotes.keys()]), B = this.boss;
     return { cfg: { map: c.map, mode: c.mode, diff: c.diff, waves: c.waves, seed: c.seed, party: (c.party || []).filter(p => ids.has(p.id)).map(p => ({ id: p.id, name: p.name, color: p.color, wid: p.wid, arm: p.arm || 0, wl: p.wl | 0, cos: p.cos || null })) },
       st: { wave: this.wave, room: this.room, total: this.waveTotal, roomWave: this.roomWave, coins: this.coins, kills: this.kills, state: this.state, gates: (this.map.gates || []).map(G => G.closed ? 1 : 0),
-        boss: B && !B.dead && this.bossD ? this.bossD : null, bs: B ? [B.shield ? 1 : 0, B.enraged ? 1 : 0] : 0 } };
+        boss: B && !B.dead && this.bossD ? this.bossD : null, bs: B ? [B.shield ? 1 : 0, B.enraged ? 1 : 0] : 0, sec: this.secrets.state() } };
   }
   // watching: catch up with the run (wave, room, closed gates, a boss in the middle of its fight, upgrade picks)
   lateJoin(s) {
@@ -718,6 +726,7 @@ export class Game {
       if (B) { B.introT = 0; this.ui.cine(false); if (Array.isArray(s.bs)) { B.shield = !!s.bs[0]; B.enraged = !!s.bs[1]; } }     // no intro: the fight is already on
     }
     if (s.state === 'upgrade' || s.state === 'shop') this.state = s.state;
+    if (s.sec) this.secrets.restore(s.sec);
   }
   // ---------- party member: smooth copies of the leader's zombies ----------
   onSnap(s) {
@@ -767,7 +776,7 @@ export class Game {
   }
   dispose() {
     this.fx.home.on = false;
-    clearTimeout(this.pickTimer); if (this.intro) this.intro.dispose(); this.hzfx.dispose(); this.looks.dispose(); this.merch.dispose(); this.revs.dispose(); document.getElementById('goldArrow').classList.remove('on');
+    clearTimeout(this.pickTimer); if (this.intro) this.intro.dispose(); this.hzfx.dispose(); this.looks.dispose(); this.merch.dispose(); this.revs.dispose(); this.secrets.dispose(); document.getElementById('goldArrow').classList.remove('on');
     for (const b of this.beans) { if (b.trail) this.fx.removeTrail(b.trail); b.dispose(); }
     for (const p of this.eproj.values()) p.orb.visible = false;
     if (this.boss) this.boss.dispose();

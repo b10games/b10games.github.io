@@ -194,9 +194,9 @@ export class UI {
     if (!it) { el.className = 'loot none'; el.textContent = 'No armor found this wave'; }
     else {
       const R = RARITY[it.rar];
-      el.className = 'loot r' + it.rar + (o.boss ? ' boss' : '') + (o.sold ? ' sold' : ''); el.style.cssText = rarStyle(it);
+      el.className = 'loot r' + it.rar + (o.boss || o.chest ? ' boss' : '') + (o.sold ? ' sold' : ''); el.style.cssText = rarStyle(it);
       const sub = o.sold ? `Auto-sold for ${o.sold} coins` : o.full ? `Your bag is full: melted down for ${o.full} coins` : SLOT_NAME[it.slot] + ' · ' + statText(it, undefined, ' · ');
-      el.innerHTML = `<img src="${itemThumb(it, 128)}" alt=""><div><em>${o.boss ? 'BOSS DROP · ' : ''}${R.name}</em><b>${esc(itemName(it))}</b><small>${esc(sub)}</small></div>`;
+      el.innerHTML = `<img src="${itemThumb(it, 128)}" alt=""><div><em>${o.boss ? 'BOSS DROP · ' : o.chest ? 'TREASURE CHEST · ' : ''}${R.name}</em><b>${esc(itemName(it))}</b><small>${esc(sub)}</small></div>`;
     }
     box.appendChild(el);
     while (box.children.length > 3) box.firstChild.remove();

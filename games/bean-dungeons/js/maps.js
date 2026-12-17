@@ -72,7 +72,7 @@ export function ellipseSdf(R, x, z) {
 }
 
 // ---------- layout + distance field ----------
-export function buildMap(id, mode = 'normal') {
+export function buildMap(id, mode = 'normal', seed = 0) {
   const arena = mode === 'infinity' || mode === 'rush';     // Infinity and Boss Rush: one big arena
   const M = MAPS[id], R = rng(M.seed * 31 + (arena ? 999 : 1));
   const rooms = [], cors = [], obst = [], gates = [];
@@ -99,6 +99,8 @@ export function buildMap(id, mode = 'normal') {
       A.gOut = mk(tA, i, 'out'); B.gIn = mk(tB, i + 1, 'in');
     }
   }
+  // a secret cave behind a cracked wall of one arena, with treasure chests (a different place every run; none in Boss Rush)
+  const secret = mode === 'rush' ? null : placeSecret(rooms, cors, gates, arena, rng((Math.imul((seed | 0) || 7, 0x9E3779B1) ^ (M.seed * 53 + 11)) >>> 0));
   // pillars and pools inside the arenas
   const farFrom = (x, z, r) => obst.every(o => Math.hypot(o.x - x, o.z - z) > o.r + r + 2.6) && gates.every(g => Math.hypot(g.x - x, g.z - z) > r + 5.5);
   rooms.forEach((rm, i) => {
@@ -115,6 +117,7 @@ export function buildMap(id, mode = 'normal') {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const r of rooms) { x0 = Math.min(x0, r.x - r.rx); x1 = Math.max(x1, r.x + r.rx); z0 = Math.min(z0, r.z - r.rz); z1 = Math.max(z1, r.z + r.rz); }
   for (const c of cors) for (const [x, z] of c.pts) { x0 = Math.min(x0, x - c.hw); x1 = Math.max(x1, x + c.hw); z0 = Math.min(z0, z - c.hw); z1 = Math.max(z1, z + c.hw); }
+  if (secret) { x0 = Math.min(x0, secret.x - secret.rx); x1 = Math.max(x1, secret.x + secret.rx); z0 = Math.min(z0, secret.z - secret.rz); z1 = Math.max(z1, secret.z + secret.rz); }
   const pad = 10, step = 0.33; x0 -= pad; z0 -= pad; x1 += pad; z1 += pad;
   const nx = Math.ceil((x1 - x0) / step) + 1, nz = Math.ceil((z1 - z0) / step) + 1, F = new Float32Array(nx * nz).fill(-9);
   const box = (bx0, bz0, bx1, bz1, fn) => {
@@ -126,15 +129,26 @@ export function buildMap(id, mode = 'normal') {
     const [ax, az] = c.pts[s], [bx, bz] = c.pts[s + 1], m = c.hw + 9;
     box(Math.min(ax, bx) - m, Math.min(az, bz) - m, Math.max(ax, bx) + m, Math.max(az, bz) + m, (k, x, z) => { const v = c.hw - segDist(x, z, ax, az, bx, bz); if (v > F[k]) F[k] = v; });
   }
-  for (const o of obst) box(o.x - o.r - 6, o.z - o.r - 6, o.x + o.r + 6, o.z + o.r + 6, (k, x, z) => { const v = Math.hypot(x - o.x, z - o.z) - o.r; if (v < F[k]) F[k] = v; });
+  let F0 = null;
+  if (secret) {
+    F0 = F.slice();
+    box(secret.x - secret.rx - 9, secret.z - secret.rz - 9, secret.x + secret.rx + 9, secret.z + secret.rz + 9, (k, x, z) => { const v = secret.sdf(x, z); if (v > F[k]) F[k] = v; });
+    const [[ax, az], [bx, bz]] = secret.cor.pts, m = secret.cor.hw + 9;
+    box(Math.min(ax, bx) - m, Math.min(az, bz) - m, Math.max(ax, bx) + m, Math.max(az, bz) + m, (k, x, z) => { const v = secret.sdf(x, z); if (v > F[k]) F[k] = v; });
+  }
+  for (const o of obst) box(o.x - o.r - 6, o.z - o.r - 6, o.x + o.r + 6, o.z + o.r + 6, (k, x, z) => { const v = Math.hypot(x - o.x, z - o.z) - o.r; if (v < F[k]) F[k] = v; if (F0 && v < F0[k]) F0[k] = v; });
 
-  const sample = (x, z) => {
+  const sampler = A => (x, z) => {
     const fx = (x - x0) / step, fz = (z - z0) / step;
     if (fx < 0 || fz < 0 || fx >= nx - 1 || fz >= nz - 1) return -9;
     const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * nx + i;
-    return (F[k] * (1 - u) + F[k + 1] * u) * (1 - v) + (F[k + nx] * (1 - u) + F[k + nx + 1] * u) * v;
+    return (A[k] * (1 - u) + A[k + 1] * u) * (1 - v) + (A[k + nx] * (1 - u) + A[k + nx + 1] * u) * v;
   };
-  const grad = (x, z, out = [0, 0]) => { const h = step, gx = sample(x + h, z) - sample(x - h, z), gz = sample(x, z + h) - sample(x, z - h), L = Math.hypot(gx, gz) || 1; out[0] = gx / L; out[1] = gz / L; return out; };
+  const sample = sampler(F), sample0 = F0 ? sampler(F0) : sample;
+  const gradOf = S => (x, z, out = [0, 0]) => { const h = step, gx = S(x + h, z) - S(x - h, z), gz = S(x, z + h) - S(x, z - h), L = Math.hypot(gx, gz) || 1; out[0] = gx / L; out[1] = gz / L; return out; };
+  const grad = gradOf(sample), grad0 = F0 ? gradOf(sample0) : grad;
+  // things you bump into that are not walls: the treasure chests in the secret cave
+  const solids = secret ? secret.chests.map(c => ({ x: c.x, z: c.z, r: c.r })) : [];
   const g2 = [0, 0];
   // push a circle (x, z, radius) out of walls, pillars and closed gates
   const collide = (p, r) => {
@@ -144,6 +158,7 @@ export function buildMap(id, mode = 'normal') {
       const d = segDist(p.x, p.z, g.ax, g.az, g.bx, g.bz), m = r + 0.35;
       if (d < m) { const side = (p.x - g.x) * g.nx + (p.z - g.z) * g.nz >= 0 ? 1 : -1; p.x += g.nx * side * (m - d); p.z += g.nz * side * (m - d); }
     }
+    for (const s of solids) { const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), m = r + s.r; if (d < m) { const k = d > 1e-4 ? m / d : 0; p.x = d > 1e-4 ? s.x + dx * k : s.x + m; p.z = d > 1e-4 ? s.z + dz * k : p.z; } }
     return p;
   };
   // is the straight line free (for projectiles and dashes)? returns the last free fraction 0..1
@@ -179,7 +194,92 @@ export function buildMap(id, mode = 'normal') {
       vents.push({ x, z, room: i }); n++;
     }
   });
-  return { id, mode, name: M.name, th: M.th, seed: M.seed, boss: M.boss, rooms, cors, obst, gates, vents, grid: { x0, z0, step, nx, nz, F }, sample, grad, collide, ray, gateBlocks, spawnPts, roomAt, start };
+  return { id, mode, name: M.name, th: M.th, seed: M.seed, boss: M.boss, rooms, cors, obst, gates, vents, secret, solids, grid: { x0, z0, step, nx, nz, F, F0: F0 || F }, sample, sample0, grad, grad0, collide, ray, gateBlocks, spawnPts, roomAt, start };
+}
+
+// ---------- the secret cave ----------
+// what the hidden cave looks like once it is open: its floor and rock walls (and the dungeon's glowing bits),
+// in a group that stays hidden until the cracked wall breaks. S: the map's floor without the cave.
+function buildCave(map, SC, parent, wallMat, glow, S) {
+  const th = map.th, R = rng(map.seed * 71 + 5), sd = SC.sdf, SN = !!th.snow, grp = new THREE.Group(); grp.visible = false; parent.add(grp);
+  const all = (x, z) => Math.max(sd(x, z), S(x, z));
+  const [px, pz] = SC.cor.pts[0], bx0 = Math.min(px, SC.x - SC.rx) - 5, bx1 = Math.max(px, SC.x + SC.rx) + 5, bz0 = Math.min(pz, SC.z - SC.rz) - 5, bz1 = Math.max(pz, SC.z + SC.rz) + 5;
+  // the floor: where the cave is nearer than the arena, coloured like every other floor
+  {
+    const pos = [], col = [], idx = [], vid = new Map(), cA = new THREE.Color(th.floor[0]), cB = new THREE.Color(th.floor[1]), cD = new THREE.Color(th.floor[2]), cc = new THREE.Color();
+    const vert = (x, z) => {
+      const k = x + ',' + z; if (vid.has(k)) return vid.get(k);
+      const f = all(x, z), n = fbm(x * 0.13, z * 0.13, 3);     // (where it meets the arena it matches the arena's floor)
+      cc.copy(cA).lerp(cB, clamp((n - 0.35) * 2.2, 0, 1)); cc.lerp(cD, clamp(1 - f / 2.2, 0, 1) * 0.8);
+      pos.push(x, (fbm(x * 0.4 + 9, z * 0.4, 2) - 0.5) * 0.12 - (f < -0.5 ? 0.15 : 0) + 0.01, z); col.push(cc.r, cc.g, cc.b);
+      vid.set(k, pos.length / 3 - 1); return pos.length / 3 - 1;
+    };
+    for (let x = Math.floor(bx0); x < bx1; x++) for (let z = Math.floor(bz0); z < bz1; z++) {
+      const P = [[x, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]];
+      if (Math.max(...P.map(p => sd(p[0], p[1]))) < -2.8 || P.every(p => sd(p[0], p[1]) <= S(p[0], p[1]))) continue;
+      const [a, b, c, d] = P.map(p => vert(p[0], p[1])); idx.push(a, c, b, b, c, d);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: toonGradient(), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
+    m.receiveShadow = true; grp.add(m);
+  }
+  // rock walls along its edge (low on the camera side, like every wall), and a few big rocks behind them
+  const L = [], used = new Set(), gr = [0, 0], h = 0.33;
+  const gradAll = (x, z) => { const gx = all(x + h, z) - all(x - h, z), gz = all(x, z + h) - all(x, z - h), l = Math.hypot(gx, gz) || 1; gr[0] = gx / l; gr[1] = gz / l; };
+  for (let x = bx0; x < bx1; x += 0.66) for (let z = bz0; z < bz1; z += 0.66) {
+    const f = all(x, z), f0 = S(x, z), s = sd(x, z);
+    const inner = f <= -0.15 && f >= -1.3, outer = f <= -2.6 && f >= -4.2 && s > f0 + 0.5;
+    if (!inner && !outer) continue;
+    if (inner && f0 >= -1.3 && f0 <= -0.15 && s <= -0.9) continue;      // the arena's own wall stands here
+    const cell = outer ? 3.2 : 1.9, key = (outer ? 'o' : 'i') + Math.floor(x / cell) + ',' + Math.floor(z / cell);
+    if (used.has(key)) continue; used.add(key);
+    gradAll(x, z); const south = gr[1] < -0.42;
+    if (outer && gr[1] < 0.3) continue;      // big rocks only behind the cave (north), never between it and the camera
+    const r = outer ? 1.8 + R() * 1.2 : 1.2 + R() * 1.3, sq = south ? 0.32 + R() * 0.22 : outer ? 1.3 + R() * 0.8 : 1.05 + R() * 1.0;
+    const g = rockGeo(r, (R() * 99999) | 0, 1, sq); place(g, x - gr[0] * r * 0.45, r * sq * 0.42, z - gr[1] * r * 0.45, 0, R() * TAU, 0);
+    L.push(colorRock(g, outer ? th.rock[1] : th.rock[0], th.rock[1], th.rock[2], R, SN));
+  }
+  if (L.length) { const m = new THREE.Mesh(merge(L), wallMat); m.castShadow = true; m.receiveShadow = true; grp.add(m); }
+  if (glow.cr.length) { const m = new THREE.Mesh(merge(glow.cr), G('#ffffff', { vc: true })); m.castShadow = false; grp.add(m); }
+  if (glow.wax.length) grp.add(new THREE.Mesh(merge(glow.wax), T('#ffffff', { vc: true })));
+  return { grp, anchors: glow.anchors };
+}
+// a small round cave just outside one arena's east or west wall (a different arena and side every run), joined to
+// it by a short straight tunnel. A cracked wall (a gate that starts closed) hides the tunnel until somebody breaks it.
+export const SEC = { rx: 5.2, rz: 4.4, len: 4.2, hw: 1.9 };
+function placeSecret(rooms, cors, gates, arena, R) {
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };   // the same on every browser
+  for (const ri of arena ? [0] : shuffle([2, 3, 4])) {
+    const A = rooms[ri]; if (!A) continue;
+    for (const side of shuffle([1, -1])) for (const tilt of [0, -0.3, 0.3, -0.55]) {
+      const dx = side * Math.cos(tilt), dz = Math.sin(tilt), te = 1 / Math.hypot(dx / A.rx, dz / A.rz);
+      const ex = A.x + dx * te, ez = A.z + dz * te, gx = ex + dx * 0.6, gz = ez + dz * 0.6;
+      const cx = ex + dx * (SEC.len + SEC.rx), cz = ez + dz * (SEC.len + SEC.rx), px = ex - dx * 1.4, pz = ez - dz * 1.4;
+      const S = { x: cx, z: cz, rx: SEC.rx, rz: SEC.rz };
+      const sdf = (x, z) => Math.max(ellipseSdf(S, x, z), SEC.hw - segDist(x, z, px, pz, cx, cz));
+      // well away from the arena's own gates, every other room and corridor (and their walls), and out of the arena itself
+      let ok = gates.every(g => Math.hypot(g.x - gx, g.z - gz) > 8);
+      const bx0 = Math.min(px, cx - SEC.rx) - 3, bx1 = Math.max(px, cx + SEC.rx) + 3, bz0 = Math.min(pz, cz - SEC.rz) - 3, bz1 = Math.max(pz, cz + SEC.rz) + 3;
+      for (let x = bx0; ok && x <= bx1; x += 0.6) for (let z = bz0; ok && z <= bz1; z += 0.6) {
+        if (sdf(x, z) < -2.6 || ellipseSdf(A, x, z) > 0.5) continue;
+        for (let k = 0; ok && k < rooms.length; k++) if (k !== ri && ellipseSdf(rooms[k], x, z) > -2.6) ok = false;
+        if (ok && ellipseSdf(S, x, z) > -2 && ellipseSdf(A, x, z) > -1.6) ok = false;
+        for (const c of cors) for (let q = 0; ok && q < c.pts.length - 1; q++) if (c.hw - segDist(x, z, c.pts[q][0], c.pts[q][1], c.pts[q + 1][0], c.pts[q + 1][1]) > -2.6) ok = false;
+      }
+      if (!ok) continue;
+      const half = SEC.hw + 0.9, gi = gates.length;
+      gates.push({ x: gx, z: gz, nx: dx, nz: dz, ax: gx - dz * half, az: gz + dx * half, bx: gx + dz * half, bz: gz - dx * half, half, closed: true, k: 1, room: ri, side: 'secret', secret: true });
+      // the chests: a big locked one at the back, two small ones at the sides, all facing the tunnel
+      const ux = -dz, uz = dx, yaw = Math.atan2(-dx, -dz);
+      const chests = [
+        { x: cx + dx * 2.3, z: cz + dz * 2.3, big: true, yaw, r: 0.85 },
+        { x: cx + ux * 2.4 - dx * 0.5, z: cz + uz * 2.4 - dz * 0.5, big: false, yaw: Math.atan2(-ux * 0.7 - dx * 0.7, -uz * 0.7 - dz * 0.7), r: 0.6 },
+        { x: cx - ux * 2.4 - dx * 0.5, z: cz - uz * 2.4 - dz * 0.5, big: false, yaw: Math.atan2(ux * 0.7 - dx * 0.7, uz * 0.7 - dz * 0.7), r: 0.6 }
+      ];
+      return { room: ri, gate: gi, x: cx, z: cz, rx: SEC.rx, rz: SEC.rz, dx, dz, gx, gz, ex, ez, cor: { pts: [[px, pz], [cx, cz]], hw: SEC.hw }, sdf, chests };
+    }
+  }
+  return null;
 }
 
 // ---------- visuals ----------
@@ -214,7 +314,7 @@ function crystalGeo(R, h, r, col, lean) {
   return g;
 }
 // flat-shaded colouring: dark at the bottom, light at the top. snow: faces that look up get the top colour (snow caps)
-function colorRock(g, c0, c1, c2, R, snow) {
+export function colorRock(g, c0, c1, c2, R, snow) {
   const p = g.attributes.position, n = p.count, a = new Float32Array(n * 3), A = new THREE.Color(c0), B = new THREE.Color(c1), C = new THREE.Color(c2), cc = new THREE.Color();
   g.computeBoundingBox(); const y0 = g.boundingBox.min.y, y1 = g.boundingBox.max.y;
   for (let i = 0; i < n; i += 3) {     // flat shaded: one colour per face
@@ -263,7 +363,8 @@ float cutLine(vec3 P) {
 export function buildMapScene(map, scene, gfx) {
   const th = map.th, R = rng(map.seed * 131 + 7), grp = new THREE.Group(); scene.add(grp);
   scene.background = new THREE.Color(th.bg); scene.fog = new THREE.Fog(th.bg, th.fogN, th.fogF);
-  const { x0, z0, step, nx, nz, F } = map.grid, S = map.sample, anchors = [], decor = gfx.decor ?? 1;
+  const { x0, z0, step, nx, nz } = map.grid, F = map.grid.F0 || map.grid.F, S = map.sample0 || map.sample, GR = map.grad0 || map.grad, anchors = [], decor = gfx.decor ?? 1;
+  const SC = map.secret, secD = (x, z) => SC ? SC.sdf(x, z) : -99;     // the secret cave (the scene leaves room for it)
   const chunks = new Map(), chunk = (z, kind) => { const k = kind + ':' + Math.floor(z / 26); if (!chunks.has(k)) chunks.set(k, []); return chunks.get(k); };
   const gr = [0, 0];
 
@@ -583,15 +684,15 @@ export function buildMapScene(map, scene, gfx) {
   for (let j = 0; j < nz; j += 2) for (let i = 0; i < nx; i += 2) {
     const f = F[j * nx + i]; if (f > -0.15 || f < -1.3) continue;
     const x = x0 + i * step, z = z0 + j * step, key = Math.floor(x / cell) + ',' + Math.floor(z / cell);
-    if (used.has(key)) continue; used.add(key);
-    map.grad(x, z, gr); wallPiece(x, z, gr[0], gr[1], false);
+    if (used.has(key) || secD(x, z) > -0.9) continue; used.add(key);     // a gap where the cracked wall goes
+    GR(x, z, gr); wallPiece(x, z, gr[0], gr[1], false);
   }
   const used2 = new Set();
   for (let j = 0; j < nz; j += 3) for (let i = 0; i < nx; i += 3) {
     const f = F[j * nx + i]; if (f > -2.6 || f < -4.2) continue;
     const x = x0 + i * step, z = z0 + j * step, key = Math.floor(x / 3.2) + ',' + Math.floor(z / 3.2);
-    if (used2.has(key) || R() > 0.55 + decor * 0.45) continue; used2.add(key);
-    map.grad(x, z, gr); if (gr[1] < -0.42) continue;
+    if (used2.has(key) || R() > 0.55 + decor * 0.45 || secD(x, z) > -2.2) continue; used2.add(key);
+    GR(x, z, gr); if (gr[1] < -0.42) continue;
     wallPiece(x, z, gr[0], gr[1], true);
   }
   // pillars and pools inside rooms
@@ -698,6 +799,16 @@ export function buildMapScene(map, scene, gfx) {
     const f = F[j * nx + i]; if (f < 0.4 || f > 1.2 || R() > 0.018 * decor) continue;
     glowAt(x0 + i * step, z0 + j * step, 0.55 + R() * 0.3);
   }
+  const crN = cr.length, waxN = wax.length, anN = anchors.length;
+  if (SC) {
+    const ad = Math.atan2(SC.dz / SC.rz, SC.dx / SC.rx);
+    for (const a of [ad + 0.72, ad - 0.72, ad + 1.7, ad - 1.7]) {
+      const ox = Math.cos(a) * SC.rx * 0.8, oz = Math.sin(a) * SC.rz * 0.8;
+      if (oz > 0.8) continue;      // not on the camera side
+      glowAt(SC.x + ox, SC.z + oz, 0.9 + R() * 0.25);
+    }
+  }
+  const secGlow = { cr: cr.splice(crN), wax: wax.splice(waxN), anchors: anchors.splice(anN) };
   if (cr.length) { const m = new THREE.Mesh(merge(cr), G('#ffffff', { vc: true })); m.castShadow = false; grp.add(m); }
   if (wax.length) grp.add(new THREE.Mesh(merge(wax), T('#ffffff', { vc: true })));
 
@@ -734,8 +845,8 @@ export function buildMapScene(map, scene, gfx) {
     for (let j = 0; j < nz; j += 4) for (let i = 0; i < nx; i += 4) {
       const f = F[j * nx + i]; if (f > -4.6 || f < -8.6) continue;
       const x = x0 + i * step, z = z0 + j * step, key = Math.floor(x / 7) + ',' + Math.floor(z / 7);
-      if (used3.has(key) || R() > 0.22 + 0.25 * decor) continue; used3.add(key);
-      map.grad(x, z, gr); if (gr[1] < -0.3) continue;      // never between the camera and the rooms
+      if (used3.has(key) || R() > 0.22 + 0.25 * decor || secD(x, z) > -3.5) continue; used3.add(key);
+      GR(x, z, gr); if (gr[1] < -0.3) continue;      // never between the camera and the rooms
       const L = chunk(z, 'w'), W = th.walls;
       if (W === 'tomb') { if (R() < 0.3) pyramid(x, z, 4 + R() * 4, L); else dune(x, z, 3 + R() * 2.5, L); }
       else if (W === 'factory') { if (R() < 0.45) chimney(x, z, 1.2 + R() * 0.5, L); else boiler(x, z, R() * TAU, 1.3, L); }
@@ -837,9 +948,10 @@ export function buildMapScene(map, scene, gfx) {
   // merge the wall chunks (separate meshes so the camera and shadow map can skip far ones)
   const wallMat = cutMat();
   for (const [k, L] of chunks) { if (!L.length) continue; const m = new THREE.Mesh(merge(L), wallMat); m.castShadow = true; m.receiveShadow = true; grp.add(m); }
+  const secret = SC ? buildCave(map, SC, grp, wallMat, secGlow, S) : null;
 
   // gates: glowing crystal bars + an energy curtain that rise out of the floor when the room locks
-  const gateViews = map.gates.map(g => {
+  const gateViews = map.gates.filter(g => !g.secret).map(g => {     // (the secret cave's cracked wall is drawn by secrets.js)
     const o = new THREE.Group(); o.position.set(g.x, 0, g.z); o.rotation.y = Math.atan2(g.nx, g.nz); grp.add(o);
     const bars = new THREE.Group(); o.add(bars);
     const n = Math.round(g.half * 2 / 0.9), c = th.glow[0];
@@ -858,7 +970,7 @@ export function buildMapScene(map, scene, gfx) {
 
   let t = 0;
   return {
-    grp, anchors: merged, emitters,
+    grp, anchors: merged, emitters, secret,
     update(dt) {
       t += dt;
       for (const m of pools) m.uniforms.time.value = t;
