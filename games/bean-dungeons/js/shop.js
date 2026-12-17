@@ -234,15 +234,25 @@ export class Shop {
   }
   // ---------- previews ----------
   showcase() { this.mode = 'show'; this.loopT = 1.2; this.caster.teleport(BX, BZ, 0.5); }
-  showAbility(aid, slot) {
-    const def = slot === 'V' ? ULTS[aid] : ABIL[aid], W = WEAPONS[this.sel], ev = this.evoOn(this.sel, slot) && EVOLVE[aid], Tr = TIERS[slot], dk = wDmgK(this.lvl(this.sel)) * (ev ? Tr.dmg : 1);
+  // up: show the upgraded (evolved) version, or the normal one; left out, the version your weapon has now
+  showAbility(aid, slot, up) {
+    const has = this.evoOn(this.sel, slot), E = EVOLVE[aid];
+    const def = slot === 'V' ? ULTS[aid] : ABIL[aid], W = WEAPONS[this.sel], ev = (up === undefined ? has : !!up) && E, Tr = TIERS[slot], dk = wDmgK(this.lvl(this.sel)) * (ev ? Tr.dmg : 1);
     const D = (ev && slot !== 'V' && evoDef(aid)) || def;   // an evolved E R T is a brand-new ability
-    this.abil = { id: aid, slot, def: D }; this.mode = 'abil';
+    this.abil = { id: aid, slot, def: D, ev: !!ev }; this.mode = 'abil';
+    // NORMAL | UPGRADED: watch either version, whether you have it yet or not
+    const box = $('aEvo'); box.classList.toggle('hidden', !E);
+    if (E) {
+      box.style.setProperty('--e1', Tr.cols[1]); box.style.setProperty('--e2', Tr.cols[2] || Tr.cols[0]);
+      box.innerHTML = `<button data-e="0" class="${ev ? '' : 'on'}">NORMAL</button><button data-e="1" class="up${ev ? ' on' : ''}">UPGRADED<small>${has ? 'YOU HAVE IT' : 'LV ' + EVO_AT[slot]}</small></button>`;
+      for (const b of box.children) b.addEventListener('click', () => { const want = b.dataset.e === '1'; if (want === !!ev) return; this.app.audio.ui(want ? 'equip' : 'click', want ? 3 : undefined); this.showAbility(aid, slot, want); });
+    }
     $('sInfo').classList.add('hidden'); $('sAbil').classList.remove('hidden');
     $('aIcon').src = icon(D.icon[0], D.icon[1] || D.elem, 160); $('aKey').textContent = slot;
     $('aName').textContent = ev ? ev.name : def.name; $('aName').style.setProperty('--c1', ev ? Tr.cols[1] : W.col[1]); $('sAbil').classList.toggle('evo', !!ev); for (const k of 'ERTV') $('sAbil').classList.toggle('ev' + k, !!ev && k === slot);
-    $('aDesc').textContent = ev ? (slot === 'V' ? `${def.desc} ${Tr.name.toUpperCase()}: ${ev.desc} Also ${tierPerks(slot)}.` : `${Tr.name.toUpperCase()}: a brand-new ability that replaces ${def.name}. ${D.desc} Also ${tierPerks(slot)}.`)
-      : def.desc + (EVOLVE[aid] ? ` At weapon level ${EVO_AT[slot]} it evolves into ${EVOLVE[aid].name}${slot === 'V' ? '' : ', a brand-new ability'} (Inventory).` : '');
+    const get = has ? '' : ` You get it at weapon level ${EVO_AT[slot]} (level up the weapon in the Inventory).`;
+    $('aDesc').textContent = ev ? (slot === 'V' ? `${def.desc} ${Tr.name.toUpperCase()}: ${ev.desc} Also ${tierPerks(slot)}.${get}` : `${Tr.name.toUpperCase()}: a brand-new ability that replaces ${def.name}. ${D.desc} Also ${tierPerks(slot)}.${get}`)
+      : def.desc + (E ? ` At weapon level ${EVO_AT[slot]} it evolves into ${E.name}${slot === 'V' ? '' : ', a brand-new ability'}: tap UPGRADED to watch it.` : '');
     const facts = slot === 'V'
       ? [['Damage', Math.round(W.dmg * def.mul * dk) + ' to every pea'], ['Area', +(def.r * (ev ? Tr.aoe : 1)).toFixed(1) + ' m'], ['Element', ELEM_NAME[def.elem] || 'Physical'], ['Charge', 'Fills as you deal damage']]
       : [['Cooldown', +(def.cd * (ev ? Tr.cd : 1)).toFixed(2) + ' s'], ['Damage', Math.round(W.dmg * D.mul * dk) + (D.type ? ' · ' + D.type : '')], ['Element', ELEM_NAME[D.elem] || 'Physical'], ['Hits', D.aoe || 'Single target']];
@@ -250,6 +260,8 @@ export class Shop {
     this.abilSys.clear(); this.caster.busyWeapon = 0; this.bean.showWeapon(true); if (this.cine.active) this.cine.end();
     this.spawnPeas(D); this.loopT = 1.1;
   }
+  // the weapon's level, with the shown ability's upgrade switched on or off
+  demoMods() { const A = this.abil, m = applyWeaponLvl(newMods(), this.lvl(this.sel)); if (A) m[FLAG[A.slot]] = !!A.ev; return m; }
   clearPeas() { this.enemies.length = 0; this.stage.drawEnemies(this.enemies); }
   // five peas in front of the bean; their health is set so the strongest hits kill some of them
   spawnPeas(def) {
@@ -275,11 +287,11 @@ export class Shop {
     c.yaw = yaw;
     if (A.slot === 'V') {
       const U = ULTS[A.id], tg = live.map(e => [e.id, e.x, e.z]);
-      const ev = this.evoOn(this.sel, 'V');
+      const ev = !!A.ev;
       this.cine.start({ pid: 'shop', wid: this.sel, id: A.id, x: c.x, z: c.z, yaw, seed: 1, tg, dmg: WEAPONS[this.sel].dmg * U.mul * wDmgK(this.lvl(this.sel)) * (ev ? TIERS.V.dmg : 1), ev: ev ? 1 : 0, at: 0 });
       this.loopT = 99;
     } else {
-      this.abilSys.cast(c, A.id, { x: c.x, z: c.z, yaw, ax: tx, az: tz, seed: (Math.random() * 1e9) | 0, own: true, mods: applyWeaponLvl(newMods(), this.lvl(this.sel)) });
+      this.abilSys.cast(c, A.id, { x: c.x, z: c.z, yaw, ax: tx, az: tz, seed: (Math.random() * 1e9) | 0, own: true, mods: this.demoMods() });
       this.loopT = Math.max(2.6, A.def.cd > 10 ? 3.6 : 3.0);
     }
   }
@@ -329,3 +341,4 @@ export class Shop {
   }
 }
 const EMPTY = new Map(), EMPTY_LIST = [];
+const FLAG = { E: 'evo', R: 'evoR', T: 'evoT', V: 'evoV' };   // the upgrade flag of each ability slot

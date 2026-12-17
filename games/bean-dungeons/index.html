@@ -439,6 +439,13 @@ body:not(.touch) .tonly, body.touch .ponly { display: none !important; }
 .buy { margin-top: 10px; } .buy .btn { width: 100%; font-size: 26px; } #sNeed { font-size: 13px; opacity: .75; margin-top: 8px; text-align: center; }
 #sAbil .ahead { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; position: relative; }
 #aIcon { width: 76px; height: 76px; border-radius: 16px; } #aKey { position: absolute; left: -6px; top: -6px; font: 400 18px var(--title); background: #0b0918; border: 2px solid var(--line); border-radius: 8px; padding: 0 7px; }
+/* the ability video: the normal ability or its upgraded (evolved) version */
+.aevo { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(0,0,0,.32); margin: 8px 0 2px; }
+.aevo button { font: 400 17px var(--title); padding: 8px 6px; border: 0; border-radius: 10px; background: transparent; color: #fff; opacity: .6; cursor: pointer; letter-spacing: .02em; }
+.aevo button small { font: 700 11px var(--ui); opacity: .85; margin-left: 4px; }
+.aevo button.on { opacity: 1; background: rgba(255,255,255,.16); }
+.aevo button.up.on { background: linear-gradient(135deg, var(--e1), var(--e2)); color: #1a1030; box-shadow: 0 0 14px var(--e1); }
+.aevo button.up:not(.on) { color: var(--e1); opacity: .9; }
 #aFacts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
 #aFacts div { background: rgba(255,255,255,.06); border-radius: 10px; padding: 7px 10px; } #aFacts span { display: block; font-size: 11px; font-weight: 700; opacity: .6; text-transform: uppercase; letter-spacing: .08em; } #aFacts b { font: 400 16px var(--title); }
 .live { margin-top: 12px; color: #ff6a7a; font-weight: 700; font-size: 13px; letter-spacing: .1em; animation: blink 1.2s infinite; }
@@ -1002,7 +1009,7 @@ body.nonums #nums { display: none; }
       <h3>Abilities <small>tap one to see it live</small></h3><div id="sAbils"></div>
       <div class="buy"><button id="sBuy" class="btn orange">BUY</button><button id="sEquip" class="btn green">EQUIP</button><p id="sNeed"></p></div>
     </div>
-    <div id="sAbil" class="hidden"><button id="sAbilBack" class="btn ghost">← Back</button><div class="ahead"><img id="aIcon" alt=""><span id="aKey"></span><h2 id="aName"></h2></div><p id="aDesc"></p><div id="aFacts"></div><p class="live">● LIVE PREVIEW</p></div>
+    <div id="sAbil" class="hidden"><button id="sAbilBack" class="btn ghost">← Back</button><div class="ahead"><img id="aIcon" alt=""><span id="aKey"></span><h2 id="aName"></h2></div><div id="aEvo" class="aevo hidden"></div><p id="aDesc"></p><div id="aFacts"></div><p class="live">● LIVE PREVIEW</p></div>
   </div>
 </div>
 
