@@ -918,6 +918,20 @@ body.bossfight #waveBox { display: none; } body.bossfight #bossBar { top: 12px; 
 .card.picked { border-color: var(--gold); transform: scale(1.06); box-shadow: 0 0 40px rgba(255,210,63,.5); } .card.gone { opacity: .2; transform: scale(.94); }
 #upWait { margin-top: 18px; font-weight: 700; animation: blink 1.2s infinite; }
 #death { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); text-align: center; z-index: 6; pointer-events: none; }
+/* reviving: a tag over a fallen friend, and a bar on your own death screen */
+#revTags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.revtag { position: absolute; left: 0; top: 0; padding: 4px 12px 6px; border-radius: 99px; background: rgba(8,20,10,.72); border: 2px solid #7dff8a; color: #d8ffd0; font: 800 12px var(--ui); letter-spacing: .06em; white-space: nowrap; box-shadow: 0 0 14px rgba(90,255,120,.35); overflow: hidden; will-change: transform; }
+.revtag b { position: relative; }
+.revtag i { position: absolute; left: 0; bottom: 0; height: 4px; width: calc(var(--k, 0) * 100%); background: linear-gradient(90deg, #3aff7a, #b8ffb0); }
+#deathRev { display: none; margin: 10px auto 0; width: min(320px, 76vw); padding: 8px 12px 12px; border-radius: 14px; background: rgba(8,20,10,.75); border: 2px solid #7dff8a; position: relative; overflow: hidden; }
+#deathRev.on { display: block; } #deathRev b { font: 400 18px var(--title); color: #b8ffb0; }
+#deathRev i { position: absolute; left: 0; bottom: 0; height: 6px; width: calc(var(--k, 0) * 100%); background: linear-gradient(90deg, #3aff7a, #b8ffb0); }
+/* the golden pea: an arrow at the edge of the screen while it's out of sight */
+#goldArrow { position: absolute; left: 0; top: 0; width: 46px; height: 46px; display: none; align-items: center; justify-content: center; border-radius: 50%; background: radial-gradient(circle, #fff6c0, #ffd23f 55%, #e08a10); box-shadow: 0 0 18px rgba(255,200,60,.8), 0 3px 0 #8a5a00; pointer-events: none; z-index: 2; }
+#goldArrow.on { display: flex; animation: goldbob .6s ease-in-out infinite alternate; } #goldArrow b { color: #5a3000; font-size: 22px; margin-left: 4px; }
+@keyframes goldbob { to { filter: brightness(1.25); } }
+#announce.gold #annTitle { color: #ffd23f; text-shadow: 0 5px 0 #8a5a00, 0 0 24px rgba(255,200,60,.7), 0 10px 30px rgba(0,0,0,.6); }
+.num.jackpot { color: #ffd23f; font-size: 36px; text-shadow: 0 0 16px rgba(255,200,60,.9); }
 #death h2 { font: 400 60px var(--title); color: #ff8a9a; -webkit-text-stroke: 3px #0b0918; paint-order: stroke fill; } #death p { font-weight: 700; text-shadow: 0 2px 4px #000; max-width: 80vw; }
 #pause, #results { position: fixed; inset: 0; z-index: 16; display: grid; place-items: center; background: rgba(5,3,14,.7); }
 .pin, .rin { display: flex; flex-direction: column; gap: 12px; align-items: stretch; width: min(380px, 90vw); text-align: center; }
@@ -1105,6 +1119,7 @@ body.nonums #nums { display: none; }
   <div id="bossBar" class="hidden"><div class="bn"><b id="bossName"></b><small id="bossTitle"></small></div><div class="bb"><i id="bossFill"></i></div><div id="bossMove"></div></div>
   <div id="toasts"></div>
   <div id="lootBox"></div>
+  <div id="revTags"></div><div id="goldArrow"><b>➤</b></div>
   <div id="joyZone"></div><div id="joy"><div id="joyKnob"></div></div>
   <div id="tbtns"><button class="tb atk" data-act="attack">ATTACK</button><button class="tb jmp" data-act="jump">JUMP</button><button class="tb dge" data-act="dodge">DODGE</button></div>
   <div id="abar">
@@ -1124,7 +1139,7 @@ body.nonums #nums { display: none; }
 <div id="upgrades" class="hidden"><div class="uin"><small id="upWave"></small><h2>CHOOSE AN UPGRADE</h2><div id="upOdds"></div><p id="upTip" class="hidden"></p><div id="upCards"></div><p id="upWait" class="hidden">Waiting for your party to pick…</p></div></div>
 <div id="merchant" class="hidden"><div class="mhead"><small id="mWave"></small><h2>MUNGO'S SHOP</h2><p class="msub">A traveling merchant bean! The run waits while you shop.</p><div class="mcoins"><em class="coin"></em><b id="mCoins">0</b></div></div><div id="mCards"></div></div>
 <button id="mSkip" class="hidden"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" class="bg"/><circle id="mSkipRing" cx="32" cy="32" r="28" class="fg"/></svg><b id="mSkipL">SKIP</b><span class="arr">▶▶</span><em id="mSkipT">45s</em><small id="mSkipN"></small></button>
-<div id="death" class="hidden"><h2>YOU'RE DOWN!</h2><p id="deathSub"></p></div>
+<div id="death" class="hidden"><h2>YOU'RE DOWN!</h2><p id="deathSub"></p><div id="deathRev"><b>A friend is reviving you…</b><i></i></div></div>
 <div id="pause" class="hidden"><div class="pin"><h2>PAUSED</h2><p id="pNote"></p><button id="pResume" class="btn orange">Resume</button><button id="pSettings" class="btn ghost">Settings</button><button id="pLeave" class="btn red">Leave run</button></div></div>
 <div id="results" class="hidden"><div class="rin"><h1 id="resTitle"></h1><p id="resSub"></p><div id="resStats"></div><div id="resLoot"></div><p class="bank">Your coins: <em class="coin"></em> <b id="resBank"></b></p><div class="rbtns"><button id="rAgain" class="btn orange">Play again</button><button id="rLobby" class="btn ghost">Lobby</button></div></div></div>
 <div id="boot"><div><div class="brand"><b>BEAN</b><span>DUNGEONS</span></div><p>Loading the dungeon…</p></div></div>

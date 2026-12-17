@@ -6,6 +6,8 @@ import { Bean } from './bean.js';
 import { WEAPONS, applyWeaponLvl } from './weapons.js';
 import { buildMap, CUT } from './maps.js';
 import { Merchant, SHOP_T, shopAfter, pickOffer } from './merchant.js';
+import { reviveStep, ReviveMarks } from './revive.js';
+import { GOLD_V } from './zombies.js';
 import { Sim, KINDS, DIFF, runWaves, PAINT_TINT } from './sim.js';
 import { AbilitySystem, ABIL, ULTS, TIERS } from './abilities.js';
 import { Player, RemotePlayer, ultNeed, ULT_KILL, newMods } from './player.js';
@@ -16,7 +18,8 @@ import { HazardFx } from './hazards.js';
 import { rollUpgrades, applyUpgrade, applyMods, capK, rarityOdds, runProgress } from './upgrades.js';
 import { Perks, PerkLooks } from './perks.js';
 import { ELEM_COLS, PF } from './fx.js';
-const PAINTS = ['#ff4ad8', '#4a8aff', '#ffd23f', '#5aff7a'];   // paint splats (Paint Brush)
+const PAINTS = ['#ff4ad8', '#4a8aff', '#ffd23f', '#5aff7a'];
+const GOLDC = ['#fff6c0', '#ffd23f', '#ff9a1a'];   // the golden pea's sparkles   // paint splats (Paint Brush)
 import { dressBean, looksOf, unpackArmor, applyArmor, lootItem, mapSet, salvageValue, itemName, RARITY, SETS } from './armor.js';
 // the colours of the armor effects (splashes, lightning, rends, curses, overclock sparks)
 const ARM_COLS = { water: ['#f0ffff', '#5ae8ff', '#1a8ab8'], shock: ['#ffffff', '#bff4ff', '#3a8aff'], void: ['#ffe0ff', '#d86bff', '#4a1a8a'], sand: ['#fff4d0', '#ffd060', '#a8641a'], gear: ['#fff6d0', '#ffb02a', '#c2400a'] };
@@ -45,7 +48,7 @@ export class Game {
     this.found = [];     // armor you found this run (already in your bag)
     this.sold = { n: 0, v: 0 };   // and what your auto-sell rules sold
     this.target = 0; this.lockE = null; this.mkMarker();
-    this.abil = new AbilitySystem(this); this.hzfx = new HazardFx(this); this.merch = new Merchant(this); this.skips = new Set(); this.shopT = 0; this.lastShop = 0;
+    this.abil = new AbilitySystem(this); this.hzfx = new HazardFx(this); this.merch = new Merchant(this); this.revs = new ReviveMarks(this); this.goldT = 0; this.skips = new Set(); this.shopT = 0; this.lastShop = 0;
     this.beans = [];
     // a friend on an older or newer copy of the game can hold a weapon this copy does not know: show them with the starter sword instead of failing the run
     const party = (cfg.party && cfg.party.length ? cfg.party : [cfg.me]).map(p => WEAPONS[p.wid] ? p : { ...p, wid: 'basic' });
@@ -286,6 +289,11 @@ export class Game {
       case 'die': {
         fx.burst('goo', d.x, 0.6, d.z, { n: 14, scale: 1.3 }); fx.burst('dust', d.x, 0, d.z, { n: 4 }); fx.burst('coins', d.x, 0.6, d.z, { n: Math.min(8, 2 + d.coins), home: true });
         if (d.elite) fx.burst('magic', d.x, 0.6, d.z, { cols: ELEM_COLS.void, n: 14 });
+        if (d.gold) {     // the golden pea is caught: its whole bag bursts open
+          fx.burst('coins', d.x, 0.9, d.z, { n: 34, home: true }); fx.burst('magic', d.x, 0.8, d.z, { cols: GOLDC, n: 30 }); fx.ring({ x: d.x, z: d.z, r0: 0.4, r1: 4, dur: 0.6, cols: GOLDC });
+          fx.light({ x: d.x, z: d.z, col: '#ffd23f', i: 7, d: 9, dur: 0.6 }); fx.num(d.x, 2.6, d.z, 'JACKPOT! +' + d.coins, 'jackpot'); this.audio.ui('loot', 3); this.stage.punch(2.5);
+          if (d.pid === me) this.ui.toast(`You caught the golden pea! +${d.coins} coins`); else this.ui.toast(`${(this.remotes.get(d.pid) || {}).name || 'Your party'} caught the golden pea! +${d.coins} coins`);
+        }
         this.sfx('zdie', d.x, d.z, 0.9);
         this.kills++; this.addCoins(d.coins);
         if (d.pid === me) { this.local.stats.kills++; this.local.addUlt(ULT_KILL * (this.local.mods.ultK || 1)); this.perks.onKill(d); this.killFx(d); }
@@ -299,7 +307,21 @@ export class Game {
       case 'lock': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = true; this.ui.toast(LOCK_MSG[this.cfg.map] || LOCK_MSG.crystal); this.sfx('slam', this.local.x, this.local.z, 0.5); break;
       case 'clear': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = false; this.ui.announce('ROOM CLEARED', `+${d.coins} coins · the way ahead is open`, 'clear'); this.sfx('clear'); if (this.local.alive) this.local.heal(0.35); break;
       case 'tp': if (d.pid === me) this.local.teleport(d.x, d.z); break;
-      case 'revive': if (d.pid === me && !this.local.alive) { this.local.revive(d.hp); this.dead = false; this.ui.hideDeath(); } break;
+      case 'revive': {
+        if (d.pid === me && !this.local.alive) { this.local.revive(d.hp); this.dead = false; this.ui.hideDeath(); }
+        this.revs.progress(d.pid, 0);
+        if (d.by) {     // a friend got them back up
+          const who = id => id === me ? 'You' : (this.remotes.get(id) || {}).name || 'A friend', p = d.pid === me ? this.local : this.remotes.get(d.pid);
+          if (p) { fx.burst('heal', p.x, 0.6, p.z, { n: 18 }); fx.ring({ x: p.x, z: p.z, r0: 0.4, r1: 3.2, dur: 0.55, cols: ['#ffffff', '#b8ffb0', '#3aff7a'] }); fx.light({ x: p.x, z: p.z, col: '#7dff8a', i: 5, d: 7, dur: 0.5 }); }
+          this.sfx('heal'); this.audio.ui('ready');
+          this.ui.toast(d.pid === me ? `${who(d.by)} revived you!` : `${who(d.by)} revived ${who(d.pid)}!`);
+        }
+        break; }
+      case 'revp': this.revs.progress(d.pid, d.k); break;
+      case 'golden': fx.burst('magic', d.x, 0.6, d.z, { cols: GOLDC, n: 26 }); fx.ring({ x: d.x, z: d.z, r0: 0.3, r1: 2.6, dur: 0.5, cols: GOLDC }); this.sfx('chime'); this.audio.ui('loot', 2);
+        this.ui.announce('GOLDEN PEA!', 'Catch it before it digs away with its coins!', 'gold'); this.goldT = 0; break;
+      case 'gdrip': this.addCoins(d.n); if (!this.spec) this.ui.coinPop(d.n); fx.burst('coins', d.x, 0.9, d.z, { n: Math.min(7, 2 + d.n), home: true }); this.sfx('coin', d.x, d.z, 0.8); break;
+      case 'gesc': fx.burst('dust', d.x, 0.2, d.z, { n: 18, col: '#c9a26a' }); fx.burst('magic', d.x, 0.5, d.z, { cols: GOLDC, n: 14 }); this.sfx('dig', d.x, d.z); this.ui.toast('The golden pea got away!'); break;
       case 'upgrade': if (this.spec) { this.state = 'upgrade'; break; } this.openUpgrades(d.wave); break;     // watching: the run waits while they pick
       case 'resume': this.ui.hideUpgrades(); if (this.state === 'upgrade' || this.state === 'shop') this.state = 'play'; break;
       case 'shop': this.merch.open(d); break;           // Mungo's shop (the run waits)
@@ -458,7 +480,7 @@ export class Game {
   endShop() { if (this.state !== 'shop') return; this.skips.clear(); this.emit('shopdone', {}); this.sim.resume(); this.emit('resume', {}); }
   // ---------- death and the end ----------
   onLocalDeath() {
-    this.dead = true; this.clearTarget(); this.ui.showDeath(this.cfg.party && this.cfg.party.length > 1);
+    this.dead = true; this.clearTarget(); this.ui.showDeath(this.cfg.party && this.cfg.party.length > 1, this.cfg.mode === 'infinity');
     const P = this.sim && this.sim.P.get(this.me); if (P) P.alive = false;
     if (this.host) this.checkLose();
   }
@@ -575,11 +597,12 @@ export class Game {
     if (this.sim) {
       const P = this.sim.P.get(this.me); if (P) { P.x = L.x; P.z = L.z; P.alive = L.alive; P.hp = L.hp; P.hidden = L.vanishT > 0; }
       for (const r of this.remotes.values()) { const Q = this.sim.P.get(r.id); if (Q) { Q.x = r.x; Q.z = r.z; Q.alive = r.alive; Q.hidden = r.vanishT > 0; } }
-      if (!cine && !paused && !op && !this.cine.pending && this.state !== 'over') { this.sim.step(gdt); this.chargeUlts(); if (this.state === 'play' && !this.ended) this.checkLose(); }
+      if (!cine && !paused && !op && !this.cine.pending && this.state !== 'over') { this.sim.step(gdt); this.chargeUlts(); if (this.state === 'play' && !this.ended) { reviveStep(this, gdt); this.checkLose(); } }
       if (this.net && this.net.active && !cine) { this.snapT -= rdt; if (this.snapT <= 0) { this.snapT = 1 / 14; this.net.broadcast({ t: 'snap', s: this.sim.snapshot() }); } }
     } else this.updateMirrors(rdt, frozen);
     if (this.net && this.net.active && !this.spec) { this.sendT -= rdt; if (this.sendT <= 0) { this.sendT = 1 / 15; this.net.sendState(L); } }
     if (!frozen) { this.abil.update(gdt); this.updateEProj(gdt); this.hzfx.update(gdt); this.perks.update(gdt); }
+    this.revs.update(rdt); this.goldFx(frozen ? 0 : gdt);
     this.looks.draw(L, this.perks.bits(), frozen ? 0 : gdt); for (const r of this.remotes.values()) this.looks.draw(r, r.pk || 0, frozen ? 0 : gdt);
     this.looks.update(frozen ? 0 : gdt);
     if (this.boss) this.boss.update(gdt, rdt);
@@ -686,9 +709,23 @@ export class Game {
     }
     E.length = w;
   }
+  // the golden pea: a trail of sparkles, and an arrow at the edge of the screen when it runs out of sight
+  goldFx(dt) {
+    let G = null; for (const e of this.enemies) if (e.v === GOLD_V && e.st !== 'dead' && !e.gone && (e.spawn ?? 1) > 0.6) { G = e; break; }
+    const el = document.getElementById('goldArrow');
+    if (!G || this.cine.active || this.state !== 'play') { if (el.classList.contains('on')) el.classList.remove('on'); return; }
+    this.goldT -= dt; if (dt > 0 && this.goldT <= 0) { this.goldT = 0.07; this.fx.burst('magic', G.x + rand(-0.3, 0.3), 0.7 + rand(0, 0.7), G.z + rand(-0.3, 0.3), { cols: GOLDC, n: 1 }); }
+    const v = this._gv || (this._gv = new THREE.Vector3()); v.set(G.x, 0.8, G.z).project(this.stage.cam);
+    const W = innerWidth, H = innerHeight, sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H, m = 46;
+    const off = v.z > 1 || sx < 10 || sx > W - 10 || sy < 10 || sy > H - 10;
+    el.classList.toggle('on', off); if (!off) return;
+    const cx = W / 2, cy = H / 2; let dx = sx - cx, dy = sy - cy; if (v.z > 1) { dx = -dx; dy = -dy; }
+    const k = Math.min((W / 2 - m) / Math.abs(dx || 1e-6), (H / 2 - m) / Math.abs(dy || 1e-6));
+    el.style.transform = `translate(${(cx + dx * k).toFixed(1)}px, ${(cy + dy * k).toFixed(1)}px) translate(-50%, -50%) rotate(${Math.atan2(dy, dx).toFixed(3)}rad)`;
+  }
   dispose() {
     this.fx.home.on = false;
-    clearTimeout(this.pickTimer); if (this.intro) this.intro.dispose(); this.hzfx.dispose(); this.looks.dispose(); this.merch.dispose();
+    clearTimeout(this.pickTimer); if (this.intro) this.intro.dispose(); this.hzfx.dispose(); this.looks.dispose(); this.merch.dispose(); this.revs.dispose(); document.getElementById('goldArrow').classList.remove('on');
     for (const b of this.beans) { if (b.trail) this.fx.removeTrail(b.trail); b.dispose(); }
     for (const p of this.eproj.values()) p.orb.visible = false;
     if (this.boss) this.boss.dispose();

@@ -246,7 +246,7 @@ export class UI {
   }
   hidePause() { $('pause').classList.add('hidden'); if (this.g) this.g.paused = false; }
   // ---------- death / results ----------
-  showDeath(multi) { const el = $('death'); el.classList.remove('hidden'); $('deathSub').textContent = multi ? 'You get back up when your team clears this room. Watching your team…' : ''; }
+  showDeath(multi, inf) { const el = $('death'); el.classList.remove('hidden'); $('deathSub').textContent = multi ? 'A friend can revive you: they stand next to you for 3 seconds.' + (inf ? '' : ' Or you get back up when your team clears this room.') : ''; $('deathRev').classList.remove('on'); }
   hideDeath() { $('death').classList.add('hidden'); }
   results(r) {
     this.hideDeath(); this.hideUpgrades(); this.hidePause();

@@ -48,8 +48,13 @@ export const KINDS = {
   runner:  { models: [5], hp: 34, dmg: 8, spd: 4.4, r: 0.42, reach: 1.35, wind: 0.38, rec: 0.45, cd: 1.1, cost: 1, coin: 2, w: 4 },
   biter:   { models: [2], hp: 90, dmg: 18, spd: 2.7, r: 0.58, reach: 5.2, lunge: 6, wind: 0.8, rec: 0.95, cd: 2.9, cost: 2, coin: 4, w: 3 },
   spitter: { models: [8], hp: 55, dmg: 13, spd: 2.1, r: 0.55, reach: 9.5, ranged: true, wind: 0.85, rec: 0.55, cd: 2.9, cost: 2, coin: 4, w: 3 },
-  brute:   { models: [6], hp: 340, dmg: 30, spd: 1.95, r: 0.82, reach: 2.7, slam: 3.3, wind: 1.2, rec: 1.05, cd: 3.1, cost: 6, coin: 12, w: 1.5, heavy: true }
+  brute:   { models: [6], hp: 340, dmg: 30, spd: 1.95, r: 0.82, reach: 2.7, slam: 3.3, wind: 1.2, rec: 1.05, cd: 3.1, cost: 6, coin: 12, w: 1.5, heavy: true },
+  // the golden pea never fights: it runs off with a bag of coins and digs away after a while (never part of a wave's mix)
+  golden:  { models: [10], hp: 150, dmg: 0, spd: 5.3, r: 0.5, reach: 0, wind: 1, rec: 1, cd: 99, cost: 0, coin: 0, w: 0, gold: true }
 };
+// the golden pea: the chance it turns up in a wave, how long it stays, how many coins drip out of it as it is hit
+// (over all of its HP) and how many it gives when it is caught (+ a few per wave)
+export const GOLD = { p: 0.2, from: 2, t: 14, drip: 18, coins: 30, perW: 5 };
 // every pea (not the bosses) is this much tougher than the numbers above say
 export const PEA_HP = 1.6;
 export const ELEM = ['normal', 'fire', 'poison', 'ice', 'shock', 'bleed', 'blast', 'void', 'holy'];
@@ -109,7 +114,7 @@ export class Sim {
       if (rm && this.alivePlayers().some(p => ellipseSdf(rm, p.x, p.z) > 2.6)) this.lockRoom();
     } else if (this.phase === 'fight') {
       if (this.waveT > 0) { this.waveT -= dt; if (this.waveT <= 0) this.startWave(); }
-      else if (this.waveT === 0 && !this.queue.length && !this.boss && !this.enemies.some(e => e.st !== 'dead')) this.waveDone();
+      else if (this.waveT === 0 && !this.queue.length && !this.boss && !this.enemies.some(e => e.st !== 'dead' && !e.K.gold)) this.waveDone();
     }
     // the spawn queue: zombies crawl out of the ground in groups
     for (let i = this.queue.length - 1; i >= 0; i--) {
@@ -156,6 +161,7 @@ export class Sim {
     // groups appear at different places, a little apart in time (closer together on hard maps and in big parties)
     const avoid = this.alivePlayers(), groups = Math.min(5, 1 + Math.ceil(list.length / 5)), pts = this.map.spawnPts(this.room, groups, avoid, R);
     list.forEach((s, i) => { const g = i % groups, p = pts[g]; this.queue.push({ ...s, x: p.x + (R() - 0.5) * 2.2, z: p.z + (R() - 0.5) * 2.2, t: (0.2 + Math.floor(i / groups) * 0.6 + g * 0.35) * S.gap }); });
+    if (w >= GOLD.from && R() < GOLD.p) { const p = this.map.spawnPts(this.room, 1, avoid, R)[0]; if (p) this.queue.push({ kind: 'golden', x: p.x, z: p.z, t: (2.5 + R() * 3) * S.gap }); }
     this.eliteWave = eliteW;
     this.emit('wave', { wave: w, total: this.totalWaves, roomWave: this.roomWave, perRoom: inf ? 0 : this.roomWaves(), room: this.room, n: list.length, elite: this.eliteWave });
   }
@@ -184,6 +190,7 @@ export class Sim {
     const bonus = Math.round(25 * this.D.coin * this.S.coin * this.S.reward * (1 + this.room * 0.3)); this.giveCoins(bonus);
     this.emit('clear', { room: this.room, coins: bonus, gates: [rm.gIn, rm.gOut], next: this.room + 1 });
     this.phase = 'explore'; this.room++;
+    for (const e of this.enemies) if (e.K.gold && e.st !== 'dead' && !e.esc) this.escape(e);
     // fallen players get back up for the next room
     for (const p of this.P.values()) if (!p.alive) this.emit('revive', { pid: p.id, hp: 0.5 });
   }
@@ -208,7 +215,8 @@ export class Sim {
       burn: 0, burnD: 0, poison: 0, poisonD: 0, bleed: 0, bleedD: 0, slowT: 0, slowK: 0, freezeT: 0, stunT: 0, shockT: 0, floatT: 0, dotT: 0,
       phase: R() * 10, walk: 0, atk: 0, hit: 0, dead: 0, wob: 0, seed: R(), spawn: 0, tint: [0, 0, 0, 0], hpf: 1, bar: true, boss: false };
     if (q.cursed) { e.cursed = true; e.max = Math.round(e.max * 0.6); }
-    if (this.trait || q.shade) traitSpawn(this, e, q);
+    if ((this.trait || q.shade) && !K.gold) traitSpawn(this, e, q);
+    if (K.gold) { e.gold = GOLD.t; e.tired = this.R() * 1.5; e.wa = this.R() * TAU; this.emit('golden', { id: e.id, x: e.x, z: e.z }); }
     e.hp = e.max;
     if (this.boss && q.minion) e.minion = true;
     this.enemies.push(e); this.byId.set(e.id, e);
@@ -245,6 +253,7 @@ export class Sim {
       this.tint(e); return;
     }
     if (e.dig) { digStep(this, e, dt, map); this.tint(e); return; }     // a burrower under the sand
+    if (e.esc) { e.esc = Math.max(0, e.esc - dt); e.spawn = e.esc / 0.6; e.walk = 0; if (e.esc <= 0) { e.st = 'dead'; e.dead = 2; } this.tint(e); return; }   // a golden pea digging away
     if (e.st === 'rise') { e.spawn = Math.min(1, e.spawn + dt / (e.quick ? 0.4 : 0.9)); if (e.spawn >= 1) { e.st = 'move'; e.quick = false; } this.tint(e); return; }
     // status effects
     this.dots(e, dt); if (e.st === 'dead') return;
@@ -256,9 +265,10 @@ export class Sim {
     if (held) { if (e.st === 'wind' || e.st === 'lunge') { e.st = 'move'; e.cd = 0.8; } e.atk = damp(e.atk, 0, 10, dt); }
     else {
       e.cd -= dt * (e.frenzyT > 0 ? 1.7 : 1); e.tgtT -= dt;
-      let p = e.tgt !== null ? this.P.get(e.tgt) : null;
-      if (!p || !p.alive || e.tgtT <= 0) { p = this.pickTarget(e); e.tgtT = 0.5; }
-      if (e.boss && this.boss) { this.boss.ai(e, p, dt); }
+      let p = K.gold ? null : e.tgt !== null ? this.P.get(e.tgt) : null;
+      if (!K.gold && (!p || !p.alive || e.tgtT <= 0)) { p = this.pickTarget(e); e.tgtT = 0.5; }
+      if (K.gold) { const f = this.goldRun(e, dt, map); mx = f.x; mz = f.z; spd *= f.k; if (f.k > 0.05) face = Math.atan2(mx, mz); }
+      else if (e.boss && this.boss) { this.boss.ai(e, p, dt); }
       else if (p) {
         const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1;
         if (e.st === 'move' && e.burrower && maybeDig(this, e, d, dt)) { this.tint(e); return; }
@@ -362,6 +372,7 @@ export class Sim {
     else if (e.shade) { t[0] = 0.5; t[1] = 0.2; t[2] = 0.95; t[3] = 0.5; }
     else if (e.cursed) { t[0] = 0.45; t[1] = 1; t[2] = 0.72; t[3] = 0.2 + pulse * 0.14; }
     else if (e.elite) { t[0] = 0.72; t[1] = 0.3; t[2] = 1; t[3] = 0.22 + pulse * 0.12; }
+    else if (e.K.gold) { t[0] = 1; t[1] = 0.97; t[2] = 0.78; t[3] = Math.pow(Math.max(0, Math.sin(this.t * 5 + e.seed * 20)), 6) * 0.45; }
     else t[3] = 0;
     e.hpf = Math.max(0, e.hp / e.max);
   }
@@ -404,6 +415,7 @@ export class Sim {
       if (h.up && e.y <= 0) e.vy = h.up * (e.K.heavy ? 0.4 : 1);
       if (e.st === 'wind' && k > 4 && !e.K.slam) { e.st = 'rec'; e.t = 0.3; }
     }
+    if (e.K.gold && d > 0 && !h.dot) { e.drip = (e.drip || 0) + Math.min(d, e.hp + d) / e.max * GOLD.drip; const n = Math.floor(e.drip); if (n > 0) { e.drip -= n; this.coins += n; this.emit('gdrip', { x: e.x, z: e.z, n, total: this.coins, pid: h.pid }); } }
     if (!h.silent && !((e.boss || shielded) && d <= 0)) { const ev = { id: e.id, dmg: d, elem: el, crit: !!h.crit, pid: h.pid, dot: !!h.dot, u: h.ult ? 1 : 0, x: e.x, z: e.z }; if (h.rend) ev.r = 1; this.emit('hit', ev); }
     if (e.hp <= 0) this.kill(e, h);
     return d;
@@ -412,17 +424,33 @@ export class Sim {
     e.hp = 0; e.st = 'dead'; e.dead = 0.001; e.hpf = 0;
     const k = 7 + (h.kb || 0) * 0.6; e.kvx = (h.kx || 0) * k; e.kvz = (h.kz || 0) * k; if (e.y <= 0) e.vy = Math.max(e.vy, 3 + (h.up || 0) * 0.5);
     this.kills++; const P = this.P.get(h.pid); if (P) { P.kills++; P.ultGain = (P.ultGain || 0) + 30; }
-    const coins = Math.round(e.K.coin * (e.elite ? 3 : 1) * (e.cursed ? 0.5 : 1) * (e.shade ? 0.25 : 1) * (this.mode === 'infinity' ? 1.2 : this.D.coin) * this.S.coin);
+    const coins = Math.round((e.K.gold ? GOLD.coins + GOLD.perW * this.wave : e.K.coin) * (e.elite ? 3 : 1) * (e.cursed ? 0.5 : 1) * (e.shade ? 0.25 : 1) * (this.mode === 'infinity' ? 1.2 : this.D.coin) * this.S.coin);
     this.coins += coins;
-    this.emit('die', { id: e.id, x: e.x, z: e.z, kx: e.kvx, kz: e.kvz, elem: h.elem || 'normal', coins, total: this.coins, pid: h.pid, elite: e.elite, kind: e.kind, boss: e.boss });
+    this.emit('die', { id: e.id, x: e.x, z: e.z, kx: e.kvx, kz: e.kvz, elem: h.elem || 'normal', coins, total: this.coins, pid: h.pid, elite: e.elite, kind: e.kind, boss: e.boss, gold: e.K.gold ? 1 : 0 });
     if (e.boss && this.boss) { if (!this.boss.dead) this.dropLoot({ boss: true }); this.boss.onDeath(e); }
     // the graveyard's dead do not rest: some peas crawl back up once, weaker and glowing green
     if (this.mapId === 'grave' && !e.cursed && !e.boss && !e.minion && (e.kind === 'walker' || e.kind === 'runner') && this.R() < 0.22) {
       const x = e.x + e.kvx * 0.25, z = e.z + e.kvz * 0.25;
       this.queue.push({ kind: e.kind, elite: false, x, z, t: 1.8, cursed: true }); this.emit('curse', { x, z });
     }
-    if (this.trait) traitKill(this, e, h);
+    if (this.trait && !e.K.gold) traitKill(this, e, h);
   }
+  // the golden pea runs from the nearest players (sliding along walls); it stops to catch its breath now and then,
+  // and after a while it digs into the ground and is gone. Returns the way to go and how fast (0..1)
+  goldRun(e, dt, map) {
+    e.gold -= dt; if (e.gold <= 0) { this.escape(e); return { x: 0, z: 0, k: 0 }; }
+    e.tired += dt; if (e.tired > 3.4 + e.seed * 1.4) e.tired = -0.7;
+    if (e.tired < 0) { e.wob = 0.02 + (0.7 + e.tired) * 0.2; return { x: 0, z: 0, k: 0 }; }    // out of breath for a moment: catch it now!
+    let fx = 0, fz = 0, near = 99;
+    for (const q of this.P.values()) { if (!q.alive) continue; const dx = e.x - q.x, dz = e.z - q.z, d = Math.hypot(dx, dz) || 0.01; if (d < near) near = d; if (d < 12) { const k = (12 - d) / 12; fx += dx / d * k; fz += dz / d * k; } }
+    let a = near < 12 && Math.hypot(fx, fz) > 0.01 ? Math.atan2(fx, fz) : (e.wa += Math.sin(this.t * 0.7 + e.seed * 9) * dt * 1.2);
+    a += Math.sin(this.t * 3.2 + e.seed * 17) * 0.45;    // a little zigzag
+    // a wall ahead: turn to the side with more room
+    const ahead = (b, L) => map.sample(e.x + Math.sin(b) * L, e.z + Math.cos(b) * L);
+    if (ahead(a, 1.8) < 1.1) { const l = ahead(a + 1.1, 1.8), r = ahead(a - 1.1, 1.8); a += l > r ? 1.1 : -1.1; if (ahead(a, 1.4) < 0.8) a += l > r ? 0.9 : -0.9; }
+    return { x: Math.sin(a), z: Math.cos(a), k: near < 12 ? 1 : 0.45 };
+  }
+  escape(e) { if (e.esc || e.st === 'dead') return; e.esc = 0.6; e.hpf = Math.max(0, e.hp / e.max); this.emit('gesc', { id: e.id, x: e.x, z: e.z }); }
   // a player's whole attack (a swing or an ability hit): list of { id, ...h }
   applyHits(pid, list) { let tot = 0; for (const h of list) { const e = this.byId.get(h.id); if (e) tot += this.damage(e, { ...h, pid }); } return tot; }
   takeUlt(pid) { const P = this.P.get(pid); if (!P) return 0; const g = P.ultGain || 0; P.ultGain = 0; return g; }

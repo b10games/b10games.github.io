@@ -160,9 +160,27 @@ const MODELS = [
     mouth(L, -6, -14, 0.14, 0.09);
     for (let i = 0; i < 3; i++) L.push(part(place(capsule(0.022, 0.1 + i * 0.05), -0.08 + i * 0.05, BODY_Y - 0.32 - i * 0.03, 0.43), '#8fd04a', { glow: 0.35 }));
     arm(L, 1, { len: 0.32 }); arm(L, -1); legs(L);
+  } },
+  { name: 'Golden', size: 0.92, build(L) {    // a shiny gold pea with a little crown, big sparkly eyes, a scared "O" mouth and a bag of coins
+    const G1 = '#ffc21a', G2 = '#e09a10', G3 = '#fff0a0', BR = '#2a1a05';
+    L.push(part(bodyGeo([]), G1, { glow: 0.16 }));          // not a "body": no bite marks and no dungeon skin on it
+    eye(L, -20, 18, 0.13, { pupil: 0.5, pupilCol: BR, lookY: 4 }); eye(L, 20, 18, 0.13, { pupil: 0.5, pupilCol: BR, lookY: 4 });
+    for (const s of [-1, 1]) { const [x, y, z] = onBody(s * 20 - 3, 24, BODY_R, 0.1); L.push(part(place(sph(0.028, 8, 6), x, y, z), '#ffffff', { glow: 1 })); }
+    mouth(L, 0, -14, 0.09, 0.1);
+    // the crown
+    const cy = BODY_Y + BODY_R - 0.06;
+    L.push(part(place(new THREE.CylinderGeometry(0.2, 0.22, 0.1, 14, 1, true), 0, cy + 0.05, 0), G2, { glow: 0.3, part: 6, pivot: [0, cy, 0] }));
+    for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; L.push(part(place(new THREE.ConeGeometry(0.05, 0.14, 5), Math.sin(a) * 0.19, cy + 0.17, Math.cos(a) * 0.19), G3, { glow: 0.45, part: 6, pivot: [0, cy, 0] })); }
+    L.push(part(place(sph(0.045, 10, 8), 0, cy + 0.06, 0.215, 0, 0, 0, 1, 1, 0.6), '#ff3a5a', { glow: 0.9, part: 6, pivot: [0, cy, 0] }));
+    // a bag of coins on its back, with coins peeking out
+    L.push(part(place(sph(0.26, 14, 10), 0, BODY_Y + 0.04, -0.52, 0, 0, 0, 1, 1.05, 0.85), '#9a6a3a'));
+    L.push(part(place(new THREE.TorusGeometry(0.1, 0.03, 6, 12), 0, BODY_Y + 0.27, -0.52, Math.PI / 2), '#6a4220'));
+    for (const [x, z, r] of [[-0.05, -0.5, 0.3], [0.07, -0.56, -0.4]]) L.push(part(place(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 12), x, BODY_Y + 0.34, z, 1.2, 0, r), G3, { glow: 0.5 }));
+    arm(L, 1, { col: G1, hand: G2 }); arm(L, -1, { col: G1, hand: G2 }); legs(L, { col: G2, foot: '#a8700a' });
   } }
 ];
 export const ZOMBIE_MODELS = MODELS;
+export const GOLD_V = 10;    // the golden pea's model
 function buildGeo(i) { const L = []; MODELS[i].build(L); const g = merge(L); g.computeBoundingSphere(); g.boundingSphere.radius = 2.5; g.boundingSphere.center.set(0, 0.8, 0); return g; }
 
 // ---------- the shader ----------
