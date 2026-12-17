@@ -41,13 +41,13 @@ export class Merchant {
   price(id) { const W = WARES[id], k = Math.sqrt(MAPK[this.g.cfg.map] || 1); return Math.max(5, Math.round((W.base + W.perW * this.wave) * k / 5) * 5); }
   // the leader opened the shop (d: wave, the wares, how long, where Mungo stands)
   open(d) {
-    const g = this.g; this.on = true; this.wave = d.wave | 0; this.T = +d.T || SHOP_T; this.t = 0; this.bought.clear(); this.skipped = false; this.who = new Set(); this.n = g.sim ? g.sim.P.size : (g.remotes.size + (g.spec ? 0 : 1));
+    const g = this.g; this.on = true; this.wave = (d.pw ?? d.wave) | 0; this.T = +d.T || SHOP_T; this.t = 0; this.bought.clear(); this.skipped = false; this.who = new Set(); this.n = g.sim ? g.sim.P.size : (g.remotes.size + (g.spec ? 0 : 1));
     this.ids = (Array.isArray(d.ids) ? d.ids : []).filter(id => WARES[id]).slice(0, 6);
     g.state = 'shop'; g.input.reset(); g.ui.hideUpgrades();
     this.makeStall(isFinite(+d.x) ? +d.x : g.local.x, isFinite(+d.z) ? +d.z : g.local.z);
     g.sfx('upgrade'); g.audio.ui('loot', 2);
     if (g.spec) { g.ui.toast("Your party is shopping at Mungo's"); return; }
-    $('mWave').textContent = 'WAVE ' + this.wave + ' CLEARED';
+    $('mWave').textContent = g.cfg.mode === 'rush' ? `BOSS ${d.wave | 0} OF 10 DEFEATED` : 'WAVE ' + this.wave + ' CLEARED';
     $('mSkip').onclick = () => this.skip();
     clearTimeout(g.ui.annT); $('announce').className = ''; document.body.classList.add('shopping');
     if (this.stall) { const p = this.stall.g.position, L = g.local; if (L.alive) L.face(Math.atan2(p.x - L.x, p.z - L.z)); }

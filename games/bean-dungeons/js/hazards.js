@@ -14,7 +14,7 @@ export const TRAIT = { temple: 'bubble', foundry: 'volatile', tomb: 'burrow', sp
 // ======================= the leader's side =======================
 const erad = (rm, dx, dz) => 1 / Math.sqrt((dx / rm.rx) ** 2 + (dz / rm.rz) ** 2);       // how far the room's edge is in a direction
 // traps come faster in later rooms (and later Infinity waves); a boss fight keeps them a little calmer
-const heat = S => S.phase === 'boss' ? 0.55 : S.mode === 'infinity' ? clamp(S.wave / 30, 0, 1) : clamp((S.room - 1) / 4, 0, 1);
+const heat = S => S.phase === 'boss' ? 0.55 : S.mode === 'infinity' ? clamp(S.wave / 30, 0, 1) : S.mode === 'rush' ? clamp(0.25 + S.wave * 0.05, 0, 0.75) : clamp((S.room - 1) / 4, 0, 1);
 const hdmg = (S, k) => Math.round(12 * S.S.dmg * (1 + 0.012 * Math.max(0, S.wave - 1)) * k);
 function active(S) {
   if (S.phase === 'fight') return S.waveT === 0 && S.wave > 0;

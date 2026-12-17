@@ -73,9 +73,10 @@ export function ellipseSdf(R, x, z) {
 
 // ---------- layout + distance field ----------
 export function buildMap(id, mode = 'normal') {
-  const M = MAPS[id], R = rng(M.seed * 31 + (mode === 'infinity' ? 999 : 1));
+  const arena = mode === 'infinity' || mode === 'rush';     // Infinity and Boss Rush: one big arena
+  const M = MAPS[id], R = rng(M.seed * 31 + (arena ? 999 : 1));
   const rooms = [], cors = [], obst = [], gates = [];
-  if (mode === 'infinity') rooms.push({ x: 0, z: 0, rx: 20, rz: 16.5, kind: 'arena' });
+  if (arena) rooms.push({ x: 0, z: 0, rx: 20, rz: 16.5, kind: 'arena' });
   else {
     rooms.push({ x: 0, z: 0, rx: 9, rz: 8, kind: 'start' });
     let x = 0, z = 0;
@@ -103,7 +104,7 @@ export function buildMap(id, mode = 'normal') {
   rooms.forEach((rm, i) => {
     if (rm.kind === 'start') return;
     if (rm.kind === 'boss') { for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; obst.push({ x: rm.x + Math.cos(a) * rm.rx * 0.62, z: rm.z + Math.sin(a) * rm.rz * 0.62, r: 1.5, kind: 'pillar' }); } return; }
-    const pools = mode === 'infinity' ? 2 : (i % 2 === 0 ? 1 : 0), pillars = mode === 'infinity' ? 5 : 2 + ((R() * 3) | 0);
+    const pools = arena ? 2 : (i % 2 === 0 ? 1 : 0), pillars = arena ? 5 : 2 + ((R() * 3) | 0);
     for (let k = 0, tries = 0; k < pools + pillars && tries < 200; tries++) {
       const pool = k < pools, a = R() * TAU, f = 0.3 + R() * 0.4, x = rm.x + Math.cos(a) * rm.rx * f, z = rm.z + Math.sin(a) * rm.rz * f, r = pool ? 2.1 + R() * 0.9 : 0.9 + R() * 0.6;
       if (Math.hypot(x - rm.x, z - rm.z) < 4.5 + r || !farFrom(x, z, r)) continue;
@@ -166,12 +167,12 @@ export function buildMap(id, mode = 'normal') {
     return out;
   };
   const roomAt = (x, z, m = 0) => rooms.findIndex(r => ellipseSdf(r, x, z) > m);
-  const start = mode === 'infinity' ? { x: 0, z: 3 } : { x: 0, z: 2 };
+  const start = arena ? { x: 0, z: 3 } : { x: 0, z: 2 };
   // the foundry's steam vents: grates in the floor of every arena (the same on every machine, from the seed)
   const vents = [];
   if (M.th.walls === 'factory') rooms.forEach((rm, i) => {
     if (rm.kind === 'start') return;
-    const want = rm.kind === 'boss' ? 8 : mode === 'infinity' ? 14 : 7;
+    const want = rm.kind === 'boss' ? 8 : arena ? 14 : 7;
     for (let tries = 0, n = 0; n < want && tries < 400; tries++) {
       const a = R() * TAU, f = 0.2 + R() * 0.68, x = rm.x + Math.cos(a) * rm.rx * f, z = rm.z + Math.sin(a) * rm.rz * f;
       if (sample(x, z) < 2.1 || vents.some(v => Math.hypot(v.x - x, v.z - z) < 4.6) || gates.some(g => Math.hypot(g.x - x, g.z - z) < 5.5)) continue;

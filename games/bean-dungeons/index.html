@@ -1059,7 +1059,7 @@ body.nonums #nums { display: none; }
 .stt.wide { grid-column: span 2; } .stt i { grid-row: span 2; font-style: normal; font-size: 26px; text-align: center; } .stt b { font: 400 21px var(--title); line-height: 1.05; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .stt small { font: 700 11px var(--ui); opacity: .65; line-height: 1.15; }
 .stbest { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; }
 .stb { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: rgba(255,255,255,.05); }
-.stb b { flex: 1; font: 400 16px var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .stb em { font: 700 12px var(--ui); font-style: normal; color: var(--cyan); white-space: nowrap; }
+.stb b { flex: 1; font: 400 16px var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .stb em { font: 700 12px var(--ui); font-style: normal; color: var(--cyan); white-space: nowrap; min-width: 52px; text-align: right; } .stb em.rush { color: #ff8a9a; min-width: 40px; }
 .stb .mapdot { flex: none; }
 .stcl { display: flex; gap: 3px; } .stcl i { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font: 800 11px var(--ui); font-style: normal; background: rgba(255,255,255,.08); opacity: .45; }
 .stcl i.on { opacity: 1; color: #0b0918; } .stcl i.on.easy { background: #7dff8a; } .stcl i.on.medium { background: #ffd23f; } .stcl i.on.hard { background: #ff6a4a; }
@@ -1284,7 +1284,7 @@ body.touch .ew-ring kbd { display: none; }
 <div id="hud" class="hidden">
   <div id="hpBox"><b id="hpName">You</b><div class="bar"><i id="hpFill"></i></div><span id="hpTxt"></span><div id="buffs"></div></div>
   <div id="party"></div>
-  <div id="waveBox"><small id="modeTag"></small><div><b id="waveNum">–</b><span>WAVE</span><em id="waveOf"></em></div><div id="rooms"></div></div>
+  <div id="waveBox"><small id="modeTag"></small><div><b id="waveNum">–</b><span id="waveWord">WAVE</span><em id="waveOf"></em></div><div id="rooms"></div></div>
   <div id="coinBox" class="chip"><em class="coin"></em><span id="runCoins">0</span></div>
   <button id="pauseBtn" data-act="pause">II</button>
   <button id="hEmo" class="hidden" title="Emotes (B)" aria-label="Emotes">😀</button>

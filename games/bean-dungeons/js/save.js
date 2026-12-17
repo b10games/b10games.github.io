@@ -38,6 +38,8 @@ export class Save {
     for (const id of D.owned) { const l = clamp(wl[id] | 0, 0, WMAX); if (WEAPONS[id] && l > 0) D.wlvl[id] = l; }
     // the wardrobe: what you bought ("hat:party") and what you wear; level rewards are yours once your bean is that level
     D.xp = Math.max(0, Math.floor(+D.xp || 0));
+    // Boss Rush: the most bosses you beat in one go, per dungeon
+    const ru = D.rush && typeof D.rush === 'object' ? D.rush : {}; D.rush = {}; for (const id in ru) { const n = clamp(ru[id] | 0, 0, 10); if (n > 0 && /^[a-z]+$/.test(id)) D.rush[id] = n; }
     for (const k in D.stats) D.stats[k] = Math.max(0, Math.floor(+D.stats[k] || 0));
     const wr = D.wruns && typeof D.wruns === 'object' ? D.wruns : {}; D.wruns = {}; for (const id in wr) if (WEAPONS[id] && wr[id] > 0) D.wruns[id] = Math.floor(wr[id]);
     D.cosOwn = (Array.isArray(D.cosOwn) ? D.cosOwn : []).filter((k, i, A) => { if (typeof k !== 'string' || A.indexOf(k) !== i) return false; const [kind, id] = k.split(':'), it = cosItem(kind, id); return !!it && !it.lvl; });
@@ -55,6 +57,7 @@ export class Save {
   buy(wid) { const W = WEAPONS[wid]; if (!W || this.owns(wid) || this.d.coins < W.price) return false; this.d.coins -= W.price; this.d.owned.push(wid); this.write(); return true; }
   equip(wid) { if (!this.owns(wid)) return false; this.d.wid = wid; this.write(); return true; }
   setBest(map, wave) { const old = this.d.best[map] || 0; if (wave > old) { this.d.best[map] = wave; this.write(); return { wave, isNew: true }; } return { wave: old, isNew: false }; }
+  setRush(map, n) { const old = this.d.rush[map] || 0; n = clamp(n | 0, 0, 10); if (n > old) { this.d.rush[map] = n; this.write(); return { n, isNew: true }; } return { n: old, isNew: false }; }
   markCleared(map, diff) { this.d.cleared[map + '-' + diff] = true; this.d.stats.wins++; this.write(); }
   set(k, v) { this.d[k] = v; this.write(); }
   setting(k, v) { this.d.settings[k] = v; this.write(); }

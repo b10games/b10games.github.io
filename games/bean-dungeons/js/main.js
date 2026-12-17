@@ -12,7 +12,8 @@ import { Shop } from './shop.js';
 import { Inventory } from './inventory.js';
 import { Game } from './game.js';
 import { Tutorial } from './tutorial.js';
-import { DIFF, runWaves } from './sim.js';
+import { DIFF, runWaves, ARENA_MODES } from './sim.js';
+const cleanMode = m => ARENA_MODES.includes(m) ? m : 'normal';
 import { MAPS } from './maps.js';
 import { WEAPONS, applyWeaponLvl } from './weapons.js';
 import { newMods } from './player.js';
@@ -33,7 +34,7 @@ class App {
     this.audio.vol.sfx = S.sfx; this.audio.vol.music = S.music;
     this.me = { id: Math.random().toString(36).slice(2, 10), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false, arm: packArmor(this.save.equipped()), wl: this.save.wlvl(this.save.d.wid), cos: cleanCos(this.save.d.cos), lv: this.save.level };
     this.net = new Net(this.me);
-    this.sel = { map: MAPS[this.save.d.map] ? this.save.d.map : 'crystal', mode: this.save.d.mode === 'infinity' ? 'infinity' : 'normal', diff: DIFF[this.save.d.diff] ? this.save.d.diff : 'medium' };
+    this.sel = { map: MAPS[this.save.d.map] ? this.save.d.map : 'crystal', mode: cleanMode(this.save.d.mode), diff: DIFF[this.save.d.diff] ? this.save.d.diff : 'medium' };
     this.sel.waves = runWaves(this.sel.diff, this.save.d.waves);
     this.settings = S; this.game = null; this.lastCfg = null;
     this.lobby = new Lobby(this); this.shop = new Shop(this); this.inv = new Inventory(this); this.tut = new Tutorial(this);
@@ -130,6 +131,7 @@ class App {
     else {
       if (!g.ended) g.bank(false);      // leaving a run early: the XP for what you did so far
       if (g.cfg.mode === 'infinity' && !g.ended && g.wave > 0) this.save.setBest(g.cfg.map, g.wave);   // leaving an Infinity run still counts
+      if (g.cfg.mode === 'rush' && !g.ended && g.wave > 1) this.save.setRush(g.cfg.map, g.wave - 1);     // and so do the bosses you beat in a Boss Rush
       this.save.stat('kills', g.local.stats.kills);
     }
     this.save.write(); g.dispose(); this.game = null; this.ui.endRun(); this.input.reset();
@@ -149,7 +151,7 @@ class App {
     if (!c || !MAPS[c.map] || !Array.isArray(c.party) || !c.party.length) { this.watchReq = 0; this.lobby.renderPlay(); return; }
     this.leaveMenus();
     const party = c.party.filter(p => p && p.id !== this.me.id).slice(0, 4).map(p => ({ id: String(p.id), name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: WEAPONS[p.wid] ? p.wid : 'basic', arm: p.arm || 0, wl: p.wl | 0, cos: cleanCos(p.cos) }));
-    this.game = new Game(this, { map: c.map, mode: c.mode === 'infinity' ? 'infinity' : 'normal', diff: DIFF[c.diff] ? c.diff : 'medium', waves: c.waves | 0, diffName: DIFF[c.diff] ? DIFF[c.diff].name : '', seed: c.seed | 0, host: false, spec: true,
+    this.game = new Game(this, { map: c.map, mode: cleanMode(c.mode), diff: DIFF[c.diff] ? c.diff : 'medium', waves: c.waves | 0, diffName: DIFF[c.diff] ? DIFF[c.diff].name : '', seed: c.seed | 0, host: false, spec: true,
       me: { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: 0, wl: 0, mods: newMods() }, party });
     this.game.lateJoin(m.st || {});
     this.audio.setMenu(false); this.audio.ui('ready');
@@ -187,8 +189,8 @@ class App {
     n.on('left', p => { this.audio.ui('back'); if (this.game) this.game.removeRemote(p.id); else this.ui.toast(p.name + ' left the party'); });
     n.on('ended', why => { if (this.game) this.toLobby(); this.ui.toast(why); this.me.ready = false; this.lobby.refresh(); this.lobby.note(why); });
     n.on('msg', (m, from) => {
-      if (m.t === 'start' && !n.leader) { if (m.cfg && m.cfg.party) this.startRun(m.cfg); return; }
-      if (m.t === 'sel' && !n.leader) { if (m.sel && MAPS[m.sel.map]) { Object.assign(this.sel, m.sel); this.lobby.renderSummary(); if (!$('mapPanel').classList.contains('hidden')) this.lobby.renderMap(); } return; }
+      if (m.t === 'start' && !n.leader) { if (m.cfg && m.cfg.party) this.startRun({ ...m.cfg, mode: cleanMode(m.cfg.mode) }); return; }
+      if (m.t === 'sel' && !n.leader) { if (m.sel && MAPS[m.sel.map]) { Object.assign(this.sel, m.sel); this.sel.mode = cleanMode(this.sel.mode); this.lobby.renderSummary(); if (!$('mapPanel').classList.contains('hidden')) this.lobby.renderMap(); } return; }
       if (m.t === 'runend' && !n.leader) { if (this.game) { this.toLobby(); this.lobby.note('The leader ended the run.'); } return; }
       if (m.t === 'quit' && n.leader) { n.runLeft(from); if (this.game) this.game.removeRemote(from); return; }
       if (m.t === 'watch' && n.leader) { this.serveWatch(from); return; }

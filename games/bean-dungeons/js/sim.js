@@ -84,6 +84,15 @@ export function waveHp(sim, w) {
   return 55 * budget * hpMul * S.hp;
 }
 export const waveDmg = (sim, w) => sim.mode === 'infinity' ? 1 + 0.035 * (w - 1) : 1 + 0.012 * (w - 1);
+// ---------- Boss Rush ----------
+// All ten bosses, one after the other, in one arena: the Crystal Cave's guardian first, the Void Emperor last.
+// Boss n of 10 has this share of its full health as a dungeon's last boss, hits this hard, and counts as this wave
+// (for its minions, the loot it drops, the traps and Mungo's prices).
+export const RUSH_N = 10;
+export const rushHp = n => 0.24 + 0.084 * (clamp(n, 1, RUSH_N) - 1);
+export const rushDmg = n => 0.8 + 0.035 * (clamp(n, 1, RUSH_N) - 1);
+export const rushWave = n => 3 * clamp(n, 1, RUSH_N);
+export const ARENA_MODES = ['infinity', 'rush'];      // the modes played in one big arena instead of a chain of rooms
 
 export class Sim {
   // o: { map, mode: 'normal'|'infinity', diff, waves, seed, players: [{ id }] }, emit(type, data)
@@ -94,12 +103,13 @@ export class Sim {
     this.R = rng(o.seed || 1234); this.LR = rng(((o.seed || 1234) ^ 0x5bd1e995) >>> 0); this.t = 0; this.nextId = 1; this.eliteWave = false;
     this.enemies = []; this.proj = []; this.queue = []; this.byId = new Map();
     this.P = new Map(); for (const p of o.players) this.addPlayer(p.id);
-    this.phase = this.mode === 'infinity' ? 'fight' : 'explore'; this.room = this.mode === 'infinity' ? 0 : 1;
-    this.wave = 0; this.roomWave = 0; this.waveT = this.mode === 'infinity' ? 2.5 : -1; this.coins = 0; this.kills = 0; this.boss = null; this.paused = false;
-    this.totalWaves = this.mode === 'infinity' ? Infinity : runWaves(o.diff, o.waves);
-    this.plan = this.mode === 'infinity' ? null : wavePlan(this.totalWaves);
+    this.rush = this.mode === 'rush'; const arena = ARENA_MODES.includes(this.mode);
+    this.phase = arena ? 'fight' : 'explore'; this.room = arena ? 0 : 1;
+    this.wave = 0; this.roomWave = 0; this.waveT = arena ? 2.5 : -1; this.coins = 0; this.kills = 0; this.boss = null; this.paused = false;
+    this.totalWaves = this.mode === 'infinity' ? Infinity : this.rush ? RUSH_N : runWaves(o.diff, o.waves);
+    this.plan = arena ? null : wavePlan(this.totalWaves);
     // fewer waves mean fewer upgrade picks before the boss, so the boss gets a little weaker (and tougher after long runs)
-    this.wavesK = this.mode === 'infinity' ? 1 : clamp(Math.pow(this.totalWaves / this.D.waves, 0.3), 0.62, 1.5);
+    this.wavesK = arena ? 1 : clamp(Math.pow(this.totalWaves / this.D.waves, 0.3), 0.62, 1.5);
     this.grid = new Map(); this.S = this.scale();
     this.hazard = HAZARD[this.mapId] || null; this.trait = TRAIT[this.mapId] || null; this.hz = { t: 5, list: [] };     // the later dungeons' traps and pea traits
   }
@@ -148,6 +158,7 @@ export class Sim {
   startWave() {
     this.waveT = 0; this.wave++; this.roomWave++;
     const w = this.wave, D = this.D, inf = this.mode === 'infinity', S = this.S = this.scale();
+    if (this.rush) return this.rushBoss(w);
     if (w % 10 === 0) return this.bossWave(w);
     // early waves are small and friendly; later ones grow, and harder maps and bigger parties bring more
     let budget = Math.round((inf ? 5 + w * 1.5 : 4 + w * 1.15) * S.count);
@@ -182,8 +193,20 @@ export class Sim {
     this.emit('wave', { wave: w, total: this.totalWaves, roomWave: this.roomWave, perRoom: inf ? 0 : this.roomWaves(), room: this.room, n: 1, elite: false, boss: 1 });
     this.emit('bossroom', { room: this.room, kind: B.kind, form: B.form, cyc: B.cyc, lvl: n, wave: w });
   }
+  // Boss Rush: boss n of 10 climbs out of the arena floor
+  rushBoss(n) {
+    this.eliteWave = false;
+    this.emit('wave', { wave: n, total: RUSH_N, roomWave: n, perRoom: 0, room: this.room, n: 1, elite: false, boss: 1, rush: 1 });
+    this.emit('bossroom', { room: this.room, kind: BOSS_ORDER[(n - 1) % BOSS_ORDER.length], form: '', cyc: 0, lvl: n, wave: n, rush: 1 });
+  }
   waveDone() {
     const w = this.wave, inf = this.mode === 'infinity';
+    if (this.rush) {      // Boss Rush: a boss is down. Coins, fallen friends get back up, everybody heals a bit (on their own screen) and picks an upgrade
+      const bonus = Math.round((20 + w * 6) * this.D.coin * this.S.coin * this.S.reward); this.giveCoins(bonus);
+      this.emit('wavedone', { wave: w, coins: bonus, rush: 1 });
+      for (const p of this.P.values()) if (!p.alive) this.emit('revive', { pid: p.id, hp: 0.5 });
+      this.paused = true; this.after = 'next'; this.emit('upgrade', { wave: w }); return;
+    }
     const bonus = Math.round((4 + w * 0.6) * (inf ? 1.2 : this.D.coin) * this.S.coin * this.S.reward); this.giveCoins(bonus);
     this.emit('wavedone', { wave: w, coins: bonus });
     this.dropLoot({ elite: this.eliteWave });
@@ -193,7 +216,7 @@ export class Sim {
     roomDone ? this.clearRoom() : (this.waveT = 2.4);
   }
   // called when every player has picked an upgrade
-  resume() { if (!this.paused) return; this.paused = false; if (this.after === 'clear') this.clearRoom(); else this.waveT = 1.6; this.after = null; }
+  resume() { if (!this.paused) return; this.paused = false; if (this.after === 'clear') this.clearRoom(); else this.waveT = this.rush ? 3.2 : 1.6; this.after = null; }
   clearRoom() {
     const map = this.map, rm = map.rooms[this.room];
     for (const gi of [rm.gIn, rm.gOut]) if (gi !== undefined) map.gates[gi].closed = false;
@@ -208,14 +231,14 @@ export class Sim {
   // armor: after every wave each player rolls for a piece of this dungeon's set (better odds on harder maps and
   // difficulties, in later waves and in elite waves); a boss always drops Rare or better for everyone
   dropLoot(o = {}) {
-    const set = mapSet(this.mapId), q = { tier: TIER[set] || 1, diff: this.mode === 'infinity' ? 'medium' : this.diffId, wave: this.wave, ...o }, L = [];
+    const set = mapSet(this.mapId), q = { tier: TIER[set] || 1, diff: this.mode === 'infinity' ? 'medium' : this.diffId, wave: this.rush ? rushWave(this.wave) : this.wave, ...o }, L = [];
     for (const p of this.P.values()) L.push([p.id, rollLoot(this.LR, q) || 0]);
     this.emit('loot', { w: this.wave, set, boss: o.boss ? 1 : 0, L });
   }
 
   // ---------- zombies ----------
   spawn(q) {
-    const K = KINDS[q.kind], R = this.R, w = Math.max(1, this.wave), inf = this.mode === 'infinity', S = this.S;
+    const K = KINDS[q.kind], R = this.R, w = this.rush ? rushWave(this.wave) : Math.max(1, this.wave), inf = this.mode === 'infinity', S = this.S;
     const hpMul = (inf ? 1 + 0.14 * (w - 1) + 0.004 * (w - 1) * (w - 1) : 1 + 0.028 * (w - 1)) * S.hp * PEA_HP * (q.elite ? 3 : 1);
     const dmgMul = (inf ? 1 + 0.035 * (w - 1) : 1 + 0.012 * (w - 1)) * S.dmg * (q.elite ? 1.4 : 1);
     const e = { id: this.nextId++, kind: q.kind, K, v: K.models[(R() * K.models.length) | 0], x: q.x, y: 0, z: q.z, vy: 0, kvx: 0, kvz: 0, rot: R() * TAU,

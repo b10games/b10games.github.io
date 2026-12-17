@@ -9,7 +9,7 @@ import { buildMap, CUT } from './maps.js';
 import { Merchant, SHOP_T, shopAfter, pickOffer } from './merchant.js';
 import { reviveStep, ReviveMarks } from './revive.js';
 import { GOLD_V } from './zombies.js';
-import { Sim, KINDS, DIFF, runWaves, PAINT_TINT } from './sim.js';
+import { Sim, KINDS, DIFF, runWaves, PAINT_TINT, RUSH_N, rushWave } from './sim.js';
 import { AbilitySystem, ABIL, ULTS, TIERS } from './abilities.js';
 import { Player, RemotePlayer, ultNeed, ULT_KILL, newMods } from './player.js';
 import { Cinematics } from './cinematic.js';
@@ -47,8 +47,8 @@ export class Game {
     this.spec = !!cfg.spec;    // watching a friend's run from the lobby: no bean of your own in it
     this.host = cfg.host !== false && !this.spec; this.me = cfg.me.id; this.time = 0; this.hitT = 0; this.slowK = 1; this.slowT = 0; this.flashK = 0;
     this.enemies = []; this.mirror = new Map(); this.eproj = new Map(); this.state = 'play'; this.coins = 0; this.wave = 0; this.room = 0; this.kills = 0;
-    this.picks = new Set(); this.boss = null; this.dead = false; this.ended = false; this.snapT = 0; this.sendT = 0; this.waveTotal = cfg.mode === 'infinity' ? 0 : runWaves(cfg.diff, cfg.waves); this.roomWave = 0;
-    this.rmods = {}; this.ultCharge = {}; this.hitBudget = {}; this.best = cfg.mode === 'infinity' ? (app.save.d.best[cfg.map] || 0) : 0;
+    this.picks = new Set(); this.boss = null; this.dead = false; this.ended = false; this.snapT = 0; this.sendT = 0; this.waveTotal = cfg.mode === 'infinity' ? 0 : cfg.mode === 'rush' ? RUSH_N : runWaves(cfg.diff, cfg.waves); this.roomWave = 0;
+    this.rmods = {}; this.ultCharge = {}; this.hitBudget = {}; this.best = cfg.mode === 'infinity' ? (app.save.d.best[cfg.map] || 0) : cfg.mode === 'rush' ? (app.save.d.rush[cfg.map] || 0) : 0;
     this.found = [];     // armor you found this run (already in your bag)
     this.sold = { n: 0, v: 0 };   // and what your auto-sell rules sold
     this.target = 0; this.lockE = null; this.mkMarker();
@@ -87,6 +87,7 @@ export class Game {
     if (this.spec) this.ui.announce('SPECTATING', 'Watching your party in ' + this.map.name + ' · you join the next run', 'big');
     else if (!this.intro.active) {
       if (cfg.mode === 'infinity') this.ui.announce('INFINITY', 'Survive as long as you can', 'big');
+      else if (cfg.mode === 'rush') this.ui.announce('BOSS RUSH', `Beat all ${RUSH_N} bosses, one after the other`, 'big');
       else this.ui.announce(this.map.name.toUpperCase(), (cfg.diffName || '') + ' · Walk into the first ' + this.roomWord, 'big');
     }
     this.audio.setMap(cfg.map); this.audio.setMusic('run');
@@ -310,9 +311,10 @@ export class Game {
         if (!this.host) { const m = this.mirror.get(d.id); if (m) { m.st = 'dead'; m.dvx = d.kx; m.dvz = d.kz; } }
         break; }
       case 'coins': this.addCoins(d.n); if (d.n > 0) this.ui.coinPop(d.n); break;
-      case 'wave': this.wave = d.wave; this.room = d.room; this.waveTotal = d.total === Infinity || d.total === null ? 0 : d.total; this.roomWave = d.roomWave; this.sfx('wave'); this.audio.cue('wave'); if (d.boss) { this.ui.announce('BOSS WAVE ' + d.wave, 'A boss is coming. Watch the floor!', 'boss'); break; }
+      case 'wave': this.wave = d.wave; this.room = d.room; this.waveTotal = d.total === Infinity || d.total === null ? 0 : d.total; this.roomWave = d.roomWave; this.sfx('wave'); this.audio.cue('wave'); if (d.boss) { if (d.rush) this.ui.announce(`BOSS ${d.wave} OF ${RUSH_N}`, d.wave >= RUSH_N ? 'The last one. Give it everything!' : 'Watch the floor!', 'boss'); else this.ui.announce('BOSS WAVE ' + d.wave, 'A boss is coming. Watch the floor!', 'boss'); break; }
         this.ui.announce(d.elite ? 'ELITE WAVE ' + d.wave : 'WAVE ' + d.wave, d.total !== null && d.total !== Infinity && d.total ? `of ${d.total}` : (this.cfg.mode === 'infinity' ? 'Infinity Mode' : ''), 'wave'); break;
-      case 'wavedone': this.sfx('wavedone'); this.stage.punch(2.5); if (this.solo && this.slowT <= 0 && !this.boss) { this.slowT = 0.55; this.slowK = 0.3; } break;
+      case 'wavedone': this.sfx('wavedone'); this.stage.punch(2.5); if (d.rush && !this.spec && this.local.alive) this.local.heal(0.4);     // Boss Rush: a breather between bosses
+        if (this.solo && this.slowT <= 0 && !this.boss) { this.slowT = 0.55; this.slowK = 0.3; } break;
       case 'loot': this.onLoot(d); break;
       case 'lock': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = true; this.ui.toast(LOCK_MSG[this.cfg.map] || LOCK_MSG.crystal); this.sfx('slam', this.local.x, this.local.z, 0.5); break;
       case 'clear': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = false; this.ui.announce('ROOM CLEARED', `+${d.coins} coins · the way ahead is open`, 'clear'); this.sfx('clear'); if (this.local.alive) this.local.heal(0.35); break;
@@ -403,7 +405,7 @@ export class Game {
   startBoss(d) {
     if (this.boss) this.endBoss(true);
     this.bossD = d; this.boss = makeBoss(this, BOSSES[d.kind] ? d.kind : this.map.boss, d); this.audio.setMusic('boss');
-    this.ui.cine(true, { label: d.wave ? 'BOSS WAVE ' + d.wave + ' · LEVEL ' + this.boss.lvl : this.boss.title.toUpperCase(), name: this.boss.name, cols: this.boss.cols });
+    this.ui.cine(true, { label: d.rush ? `BOSS ${this.boss.lvl} OF ${RUSH_N}` : d.wave ? 'BOSS WAVE ' + d.wave + ' · LEVEL ' + this.boss.lvl : this.boss.title.toUpperCase(), name: this.boss.name, cols: this.boss.cols });
   }
   // a boss wave's boss is gone: back to the waves
   endBoss(quiet) {
@@ -413,11 +415,12 @@ export class Game {
   // ---------- upgrades every 5 waves ----------
   openUpgrades(wave) {
     this.state = 'upgrade'; this.input.reset(); this.sfx('upgrade');
-    const inf = this.cfg.mode === 'infinity', cards = rollUpgrades(this.local, wave, { inf, total: this.waveTotal });
+    // the further into the run, the better the odds (Boss Rush: boss 1 has the worst odds, boss 9 the best)
+    const inf = this.cfg.mode === 'infinity', rush = this.cfg.mode === 'rush', k = rush ? clamp((wave - 1) / (RUSH_N - 2), 0, 1) : runProgress(wave, this.waveTotal), cards = rollUpgrades(this.local, wave, { inf, total: this.waveTotal, k });
     this.ui.showUpgrades(cards, wave, (card) => {
       applyUpgrade(this.local, card); this.audio.ui('buy');
       if (this.host) this.markPicked(this.me); else this.net.send({ t: 'picked', id: card.id });
-    }, this.cfg.party && this.cfg.party.length > 1, { inf, odds: inf ? null : rarityOdds(runProgress(wave, this.waveTotal)) });
+    }, this.cfg.party && this.cfg.party.length > 1, { inf, rush, odds: inf ? null : rarityOdds(k) });
     if (this.host) { clearTimeout(this.pickTimer); this.picks.clear(); this.pickTimer = setTimeout(() => this.allPicked(), 30000); }
   }
   modsOf(pid) { return this.rmods[pid] || (this.rmods[pid] = newMods()); }
@@ -471,7 +474,8 @@ export class Game {
   markPicked(pid) { if (this.state !== 'upgrade') return; if (pid) this.picks.add(pid); const n = this.sim ? this.sim.P.size : 1; if (this.picks.size >= n) this.allPicked(); else if (pid) this.ui.toast(`Waiting for the others to pick (${this.picks.size}/${n})`); }
   allPicked() {
     clearTimeout(this.pickTimer); if (this.state === 'shop' || (this.state !== 'upgrade' && !this.sim.paused)) return; this.picks.clear();
-    const w = this.sim.wave; if (shopAfter(w) && this.lastShop !== w && !this.ended) { this.lastShop = w; this.startShop(w); return; }   // Mungo comes before the run goes on
+    const w = this.sim.wave, shop = this.cfg.mode === 'rush' ? w % 2 === 0 && w < RUSH_N : shopAfter(w);     // Boss Rush: Mungo comes after every second boss
+    if (shop && this.lastShop !== w && !this.ended) { this.lastShop = w; this.startShop(w); return; }   // Mungo comes before the run goes on
     this.sim.resume(); this.emit('resume', {});
   }
   // ---------- Mungo's shop (leader) ----------
@@ -483,7 +487,7 @@ export class Game {
     let x = NaN, z = NaN;
     for (const [dx, dz] of [[0, -3], [2.2, -2.2], [-2.2, -2.2], [3, 0], [-3, 0], [0, 3], [0, -2.2]]) if (this.map.sample(cx + dx, cz + dz) > 2.3 && !this.map.gateBlocks(cx + dx, cz + dz, 1.4)) { x = cx + dx; z = cz + dz; break; }
     if (!isFinite(x)) { const rm = this.map.rooms[this.sim.room] || this.map.rooms[0]; x = rm ? rm.x : cx; z = rm ? rm.z - 1 : cz - 3; }
-    this.emit('shop', { wave: w, ids: pickOffer(), T: SHOP_T, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
+    this.emit('shop', { wave: w, pw: this.cfg.mode === 'rush' ? rushWave(w) : w, ids: pickOffer(), T: SHOP_T, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
   }
   markSkip(pid) {
     if (this.state !== 'shop' || !this.sim) return;
@@ -496,7 +500,7 @@ export class Game {
   endShop() { if (this.state !== 'shop') return; this.skips.clear(); this.emit('shopdone', {}); this.sim.resume(); this.emit('resume', {}); }
   // ---------- death and the end ----------
   onLocalDeath() {
-    this.dead = true; this.tally.deaths++; this.clearTarget(); this.ui.showDeath(this.cfg.party && this.cfg.party.length > 1, this.cfg.mode === 'infinity');
+    this.dead = true; this.tally.deaths++; this.clearTarget(); this.ui.showDeath(this.cfg.party && this.cfg.party.length > 1, this.cfg.mode);
     const P = this.sim && this.sim.P.get(this.me); if (P) P.alive = false;
     if (this.host) this.checkLose();
   }
@@ -510,11 +514,12 @@ export class Game {
       setTimeout(() => { if (this.app.game === this) { this.app.toLobby(); this.app.lobby.note('The run is over. You play in the next one!'); } }, 4200);
       return;
     }
-    const best = this.cfg.mode === 'infinity' ? this.app.save.setBest(this.cfg.map, this.wave) : null;
+    const rush = this.cfg.mode === 'rush', beaten = rush ? (win ? RUSH_N : Math.max(0, this.wave - 1)) : 0;
+    const best = this.cfg.mode === 'infinity' ? this.app.save.setBest(this.cfg.map, this.wave) : rush ? this.app.save.setRush(this.cfg.map, beaten) : null;
     // a win only counts as clearing the dungeon on this difficulty with at least its standard number of waves
-    if (win) { if (this.waveTotal >= (DIFF[this.cfg.diff] || DIFF.medium).waves) this.app.save.markCleared(this.cfg.map, this.cfg.diff); else this.app.save.stat('wins'); }
+    if (win) { if (this.cfg.mode === 'normal' && this.waveTotal >= (DIFF[this.cfg.diff] || DIFF.medium).waves) this.app.save.markCleared(this.cfg.map, this.cfg.diff); else this.app.save.stat('wins'); }
     const xp = this.bank(win);
-    setTimeout(() => this.app.game === this && this.ui.results({ win, mode: this.cfg.mode, map: this.map.name, diff: this.cfg.diffName, wave: this.wave, coins: this.coins, kills: this.local.stats.kills, dmg: Math.round(this.local.stats.dmg), best, loot: this.found.slice(), sold: this.sold, xp }), win ? 1800 : 1200);
+    setTimeout(() => this.app.game === this && this.ui.results({ win, mode: this.cfg.mode, map: this.map.name, diff: this.cfg.diffName, wave: this.wave, beaten, coins: this.coins, kills: this.local.stats.kills, dmg: Math.round(this.local.stats.dmg), best, loot: this.found.slice(), sold: this.sold, xp }), win ? 1800 : 1200);
   }
   // your bean's XP and the run's numbers for the stats page, once per run (leaving early counts what you did so far).
   // XP: 1 a pea, 12 a wave, 120 a boss, 40 a golden pea, 30 a friend you got back up, and a bonus for winning
@@ -528,7 +533,9 @@ export class Game {
     const wid = this.cfg.me && this.cfg.me.wid; if (WEAPONS[wid]) s.d.wruns[wid] = (s.d.wruns[wid] | 0) + 1;
     const D = DIFF[this.cfg.diff] || DIFF.medium;
     let xp = kills + cleared * 12 + T.bosses * 120 + T.golden * 40 + T.revives * 30;
-    if (win && !inf) xp += Math.round(250 * ({ easy: 0.7, medium: 1, hard: 1.5 }[this.cfg.diff] || 1) * clamp((this.waveTotal || D.waves) / D.waves, 0.5, 3));
+    const dk = { easy: 0.7, medium: 1, hard: 1.5 }[this.cfg.diff] || 1;
+    if (win && this.cfg.mode === 'rush') xp += Math.round(450 * dk);
+    else if (win && !inf) xp += Math.round(250 * dk * clamp((this.waveTotal || D.waves) / D.waves, 0.5, 3));
     return s.addXp(xp);
   }
   // ---------- target lock: click (PC) or tap (iPad) a pea ----------
@@ -704,7 +711,7 @@ export class Game {
   // watching: catch up with the run (wave, room, closed gates, a boss in the middle of its fight, upgrade picks)
   lateJoin(s) {
     this.wave = s.wave | 0; this.room = s.room | 0; this.roomWave = s.roomWave | 0; this.coins = Math.max(0, s.coins | 0); this.kills = s.kills | 0;
-    if (this.cfg.mode !== 'infinity' && s.total > 0) this.waveTotal = s.total | 0;
+    if (this.cfg.mode === 'normal' && s.total > 0) this.waveTotal = s.total | 0;
     const G = this.map.gates || []; if (Array.isArray(s.gates)) s.gates.forEach((c, i) => { if (G[i]) { G[i].closed = !!c; G[i].k = c ? 1 : 0; } });
     if (s.boss && typeof s.boss === 'object') {
       this.startBoss(s.boss); const B = this.boss;

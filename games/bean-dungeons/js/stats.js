@@ -45,10 +45,10 @@ export class StatsPage {
       ['⚔️', fav && WEAPONS[fav[0]] ? esc(WEAPONS[fav[0]].name) : '–', fav ? `Favourite weapon · ${num(fav[1])} runs` : 'Favourite weapon']
     ];
     $('stGrid').innerHTML = tiles.map(([ic, v, l], i) => `<div class="stt${i === tiles.length - 1 ? ' wide' : ''}"><i>${ic}</i><b>${v}</b><small>${l}</small></div>`).join('');
-    // every dungeon: best Infinity wave and the difficulties you beat
+    // every dungeon: the difficulties you beat, the best Infinity wave and the most Boss Rush bosses in one go
     $('stBest').innerHTML = MAP_ORDER.map(id => {
-      const M = MAPS[id], b = d.best[id] | 0, cl = ['easy', 'medium', 'hard'].map(k => `<i class="${d.cleared[id + '-' + k] ? 'on ' : ''}${k}" title="${DIFF[k].name}">${DIFF[k].name[0]}</i>`).join('');
-      return `<div class="stb"><span class="mapdot ${id}"></span><b>${esc(M.name)}</b><span class="stcl">${cl}</span><em>${b ? 'Wave ' + b : '–'}</em></div>`;
+      const M = MAPS[id], b = d.best[id] | 0, r = (d.rush || {})[id] | 0, cl = ['easy', 'medium', 'hard'].map(k => `<i class="${d.cleared[id + '-' + k] ? 'on ' : ''}${k}" title="${DIFF[k].name}">${DIFF[k].name[0]}</i>`).join('');
+      return `<div class="stb"><span class="mapdot ${id}"></span><b>${esc(M.name)}</b><span class="stcl">${cl}</span><em title="Infinity: best wave">${b ? '∞ ' + b : '∞ –'}</em><em class="rush" title="Boss Rush: most bosses">${r ? '👑 ' + r : '👑 –'}</em></div>`;
     }).join('');
   }
 }

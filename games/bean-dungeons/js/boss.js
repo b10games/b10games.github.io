@@ -5,7 +5,7 @@
 // leader's simulation; the view (armour, effects, intro and death camera, HP bar data) runs on every machine.
 import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, rand, TAU, T, G, rockGeo, merge, place, tint, fxLayer } from './engine.js';
 import { ELEM_COLS, glowMat, PF } from './fx.js';
-import { KINDS, BOSS_ORDER, waveHp, waveDmg } from './sim.js';
+import { KINDS, BOSS_ORDER, waveHp, waveDmg, RUSH_N, rushHp, rushDmg } from './sim.js';
 import { ellipseSdf } from './maps.js';
 
 export const BOSSES = {
@@ -132,7 +132,9 @@ class BossBrain {
     // boss wave before it.
     const S = this.SC = sim.scale(), last = isFinite(sim.totalWaves) ? Math.floor(sim.totalWaves / 10) * 10 : 0;
     let hp, dk;
-    if (wave) { hp = 1.6 * waveHp(sim, wave); dk = 0.8 * waveDmg(sim, wave); }
+    this.final = !!(sim.rush && lvl >= RUSH_N);     // Boss Rush: the tenth boss ends the run
+    if (sim.rush) { hp = def.hp * S.bossHp * rushHp(lvl); dk = rushDmg(lvl); }
+    else if (wave) { hp = 1.6 * waveHp(sim, wave); dk = 0.8 * waveDmg(sim, wave); }
     else { hp = def.hp * S.bossHp * (sim.wavesK || 1); dk = 1; if (last) { hp = Math.max(hp, 1.3 * 1.6 * waveHp(sim, last)); dk = Math.max(1, 0.85 * waveDmg(sim, last)); } }
     hp = Math.round(hp);
     this.gapK = S.bossGap * ({ easy: 1.2, hard: 0.9 }[sim.diffId] || 1) * (def.gapK || 1) * Math.max(0.62, 1 - 0.045 * L);   // less rest between attacks
@@ -447,7 +449,7 @@ class BossBrain {
     this.sim.giveCoins(Math.round(this.def.coin * this.D.coin * this.SC.coin * this.SC.reward * (this.wave ? 0.7 + 0.15 * (this.lvl - 1) : 2)));
     this.emit({ a: 'death', x: e.x, z: e.z, wave: this.wave });
     // the dungeon's last boss ends the run; a boss wave's boss only ends its wave (once the death camera is done)
-    if (this.wave) this.goneT = 3.6; else this.winT = 4.6;
+    if (this.wave && !this.final) this.goneT = 3.6; else this.winT = 4.6;
   }
   update(dt) {
     const e = this.e;
@@ -474,7 +476,8 @@ class BossView {
   constructor(game, def, d) {
     const lvl = Math.max(1, d.lvl | 0);
     this.g = game; this.def = def; this.name = def.name; this.hpf = 1; this.shield = false; this.enraged = false; this.stunned = false; this.wave = d.wave | 0; this.lvl = lvl;
-    this.title = this.wave ? `Boss wave ${this.wave} · level ${lvl}` : lvl > 1 ? `${def.title} · level ${lvl}` : def.title;
+    this.rush = !!d.rush; this.final = this.rush && lvl >= RUSH_N;
+    this.title = this.rush ? `Boss Rush · boss ${lvl} of ${RUSH_N}` : this.wave ? `Boss wave ${this.wave} · level ${lvl}` : lvl > 1 ? `${def.title} · level ${lvl}` : def.title;
     this.introT = INTRO; this.deathT = -1; this.timers = []; this.e = null; this.cols = def.cols; this.dead = false;
     this.grp = new THREE.Group(); this.mid = new THREE.Group(); this.body = new THREE.Group(); this.grp.add(this.mid); this.mid.add(this.body);
     this.parts = []; this.spin = []; this.puffs = []; this.rips = []; this.beams = []; this.myRifts = []; this.build(def); if (def.F) this.formLook(def.F); game.stage.scene.add(this.grp); this.grp.visible = false;
@@ -985,9 +988,11 @@ class BossView {
     const g = this.g, fx = g.fx, C = this.cols;
     this.dead = true; this.shield = false; this.stunned = false; this.deathT = 0; this.dx = d.x; this.dz = d.z;
     this.dyaw = Math.atan2(g.stage.cam.position.x - d.x, g.stage.cam.position.z - d.z);
-    g.slowK = 0.3; g.slowT = this.wave ? 1.6 : 2.4; g.flash('#ffffff', 0.8); g.shake(1.4, d.x, d.z, false);
+    g.slowK = 0.3; g.slowT = this.wave && !this.final ? 1.6 : 2.4; g.flash('#ffffff', 0.8); g.shake(1.4, d.x, d.z, false);
     g.sfx('ultboom', d.x, d.z, 1.2); g.sfx('roar', d.x, d.z, 1.2);
-    if (this.wave) g.ui.announce('BOSS DEFEATED!', this.name + ' is down · the waves go on', 'win');
+    if (this.final) g.ui.announce('VICTORY!', `You beat all ${RUSH_N} bosses!`, 'win');
+    else if (this.rush) g.ui.announce('BOSS DEFEATED!', `${this.lvl} of ${RUSH_N} down · ${RUSH_N - this.lvl} to go`, 'win');
+    else if (this.wave) g.ui.announce('BOSS DEFEATED!', this.name + ' is down · the waves go on', 'win');
     else g.ui.announce('VICTORY!', this.name + ' is defeated', 'win');
     for (let i = 0; i < 9; i++) this.later(0.15 + i * 0.22, () => {
       const x = d.x + rand(-2.4, 2.4), z = d.z + rand(-2.4, 2.4), y = rand(0.8, 3.5);

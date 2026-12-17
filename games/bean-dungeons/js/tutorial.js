@@ -183,7 +183,7 @@ export class Tutorial {
     const tch = () => this.touch;
     return [
       { ic: '👋', demo: 'welcome', title: 'Welcome to Bean Dungeons!', text: () => 'Fight your way through dungeons full of zombie peas and grab their loot. Here is how it all works, step by step.' },
-      { ic: '🗺️', demo: 'map', hl: ['#lSummary', '#bMap'], tap: ['#bMap'], title: 'Choose a dungeon', text: () => 'Press *Map* to pick a *dungeon*, a *difficulty* and *how many waves*. The 10 dungeons get harder and harder, and *Infinity* never ends.' },
+      { ic: '🗺️', demo: 'map', hl: ['#lSummary', '#bMap'], tap: ['#bMap'], title: 'Choose a dungeon', text: () => 'Press *Map* to pick a *dungeon*, a *difficulty* and *how many waves*. The 10 dungeons get harder and harder, *Infinity* never ends and *Boss Rush* has all 10 bosses in a row.' },
       { ic: '🛒', demo: 'shop', hl: ['#bShop'], title: 'Shop', text: () => 'Peas drop *coins*. Spend them on new *weapons*: every weapon has its own attacks, 3 abilities and an ultimate.' },
       { ic: '🎒', demo: 'inv', hl: ['#bInv'], title: 'Inventory', text: () => 'Peas drop *armor* too. Put it on here, *fuse* pieces into rarer ones and *level up* your weapon to make its abilities evolve.' },
       { ic: '👒', demo: 'ward', hl: ['#bWard'], title: 'Wardrobe', text: () => 'Buy *hats*, *capes*, *skins* and *weapon skins* with your coins. *HIDE ARMOR* hides how your armor looks, but it still protects you.' },
@@ -286,13 +286,13 @@ export class Tutorial {
   // w: when it may show (an event happened), done: you did it, max: it goes away by itself after this many seconds
   makeTips() {
     const t = this, tch = () => t.touch, k = a => `[${t.key(a)}]`;
-    const inf = () => t.g && t.g.cfg.mode === 'infinity';
+    const inf = () => t.g && t.g.cfg.mode === 'infinity', rush = () => t.g && t.g.cfg.mode === 'rush';
     return [
       // events first: they are shown as soon as they happen
-      { id: 'upgrade', ic: '⬆️', title: 'Upgrade time!', text: () => 'Every 5 waves you pick an *upgrade* that makes you stronger. Choose one!', w: g => g.state === 'upgrade', done: g => g.state !== 'upgrade', up: true, inline: 'upTip' },
+      { id: 'upgrade', ic: '⬆️', title: 'Upgrade time!', text: () => rush() ? 'After every boss you pick an *upgrade* that makes you stronger. Choose one!' : 'Every 5 waves you pick an *upgrade* that makes you stronger. Choose one!', w: g => g.state === 'upgrade', done: g => g.state !== 'upgrade', up: true, inline: 'upTip' },
       { id: 'boss', ic: '👑', title: 'Boss fight!', text: () => 'Watch the floor: when a *warning* shows up, *dodge* out of it. Keep hitting the boss!', w: g => g.boss && !g.boss.introActive && !g.boss.dead, max: 9 },
       { id: 'ult', ic: '🔥', hl: ['#abar .abil.ult'], title: 'Your ultimate is ready!', text: () => tch() ? 'The big button is *on fire*: tap it for a huge attack!' : `The ${k('V')} button is *on fire*: press it for a huge attack!`, w: g => g.local.ult >= 1, done: () => t.cnt.ult > t.tip.c0.ult, max: 14 },
-      { id: 'wave', ic: '🎯', title: () => inf() ? 'Endless waves!' : 'Beat the waves!', text: () => (inf() ? 'The peas keep coming and get harder every wave. How long can you last? ' : 'The gates are locked: beat every *wave* of peas to open them. ') + (tch() ? '*Tap a pea* to lock on to it.' : '*Click a pea* to lock on to it.'), w: g => g.wave > 0, done: () => t.cnt.lock > 0, max: 10, minT: 3 },
+      { id: 'wave', ic: '🎯', title: () => rush() ? 'Boss Rush!' : inf() ? 'Endless waves!' : 'Beat the waves!', text: () => (rush() ? 'All *10 bosses*, one after the other. Between them you heal and pick an upgrade. ' : inf() ? 'The peas keep coming and get harder every wave. How long can you last? ' : 'The gates are locked: beat every *wave* of peas to open them. ') + (tch() ? '*Tap a pea* to lock on to it.' : '*Click a pea* to lock on to it.'), w: g => g.wave > 0, done: () => t.cnt.lock > 0, max: 10, minT: 3 },
       { id: 'golden', ic: '💰', title: 'A golden pea!', text: () => 'It runs away with a bag of *coins*: every hit makes coins fly out. Catch it before it digs away!', w: g => g.enemies.some(e => e.kind === 'golden' && e.st !== 'dead'), max: 8 },
       { id: 'revive', ic: '💚', title: 'A friend is down!', text: () => 'Stand in the *green ring* around them for 3 seconds to *revive* them.', w: g => !g.dead && !g.spec && [...g.remotes.values()].some(r => !r.alive), max: 9 },
       { id: 'loot', ic: '🛡️', title: 'You found armor!', text: () => 'It went into your bag. Put it on in the *Inventory* after the run to get stronger.', w: g => g.found.length > 0, max: 7 },

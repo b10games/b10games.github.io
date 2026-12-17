@@ -191,7 +191,7 @@ export class Lobby {
   renderCoins() { const s = this.app.save, n = s.newCount; $('lCoins').textContent = s.coins.toLocaleString(); $('invNew').textContent = n ? String(n) : ''; if (this.app.stats) this.app.stats.badge(); }
   renderSummary() {
     const s = this.app.sel, M = MAPS[s.map];
-    $('lSummary').innerHTML = `<span class="mapdot ${s.map}"></span><div><b>${esc(M.name)}</b><small>${s.mode === 'infinity' ? 'Infinity Mode' : DIFF[s.diff].name + ' · ' + (s.waves || DIFF[s.diff].waves) + ' waves + boss'}</small></div><i>›</i>`;
+    $('lSummary').innerHTML = `<span class="mapdot ${s.map}"></span><div><b>${esc(M.name)}</b><small>${s.mode === 'infinity' ? 'Infinity Mode' : s.mode === 'rush' ? 'Boss Rush · ' + DIFF[s.diff].name + ' · all 10 bosses' : DIFF[s.diff].name + ' · ' + (s.waves || DIFF[s.diff].waves) + ' waves + boss'}</small></div><i>›</i>`;
   }
   // a short message under the Play button (toasts only show in a run)
   note(text) { this.noteTxt = text; this.noteT = performance.now() + 4500; this.renderPlay(); clearTimeout(this.noteTm); this.noteTm = setTimeout(() => this.renderPlay(), 4600); }
@@ -222,17 +222,18 @@ export class Lobby {
       const M = MAPS[id], b = document.createElement('button'); b.className = 'mcard ' + id + (s.map === id ? ' on' : ''); b.disabled = !canPick;
       const cl = ['easy', 'medium', 'hard'].map(d => save.cleared[id + '-' + d] ? `<i class="ok">${DIFF[d].name}</i>` : '').join('');
       const pips = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => `<i${i <= M.tier ? ' class="on"' : ''}></i>`).join(''), B = BOSSES[M.boss];
-      b.innerHTML = `<div class="art"></div><b>${esc(M.name)}</b><div class="danger"><span>Danger</span>${pips}</div><p>${esc(M.blurb)}</p>${B ? `<small class="bossn">Boss: ${esc(B.name)}</small>` : ''}<div class="meta">${save.best[id] ? `<span>Infinity best: wave ${save.best[id]}</span>` : ''}${cl}</div>`;
+      b.innerHTML = `<div class="art"></div><b>${esc(M.name)}</b><div class="danger"><span>Danger</span>${pips}</div><p>${esc(M.blurb)}</p>${B ? `<small class="bossn">Boss: ${esc(B.name)}</small>` : ''}<div class="meta">${save.best[id] ? `<span>Infinity best: wave ${save.best[id]}</span>` : ''}${save.rush[id] ? `<span>Boss Rush best: ${save.rush[id]}/10</span>` : ''}${cl}</div>`;
       b.addEventListener('click', () => { a.setSel({ map: id }); a.audio.ui('click'); this.renderMap(); });
       box.appendChild(b);
     }
     const modes = $('modeBtns'); modes.innerHTML = '';
-    for (const [m, label, sub] of [['normal', 'Dungeon', 'Rooms of waves, a boss every 10 waves and a final boss'], ['infinity', 'Infinity', 'Endless waves and a tougher boss every 10 waves']]) {
+    for (const [m, label, sub] of [['normal', 'Dungeon', 'Rooms of waves, a boss every 10 waves and a final boss'], ['infinity', 'Infinity', 'Endless waves and a tougher boss every 10 waves'], ['rush', 'Boss Rush', 'All 10 bosses, one after the other. Each one is tougher!']]) {
       const b = document.createElement('button'); b.className = 'opt' + (s.mode === m ? ' on' : ''); b.disabled = !canPick; b.innerHTML = `<b>${label}</b><small>${sub}</small>`;
       b.addEventListener('click', () => { a.setSel({ mode: m }); a.audio.ui('click'); this.renderMap(); }); modes.appendChild(b);
     }
     const diffs = $('diffBtns'); diffs.innerHTML = ''; diffs.classList.toggle('hidden', s.mode === 'infinity'); $('diffLabel').classList.toggle('hidden', s.mode === 'infinity');
-    const info = { easy: 'Fewer, weaker and slower peas. Standard: 20 waves.', medium: 'The real dungeon. Spitters, biters and brutes. Standard: 30 waves.', hard: 'Huge hordes, elite peas, brutes from wave 6. Standard: 40 waves.' };
+    const info = s.mode === 'rush' ? { easy: 'Weaker bosses that hit softer.', medium: 'The real thing: every boss at full strength by the end.', hard: 'Tougher bosses that hit harder. For heroes only!' }
+      : { easy: 'Fewer, weaker and slower peas. Standard: 20 waves.', medium: 'The real dungeon. Spitters, biters and brutes. Standard: 30 waves.', hard: 'Huge hordes, elite peas, brutes from wave 6. Standard: 40 waves.' };
     for (const d of ['easy', 'medium', 'hard']) {
       const b = document.createElement('button'); b.className = 'opt ' + d + (s.diff === d ? ' on' : ''); b.disabled = !canPick; b.innerHTML = `<b>${DIFF[d].name}</b><small>${info[d]}</small>`;
       b.addEventListener('click', () => { a.setSel({ diff: d }); a.audio.ui('click'); this.renderMap(); }); diffs.appendChild(b);
@@ -241,7 +242,7 @@ export class Lobby {
   }
   // how many waves: a slider (5-100), - / + and a few quick picks; the difficulty's standard is marked
   renderWaves() {
-    const a = this.app, s = a.sel, canPick = !a.net.code || a.net.leader, inf = s.mode === 'infinity', std = DIFF[s.diff].waves, n = s.waves || std;
+    const a = this.app, s = a.sel, canPick = !a.net.code || a.net.leader, inf = s.mode !== 'normal', std = DIFF[s.diff].waves, n = s.waves || std;     // Infinity and Boss Rush have no wave count to pick
     for (const id of ['wavesLabel', 'wavesBox', 'wChips']) $(id).classList.toggle('hidden', inf);
     if (inf) return;
     const R = $('wRange'); R.value = n; R.disabled = !canPick; $('wMinus').disabled = !canPick || n <= WAVES.min; $('wPlus').disabled = !canPick || n >= WAVES.max;

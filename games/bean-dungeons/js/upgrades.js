@@ -118,7 +118,7 @@ export const runProgress = (wave, total) => total > 5 ? Math.max(0, Math.min(1, 
 export function rollUpgrades(player, wave, o = {}) {
   const R = rng(((Math.random() * 1e9) | 0) + wave), m = player.mods;
   const pool = UPGRADES.filter(u => level(m, u.id) < u.max && (!u.need || u.need(player)));
-  const odds = rarityOdds(runProgress(wave, o.total || 0)), out = [];
+  const odds = rarityOdds(o.k ?? runProgress(wave, o.total || 0)), out = [];
   while (out.length < 3 && pool.length) {
     let list = pool;
     if (!o.inf) {

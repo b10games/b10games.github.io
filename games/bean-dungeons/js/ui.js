@@ -9,6 +9,7 @@ import { TOUCH } from './engine.js';
 import { RARITY, SET_INFO, SLOT_NAME, itemName, itemThumb, statText, effectText } from './armor.js';
 import { levelCoins, xpNeed } from './save.js';
 import { LEVEL_REWARDS, KIND_NAME, cosThumb } from './cosmetics.js';
+import { RUSH_N } from './sim.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -66,7 +67,8 @@ export class UI {
       if (game.spec) d.addEventListener('click', () => { game.setWatch(r.id); this.app.audio.ui('click'); });     // watching: tap a name to follow them
       $('party').appendChild(d); this.partyEls.set(r.id, { d, bar: d.querySelector('u') });
     }
-    $('modeTag').textContent = game.cfg.mode === 'infinity' ? 'INFINITY' : (game.cfg.diffName || '').toUpperCase();
+    $('modeTag').textContent = game.cfg.mode === 'infinity' ? 'INFINITY' : game.cfg.mode === 'rush' ? 'BOSS RUSH · ' + (game.cfg.diffName || '').toUpperCase() : (game.cfg.diffName || '').toUpperCase();
+    $('waveWord').textContent = game.cfg.mode === 'rush' ? 'BOSS' : 'WAVE';
     this.rooms = game.map.rooms.length;
     // the 4-piece set bonuses you wear, under your health bar (the ones that recharge show their timer)
     const M = L.mods, B = [];
@@ -88,10 +90,11 @@ export class UI {
       $('specBar').classList.toggle('one', g.remotes.size < 2);
       if (this.partyEls) for (const [id, p] of this.partyEls) p.d.classList.toggle('watch', id === P.id);
     });
-    const inf = g.cfg.mode === 'infinity';
+    const inf = g.cfg.mode === 'infinity', rush = g.cfg.mode === 'rush';
     this.set('wave', g.wave + '|' + g.waveTotal, () => { $('waveNum').textContent = g.wave || '–'; $('waveOf').textContent = inf ? (g.best ? 'BEST ' + g.best : 'ENDLESS') : 'OF ' + (g.waveTotal || '?'); });
-    this.set('room', g.room + '|' + g.roomWave, () => {
+    this.set('room', g.room + '|' + g.roomWave + '|' + g.wave, () => {
       if (inf) { $('rooms').innerHTML = ''; return; }
+      if (rush) { let h = ''; for (let i = 1; i <= RUSH_N; i++) h += `<span class="${i < g.wave ? 'done' : i === g.wave ? 'now' : ''}${i === RUSH_N ? ' boss' : ''}"></span>`; $('rooms').innerHTML = h; return; }
       let h = ''; for (let i = 1; i < this.rooms; i++) { const boss = i === this.rooms - 1; h += `<span class="${i < g.room ? 'done' : i === g.room ? 'now' : ''}${boss ? ' boss' : ''}"></span>`; } $('rooms').innerHTML = h;
     });
     this.set('coins', g.coins, v => { $('runCoins').textContent = v; });
@@ -213,7 +216,7 @@ export class UI {
   // ---------- upgrades every 5 waves ----------
   // info: { inf (Infinity: every card is 100% random), odds (how likely each rarity is right now) }
   showUpgrades(cards, wave, onPick, multi, info = {}) {
-    const box = $('upCards'); box.innerHTML = ''; this.cards = cards; $('upWave').textContent = 'WAVE ' + wave + ' CLEARED'; const tok = this.upTok = (this.upTok || 0) + 1;
+    const box = $('upCards'); box.innerHTML = ''; this.cards = cards; $('upWave').textContent = info.rush ? `BOSS ${wave} OF ${RUSH_N} DEFEATED` : 'WAVE ' + wave + ' CLEARED'; const tok = this.upTok = (this.upTok || 0) + 1;
     $('upWait').classList.add('hidden'); $('upgrades').classList.remove('hidden');
     const od = $('upOdds');
     if (info.inf) od.innerHTML = '<b class="oinf">INFINITY · EVERY CARD IS 100% RANDOM</b>';
@@ -248,15 +251,17 @@ export class UI {
   }
   hidePause() { $('pause').classList.add('hidden'); if (this.g) this.g.paused = false; }
   // ---------- death / results ----------
-  showDeath(multi, inf) { const el = $('death'); el.classList.remove('hidden'); $('deathSub').textContent = multi ? 'A friend can revive you: they stand next to you for 3 seconds.' + (inf ? '' : ' Or you get back up when your team clears this room.') : ''; $('deathRev').classList.remove('on'); }
+  showDeath(multi, mode) { const el = $('death'); el.classList.remove('hidden'); $('deathSub').textContent = multi ? 'A friend can revive you: they stand next to you for 3 seconds.' + (mode === 'infinity' ? '' : mode === 'rush' ? ' Or you get back up when your team beats this boss.' : ' Or you get back up when your team clears this room.') : ''; $('deathRev').classList.remove('on'); }
   hideDeath() { $('death').classList.add('hidden'); }
   results(r) {
     this.hideDeath(); this.hideUpgrades(); this.hidePause();
     const el = $('results'); el.classList.remove('hidden'); el.classList.toggle('win', r.win);
     $('resTitle').textContent = r.win ? 'VICTORY!' : (r.mode === 'infinity' ? 'RUN OVER' : 'DEFEATED');
-    $('resSub').textContent = r.mode === 'infinity' ? `${r.map} · Infinity Mode` : `${r.map} · ${r.diff}`;
-    const best = r.best ? (r.best.isNew ? `<div class="newbest">NEW BEST: WAVE ${r.best.wave}!</div>` : `<div class="best">Best: wave ${r.best.wave}</div>`) : '';
-    $('resStats').innerHTML = `<div><b>${r.wave}</b><span>Wave</span></div><div><b>${r.kills}</b><span>Kills</span></div><div><b>${r.dmg.toLocaleString()}</b><span>Damage</span></div><div class="gold"><b>+${r.coins}</b><span>Coins</span></div>` + best;
+    const rush = r.mode === 'rush';
+    $('resSub').textContent = r.mode === 'infinity' ? `${r.map} · Infinity Mode` : rush ? `${r.map} · Boss Rush · ${r.diff}` : `${r.map} · ${r.diff}`;
+    const best = !r.best ? '' : rush ? (r.best.isNew ? `<div class="newbest">NEW BEST: ${r.best.n} OF ${RUSH_N} BOSSES!</div>` : `<div class="best">Best: ${r.best.n} of ${RUSH_N} bosses</div>`)
+      : r.best.isNew ? `<div class="newbest">NEW BEST: WAVE ${r.best.wave}!</div>` : `<div class="best">Best: wave ${r.best.wave}</div>`;
+    $('resStats').innerHTML = (rush ? `<div><b>${r.beaten | 0}/${RUSH_N}</b><span>Bosses</span></div>` : `<div><b>${r.wave}</b><span>Wave</span></div>`) + `<div><b>${r.kills}</b><span>Kills</span></div><div><b>${r.dmg.toLocaleString()}</b><span>Damage</span></div><div class="gold"><b>+${r.coins}</b><span>Coins</span></div>` + best;
     // the armor you found: already in your bag, you choose what to wear in the lobby
     const loot = (r.loot || []).slice().sort((a, b) => b.rar - a.rar || a.id - b.id);
     $('resLoot').innerHTML = loot.length

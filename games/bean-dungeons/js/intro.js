@@ -19,7 +19,7 @@ export class Intro {
     this.g = g; this.t = 0; this.active = !window.__noIntro && !g.spec; this.skipReq = false;
     this.cc = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 46 };
     this.base = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
-    const map = g.map, R = map.rooms, inf = g.cfg.mode === 'infinity', S = map.start;
+    const map = g.map, R = map.rooms, inf = g.cfg.mode === 'infinity' || g.cfg.mode === 'rush', S = map.start, rush = g.cfg.mode === 'rush';
     this.S = S; this.inf = inf;
     // when each bean drops (in party order, the same on every screen)
     const party = g.cfg.party && g.cfg.party.length ? g.cfg.party : [g.cfg.me];
@@ -57,9 +57,9 @@ export class Intro {
     document.body.classList.add('cine', 'intro');
     $('cineWho').textContent = ''; $('cineName').textContent = '';
     const M = g.map, col = TITLE[g.cfg.map] || ['#8ae8ff', '#3a2a8a'], boss = BOSSES[M.boss];
-    $('icTop').textContent = inf ? 'INFINITY MODE' : `${(g.cfg.diffName || '').toUpperCase()} · ${g.waveTotal} WAVES`;
+    $('icTop').textContent = rush ? `BOSS RUSH · ${(g.cfg.diffName || '').toUpperCase()}` : inf ? 'INFINITY MODE' : `${(g.cfg.diffName || '').toUpperCase()} · ${g.waveTotal} WAVES`;
     const nm = $('icName'); nm.textContent = M.name; nm.style.setProperty('--c1', col[0]); nm.style.setProperty('--c2', col[1]);
-    $('icSub').textContent = inf ? 'Survive as long as you can' : boss ? `${boss.name} waits at the end` : '';
+    $('icSub').textContent = rush ? 'All 10 bosses, one after the other' : inf ? 'Survive as long as you can' : boss ? `${boss.name} waits at the end` : '';
     $('icParty').innerHTML = party.length > 1 ? party.map(p => `<i style="--c:${esc(p.color || '#fff')}">${esc(p.name || 'Bean')}</i>`).join('') : '';
     $('introSkip').textContent = TOUCH ? 'Tap to skip' : 'Press any key to skip';
     this.card = $('introCard'); this.card.classList.remove('show');
@@ -114,6 +114,7 @@ export class Intro {
     if (g.stage.cineCam === this.cc) g.stage.cineCam = null;
     if (skipped) g.flashK = Math.max(g.flashK, 0.35);
     if (g.cfg.mode === 'infinity') g.ui.announce('GO!', 'Survive as long as you can', 'big');
+    else if (g.cfg.mode === 'rush') g.ui.announce('GO!', 'The first boss is coming…', 'big');
     else g.ui.announce('GO!', 'Walk into the first ' + (g.roomWord || 'room'), 'big');
     g.sfx('chime', g.local.x, g.local.z, 0.6);
   }
