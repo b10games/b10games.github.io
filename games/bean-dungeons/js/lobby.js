@@ -92,7 +92,7 @@ export class Lobby {
   hide() { if (this.offOn) this.stage.cam.clearViewOffset(); this.wardK = 0; this.offOn = false; this.on = false; this.grp.visible = false; for (const b of this.beans) b.bean.root.visible = false; $('tags').innerHTML = ''; this.tags = []; $('lobby').classList.add('hidden'); }
   // ---------- the party on the platform ----------
   members() {
-    const a = this.app, me = { id: a.me.id, name: a.me.name, color: a.me.color, wid: a.me.wid, arm: a.me.arm, wl: a.me.wl | 0, cos: a.me.cos, ready: a.me.ready, leader: !a.net.code || a.net.leader, self: true };
+    const a = this.app, me = { id: a.me.id, name: a.me.name, color: a.me.color, wid: a.me.wid, arm: a.me.arm, wl: a.me.wl | 0, cos: a.me.cos, lv: a.save.level, ready: a.me.ready, leader: !a.net.code || a.net.leader, self: true };
     if (!a.net.code) return [me];
     const others = a.net.list().filter(p => p.id !== a.me.id).map(p => ({ ...p, self: false }));
     const mine = a.net.list().find(p => p.id === a.me.id);
@@ -120,7 +120,7 @@ export class Lobby {
       const d = document.createElement('div'); d.className = 'tag' + (p.self ? ' me' : '');
       const net = this.app.net, status = !net.code ? '' : p.run ? '<span class="dun">IN DUNGEON</span>' : p.watch ? '<span class="wtch">WATCHING</span>' : net.live ? '<span class="wait">IN LOBBY</span>'
         : p.leader ? '<span class="lead">LEADER</span>' : p.ready ? '<span class="rdy">READY</span>' : '<span class="wait">NOT READY</span>';
-      d.innerHTML = `<b>${esc(p.name)}</b><small>${wLabel(p)}</small>${status}`;
+      d.innerHTML = `<b>${esc(p.name)}<i class="lvt">LV ${Math.max(1, p.lv | 0)}</i></b><small>${wLabel(p)}</small>${status}`;
       box.appendChild(d); this.tags.push({ d, i });
     });
     this.renderParty(); this.renderPlay();
@@ -188,7 +188,7 @@ export class Lobby {
     const sw = $('pColors'); COLORS.forEach(c => { const b = document.createElement('button'); b.style.background = c; b.dataset.c = c; b.addEventListener('click', () => { a.me.color = c; a.save.set('color', c); a.net.updateProfile(); this.refresh(); this.renderParty(); a.audio.ui('click'); }); sw.appendChild(b); });
   }
   // coins, and how many new pieces of armor wait in your bag
-  renderCoins() { const s = this.app.save, n = s.newCount; $('lCoins').textContent = s.coins.toLocaleString(); $('invNew').textContent = n ? String(n) : ''; }
+  renderCoins() { const s = this.app.save, n = s.newCount; $('lCoins').textContent = s.coins.toLocaleString(); $('invNew').textContent = n ? String(n) : ''; if (this.app.stats) this.app.stats.badge(); }
   renderSummary() {
     const s = this.app.sel, M = MAPS[s.map];
     $('lSummary').innerHTML = `<span class="mapdot ${s.map}"></span><div><b>${esc(M.name)}</b><small>${s.mode === 'infinity' ? 'Infinity Mode' : DIFF[s.diff].name + ' · ' + (s.waves || DIFF[s.diff].waves) + ' waves + boss'}</small></div><i>›</i>`;
@@ -265,7 +265,7 @@ export class Lobby {
     const list = $('pList'); list.innerHTML = '';
     for (const p of n.list()) {
       const d = document.createElement('div'); d.className = 'pl';
-      d.innerHTML = `<span class="dot" style="background:${esc(p.color)}"></span><b>${esc(p.name)}${p.id === a.me.id ? ' (you)' : ''}</b><small>${wLabel(p)}</small>${p.leader ? `<em class="lead">Leader${p.run ? ' · in dungeon' : ''}</em>` : p.run ? '<em class="dun">In dungeon</em>' : p.watch ? '<em class="wtch">Watching</em>' : n.live ? '<em>In lobby</em>' : p.ready ? '<em class="rdy">Ready</em>' : '<em>Not ready</em>'}`;
+      d.innerHTML = `<span class="dot" style="background:${esc(p.color)}"></span><b>${esc(p.name)}${p.id === a.me.id ? ' (you)' : ''}<i class="lvt">LV ${Math.max(1, (p.id === a.me.id ? a.save.level : p.lv) | 0)}</i></b><small>${wLabel(p)}</small>${p.leader ? `<em class="lead">Leader${p.run ? ' · in dungeon' : ''}</em>` : p.run ? '<em class="dun">In dungeon</em>' : p.watch ? '<em class="wtch">Watching</em>' : n.live ? '<em>In lobby</em>' : p.ready ? '<em class="rdy">Ready</em>' : '<em>Not ready</em>'}`;
       if (n.leader && p.id !== a.me.id) { const k = document.createElement('button'); k.className = 'kick'; k.textContent = '✕'; k.title = 'Remove from party'; k.addEventListener('click', () => n.kick(p.id)); d.appendChild(k); }
       list.appendChild(d);
     }

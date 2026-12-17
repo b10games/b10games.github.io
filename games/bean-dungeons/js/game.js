@@ -53,6 +53,7 @@ export class Game {
     this.sold = { n: 0, v: 0 };   // and what your auto-sell rules sold
     this.target = 0; this.lockE = null; this.mkMarker();
     this.abil = new AbilitySystem(this); this.hzfx = new HazardFx(this); this.merch = new Merchant(this); this.revs = new ReviveMarks(this); this.goldT = 0; this.metKinds = new Set(); this.skips = new Set(); this.shopT = 0; this.lastShop = 0;
+    this.tally = { bosses: 0, golden: 0, revives: 0, deaths: 0, ults: 0 }; this.banked = false;     // for your bean's XP and the stats page
     this.beans = [];
     // a friend on an older or newer copy of the game can hold a weapon this copy does not know: show them with the starter sword instead of failing the run
     const party = (cfg.party && cfg.party.length ? cfg.party : [cfg.me]).map(p => WEAPONS[p.wid] ? p : { ...p, wid: 'basic' });
@@ -301,7 +302,7 @@ export class Game {
         if (d.gold) {     // the golden pea is caught: its whole bag bursts open
           fx.burst('coins', d.x, 0.9, d.z, { n: 34, home: true }); fx.burst('magic', d.x, 0.8, d.z, { cols: GOLDC, n: 30 }); fx.ring({ x: d.x, z: d.z, r0: 0.4, r1: 4, dur: 0.6, cols: GOLDC });
           fx.light({ x: d.x, z: d.z, col: '#ffd23f', i: 7, d: 9, dur: 0.6 }); fx.num(d.x, 2.6, d.z, 'JACKPOT! +' + d.coins, 'jackpot'); this.audio.ui('loot', 3); this.stage.punch(2.5);
-          if (d.pid === me) this.ui.toast(`You caught the golden pea! +${d.coins} coins`); else this.ui.toast(`${(this.remotes.get(d.pid) || {}).name || 'Your party'} caught the golden pea! +${d.coins} coins`);
+          if (d.pid === me) { this.tally.golden++; this.ui.toast(`You caught the golden pea! +${d.coins} coins`); } else this.ui.toast(`${(this.remotes.get(d.pid) || {}).name || 'Your party'} caught the golden pea! +${d.coins} coins`);
         }
         this.sfx('zdie', d.x, d.z, 0.9);
         this.kills++; this.addCoins(d.coins);
@@ -319,6 +320,7 @@ export class Game {
       case 'revive': {
         if (d.pid === me && !this.local.alive) { this.local.revive(d.hp); this.dead = false; this.ui.hideDeath(); }
         this.revs.progress(d.pid, 0);
+        if (d.by === me && d.pid !== me) this.tally.revives++;
         if (d.by) {     // a friend got them back up
           const who = id => id === me ? 'You' : (this.remotes.get(id) || {}).name || 'A friend', p = d.pid === me ? this.local : this.remotes.get(d.pid);
           if (p) { fx.burst('heal', p.x, 0.6, p.z, { n: 18 }); fx.ring({ x: p.x, z: p.z, r0: 0.4, r1: 3.2, dur: 0.55, cols: ['#ffffff', '#b8ffb0', '#3aff7a'] }); fx.light({ x: p.x, z: p.z, col: '#7dff8a', i: 5, d: 7, dur: 0.5 }); }
@@ -342,11 +344,11 @@ export class Game {
       case 'skipn': this.merch.skips(d); break;
       case 'shopdone': this.merch.close(); if (this.state === 'shop') this.state = 'play'; break;
       case 'bossroom': this.startBoss(d); break;
-      case 'boss': if (d.a === 'gone') this.endBoss(); else if (this.boss) this.boss.onEvent(d); break;
+      case 'boss': if (d.a === 'gone') { this.endBoss(); this.tally.bosses++; } else if (this.boss) this.boss.onEvent(d); break;
       case 'hz': this.hzfx.on(d); break;     // traps and pea traits of the later dungeons
       case 'win': this.finish(true, d); break;
       case 'lose': this.finish(false, d); break;
-      case 'cine': this.cine.start(d); if (d.pid === me) { this.local.ult = 0; this.local.ultT = 0; this.ultReady = false; } break;
+      case 'cine': this.cine.start(d); if (d.pid === me) { this.tally.ults++; this.local.ult = 0; this.local.ultT = 0; this.ultReady = false; } break;
       case 'spec': if (d.pid !== me) this.ui.toast((d.name || 'A friend') + (this.spec ? ' is watching too' : ' is watching your run!')); break;   // a friend in the lobby started watching
       case 'gone': if (!this.host && d.pid !== me) this.removeRemote(d.pid); break;     // a player left the run (they may still be in the party)
     }
@@ -494,7 +496,7 @@ export class Game {
   endShop() { if (this.state !== 'shop') return; this.skips.clear(); this.emit('shopdone', {}); this.sim.resume(); this.emit('resume', {}); }
   // ---------- death and the end ----------
   onLocalDeath() {
-    this.dead = true; this.clearTarget(); this.ui.showDeath(this.cfg.party && this.cfg.party.length > 1, this.cfg.mode === 'infinity');
+    this.dead = true; this.tally.deaths++; this.clearTarget(); this.ui.showDeath(this.cfg.party && this.cfg.party.length > 1, this.cfg.mode === 'infinity');
     const P = this.sim && this.sim.P.get(this.me); if (P) P.alive = false;
     if (this.host) this.checkLose();
   }
@@ -511,7 +513,23 @@ export class Game {
     const best = this.cfg.mode === 'infinity' ? this.app.save.setBest(this.cfg.map, this.wave) : null;
     // a win only counts as clearing the dungeon on this difficulty with at least its standard number of waves
     if (win) { if (this.waveTotal >= (DIFF[this.cfg.diff] || DIFF.medium).waves) this.app.save.markCleared(this.cfg.map, this.cfg.diff); else this.app.save.stat('wins'); }
-    setTimeout(() => this.app.game === this && this.ui.results({ win, mode: this.cfg.mode, map: this.map.name, diff: this.cfg.diffName, wave: this.wave, coins: this.coins, kills: this.local.stats.kills, dmg: Math.round(this.local.stats.dmg), best, loot: this.found.slice(), sold: this.sold }), win ? 1800 : 1200);
+    const xp = this.bank(win);
+    setTimeout(() => this.app.game === this && this.ui.results({ win, mode: this.cfg.mode, map: this.map.name, diff: this.cfg.diffName, wave: this.wave, coins: this.coins, kills: this.local.stats.kills, dmg: Math.round(this.local.stats.dmg), best, loot: this.found.slice(), sold: this.sold, xp }), win ? 1800 : 1200);
+  }
+  // your bean's XP and the run's numbers for the stats page, once per run (leaving early counts what you did so far).
+  // XP: 1 a pea, 12 a wave, 120 a boss, 40 a golden pea, 30 a friend you got back up, and a bonus for winning
+  bank(win) {
+    if (this.banked || this.spec || !this.local) return null; this.banked = true;
+    const s = this.app.save, st = s.d.stats, T = this.tally, inf = this.cfg.mode === 'infinity', kills = this.local.stats.kills | 0;
+    if (win && !inf) T.bosses++;      // the big boss at the end
+    const cleared = win ? this.wave : Math.max(0, this.wave - 1);
+    st.bosses += T.bosses; st.golden += T.golden; st.revives += T.revives; st.deaths += T.deaths; st.ults += T.ults;
+    st.waves += cleared; st.coins += this.coins | 0; st.armor += this.found.length; st.time += Math.round(this.time || 0); st.maxKills = Math.max(st.maxKills | 0, kills);
+    const wid = this.cfg.me && this.cfg.me.wid; if (WEAPONS[wid]) s.d.wruns[wid] = (s.d.wruns[wid] | 0) + 1;
+    const D = DIFF[this.cfg.diff] || DIFF.medium;
+    let xp = kills + cleared * 12 + T.bosses * 120 + T.golden * 40 + T.revives * 30;
+    if (win && !inf) xp += Math.round(250 * ({ easy: 0.7, medium: 1, hard: 1.5 }[this.cfg.diff] || 1) * clamp((this.waveTotal || D.waves) / D.waves, 0.5, 3));
+    return s.addXp(xp);
   }
   // ---------- target lock: click (PC) or tap (iPad) a pea ----------
   mkMarker() {

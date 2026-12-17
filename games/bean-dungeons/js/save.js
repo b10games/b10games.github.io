@@ -12,13 +12,14 @@ export const BAG = 150;     // pieces of armor you can keep
 // bean level: XP from your runs. xpNeed(l) = the XP from level l to l + 1
 export const MAX_LEVEL = 50;
 export const xpNeed = l => Math.round(150 + l * 45 + l * l * 3.5);
+export const levelCoins = l => 100 + l * 50;      // coins for reaching level l
 export function levelOf(xp) { let l = 1; xp = Math.max(0, Math.floor(+xp || 0)); while (l < MAX_LEVEL && xp >= xpNeed(l)) { xp -= xpNeed(l); l++; } return { lvl: l, xp, need: l < MAX_LEVEL ? xpNeed(l) : 0 }; }
 
 export class Save {
   constructor() {
     let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
     const def = { v: 1, name: 'Bean' + (100 + ((Math.random() * 900) | 0)), color: COLORS[(Math.random() * 5) | 0], coins: 0, owned: ['basic'], wid: 'basic',
-      best: {}, cleared: {}, map: 'crystal', mode: 'normal', diff: 'medium', stats: { kills: 0, runs: 0, wins: 0 }, armor: [], eq: [0, 0, 0, 0, 0], aid: 1, wlvl: {}, tut: { tour: 0, hints: 1, seen: {} },
+      best: {}, cleared: {}, map: 'crystal', mode: 'normal', diff: 'medium', stats: { kills: 0, runs: 0, wins: 0, bosses: 0, golden: 0, revives: 0, deaths: 0, waves: 0, coins: 0, armor: 0, time: 0, maxKills: 0, ults: 0 }, armor: [], eq: [0, 0, 0, 0, 0], aid: 1, wlvl: {}, tut: { tour: 0, hints: 1, seen: {} },
       settings: { q: TOUCH ? 'fast' : 'high', sfx: 0.8, music: 0.5, zoom: 21, hitstop: true, shake: true, nums: true } };
     this.d = Object.assign(def, d || {}); this.d.settings = Object.assign(def.settings, (d && d.settings) || {}); this.d.stats = Object.assign(def.stats, (d && d.stats) || {});
     if (!this.d.owned.includes('basic')) this.d.owned.unshift('basic');
@@ -37,6 +38,8 @@ export class Save {
     for (const id of D.owned) { const l = clamp(wl[id] | 0, 0, WMAX); if (WEAPONS[id] && l > 0) D.wlvl[id] = l; }
     // the wardrobe: what you bought ("hat:party") and what you wear; level rewards are yours once your bean is that level
     D.xp = Math.max(0, Math.floor(+D.xp || 0));
+    for (const k in D.stats) D.stats[k] = Math.max(0, Math.floor(+D.stats[k] || 0));
+    const wr = D.wruns && typeof D.wruns === 'object' ? D.wruns : {}; D.wruns = {}; for (const id in wr) if (WEAPONS[id] && wr[id] > 0) D.wruns[id] = Math.floor(wr[id]);
     D.cosOwn = (Array.isArray(D.cosOwn) ? D.cosOwn : []).filter((k, i, A) => { if (typeof k !== 'string' || A.indexOf(k) !== i) return false; const [kind, id] = k.split(':'), it = cosItem(kind, id); return !!it && !it.lvl; });
     D.cos = cleanCos(D.cos);
     for (const kind of ['hat', 'back', 'pat', 'wsk']) { const k = cosKey(kind); if (D.cos[k] && !this.ownsCos(kind, D.cos[k])) D.cos[k] = ''; }
@@ -127,6 +130,12 @@ export class Save {
   }
   // ---------- bean level and the wardrobe ----------
   get level() { return levelOf(this.d.xp).lvl; }
+  // XP from a run: what happened, for the results screen (the levels you reached and the coins they gave)
+  addXp(n) {
+    n = Math.max(0, Math.round(+n || 0)); const from = levelOf(this.d.xp); this.d.xp += n; const to = levelOf(this.d.xp), ups = []; let coins = 0;
+    for (let l = from.lvl + 1; l <= to.lvl; l++) { ups.push(l); coins += levelCoins(l); }
+    this.d.coins += coins; this.write(); return { gain: n, from, to, ups, coins };
+  }
   ownsCos(kind, id) { const it = cosItem(kind, id); return !!it && (it.lvl ? this.level >= it.lvl : this.d.cosOwn.includes(kind + ':' + id)); }
   buyCos(kind, id) { const it = cosItem(kind, id); if (!it || it.lvl || this.ownsCos(kind, id) || this.d.coins < it.price) return false; this.d.coins -= it.price; this.d.cosOwn.push(kind + ':' + id); this.write(); return true; }
   wearCos(kind, id) { const k = cosKey(kind); if (!k || (id && !this.ownsCos(kind, id))) return false; this.d.cos[k] = id || ''; this.write(); return true; }

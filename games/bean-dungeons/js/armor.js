@@ -631,7 +631,7 @@ function thumbKit() {
     const canvas = document.createElement('canvas');
     const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.setPixelRatio(1); r.setClearColor(0x000000, 0);
-    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.05, 40);
+    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.05, 40); cam.layers.enableAll();     // glowing parts live on the effects layer
     scene.add(new THREE.HemisphereLight('#f4f0ff', '#3a2c4a', 1.5));
     const sun = new THREE.DirectionalLight('#ffffff', 1.9); sun.position.set(2, 4, 5); scene.add(sun);
     const rim = new THREE.DirectionalLight('#9fc0ff', 0.9); rim.position.set(-4, 2, -3); scene.add(rim);

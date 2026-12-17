@@ -965,6 +965,23 @@ body.bossfight #waveBox { display: none; } body.bossfight #bossBar { top: 12px; 
 #resLoot .lnote { font-size: 13px; font-weight: 600; opacity: .75; margin-top: 6px; }
 #resStats .gold b { color: var(--gold); } #resStats .newbest, #resStats .best { grid-column: 1 / -1; font: 400 22px var(--title); color: var(--cyan); background: none; } #resStats .newbest { color: var(--gold); animation: blink .9s infinite; }
 .bank { font-weight: 700; } .bank b { font: 400 22px var(--title); }
+.rin { max-height: calc(100vh - 16px); overflow-y: auto; }
+/* bean XP on the results screen */
+.resxp { background: rgba(255,255,255,.06); border: 2px solid rgba(255,210,63,.35); border-radius: 16px; padding: 10px 14px 12px; text-align: left; }
+.rx-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.rx-lv { font: 400 24px var(--title); letter-spacing: .04em; } .rx-lv span { display: inline-block; color: var(--gold); }
+.resxp.pop .rx-lv span { animation: rxpop .5s cubic-bezier(.2,1.6,.4,1); }
+@keyframes rxpop { 0% { transform: scale(2.2); text-shadow: 0 0 24px #ffd23f; } 100% { transform: none; } }
+.rx-gain { font: 400 20px var(--title); color: #9dffa0; font-style: normal; }
+.rx-bar { height: 14px; border-radius: 99px; background: rgba(0,0,0,.4); overflow: hidden; margin: 6px 0 4px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.12); }
+.rx-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ffb84d, #ffe07a); transform-origin: 0 50%; transform: scaleX(0); box-shadow: 0 0 12px rgba(255,210,63,.7); }
+.rx-num { font: 700 12px var(--ui); opacity: .75; }
+.rx-ups { display: flex; flex-wrap: wrap; gap: 6px; }
+.rx-ups:not(:empty) { margin-top: 8px; }
+.rx-up { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 12px; background: linear-gradient(90deg, rgba(255,210,63,.25), rgba(255,210,63,.06)); animation: lootin .45s cubic-bezier(.2,1.5,.4,1) backwards; }
+.rx-up b { font: 400 17px var(--title); color: var(--gold); white-space: nowrap; } .rx-up:not(.rw) { padding: 4px 10px; gap: 6px; } .rx-up.rw { flex-basis: 100%; } .rx-up.rw b { font-size: 21px; } .rx-up span { display: flex; align-items: center; gap: 4px; font: 700 13px var(--ui); } .rx-up em.coin { width: 15px; height: 15px; }
+.rx-up img { width: 44px; height: 44px; } .rx-up.rw { background: linear-gradient(90deg, rgba(200,107,255,.35), rgba(255,210,63,.12)); border: 2px solid rgba(255,210,63,.6); }
+@media (max-height: 520px) { .rin { padding: 14px 18px; gap: 8px; } #resTitle { font-size: 40px; } .rx-lv { font-size: 20px; } .rx-gain { font-size: 17px; } }
 .rbtns { display: flex; gap: 10px; } .rbtns .btn { flex: 1; font-size: 24px; }
 /* damage numbers */
 #nums { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
@@ -1014,6 +1031,45 @@ body.nonums #nums { display: none; }
   .evsec .pvbox { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
 }
 
+/* ---------- bean level: the badge in the lobby and the stats page ---------- */
+.lvchip { display: inline-flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 5px 12px 7px; cursor: pointer; color: #fff; border-color: rgba(255,210,63,.55); }
+.lvchip b { font: 400 18px var(--title); letter-spacing: .04em; line-height: 1; } .lvchip b span { color: var(--gold); }
+.lvchip .lvbar { display: block; width: 52px; height: 5px; border-radius: 99px; background: rgba(0,0,0,.45); overflow: hidden; }
+.lvchip .lvbar u { display: block; height: 100%; background: linear-gradient(90deg, #ffb84d, #ffe07a); transform-origin: 0 50%; }
+.lvchip:hover { filter: brightness(1.15); }
+#statsPanel .pbox { width: min(860px, 96vw); }
+.sthead { display: flex; align-items: center; gap: 16px; padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,.06); border: 2px solid rgba(255,210,63,.35); }
+.sth-lv { flex: none; width: 86px; height: 86px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: radial-gradient(circle at 40% 30%, #ffe07a, #ff9a1a 70%); color: #3a1a06; box-shadow: 0 0 22px rgba(255,180,58,.55), inset 0 -5px 0 rgba(0,0,0,.18); }
+.sth-lv small { font: 800 11px var(--ui); letter-spacing: .12em; } .sth-lv b { font: 400 40px var(--title); line-height: .95; }
+.sth-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.sth-name { font: 400 26px var(--title); text-shadow: 0 2px 0 rgba(0,0,0,.5); }
+.sth-bar { height: 14px; border-radius: 99px; background: rgba(0,0,0,.4); overflow: hidden; box-shadow: inset 0 0 0 2px rgba(255,255,255,.12); }
+.sth-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffb84d, #ffe07a); transform-origin: 0 50%; box-shadow: 0 0 10px rgba(255,210,63,.6); }
+.sth-main small { display: flex; align-items: center; gap: 4px; font: 700 12.5px var(--ui); opacity: .85; flex-wrap: wrap; } .sth-main small em.coin { width: 14px; height: 14px; }
+.sth-main .sth-how { opacity: .6; font-weight: 600; }
+.strew { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.strw { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 6px 9px; border-radius: 14px; border: 2px solid var(--line); background: rgba(255,255,255,.04); text-align: center; }
+.strw small { font: 800 11px var(--ui); letter-spacing: .1em; opacity: .7; } .strw img { width: 64px; height: 64px; filter: grayscale(.8) brightness(.7); }
+.strw b { font: 400 15px var(--title); line-height: 1.05; } .strw span { font: 700 11px var(--ui); opacity: .7; }
+.strw.got { border-color: #9dffa0; background: rgba(110,255,140,.1); } .strw.got img { filter: none; } .strw.got span { color: #9dffa0; opacity: 1; }
+.strw.next { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255,210,63,.35); } .strw.next small { color: var(--gold); opacity: 1; }
+.strw.coins em.big { width: 52px; height: 52px; margin: 6px 0; }
+.stgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.stt { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; padding: 8px 10px; border-radius: 14px; background: rgba(255,255,255,.06); }
+.stt.wide { grid-column: span 2; } .stt i { grid-row: span 2; font-style: normal; font-size: 26px; text-align: center; } .stt b { font: 400 21px var(--title); line-height: 1.05; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .stt small { font: 700 11px var(--ui); opacity: .65; line-height: 1.15; }
+.stbest { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; }
+.stb { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: rgba(255,255,255,.05); }
+.stb b { flex: 1; font: 400 16px var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .stb em { font: 700 12px var(--ui); font-style: normal; color: var(--cyan); white-space: nowrap; }
+.stb .mapdot { flex: none; }
+.stcl { display: flex; gap: 3px; } .stcl i { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font: 800 11px var(--ui); font-style: normal; background: rgba(255,255,255,.08); opacity: .45; }
+.stcl i.on { opacity: 1; color: #0b0918; } .stcl i.on.easy { background: #7dff8a; } .stcl i.on.medium { background: #ffd23f; } .stcl i.on.hard { background: #ff6a4a; }
+#tags .tag b i.lvt, .pl b i.lvt { display: inline-block; font: 800 10px var(--ui); font-style: normal; vertical-align: 3px; margin-left: 5px; padding: 1px 6px; border-radius: 99px; background: linear-gradient(180deg, #ffe07a, #ff9a1a); color: #3a1a06; letter-spacing: .02em; }
+@media (max-width: 820px), (max-height: 520px) {
+  .lvchip { padding: 4px 9px 6px; } .lvchip b { font-size: 15px; } .lvchip .lvbar { width: 40px; height: 4px; }
+  .sthead { gap: 10px; padding: 8px 10px; } .sth-lv { width: 64px; height: 64px; } .sth-lv b { font-size: 30px; } .sth-name { font-size: 21px; }
+  .strew { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); } .strw img { width: 48px; height: 48px; } .stgrid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px; } .stt b { font-size: 18px; }
+}
+@media (max-width: 440px) { .ltop .lvchip .lvbar { display: none; } }
 /* ---------- the wardrobe ---------- */
 .mbtn.ward { background: linear-gradient(160deg, rgba(63,214,198,.42), rgba(58,154,232,.42)); }
 #wardrobe { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
@@ -1112,7 +1168,7 @@ body.touch .ew-ring kbd { display: none; }
 </div>
 
 <div id="lobby" class="hidden">
-  <div class="ltop"><div class="brand"><b>BEAN</b><span>DUNGEONS</span></div><div class="chip"><em class="coin"></em><span id="lCoins">0</span></div><button id="bHelp" class="chip helpbtn" title="How to play" aria-label="How to play">?</button><button id="lEmo" class="chip helpbtn emobtn" title="Emotes (B)" aria-label="Emotes">😀</button><a class="home" href="/">B10GAMES</a></div>
+  <div class="ltop"><div class="brand"><b>BEAN</b><span>DUNGEONS</span></div><div class="chip"><em class="coin"></em><span id="lCoins">0</span></div><button id="lLvl" class="chip lvchip" title="Your bean level and stats" aria-label="Your bean level and stats"><b>LV <span id="lLvN">1</span></b><i class="lvbar"><u id="lLvF"></u></i></button><button id="bHelp" class="chip helpbtn" title="How to play" aria-label="How to play">?</button><button id="lEmo" class="chip helpbtn emobtn" title="Emotes (B)" aria-label="Emotes">😀</button><a class="home" href="/">B10GAMES</a></div>
   <div class="lside">
     <button id="lSummary" class="summary"></button>
     <button id="bPlay" class="btn play">PLAY</button>
@@ -1143,6 +1199,14 @@ body.touch .ew-ring kbd { display: none; }
     <div class="wval"><b id="wNum">30</b><small id="wInfo"></small></div>
   </div>
   <div id="wChips" class="wchips"></div>
+</div></div>
+
+<div id="statsPanel" class="panel hidden"><div class="pbox"><button class="x">✕</button>
+  <h2>Your bean</h2>
+  <div id="stHead" class="sthead"></div>
+  <h3>Level rewards</h3><div id="stRew" class="strew"></div>
+  <h3>Stats</h3><div id="stGrid" class="stgrid"></div>
+  <h3>Dungeons</h3><div id="stBest" class="stbest"></div>
 </div></div>
 
 <div id="partyPanel" class="panel hidden"><div class="pbox"><button class="x">✕</button>
@@ -1249,7 +1313,7 @@ body.touch .ew-ring kbd { display: none; }
 <button id="mSkip" class="hidden"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" class="bg"/><circle id="mSkipRing" cx="32" cy="32" r="28" class="fg"/></svg><b id="mSkipL">SKIP</b><span class="arr">▶▶</span><em id="mSkipT">45s</em><small id="mSkipN"></small></button>
 <div id="death" class="hidden"><h2>YOU'RE DOWN!</h2><p id="deathSub"></p><div id="deathRev"><b>A friend is reviving you…</b><i></i></div></div>
 <div id="pause" class="hidden"><div class="pin"><h2>PAUSED</h2><p id="pNote"></p><button id="pResume" class="btn orange">Resume</button><button id="pSettings" class="btn ghost">Settings</button><button id="pLeave" class="btn red">Leave run</button></div></div>
-<div id="results" class="hidden"><div class="rin"><h1 id="resTitle"></h1><p id="resSub"></p><div id="resStats"></div><div id="resLoot"></div><p class="bank">Your coins: <em class="coin"></em> <b id="resBank"></b></p><div class="rbtns"><button id="rAgain" class="btn orange">Play again</button><button id="rLobby" class="btn ghost">Lobby</button></div></div></div>
+<div id="results" class="hidden"><div class="rin"><h1 id="resTitle"></h1><p id="resSub"></p><div id="resStats"></div><div id="resXp" class="resxp hidden"></div><div id="resLoot"></div><p class="bank">Your coins: <em class="coin"></em> <b id="resBank"></b></p><div class="rbtns"><button id="rAgain" class="btn orange">Play again</button><button id="rLobby" class="btn ghost">Lobby</button></div></div></div>
 <div id="boot"><div><div class="brand"><b>BEAN</b><span>DUNGEONS</span></div><p>Loading the dungeon…</p></div></div>
 <script src="/account.js" defer></script>
 <script type="module" src="js/main.js"></script>

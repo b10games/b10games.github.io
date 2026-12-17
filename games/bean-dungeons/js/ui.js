@@ -7,6 +7,8 @@ import { icon } from './icons.js';
 import { RARS } from './upgrades.js';
 import { TOUCH } from './engine.js';
 import { RARITY, SET_INFO, SLOT_NAME, itemName, itemThumb, statText, effectText } from './armor.js';
+import { levelCoins, xpNeed } from './save.js';
+import { LEVEL_REWARDS, KIND_NAME, cosThumb } from './cosmetics.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -262,7 +264,37 @@ export class UI {
       : `<h3>ARMOR FOUND <span>0</span></h3><p class="lnote">${r.sold && r.sold.n ? 'Everything you found was auto-sold.' : 'No armor this time. Every wave you clear is another chance!'}</p>`;
     if (r.sold && r.sold.n) $('resLoot').insertAdjacentHTML('beforeend', `<p class="lnote sold">Auto-sold ${r.sold.n} ${r.sold.n > 1 ? 'pieces' : 'piece'} for <b>+${r.sold.v.toLocaleString()}</b> coins</p>`);
     $('resBank').textContent = this.app.save.coins.toLocaleString();
+    this.showXp(r.xp);
     $('rAgain').classList.toggle('hidden', !!(this.app.net && this.app.net.code && !this.app.net.leader));
   }
-  hideResults() { $('results').classList.add('hidden'); }
+  hideResults() { $('results').classList.add('hidden'); clearTimeout(this.xpT); cancelAnimationFrame(this.xpRaf); }
+  // your bean's XP after a run: the bar fills up; every new level flashes LEVEL UP with its coins (and a wardrobe reward when there is one)
+  showXp(x) {
+    const box = $('resXp'); clearTimeout(this.xpT); cancelAnimationFrame(this.xpRaf);
+    if (!x) { box.innerHTML = ''; box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    box.innerHTML = `<div class="rx-top"><b class="rx-lv">LEVEL <span>${x.from.lvl}</span></b><em class="rx-gain">+${x.gain.toLocaleString()} XP</em></div><div class="rx-bar"><i></i></div><small class="rx-num"></small><div class="rx-ups"></div>`;
+    const fill = box.querySelector('.rx-bar i'), lvEl = box.querySelector('.rx-lv span'), num = box.querySelector('.rx-num'), ups = box.querySelector('.rx-ups');
+    const seg = []; for (let l = x.from.lvl; l <= x.to.lvl; l++) seg.push({ l, a: l === x.from.lvl ? x.from.xp : 0, b: l === x.to.lvl ? x.to.xp : 0, need: l === x.to.lvl ? x.to.need : 0 });
+    const needOf = l => l === x.to.lvl ? x.to.need : xpNeed(l);
+    for (const S of seg) { S.need = needOf(S.l); if (S.l !== x.to.lvl) S.b = S.need; }
+    const show = (S, v) => { const f = S.need ? Math.min(1, v / S.need) : 1; fill.style.transform = `scaleX(${f.toFixed(4)})`; num.textContent = S.need ? `${Math.round(v).toLocaleString()} / ${S.need.toLocaleString()} XP to level ${S.l + 1}` : 'MAX LEVEL'; };
+    let i = 0; show(seg[0], seg[0].a);
+    const run = () => {
+      const S = seg[i], dur = (260 + 700 * Math.min(1, (S.b - S.a) / (S.need || 1))) / Math.max(1, seg.length / 3), t0 = performance.now();
+      const tick = now => {
+        const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 2.2); show(S, S.a + (S.b - S.a) * e);
+        if (k < 1) { this.xpRaf = requestAnimationFrame(tick); return; }
+        if (i >= seg.length - 1) return;
+        // a new level!
+        i++; const L = seg[i].l, rw = LEVEL_REWARDS.find(r => r.lvl === L), pic = rw ? cosThumb(rw.kind, rw.it.id, { col: this.app.me.color, wid: this.app.me.wid }) : '';
+        lvEl.textContent = L; box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+        ups.insertAdjacentHTML('beforeend', `<div class="rx-up${rw ? ' rw' : ''}">${pic ? `<img src="${pic}" alt="">` : ''}<b>LEVEL ${L}!</b><span><em class="coin"></em>+${levelCoins(L).toLocaleString()}${rw ? ` · ${esc(rw.it.name)} for your wardrobe!` : ''}</span></div>`);
+        this.app.audio.ui(rw ? 'evolve' : 'upgrade'); $('resBank').textContent = this.app.save.coins.toLocaleString();
+        this.xpT = setTimeout(run, rw ? 900 : seg.length > 4 ? 260 : 380);
+      };
+      this.xpRaf = requestAnimationFrame(tick);
+    };
+    this.xpT = setTimeout(run, 700);
+  }
 }

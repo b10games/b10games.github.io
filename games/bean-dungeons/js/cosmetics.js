@@ -36,6 +36,9 @@ export const COS_TABS = [['hat', 'Hats'], ['back', 'Back'], ['pat', 'Skins'], ['
 const SHORT = { hat: 'h', back: 'b', pat: 'p', wsk: 'w' };
 export const cosKey = k => SHORT[k];
 export const cosItem = (kind, id) => (COS[kind] || []).find(c => c.id === id) || null;
+// the wardrobe rewards for bean levels: [{ lvl, kind, it }], lowest level first
+export const LEVEL_REWARDS = Object.entries(COS).flatMap(([kind, list]) => list.filter(it => it.lvl).map(it => ({ lvl: it.lvl, kind, it }))).sort((a, b) => a.lvl - b.lvl);
+export const KIND_NAME = { hat: 'hat', back: 'back item', pat: 'skin', wsk: 'weapon skin' };
 // what you wear, as saved and sent to your party: { h: hat, b: back, p: skin, w: weapon skin, x: 1 = armor hidden }
 export function cleanCos(c) {
   const o = { h: '', b: '', p: '', w: '', x: 0 };

@@ -20,6 +20,7 @@ import { applyArmor, packArmor } from './armor.js';
 import { cleanCos } from './cosmetics.js';
 import { Wardrobe } from './wardrobe.js';
 import { Emotes } from './emotes.js';
+import { StatsPage } from './stats.js';
 
 class App {
   constructor() {
@@ -30,13 +31,13 @@ class App {
     this.stage.dist = S.zoom || CAM.dist;
     this.input = new Input(this.canvas, S.keys); this.audio = new Audio(); this.ui = new UI(this);
     this.audio.vol.sfx = S.sfx; this.audio.vol.music = S.music;
-    this.me = { id: Math.random().toString(36).slice(2, 10), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false, arm: packArmor(this.save.equipped()), wl: this.save.wlvl(this.save.d.wid), cos: cleanCos(this.save.d.cos) };
+    this.me = { id: Math.random().toString(36).slice(2, 10), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false, arm: packArmor(this.save.equipped()), wl: this.save.wlvl(this.save.d.wid), cos: cleanCos(this.save.d.cos), lv: this.save.level };
     this.net = new Net(this.me);
     this.sel = { map: MAPS[this.save.d.map] ? this.save.d.map : 'crystal', mode: this.save.d.mode === 'infinity' ? 'infinity' : 'normal', diff: DIFF[this.save.d.diff] ? this.save.d.diff : 'medium' };
     this.sel.waves = runWaves(this.sel.diff, this.save.d.waves);
     this.settings = S; this.game = null; this.lastCfg = null;
     this.lobby = new Lobby(this); this.shop = new Shop(this); this.inv = new Inventory(this); this.tut = new Tutorial(this);
-    this.ward = new Wardrobe(this); this.emotes = new Emotes(this);
+    this.ward = new Wardrobe(this); this.emotes = new Emotes(this); this.stats = new StatsPage(this);
     this.bindNet(); this.bindSettings();
     addEventListener('resize', () => this.resize()); this.resize();
     document.body.classList.toggle('touch', TOUCH);
@@ -109,7 +110,7 @@ class App {
     if (this.inv.on) this.inv.close(true);
     if (this.ward.on) this.ward.close(true);
     this.emotes.closeWheel();
-    for (const id of ['mapPanel', 'partyPanel', 'settings']) $(id).classList.add('hidden');
+    for (const id of ['mapPanel', 'partyPanel', 'settings', 'statsPanel']) $(id).classList.add('hidden');
     this.lobby.hide(); this.stage.cam.clearViewOffset(); this.stage.cineCam = null;
   }
   startRun(cfg) {
@@ -127,6 +128,7 @@ class App {
     if (!this.game) return; const g = this.game, n = this.net;
     if (g.spec) { if (n.code && !n.leader) n.send({ t: 'unwatch' }); }      // you were only watching: nothing to save
     else {
+      if (!g.ended) g.bank(false);      // leaving a run early: the XP for what you did so far
       if (g.cfg.mode === 'infinity' && !g.ended && g.wave > 0) this.save.setBest(g.cfg.map, g.wave);   // leaving an Infinity run still counts
       this.save.stat('kills', g.local.stats.kills);
     }
@@ -160,7 +162,7 @@ class App {
     n.sendTo(id, { t: 'runinfo', ...g.watchInfo() });     // first, so it arrives before the next snapshot
     const p = n.members.get(id); g.emit('spec', { pid: id, name: p ? p.name : 'A friend' });
   }
-  toLobby() { this.endGame(); if (this.shop.on) this.shop.close(); if (this.inv.on) this.inv.close(true); this.lobby.show(); this.lobby.renderCoins(); if (this.net.code) this.net.updateProfile(); }
+  toLobby() { this.endGame(); this.me.lv = this.save.level; if (this.shop.on) this.shop.close(); if (this.inv.on) this.inv.close(true); this.lobby.show(); this.lobby.renderCoins(); if (this.net.code) this.net.updateProfile(); }
   playAgain() { if (!this.lastCfg) return this.toLobby(); const n = this.net; if (n.code && !n.leader) return this.toLobby(); const cfg = { ...this.lastCfg, seed: (Math.random() * 1e9) | 0, party: this.partyList() }; if (n.code) n.send({ t: 'start', cfg }); this.startRun(cfg); }
   leaveRun() { const n = this.net; if (n.code && this.game && !this.game.spec) { if (n.leader) n.send({ t: 'runend' }); else n.send({ t: 'quit' }); } this.toLobby(); }
   // the shop (from the inventory's "See E live" its back button goes back to the inventory)
