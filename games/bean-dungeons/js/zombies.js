@@ -1,5 +1,5 @@
-// Zombie peas: dark green, rotten and very grumpy. Ten different models (lopsided eyes, a huge biting
-// jaw, half a head missing, a wilted sprout, a cyclops, one still stuck in its pod...). Bite marks are
+// Zombie peas: dark green, rotten and very grumpy. Ten rotten models (lopsided eyes, a huge biting
+// jaw, half a head missing, a wilted sprout, a cyclops, one still stuck in its pod...), the golden pea, and the medic, guard, twin (and its halves), bomber and flyer. Bite marks are
 // placed at random on every single pea: the shader dents the body and paints the bite a lighter green.
 // All peas of one model are drawn with one instanced mesh; walking, attacking, flinching, stuns, freezing,
 // dying and rising from the ground are all animated in the vertex shader, so a whole horde stays cheap.
@@ -179,6 +179,75 @@ const MODELS = [
     arm(L, 1, { col: G1, hand: G2 }); arm(L, -1, { col: G1, hand: G2 }); legs(L, { col: G2, foot: '#a8700a' });
   } }
 ];
+MODELS.push(
+  { name: 'Medic', size: 1, build(L) {       // heals the peas around it: a glowing green halo, a head bandage, a twig staff with a glowing bud
+    L.push(part(bodyGeo([{ dir: [-0.4, 0.2, 0.9], ang: 0.2, depth: 0.06 }]), GREEN, { body: true }));
+    eye(L, -18, 14, 0.1, { lid: 0.45 }); eye(L, 18, 14, 0.1, { lid: 0.45 }); mouth(L, 0, -14, 0.1, 0.04);
+    const top = BODY_Y + BODY_R, hp = [0, top, 0];
+    L.push(part(place(new THREE.TorusGeometry(0.27, 0.035, 6, 24), 0, top + 0.2, 0, Math.PI / 2), '#9aff6a', { glow: 1.3, part: 6, pivot: hp }));
+    L.push(part(place(new THREE.TorusGeometry(BODY_R * 0.92, 0.06, 6, 22), 0, BODY_Y + 0.24, 0, Math.PI / 2 + 0.12), '#e8e2cc'));
+    const [px, py, pz] = onBody(28, 30, BODY_R, 0.02); L.push(part(place(new THREE.BoxGeometry(0.05, 0.16, 0.03), px, py, pz, 0, 0.5, 0), '#5aff6a', { glow: 0.9 })); L.push(part(place(new THREE.BoxGeometry(0.16, 0.05, 0.03), px, py, pz, 0, 0.5, 0), '#5aff6a', { glow: 0.9 }));
+    const piv = [0.44, BODY_Y + 0.02, 0.06];
+    L.push(part(place(capsule(0.03, 0.95), 0.52, BODY_Y - 0.05, 0.22), '#6a4a2a', { part: 1, pivot: piv }));
+    L.push(part(place(sph(0.09, 12, 10), 0.52, BODY_Y + 0.5, 0.22), '#7dff4a', { glow: 1.4, part: 1, pivot: piv }));
+    for (const s of [-1, 1]) L.push(part(place(sph(1, 8, 6), 0.52 + s * 0.08, BODY_Y + 0.42, 0.22, 0, 0, s * 0.8, 0.07, 0.025, 0.04), '#5a9a2a', { part: 1, pivot: piv }));
+    arm(L, 1); arm(L, -1); legs(L);
+  } },
+  { name: 'Guard', size: 1.14, build(L) {     // a pot for a helmet and a big round shield in front: hit it from the side or the back
+    L.push(part(bodyGeo([]), '#3a6a2a', { body: true }));
+    eye(L, -17, 12, 0.08, { pupil: 0.6, lookY: -3 }); eye(L, 17, 12, 0.08, { pupil: 0.6, lookY: -3 }); brow(L, -17, 22, -0.45, 0.14); brow(L, 17, 22, 0.45, 0.14);
+    mouth(L, 0, -18, 0.14, 0.04); teeth(L, -8, 8, -13, 3, 0.05, { flip: true });
+    const top = BODY_Y + BODY_R;
+    L.push(part(place(sph(BODY_R * 1.06, 18, 10, 0, TAU, 0, Math.PI / 2), 0, BODY_Y + 0.12, 0), '#8a9098'));
+    L.push(part(place(new THREE.TorusGeometry(BODY_R * 1.04, 0.045, 6, 24), 0, BODY_Y + 0.12, 0, Math.PI / 2), '#5a5e66'));
+    L.push(part(place(capsule(0.03, 0.08), 0, top + 0.14, 0), '#5a5e66'));
+    // the shield, held in front
+    const sx = -0.1, sy = BODY_Y - 0.1, sz = 0.6;
+    L.push(part(place(new THREE.CylinderGeometry(0.46, 0.46, 0.07, 22), sx, sy, sz, Math.PI / 2), '#8a5a2a'));
+    L.push(part(place(new THREE.TorusGeometry(0.46, 0.05, 6, 24), sx, sy, sz + 0.01), '#a0a6b0'));
+    for (const a of [0, Math.PI / 2]) L.push(part(place(new THREE.BoxGeometry(0.86, 0.06, 0.04), sx, sy, sz + 0.04, 0, 0, a), '#6a4220'));
+    L.push(part(place(sph(0.11, 12, 8), sx, sy, sz + 0.06, 0, 0, 0, 1, 1, 0.6), '#c8ccd4'));
+    arm(L, 1, { len: 0.3, r: 0.09 }); arm(L, -1, { len: 0.3, r: 0.09 }); legs(L);
+  } },
+  { name: 'Twin', size: 1.04, build(L) {      // two halves sewn together, one face on each: it splits in two when it dies
+    L.push(part(bodyGeo([]), GREEN, { body: true }));
+    for (let i = 0; i < 9; i++) { const ay = -50 + i * 15, [x, y, z] = onBody(0, ay, BODY_R, 0.005); L.push(part(place(new THREE.BoxGeometry(0.03, 0.13, 0.03), x, y, z, -ay * Math.PI / 180, 0, 0), '#1a2a12')); }
+    for (let i = 0; i < 5; i++) { const [x, y, z] = onBody(0, -30 + i * 20, BODY_R, 0.01); L.push(part(place(new THREE.BoxGeometry(0.16, 0.02, 0.02), x, y, z, 0, 0, 0.3 * (i % 2 ? 1 : -1)), '#d8d0b0')); }
+    eye(L, -26, 16, 0.13, { lookX: -4 }); eye(L, 26, 10, 0.08, { pupilCol: '#ff4a3a', glow: 0.6, pupil: 0.6 });
+    mouth(L, -24, -14, 0.1, 0.06); mouth(L, 24, -18, 0.08, 0.04); teeth(L, -30, -18, -10, 2, 0.05, { flip: true });
+    arm(L, 1); arm(L, -1); legs(L);
+  } },
+  { name: 'Bomber', size: 1, build(L) {       // a red bomb of a pea with a lit fuse on top and a crazy grin: kill it from afar
+    L.push(part(bodyGeo([]), '#b8341a', { glow: 0.05 }));
+    for (const ay of [-12, 30]) L.push(part(place(new THREE.TorusGeometry(BODY_R * Math.cos(ay * Math.PI / 180) * 1.005, 0.03, 5, 24), 0, BODY_Y + BODY_R * Math.sin(ay * Math.PI / 180), 0, Math.PI / 2), '#3a3a40'));
+    eye(L, -18, 14, 0.13, { pupil: 0.25, lookX: 5 }); eye(L, 18, 14, 0.13, { pupil: 0.25, lookX: -5 });
+    mouth(L, 0, -16, 0.24, 0.07); teeth(L, -22, 22, -13, 7, 0.06, { flip: true });
+    const top = BODY_Y + BODY_R, fp = [0, top - 0.02, 0];
+    L.push(part(place(new THREE.CylinderGeometry(0.11, 0.13, 0.1, 10), 0, top, 0), '#3a3a40'));
+    L.push(part(place(capsule(0.025, 0.2), 0.05, top + 0.17, 0, 0, 0, -0.35), '#c8b080', { part: 6, pivot: fp }));
+    L.push(part(place(sph(0.07, 10, 8), 0.1, top + 0.3, 0), '#ffd23f', { glow: 2, part: 6, pivot: fp }));
+    arm(L, 1, { col: '#a02a14', hand: '#7a2010' }); arm(L, -1, { col: '#a02a14', hand: '#7a2010' }); legs(L, { col: '#5a1a0a', foot: '#3a1208' });
+  } },
+  { name: 'Flyer', size: 0.9, build(L) {      // flaps two big leaf wings and swoops down on you; huge bug eyes
+    L.push(part(bodyGeo([]), '#4a7a30', { body: true }));
+    eye(L, -24, 18, 0.15, { pupil: 0.3, white: '#e8ffb0' }); eye(L, 24, 18, 0.15, { pupil: 0.3, white: '#e8ffb0' });
+    mouth(L, 0, -12, 0.08, 0.05); teeth(L, -6, 6, -7, 2, 0.05, { flip: true, cone: true });
+    for (const s of [1, -1]) {
+      const piv = [0.16 * s, BODY_Y + 0.26, -0.3], pt = s > 0 ? 7 : 8;
+      L.push(part(place(sph(1, 12, 6), piv[0] + 0.46 * s, piv[1] + 0.1, piv[2] - 0.04, 0, 0, s * 0.35, 0.5, 0.05, 0.26), '#7ac83a', { part: pt, pivot: piv, glow: 0.15 }));
+      L.push(part(place(new THREE.BoxGeometry(0.88, 0.02, 0.02), piv[0] + 0.44 * s, piv[1] + 0.12, piv[2] - 0.04, 0, 0, s * 0.35), '#3a6a1a', { part: pt, pivot: piv }));
+    }
+    L.push(part(place(capsule(0.02, 0.16), 0, BODY_Y + BODY_R + 0.08, 0.1, 0.5, 0, 0), '#3a5a1a'));
+    arm(L, 1, { len: 0.2, r: 0.05 }); arm(L, -1, { len: 0.2, r: 0.05 }); legs(L);
+  } },
+  { name: 'Half', size: 0.66, build(L) {      // one half of a twin: one eye, a flat cut side, very angry
+    L.push(part(bodyGeo([{ dir: [1, 0, 0], ang: 1.25, depth: 0, flat: true }]), GREEN, { body: true }));
+    eye(L, -14, 14, 0.16, { pupilCol: '#ff4a3a', glow: 0.5, pupil: 0.5 }); brow(L, -14, 30, -0.5, 0.18);
+    mouth(L, -10, -16, 0.12, 0.06); teeth(L, -20, 0, -10, 3, 0.06, { flip: true });
+    for (let i = 0; i < 4; i++) { const [x, y, z] = onBody(70, -30 + i * 20, BODY_R, -0.02); L.push(part(place(new THREE.BoxGeometry(0.03, 0.12, 0.02), x - 0.04, y, z, 0, 0, 0.4), '#d8d0b0')); }
+    arm(L, -1); legs(L);
+  } }
+);
 export const ZOMBIE_MODELS = MODELS;
 export const GOLD_V = 10;    // the golden pea's model
 function buildGeo(i) { const L = []; MODELS[i].build(L); const g = merge(L); g.computeBoundingSphere(); g.boundingSphere.radius = 2.5; g.boundingSphere.center.set(0, 0.8, 0); return g; }
@@ -203,7 +272,8 @@ void zDeform(inout vec3 p, inout vec3 n){
     if (aPart < 2.5) { float s = aPart < 1.5 ? 1. : -1.; R = zRotZ(s * (0.12 + atk * 0.3)) * zRotX(-1.3 + sin(phase + s * 1.57) * 0.3 * walk - atk * 0.8 + sin(phase * 0.5 + s) * 0.07); }
     else if (aPart < 4.5) { float s = aPart < 3.5 ? 0. : 3.14159; R = zRotX(sin(phase + s) * 0.75 * walk); }
     else if (aPart < 5.5) { R = zRotX(atk * 0.7 + abs(sin(phase * 1.3)) * 0.12); }
-    else { R = zRotZ(sin(phase * 0.6) * 0.3 + sin(wob * 40.) * 0.2 * step(0.01, wob)) * zRotX(sin(phase * 0.45) * 0.2); }
+    else if (aPart < 6.5) { R = zRotZ(sin(phase * 0.6) * 0.3 + sin(wob * 40.) * 0.2 * step(0.01, wob)) * zRotX(sin(phase * 0.45) * 0.2); }
+    else { float s = aPart < 7.5 ? 1. : -1.; R = zRotZ(s * (0.3 + sin(phase * 2.4) * 0.75)); }
     p = R * (p - aPivot) + aPivot; n = R * n;
   }
   p.y += abs(sin(phase)) * 0.06 * walk;

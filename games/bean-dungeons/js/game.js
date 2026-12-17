@@ -19,7 +19,10 @@ import { rollUpgrades, applyUpgrade, applyMods, capK, rarityOdds, runProgress } 
 import { Perks, PerkLooks } from './perks.js';
 import { ELEM_COLS, PF } from './fx.js';
 const PAINTS = ['#ff4ad8', '#4a8aff', '#ffd23f', '#5aff7a'];
-const GOLDC = ['#fff6c0', '#ffd23f', '#ff9a1a'];   // the golden pea's sparkles   // paint splats (Paint Brush)
+const GOLDC = ['#fff6c0', '#ffd23f', '#ff9a1a'];   // the golden pea's sparkles
+// the first time a run meets one of the newer kinds of pea, a note says how to beat it
+const KIND_TIP = { bomber: 'Bomb pea! It blows up next to you: hit it from afar or roll out of the red circle.', medic: 'Medic pea! It heals the peas around it: take it out first.',
+  twin: 'Twin pea! When it dies it splits into two angry halves.', guard: 'Shield pea! Its shield blocks hits from the front: hit it from the side or the back.', flyer: 'Flying pea! It swoops down on you from the air.' };   // paint splats (Paint Brush)
 import { dressBean, looksOf, unpackArmor, applyArmor, lootItem, mapSet, salvageValue, itemName, RARITY, SETS } from './armor.js';
 // the colours of the armor effects (splashes, lightning, rends, curses, overclock sparks)
 const ARM_COLS = { water: ['#f0ffff', '#5ae8ff', '#1a8ab8'], shock: ['#ffffff', '#bff4ff', '#3a8aff'], void: ['#ffe0ff', '#d86bff', '#4a1a8a'], sand: ['#fff4d0', '#ffd060', '#a8641a'], gear: ['#fff6d0', '#ffb02a', '#c2400a'] };
@@ -48,7 +51,7 @@ export class Game {
     this.found = [];     // armor you found this run (already in your bag)
     this.sold = { n: 0, v: 0 };   // and what your auto-sell rules sold
     this.target = 0; this.lockE = null; this.mkMarker();
-    this.abil = new AbilitySystem(this); this.hzfx = new HazardFx(this); this.merch = new Merchant(this); this.revs = new ReviveMarks(this); this.goldT = 0; this.skips = new Set(); this.shopT = 0; this.lastShop = 0;
+    this.abil = new AbilitySystem(this); this.hzfx = new HazardFx(this); this.merch = new Merchant(this); this.revs = new ReviveMarks(this); this.goldT = 0; this.metKinds = new Set(); this.skips = new Set(); this.shopT = 0; this.lastShop = 0;
     this.beans = [];
     // a friend on an older or newer copy of the game can hold a weapon this copy does not know: show them with the starter sword instead of failing the run
     const party = (cfg.party && cfg.party.length ? cfg.party : [cfg.me]).map(p => WEAPONS[p.wid] ? p : { ...p, wid: 'basic' });
@@ -106,7 +109,9 @@ export class Game {
     for (const h of hits) {
       const e = h.e; if (!h.rend) sum += h.dmg; crit = crit || h.crit; cx += e.x; cz += e.z;
       const y = 0.9 * (e.scale || 1) + (e.y || 0);
-      if (mine) { if (!h.rend) fx.num(e.x, y + 0.7 * (e.scale || 1), e.z, h.dmg, h.elem, h.crit); e.hit = 1; if (!this.host) { e.kx = (e.kx || 0) + h.kx * Math.min(6, h.kb || 0) * 0.6; e.kz = (e.kz || 0) + h.kz * Math.min(6, h.kb || 0) * 0.6; } }
+      const blk = e.kind === 'guard' && !o.ult && !h.dot && this.guardFront(e, pid);
+      if (mine && blk) { fx.num(e.x, y + 0.7 * (e.scale || 1), e.z, h.dmg * KINDS.guard.guard, 'block', false); this.blockFx(e.x, e.z, true); }
+      if (mine) { if (!h.rend && !blk) fx.num(e.x, y + 0.7 * (e.scale || 1), e.z, h.dmg, h.elem, h.crit); e.hit = 1; if (!this.host) { e.kx = (e.kx || 0) + h.kx * Math.min(6, h.kb || 0) * 0.6; e.kz = (e.kz || 0) + h.kz * Math.min(6, h.kb || 0) * 0.6; } }
       fx.burst('hit', e.x, y, e.z, { cols: o.cols, scale: o.heavy ? 1.25 : 0.85 });
       this.elemBurst(h.elem, e.x, y, e.z);
       if (Math.random() < 0.5) fx.burst('goo', e.x, y, e.z, { n: 3 });
@@ -263,7 +268,8 @@ export class Game {
     const fx = this.fx, me = this.me;
     switch (t) {
       case 'curse': fx.burst('souls', d.x, 0.4, d.z, { n: 3 }); fx.decal({ x: d.x, z: d.z, r: 1.1, dur: 1.8, col: '#7dffb0' }); for (let i = 0; i < 6; i++) fx.spawn({ x: d.x + rand(-0.5, 0.5), y: rand(0.1, 0.6), z: d.z + rand(-0.5, 0.5), vy: rand(0.4, 1.2), life: rand(0.8, 1.4), s0: 0.3, s1: 0.05, col: '#7dffb0', f: PF.flame }); break;
-      case 'spawn': if (d.cursed) { fx.burst('souls', d.x, 0.6, d.z, { n: 2 }); fx.burst('magic', d.x, 0.4, d.z, { cols: ['#e0fff0', '#7dffb0', '#1f6e4a'], n: 10 }); this.sfx('void', d.x, d.z, 0.4); }
+      case 'spawn': if (KIND_TIP[d.kind] && !this.metKinds.has(d.kind)) { this.metKinds.add(d.kind); this.ui.toast(KIND_TIP[d.kind]); }
+        if (d.cursed) { fx.burst('souls', d.x, 0.6, d.z, { n: 2 }); fx.burst('magic', d.x, 0.4, d.z, { cols: ['#e0fff0', '#7dffb0', '#1f6e4a'], n: 10 }); this.sfx('void', d.x, d.z, 0.4); }
         fx.decal({ x: d.x, z: d.z, r: 0.9 * (d.elite ? 1.4 : 1), dur: 0.8, col: d.elite ? '#b46bff' : d.cursed ? '#7dffb0' : '#5aff3a' }); fx.burst('dust', d.x, 0, d.z, { n: 5, col: '#3a4a2a' }); fx.burst('goo', d.x, 0.2, d.z, { n: 4 }); if (Math.random() < 0.3) this.sfx('spawn', d.x, d.z, 0.6); if (d.elite) fx.burst('magic', d.x, 0.3, d.z, { cols: ELEM_COLS.void, n: 8 }); break;
       case 'tele': if (d.pid && d.pid !== me && !(this.spec && d.pid === this.watchId)) break; if (d.shape === 'circle') fx.decal({ x: d.x, z: d.z, r: d.r, hole: d.hole, dur: d.dur, col: d.col }); else fx.decal({ x: d.x, z: d.z, w: d.w, l: d.l, yaw: d.yaw, dur: d.dur, col: d.col, a: d.soft ? 0.6 : 1 }); if (d.r > 2.5 || d.l > 6) this.sfx('warn', d.x, d.z, 0.5); break;
       case 'eatk':
@@ -271,6 +277,7 @@ export class Game {
         if (d.phase === 'bite') { const e = this.findE(d.id); if (e) this.sfx('bite', e.x, e.z, 0.7); }
         if (d.phase === 'slam') { fx.ring({ x: d.x, z: d.z, r0: 0.5, r1: d.r, dur: 0.45, cols: ['#ffffff', '#9a8a6a', '#4a3a2a'] }); fx.burst('dust', d.x, 0, d.z, { n: 12, scale: 1.4 }); fx.burst('debris', d.x, 0, d.z, { n: 8 }); this.sfx('slam', d.x, d.z, 0.8); this.shake(0.5, d.x, d.z, false); }
         if (d.phase === 'lunge') { const e = this.findE(d.id); if (e) { fx.burst('dust', e.x, 0, e.z, { n: 4 }); this.sfx('bite', e.x, e.z); } }
+        if (d.phase === 'fuse') { fx.burst('sparks', d.x, 1.3, d.z, { n: 12, cols: ['#fff0c0', '#ffd23f', '#ff6a1a'] }); fx.light({ x: d.x, y: 1.3, z: d.z, col: '#ff7a2a', i: 3, d: 6, dur: d.dur }); this.sfx('fizz', d.x, d.z, 0.8); this.sfx('charge', d.x, d.z, 0.4); }
         break;
       case 'phit': if (d.pid === me) this.local.onHit(d); else { const r = this.remotes.get(d.pid); if (r) r.bean.hit(0.8); } break;
       case 'eproj': this.addEProj(d); this.sfx('spit', d.x, d.z, 0.7); break;
@@ -285,9 +292,10 @@ export class Game {
         else if (el === 'shock') { fx.burst('shock', d.x, 0.8, d.z, { n: 6 }); fx.burst('sparks', d.x, 0.8, d.z, { n: 6, cols: ELEM_COLS.shock }); this.sfx('zap', d.x, d.z, 0.4); }
         else { fx.burst('goo', d.x, 0.8, d.z, { n: 8, scale: 1.1 }); fx.burst('poison', d.x, 0.5, d.z, { n: 4 }); this.sfx('splat', d.x, d.z, 0.6); }
         break; }
-      case 'hit': if (d.pid !== me || d.dot || d.u || d.r) { const e = this.findE(d.id); const x = e ? e.x : d.x, z = e ? e.z : d.z; fx.num(x, 1.6 + (e && e.y || 0) + (d.u ? 0.6 : 0), z, d.dmg, d.u ? d.elem + ' ult' : d.dot ? d.elem + ' dot' : d.elem + (d.pid === me ? '' : ' other'), d.crit); if (!d.dot && e) { e.hit = 1; this.elemBurst(d.elem, x, 0.9, z); } } break;
+      case 'hit': if (d.pid !== me || d.dot || d.u || d.r) { const e = this.findE(d.id); const x = e ? e.x : d.x, z = e ? e.z : d.z; fx.num(x, 1.6 + (e && e.y || 0) + (d.u ? 0.6 : 0), z, d.dmg, d.u ? d.elem + ' ult' : d.dot ? d.elem + ' dot' : d.b ? 'block' + (d.pid === me ? '' : ' other') : d.elem + (d.pid === me ? '' : ' other'), d.crit); if (!d.dot && e) { e.hit = 1; this.elemBurst(d.elem, x, 0.9, z); } } if (d.b && d.pid !== me) this.blockFx(d.x, d.z, false); break;
       case 'die': {
-        fx.burst('goo', d.x, 0.6, d.z, { n: 14, scale: 1.3 }); fx.burst('dust', d.x, 0, d.z, { n: 4 }); fx.burst('coins', d.x, 0.6, d.z, { n: Math.min(8, 2 + d.coins), home: true });
+        fx.burst('goo', d.x, 0.6, d.z, { n: 14, scale: 1.3 }); fx.burst('dust', d.x, 0, d.z, { n: 4 }); if (d.coins > 0) fx.burst('coins', d.x, 0.6, d.z, { n: Math.min(8, 2 + d.coins), home: true });
+        if (d.kind === 'twin') { fx.burst('goo', d.x, 0.8, d.z, { n: 18, scale: 1.4 }); this.sfx('splat', d.x, d.z, 0.8); }
         if (d.elite) fx.burst('magic', d.x, 0.6, d.z, { cols: ELEM_COLS.void, n: 14 });
         if (d.gold) {     // the golden pea is caught: its whole bag bursts open
           fx.burst('coins', d.x, 0.9, d.z, { n: 34, home: true }); fx.burst('magic', d.x, 0.8, d.z, { cols: GOLDC, n: 30 }); fx.ring({ x: d.x, z: d.z, r0: 0.4, r1: 4, dur: 0.6, cols: GOLDC });
@@ -321,6 +329,11 @@ export class Game {
       case 'golden': fx.burst('magic', d.x, 0.6, d.z, { cols: GOLDC, n: 26 }); fx.ring({ x: d.x, z: d.z, r0: 0.3, r1: 2.6, dur: 0.5, cols: GOLDC }); this.sfx('chime'); this.audio.ui('loot', 2);
         this.ui.announce('GOLDEN PEA!', 'Catch it before it digs away with its coins!', 'gold'); this.goldT = 0; break;
       case 'gdrip': this.addCoins(d.n); if (!this.spec) this.ui.coinPop(d.n); fx.burst('coins', d.x, 0.9, d.z, { n: Math.min(7, 2 + d.n), home: true }); this.sfx('coin', d.x, d.z, 0.8); break;
+      case 'zboom': this.hzfx.on({ k: 'boom', x: d.x, z: d.z, r: d.r }); break;     // a bomb pea went off
+      case 'zheal': {
+        fx.ring({ x: d.x, z: d.z, r0: 0.4, r1: d.r, dur: 0.5, cols: ['#ffffff', '#b8ff9a', '#3ac84a'] }); fx.burst('heal', d.x, 1.6, d.z, { n: 6 });
+        for (const id of d.ids || []) { const e = this.findE(id); if (e) { fx.burst('heal', e.x, 0.9 + (e.y || 0), e.z, { n: 5 }); } }
+        this.sfx('heal', d.x, d.z, 0.5); break; }
       case 'gesc': fx.burst('dust', d.x, 0.2, d.z, { n: 18, col: '#c9a26a' }); fx.burst('magic', d.x, 0.5, d.z, { cols: GOLDC, n: 14 }); this.sfx('dig', d.x, d.z); this.ui.toast('The golden pea got away!'); break;
       case 'upgrade': if (this.spec) { this.state = 'upgrade'; break; } this.openUpgrades(d.wave); break;     // watching: the run waits while they pick
       case 'resume': this.ui.hideUpgrades(); if (this.state === 'upgrade' || this.state === 'shop') this.state = 'play'; break;
@@ -709,6 +722,9 @@ export class Game {
     }
     E.length = w;
   }
+  // the guard's shield: is the attacker in front of it? (the leader decides for real, this is for what you see)
+  guardFront(e, pid) { const a = pid === this.me ? this.local : this.remotes.get(pid); if (!a) return false; const dx = a.x - e.x, dz = a.z - e.z, d = Math.hypot(dx, dz) || 1; return (dx * Math.sin(e.rot) + dz * Math.cos(e.rot)) / d > 0.42; }
+  blockFx(x, z, mine) { this.fx.burst('sparks', x, 0.9, z, { n: mine ? 10 : 5, cols: ['#ffffff', '#e0e6f0', '#8a9098'] }); this.sfx('clang', x, z, mine ? 0.7 : 0.4); }
   // the golden pea: a trail of sparkles, and an arrow at the edge of the screen when it runs out of sight
   goldFx(dt) {
     let G = null; for (const e of this.enemies) if (e.v === GOLD_V && e.st !== 'dead' && !e.gone && (e.spawn ?? 1) > 0.6) { G = e; break; }

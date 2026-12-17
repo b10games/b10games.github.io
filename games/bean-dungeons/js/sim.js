@@ -10,9 +10,9 @@ export const PAINT_TINT = [[1, 0.3, 0.85], [0.35, 0.55, 1], [1, 0.85, 0.2], [0.4
 
 // Easy / Medium / Hard: how many waves, how soon the nastier peas show up, coins, and a challenge factor (k)
 export const DIFF = {
-  easy:   { name: 'Easy',   k: 0.75, waves: 20, perRoom: 4, unlock: { runner: 5, spitter: 8, biter: 11, brute: 15 }, coin: 1 },
-  medium: { name: 'Medium', k: 1.0,  waves: 30, perRoom: 6, unlock: { runner: 3, spitter: 6, biter: 8, brute: 11 }, coin: 1.5 },
-  hard:   { name: 'Hard',   k: 1.15, waves: 40, perRoom: 8, unlock: { runner: 2, spitter: 3, biter: 4, brute: 6 }, coin: 2.2 }
+  easy:   { name: 'Easy',   k: 0.75, waves: 20, perRoom: 4, unlock: { runner: 5, spitter: 8, biter: 11, brute: 15, bomber: 6, twin: 7, medic: 9, guard: 12, flyer: 13 }, coin: 1 },
+  medium: { name: 'Medium', k: 1.0,  waves: 30, perRoom: 6, unlock: { runner: 3, spitter: 6, biter: 8, brute: 11, bomber: 4, twin: 5, medic: 7, guard: 9, flyer: 10 }, coin: 1.5 },
+  hard:   { name: 'Hard',   k: 1.15, waves: 40, perRoom: 8, unlock: { runner: 2, spitter: 3, biter: 4, brute: 6, bomber: 3, twin: 3, medic: 4, guard: 5, flyer: 6 }, coin: 2.2 }
 };
 // how dangerous each dungeon is, easiest first. Lava on Easy (2.95 x 0.75) is still harder than the Graveyard on Hard (1.85 x 1.15).
 // The five later dungeons each step up about a fifth again, and their traps and pea traits make them harder still.
@@ -49,6 +49,15 @@ export const KINDS = {
   biter:   { models: [2], hp: 90, dmg: 18, spd: 2.7, r: 0.58, reach: 5.2, lunge: 6, wind: 0.8, rec: 0.95, cd: 2.9, cost: 2, coin: 4, w: 3 },
   spitter: { models: [8], hp: 55, dmg: 13, spd: 2.1, r: 0.55, reach: 9.5, ranged: true, wind: 0.85, rec: 0.55, cd: 2.9, cost: 2, coin: 4, w: 3 },
   brute:   { models: [6], hp: 340, dmg: 30, spd: 1.95, r: 0.82, reach: 2.7, slam: 3.3, wind: 1.2, rec: 1.05, cd: 3.1, cost: 6, coin: 12, w: 1.5, heavy: true },
+  // five newer kinds: the bomb pea blows itself up next to you, the medic heals the peas around it, the twin splits in
+  // two little halves when it dies, the guard blocks hits from the front with its shield, the leaf-winged flyer swoops
+  bomber:  { models: [14], hp: 60, dmg: 34, spd: 3.5, r: 0.5, reach: 2, wind: 0.9, rec: 0.6, cd: 0.6, cost: 2, coin: 5, w: 2, bomb: { r: 2.7, dr: 2.2, dk: 0.6 } },
+  medic:   { models: [11], hp: 80, dmg: 9, spd: 2.2, r: 0.55, reach: 1.5, wind: 0.6, rec: 0.6, cd: 1.6, cost: 3, coin: 7, w: 1.2, heal: { r: 6, k: 0.14, cd: 2.6 } },
+  twin:    { models: [13], hp: 105, dmg: 13, spd: 2.4, r: 0.6, reach: 1.55, wind: 0.58, rec: 0.6, cd: 1.5, cost: 2, coin: 4, w: 2, split: 2 },
+  guard:   { models: [12], hp: 170, dmg: 17, spd: 1.95, r: 0.66, reach: 1.7, wind: 0.7, rec: 0.8, cd: 1.8, cost: 3, coin: 8, w: 1.5, guard: 0.2, size: 1.14, turn: 2.4 },
+  flyer:   { models: [15], hp: 48, dmg: 10, spd: 3.3, r: 0.45, reach: 1.6, wind: 0.5, rec: 0.55, cd: 1.6, cost: 2, coin: 5, w: 2, fly: 1.35, size: 0.9 },
+  // a twin's half (never part of a wave's mix)
+  pip:     { models: [16], hp: 32, dmg: 8, spd: 4.2, r: 0.4, reach: 1.3, wind: 0.4, rec: 0.45, cd: 1.25, cost: 0, coin: 1, w: 0, size: 0.66 },
   // the golden pea never fights: it runs off with a bag of coins and digs away after a while (never part of a wave's mix)
   golden:  { models: [10], hp: 150, dmg: 0, spd: 5.3, r: 0.5, reach: 0, wind: 1, rec: 1, cd: 99, cost: 0, coin: 0, w: 0, gold: true }
 };
@@ -144,7 +153,7 @@ export class Sim {
     let budget = Math.round((inf ? 5 + w * 1.5 : 4 + w * 1.15) * S.count);
     const eliteW = inf && w % 10 === 5 && w > 10;     // Infinity: an elite wave halfway between two boss waves
     if (eliteW) budget = Math.round(budget * 1.25);
-    const U = inf ? { runner: 2, spitter: 4, biter: 6, brute: 9 } : D.unlock, R = this.R;
+    const U = inf ? { runner: 2, spitter: 4, biter: 6, brute: 9, bomber: 3, twin: 4, medic: 5, guard: 7, flyer: 8 } : D.unlock, R = this.R;
     const pool = Object.keys(KINDS).filter(k => k === 'walker' || w >= U[k]);
     const eliteP = inf ? Math.min(0.32, 0.02 + w * 0.006 + S.elite) : Math.min(0.25, S.elite + w * S.eliteW);
     const list = []; let brutes = 0;
@@ -154,6 +163,7 @@ export class Sim {
       let r = R() * tot, kind = 'walker';
       for (const k of pool) { r -= KINDS[k].w * (k === 'brute' ? bruteW : 1); if (r <= 0) { kind = k; break; } }
       if (kind === 'brute' && brutes >= Math.round((1 + Math.floor(w / 10)) * Math.sqrt(S.N))) kind = 'walker';
+      if (kind === 'medic' && list.filter(s => s.kind === 'medic').length >= 1 + Math.floor(w / 12)) kind = 'walker';
       if (kind === 'brute') brutes++;
       const elite = R() < eliteP && kind !== 'brute' ? true : (kind === 'brute' && inf && w > 20 && R() < 0.3);
       list.push({ kind, elite }); budget -= KINDS[kind].cost * (elite ? 3 : 1);
@@ -210,11 +220,13 @@ export class Sim {
     const dmgMul = (inf ? 1 + 0.035 * (w - 1) : 1 + 0.012 * (w - 1)) * S.dmg * (q.elite ? 1.4 : 1);
     const e = { id: this.nextId++, kind: q.kind, K, v: K.models[(R() * K.models.length) | 0], x: q.x, y: 0, z: q.z, vy: 0, kvx: 0, kvz: 0, rot: R() * TAU,
       max: Math.round(K.hp * hpMul), dmg: K.dmg * dmgMul, spd: K.spd * S.spd * (0.92 + R() * 0.16) * (q.elite ? 1.08 : 1), r: K.r * (q.elite ? 1.2 : 1),
-      elite: !!q.elite, scale: (q.elite ? 1.25 : 1) * (0.94 + R() * 0.12) * (q.kind === 'brute' ? 1.42 : q.kind === 'runner' ? 0.78 : 1),
+      elite: !!q.elite, scale: (q.elite ? 1.25 : 1) * (0.94 + R() * 0.12) * (K.size || (q.kind === 'brute' ? 1.42 : q.kind === 'runner' ? 0.78 : 1)),
       st: 'rise', t: 0, cd: 0.9 + R() * 0.9, tgt: null, tgtT: 0, lx: 0, lz: 0,
       burn: 0, burnD: 0, poison: 0, poisonD: 0, bleed: 0, bleedD: 0, slowT: 0, slowK: 0, freezeT: 0, stunT: 0, shockT: 0, floatT: 0, dotT: 0,
       phase: R() * 10, walk: 0, atk: 0, hit: 0, dead: 0, wob: 0, seed: R(), spawn: 0, tint: [0, 0, 0, 0], hpf: 1, bar: true, boss: false };
     if (q.cursed) { e.cursed = true; e.max = Math.round(e.max * 0.6); }
+    if (q.quick) { e.quick = true; e.spawn = 0.45; if (q.kvx) { e.kvx = q.kvx; e.kvz = q.kvz; } }
+    if (K.heal) e.hcd = 1.5 + R();
     if ((this.trait || q.shade) && !K.gold) traitSpawn(this, e, q);
     if (K.gold) { e.gold = GOLD.t; e.tired = this.R() * 1.5; e.wa = this.R() * TAU; this.emit('golden', { id: e.id, x: e.x, z: e.z }); }
     e.hp = e.max;
@@ -231,7 +243,7 @@ export class Sim {
   }
   stepEnemies(dt) {
     const map = this.map, G = this.grid; G.clear();
-    for (const e of this.enemies) if (e.st !== 'dead' && e.st !== 'rise') { const k = ((e.x / 2) | 0) * 7919 + ((e.z / 2) | 0); (G.get(k) || G.set(k, []).get(k)).push(e); }
+    for (const e of this.enemies) if (e.st !== 'dead' && e.st !== 'rise' && !e.K.fly) { const k = ((e.x / 2) | 0) * 7919 + ((e.z / 2) | 0); (G.get(k) || G.set(k, []).get(k)).push(e); }
     let w = 0;
     for (const e of this.enemies) {
       this.stepEnemy(e, dt, map, G);
@@ -245,7 +257,8 @@ export class Sim {
     e.hit = Math.max(0, e.hit - dt * 5);
     // falling (big hits throw zombies up)
     // lifted by wind (Updraft): it hangs in the air, bobbing and helpless, until the lift runs out or it is slammed down
-    if (e.floatT > 0 && e.st !== 'dead') { e.floatT -= dt; e.y = damp(e.y, (e.K.heavy ? 1.4 : 2.2) + Math.sin(this.t * 3.1 + e.seed * 9) * 0.18, 5, dt); e.vy = 0; }
+    if (K.fly && e.st !== 'dead' && e.st !== 'rise' && !(e.floatT > 0)) { e.y = damp(e.y, (e.st === 'wind' || e.st === 'rec' && e.t > K.rec * 0.5 ? 0.45 : K.fly) + Math.sin(this.t * 2.6 + e.seed * 9) * 0.16, e.st === 'wind' ? 7 : 3.5, dt); e.vy = 0; }
+    else if (e.floatT > 0 && e.st !== 'dead') { e.floatT -= dt; e.y = damp(e.y, (e.K.heavy ? 1.4 : 2.2) + Math.sin(this.t * 3.1 + e.seed * 9) * 0.18, 5, dt); e.vy = 0; }
     else if (e.y > 0 || e.vy > 0) { e.vy -= 30 * dt; e.y += e.vy * dt; if (e.y <= 0) { e.y = 0; e.vy = 0; } }
     if (e.st === 'dead') {
       e.dead += dt / 0.8; e.atk = damp(e.atk, 0, 8, dt); e.walk = 0;
@@ -268,12 +281,18 @@ export class Sim {
       let p = K.gold ? null : e.tgt !== null ? this.P.get(e.tgt) : null;
       if (!K.gold && (!p || !p.alive || e.tgtT <= 0)) { p = this.pickTarget(e); e.tgtT = 0.5; }
       if (K.gold) { const f = this.goldRun(e, dt, map); mx = f.x; mz = f.z; spd *= f.k; if (f.k > 0.05) face = Math.atan2(mx, mz); }
+      if (K.heal) this.medicStep(e, dt);
       else if (e.boss && this.boss) { this.boss.ai(e, p, dt); }
       else if (p) {
         const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1;
         if (e.st === 'move' && e.burrower && maybeDig(this, e, d, dt)) { this.tint(e); return; }
         if (e.st === 'move') {
           if (K.ranged) { const want = d > 8.5 ? 1 : d < 5.5 ? -0.8 : 0.15 * Math.sin(this.t + e.seed * 9); mx = dx / d * want; mz = dz / d * want; }
+          else if (K.heal) {
+            const want = d > 9 ? 0.7 : d < 5 ? -0.9 : 0; mx = dx / d * want; mz = dz / d * want;
+            const f = e.friend !== undefined ? this.byId.get(e.friend) : null;
+            if (f && f.st !== 'dead') { const fx = f.x - e.x, fz = f.z - e.z, fd = Math.hypot(fx, fz) || 1; if (fd > 3) { mx += fx / fd * 0.7; mz += fz / fd * 0.7; } }
+          } else if (K.fly) { const w = Math.sin(this.t * 2.2 + e.seed * 9) * 0.65; mx = dx / d - dz / d * w; mz = dz / d + dx / d * w; }
           else { mx = dx / d; mz = dz / d; }
           face = Math.atan2(dx, dz);
           const reach = K.lunge ? K.reach : K.reach + 0.45;
@@ -292,7 +311,7 @@ export class Sim {
     // separation from other zombies
     let sx = 0, sz = 0;
     const cx = (e.x / 2) | 0, cz = (e.z / 2) | 0;
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    if (!K.fly) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       const L = G.get((cx + i) * 7919 + cz + j); if (!L) continue;
       for (const o of L) { if (o === e) continue; const dx = e.x - o.x, dz = e.z - o.z, d2 = dx * dx + dz * dz, rr = e.r + o.r; if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2), k = (rr - d) / d; sx += dx * k; sz += dz * k; } }
     }
@@ -300,7 +319,7 @@ export class Sim {
     e.x += (mx * spd + e.kvx) * dt + sx * Math.min(1, dt * 8); e.z += (mz * spd + e.kvz) * dt + sz * Math.min(1, dt * 8);
     const kd = Math.exp(-(e.y > 0 ? 1.5 : 7) * dt); e.kvx *= kd; e.kvz *= kd;
     map.collide(e, e.r * 0.85);
-    if (face !== null) e.rot = dampAngle(e.rot, face, e.st === 'wind' ? 6 : 9, dt);
+    if (face !== null) e.rot = dampAngle(e.rot, face, K.turn || (e.st === 'wind' ? 6 : 9), dt);
     e.walk = damp(e.walk, moving && !held ? Math.min(1.2, spd / 2.4) : 0, 8, dt);
     e.phase += dt * (3 + spd * 1.6) * (held ? 0 : 1);
     if (e.st === 'move') e.atk = damp(e.atk, 0, 6, dt);
@@ -308,6 +327,7 @@ export class Sim {
   }
   windUp(e, p, d) {
     const K = e.K; e.st = 'wind'; e.t = K.wind * (e.elite ? 0.85 : 1); e.rot = Math.atan2(p.x - e.x, p.z - e.z); e.hitP = false;
+    if (K.bomb) { this.emit('tele', { shape: 'circle', x: e.x, z: e.z, r: K.bomb.r * (e.elite ? 1.2 : 1), dur: e.t, col: '#ff4a1a' }); this.emit('eatk', { id: e.id, kind: e.kind, phase: 'fuse', dur: e.t, x: e.x, z: e.z }); return; }
     if (K.lunge) this.emit('tele', { shape: 'rect', x: e.x, z: e.z, yaw: e.rot, w: 1.5, l: K.lunge + 1, dur: e.t, col: '#ff3030' });
     else if (K.slam) { e.lx = e.x + Math.sin(e.rot) * 1.3; e.lz = e.z + Math.cos(e.rot) * 1.3; this.emit('tele', { shape: 'circle', x: e.lx, z: e.lz, r: K.slam, dur: e.t, col: '#ff3030' }); }
     else if (K.ranged) this.emit('tele', { shape: 'rect', x: e.x, z: e.z, yaw: e.rot, w: 0.9, l: Math.min(d + 1, 11), dur: e.t, col: { poison: '#7dff4a', ice: '#9ee8ff', void: '#c78bff', fire: '#ff9a3a', water: '#6ae8ff', spark: '#ffc23a', sand: '#f0c070', shock: '#9ae8ff' }[this.projElem] });
@@ -317,6 +337,7 @@ export class Sim {
   strike(e, p) {
     const K = e.K;
     if (K.lunge) { e.st = 'lunge'; e.t = 0.3; this.emit('eatk', { id: e.id, kind: e.kind, phase: 'lunge' }); return; }
+    if (K.bomb) { e.boomed = true; this.boom(e.x, e.z, K.bomb.r * (e.elite ? 1.2 : 1), e.dmg, 0.6); this.kill(e, { self: true }); return; }
     e.st = 'rec'; e.t = K.rec; e.atk = 1;
     if (K.slam) {
       this.emit('eatk', { id: e.id, kind: e.kind, phase: 'slam', x: e.lx, z: e.lz, r: K.slam });
@@ -386,6 +407,7 @@ export class Sim {
     if (h.exe && !e.boss && !h.dot && e.hp < e.max * 0.205) d = Math.max(d, e.hp);   // upgrade: Reaper's Mark (peas under 20% HP die at once)
     if (h.curse && !h.dot) e.curseT = Math.max(e.curseT || 0, 4);   // armor: Sand Curse (15% more damage from everyone)
     if (e.boss && this.boss) d = this.boss.onDamage(e, d, h);
+    const blk = e.K.guard && !h.dot && !h.ult && this.guarded(e, this.P.get(h.pid)); if (blk) d *= e.K.guard;
     d = Math.max(0, d);
     const shielded = e.bub > 0 && !h.dot; if (shielded) d = bubbleAbsorb(this, e, d);
     e.hp -= d; if (!h.dot) e.hit = 1;
@@ -416,15 +438,15 @@ export class Sim {
       if (e.st === 'wind' && k > 4 && !e.K.slam) { e.st = 'rec'; e.t = 0.3; }
     }
     if (e.K.gold && d > 0 && !h.dot) { e.drip = (e.drip || 0) + Math.min(d, e.hp + d) / e.max * GOLD.drip; const n = Math.floor(e.drip); if (n > 0) { e.drip -= n; this.coins += n; this.emit('gdrip', { x: e.x, z: e.z, n, total: this.coins, pid: h.pid }); } }
-    if (!h.silent && !((e.boss || shielded) && d <= 0)) { const ev = { id: e.id, dmg: d, elem: el, crit: !!h.crit, pid: h.pid, dot: !!h.dot, u: h.ult ? 1 : 0, x: e.x, z: e.z }; if (h.rend) ev.r = 1; this.emit('hit', ev); }
+    if (!h.silent && !((e.boss || shielded) && d <= 0)) { const ev = { id: e.id, dmg: d, elem: el, crit: !!h.crit, pid: h.pid, dot: !!h.dot, u: h.ult ? 1 : 0, x: e.x, z: e.z }; if (h.rend) ev.r = 1; if (blk) ev.b = 1; this.emit('hit', ev); }
     if (e.hp <= 0) this.kill(e, h);
     return d;
   }
   kill(e, h) {
     e.hp = 0; e.st = 'dead'; e.dead = 0.001; e.hpf = 0;
     const k = 7 + (h.kb || 0) * 0.6; e.kvx = (h.kx || 0) * k; e.kvz = (h.kz || 0) * k; if (e.y <= 0) e.vy = Math.max(e.vy, 3 + (h.up || 0) * 0.5);
-    this.kills++; const P = this.P.get(h.pid); if (P) { P.kills++; P.ultGain = (P.ultGain || 0) + 30; }
-    const coins = Math.round((e.K.gold ? GOLD.coins + GOLD.perW * this.wave : e.K.coin) * (e.elite ? 3 : 1) * (e.cursed ? 0.5 : 1) * (e.shade ? 0.25 : 1) * (this.mode === 'infinity' ? 1.2 : this.D.coin) * this.S.coin);
+    if (!h.self) this.kills++; const P = this.P.get(h.pid); if (P) { P.kills++; P.ultGain = (P.ultGain || 0) + 30; }
+    const coins = h.self ? 0 : Math.round((e.K.gold ? GOLD.coins + GOLD.perW * this.wave : e.K.coin) * (e.elite ? 3 : 1) * (e.cursed ? 0.5 : 1) * (e.shade ? 0.25 : 1) * (this.mode === 'infinity' ? 1.2 : this.D.coin) * this.S.coin);
     this.coins += coins;
     this.emit('die', { id: e.id, x: e.x, z: e.z, kx: e.kvx, kz: e.kvz, elem: h.elem || 'normal', coins, total: this.coins, pid: h.pid, elite: e.elite, kind: e.kind, boss: e.boss, gold: e.K.gold ? 1 : 0 });
     if (e.boss && this.boss) { if (!this.boss.dead) this.dropLoot({ boss: true }); this.boss.onDeath(e); }
@@ -434,6 +456,8 @@ export class Sim {
       this.queue.push({ kind: e.kind, elite: false, x, z, t: 1.8, cursed: true }); this.emit('curse', { x, z });
     }
     if (this.trait && !e.K.gold) traitKill(this, e, h);
+    if (e.K.bomb && !e.boomed) { e.boomed = true; const B = e.K.bomb, x = e.x, z = e.z, t = 0.45; this.hz.list.push({ k: 'boom', t, age: 0, x, z, r: B.dr, dmg: Math.round(e.dmg * B.dk), pid: h.pid }); this.emit('tele', { shape: 'circle', x, z, r: B.dr, dur: t, col: '#ff4a1a' }); }
+    if (e.K.split && !e.minion) for (let i = 0; i < e.K.split; i++) { const a = e.rot + Math.PI / 2 + i * Math.PI; this.queue.push({ kind: 'pip', elite: false, x: e.x + Math.sin(a) * 0.45, z: e.z + Math.cos(a) * 0.45, t: 0.05, quick: 1, kvx: Math.sin(a) * 5, kvz: Math.cos(a) * 5 }); }
   }
   // the golden pea runs from the nearest players (sliding along walls); it stops to catch its breath now and then,
   // and after a while it digs into the ground and is gone. Returns the way to go and how fast (0..1)
@@ -449,6 +473,24 @@ export class Sim {
     const ahead = (b, L) => map.sample(e.x + Math.sin(b) * L, e.z + Math.cos(b) * L);
     if (ahead(a, 1.8) < 1.1) { const l = ahead(a + 1.1, 1.8), r = ahead(a - 1.1, 1.8); a += l > r ? 1.1 : -1.1; if (ahead(a, 1.4) < 0.8) a += l > r ? 0.9 : -0.9; }
     return { x: Math.sin(a), z: Math.cos(a), k: near < 12 ? 1 : 0.45 };
+  }
+  // the guard: is the attacker in front of its shield?
+  guarded(e, a) { if (!a) return false; const dx = a.x - e.x, dz = a.z - e.z, d = Math.hypot(dx, dz) || 1; return (dx * Math.sin(e.rot) + dz * Math.cos(e.rot)) / d > 0.42; }
+  // the medic: every few seconds it heals every hurt pea around it (not itself); between heals it drifts toward the most hurt one
+  medicStep(e, dt) {
+    const H = e.K.heal; e.hcd -= dt;
+    e.ft = (e.ft || 0) - dt; if (e.ft <= 0) { e.ft = 0.5; let best = null, bw = 0; for (const o of this.enemies) { if (o === e || o.st === 'dead' || o.boss || o.K.gold) continue; const d = Math.hypot(o.x - e.x, o.z - e.z), w = (1 - o.hp / o.max) * (d < 14 ? 1 : 0); if (w > bw) { bw = w; best = o; } } e.friend = best ? best.id : undefined; }
+    if (e.hcd > 0) return;
+    const ids = [], r = H.r * (e.elite ? 1.2 : 1);
+    for (const o of this.enemies) { if (o === e || o.st === 'dead' || o.st === 'rise' || o.boss || o.K.gold || o.hp >= o.max) continue; if (Math.hypot(o.x - e.x, o.z - e.z) < r) { o.hp = Math.min(o.max, o.hp + o.max * H.k * (e.elite ? 1.4 : 1)); ids.push(o.id); } }
+    if (!ids.length) { e.hcd = 0.3; return; }
+    e.hcd = H.cd; this.emit('zheal', { id: e.id, x: e.x, z: e.z, r, ids });
+  }
+  // a bomb pea blows: it hurts the players near it and the peas too
+  boom(x, z, r, dmg, pk) {
+    this.emit('zboom', { x, z, r });
+    for (const p of this.P.values()) if (p.alive && Math.hypot(p.x - x, p.z - z) < r) this.emit('phit', { pid: p.id, dmg, x, z, r: r + 0.6, kind: 'blast', kb: 9, elem: 'fire' });
+    for (const o of this.enemies) { if (o.st === 'dead' || o.boss || o.K.gold) continue; const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz); if (d < r + o.r * 0.5 && d > 0.01) this.damage(o, { dmg: o.max * pk, elem: 'fire', kb: 6, kx: dx / d, kz: dz / d, up: 5 }); }
   }
   escape(e) { if (e.esc || e.st === 'dead') return; e.esc = 0.6; e.hpf = Math.max(0, e.hp / e.max); this.emit('gesc', { id: e.id, x: e.x, z: e.z }); }
   // a player's whole attack (a swing or an ability hit): list of { id, ...h }
