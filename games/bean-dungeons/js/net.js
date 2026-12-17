@@ -2,6 +2,7 @@
 // The party leader's browser is the server: it runs the dungeon simulation, checks every hit and ultimate,
 // and passes each player's messages on to the others. Codes look like BEAN42.
 import { SETS } from './armor.js';
+import { cleanCos } from './cosmetics.js';
 const PREFIX = 'b10games-beandun-';
 const MAX = 4;
 const WORDS = ['BEAN', 'PEAS', 'CAVE', 'GLOW', 'LAVA', 'MOSS', 'RUNE', 'DOOM', 'GOLD', 'SOUP', 'BOLT', 'FANG', 'GRIM', 'JADE', 'MINT', 'NOVA', 'ONYX', 'PODS', 'RUBY', 'SAGE', 'TOMB', 'VINE', 'WISP', 'ZAPS', 'AXES', 'BOOM', 'CLAW', 'DUSK', 'FIRE', 'HERO', 'IRON', 'KING', 'LOOT', 'MAGE', 'OOZE', 'PUNK', 'ROAR', 'STAR', 'TUSK', 'YETI'];
@@ -39,7 +40,7 @@ export class Net {
   runLeft(id) { if (!this.leader || !this.runIds.delete(id)) return; this.sendAll(this.roster()); this.emit('roster'); }
   watch(id, on) { if (!this.leader || (on ? this.watchers.has(id) : !this.watchers.has(id))) return; if (on) this.watchers.add(id); else this.watchers.delete(id); this.sendAll(this.roster()); this.emit('roster'); }
   wants(id) { return !this.inRun || this.runIds.has(id) || this.watchers.has(id); }
-  profile() { return { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, ready: !!this.me.ready, arm: this.me.arm || 0, wl: this.me.wl | 0 }; }
+  profile() { return { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, ready: !!this.me.ready, arm: this.me.arm || 0, wl: this.me.wl | 0, cos: this.me.cos || null }; }
 
   // ---------- create ----------
   create() {
@@ -90,7 +91,7 @@ export class Net {
     conn.on('close', () => { if (id) this.drop(id); });
     conn.on('error', () => { if (id) this.drop(id); });
   }
-  clean(p) { return { name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: String(p.wid || 'basic').slice(0, 12), ready: !!p.ready, arm: cleanArm(p.arm), wl: Math.min(20, Math.max(0, p.wl | 0)) }; }   // weapon level 0..20 (WMAX)
+  clean(p) { return { name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: String(p.wid || 'basic').slice(0, 12), ready: !!p.ready, arm: cleanArm(p.arm), wl: Math.min(20, Math.max(0, p.wl | 0)), cos: cleanCos(p.cos) }; }   // weapon level 0..20 (WMAX)
   drop(id) {
     if (!this.members.has(id)) return;
     const p = this.members.get(id); this.members.delete(id); this.runIds.delete(id); this.watchers.delete(id);

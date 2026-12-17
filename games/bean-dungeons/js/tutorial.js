@@ -186,7 +186,8 @@ export class Tutorial {
       { ic: '🗺️', demo: 'map', hl: ['#lSummary', '#bMap'], tap: ['#bMap'], title: 'Choose a dungeon', text: () => 'Press *Map* to pick a *dungeon*, a *difficulty* and *how many waves*. The 10 dungeons get harder and harder, and *Infinity* never ends.' },
       { ic: '🛒', demo: 'shop', hl: ['#bShop'], title: 'Shop', text: () => 'Peas drop *coins*. Spend them on new *weapons*: every weapon has its own attacks, 3 abilities and an ultimate.' },
       { ic: '🎒', demo: 'inv', hl: ['#bInv'], title: 'Inventory', text: () => 'Peas drop *armor* too. Put it on here, *fuse* pieces into rarer ones and *level up* your weapon to make its abilities evolve.' },
-      { ic: '👥', demo: 'party', hl: ['#bParty'], title: 'Party', text: () => 'Play together with up to *3 friends*: make a party and send them the code.' },
+      { ic: '👒', demo: 'ward', hl: ['#bWard'], title: 'Wardrobe', text: () => 'Buy *hats*, *capes*, *skins* and *weapon skins* with your coins. *HIDE ARMOR* hides how your armor looks, but it still protects you.' },
+      { ic: '👥', demo: 'party', hl: ['#bParty', '#lEmo'], title: 'Party', text: () => `Play together with up to *3 friends*: make a party and send them the code. Press *😀*${tch() ? '' : ' or *B*'} to wave, dance or say *GG*.` },
       { ic: '⚙️', demo: 'settings', hl: ['#bSettings', '#bHelp'], title: 'Settings', text: () => `Graphics, sound and ${tch() ? '*button size*' : '*your keys*'}. Press *Review tutorial* in there, or *?* at the top, to see this tutorial again.` },
       { ic: '⚔️', demo: 'play', hl: ['#bPlay'], title: 'Ready? Press PLAY!', text: () => 'Clear room after room of *waves*, pick an *upgrade* every 5 waves, fight a *boss* every 10 waves and beat the big boss at the end. I\'ll show you the controls in the dungeon!', last: true }
     ];
@@ -217,6 +218,9 @@ export class Tutorial {
         const cs = [me, ...COLORS.filter(c => c !== me).slice(0, 3)];
         return `<div class="tdm dparty"><i class="d-gnd"></i>${cs.map((c, i) => `<i class="d-bean pb${i}" style="--bc:${c};left:${72 + i * 44}px"></i>`).join('')}<b class="d-code">BEAN42</b></div>`;
       }
+      case 'ward':      // HIDE ARMOR flips on and the helmet poofs away, then hats pop on one after another
+        return `<div class="tdm dward"><i class="d-gnd"></i><i class="d-bean" style="--bc:${me}"></i><i class="d-hat hm">🪖</i><i class="d-hat h0">🧢</i><i class="d-hat h1">🎩</i><i class="d-hat h2">👑</i><i class="d-spk">✨</i>`
+          + '<i class="d-tg"><i></i></i><b class="d-tl">HIDE ARMOR</b></div>';
       case 'settings':  // gears turn, sliders slide, and the ? button glows
         return '<div class="tdm dset"><i class="d-gear">⚙️</i><i class="d-gear s">⚙️</i><div class="d-sl" style="top:20px"><small>🔊</small><i><b></b></i></div><div class="d-sl two" style="top:48px"><small>✨</small><i><b></b></i></div><i class="d-q">?</i></div>';
       case 'play': {    // your bean hops along the waves, past an upgrade, to the boss

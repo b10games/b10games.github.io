@@ -651,22 +651,33 @@ export function armorThumb(set, slot, rar, size = 128) {
       MT = MT || T('#ffffff', { vc: true }); MG = MG || G('#ffffff', { vc: true });
       const add = (list, mat, at) => { if (!list.length) return; const geo = merge(list); made.push(geo); for (const p of at) { const m = new THREE.Mesh(geo, mat); m.position.copy(p); grp.add(m); } };
       add(P.body.toon, MT, O); add(P.body.glow, MG, O); const AP = slot === 'gloves' ? GLOVE_POS : ARM_POS; add(P.arm.toon, MT, AP); add(P.arm.glow, MG, AP); const LP = slot === 'legs' ? KNEE_POS : LEG_POS; add(P.leg.toon, MT, LP); add(P.leg.glow, MG, LP);
-      grp.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(grp), c = box.getCenter(new THREE.Vector3()), rad = box.getSize(new THREE.Vector3()).length() / 2;
-      const v = VIEW[slot], dir = new THREE.Vector3(v[0], v[1], v[2]).normalize();
-      K.cam.position.copy(c).addScaledVector(dir, rad / Math.sin(K.cam.fov * Math.PI / 360) * 0.98); K.cam.lookAt(c); K.cam.updateMatrixWorld();
-      K.scene.add(grp); K.r.setSize(size, size, false); K.r.render(K.scene, K.cam);
-      // the ink outline: the silhouette in dark ink, drawn a little around, then the picture on top
-      const src = K.r.domElement, w = Math.max(1, Math.round(size / 56)), S = K.sil, Q = K.out;
-      S.width = Q.width = S.height = Q.height = size;
-      const s = S.getContext('2d'); s.clearRect(0, 0, size, size); s.drawImage(src, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = '#120a1e'; s.fillRect(0, 0, size, size); s.globalCompositeOperation = 'source-over';
-      const q = Q.getContext('2d'); q.clearRect(0, 0, size, size);
-      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; q.drawImage(S, Math.round(Math.cos(a) * w), Math.round(Math.sin(a) * w)); }
-      q.drawImage(src, 0, 0);
-      url = Q.toDataURL('image/png');
+      url = shoot(K, grp, VIEW[slot], size);
     } catch (e) { console.warn('armor picture', e); }
     K.scene.remove(grp); for (const g of made) g.dispose();
   }
+  thumbs.set(key, url); return url;
+}
+// frame a model from a direction, draw it with the ink outline and give back the picture
+function shoot(K, grp, v, size, fill = 0.98) {
+  grp.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(grp), c = box.getCenter(new THREE.Vector3()), rad = box.getSize(new THREE.Vector3()).length() / 2;
+  const dir = new THREE.Vector3(v[0], v[1], v[2]).normalize();
+  K.cam.position.copy(c).addScaledVector(dir, rad / Math.sin(K.cam.fov * Math.PI / 360) * fill); K.cam.lookAt(c); K.cam.updateMatrixWorld();
+  K.scene.add(grp); K.r.setSize(size, size, false); K.r.render(K.scene, K.cam); K.scene.remove(grp);
+  // the ink outline: the silhouette in dark ink, drawn a little around, then the picture on top
+  const src = K.r.domElement, w = Math.max(1, Math.round(size / 56)), S = K.sil, Q = K.out;
+  S.width = Q.width = S.height = Q.height = size;
+  const s = S.getContext('2d'); s.clearRect(0, 0, size, size); s.drawImage(src, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = '#120a1e'; s.fillRect(0, 0, size, size); s.globalCompositeOperation = 'source-over';
+  const q = Q.getContext('2d'); q.clearRect(0, 0, size, size);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; q.drawImage(S, Math.round(Math.cos(a) * w), Math.round(Math.sin(a) * w)); }
+  q.drawImage(src, 0, 0);
+  return Q.toDataURL('image/png');
+}
+// a picture of any small model (the wardrobe's hats, capes, skins and weapon skins), kept by key
+export function objThumb(key, make, view = [0.55, 0.4, 1], size = 112, fill = 0.98) {
+  key = 'o:' + key + '/' + size; if (thumbs.has(key)) return thumbs.get(key);
+  let url = ''; const K = thumbKit();
+  if (K) { let grp = null; try { grp = make(); if (grp) url = shoot(K, grp, view, size, fill); } catch (e) { console.warn('wardrobe picture', e); } if (grp && grp.userData.dispose) grp.userData.dispose(); }
   thumbs.set(key, url); return url;
 }
 export const itemThumb = (it, size) => it ? armorThumb(it.set, it.slot, it.rar, size) : '';

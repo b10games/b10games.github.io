@@ -438,6 +438,14 @@ S.loot = (r, v) => {
 };
 V.equip = 5; BYVAR.equip = true;
 S.equip = (r, v) => { const o = buf(0.45); add(o, metal(0.3, 1500, 0.15), 0, 0.3); add(o, click(r, 3000, 0.005), 0, 0.4); add(o, bell(0.4, midi(76 + v * 2), 0.25 + v * 0.04), 0.05, 0.4); if (v >= 2) add(o, sparkle(r, 0.4, 3 + v * 2, 3000, 6000), 0.05, 0.25); return o; };
+// ===== emotes: little bean voices and tunes =====
+V.emo_wave = 2; V.emo_dance = 1; V.emo_laugh = 2; V.emo_gg = 1; V.emo_flex = 2; V.emo_cry = 2;
+S.emo_wave = r => { const o = buf(0.75); add(o, voice(r, 0.22, glide(380, 520, 0.18), 'a', 'i', { type: 'square', pw: 0.35, env: ahd(0.015, 0.08, 0.12) }), 0, 0.5); add(o, voice(r, 0.32, glide(560, 780, 0.14), 'i', 'i', { type: 'square', pw: 0.35, vib: 0.04, vr: 8, env: ahd(0.01, 0.1, 0.2) }), 0.2, 0.5); add(o, sparkle(r, 0.4, 5, 3000, 6000, { rise: true }), 0.22, 0.22); return o; };
+S.emo_dance = r => { const o = buf(1.4); for (const [m, at] of [[72, 0], [76, 0.13], [79, 0.26], [76, 0.39], [81, 0.52], [79, 0.65], [84, 0.8]]) add(o, wood(0.42, midi(m), 0.32), at, 0.7); add(o, tune(1.4, [[60, 0, 0.6], [65, 0.52, 0.5], [67, 0.8, 0.6]], bell, 0.45), 0, 0.22); for (const at of [0, 0.26, 0.52, 0.8]) add(o, click(r, 2600, 0.006), at, 0.3); return o; };
+S.emo_laugh = r => { const o = buf(0.9); for (let i = 0; i < 5; i++) { const f = 540 - i * 30 + r() * 20; add(o, voice(r, 0.1, glide(f * 1.12, f, 0.08), 'a', 'a', { type: 'square', pw: 0.3, breath: 0.22, env: ahd(0.008, 0.03, 0.06) }), i * 0.13, 0.55 - i * 0.05); } return o; };
+S.emo_gg = r => { const o = buf(1.2); add(o, brass(r, 0.22, 67, { a: 0.02, h: 0.08, t60: 0.15 }), 0, 0.45); add(o, brass(r, 0.7, 72, { a: 0.02, h: 0.3, t60: 0.45 }), 0.18, 0.5); add(o, brass(r, 0.7, 76, { a: 0.02, h: 0.3, t60: 0.45 }), 0.18, 0.35); add(o, sparkle(r, 0.6, 8, 3000, 6500, { rise: true }), 0.2, 0.22); return o; };
+S.emo_flex = r => { const o = buf(0.85); add(o, voice(r, 0.3, glide(150, 132, 0.25), 'o', 'u', { type: 'saw', rough: 0.3, env: ahd(0.04, 0.12, 0.15) }), 0, 0.45); add(o, voice(r, 0.22, glide(200, 265, 0.1), 'a', 'a', { type: 'saw', env: ahd(0.01, 0.06, 0.12) }), 0.32, 0.55); add(o, metal(0.45, 3100, 0.22), 0.36, 0.1); add(o, sparkle(r, 0.4, 5, 4000, 7000), 0.38, 0.28); return o; };
+S.emo_cry = r => { const o = buf(1.3); add(o, voice(r, 1.1, pts([[0, 520], [0.25, 610], [1.1, 360]], true), 'u', 'a', { type: 'square', pw: 0.3, vib: 0.06, vr: 7, env: ahd(0.06, 0.6, 0.4) }), 0, 0.55); return o; };
 S.salvage = r => { const o = buf(0.7); add(o, amp(lp(noise(0.25, r, 'pink'), 1800), ad(0.002, 0.18)), 0, 0.6); add(o, amp(lp(crackle(0.2, r, 400, { len: 0.004 }), 3000), ad(0.005, 0.15)), 0, 0.4); for (let i = 0; i < 3; i++) add(o, bell(0.3, midi(83 + i * 2), 0.18), 0.14 + i * 0.07, 0.35); return o; };
 S.evolve = r => {
   const o = buf(2.6);

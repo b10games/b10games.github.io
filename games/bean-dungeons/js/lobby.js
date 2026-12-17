@@ -1,6 +1,6 @@
 // The 3D lobby: your bean in the middle of a glowing rune platform in front of the dungeon gate, your party
 // beside you (all idling and showing off their weapons), and the menus: Play, Shop, Inventory, Map, Party and Settings.
-import { THREE, clamp, lerp, rand, TAU, T, G, rockGeo, merge, place, tint, fxLayer } from './engine.js';
+import { THREE, clamp, lerp, rand, TAU, T, G, rockGeo, merge, place, tint, fxLayer, smooth } from './engine.js';
 import { Bean } from './bean.js';
 import { WEAPONS, evoCount, topEvo } from './weapons.js';
 import { MAPS, MAP_ORDER } from './maps.js';
@@ -8,9 +8,10 @@ import { BOSSES } from './boss.js';
 import { DIFF, WAVES, wavePlan } from './sim.js';
 import { COLORS } from './save.js';
 import { $, esc } from './ui.js';
-import { dressBean, looksOf, unpackArmor } from './armor.js';
+import { dressAll } from './cosmetics.js';
 
 const SLOTS = [[0, 0.2], [-2.4, -0.7], [2.4, -0.7], [-4.6, -1.9]];
+const _v = new THREE.Vector3();
 const PORTAL_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
 const PORTAL_FS = `uniform float time; varying vec2 vUv;
 void main(){ vec2 p = vUv - 0.5; float r = length(p) * 2.; float a = atan(p.y, p.x);
@@ -28,6 +29,7 @@ export class Lobby {
   constructor(app) {
     this.app = app; this.stage = app.stage; this.t = 0; this.beans = []; this.tags = []; this.anchors = []; this.flourishT = 3;
     this.cam = { pos: new THREE.Vector3(0, 2.5, 10.5), look: new THREE.Vector3(0, 1, 0), fov: 32 };
+    this.ward = false; this.wardK = 0; this.tryCos = null;     // the wardrobe: the camera comes close to your bean
     this.grp = new THREE.Group(); this.stage.scene.add(this.grp); this.grp.visible = false;
     this.build();
     this.bindUI();
@@ -81,10 +83,16 @@ export class Lobby {
     this.refresh(); this.app.audio.setMenu(true);
     $('lobby').classList.remove('hidden'); this.renderSummary(); this.renderCoins();
   }
-  hide() { this.on = false; this.grp.visible = false; for (const b of this.beans) b.bean.root.visible = false; $('tags').innerHTML = ''; this.tags = []; $('lobby').classList.add('hidden'); }
+  // the wardrobe: only your bean, up close (the menus and name tags step aside)
+  setWard(on) {
+    this.ward = !!on; $('lobby').classList.toggle('hidden', this.ward || !this.on); $('tags').classList.toggle('hidden', this.ward);
+    if (!on) this.tryCos = null;
+    this.refresh();
+  }
+  hide() { if (this.offOn) this.stage.cam.clearViewOffset(); this.wardK = 0; this.offOn = false; this.on = false; this.grp.visible = false; for (const b of this.beans) b.bean.root.visible = false; $('tags').innerHTML = ''; this.tags = []; $('lobby').classList.add('hidden'); }
   // ---------- the party on the platform ----------
   members() {
-    const a = this.app, me = { id: a.me.id, name: a.me.name, color: a.me.color, wid: a.me.wid, arm: a.me.arm, wl: a.me.wl | 0, ready: a.me.ready, leader: !a.net.code || a.net.leader, self: true };
+    const a = this.app, me = { id: a.me.id, name: a.me.name, color: a.me.color, wid: a.me.wid, arm: a.me.arm, wl: a.me.wl | 0, cos: a.me.cos, ready: a.me.ready, leader: !a.net.code || a.net.leader, self: true };
     if (!a.net.code) return [me];
     const others = a.net.list().filter(p => p.id !== a.me.id).map(p => ({ ...p, self: false }));
     const mine = a.net.list().find(p => p.id === a.me.id);
@@ -98,10 +106,10 @@ export class Lobby {
       this.beans.push({ bean, tr, id: null, wid: null, col: null, t: rand(2, 6), ready: false });
     }
     this.beans.forEach((B, i) => {
-      const p = list[i]; B.bean.root.visible = !!p && this.on; if (!p) return;
+      const p = list[i]; B.bean.root.visible = !!p && this.on && (!this.ward || i === 0); if (!p) return;
       if (B.col !== p.color) { B.bean.setColor(p.color); B.col = p.color; }
       if (B.wid !== p.wid && WEAPONS[p.wid]) { B.bean.setWeapon(p.wid); B.tr.setCols(WEAPONS[p.wid].col); B.wid = p.wid; if (B.id === p.id) { B.bean.play('twirl', { dur: 0.7 }); } }
-      dressBean(B.bean, looksOf(unpackArmor(p.arm)));     // everybody's armor shows (it only rebuilds when it changed)
+      dressAll(B.bean, p.arm, p.self && this.ward && this.tryCos ? this.tryCos : p.cos);     // everybody's armor (unless hidden) and wardrobe; only rebuilds what changed
       if (p.ready && !B.ready && B.id === p.id) B.bean.play('cheer', { dur: 0.9 });
       B.ready = !!p.ready; B.id = p.id;
       const [x, z] = SLOTS[i]; B.x = x; B.z = z; B.bean.root.position.set(x, 0, z); B.bean.root.rotation.y = -x * 0.06;
@@ -123,11 +131,26 @@ export class Lobby {
     // camera: the beans sit left of centre on wide screens so the menu fits on the right
     const wide = innerWidth > innerHeight * 1.15, ox = wide ? 2.2 : 0;
     this.cam.pos.set(ox + Math.sin(t * 0.21) * 0.35, 2.6 + Math.sin(t * 0.17) * 0.12, 10.6); this.cam.look.set(ox, 1.05, 0); this.cam.fov = wide ? 32 : 40;
+    // the wardrobe: the camera glides close to your bean (left of the panel on wide screens, above it on upright ones)
+    // (the picture slides left of the panel, or up above it on an upright screen, like in the shop)
+    this.wardK = clamp(this.wardK + (this.ward ? dt : -dt) * 2.2, 0, 1);
+    if (this.wardK > 0) {
+      const k = smooth(0, 1, this.wardK), W = innerWidth, H = innerHeight, up = W <= H * 1.1, [mx, mz] = SLOTS[0], sway = Math.sin(t * 0.4) * 0.05;
+      const P = this.wardBox || { left: 0.58, top: 0.44 }, free = Math.max(0.2, P.top - 0.07);      // free part of an upright screen, between the top bar and the panel
+      const d = up ? clamp(3.65 / free, 6.5, 12) : 6.4, cy = 0.98;
+      this.cam.pos.lerp(_v.set(mx + sway, cy + d * 0.1, mz + d), k); this.cam.look.lerp(_v.set(mx, cy, mz), k); this.cam.fov = lerp(this.cam.fov, up ? 40 : 30, k);
+      if (up) S.cam.setViewOffset(W, H, 0, H * clamp(0.5 - (0.07 + P.top) / 2, 0, 0.35) * k, W, H); else S.cam.setViewOffset(W, H, W * clamp(0.5 - P.left / 2, 0, 0.35) * k, 0, W, H);
+      this.offOn = true;
+    } else if (this.offOn) { S.cam.clearViewOffset(); this.offOn = false; }
     S.cineCam = this.cam;
     for (const [i, B] of this.beans.entries()) {
       if (!B.bean.root.visible) continue;
       B.t -= dt;
-      if (B.t <= 0 && !B.bean.acting) { B.t = rand(4, 8); const W = WEAPONS[B.wid] || WEAPONS.basic, r = Math.random(); if (r < 0.45) { const c = W.combo[(Math.random() * W.combo.length) | 0]; B.bean.play(c[0], { dur: c[1] * 1.2, mirror: !!c[2] }); } else if (r < 0.7) B.bean.play('twirl', { dur: 0.8 }); else B.bean.say('happy', 1.2); }
+      if (i === 0 && this.wardK > 0) {     // your bean in the wardrobe: turned by your finger or mouse, no showing off
+        const yaw = this.app.ward.turn(dt), base = -B.x * 0.06; B.bean.root.rotation.y = lerp(base, yaw, smooth(0, 1, this.wardK)); B.t = Math.max(B.t, 1.5);
+        if (!this.ward && this.wardK < 0.02) B.bean.root.rotation.y = base;
+      }
+      else if (B.t <= 0 && !B.bean.acting && !B.bean.emo) { B.t = rand(4, 8); const W = WEAPONS[B.wid] || WEAPONS.basic, r = Math.random(); if (r < 0.45) { const c = W.combo[(Math.random() * W.combo.length) | 0]; B.bean.play(c[0], { dur: c[1] * 1.2, mirror: !!c[2] }); } else if (r < 0.7) B.bean.play('twirl', { dur: 0.8 }); else B.bean.say('happy', 1.2); }
       B.bean.update(dt, { speed: 0, grounded: true });
     }
     for (const tc of this.torches) if (Math.random() < 0.9) { S.fx.burst('fire', tc.x + rand(-0.06, 0.06), tc.y, tc.z, { n: 1, scale: 0.7 }); if (Math.random() < 0.2) S.fx.burst('embers', tc.x, tc.y + 0.2, tc.z, { n: 1 }); }

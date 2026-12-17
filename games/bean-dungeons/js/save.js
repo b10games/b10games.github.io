@@ -4,10 +4,15 @@
 import { TOUCH, clamp } from './engine.js';
 import { WEAPONS, WMAX, wUpCost } from './weapons.js';
 import { SLOTS, RARITY, MAX_LVL, validItem, upCost, salvageValue, score, fusePlan, fuseBase } from './armor.js';
+import { cleanCos, cosItem, cosKey } from './cosmetics.js';
 
 const KEY = 'bean-dungeons-v1';
 export const COLORS = ['#5cc94a', '#e8523a', '#3a9ae8', '#f0b43a', '#b46bff', '#ff6fae', '#3fd6c6', '#f2f2f2', '#ff8a2a', '#8a6a4a'];
 export const BAG = 150;     // pieces of armor you can keep
+// bean level: XP from your runs. xpNeed(l) = the XP from level l to l + 1
+export const MAX_LEVEL = 50;
+export const xpNeed = l => Math.round(150 + l * 45 + l * l * 3.5);
+export function levelOf(xp) { let l = 1; xp = Math.max(0, Math.floor(+xp || 0)); while (l < MAX_LEVEL && xp >= xpNeed(l)) { xp -= xpNeed(l); l++; } return { lvl: l, xp, need: l < MAX_LEVEL ? xpNeed(l) : 0 }; }
 
 export class Save {
   constructor() {
@@ -30,6 +35,11 @@ export class Save {
     // weapon levels: only for weapons you own, 0..WMAX
     const wl = D.wlvl && typeof D.wlvl === 'object' ? D.wlvl : {}; D.wlvl = {};
     for (const id of D.owned) { const l = clamp(wl[id] | 0, 0, WMAX); if (WEAPONS[id] && l > 0) D.wlvl[id] = l; }
+    // the wardrobe: what you bought ("hat:party") and what you wear; level rewards are yours once your bean is that level
+    D.xp = Math.max(0, Math.floor(+D.xp || 0));
+    D.cosOwn = (Array.isArray(D.cosOwn) ? D.cosOwn : []).filter((k, i, A) => { if (typeof k !== 'string' || A.indexOf(k) !== i) return false; const [kind, id] = k.split(':'), it = cosItem(kind, id); return !!it && !it.lvl; });
+    D.cos = cleanCos(D.cos);
+    for (const kind of ['hat', 'back', 'pat', 'wsk']) { const k = cosKey(kind); if (D.cos[k] && !this.ownsCos(kind, D.cos[k])) D.cos[k] = ''; }
     this.t = null; this.write();
   }
   get coins() { return this.d.coins; }
@@ -115,6 +125,12 @@ export class Save {
     if (!dry && n) { this.d.armor = list; this.d.aid = aid; this.write(); }
     return { n, made, gone };
   }
+  // ---------- bean level and the wardrobe ----------
+  get level() { return levelOf(this.d.xp).lvl; }
+  ownsCos(kind, id) { const it = cosItem(kind, id); return !!it && (it.lvl ? this.level >= it.lvl : this.d.cosOwn.includes(kind + ':' + id)); }
+  buyCos(kind, id) { const it = cosItem(kind, id); if (!it || it.lvl || this.ownsCos(kind, id) || this.d.coins < it.price) return false; this.d.coins -= it.price; this.d.cosOwn.push(kind + ':' + id); this.write(); return true; }
+  wearCos(kind, id) { const k = cosKey(kind); if (!k || (id && !this.ownsCos(kind, id))) return false; this.d.cos[k] = id || ''; this.write(); return true; }
+  hideArmor(on) { this.d.cos.x = on ? 1 : 0; this.write(); }
   // ---------- weapon levels ----------
   wlvl(wid) { return this.d.wlvl[wid] | 0; }
   upgradeWeapon(wid) { const l = this.wlvl(wid); if (!this.owns(wid) || l >= WMAX) return false; const c = wUpCost(wid, l); if (this.d.coins < c) return false; this.d.coins -= c; this.d.wlvl[wid] = l + 1; this.write(); return true; }

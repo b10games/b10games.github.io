@@ -2,6 +2,7 @@
 // Solo or as party leader this machine runs the simulation (sim.js) and tells the others what happened;
 // as a party member it sends its own actions and shows what the leader reports.
 import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, rand, TAU, TOUCH, fxLayer } from './engine.js';
+import { dressAll } from './cosmetics.js';
 import { Bean } from './bean.js';
 import { WEAPONS, applyWeaponLvl } from './weapons.js';
 import { buildMap, CUT } from './maps.js';
@@ -23,7 +24,7 @@ const GOLDC = ['#fff6c0', '#ffd23f', '#ff9a1a'];   // the golden pea's sparkles
 // the first time a run meets one of the newer kinds of pea, a note says how to beat it
 const KIND_TIP = { bomber: 'Bomb pea! It blows up next to you: hit it from afar or roll out of the red circle.', medic: 'Medic pea! It heals the peas around it: take it out first.',
   twin: 'Twin pea! When it dies it splits into two angry halves.', guard: 'Shield pea! Its shield blocks hits from the front: hit it from the side or the back.', flyer: 'Flying pea! It swoops down on you from the air.' };   // paint splats (Paint Brush)
-import { dressBean, looksOf, unpackArmor, applyArmor, lootItem, mapSet, salvageValue, itemName, RARITY, SETS } from './armor.js';
+import { unpackArmor, applyArmor, lootItem, mapSet, salvageValue, itemName, RARITY, SETS } from './armor.js';
 // the colours of the armor effects (splashes, lightning, rends, curses, overclock sparks)
 const ARM_COLS = { water: ['#f0ffff', '#5ae8ff', '#1a8ab8'], shock: ['#ffffff', '#bff4ff', '#3a8aff'], void: ['#ffe0ff', '#d86bff', '#4a1a8a'], sand: ['#fff4d0', '#ffd060', '#a8641a'], gear: ['#fff6d0', '#ffb02a', '#c2400a'] };
 
@@ -93,7 +94,7 @@ export class Game {
   mkBean(p, me) {
     const b = new Bean({ color: p.color, ring: true, ringColor: me ? '#ffffff' : p.color });
     b.setWeapon(p.wid); this.stage.scene.add(b.root);
-    if (p.arm) dressBean(b, looksOf(unpackArmor(p.arm)));
+    dressAll(b, p.arm || 0, p.cos);     // armor (unless hidden) and the wardrobe: hat, back, skin, weapon skin
     const tr = this.fx.trail(WEAPONS[p.wid].col, 0.2); b.trailSink = (k, a, c) => tr.sink(k, a, c); b.trail = tr;
     const _sw = b.setWeapon.bind(b); b.setWeapon = (id) => { _sw(id); tr.setCols(WEAPONS[id].col); };
     this.beans.push(b);
@@ -678,7 +679,7 @@ export class Game {
   // leader: what a friend who starts watching needs, to see the run as it is right now
   watchInfo() {
     const c = this.cfg, ids = new Set([this.me, ...this.remotes.keys()]), B = this.boss;
-    return { cfg: { map: c.map, mode: c.mode, diff: c.diff, waves: c.waves, seed: c.seed, party: (c.party || []).filter(p => ids.has(p.id)).map(p => ({ id: p.id, name: p.name, color: p.color, wid: p.wid, arm: p.arm || 0, wl: p.wl | 0 })) },
+    return { cfg: { map: c.map, mode: c.mode, diff: c.diff, waves: c.waves, seed: c.seed, party: (c.party || []).filter(p => ids.has(p.id)).map(p => ({ id: p.id, name: p.name, color: p.color, wid: p.wid, arm: p.arm || 0, wl: p.wl | 0, cos: p.cos || null })) },
       st: { wave: this.wave, room: this.room, total: this.waveTotal, roomWave: this.roomWave, coins: this.coins, kills: this.kills, state: this.state, gates: (this.map.gates || []).map(G => G.closed ? 1 : 0),
         boss: B && !B.dead && this.bossD ? this.bossD : null, bs: B ? [B.shield ? 1 : 0, B.enraged ? 1 : 0] : 0 } };
   }

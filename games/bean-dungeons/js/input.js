@@ -5,9 +5,9 @@ import { TOUCH, clamp } from './engine.js';
 
 // the actions you can put on keys, in the order Settings lists them; each has two keys
 export const ACTIONS = [['up', 'Move up'], ['left', 'Move left'], ['down', 'Move down'], ['right', 'Move right'], ['attack', 'Attack'], ['jump', 'Jump'],
-  ['dodge', 'Dodge roll'], ['E', 'Ability E'], ['R', 'Ability R'], ['T', 'Ability T'], ['V', 'Ultimate'], ['pause', 'Menu']];
+  ['dodge', 'Dodge roll'], ['E', 'Ability E'], ['R', 'Ability R'], ['T', 'Ability T'], ['V', 'Ultimate'], ['pause', 'Menu'], ['emote', 'Emotes']];
 export const DEFAULT_KEYS = { up: ['KeyW', 'ArrowUp'], left: ['KeyA', 'ArrowLeft'], down: ['KeyS', 'ArrowDown'], right: ['KeyD', 'ArrowRight'], attack: ['KeyJ', 'Enter'],
-  jump: ['Space', ''], dodge: ['ShiftLeft', 'ShiftRight'], E: ['KeyE', ''], R: ['KeyR', ''], T: ['KeyT', ''], V: ['KeyV', ''], pause: ['KeyP', ''] };
+  jump: ['Space', ''], dodge: ['ShiftLeft', 'ShiftRight'], E: ['KeyE', ''], R: ['KeyR', ''], T: ['KeyT', ''], V: ['KeyV', ''], pause: ['KeyP', ''], emote: ['KeyB', ''] };
 // Escape always opens the menu and can't be used for anything else, so nobody can lock themselves out
 const FIXED = { Escape: 'pause' };
 const NAMES = { Space: 'Space', ShiftLeft: 'L-Shift', ShiftRight: 'R-Shift', ControlLeft: 'L-Ctrl', ControlRight: 'R-Ctrl', AltLeft: 'L-Alt', AltRight: 'R-Alt',

@@ -17,14 +17,14 @@ export function beanProfile(o = {}) {
   return { H, depth, r, bz };
 }
 export function beanGeometry(o = {}, segs = 34, rings = 26) {
-  const pf = beanProfile(o), pos = [], idx = [];
+  const pf = beanProfile(o), pos = [], idx = [], uv = [];
   for (let i = 0; i <= rings; i++) {
     const v = i / rings, y = v * pf.H, r = pf.r(v), b = pf.bz(v);
-    for (let j = 0; j <= segs; j++) { const a = (j / segs) * Math.PI * 2 + Math.PI; pos.push(Math.sin(a) * r, y, Math.cos(a) * r * pf.depth + b); }
+    for (let j = 0; j <= segs; j++) { const a = (j / segs) * Math.PI * 2 + Math.PI; pos.push(Math.sin(a) * r, y, Math.cos(a) * r * pf.depth + b); uv.push(j / segs, v); }
   }
   for (let i = 0; i < rings; i++) for (let j = 0; j < segs; j++) { const a = i * (segs + 1) + j, b = a + segs + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals();
   const n = g.attributes.normal;
   for (let j = 0; j <= segs; j++) { n.setXYZ(j, 0, -1, 0); n.setXYZ(rings * (segs + 1) + j, 0, 1, 0); }
@@ -62,6 +62,28 @@ export function bladeDir(az, el, out = new THREE.Vector3()) { const a = az * DEG
 const SHOULDER = new THREE.Vector3(0, 0.74, 0.06);
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
 const DOWN = new THREE.Vector3(0, -1, 0), FWD = new THREE.Vector3(0, 0, 1), UPV = new THREE.Vector3(0, 1, 0);
+
+// ---------- emotes ----------
+// every emote moves the body for a few seconds; the free (left) arm, the weapon, hops, twists and the face
+function emotePose(E, P, wp) {
+  const t = E.t, inn = smooth(0, 0.15, t) * (1 - smooth(E.dur - 0.25, E.dur, t));
+  switch (E.id) {
+    case 'wave':     // the free arm waves high above the head, a happy little bounce
+      P.aLz = lerp(P.aLz, 2.55 + Math.sin(t * 11) * 0.4, inn); P.aLx = lerp(P.aLx, -0.2, inn); P.roll = Math.sin(t * 5.5) * 0.07 * inn; P.py = Math.abs(Math.sin(t * 5.5)) * 0.05 * inn; P.expr = 'happy'; break;
+    case 'dance': {  // hop, twist, swing the legs and the weapon to the beat
+      const b = t * 7.5; P.py = Math.abs(Math.sin(b)) * 0.22 * inn; P.twist = Math.sin(b * 0.5) * 0.75 * inn; P.roll = Math.sin(b) * 0.15 * inn;
+      P.lL = Math.sin(b) * 0.75 * inn; P.lR = -Math.sin(b) * 0.75 * inn; P.aLz = lerp(P.aLz, 1.7 + Math.sin(b) * 0.9, inn); wp.el = lerp(wp.el, 60 + Math.sin(b + 1.5) * 40, inn); P.sq = Math.cos(b * 2) * 0.05 * inn; P.expr = 'joy'; break; }
+    case 'laugh':    // leans back and shakes, a hand on the belly
+      P.lean = (-0.28 + Math.sin(t * 26) * 0.04) * inn; P.sq = Math.sin(t * 20) * 0.06 * inn; P.aLx = lerp(P.aLx, 0.9, inn); P.aLz = lerp(P.aLz, 0.05, inn); P.py = Math.abs(Math.sin(t * 10)) * 0.035 * inn; P.expr = 'grin'; break;
+    case 'gg': {     // a deep bow, weapon down
+      const k = smooth(0.15, 0.6, t) * (1 - smooth(1.7, 2.3, t)); P.lean = 0.62 * k; P.aLx = lerp(P.aLx, 0.9, k); wp.el = lerp(wp.el, -25, k); wp.az = lerp(wp.az, -65, k); P.expr = 'smile'; break; }
+    case 'flex': {   // both arms up, pumping
+      const pump = 0.5 + 0.5 * Math.sin(t * 8); P.aLz = lerp(P.aLz, 2.2 + pump * 0.25, inn); P.aLx = lerp(P.aLx, -0.6, inn); wp.az = lerp(wp.az, -55, inn); wp.el = lerp(wp.el, 80 + pump * 6, inn); wp.r = lerp(wp.r, 0.22, inn);
+      P.sq = pump * 0.07 * inn; P.lean = -0.08 * inn; P.expr = 'determined'; break; }
+    case 'cry':      // hunched, a hand on the eyes, sobbing
+      P.lean = (0.22 + Math.sin(t * 18) * 0.025) * inn; P.aLx = lerp(P.aLx, -1.9, inn); P.aLz = lerp(P.aLz, 0.55, inn); wp.el = lerp(wp.el, -30, inn); P.sq = (-0.04 + Math.sin(t * 18) * 0.025) * inn; P.expr = 'sad'; break;
+  }
+}
 
 export class Bean {
   // o: { color, scale, ring, ringColor }
@@ -104,10 +126,11 @@ export class Bean {
     this.t = Math.random() * 10; this.phase = 0; this.sq = 1; this.sqV = 0; this.wasGround = true;
     this.blinkT = 1 + Math.random() * 3; this.lookT = 0; this.gaze = new THREE.Vector2(); this.lookTo = new THREE.Vector2();
     this.act = null; this.override = null; this.expr = 'smile'; this.exprT = 0; this.hurtK = 0;
-    this.trailSink = null; this.flash = 0;
+    this.trailSink = null; this.flash = 0; this.col = o.color || '#e8523a'; this.emiBase = 0; this.spd = 0; this.air = false; this.emo = null;
+    this.patFn = null; this.onWeapon = null; this.cosTick = null;
     if (o.scale) this.root.scale.setScalar(o.scale);
   }
-  setColor(c) { this.mat.color.set(c); }
+  setColor(c) { this.col = c; if (this.patFn) this.patFn(c); else this.mat.color.set(c); }
   buildFace() {
     const pf = this.pf, f = this.face = new THREE.Group(); this.body.add(f);
     const ev = 0.645, ex = 0.15;
@@ -152,6 +175,7 @@ export class Bean {
     this.wpn = W.dual ? [W.build(), W.build(true)] : [W.build()];
     for (const w of this.wpn) { w.traverse(m => { if (m.isMesh && m.layers.mask === 1) m.castShadow = true; }); this.rig.add(w); }
     Object.assign(this.cp, W.rest);
+    if (this.onWeapon) this.onWeapon();      // a weapon skin from the wardrobe
   }
   showWeapon(v) { for (const w of this.wpn) w.visible = v; }
 
@@ -170,6 +194,7 @@ export class Bean {
   }
   stopAct() { if (this.act) { if (this.trailSink) this.trailSink(-1); const e = this.act.onEnd; this.act = null; this.showWeapon(true); if (e) e(); } }
   get acting() { return !!this.act; }
+  emote(id, dur = 2.6) { this.emo = { id, t: 0, dur }; }
   say(expr, dur = 1) { this.expr = expr; this.exprT = dur; }
   bounce(k = 1) { this.sqV += 5 * k; }
   hit(k = 1) { this.hurtK = Math.max(this.hurtK, k); this.flash = 1; this.say('hurt', 0.35); }
@@ -220,6 +245,9 @@ export class Bean {
     if (st.roll >= 0 && st.roll < 1) { rollAng = st.roll * Math.PI * 2; P.sq = -0.12; wp.r = 0.12; P.expr = 'determined'; P.lL = P.lR = -1.2; }
     // knocked down / out
     if (st.downed || st.dead) { P.lean = st.dead ? -1.35 : -0.25; P.py = st.dead ? -0.05 : -0.16; P.lL = P.lR = -1.4; P.aLz = 1.0; wp = { az: -70, el: -40, r: 0.4, azL: null, elL: 0, rL: 0.3, hx: 0, hy: -0.2, hz: 0 }; P.expr = st.dead ? 'dead' : 'dizzy'; }
+    // ---- emote layer ----
+    const E = this.emo;
+    if (E) { E.t += dt; if (E.t >= E.dur || st.downed || st.dead || sp > 0.6 || !grounded || this.act) this.emo = null; else emotePose(E, P, wp); }
     // ---- action layer ----
     let A = this.act;
     if (A) {
@@ -267,7 +295,9 @@ export class Bean {
     if (this.exprT > 0) this.exprT -= dt;
     const ex = (st.dead ? 'dead' : null) || (this.exprT > 0 ? this.expr : null) || P.expr || 'smile';
     this.setExpr(ex, dt);
-    this.mat.emissive.setRGB(this.flash, this.flash, this.flash);
+    const em = Math.max(this.flash, this.emiBase); this.mat.emissive.setRGB(em, em, em);
+    this.spd = sp; this.air = !grounded;
+    if (this.cosTick) this.cosTick(dt, this);      // capes, wings, propellers, jet flames
   }
   placeWeapons(st, P) {
     const C = this.cp, W = this.W, lift = C.hop + C.bob;
