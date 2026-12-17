@@ -337,7 +337,7 @@ export class Tutorial {
   }
   // tips may show: hints are on and nothing big is happening (the opening film, an ultimate film, the boss's
   // entrance, the pause menu, being knocked out, the end of the run)
-  quiet(g) { return !(g.intro && g.intro.active) && !g.cine.active && !(g.boss && g.boss.introActive) && !g.paused && !g.dead && g.state !== 'over' && $('pause').classList.contains('hidden') && !document.body.classList.contains('cine'); }
+  quiet(g) { return !(g.intro && g.intro.active) && !g.cine.active && !(g.boss && g.boss.introActive) && !g.paused && !g.dead && g.state !== 'over' && g.state !== 'shop' && $('pause').classList.contains('hidden') && !document.body.classList.contains('cine'); }
   // the tip that should show now: an event that just happened, else the next control you haven't tried yet
   // (a control you already did is never explained; the controls wait until the run has settled)
   pickTip(g) {

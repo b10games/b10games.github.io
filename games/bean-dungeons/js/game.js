@@ -5,6 +5,7 @@ import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, rand, TAU, TOUCH, fxLay
 import { Bean } from './bean.js';
 import { WEAPONS, applyWeaponLvl } from './weapons.js';
 import { buildMap, CUT } from './maps.js';
+import { Merchant, SHOP_T, shopAfter, pickOffer } from './merchant.js';
 import { Sim, KINDS, DIFF, runWaves, PAINT_TINT } from './sim.js';
 import { AbilitySystem, ABIL, ULTS, TIERS } from './abilities.js';
 import { Player, RemotePlayer, ultNeed, ULT_KILL, newMods } from './player.js';
@@ -44,7 +45,7 @@ export class Game {
     this.found = [];     // armor you found this run (already in your bag)
     this.sold = { n: 0, v: 0 };   // and what your auto-sell rules sold
     this.target = 0; this.lockE = null; this.mkMarker();
-    this.abil = new AbilitySystem(this); this.hzfx = new HazardFx(this);
+    this.abil = new AbilitySystem(this); this.hzfx = new HazardFx(this); this.merch = new Merchant(this); this.skips = new Set(); this.shopT = 0; this.lastShop = 0;
     this.beans = [];
     // a friend on an older or newer copy of the game can hold a weapon this copy does not know: show them with the starter sword instead of failing the run
     const party = (cfg.party && cfg.party.length ? cfg.party : [cfg.me]).map(p => WEAPONS[p.wid] ? p : { ...p, wid: 'basic' });
@@ -300,7 +301,10 @@ export class Game {
       case 'tp': if (d.pid === me) this.local.teleport(d.x, d.z); break;
       case 'revive': if (d.pid === me && !this.local.alive) { this.local.revive(d.hp); this.dead = false; this.ui.hideDeath(); } break;
       case 'upgrade': if (this.spec) { this.state = 'upgrade'; break; } this.openUpgrades(d.wave); break;     // watching: the run waits while they pick
-      case 'resume': this.ui.hideUpgrades(); if (this.state === 'upgrade') this.state = 'play'; break;
+      case 'resume': this.ui.hideUpgrades(); if (this.state === 'upgrade' || this.state === 'shop') this.state = 'play'; break;
+      case 'shop': this.merch.open(d); break;           // Mungo's shop (the run waits)
+      case 'skipn': this.merch.skips(d); break;
+      case 'shopdone': this.merch.close(); if (this.state === 'shop') this.state = 'play'; break;
       case 'bossroom': this.startBoss(d); break;
       case 'boss': if (d.a === 'gone') this.endBoss(); else if (this.boss) this.boss.onEvent(d); break;
       case 'hz': this.hzfx.on(d); break;     // traps and pea traits of the later dungeons
@@ -388,6 +392,8 @@ export class Game {
       case 'hits': if (this.host && Array.isArray(m.l)) this.remoteHits(from, m.l); break;
       case 'ult': if (this.host && this.validUlt(from)) this.startUlt(from, +m.x || 0, +m.z || 0, +m.yaw || 0); break;
       case 'picked': if (this.host && this.remotes.has(from)) { applyMods(this.modsOf(from), m.id); this.markPicked(from); } break;
+      case 'skip': if (this.host && this.remotes.has(from)) this.markSkip(from); break;
+      case 'bought': if (this.host && this.remotes.has(from) && this.state === 'shop') this.merch.hostApply(from, String(m.id), String(m.u || '')); break;
       case 'snap': if (!this.host) this.onSnap(m.s); break;
       case 'ev': if (!this.host) this.onEvent(m.e, m.d); break;
       case 'cine': if (!this.host) this.onEvent('cine', m); break;
@@ -420,11 +426,36 @@ export class Game {
     this.remotes.delete(id); if (r.bean.trail) this.fx.removeTrail(r.bean.trail); r.bean.dispose(); this.looks.forget(id);
     if (this.sim) this.sim.removePlayer(id); this.picks.delete(id); this.ui.partyGone(id);
     if (this.state === 'upgrade' && this.host) this.markPicked(null);
+    if (this.state === 'shop' && this.host) this.markSkip(null);
     if (this.host) this.emit('gone', { pid: id });      // so the others (and anybody watching) drop their bean too
     this.ui.toast((r.name || 'A player') + ' left the dungeon');
   }
-  markPicked(pid) { if (pid) this.picks.add(pid); const n = this.sim ? this.sim.P.size : 1; if (this.picks.size >= n) this.allPicked(); else if (pid) this.ui.toast(`Waiting for the others to pick (${this.picks.size}/${n})`); }
-  allPicked() { clearTimeout(this.pickTimer); if (this.state !== 'upgrade' && !this.sim.paused) return; this.picks.clear(); this.sim.resume(); this.emit('resume', {}); }
+  markPicked(pid) { if (this.state !== 'upgrade') return; if (pid) this.picks.add(pid); const n = this.sim ? this.sim.P.size : 1; if (this.picks.size >= n) this.allPicked(); else if (pid) this.ui.toast(`Waiting for the others to pick (${this.picks.size}/${n})`); }
+  allPicked() {
+    clearTimeout(this.pickTimer); if (this.state === 'shop' || (this.state !== 'upgrade' && !this.sim.paused)) return; this.picks.clear();
+    const w = this.sim.wave; if (shopAfter(w) && this.lastShop !== w && !this.ended) { this.lastShop = w; this.startShop(w); return; }   // Mungo comes before the run goes on
+    this.sim.resume(); this.emit('resume', {});
+  }
+  // ---------- Mungo's shop (leader) ----------
+  startShop(w) {
+    this.skips = new Set(); this.shopT = SHOP_T;
+    // he sets up his stall a few steps ahead of the party, inside the arena
+    const A = [...this.sim.P.values()].filter(p => p.alive), n = A.length || 1;
+    const cx = A.length ? A.reduce((s, p) => s + p.x, 0) / n : this.local.x, cz = A.length ? A.reduce((s, p) => s + p.z, 0) / n : this.local.z;
+    let x = NaN, z = NaN;
+    for (const [dx, dz] of [[0, -3], [2.2, -2.2], [-2.2, -2.2], [3, 0], [-3, 0], [0, 3], [0, -2.2]]) if (this.map.sample(cx + dx, cz + dz) > 2.3 && !this.map.gateBlocks(cx + dx, cz + dz, 1.4)) { x = cx + dx; z = cz + dz; break; }
+    if (!isFinite(x)) { const rm = this.map.rooms[this.sim.room] || this.map.rooms[0]; x = rm ? rm.x : cx; z = rm ? rm.z - 1 : cz - 3; }
+    this.emit('shop', { wave: w, ids: pickOffer(), T: SHOP_T, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
+  }
+  markSkip(pid) {
+    if (this.state !== 'shop' || !this.sim) return;
+    if (pid) this.skips.add(pid);
+    for (const id of this.skips) if (!this.sim.P.has(id)) this.skips.delete(id);
+    const n = this.sim.P.size;
+    if (this.skips.size >= n) { this.endShop(); return; }
+    this.emit('skipn', { ids: [...this.skips], n });
+  }
+  endShop() { if (this.state !== 'shop') return; this.skips.clear(); this.emit('shopdone', {}); this.sim.resume(); this.emit('resume', {}); }
   // ---------- death and the end ----------
   onLocalDeath() {
     this.dead = true; this.clearTarget(); this.ui.showDeath(this.cfg.party && this.cfg.party.length > 1);
@@ -520,7 +551,9 @@ export class Game {
   }
   update(rdt) {
     const inp = this.input; inp.update();
-    const paused = this.paused || this.state === 'upgrade';
+    const paused = this.paused || this.state === 'upgrade' || this.state === 'shop';
+    if (this.state === 'shop' && this.host && !this.paused) { this.shopT -= rdt; if (this.shopT <= 0) this.endShop(); }     // time is up: the run goes on (the pause menu stops the clock when you play alone)
+    this.merch.update(this.paused ? 0 : rdt);
     // time: hit-stop freezes the action for a few frames, slow motion for effects
     let gdt = rdt;
     if (this.hitT > 0) { this.hitT -= rdt; gdt = rdt * 0.06; }
@@ -563,6 +596,7 @@ export class Game {
       const dx = be.x - fxp.x, dz = be.z - fxp.z, d = Math.hypot(dx, dz), k = clamp((d - 3) / 8, 0, 1);
       ax = lerp(ax, dx * 0.5, k); az = lerp(az, dz * 0.5, k); extra = clamp(d - 5, 0, 14) * 0.6;
     }
+    if (this.state === 'shop' && this.merch.stall && !still) { const s = this.merch.stall.g.position; ax = (s.x - fxp.x) * 0.5; az = (s.z - fxp.z) * 0.5 + 0.1; extra = -2.5; }
     this.stage.extraDist = damp(this.stage.extraDist || 0, extra, 2.5, rdt);
     this.stage.update(rdt, cine ? this.cine.fxDt : gdt, fxp.x, fxp.z, still && !be ? 0 : ax, still && !be ? 0 : az);
     // cut away the rock between the camera and the bean you are watching
@@ -621,7 +655,7 @@ export class Game {
       this.startBoss(s.boss); const B = this.boss;
       if (B) { B.introT = 0; this.ui.cine(false); if (Array.isArray(s.bs)) { B.shield = !!s.bs[0]; B.enraged = !!s.bs[1]; } }     // no intro: the fight is already on
     }
-    if (s.state === 'upgrade') this.state = 'upgrade';
+    if (s.state === 'upgrade' || s.state === 'shop') this.state = s.state;
   }
   // ---------- party member: smooth copies of the leader's zombies ----------
   onSnap(s) {
@@ -654,7 +688,7 @@ export class Game {
   }
   dispose() {
     this.fx.home.on = false;
-    clearTimeout(this.pickTimer); if (this.intro) this.intro.dispose(); this.hzfx.dispose(); this.looks.dispose();
+    clearTimeout(this.pickTimer); if (this.intro) this.intro.dispose(); this.hzfx.dispose(); this.looks.dispose(); this.merch.dispose();
     for (const b of this.beans) { if (b.trail) this.fx.removeTrail(b.trail); b.dispose(); }
     for (const p of this.eproj.values()) p.orb.visible = false;
     if (this.boss) this.boss.dispose();

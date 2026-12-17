@@ -82,7 +82,7 @@ export class UI {
     this.set('hp', Math.ceil(P.hp) + '/' + mhp, () => { $('hpFill').style.width = Math.max(0, P.hp / mhp * 100) + '%'; $('hpTxt').textContent = Math.max(0, Math.ceil(P.hp)) + ' / ' + mhp; $('hpBox').classList.toggle('low', P.hp < mhp * 0.3); });
     if (g.spec) this.set('spec', P.id + '|' + P.alive + '|' + g.state + '|' + g.remotes.size, () => {
       $('hpName').textContent = P.name || 'Bean'; $('specName').textContent = P.name || 'Bean'; $('specName').style.color = P.color || '#fff';
-      $('specNote').textContent = g.state === 'upgrade' ? 'Your party is picking upgrades…' : g.state === 'over' ? '' : !P.alive ? (P.name || 'They') + ' is down!' : g.remotes.size > 1 ? (TOUCH ? 'Tap ◀ ▶ or a name to watch someone else' : 'A / D, ← / → or ◀ ▶ to watch someone else') : 'You play in the next run';
+      $('specNote').textContent = g.state === 'upgrade' ? 'Your party is picking upgrades…' : g.state === 'shop' ? "Your party is shopping at Mungo's…" : g.state === 'over' ? '' : !P.alive ? (P.name || 'They') + ' is down!' : g.remotes.size > 1 ? (TOUCH ? 'Tap ◀ ▶ or a name to watch someone else' : 'A / D, ← / → or ◀ ▶ to watch someone else') : 'You play in the next run';
       $('specBar').classList.toggle('one', g.remotes.size < 2);
       if (this.partyEls) for (const [id, p] of this.partyEls) p.d.classList.toggle('watch', id === P.id);
     });
@@ -211,7 +211,7 @@ export class UI {
   // ---------- upgrades every 5 waves ----------
   // info: { inf (Infinity: every card is 100% random), odds (how likely each rarity is right now) }
   showUpgrades(cards, wave, onPick, multi, info = {}) {
-    const box = $('upCards'); box.innerHTML = ''; this.cards = cards; $('upWave').textContent = 'WAVE ' + wave + ' CLEARED';
+    const box = $('upCards'); box.innerHTML = ''; this.cards = cards; $('upWave').textContent = 'WAVE ' + wave + ' CLEARED'; const tok = this.upTok = (this.upTok || 0) + 1;
     $('upWait').classList.add('hidden'); $('upgrades').classList.remove('hidden');
     const od = $('upOdds');
     if (info.inf) od.innerHTML = '<b class="oinf">INFINITY · EVERY CARD IS 100% RANDOM</b>';
@@ -227,7 +227,7 @@ export class UI {
         if (!this.cards) return; this.cards = null;
         b.classList.add('picked'); for (const o of box.children) if (o !== b) o.classList.add('gone');
         onPick(c);
-        if (multi) setTimeout(() => $('upWait').classList.remove('hidden'), 350); else setTimeout(() => this.hideUpgrades(), 450);
+        if (multi) setTimeout(() => { if (this.upTok === tok) $('upWait').classList.remove('hidden'); }, 350); else setTimeout(() => { if (this.upTok === tok) this.hideUpgrades(); }, 450);
       });
       box.appendChild(b);
     });

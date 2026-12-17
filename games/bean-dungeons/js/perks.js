@@ -191,7 +191,7 @@ export class Perks {
   cheatDeath() {
     const m = this.m, g = this.g, p = this.p; if ((m.lives | 0) <= this.used) return false;
     this.used++; p.hp = Math.round(p.maxHp * (m.immortal ? 1 : 0.6)); p.inv = Math.max(p.inv, 2);
-    g.fx.num(p.x, 2.7, p.z, m.phoenix && !m.immortal ? 'PHOENIX!' : 'IMMORTAL!', 'undying'); g.flash(m.phoenix ? '#ff9a2a' : '#ffe98a', 0.35);
+    g.fx.num(p.x, 2.7, p.z, m.immortal ? 'IMMORTAL!' : m.phoenix ? 'PHOENIX!' : 'EXTRA LIFE!', 'undying'); g.flash(m.phoenix ? '#ff9a2a' : '#ffe98a', 0.35);
     this.send('rise', { x: r2(p.x), z: r2(p.z), f: m.phoenix ? 1 : 0 });
     if (m.phoenix) this.deal(this.near(p.x, p.z, 4.5), 5, { elem: 'fire', kb: 10, up: 5, cols: C.fire, heavy: true });
     return true;

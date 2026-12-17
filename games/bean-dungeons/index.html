@@ -715,6 +715,7 @@ body.cine #multiK { opacity: 0 !important; }
 /* armor found after a wave */
 #lootBox { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; z-index: 2; width: max-content; max-width: 94vw; }
 body.bossfight #lootBox { top: 104px; }
+body.shopping #lootBox, body.shopping #waveBox, body.shopping #coinBox, body.shopping #joyZone, body.shopping #joy, body.shopping #tbtns, body.shopping #abar, body.shopping #party { visibility: hidden; }
 .loot { --rc: #c9cfdc; --rg: rgba(201,207,220,.4); display: flex; align-items: center; gap: 10px; padding: 5px 18px 5px 5px; border-radius: 18px; background: linear-gradient(90deg, rgba(14,9,34,.94), rgba(14,9,34,.84)); border: 2px solid var(--rc); box-shadow: 0 0 18px var(--rg), 0 6px 16px rgba(0,0,0,.5); animation: lootin .5s cubic-bezier(.2,1.5,.4,1); transition: opacity .5s, transform .5s; text-align: left; max-width: 94vw; }
 .loot img { width: 58px; height: 58px; flex: none; border-radius: 13px; background: radial-gradient(circle, var(--rg), transparent 72%); }
 .loot em { display: block; font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--rc); }
@@ -860,6 +861,57 @@ body.bossfight #waveBox { display: none; } body.bossfight #bossBar { top: 12px; 
 #upOdds small { display: block; opacity: .65; font-size: 11px; margin-top: 2px; letter-spacing: .06em; }
 #upOdds .oinf { display: inline-block; padding: 5px 16px; border-radius: 99px; background: linear-gradient(90deg, #ff4f8b, #ffb43a, #4aa8ff, #c86bff); background-size: 300% 100%; animation: mythB 3s linear infinite; color: #fff; letter-spacing: .12em; font-size: 13px; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
 @keyframes cardin { from { opacity: 0; transform: translateY(40px) rotate(-3deg); } }
+/* Mungo's shop: the run waits while you buy things for it; SKIP sits on the right side of the screen the whole time */
+#merchant { position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 12px; overflow-y: auto; overscroll-behavior: contain; padding: 14px 140px 18px; background: linear-gradient(180deg, rgba(14,7,2,.82) 0%, rgba(14,7,2,.35) 22%, rgba(14,7,2,0) 36%, rgba(14,7,2,0) 50%, rgba(14,7,2,.55) 62%, rgba(14,7,2,.9) 80%); animation: fadein .3s; }
+#merchant.out { opacity: 0; transition: opacity .3s; }
+.mhead { text-align: center; }
+#mWave { font-weight: 700; letter-spacing: .25em; color: var(--green); }
+.mhead h2 { font: 400 clamp(32px, 4.6vw, 52px) var(--title); margin: 2px 0 0; color: #ffd23f; text-shadow: 0 4px 0 #7a3a10, 0 0 26px rgba(255,180,58,.45); }
+.msub { font-weight: 600; opacity: .9; margin: 2px 0 8px; text-shadow: 0 2px 6px #000; }
+.mcoins { display: inline-flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 99px; background: rgba(0,0,0,.45); border: 2px solid rgba(255,210,63,.5); font: 400 22px var(--title); } .mcoins .coin { width: 22px; height: 22px; }
+#mCards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; width: min(1000px, 100%); }
+.ware { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 10px 10px; border-radius: 18px; border: 2px solid rgba(255,210,63,.55); background: radial-gradient(circle at 50% 18%, rgba(255,190,70,.22), transparent 62%), linear-gradient(180deg, rgba(74,46,20,.95), rgba(30,16,8,.96)); color: #fff; cursor: pointer; animation: cardin .4s cubic-bezier(.2,1.2,.4,1) backwards; transition: transform .12s, box-shadow .12s; }
+.ware:hover { transform: translateY(-5px) scale(1.02); box-shadow: 0 14px 34px rgba(255,180,58,.3); }
+.ware img { width: 60px; height: 60px; filter: drop-shadow(0 0 10px rgba(255,210,63,.35)); }
+.ware b { font: 400 20px var(--title); line-height: 1.05; }
+.ware p { font-size: 13px; line-height: 1.3; opacity: .85; flex: 1; }
+.ware .price { margin-top: 4px; display: inline-flex; align-items: center; gap: 5px; padding: 6px 14px; border-radius: 99px; background: linear-gradient(180deg, #ffd23f, #f0a020); color: #3a1e00; font: 400 19px var(--title); box-shadow: 0 3px 0 #9a5a10; }
+.ware .price .coin { width: 17px; height: 17px; }
+.ware .price.no { background: rgba(255,255,255,.12); color: #ffb0b8; box-shadow: none; font: 700 13px var(--ui); }
+.ware .price.got { background: #26a352; color: #fff; box-shadow: 0 3px 0 #146a30; }
+.ware.poor { filter: saturate(.45) brightness(.8); } .ware.poor:hover { transform: none; box-shadow: none; }
+.ware.bought { border-color: #7dff8a; } .ware.bought:hover { transform: none; }
+.ware.in { animation: none; } .ware.deny { animation: deny .3s; }
+.ware .wr { font: 400 13px var(--title); letter-spacing: .12em; text-transform: uppercase; color: var(--rc); }
+.ware[class*=" r"] { border-color: var(--rc); box-shadow: 0 0 22px var(--rg); }
+#mSkip { position: fixed; z-index: 16; right: max(16px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); width: 118px; padding: 12px 8px 12px; border-radius: 22px; border: 3px solid #fff; background: linear-gradient(180deg, #ff9a3a, #e8523a); color: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; box-shadow: 0 6px 0 #8a2a10, 0 10px 30px rgba(0,0,0,.5); animation: skipin .45s cubic-bezier(.2,1.4,.4,1); }
+#mSkip:hover { filter: brightness(1.1); } #mSkip:active { transform: translateY(calc(-50% + 3px)); box-shadow: 0 3px 0 #8a2a10; }
+#mSkip svg { width: 58px; height: 58px; position: absolute; top: 8px; left: 50%; margin-left: -29px; transform: rotate(-90deg); pointer-events: none; }
+#mSkip svg circle { fill: none; stroke-width: 5; } #mSkip svg .bg { stroke: rgba(0,0,0,.22); } #mSkip svg .fg { stroke: #fff; stroke-dasharray: 176; stroke-dashoffset: 0; stroke-linecap: round; }
+#mSkip b { font: 400 24px var(--title); margin-top: 64px; letter-spacing: .04em; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
+#mSkip .arr { position: absolute; top: 25px; font-size: 18px; letter-spacing: -3px; }
+#mSkip em { font: 700 13px var(--ui); font-style: normal; opacity: .9; }
+#mSkip small { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 700 12px var(--ui); margin-top: 2px; } #mSkip small:empty { display: none; }
+#mSkip small i { display: flex; gap: 4px; } #mSkip small u { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--c); background: rgba(0,0,0,.25); }
+#mSkip small u.on { background: var(--c); box-shadow: 0 0 8px var(--c); }
+#mSkip.done { background: linear-gradient(180deg, #4a5a7a, #2a3450); box-shadow: 0 6px 0 #161c2e, 0 10px 30px rgba(0,0,0,.5); cursor: default; } #mSkip.done .arr { opacity: .4; }
+@keyframes skipin { from { opacity: 0; transform: translate(60px, -50%); } }
+@keyframes fadein { from { opacity: 0; } }
+@media (max-width: 999px) { #merchant { padding: 14px 136px 18px 16px; } #mCards { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 640px) {
+  #merchant { padding: 12px 12px 86px; gap: 8px; } .msub { font-size: 13px; }
+  /* phones: one list, each ware a row (icon, name and text, price) */
+  #mCards { grid-template-columns: 1fr; gap: 6px; } .ware { display: grid; grid-template-columns: 44px 1fr auto; grid-template-areas: 'i n p' 'i d p'; align-items: center; column-gap: 10px; row-gap: 0; padding: 8px 10px; text-align: left; border-radius: 14px; }
+  .ware img { grid-area: i; width: 44px; height: 44px; } .ware b { grid-area: n; font-size: 17px; } .ware p { grid-area: d; font-size: 12px; line-height: 1.25; } .ware .price { grid-area: p; margin: 0; font-size: 16px; padding: 5px 11px; } .ware .price.no { font-size: 11px; max-width: 84px; text-align: center; } .ware .wr { display: none; } .ware:hover { transform: none; }
+  #mSkip { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); transform: none; width: auto; min-width: 150px; flex-direction: row; gap: 8px; padding: 10px 16px 10px 54px; }
+  #mSkip:active { transform: translateY(3px); } #mSkip svg { width: 38px; height: 38px; top: 50%; left: 10px; margin: -19px 0 0; } #mSkip b { margin: 0; font-size: 22px; } #mSkip .arr { position: static; font-size: 14px; } #mSkip small { flex-direction: row; }
+  @keyframes skipin { from { opacity: 0; transform: translateY(40px); } }
+}
+@media (max-height: 520px) and (min-width: 560px) {   /* phones held sideways */
+  #merchant { padding: 8px 136px 8px 12px; } .mhead h2 { font-size: 28px; } .msub { display: none; } .mcoins { margin-bottom: 8px; font-size: 18px; padding: 3px 12px; }
+  #mCards { grid-template-columns: repeat(5, 1fr); gap: 6px; } .ware { padding: 8px 6px; gap: 2px; } .ware img { width: 40px; height: 40px; } .ware b { font-size: 15px; } .ware p { font-size: 11px; } .ware .price { font-size: 15px; padding: 4px 10px; }
+  #mSkip { width: 108px; padding: 8px 6px; } #mSkip svg { width: 46px; height: 46px; margin-left: -23px; top: 6px; } #mSkip b { margin-top: 50px; font-size: 21px; } #mSkip .arr { top: 20px; font-size: 15px; }
+}
 .card img { width: 110px; height: 110px; border-radius: 22px; } .card b { font: 400 26px var(--title); } .card em { font-style: normal; font-weight: 700; color: var(--gold); font-size: 13px; }
 .card .tag { font: 700 11px var(--ui); letter-spacing: .15em; text-transform: uppercase; background: rgba(255,255,255,.14); padding: 2px 10px; border-radius: 99px; }
 .card p { font-size: 15px; line-height: 1.35; opacity: .9; } .card .key { position: absolute; left: 12px; top: 10px; font: 400 16px var(--title); opacity: .5; }
@@ -1070,6 +1122,8 @@ body.nonums #nums { display: none; }
 <div id="introCard"><small id="icTop"></small><b id="icName"></b><span id="icSub"></span><div id="icParty"></div></div>
 <div id="introSkip"></div>
 <div id="upgrades" class="hidden"><div class="uin"><small id="upWave"></small><h2>CHOOSE AN UPGRADE</h2><div id="upOdds"></div><p id="upTip" class="hidden"></p><div id="upCards"></div><p id="upWait" class="hidden">Waiting for your party to pick…</p></div></div>
+<div id="merchant" class="hidden"><div class="mhead"><small id="mWave"></small><h2>MUNGO'S SHOP</h2><p class="msub">A traveling merchant bean! The run waits while you shop.</p><div class="mcoins"><em class="coin"></em><b id="mCoins">0</b></div></div><div id="mCards"></div></div>
+<button id="mSkip" class="hidden"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" class="bg"/><circle id="mSkipRing" cx="32" cy="32" r="28" class="fg"/></svg><b id="mSkipL">SKIP</b><span class="arr">▶▶</span><em id="mSkipT">45s</em><small id="mSkipN"></small></button>
 <div id="death" class="hidden"><h2>YOU'RE DOWN!</h2><p id="deathSub"></p></div>
 <div id="pause" class="hidden"><div class="pin"><h2>PAUSED</h2><p id="pNote"></p><button id="pResume" class="btn orange">Resume</button><button id="pSettings" class="btn ghost">Settings</button><button id="pLeave" class="btn red">Leave run</button></div></div>
 <div id="results" class="hidden"><div class="rin"><h1 id="resTitle"></h1><p id="resSub"></p><div id="resStats"></div><div id="resLoot"></div><p class="bank">Your coins: <em class="coin"></em> <b id="resBank"></b></p><div class="rbtns"><button id="rAgain" class="btn orange">Play again</button><button id="rLobby" class="btn ghost">Lobby</button></div></div></div>
