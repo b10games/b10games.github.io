@@ -4,7 +4,7 @@
 import { TOUCH, clamp } from './engine.js';
 import { WEAPONS, WMAX, wUpCost, wRuneSlots } from './weapons.js';
 import { SLOTS, SETS, RARITY, MAX_LVL, MAX_RAR, validItem, upCostNow, salvageValue, score, fusePlan, fuseBase, dustOf, feedXp, addXp, xpPreview, spent,
-  REROLL, reforgeCost, RUNES, RUNE_MAKE, RUNE_UP, SOCKETS, runeOf, cleanRunes, lookOf, BOON_MAX } from './armor.js';
+  REROLL, reforgeCost, RUNES, RUNE_MAKE, RUNE_UP, runeOf, lookOf, BOON_MAX } from './armor.js';
 import { cleanCos, cosItem, cosKey } from './cosmetics.js';
 
 const KEY = 'bean-dungeons-v1';
@@ -25,16 +25,20 @@ export class Save {
     this.d = Object.assign(def, d || {}); this.d.settings = Object.assign(def.settings, (d && d.settings) || {}); this.d.stats = Object.assign(def.stats, (d && d.stats) || {});
     if (!this.d.owned.includes('basic')) this.d.owned.unshift('basic');
     if (!WEAPONS[this.d.wid] || !this.d.owned.includes(this.d.wid)) this.d.wid = 'basic';
-    // armor: only real pieces, each with its own id; you can only wear pieces you have, each in its own slot
-    const seen = new Set(), D = this.d;
+    // armor: only real pieces, each with its own id; you can only wear pieces you have, each in its own slot.
+    // Runes only go in weapons now: runes that sat in a piece of armor go back into your rune bag (back)
+    const seen = new Set(), D = this.d, back = [];
     D.armor = (Array.isArray(D.armor) ? D.armor : []).filter(it => validItem(it) && it.id > 0 && !seen.has(it.id) && seen.add(it.id))
-      .map(it => ({ id: it.id | 0, set: it.set, slot: it.slot, rar: it.rar | 0, q: clamp(Math.round((+it.q || 1) * 100) / 100, 0.9, 1.1), lvl: clamp(it.lvl | 0, 0, MAX_LVL), n: it.n ? 1 : 0, t: +it.t || 0,
-        lk: it.lk ? 1 : 0, xp: (it.lvl | 0) >= MAX_LVL ? 0 : Math.max(0, Math.floor(+it.xp || 0)), rn: cleanRunes(it.rn, it.rar | 0), lo: lookOf(it.lo) ? it.lo | 0 : 0 }));
+      .map(it => { for (const c of (Array.isArray(it.rn) ? it.rn : []).slice(0, 3)) if (typeof c === 'string' && runeOf(c)) back.push(c);
+        return { id: it.id | 0, set: it.set, slot: it.slot, rar: it.rar | 0, q: clamp(Math.round((+it.q || 1) * 100) / 100, 0.9, 1.1), lvl: clamp(it.lvl | 0, 0, MAX_LVL), n: it.n ? 1 : 0, t: +it.t || 0,
+          lk: it.lk ? 1 : 0, xp: (it.lvl | 0) >= MAX_LVL ? 0 : Math.max(0, Math.floor(+it.xp || 0)), lo: lookOf(it.lo) ? it.lo | 0 : 0 }; });
     D.aid = D.armor.reduce((m, a) => Math.max(m, a.id + 1), Math.max(1, D.aid | 0));
     // stardust, loose runes, the looks you have found (per slot and set: the best rarity + 1), 3 saved armor sets,
     // the pieces you offered for your next run, your trophy shelf and a smith's quality roll that waits for "keep"
     D.dust = Math.max(0, Math.floor(+D.dust || 0));
     const rb = D.runes && typeof D.runes === 'object' ? D.runes : {}; D.runes = {}; for (const k in rb) { const n = Math.floor(+rb[k] || 0); if (runeOf(k) && n > 0) D.runes[k] = Math.min(999, n); }
+    for (const c of back) D.runes[c] = Math.min(999, (D.runes[c] | 0) + 1);
+    D.rnBack = Math.max(0, Math.floor(+D.rnBack || 0)) + back.length;     // how many came out of your armor (a note says so once)
     const lk = D.looks && typeof D.looks === 'object' ? D.looks : {}; D.looks = {};
     for (const s of SLOTS) D.looks[s] = SETS.map((_, i) => clamp((Array.isArray(lk[s]) ? lk[s][i] : 0) | 0, 0, MAX_RAR + 1));
     for (const a of D.armor) this.seeLook(a, true);
@@ -100,7 +104,7 @@ export class Save {
   // a new piece goes into the bag (never onto your bean); null when the bag is full
   addArmor(it) {
     if (!validItem(it) || this.bagFull) return null;
-    const x = { id: this.d.aid++, set: it.set, slot: it.slot, rar: it.rar | 0, q: clamp(Math.round((+it.q || 1) * 100) / 100, 0.9, 1.1), lvl: 0, n: 1, t: Date.now(), lk: 0, xp: 0, rn: [], lo: 0 };
+    const x = { id: this.d.aid++, set: it.set, slot: it.slot, rar: it.rar | 0, q: clamp(Math.round((+it.q || 1) * 100) / 100, 0.9, 1.1), lvl: 0, n: 1, t: Date.now(), lk: 0, xp: 0, lo: 0 };
     this.d.armor.push(x); this.seeLook(x, true); this.write(); return x;
   }
   wear(id) { const it = this.item(id); if (!it) return false; this.d.eq[SLOTS.indexOf(it.slot)] = it.id; it.n = 0; this.write(); return true; }
@@ -112,15 +116,14 @@ export class Save {
   inKit(id) { return id > 0 && this.d.kits.some(k => k && k.eq.includes(id)); }
   // guarded: never sold, fed, traded, offered, given away or used up by fusing (worn, locked or on your trophy shelf)
   guarded(it) { return !!it && (this.isWorn(it.id) || !!it.lk || this.onShelf(it.id)); }
-  // kept: also left out when a whole group is picked (upgraded pieces, pieces with runes and pieces in a saved set)
-  kept(it) { return this.guarded(it) || it.lvl > 0 || it.xp > 0 || (it.rn && it.rn.length > 0) || this.inKit(it.id); }
+  // kept: also left out when a whole group is picked (upgraded pieces and pieces in a saved set)
+  kept(it) { return this.guarded(it) || it.lvl > 0 || it.xp > 0 || this.inKit(it.id); }
   lock(id, on) { const it = this.item(id); if (!it) return false; it.lk = on ? 1 : 0; this.write(); return true; }
   // the weakest pieces nothing keeps (for Mungo's trade and the rune forge)
   weakest(n) { return this.d.armor.filter(a => !this.kept(a)).sort((a, b) => score(a) - score(b) || a.id - b.id).slice(0, n); }
-  // take pieces out of the bag: their runes go back into your rune bag, they leave your saved sets and the shelf
+  // take pieces out of the bag: they leave your saved sets and the shelf
   drop(list) {
     const gone = new Set(list); if (!gone.size) return;
-    for (const it of gone) for (const c of it.rn || []) this.d.runes[c] = (this.d.runes[c] | 0) + 1;
     this.d.armor = this.d.armor.filter(a => !gone.has(a));
     const ids = new Set([...gone].map(a => a.id));
     for (const k of this.d.kits) if (k) k.eq = k.eq.map(id => ids.has(id) ? -1 : id);
@@ -158,11 +161,6 @@ export class Save {
     const R = runeOf(c); if (!R || R.tier >= 3 || this.runeCount(c) < 3) return null; const cost = RUNE_UP[R.tier]; if (this.d.dust < cost) return null;
     this.d.dust -= cost; this.d.runes[c] -= 3; if (!this.d.runes[c]) delete this.d.runes[c]; const n = R.kind + (R.tier + 1); this.d.runes[n] = (this.d.runes[n] | 0) + 1; this.write(); return n;
   }
-  socket(id, c) {
-    const it = this.item(id); if (!it || !runeOf(c) || this.runeCount(c) < 1) return false; it.rn = it.rn || []; if (it.rn.length >= SOCKETS[it.rar]) return false;
-    it.rn.push(c); this.d.runes[c]--; if (!this.d.runes[c]) delete this.d.runes[c]; this.write(); return true;
-  }
-  unsocket(id, i) { const it = this.item(id); if (!it || !it.rn || !it.rn[i]) return null; const c = it.rn.splice(i, 1)[0]; this.d.runes[c] = (this.d.runes[c] | 0) + 1; this.write(); return c; }
   // ---------- looks ----------
   seeLook(it, quiet) { const i = SETS.indexOf(it.set), L = this.d.looks && this.d.looks[it.slot]; if (!L || i < 0 || L[i] >= it.rar + 1) return false; L[i] = it.rar + 1; if (!quiet) this.soon(); return true; }
   lookOpen(slot, set, rar) { const L = this.d.looks[slot], i = SETS.indexOf(set); return !!L && i >= 0 && L[i] >= rar + 1; }
@@ -202,7 +200,7 @@ export class Save {
   receive(rec, back) {
     if (!validItem(rec) || (this.bagFull && !back)) return null;   // a gift that comes back always fits (it was in this bag a moment ago)
     const lvl = clamp(rec.lvl | 0, 0, MAX_LVL), x = { id: this.d.aid++, set: rec.set, slot: rec.slot, rar: clamp(rec.rar | 0, 0, MAX_RAR), q: clamp(Math.round((+rec.q || 1) * 100) / 100, 0.9, 1.1), lvl,
-      xp: lvl >= MAX_LVL ? 0 : clamp(rec.xp | 0, 0, 1e6), lo: lookOf(rec.lo) ? rec.lo | 0 : 0, lk: 0, rn: [], n: 1, t: Date.now() };
+      xp: lvl >= MAX_LVL ? 0 : clamp(rec.xp | 0, 0, 1e6), lo: lookOf(rec.lo) ? rec.lo | 0 : 0, lk: 0, n: 1, t: Date.now() };
     this.d.armor.push(x); this.seeLook(x, true); this.write(); return x;
   }
   // ---------- Mungo's trade: 10 old pieces for a mystery chest ----------
@@ -235,9 +233,8 @@ export class Save {
   get fuseGuard() { return a => !!a.lk || this.onShelf(a.id) || this.inKit(a.id); }
   fusePlan(id) { return fusePlan(this.d.armor, this.d.eq, this.item(id), this.fuseGuard); }
   fuseGroupPlan(slot, rar) { const g = this.fuseGuard; return fusePlan(this.d.armor, this.d.eq, fuseBase(this.d.armor, this.d.eq, slot, rar, g), g); }
-  // after a fusion: the used pieces' runes come back, saved sets and the shelf point at the new piece
+  // after a fusion: saved sets and the shelf point at the new piece
   fuseBook(P, x) {
-    for (const a of P.use) for (const c of a.rn || []) this.d.runes[c] = (this.d.runes[c] | 0) + 1;
     const used = new Set(P.use.map(a => a.id)), b = P.base.id;
     for (const k of this.d.kits) if (k) k.eq = k.eq.map(id => id === b ? x.id : used.has(id) ? -1 : id);
     this.d.tro = this.d.tro.map(id => id === b ? x.id : id).filter(id => !used.has(id));

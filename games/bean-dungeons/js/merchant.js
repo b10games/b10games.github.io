@@ -36,7 +36,7 @@ function scrollCard(p) {
   for (const u of pool) { x -= SCROLL_W[u.rar]; if (x <= 0) return u; }
   return pool[pool.length - 1] || null;
 }
-// Mungo's trade: 10 spare pieces of armor (your weakest ones, never one you wear, locked, leveled or with runes) for a
+// Mungo's trade: 10 spare pieces of armor (your weakest ones, never one you wear, locked, leveled or in a saved set) for a
 // Mystery Chest: half the time an Epic or Legendary piece of this dungeon's set, sometimes a wardrobe item you don't own yet,
 // else a pile of coins (more the further you are). Once each time he comes.
 export const TRADE_N = 10;

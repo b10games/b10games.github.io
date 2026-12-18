@@ -50,6 +50,9 @@ class App {
     addEventListener('pointerdown', wake, { once: true }); addEventListener('keydown', wake, { once: true });
     this.lobby.show();
     $('boot').classList.add('done'); setTimeout(() => $('boot').remove(), 600);
+    // runes only go in weapons now: say once that the runes from your armor are back in your rune bag
+    const back = this.save.d.rnBack | 0;
+    if (back > 0) { this.save.d.rnBack = 0; this.save.write(); setTimeout(() => this.ui.toast(`◆ Runes only go in weapons now: the ${back} rune${back > 1 ? 's' : ''} from your armor ${back > 1 ? 'are' : 'is'} back in your rune bag`, 7000), 1200); }
     this.last = performance.now(); requestAnimationFrame(t => this.frame(t));
     // invite links: ?join=BEAN42
     const code = cleanCode(new URLSearchParams(location.search).get('join'));

@@ -183,10 +183,10 @@ export class UI {
   // a coin reached you: the coin counter bumps
   coinBump() { const el = $('coinBox'); if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
   coinPop(n) { const el = document.createElement('div'); el.className = 'coinpop'; el.textContent = '+' + n; $('coinBox').appendChild(el); setTimeout(() => el.remove(), 1100); }
-  toast(text) {
+  toast(text, ms = 2600) {
     const el = document.createElement('div'); el.className = 'toast'; el.textContent = text; $('toasts').appendChild(el);
     while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
-    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 2600);
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, ms);
   }
   // armor found after a wave (or nothing), at the top of the screen
   lootToast(it, o = {}) {

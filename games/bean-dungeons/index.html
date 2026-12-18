@@ -1241,7 +1241,7 @@ body.story > *:not(#c):not(#story):not(#boot) { visibility: hidden !important; }
 .stfinal b { display: block; font: 400 24px var(--title); } .stfinal small { display: block; font-weight: 600; opacity: .85; }
 @media (max-width: 560px) { .stfinal { grid-template-columns: auto 1fr; } .stfinal .btn { grid-column: 1 / -1; } .stlist { grid-template-columns: 1fr; } .stch b { font-size: 19px; } }
 
-/* ---------- armor: stardust, locks, saved sets, the tools on a piece, Prismatic, the smith and runes ---------- */
+/* ---------- armor: stardust, locks, saved sets, the tools on a piece, Prismatic, the smith and the rune forge ---------- */
 em.dust { display: inline-block; width: 18px; height: 18px; flex: none; font-style: normal; vertical-align: -3px; background: linear-gradient(160deg, #ffffff, #e2ccff 40%, #a070ff); clip-path: polygon(50% 0, 61% 37%, 100% 50%, 61% 63%, 50% 100%, 39% 63%, 0 50%, 39% 37%); filter: drop-shadow(0 0 4px #c79bff); }
 .ibtns .btn em.dust { width: 15px; height: 15px; margin-left: 2px; } #iSellTxt em.dust { width: 14px; height: 14px; vertical-align: -2px; margin: 0 3px 0 8px; }
 .chip.dchip { color: #ecdcff; border-color: rgba(199,155,255,.55); } .chip.dchip em.dust { width: 20px; height: 20px; }
@@ -1267,7 +1267,7 @@ em.dust { display: inline-block; width: 18px; height: 18px; flex: none; font-sty
 .kit .ks.confirm { width: auto; padding: 0 6px; font: 700 11px var(--ui); background: #26a352; animation: deny .3s; }
 .kit .kw:not(:disabled):hover, .kit .ks:hover { background: rgba(255,255,255,.1); }
 #iArmor.smithing #iSlots, #iArmor.smithing #iKits, #iArmor.smithing #iActs { display: none; }
-/* the piece's card: lock, XP, runes, tools */
+/* the piece's card: lock, XP, tools */
 .ix.ilk { right: 44px; display: grid; place-items: center; padding: 0; } .ix.ilk svg { width: 15px; height: 15px; }
 .ix.ilk.on { background: #ffd23f; color: #3a2400; border-color: #ffd23f; box-shadow: 0 0 10px rgba(255,210,63,.6); }
 .icard.item .ihead { padding-right: 70px; }
@@ -1278,12 +1278,6 @@ em.dust { display: inline-block; width: 18px; height: 18px; flex: none; font-sty
 .xpbar span { position: relative; display: block; text-align: center; font: 700 11px/18px var(--ui); text-shadow: 0 1px 2px #000; }
 .xpt { color: #9dffa0; }
 .ifx.prism { background: linear-gradient(90deg, rgba(255,154,213,.22), rgba(255,226,122,.18), rgba(138,255,200,.18), rgba(122,232,255,.2), rgba(199,155,255,.22)); font-weight: 700; }
-.irunes { display: grid; gap: 5px; margin-top: 8px; }
-.rsock { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 4px; border-radius: 10px; border: 2px dashed rgba(255,255,255,.22); background: rgba(0,0,0,.22); color: #fff; cursor: pointer; text-align: left; }
-.rsock img { width: 32px; height: 32px; flex: none; border-radius: 8px; }
-.rsock > i { width: 32px; height: 32px; flex: none; display: grid; place-items: center; font: 400 22px var(--title); font-style: normal; opacity: .5; }
-.rsock span { display: flex; flex-direction: column; min-width: 0; } .rsock b { font-size: 13px; } .rsock small { font-size: 11.5px; opacity: .78; line-height: 1.25; }
-.rsock.on { border-style: solid; border-color: var(--tc, #d08a4a); }
 .t1 { --tc: #d08a4a; } .t2 { --tc: #cfd8e8; } .t3 { --tc: #ffd23f; }
 .itools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
 .itool { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px 5px; border-radius: 11px; border: 2px solid var(--line); background: rgba(255,255,255,.07); color: #fff; font: 700 10.5px var(--ui); letter-spacing: .05em; cursor: pointer; }
@@ -1291,12 +1285,10 @@ em.dust { display: inline-block; width: 18px; height: 18px; flex: none; font-sty
 .itool:hover { background: rgba(255,255,255,.14); transform: translateY(-1px); }
 .itool.off { opacity: .38; } .itool.off:hover { transform: none; }
 .itool.on { border-color: #ffd23f; background: rgba(255,210,63,.16); color: #ffe27a; }
-/* the bag: lock, trophy, runes and look badges; the piece a tool works on */
+/* the bag: lock, trophy and look badges; the piece a tool works on */
 .iitem .lkb { position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 5px; background: #ffd23f; color: #3a2400; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
 .iitem .lkb svg { width: 11px; height: 11px; }
 .iitem .trb { position: absolute; left: 2px; top: 1px; font-style: normal; font-size: 13px; filter: drop-shadow(0 1px 2px #000); }
-.iitem .rnb { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); display: flex; gap: 2px; }
-.iitem .rnb b { width: 6px; height: 6px; transform: rotate(45deg); background: #e8b8ff; box-shadow: 0 0 4px #c79bff; border-radius: 1px; }
 .iitem .lob { position: absolute; right: 3px; bottom: 15px; font-style: normal; font-size: 10px; opacity: .9; }
 .iitem.tgt { box-shadow: 0 0 0 3px #ffd23f, 0 0 16px #ffd23f; }
 .iitem .own { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); font: 700 8.5px var(--ui); font-style: normal; background: #fff; color: #1a1030; border-radius: 4px; padding: 0 4px; letter-spacing: .05em; }
@@ -1306,7 +1298,7 @@ em.dust { display: inline-block; width: 18px; height: 18px; flex: none; font-sty
 @keyframes prismb { 0%, 100% { border-color: #ff9ad5; box-shadow: 0 0 12px rgba(255,154,213,.55); } 20% { border-color: #ffe27a; box-shadow: 0 0 12px rgba(255,226,122,.55); } 40% { border-color: #8affc8; box-shadow: 0 0 12px rgba(138,255,200,.55); } 60% { border-color: #7ae8ff; box-shadow: 0 0 12px rgba(122,232,255,.55); } 80% { border-color: #c79bff; box-shadow: 0 0 12px rgba(199,155,255,.55); } }
 .icard.item.r5 .ihead em, .fzname[style*="ff9af0"] em { background: linear-gradient(90deg, #ff9ad5, #ffe27a, #8affc8, #7ae8ff, #c79bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .iitem.r5.sel { box-shadow: 0 0 0 2px #fff, 0 0 16px #ff9af0; animation: none; border-color: #ff9af0; }
-/* the modes: feed, move levels, look, runes, offer, give */
+/* the modes: feed, move levels, look, offer, give (and the rune slots and rune bag on the weapon card) */
 .mini { position: relative; display: inline-block; width: 52px; height: 52px; flex: none; padding: 2px; border-radius: 10px; border: 2px solid var(--rc); background: radial-gradient(circle at 50% 42%, var(--rg), rgba(255,255,255,.03) 74%); }
 .mini img { width: 100%; height: 100%; object-fit: contain; display: block; } .mini .lv { position: absolute; right: 1px; top: 1px; font: 400 10px var(--title); font-style: normal; background: #0b0918; color: #ffd23f; border-radius: 5px; padding: 0 3px; }
 .fdrow, .ofrow { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
@@ -1316,7 +1308,6 @@ em.dust { display: inline-block; width: 18px; height: 18px; flex: none; font-sty
 .mvprev { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; } .mvprev > div { display: flex; flex-direction: column; align-items: center; gap: 3px; } .mvprev b { font-size: 13px; } .mvprev > i { font-style: normal; font-size: 22px; opacity: .8; }
 .ofrow > i { font-style: normal; font-size: 22px; opacity: .8; } .ofout { flex: 1; padding: 8px 10px; border-radius: 12px; background: rgba(255,138,42,.14); border: 2px solid rgba(255,138,42,.45); min-width: 0; }
 .ofout small { display: block; font: 700 10.5px var(--ui); letter-spacing: .08em; text-transform: uppercase; opacity: .7; } .ofout b { font: 400 18px var(--title); color: #ffcf8a; }
-.rslots { display: grid; gap: 6px; margin-top: 8px; }
 .rslot { position: relative; display: flex; align-items: center; gap: 9px; padding: 6px 40px 6px 6px; border-radius: 12px; border: 2px dashed rgba(255,255,255,.2); background: rgba(0,0,0,.22); }
 .rslot.on { border-style: solid; border-color: var(--tc); background: rgba(255,255,255,.05); }
 .rslot img, .rslot > i { width: 40px; height: 40px; flex: none; border-radius: 9px; } .rslot > i { display: grid; place-items: center; font: 400 24px var(--title); font-style: normal; opacity: .45; }

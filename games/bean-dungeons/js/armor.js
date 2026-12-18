@@ -67,7 +67,7 @@ export const fmtStat = (k, v) => k === 'hp' ? '+' + Math.round(v) : (k === 'cdr'
 const BASE = { helmet: { hp: 12, crit: 1.2 }, chest: { hp: 22, def: 2.5 }, gloves: { dmg: 3, crit: 1 }, legs: { hp: 14, def: 1.5 }, boots: { spd: 3, def: 1 } };
 export const EFF_U = [0, 0, 1, 1.3, 1.7, 2.2];
 export const CAP = { def: 55, cdr: 40, spd: 25, crit: 30 };
-// the most the Giant Slayer, Vampire and Greedy runes can give together (armor and weapon)
+// the most the Giant Slayer, Vampire and Greedy runes on your weapon can give together
 export const XCAP = { slay: 100, vamp: 10, greed: 100 };
 
 // ---------- items ----------
@@ -132,7 +132,6 @@ export const RUNES = {
   spark: { name: 'Spark', icon: ['battery', ['#ffffff', '#ffd23f', '#3a2a08']], v: [5, 10, 18], stat: 'ult', desc: v => `Your ultimate charges ${v}% faster` }
 };
 export const RUNE_ORDER = Object.keys(RUNES);
-export const SOCKETS = [0, 0, 1, 2, 3, 3];                    // rune slots per rarity
 export const RUNE_MAKE = 3;                                    // pieces of armor for one tier I rune
 export const RUNE_UP = [0, 10, 30];                            // stardust to make tier II and tier III (from 3 runes)
 export const TIER_NAME = ['', 'I', 'II', 'III'];
@@ -140,9 +139,6 @@ export const TIER_NAME = ['', 'I', 'II', 'III'];
 export function runeOf(c) { const m = /^([a-z]+)([123])$/.exec(String(c || '')); return m && RUNES[m[1]] ? { kind: m[1], tier: +m[2] } : null; }
 export const runeName = c => { const R = runeOf(c); return R ? RUNES[R.kind].name + ' ' + TIER_NAME[R.tier] : ''; };
 export const runeText = c => { const R = runeOf(c); return R ? RUNES[R.kind].desc(RUNES[R.kind].v[R.tier - 1]) : ''; };
-const runeInt = c => { const R = runeOf(c); return R ? RUNE_ORDER.indexOf(R.kind) * 3 + R.tier - 1 : -1; };
-const intRune = n => (n >= 0 && n < RUNE_ORDER.length * 3) ? RUNE_ORDER[(n / 3) | 0] + ((n % 3) + 1) : null;
-export const cleanRunes = (list, rar) => (Array.isArray(list) ? list : []).filter(c => runeOf(c)).slice(0, SOCKETS[rar] || 0);
 // the runes on a weapon as a friend sends them: rune codes ('slay1' .. 'spark3'), at most 8
 export const cleanWr = a => Array.isArray(a) ? a.slice(0, 8).filter(c => typeof c === 'string' && c.length <= 8 && !!runeOf(c)) : [];
 
@@ -183,7 +179,7 @@ export function fusePlan(list, eq, base, guard) {
   const use = pool.slice(0, need - 1), all = [base, ...use];
   return { base, use, need, have: pool.length + 1, ok: use.length === need - 1,
     lost: Math.max(0, all.filter(a => a.lvl > 0).length - 1),       // upgraded pieces whose levels don't carry over
-    out: { set: base.set, slot: base.slot, rar: base.rar + 1, q: Math.max(...all.map(a => a.q)), lvl: Math.max(...all.map(a => a.lvl)), xp: 0, lk: base.lk ? 1 : 0, lo: base.lo | 0, rn: (base.rn || []).slice() } };
+    out: { set: base.set, slot: base.slot, rar: base.rar + 1, q: Math.max(...all.map(a => a.q)), lvl: Math.max(...all.map(a => a.lvl)), xp: 0, lk: base.lk ? 1 : 0, lo: base.lo | 0 } };
 }
 // the base for fusing a whole group: the piece you wear if it is in it (so you keep wearing it), else the strongest
 export function fuseBase(list, eq, slot, rar, guard) {
@@ -192,14 +188,13 @@ export function fuseBase(list, eq, slot, rar, guard) {
 }
 
 // everything you wear added up: stats (with caps), effect strengths per set and how many pieces of each set.
-// wr: the runes on the weapon you use (they count just like the runes in your armor). over: what hit its max
+// wr: the runes on the weapon you use (runes only go in weapons). over: what hit its max
 export function armorTotals(items, wr) {
   const S = { hp: 0, def: 0, dmg: 0, crit: 0, spd: 0, cdr: 0, ult: 0 }, U = {}, N = {}, X = { slay: 0, vamp: 0, greed: 0 }, over = {};
   const rune = c => { const R = runeOf(c); if (!R) return; const v = RUNES[R.kind].v[R.tier - 1]; if (RUNES[R.kind].stat) S[RUNES[R.kind].stat] += v; else X[R.kind] += v; };
   for (const s of SETS) { U[s] = 0; N[s] = 0; }
   for (const it of items || []) {
     if (!validItem(it)) continue; const st = itemStats(it); for (const k in st) S[k] += st[k]; U[it.set] += EFF_U[it.rar]; N[it.set] += it.rar >= 5 ? 2 : 1;
-    for (const c of it.rn || []) rune(c);
   }
   for (const c of wr || []) rune(c);
   for (const s of SETS) N[s] = Math.min(5, N[s]);
@@ -256,11 +251,11 @@ export function lootItem(set, code) {
   if (s < 0 || s > 4 || r < 0 || r > 4 || q < 90 || q > 110) return null;
   return { set, slot: SLOTS[s], rar: r, q: q / 100, lvl: 0 };
 }
-// what you wear, for the party: per slot 0 or [set index, rarity, level, quality %]; a Prismatic piece, another look or
-// runes add [.., look, [runes]] (older copies of the game skip those pieces, everything else still works with them)
+// what you wear, for the party: per slot 0 or [set index, rarity, level, quality %]; a Prismatic piece or another look
+// add [.., look, []] (the empty list held armor runes once; older copies of the game skip those pieces, everything else still works)
 export function packPiece(it) {
-  const c = [SETS.indexOf(it.set), it.rar, it.lvl | 0, Math.round((it.q || 1) * 100)], rn = (it.rn || []).map(runeInt).filter(n => n >= 0);
-  if (it.rar > 4 || it.lo || rn.length) c.push(it.lo | 0, rn);
+  const c = [SETS.indexOf(it.set), it.rar, it.lvl | 0, Math.round((it.q || 1) * 100)];
+  if (it.rar > 4 || it.lo) c.push(it.lo | 0, []);
   return c;
 }
 export function packArmor(items) { return SLOTS.map((s, i) => { const it = items && items[i]; return validItem(it) ? packPiece(it) : 0; }); }
@@ -269,7 +264,7 @@ export function unpackPiece(c, slot) {
   const set = SETS[c[0] | 0], rar = c[1] | 0, lvl = c[2] | 0, q = c[3] | 0;
   if (!set || rar < 0 || rar > MAX_RAR || lvl < 0 || lvl > MAX_LVL || q < 90 || q > 110) return null;
   const it = { set, slot, rar, lvl, q: q / 100 };
-  if (c.length === 6) { const L = lookOf(c[4]); if (L) it.lo = c[4] | 0; it.rn = (Array.isArray(c[5]) ? c[5] : []).map(n => intRune(n | 0)).filter(Boolean).slice(0, SOCKETS[rar]); }
+  if (c.length === 6) { const L = lookOf(c[4]); if (L) it.lo = c[4] | 0; }
   return it;
 }
 export function unpackArmor(a) {

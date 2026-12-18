@@ -9,7 +9,7 @@ import { ABIL, ULTS, EVOLVE, TIERS, tierPerks, rune, evoDef } from './abilities.
 import { AbilityPreview } from './preview.js';
 import { SLOTS, SLOT_NAME, SETS, RARITY, SET_INFO, MAX_LVL, MAX_RAR, STAT_LABEL, STAT_ORDER, fmtStat, itemName, itemStats, effectText, upCost, upCostNow, salvageValue,
   armorTotals, dressBean, looksOf, armorThumb, hasThumb, score, EFF_U, FUSE_N, PRISM_TEXT, dustOf, spent, feedXp, xpPreview, REROLL, reforgeCost, TIER,
-  RUNES, RUNE_ORDER, RUNE_MAKE, RUNE_UP, SOCKETS, TIER_NAME, runeOf, runeName, runeText, runeSums, runeMax, lookCode, lookOf, pieceLook, BOON, BOON_MAX, boonText } from './armor.js';
+  RUNES, RUNE_ORDER, RUNE_MAKE, RUNE_UP, TIER_NAME, runeOf, runeName, runeText, runeSums, runeMax, lookCode, lookOf, pieceLook, BOON, BOON_MAX, boonText } from './armor.js';
 import { BAG } from './save.js';
 import { weaponAura } from './player.js';
 import { icon } from './icons.js';
@@ -59,7 +59,7 @@ const SVG = {
   unlock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/></svg>'
 };
 // the tools on a piece's card, and the mode each one opens
-const MODES = { mfeed: 'feed', mmove: 'move', mlook: 'look', mrunes: 'runes', moffer: 'offer', mgive: 'give' };
+const MODES = { mfeed: 'feed', mmove: 'move', mlook: 'look', moffer: 'offer', mgive: 'give' };
 const FORGE_IN = new THREE.Vector3(FORGE.x, FORGE.y + 0.02, FORGE.z + 0.08);       // the coals: offerings and rune pieces fly in here
 const SPARK = ['#ffffff', '#ffd23f', '#ff7a1a'];
 const runeIcon = (c, size = 64) => { const R = runeOf(c); if (!R) return BLANK; const I = RUNES[R.kind].icon; return icon(I[0], I[1], size); };
@@ -325,15 +325,12 @@ export class Inventory {
       : `<button class="btn purple" data-a="fuse"${P.ok ? '' : ` disabled title="You need ${P.need} ${RARITY[it.rar].name} ${SLOT_NAME[it.slot].toLowerCase()} pieces (worn, locked, shelf and saved pieces don't count)"`}>FUSE <small>${P.have}/${P.need}</small></button>`;
     const nx = max ? '' : (() => { const b = itemStats(it, it.lvl + 1); return STAT_ORDER.filter(k => b[k]).map(k => `${STAT_LABEL[k]} ${fmtStat(k, st[k] || 0)} → <b>${fmtStat(k, b[k])}</b>`).join(' · '); })();
     const uc = max ? 0 : upCost(it), xpBar = !max && it.xp > 0 ? `<div class="xpbar" title="XP from feeding: it pays for part of the next level"><i style="width:${Math.min(100, Math.round(it.xp / uc * 100))}%"></i><span>XP ${it.xp.toLocaleString()} / ${uc.toLocaleString()}</span></div>` : '';
-    const nS = SOCKETS[it.rar], rn = it.rn || [];
-    const runes = nS ? `<div class="irunes">${Array.from({ length: nS }, (_, i) => { const c = rn[i]; return c ? `<button class="rsock on t${runeOf(c).tier}" data-a="mrunes" title="${esc(runeName(c))}"><img src="${runeIcon(c, 48)}" alt=""><span><b>${esc(runeName(c))}</b><small>${esc(runeText(c))}</small></span></button>` : '<button class="rsock" data-a="mrunes" title="Put a rune here"><i>+</i><span><small>Empty rune slot</small></span></button>'; }).join('')}</div>` : '';
     const L = lookOf(it.lo), look = L ? `<small class="ilook">👁 Looks like a ${RARITY[L.rar].name} ${SET_INFO[L.set].name} ${SLOT_NAME[it.slot].toLowerCase()}</small>` : '';
     const party = this.party().length > 0, others = s.armor.some(a => a !== it && !s.guarded(a)), lvOthers = s.armor.some(a => a !== it && spent(a) > 0);
     const tools = [
       ['mfeed', '🍖', 'FEED', max ? 'It is fully upgraded' : !others ? 'You have no other pieces to feed it' : '', 'Feed old pieces to it: they turn into XP for its levels'],
       ['mmove', '⇄', 'LEVELS', max ? 'It is fully upgraded' : !lvOthers ? 'None of your other pieces has levels to move' : '', 'Move the levels of an old piece onto this one'],
       ['mlook', '👁', 'LOOK', '', 'Give it the look of another piece you have found'],
-      ['mrunes', '◆', 'RUNES', nS ? '' : 'Only Rare, Epic, Legendary and Prismatic pieces have rune slots', 'Put runes in its rune slots'],
       ['tsmith', '🔨', 'SMITH', '', 'Take it to the smith: a new quality or another set'],
       ['moffer', '🔥', 'OFFER', g || (s.d.boons.length >= BOON_MAX ? `You already offered ${BOON_MAX} pieces for your next run` : ''), 'Burn it in the forge for a boost in your next run'],
       ['mgive', '🎁', 'GIVE', !party ? 'Be in a party to give pieces to your friends' : g, 'Give it to a friend in your party'],
@@ -343,7 +340,7 @@ export class Inventory {
       <div class="ihead">${thumbTag(it.set, it.slot, it.rar)}<div><em>${R.name} · ${SLOT_NAME[it.slot]}${worn ? ' · <span class="wtag">WORN</span>' : ''}${shelfOn ? ' · <span class="ttag">SHELF</span>' : ''}</em><h2>${esc(itemName(it))}</h2><small>${I.name} set · Level ${it.lvl}/${MAX_LVL} · Quality ${Math.round(it.q * 100)}%</small>${look}</div></div>
       ${xpBar}<div class="srows">${rows}</div>${vs}
       ${eff ? `<div class="ifx"><b>${esc(I.eff)}</b> ${esc(I.effDesc(EFF_U[it.rar]))}</div>` : '<div class="ifx dim">Rare and better pieces also have a set effect.</div>'}
-      ${it.rar >= 5 ? `<div class="ifx prism">🌈 ${esc(PRISM_TEXT)}</div>` : ''}${runes}
+      ${it.rar >= 5 ? `<div class="ifx prism">🌈 ${esc(PRISM_TEXT)}</div>` : ''}
       <div class="iset" style="--sc:${SET_COL[it.set]}"><b>${I.name} set</b> from ${I.from} · ${worn ? 'you wear' : 'with this you wear'} ${nWith}/5<br><span class="${nWith >= 2 ? 'on' : 'off'}">2 pieces: ${esc(I.two)}</span><br><span class="${nWith >= 4 ? 'on' : 'off'}">4 pieces: ${esc(I.four)}</span></div>
       <div class="ibtns">
         ${worn ? '<button class="btn ghost" data-a="off">TAKE OFF</button>' : '<button class="btn green" data-a="wear">EQUIP</button>'}
@@ -380,7 +377,7 @@ export class Inventory {
       const P = s.fusePlan(it.id); if (!P || !P.ok) { au.ui('deny'); return; }
       this.fz = { mode: 'prev', id: it.id, from: 'item' }; this.fzPlan = P; this.slotF = it.slot; this.setView(it.slot); this.dress(); au.ui('click');
     } else if (a === 'salvage') {
-      if ((it.rar >= 3 || it.lvl > 0 || (it.rn && it.rn.length)) && !b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'SURE? TAP AGAIN'; clearTimeout(this.cfT); this.cfT = setTimeout(() => { if (this.on) this.renderCard(); }, 2500); return; }
+      if ((it.rar >= 3 || it.lvl > 0) && !b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'SURE? TAP AGAIN'; clearTimeout(this.cfT); this.cfT = setTimeout(() => { if (this.on) this.renderCard(); }, 2500); return; }
       const d = dustOf(it), v = s.salvage(it.id); if (!v) { au.ui('deny'); return; }
       this.sel = 0; this.dress(); this.coinsFx(v, d); au.ui('salvage');
     } else if (a === 'lock') {
@@ -409,7 +406,7 @@ export class Inventory {
       + (it.id !== tgt && ((sm && s.guarded(it)) || (mv && spent(it) <= 0)) ? ' lock' : '');
     const badges = it => (it.lvl ? `<i class="lv">+${it.lvl}</i>` : '') + (it.n ? '<i class="new"></i>' : '') + (s.isWorn(it.id) ? '<i class="worn">ON</i>' : '')
       + (s.onShelf(it.id) ? '<i class="trb" title="On your trophy shelf">🏆</i>' : it.lk ? `<i class="lkb" title="Locked">${SVG.lock}</i>` : '')
-      + (it.rn && it.rn.length ? `<i class="rnb">${'<b></b>'.repeat(it.rn.length)}</i>` : '') + (it.lo ? '<i class="lob" title="Wears another look">👁</i>' : '')
+      + (it.lo ? '<i class="lob" title="Wears another look">👁</i>' : '')
       + (it.rar < MAX_RAR && cnt[it.slot + it.rar] >= FUSE_N[it.rar] ? '<i class="fz" title="Can be fused"></i>' : '') + (auto && auto.has(it.id) ? '<i class="aso"></i>' : '');
     box.innerHTML = L.length
       ? L.map(it => `<button class="iitem r${it.rar}${cls(it)}" data-id="${it.id}" style="${rarStyle(it)}" title="${esc(RARITY[it.rar].name + ' ' + itemName(it))}">${thumbTag(it.set, it.slot, it.rar)}${badges(it)}</button>`).join('')
@@ -447,14 +444,14 @@ export class Inventory {
   }
   // what a group chip picks: one rarity, or everything weaker than what you wear (never worn, locked, upgraded, runed or saved pieces)
   pickGroup(g) { const s = this.app.save, tgt = this.md ? this.md.id : 0; return s.armor.filter(a => a.id !== tgt && !s.kept(a) && (g === 'weak' ? !s.beatsWorn(a) : a.rar === +g)); }
-  sellSum() { const s = this.app.save; let n = 0, v = 0, d = 0, big = 0; for (const id of this.sm || []) { const it = s.item(id); if (it && !s.guarded(it)) { n++; v += salvageValue(it); d += dustOf(it); if (it.rar >= 3 || it.lvl || (it.rn && it.rn.length)) big++; } } return { n, v, d, big }; }
-  feedSum() { const s = this.app.save, M = this.md, P = M && s.feedPlan(M.id, [...(this.sm || [])]); return P ? { n: P.L.length, xp: P.xp, big: P.L.some(a => a.rar >= 3 || a.lvl > 0 || (a.rn && a.rn.length)), pv: P.pv } : { n: 0, xp: 0, big: false, pv: null }; }
+  sellSum() { const s = this.app.save; let n = 0, v = 0, d = 0, big = 0; for (const id of this.sm || []) { const it = s.item(id); if (it && !s.guarded(it)) { n++; v += salvageValue(it); d += dustOf(it); if (it.rar >= 3 || it.lvl) big++; } } return { n, v, d, big }; }
+  feedSum() { const s = this.app.save, M = this.md, P = M && s.feedPlan(M.id, [...(this.sm || [])]); return P ? { n: P.L.length, xp: P.xp, big: P.L.some(a => a.rar >= 3 || a.lvl > 0), pv: P.pv } : { n: 0, xp: 0, big: false, pv: null }; }
   sellHtml() {
     const S = this.sellSum(), G = [...RARITY.map((R, r) => ({ g: String(r), name: R.name, col: R.col })), { g: 'weak', name: 'Weaker than what you wear', col: '#ffffff' }];
     const chips = G.map(c => { const L = this.pickGroup(c.g), all = L.length && L.every(a => this.sm.has(a.id)); return `<button class="chip2${all ? ' on' : ''}" data-a="smg" data-g="${c.g}" style="--cc:${c.col}"${L.length ? '' : ' disabled'}>${c.name} <i>${L.length}</i></button>`; }).join('');
     return `<button class="ix" data-a="smclose" title="Done">✕</button><h3>Sell armor <small>${S.n ? S.n + ' picked' : 'pick pieces in your bag'}</small></h3>
       <p class="tip">Tap pieces in your bag below to pick them, or pick a whole group:</p><div class="smchips">${chips}</div>
-      <p class="tip">Worn, locked and shelf pieces can't be sold. Groups skip upgraded pieces, pieces with runes and pieces in a saved set (tap those to pick them).</p>`;
+      <p class="tip">Worn, locked and shelf pieces can't be sold. Groups skip upgraded pieces and pieces in a saved set (tap those to pick them).</p>`;
   }
   sellAct(a, b) {
     const s = this.app.save, au = this.app.audio;
@@ -682,7 +679,7 @@ export class Inventory {
     this.md = null; this.select(id);
   }
   // ---------- the tools on a piece: feed it, move levels onto it, its look, runes, offer it, give it ----------
-  modeHtml(it) { const k = this.md.k; return k === 'feed' ? this.feedHtml(it) : k === 'move' ? this.moveHtml(it) : k === 'look' ? this.lookHtml(it) : k === 'runes' ? this.runesHtml(it) : k === 'offer' ? this.offerHtml(it) : this.giveHtml(it); }
+  modeHtml(it) { const k = this.md.k; return k === 'feed' ? this.feedHtml(it) : k === 'move' ? this.moveHtml(it) : k === 'look' ? this.lookHtml(it) : k === 'offer' ? this.offerHtml(it) : this.giveHtml(it); }
   feedHtml(it) {
     const F = this.feedSum(), pv = F.pv || xpPreview(it, 0), uc = pv.lvl >= MAX_LVL ? 0 : upCost(it, pv.lvl), k = uc ? Math.min(100, Math.round(pv.xp / uc * 100)) : 100;
     const G = [...RARITY.map((R, r) => ({ g: String(r), name: R.name, col: R.col })), { g: 'weak', name: 'Weaker than what you wear', col: '#ffffff' }];
@@ -692,7 +689,7 @@ export class Inventory {
         <div class="xpbar"><i style="width:${k}%"></i><span>${uc ? `XP ${pv.xp.toLocaleString()} / ${uc.toLocaleString()}` : 'MAX LEVEL'}</span></div></div></div>
       <p class="tip">Tap old pieces in your bag below, or pick a whole group. Every piece gives 3× the coins selling it would, as XP.</p><div class="smchips">${chips}</div>
       ${pv.waste ? `<p class="fzwarn">${pv.waste.toLocaleString()} XP is more than it needs for level ${MAX_LVL}: that part is lost.</p>` : ''}
-      <p class="upnext">Worn, locked and shelf pieces can't be fed. Groups skip upgraded pieces, pieces with runes and pieces in a saved set.</p>`;
+      <p class="upnext">Worn, locked and shelf pieces can't be fed. Groups skip upgraded pieces and pieces in a saved set.</p>`;
   }
   moveHtml(it) {
     const s = this.app.save, L = s.armor.filter(a => a !== it && spent(a) > 0).sort((a, b) => spent(b) - spent(a)), P = this.md.from ? s.movePlan(this.md.from, it.id) : null;
@@ -714,16 +711,6 @@ export class Inventory {
   }
   // your loose runes, sorted by kind (in the rune order), the best tier first
   runeBag() { const s = this.app.save; return Object.keys(s.d.runes).filter(c => s.runeCount(c) > 0 && runeOf(c)).sort((a, b) => RUNE_ORDER.indexOf(runeOf(a).kind) - RUNE_ORDER.indexOf(runeOf(b).kind) || runeOf(b).tier - runeOf(a).tier); }
-  runesHtml(it) {
-    const s = this.app.save, n = SOCKETS[it.rar], rn = it.rn || [], free = rn.length < n;
-    const slots = Array.from({ length: n }, (_, i) => { const c = rn[i]; return c ? `<div class="rslot on t${runeOf(c).tier}"><img src="${runeIcon(c, 64)}" alt=""><div><b>${esc(runeName(c))}</b><small>${esc(runeText(c))}</small></div><button class="rx" data-a="rnout" data-i="${i}" title="Take it out: it goes back into your rune bag">✕</button></div>` : '<div class="rslot"><i>+</i><div><b>Empty slot</b><small>Tap one of your runes below to put it here</small></div></div>'; }).join('');
-    const bag = this.runeBag();
-    const list = bag.length ? `<div class="rbag">${bag.map(c => `<button class="rune t${runeOf(c).tier}" data-a="rnin" data-c="${c}"${free ? '' : ' disabled'} title="${esc(runeText(c))}"><img src="${runeIcon(c, 64)}" alt=""><b>${esc(runeName(c))}</b><i>×${s.runeCount(c)}</i></button>`).join('')}</div>${free ? '' : '<p class="tip">All its slots are full. Take a rune out to put another one in.</p>'}`
-      : '<p class="tip">You have no runes yet. The smith makes runes from old armor.</p>';
-    return `<button class="ix" data-a="mdback" title="Back">✕</button><h3>Runes <small>${rn.length}/${n} slots</small></h3><div class="rslots">${slots}</div>
-      <h4>Your runes</h4>${list}<div class="ibtns"><button class="btn purple wide" data-a="gorunes">◆ GO TO THE RUNE FORGE</button></div>
-      <p class="upnext">Runes work while you wear the piece. Taking one out is free: it goes back into your rune bag.</p>`;
-  }
   offerHtml(it) {
     const s = this.app.save, B = s.d.boons, full = B.length >= BOON_MAX;
     const cur = B.length ? `<h4>Your next run (${B.length}/${BOON_MAX})</h4><ul class="tlist">${B.map(b => `<li style="--sc:#ff8a2a"><b>🔥 ${esc(boonText(SLOTS[b[0]], b[1]))}</b> · ${RARITY[b[1]].name} ${SLOT_NAME[SLOTS[b[0]]].toLowerCase()}</li>`).join('')}</ul>` : '';
@@ -738,7 +725,7 @@ export class Inventory {
     return `<button class="ix" data-a="mdback" title="Back">✕</button><h3>Give it <small>to a friend</small></h3>
       <div class="ofrow">${mini(it)}<div class="ofout"><small>${RARITY[it.rar].name} · Level ${it.lvl}</small><b>${esc(itemName(it))}</b></div></div>
       ${L.length ? `<p class="tip">Who gets it?</p><div class="gvlist">${L.map(p => `<button class="gv" data-a="gvgo" data-id="${esc(p.id)}" data-name="${esc(p.name)}" style="--pc:${p.color}"><i></i><b>${esc(p.name)}</b></button>`).join('')}</div>` : '<p class="tip">Nobody else is in your party right now.</p>'}
-      <p class="upnext">Your friend gets it with its level and its look. Its runes stay with you.</p>`;
+      <p class="upnext">Your friend gets it with its level and its look.</p>`;
   }
   modeAct(a, b) {
     const s = this.app.save, au = this.app.audio, M = this.md, it = s.item(M.id), fx = this.stage.fx;
@@ -759,17 +746,9 @@ export class Inventory {
       if (!s.setLook(it.id, +b.dataset.c)) { au.ui('deny'); return; }
       if (worn) this.app.gearChanged();
       this.dress(); const L = pieceLook(it); this.fxRing(RARITY[L.rar].col); au.ui('equip', L.rar); this.bean.play('twirl', { dur: 0.7 });
-    } else if (a === 'rnin') {
-      const c = b.dataset.c; if (!s.socket(it.id, c)) { au.ui('deny'); return; }
-      if (worn) this.app.gearChanged();
-      this.upFx(it.slot, '◆ ' + runeName(c)); fx.burst('magic', BX, VIEWS[it.slot].y, BZ + 0.4, { cols: RUNES[runeOf(c).kind].icon[1], n: 16 }); au.ui('chime');
-    } else if (a === 'rnout') {
-      if (!s.unsocket(it.id, +b.dataset.i)) { au.ui('deny'); return; }
-      if (worn) this.app.gearChanged(); au.ui('back');
-    } else if (a === 'gorunes') { this.md = null; this.sk = 'runes'; this.setTab('smith'); return; }
-    else if (a === 'ofgo') {
+    } else if (a === 'ofgo') {
       const g = guardWhy(s, it); if (g || s.d.boons.length >= BOON_MAX) { au.ui('deny'); this.why(g || `You already offered ${BOON_MAX} pieces`); return; }
-      if ((it.rar >= 3 || it.lvl || (it.rn && it.rn.length)) && !sure()) return;
+      if ((it.rar >= 3 || it.lvl) && !sure()) return;
       const slot = it.slot, rar = it.rar; if (!s.offer(it.id)) { au.ui('deny'); return; }
       this.app.gearChanged(); this.md = null; this.sel = 0; this.slotF = null; this.setView('smith'); this.dress(); au.ui('whoosh');
       this.startAbsorb([it], FORGE_IN, { col: '#ff7a1a', fire: true, end: () => {
@@ -816,7 +795,7 @@ export class Inventory {
     const sets = SETS.filter(x => x !== it.set).map(x => { const ok = s.knowsSet(x), cost = reforgeCost(it, x); return `<button class="sset${ok && s.d.dust < cost ? ' poor' : ''}" data-a="ssgo" data-s="${x}" style="--sc:${SET_COL[x]}"${ok ? '' : ' disabled'} title="${ok ? `Forge it into the ${SET_INFO[x].name} set` : `Find a piece of the ${SET_INFO[x].name} set first`}"><b>${SET_INFO[x].name}</b><small>${ok ? `<em class="dust"></em>${cost}` : '🔒 not found yet'}</small></button>`; }).join('');
     return `<button class="ix" data-a="close" title="Back">✕</button>${head}
       <h4>Quality</h4><p class="tip">The smith rolls a new quality between 90% and 110%. Then you choose: keep the new one or the old one.</p>${qual}
-      <h4>Change set</h4><p class="tip">Forge it into another set you have found. It keeps its rarity, level, quality and runes.</p><div class="ssets">${sets}</div>`;
+      <h4>Change set</h4><p class="tip">Forge it into another set you have found. It keeps its rarity, level and quality.</p><div class="ssets">${sets}</div>`;
   }
   forgeHtml() {
     const s = this.app.save, k = this.skRune, D = RUNES[k], L = s.weakest(RUNE_MAKE), ok = L.length >= RUNE_MAKE;
@@ -827,9 +806,9 @@ export class Inventory {
       <div class="rinfo"><h4>${esc(D.name)}</h4>${tiers}</div>
       <h4>Make one</h4><div class="rmake">${ok ? L.map(a => mini(a)).join('') : '<span class="tip">Not enough old pieces</span>'}<i>➜</i><img src="${runeIcon(k + '1', 64)}" alt=""></div>
       <div class="ibtns"><button class="btn purple wide" data-a="rmake"${ok ? '' : ' disabled'}>MAKE ${esc(D.name.toUpperCase())} I</button></div>
-      <p class="upnext">${ok ? `The smith melts the ${RUNE_MAKE} weakest old pieces in your bag (above).` : `You need ${RUNE_MAKE} old pieces nothing keeps: not worn, locked, upgraded, with runes or in a saved set.`}</p>
+      <p class="upnext">${ok ? `The smith melts the ${RUNE_MAKE} weakest old pieces in your bag (above).` : `You need ${RUNE_MAKE} old pieces nothing keeps: not worn, locked, upgraded or in a saved set.`}</p>
       <h4>Make it stronger: 3 runes → 1 of the next tier</h4><div class="ibtns">${ups}</div>
-      <p class="upnext">Put runes into Rare and better pieces (open a piece in your bag and press RUNES) and into your weapons: every weapon has 4 rune slots, and one more for every evolved ability (Weapons tab).</p>`;
+      <p class="upnext">Runes go in your weapons (Weapons tab): every weapon has 4 rune slots, and one more for every evolved ability.</p>`;
   }
   smithAct(a, b) {
     const s = this.app.save, au = this.app.audio, it = s.item(this.sel), fx = this.stage.fx, say = (t, y = 0.95) => fx.num(ANVIL.x, ANVIL.y + y, ANVIL.z + 0.2, t, 'lvup');
