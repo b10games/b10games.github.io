@@ -5,6 +5,7 @@ import { clamp, lerp, damp, dampAngle, wrapAngle, rng, TAU } from './engine.js';
 import { ellipseSdf } from './maps.js';
 import { rollLoot, mapSet, TIER } from './armor.js';
 import { HAZARD, TRAIT, stepHazards, traitSpawn, traitKill, bubbleAbsorb, maybeDig, digStep } from './hazards.js';
+import { Flow } from './flow.js';
 // the colours a painted pea is splashed with (Paint Brush): pink, blue, yellow or green, one per pea
 export const PAINT_TINT = [[1, 0.3, 0.85], [0.35, 0.55, 1], [1, 0.85, 0.2], [0.4, 1, 0.5]];
 
@@ -113,6 +114,7 @@ export class Sim {
     // fewer waves mean fewer upgrade picks before the boss, so the boss gets a little weaker (and tougher after long runs)
     this.wavesK = arena ? 1 : clamp(Math.pow(this.totalWaves / this.D.waves, 0.3), 0.62, 1.5);
     this.grid = new Map(); this.S = this.scale();
+    this.flow = this.map && this.map.grid ? new Flow(this.map) : null;      // how peas walk around pillars, pools and walls
     this.hazard = HAZARD[this.mapId] || null; this.trait = TRAIT[this.mapId] || null; this.hz = { t: 5, list: [] };     // the later dungeons' traps and pea traits
   }
   // the current scaling (the party can shrink when someone leaves)
@@ -269,6 +271,12 @@ export class Sim {
     this.emit('spawn', { id: e.id, x: e.x, z: e.z, v: e.v, elite: e.elite, kind: e.kind, cursed: e.cursed ? 1 : 0 });
     return e;
   }
+  // can this pea walk straight at its bean, or is a pillar, a pool or a wall in the way? (checked a few times a second)
+  sees(e, p, d) {
+    if (d < 2.2) return true;
+    if (e.seeId !== p.id || this.t >= (e.seeT || 0)) { e.seeId = p.id; e.seeT = this.t + 0.2 + (e.id % 6) * 0.02; e.see = this.map.ray(e.x, e.z, p.x, p.z, 0.42) >= 1; }
+    return e.see;
+  }
   pickTarget(e) {
     let best = null, bd = 1e9;
     for (const p of this.P.values()) { if (!p.alive) continue; const d = Math.hypot(p.x - e.x, p.z - e.z) - (p.id === e.tgt ? 2.5 : 0); if (d < bd) { bd = d; best = p; } }
@@ -277,6 +285,7 @@ export class Sim {
   }
   stepEnemies(dt) {
     const map = this.map, G = this.grid; G.clear();
+    if (this.flow) this.flow.tick();
     for (const e of this.enemies) if (e.st !== 'dead' && e.st !== 'rise' && !e.K.fly) { const k = ((e.x / 2) | 0) * 7919 + ((e.z / 2) | 0); (G.get(k) || G.set(k, []).get(k)).push(e); }
     let w = 0;
     for (const e of this.enemies) {
@@ -315,20 +324,25 @@ export class Sim {
       let p = K.gold ? null : e.tgt !== null ? this.P.get(e.tgt) : null;
       if (!K.gold && (!p || !p.alive || e.tgtT <= 0)) { p = this.pickTarget(e); e.tgtT = 0.5; }
       if (K.gold) { const f = this.goldRun(e, dt, map); mx = f.x; mz = f.z; spd *= f.k; if (f.k > 0.05) face = Math.atan2(mx, mz); }
-      if (K.heal) this.medicStep(e, dt);
-      else if (e.boss && this.boss) { this.boss.ai(e, p, dt); }
+      if (K.heal) this.medicStep(e, dt);       // the medic heals, and still moves like the others below
+      if (e.boss && this.boss) { this.boss.ai(e, p, dt); }
       else if (p) {
         const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1;
         if (e.st === 'move' && e.burrower && maybeDig(this, e, d, dt)) { this.tint(e); return; }
         if (e.st === 'move') {
-          if (K.ranged) { const want = d > 8.5 ? 1 : d < 5.5 ? -0.8 : 0.15 * Math.sin(this.t + e.seed * 9); mx = dx / d * want; mz = dz / d * want; }
-          else if (K.heal) {
-            const want = d > 9 ? 0.7 : d < 5 ? -0.9 : 0; mx = dx / d * want; mz = dz / d * want;
+          // the way to its bean: straight when nothing is in the way, else around it (the floor's flow field)
+          const see = this.sees(e, p, d); let ax = dx / d, az = dz / d;
+          if (!see && this.flow) { const f = this.flow.dir(e.x, e.z, p, this.t); if (f) { const k = 1 - Math.exp(-12 * dt); e.wx = (e.wx ?? f[0]) + (f[0] - (e.wx ?? f[0])) * k; e.wz = (e.wz ?? f[1]) + (f[1] - (e.wz ?? f[1])) * k; const L = Math.hypot(e.wx, e.wz) || 1; ax = e.wx / L; az = e.wz / L; } }
+          if (see) { e.wx = ax; e.wz = az; }      // (the way it walks, smoothed, so it turns round corners instead of zig-zagging)
+          if (K.ranged) { const want = !see || d > 8.5 ? 1 : d < 5.5 ? -0.8 : 0.15 * Math.sin(this.t + e.seed * 9); mx = (want > 0 ? ax : dx / d) * want; mz = (want > 0 ? az : dz / d) * want; }   // no clear shot: walk until it has one
+          else if (K.heal) {      // the medic hangs back 5-9 m from you, circles slowly and drifts toward the most hurt pea
+            const want = d > 9 ? 0.7 : d < 5 ? -0.9 : 0, side = d < 10 ? (e.seed > 0.5 ? 1 : -1) * (0.32 + 0.18 * Math.sin(this.t * 0.7 + e.seed * 9)) : 0;
+            mx = (want > 0 ? ax : dx / d) * want - dz / d * side; mz = (want > 0 ? az : dz / d) * want + dx / d * side;
             const f = e.friend !== undefined ? this.byId.get(e.friend) : null;
             if (f && f.st !== 'dead') { const fx = f.x - e.x, fz = f.z - e.z, fd = Math.hypot(fx, fz) || 1; if (fd > 3) { mx += fx / fd * 0.7; mz += fz / fd * 0.7; } }
-          } else if (K.fly) { const w = Math.sin(this.t * 2.2 + e.seed * 9) * 0.65; mx = dx / d - dz / d * w; mz = dz / d + dx / d * w; }
-          else { mx = dx / d; mz = dz / d; }
-          face = Math.atan2(dx, dz);
+          } else if (K.fly) { const w = Math.sin(this.t * 2.2 + e.seed * 9) * 0.65; mx = ax - az * w; mz = az + ax * w; }
+          else { mx = ax; mz = az; }
+          face = see ? Math.atan2(dx, dz) : Math.atan2(ax, az);
           const reach = K.lunge ? K.reach : K.reach + 0.45;
           if (e.cd <= 0 && d < reach && (!K.ranged || map.ray(e.x, e.z, p.x, p.z, 0.3) >= 1)) this.windUp(e, p, d);
         } else if (e.st === 'wind') {
