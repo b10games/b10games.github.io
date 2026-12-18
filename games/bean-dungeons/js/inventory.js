@@ -2,13 +2,14 @@
 // upgrade, salvage, fuse; "equip best" puts on your strongest pieces) and your weapons (upgrade them with coins up to
 // level 20; at levels 5, 10, 15 and 20 the E, R, T and V abilities evolve, each with a ceremony, and the weapon card
 // plays a live video of the next evolution). Drag to turn the bean or the weapon, scroll to zoom, pick a slot to zoom in on it.
-import { THREE, clamp, lerp, damp, dampAngle, rand, TAU, T, G, fxLayer, TOUCH } from './engine.js';
+import { THREE, clamp, lerp, damp, dampAngle, rand, TAU, T, G, fxLayer, TOUCH, merge, place } from './engine.js';
 import { Bean } from './bean.js';
 import { WEAPONS, WEAPON_ORDER, WMAX, EVO_AT, wDmgK, wUpCost, nextEvo, evoAt, evoCount, topEvo } from './weapons.js';
 import { ABIL, ULTS, EVOLVE, TIERS, tierPerks, rune, evoDef } from './abilities.js';
 import { AbilityPreview } from './preview.js';
-import { SLOTS, SLOT_NAME, SETS, RARITY, SET_INFO, MAX_LVL, STAT_LABEL, STAT_ORDER, fmtStat, itemName, itemStats, effectText, upCost, salvageValue,
-  armorTotals, dressBean, looksOf, armorThumb, hasThumb, score, EFF_U, FUSE_N } from './armor.js';
+import { SLOTS, SLOT_NAME, SETS, RARITY, SET_INFO, MAX_LVL, MAX_RAR, STAT_LABEL, STAT_ORDER, fmtStat, itemName, itemStats, effectText, upCost, upCostNow, salvageValue,
+  armorTotals, dressBean, looksOf, armorThumb, hasThumb, score, EFF_U, FUSE_N, PRISM_TEXT, dustOf, spent, feedXp, xpPreview, REROLL, reforgeCost, TIER,
+  RUNES, RUNE_ORDER, RUNE_MAKE, RUNE_UP, SOCKETS, TIER_NAME, runeOf, runeName, runeText, lookCode, lookOf, pieceLook, BOON, BOON_MAX, boonText } from './armor.js';
 import { BAG } from './save.js';
 import { weaponAura } from './player.js';
 import { icon } from './icons.js';
@@ -27,8 +28,11 @@ const VIEWS = {
   boots:  { x: 0, y: 0.2, d: 3.0, h: 0.55, yaw: 0.55 },
   weapon: { x: WX - BX - 0.35, y: 1.05, d: 5, h: 0.5, yaw: 0.65 },
   evolve: { x: (WX - BX) * 0.55, y: 1.05, d: 4.2, h: 0.3, yaw: 0.9 },
-  fuse: { x: 0, y: 0.95, d: 5.4, h: 0.5, yaw: 0.2 }
+  fuse: { x: 0, y: 0.95, d: 5.4, h: 0.5, yaw: 0.2 },
+  smith: { x: -1.75, y: 0.85, d: 7.6, h: 0.85, yaw: -0.35 }
 };
+const SM_X = BX - 2.4, SM_Z = BZ - 0.5;                  // the smith's corner, left of your bean: the forge at the back, the smith behind his anvil
+const FORGE = new THREE.Vector3(SM_X - 1.3, 0.95, SM_Z - 0.8), ANVIL = new THREE.Vector3(SM_X + 0.1, 0.78, SM_Z + 0.55);
 const FZ_AT = new THREE.Vector3(BX, 0.95, BZ + 0.45);   // where fusing pieces meet, in front of the bean
 const SET_COL = { crystal: '#c9b8ff', forest: '#a6d65a', frost: '#8ccdf2', grave: '#7dffb0', lava: '#ff8a2a', temple: '#3ae0d8', foundry: '#e0a060', tomb: '#ffe066', spire: '#6aa8ff', void: '#e070ff' };
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
@@ -50,12 +54,24 @@ const tierBits = lv => SLOTS4.reduce((b, x, i) => evoAt(lv, x) ? b | (256 << i) 
 const SVG = {
   on: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   off: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-  re: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>'
+  re: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  unlock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/></svg>'
 };
+// the tools on a piece's card, and the mode each one opens
+const MODES = { mfeed: 'feed', mmove: 'move', mlook: 'look', mrunes: 'runes', moffer: 'offer', mgive: 'give' };
+const FORGE_IN = new THREE.Vector3(FORGE.x, FORGE.y + 0.02, FORGE.z + 0.08);       // the coals: offerings and rune pieces fly in here
+const SPARK = ['#ffffff', '#ffd23f', '#ff7a1a'];
+const runeIcon = (c, size = 64) => { const R = runeOf(c); if (!R) return BLANK; const I = RUNES[R.kind].icon; return icon(I[0], I[1], size); };
+// a small picture of a piece (with its level)
+const mini = it => `<span class="mini r${it.rar}" style="${rarStyle(it)}">${thumbTag(it.set, it.slot, it.rar)}${it.lvl ? `<i class="lv">+${it.lvl}</i>` : ''}</span>`;
+// why a piece may not be sold, fed, offered or given away
+const guardWhy = (s, it) => s.isWorn(it.id) ? 'You wear it: take it off first' : it.lk ? 'It is locked: unlock it first' : s.onShelf(it.id) ? 'It is on your trophy shelf' : '';
 
 export class Inventory {
   constructor(app) {
     this.app = app; this.stage = app.stage; this.on = false; this.t = 0; this.busy = false; this.evoT = -1; this.flashK = 0; this.idleT = 4;
+    this.md = null; this.sk = 'reforge'; this.skRune = 'slay'; this.abs = null; this.ham = false; this.hamTok = 0; this.smT = 3;     // a mode on the card (feed, move, look, runes, offer, give), the smith's page
     this.tab = 'armor'; this.view = 'full'; this.sel = 0; this.sm = null; this.am = false; this.slotF = null; this.filter = 'all'; this.sort = 'rarity'; this.wsel = 'basic'; this.trying = null;
     this.yaw = VIEWS.full.yaw; this.yawV = 0; this.yawGoal = this.yaw; this.goal = true; this.wyaw = 0; this.wyawV = 0; this.zoom = 1; this.drag = null; this.snap = true;
     this.cam = { pos: new THREE.Vector3(BX, 1.5, BZ + 6), look: new THREE.Vector3(BX, 0.8, BZ), fov: 30 };
@@ -97,6 +113,24 @@ export class Inventory {
       this.anchors.push({ x: x * 0.85 + BX * 0.15, y: 2.6, z: z + 1, col: new THREE.Color(SET_COL[s]), i: 1.6, d: 6 });
     });
     this.bean = new Bean({ color: '#5cc94a', ring: false }); this.bean.root.position.set(BX, 0.02, BZ); g.add(this.bean.root);
+    this.buildSmith(g);
+  }
+  // the smith's corner: a stone forge with glowing coals, an anvil, and the smith (a sturdy bean with a war hammer)
+  buildSmith(g) {
+    const stone = T('#5a5070'), dark = T('#2e2838'), iron = T('#4a4a58'), wood = T('#6b4a2a');
+    const forge = new THREE.Mesh(merge([place(new THREE.BoxGeometry(1.25, 0.8, 0.95), 0, 0.4, 0), place(new THREE.BoxGeometry(1.4, 0.14, 1.08), 0, 0.85, 0),
+      place(new THREE.CylinderGeometry(0.2, 0.28, 1.5, 8), 0.3, 1.65, -0.22), place(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 8), 0.3, 2.42, -0.22)]), stone);
+    forge.position.set(FORGE.x, 0, FORGE.z); forge.castShadow = true; forge.receiveShadow = true; g.add(forge);
+    const coals = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.62), G('#ff7a1a')); coals.position.set(FORGE.x, 0.93, FORGE.z + 0.05); fxLayer(coals); g.add(coals); this.coals = coals;
+    const mouth = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.36), G('#ffb03a', { add: true, opacity: 0.85 })); mouth.position.set(FORGE.x, 0.42, FORGE.z + 0.48); fxLayer(mouth); g.add(mouth);
+    const anvil = new THREE.Mesh(merge([place(new THREE.BoxGeometry(0.34, 0.42, 0.3), 0, 0.21, 0), place(new THREE.BoxGeometry(0.62, 0.16, 0.32), 0, 0.5, 0),
+      place(new THREE.ConeGeometry(0.15, 0.36, 8).rotateZ(Math.PI / 2), -0.45, 0.52, 0), place(new THREE.BoxGeometry(0.5, 0.12, 0.42), 0, 0.06, 0)]), iron);
+    anvil.position.set(ANVIL.x, 0.12, ANVIL.z); anvil.rotation.y = 0.35; anvil.castShadow = true; g.add(anvil);
+    const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.14, 12), wood); stump.position.set(ANVIL.x, 0.06, ANVIL.z); stump.receiveShadow = true; g.add(stump);
+    const rack = new THREE.Mesh(merge([place(new THREE.BoxGeometry(0.08, 1.4, 0.08), -0.45, 0.7, 0), place(new THREE.BoxGeometry(0.08, 1.4, 0.08), 0.45, 0.7, 0), place(new THREE.BoxGeometry(1, 0.07, 0.1), 0, 1.25, 0)]), dark);
+    rack.position.set(SM_X + 0.3, 0, SM_Z - 1.75); g.add(rack);
+    const smith = new Bean({ color: '#b5703a', ring: false }); smith.setWeapon('hammer'); smith.root.position.set(SM_X + 0.05, 0.02, SM_Z - 0.45); smith.root.rotation.y = 0.12; g.add(smith.root); this.smith = smith;
+    this.anchors.push({ x: FORGE.x, y: 1.4, z: FORGE.z + 0.6, col: new THREE.Color('#ff8a2a'), i: 3.4, d: 6, pri: 1 });
   }
   // the big weapon on its stand
   showWeapon(wid) {
@@ -115,15 +149,16 @@ export class Inventory {
     S.hemi.color.set('#a8a6ff'); S.hemi.groundColor.set('#2a1838'); S.hemi.intensity = 1.0; S.sun.color.set('#f0e8ff'); S.sun.intensity = 1.25;
     S.anchors = this.anchors; S.anchorT = 0; S.fx.clear(); S.cineCam = this.cam;
     this.bean.setColor(a.me.color); this.holdWeapon(a.me.wid);
-    this.sel = 0; this.slotF = null; this.filter = 'all'; this.fz = null; this.sm = null; this.am = false; this.evPick = null; this.pvEvo = true; this.wsel = wid && a.save.owns(wid) ? wid : a.me.wid; this.snap = true; this.busy = false; this.evoT = -1; this.yawV = 0; this.wyawV = 0;
+    this.sel = 0; this.slotF = null; this.filter = 'all'; this.fz = null; this.sm = null; this.am = false; this.md = null; this.abs = null; this.ham = false; this.evPick = null; this.pvEvo = true; this.wsel = wid && a.save.owns(wid) ? wid : a.me.wid; this.snap = true; this.busy = false; this.evoT = -1; this.yawV = 0; this.wyawV = 0;
     $('iHint').textContent = TOUCH ? 'Drag to turn' : 'Drag to turn · Scroll to zoom';
     $('inv').classList.remove('hidden'); $('inv').classList.remove('evolving'); $('evoBanner').classList.add('hidden');
-    this.setTab(tab === 'weapon' ? 'weapon' : 'armor', true); this.dress();
+    this.setTab(tab === 'weapon' || tab === 'smith' ? tab : 'armor', true); this.dress();
   }
   close(quiet) {
     if (!this.on) return;
     if (this.fzT >= 0) this.endFuse(true);
-    this.on = false; this.grp.visible = false; this.drag = null; this.busy = false; this.evoT = -1; this.fz = null; clearTimeout(this.cfT);
+    if (this.abs) this.endAbsorb(true);
+    this.on = false; this.grp.visible = false; this.drag = null; this.busy = false; this.ham = false; this.hamTok++; this.evoT = -1; this.fz = null; this.md = null; clearTimeout(this.cfT);
     $('evoBanner').classList.add('hidden'); $('inv').classList.add('hidden'); $('inv').classList.remove('evolving');
     this.stage.cam.clearViewOffset(); this.stage.cineCam = null; this.stage.post.fx.flash = 0;
     if (this.pv) { this.pv.reset(); this.pv.key = ''; }   // the video starts over next time
@@ -134,6 +169,8 @@ export class Inventory {
     $('invBack').addEventListener('click', () => { this.close(); a.toLobby(); });
     $('iTabArmor').addEventListener('click', () => { if (this.tab !== 'armor') this.setTab('armor'); });
     $('iTabWeapon').addEventListener('click', () => { if (this.tab !== 'weapon') this.setTab('weapon'); });
+    $('iTabSmith').addEventListener('click', () => { if (this.tab !== 'smith') this.setTab('smith'); });
+    $('iKits').addEventListener('click', e => { const b = e.target.closest('button'); if (b) this.kitAct(b); });
     $('iSort').addEventListener('change', e => { this.sort = e.target.value; this.renderBag(); a.audio.ui('click'); });
     $('evoOk').addEventListener('click', () => this.endEvolve());
     $('iBest').addEventListener('click', () => this.equipBest());
@@ -162,17 +199,20 @@ export class Inventory {
       if (!$('evoBanner').classList.contains('hidden')) this.endEvolve();
       else if (this.busy) return;
       else if (this.fz) this.act(this.fz.mode === 'prev' ? 'fzback' : 'fzclose');
-      else if (this.sm || this.am) { this.sm = null; this.am = false; this.render(); this.app.audio.ui('back'); }
+      else if (this.md && this.md.id && this.app.save.item(this.md.id)) { const id = this.md.id; this.md = null; this.sm = null; this.sel = id; this.dress(); this.render(); this.app.audio.ui('back'); }
+      else if (this.sm || this.am || this.md) { this.sm = null; this.am = false; this.md = null; this.render(); this.app.audio.ui('back'); }
       else if (this.sel || this.slotF) this.select(0);
       else $('invBack').click();
     });
   }
   setTab(tab, quiet) {
-    this.tab = tab; this.fz = null; this.sm = null; this.am = false;
-    $('iTabArmor').classList.toggle('on', tab === 'armor'); $('iTabWeapon').classList.toggle('on', tab === 'weapon');
-    $('iArmor').classList.toggle('hidden', tab !== 'armor'); $('iWeapon').classList.toggle('hidden', tab !== 'weapon');
-    if (tab === 'weapon') { this.setView('weapon'); this.showWeapon(this.wsel); } else this.setView(this.slotF || 'full');
-    this.render(); if (!quiet) this.app.audio.ui('click');
+    this.tab = tab; this.fz = null; this.sm = null; this.am = false; this.md = null;
+    $('iTabArmor').classList.toggle('on', tab === 'armor'); $('iTabWeapon').classList.toggle('on', tab === 'weapon'); $('iTabSmith').classList.toggle('on', tab === 'smith');
+    $('iArmor').classList.toggle('hidden', tab === 'weapon'); $('iWeapon').classList.toggle('hidden', tab !== 'weapon'); $('iArmor').classList.toggle('smithing', tab === 'smith');
+    $('invTitle').textContent = tab === 'smith' ? 'THE SMITH' : 'INVENTORY';
+    if (tab === 'smith' && this.app.save.d.roll && this.app.save.item(this.app.save.d.roll.id)) { this.sel = this.app.save.d.roll.id; this.sk = 'reforge'; }
+    if (tab === 'weapon') { this.setView('weapon'); this.showWeapon(this.wsel); } else if (tab === 'smith') { this.setView('smith'); if (this.smith) { this.smith.play('twirl', { dur: 0.8 }); this.smith.say('happy', 1.4); } } else this.setView(this.slotF || 'full');
+    this.dress(); this.render(); if (!quiet) this.app.audio.ui('click');
   }
   // the bean holds its weapon down at its side, trailing behind (its run pose), so it never covers the face or the armor
   holdWeapon(wid) { this.bean.setWeapon(wid); this.pose(); }
@@ -186,12 +226,12 @@ export class Inventory {
   // ---------- the panel ----------
   render() {
     const s = this.app.save;
-    $('iCoins').textContent = s.coins.toLocaleString();
+    $('iCoins').textContent = s.coins.toLocaleString(); $('iDust').textContent = s.d.dust.toLocaleString();
     const n = s.newCount; $('iNewA').textContent = n ? String(n) : '';
     const nb = s.betterCount, nf = this.readyCount(); $('iBestN').textContent = nb ? String(nb) : ''; $('iFuseN').textContent = nf ? String(nf) : '';
     $('iBest').classList.toggle('dim', !nb); $('iFuse').classList.toggle('on', !!this.fz);
     $('iSell').classList.toggle('on', !!this.sm); $('iAuto').classList.toggle('on', this.am); $('iAutoOn').textContent = s.autoAny ? 'ON' : '';
-    if (this.tab === 'armor') { this.renderSlots(); this.renderCard(); this.renderBag(); } else { this.renderWList(); this.renderWCard(); }
+    if (this.tab !== 'weapon') { if (this.tab === 'armor') { this.renderSlots(); this.renderKits(); } this.renderCard(); this.renderBag(); } else { this.renderWList(); this.renderWCard(); }
     this.renderTry();
   }
   renderSlots() {
@@ -210,7 +250,7 @@ export class Inventory {
   // a worn slot: zoom in on it and show its piece (or the bag's pieces for it); a second tap zooms back out
   pickSlot(slot) {
     if (this.busy) return;
-    const it = this.app.save.equipped()[SLOTS.indexOf(slot)]; this.fz = null; this.sm = null; this.am = false;
+    const it = this.app.save.equipped()[SLOTS.indexOf(slot)]; this.fz = null; this.sm = null; this.am = false; this.md = null;
     if (this.slotF === slot && (!it || this.sel === it.id)) { this.slotF = null; this.sel = 0; this.filter = 'all'; this.setView('full'); }
     else { this.slotF = slot; this.sel = it ? it.id : 0; this.filter = slot; this.setView(slot); }
     this.dress(); this.render(); this.app.audio.ui('click');
@@ -219,7 +259,9 @@ export class Inventory {
     if (this.busy) return;
     const s = this.app.save, it = s.item(id);
     this.sel = it ? it.id : 0; this.fz = null; this.am = false;
-    if (it) { s.seen(it.id); this.slotF = it.slot; this.setView(it.slot); }
+    if (it) s.seen(it.id);
+    if (this.tab === 'smith') { if (it) this.sk = 'reforge'; }
+    else if (it) { this.slotF = it.slot; this.setView(it.slot); }
     else { this.slotF = null; this.setView('full'); }
     this.dress(); this.render(); this.app.audio.ui('click');
   }
@@ -238,7 +280,10 @@ export class Inventory {
   }
   renderCard() {
     const s = this.app.save, box = $('iCard'), it = s.item(this.sel);
-    if (this.sm) { box.className = 'icard smcard'; box.removeAttribute('style'); box.innerHTML = this.sellHtml(); }
+    if (this.md && !s.item(this.md.id)) { this.md = null; this.sm = null; }
+    if (this.tab === 'smith') { box.className = 'icard skcard'; box.removeAttribute('style'); box.innerHTML = this.smithHtml(); }
+    else if (this.md) { const m = s.item(this.md.id); box.className = 'icard item md r' + m.rar; box.style.cssText = rarStyle(m); box.innerHTML = this.modeHtml(m); }
+    else if (this.sm) { box.className = 'icard smcard'; box.removeAttribute('style'); box.innerHTML = this.sellHtml(); }
     else if (this.am) { box.className = 'icard amcard'; box.removeAttribute('style'); box.innerHTML = this.autoHtml(); }
     else if (this.fz) { box.className = 'icard fzcard'; box.removeAttribute('style'); box.innerHTML = this.fuseHtml(); }
     else if (!it) {
@@ -251,13 +296,15 @@ export class Inventory {
     for (const b of box.querySelectorAll('[data-a]')) b.addEventListener('click', () => this.act(b.dataset.a, b));
   }
   totalsHtml() {
-    const eq = this.app.save.equipped(), { S, U, N } = armorTotals(eq), worn = eq.filter(Boolean).length;
+    const s = this.app.save, eq = s.equipped(), { S, U, N, X } = armorTotals(eq), worn = eq.filter(Boolean).length;
     const stats = STAT_ORDER.map(k => `<div><span>${STAT_LABEL[k]}</span><b${S[k] ? '' : ' class="zero"'}>${S[k] ? fmtStat(k, S[k]) : '–'}</b></div>`).join('');
-    const fx = SETS.filter(x => U[x] > 0).map(x => `<li style="--sc:${SET_COL[x]}"><b>${SET_INFO[x].eff}</b> ${esc(SET_INFO[x].effDesc(U[x]))}</li>`).join('');
+    const fx = SETS.filter(x => U[x] > 0).map(x => `<li style="--sc:${SET_COL[x]}"><b>${SET_INFO[x].eff}</b> ${esc(SET_INFO[x].effDesc(U[x]))}</li>`).join('')
+      + ['slay', 'vamp', 'greed'].filter(k => X[k] > 0).map(k => `<li style="--sc:#e8b8ff"><b>◆ ${RUNES[k].name}</b> ${esc(RUNES[k].desc(Math.round(X[k] * 10) / 10))}</li>`).join('');
+    const B = s.d.boons, bo = B.length ? `<h4>Your next run: offerings</h4><ul class="tlist">${B.map(b => `<li style="--sc:#ff8a2a"><b>🔥 ${esc(boonText(SLOTS[b[0]], b[1]))}</b> · ${RARITY[b[1]].name} ${SLOT_NAME[SLOTS[b[0]]].toLowerCase()}</li>`).join('')}</ul>` : '';
     const sets = SETS.filter(x => N[x] > 0).map(x => { const I = SET_INFO[x]; return `<li style="--sc:${SET_COL[x]}"><b>${I.name} ${N[x]}/5</b> <span class="${N[x] >= 2 ? 'on' : 'off'}">2: ${esc(I.two)}</span> <span class="${N[x] >= 4 ? 'on' : 'off'}">4: ${esc(I.four)}</span></li>`; }).join('');
     return `<h3>Your armor <small>${worn}/5 pieces</small></h3><div class="tstats">${stats}</div>` +
-      (fx ? `<h4>Effects</h4><ul class="tlist">${fx}</ul>` : '') + (sets ? `<h4>Sets</h4><ul class="tlist">${sets}</ul>` : '') +
-      (worn ? '' : `<p class="tip">${this.app.save.armor.length ? 'Tap a piece in your bag to try it on, then equip it.' : 'Peas drop armor after every wave. Everything you find lands in your bag here.'}</p>`);
+      (fx ? `<h4>Effects</h4><ul class="tlist">${fx}</ul>` : '') + (sets ? `<h4>Sets</h4><ul class="tlist">${sets}</ul>` : '') + bo +
+      (worn ? '' : `<p class="tip">${s.armor.length ? 'Tap a piece in your bag to try it on, then equip it.' : 'Peas drop armor after every wave. Everything you find lands in your bag here.'}</p>`);
   }
   emptyHtml(slot) {
     const n = this.app.save.armor.filter(a => a.slot === slot).length;
@@ -272,32 +319,57 @@ export class Inventory {
       return `<div class="srow"><span>${STAT_LABEL[k]}</span><b>${v ? fmtStat(k, v) : '–'}</b>${d}</div>`;
     }).join('');
     const vs = worn ? '' : `<small class="vs">${cur ? 'compared with your ' + esc(itemName(cur)) : 'your ' + SLOT_NAME[it.slot].toLowerCase() + ' slot is empty'}</small>`;
-    const eff = effectText(it), n0 = armorTotals(s.equipped()).N[it.set], nWith = worn ? n0 : n0 + (cur && cur.set === it.set ? 0 : 1);
-    const max = it.lvl >= MAX_LVL, cost = max ? 0 : upCost(it), can = !max && s.coins >= cost, P = s.fusePlan(it.id);
-    const fuseB = !P ? '<button class="btn purple" disabled title="Legendary is the best there is">MAX RARITY</button>'
-      : `<button class="btn purple" data-a="fuse"${P.ok ? '' : ` disabled title="You need ${P.need} ${RARITY[it.rar].name} ${SLOT_NAME[it.slot].toLowerCase()} pieces${s.armor.some(a => a !== it && s.isWorn(a.id) && a.slot === it.slot && a.rar === it.rar) ? ' (the one you wear only counts when you fuse that one)' : ''}"`}>FUSE <small>${P.have}/${P.need}</small></button>`;
+    const eqW = s.equipped().slice(); eqW[si] = it; const nWith = armorTotals(eqW).N[it.set], eff = effectText(it);
+    const max = it.lvl >= MAX_LVL, cost = max ? 0 : upCostNow(it), can = !max && s.coins >= cost, P = s.fusePlan(it.id), g = guardWhy(s, it), shelfOn = s.onShelf(it.id);
+    const fuseB = !P ? '<button class="btn purple" disabled title="Prismatic is the best there is">MAX RARITY</button>'
+      : `<button class="btn purple" data-a="fuse"${P.ok ? '' : ` disabled title="You need ${P.need} ${RARITY[it.rar].name} ${SLOT_NAME[it.slot].toLowerCase()} pieces (worn, locked, shelf and saved pieces don't count)"`}>FUSE <small>${P.have}/${P.need}</small></button>`;
     const nx = max ? '' : (() => { const b = itemStats(it, it.lvl + 1); return STAT_ORDER.filter(k => b[k]).map(k => `${STAT_LABEL[k]} ${fmtStat(k, st[k] || 0)} → <b>${fmtStat(k, b[k])}</b>`).join(' · '); })();
-    return `<button class="ix" data-a="close" title="Back">✕</button>
-      <div class="ihead">${thumbTag(it.set, it.slot, it.rar)}<div><em>${R.name} · ${SLOT_NAME[it.slot]}${worn ? ' · <span class="wtag">WORN</span>' : ''}</em><h2>${esc(itemName(it))}</h2><small>${I.name} set · Level ${it.lvl}/${MAX_LVL} · Quality ${Math.round(it.q * 100)}%</small></div></div>
-      <div class="srows">${rows}</div>${vs}
-      ${eff ? `<div class="ifx"><b>${esc(I.eff)}</b> ${esc(I.effDesc(EFF_U[it.rar]))}</div>` : '<div class="ifx dim">Rare, Epic and Legendary pieces also have a set effect.</div>'}
+    const uc = max ? 0 : upCost(it), xpBar = !max && it.xp > 0 ? `<div class="xpbar" title="XP from feeding: it pays for part of the next level"><i style="width:${Math.min(100, Math.round(it.xp / uc * 100))}%"></i><span>XP ${it.xp.toLocaleString()} / ${uc.toLocaleString()}</span></div>` : '';
+    const nS = SOCKETS[it.rar], rn = it.rn || [];
+    const runes = nS ? `<div class="irunes">${Array.from({ length: nS }, (_, i) => { const c = rn[i]; return c ? `<button class="rsock on t${runeOf(c).tier}" data-a="mrunes" title="${esc(runeName(c))}"><img src="${runeIcon(c, 48)}" alt=""><span><b>${esc(runeName(c))}</b><small>${esc(runeText(c))}</small></span></button>` : '<button class="rsock" data-a="mrunes" title="Put a rune here"><i>+</i><span><small>Empty rune slot</small></span></button>'; }).join('')}</div>` : '';
+    const L = lookOf(it.lo), look = L ? `<small class="ilook">👁 Looks like a ${RARITY[L.rar].name} ${SET_INFO[L.set].name} ${SLOT_NAME[it.slot].toLowerCase()}</small>` : '';
+    const party = this.party().length > 0, others = s.armor.some(a => a !== it && !s.guarded(a)), lvOthers = s.armor.some(a => a !== it && spent(a) > 0);
+    const tools = [
+      ['mfeed', '🍖', 'FEED', max ? 'It is fully upgraded' : !others ? 'You have no other pieces to feed it' : '', 'Feed old pieces to it: they turn into XP for its levels'],
+      ['mmove', '⇄', 'LEVELS', max ? 'It is fully upgraded' : !lvOthers ? 'None of your other pieces has levels to move' : '', 'Move the levels of an old piece onto this one'],
+      ['mlook', '👁', 'LOOK', '', 'Give it the look of another piece you have found'],
+      ['mrunes', '◆', 'RUNES', nS ? '' : 'Only Rare, Epic, Legendary and Prismatic pieces have rune slots', 'Put runes in its rune slots'],
+      ['tsmith', '🔨', 'SMITH', '', 'Take it to the smith: a new quality or another set'],
+      ['moffer', '🔥', 'OFFER', g || (s.d.boons.length >= BOON_MAX ? `You already offered ${BOON_MAX} pieces for your next run` : ''), 'Burn it in the forge for a boost in your next run'],
+      ['mgive', '🎁', 'GIVE', !party ? 'Be in a party to give pieces to your friends' : g, 'Give it to a friend in your party'],
+      ['shelf', '🏆', shelfOn ? 'SHELVED' : 'SHELF', !shelfOn && s.d.tro.length >= 3 ? 'Your trophy shelf is full (3 pieces)' : '', shelfOn ? 'Take it off your trophy shelf' : 'Show it on your trophy shelf in the lobby']
+    ];
+    return `<button class="ix" data-a="close" title="Back">✕</button><button class="ix ilk${it.lk ? ' on' : ''}" data-a="lock" title="${it.lk ? 'Locked: it is never sold, fed or used up. Tap to unlock it' : 'Lock it: then it is never sold, fed or used up by mistake'}">${it.lk ? SVG.lock : SVG.unlock}</button>
+      <div class="ihead">${thumbTag(it.set, it.slot, it.rar)}<div><em>${R.name} · ${SLOT_NAME[it.slot]}${worn ? ' · <span class="wtag">WORN</span>' : ''}${shelfOn ? ' · <span class="ttag">SHELF</span>' : ''}</em><h2>${esc(itemName(it))}</h2><small>${I.name} set · Level ${it.lvl}/${MAX_LVL} · Quality ${Math.round(it.q * 100)}%</small>${look}</div></div>
+      ${xpBar}<div class="srows">${rows}</div>${vs}
+      ${eff ? `<div class="ifx"><b>${esc(I.eff)}</b> ${esc(I.effDesc(EFF_U[it.rar]))}</div>` : '<div class="ifx dim">Rare and better pieces also have a set effect.</div>'}
+      ${it.rar >= 5 ? `<div class="ifx prism">🌈 ${esc(PRISM_TEXT)}</div>` : ''}${runes}
       <div class="iset" style="--sc:${SET_COL[it.set]}"><b>${I.name} set</b> from ${I.from} · ${worn ? 'you wear' : 'with this you wear'} ${nWith}/5<br><span class="${nWith >= 2 ? 'on' : 'off'}">2 pieces: ${esc(I.two)}</span><br><span class="${nWith >= 4 ? 'on' : 'off'}">4 pieces: ${esc(I.four)}</span></div>
       <div class="ibtns">
         ${worn ? '<button class="btn ghost" data-a="off">TAKE OFF</button>' : '<button class="btn green" data-a="wear">EQUIP</button>'}
-        <button class="btn red" data-a="salvage"${worn ? ' disabled title="Take it off first"' : ''}>SELL <em class="coin"></em>${salvageValue(it).toLocaleString()}</button>
+        <button class="btn red" data-a="salvage"${g ? ` disabled title="${esc(g)}"` : ''}>SELL <em class="coin"></em>${salvageValue(it).toLocaleString()}</button>
         <button class="btn orange" data-a="up"${can ? '' : ' disabled'}>${max ? 'MAX LEVEL' : `UPGRADE <em class="coin"></em>${cost.toLocaleString()}`}</button>
         ${fuseB}
       </div>
-      <p class="upnext">${max ? 'Fully upgraded.' : `Level ${it.lvl} → ${it.lvl + 1}: ${nx}`}${!max && !can ? ` · <span class="need">${(cost - s.coins).toLocaleString()} more coins</span>` : ''}</p>`;
+      <p class="upnext">${max ? 'Fully upgraded.' : `Level ${it.lvl} → ${it.lvl + 1}: ${nx}`}${!max && !can ? ` · <span class="need">${(cost - s.coins).toLocaleString()} more coins</span>` : ''}${g ? '' : ` · selling also gives <b class="dusty">✦${dustOf(it)} stardust</b>`}</p>
+      <div class="itools">${tools.map(([a, ic, lb, no, tip]) => `<button class="itool${no ? ' off' : ''}${a === 'shelf' && shelfOn ? ' on' : ''}" data-a="${a}"${no ? ` data-why="${esc(no)}"` : ''} title="${esc(no || tip)}"><i>${ic}</i>${lb}</button>`).join('')}</div>`;
   }
+  // your friends in the party (to give a piece to)
+  party() { const n = this.app.net; return n.code ? n.list().filter(p => p.id !== this.app.me.id) : []; }
+  // a short message over the 3D view: why a button does nothing
+  why(t) { if (!t) return; const el = $('iWhy'); el.textContent = t; el.classList.remove('hidden', 'go'); void el.offsetWidth; el.classList.add('go'); clearTimeout(this.whyT); this.whyT = setTimeout(() => el.classList.add('hidden'), 2800); }
   act(a, b) {
     if (this.busy) return;
-    const s = this.app.save, it = s.item(this.sel), au = this.app.audio;
+    const s = this.app.save, it = s.item(this.sel), au = this.app.audio, fx = this.stage.fx;
     if (a === 'close') { this.select(0); return; }
     if (a.startsWith('fz')) { this.fuseAct(a, b); return; }
     if (a.startsWith('sm')) { this.sellAct(a, b); return; }
     if (a.startsWith('am')) { this.autoAct(a, b); return; }
+    if (this.tab === 'smith') { this.smithAct(a, b); return; }
+    if (this.md) { this.modeAct(a, b); return; }
     if (!it) return;
+    if (b && b.classList.contains('off')) { this.why(b.dataset.why); au.ui('deny'); return; }
+    const y = VIEWS[it.slot].y;
     if (a === 'wear') { s.wear(it.id); this.app.gearChanged(); this.dress(); this.bean.play('cheer', { dur: 0.9 }); this.bean.say('happy', 1.2); this.fxRing(RARITY[it.rar].col); au.ui('equip', it.rar); }
     else if (a === 'off') { s.takeOff(it.slot); this.app.gearChanged(); this.dress(); au.ui('back'); }
     else if (a === 'up') {
@@ -308,10 +380,19 @@ export class Inventory {
       const P = s.fusePlan(it.id); if (!P || !P.ok) { au.ui('deny'); return; }
       this.fz = { mode: 'prev', id: it.id, from: 'item' }; this.fzPlan = P; this.slotF = it.slot; this.setView(it.slot); this.dress(); au.ui('click');
     } else if (a === 'salvage') {
-      if ((it.rar >= 3 || it.lvl > 0) && !b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'SURE? TAP AGAIN'; clearTimeout(this.cfT); this.cfT = setTimeout(() => { if (this.on) this.renderCard(); }, 2500); return; }
-      const v = s.salvage(it.id); if (!v) { au.ui('deny'); return; }
-      this.sel = 0; this.dress(); this.coinsFx(v); au.ui('salvage');
-    }
+      if ((it.rar >= 3 || it.lvl > 0 || (it.rn && it.rn.length)) && !b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'SURE? TAP AGAIN'; clearTimeout(this.cfT); this.cfT = setTimeout(() => { if (this.on) this.renderCard(); }, 2500); return; }
+      const d = dustOf(it), v = s.salvage(it.id); if (!v) { au.ui('deny'); return; }
+      this.sel = 0; this.dress(); this.coinsFx(v, d); au.ui('salvage');
+    } else if (a === 'lock') {
+      const on = !it.lk; s.lock(it.id, on);
+      if (!on && s.onShelf(it.id)) { s.shelf(it.id, false); this.app.gearChanged(); }
+      au.ui(on ? 'lock' : 'click'); fx.num(BX, y + 0.45, BZ + 0.5, on ? 'Locked' : 'Unlocked', 'lvup');
+    } else if (a === 'shelf') {
+      const on = !s.onShelf(it.id); if (!s.shelf(it.id, on)) { au.ui('deny'); return; }
+      this.app.gearChanged(); au.ui(on ? 'equip' : 'back', it.rar);
+      if (on) { fx.num(BX, y + 0.45, BZ + 0.5, 'On your trophy shelf!', 'lvup'); this.fxRing(RARITY[it.rar].col); }
+    } else if (a === 'tsmith') { this.sk = 'reforge'; this.setTab('smith'); return; }
+    else if (MODES[a]) { this.md = { k: MODES[a], id: it.id, from: 0 }; if (a === 'mfeed') this.sm = new Set(); au.ui('click'); }
     this.render();
   }
   renderBag() {
@@ -323,11 +404,17 @@ export class Inventory {
       set: (a, b) => SETS.indexOf(a.set) - SETS.indexOf(b.set) || SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || b.rar - a.rar, slot: (a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || b.rar - a.rar }[this.sort] || ((a, b) => b.rar - a.rar);
     const L = s.armor.filter(it => this.filter === 'all' || it.slot === this.filter).sort(by), cnt = this.fuseCounts();
     $('iBagN').textContent = `${s.armor.length}/${BAG}`;
-    const auto = this.am ? new Set(s.autoMatches().map(a => a.id)) : null, sm = this.sm;
+    const auto = this.am ? new Set(s.autoMatches().map(a => a.id)) : null, sm = this.sm, md = this.md, tgt = md ? md.id : 0, mv = md && md.k === 'move';
+    const cls = it => (it.id === (mv ? md.from : md ? 0 : this.sel) ? ' sel' : '') + (it.id === tgt ? ' tgt' : '') + (sm && sm.has(it.id) ? ' pick' : '')
+      + (it.id !== tgt && ((sm && s.guarded(it)) || (mv && spent(it) <= 0)) ? ' lock' : '');
+    const badges = it => (it.lvl ? `<i class="lv">+${it.lvl}</i>` : '') + (it.n ? '<i class="new"></i>' : '') + (s.isWorn(it.id) ? '<i class="worn">ON</i>' : '')
+      + (s.onShelf(it.id) ? '<i class="trb" title="On your trophy shelf">🏆</i>' : it.lk ? `<i class="lkb" title="Locked">${SVG.lock}</i>` : '')
+      + (it.rn && it.rn.length ? `<i class="rnb">${'<b></b>'.repeat(it.rn.length)}</i>` : '') + (it.lo ? '<i class="lob" title="Wears another look">👁</i>' : '')
+      + (it.rar < MAX_RAR && cnt[it.slot + it.rar] >= FUSE_N[it.rar] ? '<i class="fz" title="Can be fused"></i>' : '') + (auto && auto.has(it.id) ? '<i class="aso"></i>' : '');
     box.innerHTML = L.length
-      ? L.map(it => `<button class="iitem r${it.rar}${it.id === this.sel ? ' sel' : ''}${sm && sm.has(it.id) ? ' pick' : ''}${sm && s.isWorn(it.id) ? ' lock' : ''}" data-id="${it.id}" style="${rarStyle(it)}" title="${esc(RARITY[it.rar].name + ' ' + itemName(it))}">${thumbTag(it.set, it.slot, it.rar)}${it.lvl ? `<i class="lv">+${it.lvl}</i>` : ''}${it.n ? '<i class="new"></i>' : ''}${s.isWorn(it.id) ? '<i class="worn">ON</i>' : ''}${it.rar < 4 && cnt[it.slot + it.rar] >= FUSE_N[it.rar] ? '<i class="fz" title="Can be fused"></i>' : ''}${auto && auto.has(it.id) ? '<i class="aso"></i>' : ''}</button>`).join('')
+      ? L.map(it => `<button class="iitem r${it.rar}${cls(it)}" data-id="${it.id}" style="${rarStyle(it)}" title="${esc(RARITY[it.rar].name + ' ' + itemName(it))}">${thumbTag(it.set, it.slot, it.rar)}${badges(it)}</button>`).join('')
       : `<p class="empty">${s.armor.length ? `No ${SLOT_NAME[this.filter].toLowerCase()} in your bag yet.` : 'Your bag is empty. Peas drop armor after every wave: go and play!'}</p>`;
-    for (const b of box.querySelectorAll('.iitem')) b.addEventListener('click', () => this.sm ? this.togglePick(+b.dataset.id) : this.select(+b.dataset.id));
+    for (const b of box.querySelectorAll('.iitem')) b.addEventListener('click', () => this.bagTap(+b.dataset.id));
     this.renderBar();
   }
   // ---------- equip best: your strongest piece for every slot ----------
@@ -338,7 +425,7 @@ export class Inventory {
       a.audio.ui('deny'); const b = $('iBest'); b.classList.remove('deny'); void b.offsetWidth; b.classList.add('deny');
       fx.num(BX, 1.45, BZ + 0.5, s.armor.length ? 'Already your best!' : 'Your bag is empty', 'lvup'); return;
     }
-    a.gearChanged(); this.fz = null; this.sel = 0; this.slotF = null; this.filter = 'all'; this.setView('full'); this.dress();
+    a.gearChanged(); this.fz = null; this.md = null; this.sm = null; this.sel = 0; this.slotF = null; this.filter = 'all'; this.setView('full'); this.dress();
     const top = ch.reduce((b, it) => it.rar > b.rar ? it : b);
     this.bean.play('cheer', { dur: 0.9 }); this.bean.say('happy', 1.2); this.fxRing(RARITY[top.rar].col); a.audio.ui('equip', top.rar);
     for (const it of ch) { const y = VIEWS[it.slot].y; fx.burst('sparks', BX, y, BZ + 0.35, { cols: ['#ffffff', RARITY[it.rar].col, RARITY[it.rar].col], n: 10 }); }
@@ -348,49 +435,54 @@ export class Inventory {
   // ---------- sell many: pick pieces in the bag (or a whole group) and sell them together ----------
   openSell() {
     if (this.busy) return;
-    if (this.sm) { this.sm = null; this.render(); this.app.audio.ui('back'); return; }
-    this.sm = new Set(); this.am = false; this.fz = null; this.sel = 0; this.slotF = null; this.setView('full'); this.dress(); this.render(); this.app.audio.ui('click');
+    if (this.sm && !this.md) { this.sm = null; this.render(); this.app.audio.ui('back'); return; }
+    this.sm = new Set(); this.md = null; this.am = false; this.fz = null; this.sel = 0; this.slotF = null; this.setView('full'); this.dress(); this.render(); this.app.audio.ui('click');
   }
   togglePick(id) {
     const s = this.app.save, it = s.item(id); if (!it || !this.sm) return;
-    if (s.isWorn(id)) { this.app.audio.ui('deny'); return; }
+    if (this.md && this.md.id === id) { this.app.audio.ui('deny'); this.why('That is the piece you feed'); return; }
+    if (s.guarded(it)) { this.app.audio.ui('deny'); this.why(guardWhy(s, it)); return; }
     if (this.sm.has(id)) this.sm.delete(id); else { this.sm.add(id); s.seen(id); }
     this.app.audio.ui('click'); this.renderCard(); this.renderBag();
   }
-  // what a group chip picks: one rarity, or everything weaker than what you wear (never worn or upgraded pieces)
-  pickGroup(g) { const s = this.app.save; return s.armor.filter(a => !s.isWorn(a.id) && !a.lvl && (g === 'weak' ? !s.beatsWorn(a) : a.rar === +g)); }
-  sellSum() { const s = this.app.save; let n = 0, v = 0, big = 0; for (const id of this.sm || []) { const it = s.item(id); if (it && !s.isWorn(id)) { n++; v += salvageValue(it); if (it.rar >= 3 || it.lvl) big++; } } return { n, v, big }; }
+  // what a group chip picks: one rarity, or everything weaker than what you wear (never worn, locked, upgraded, runed or saved pieces)
+  pickGroup(g) { const s = this.app.save, tgt = this.md ? this.md.id : 0; return s.armor.filter(a => a.id !== tgt && !s.kept(a) && (g === 'weak' ? !s.beatsWorn(a) : a.rar === +g)); }
+  sellSum() { const s = this.app.save; let n = 0, v = 0, d = 0, big = 0; for (const id of this.sm || []) { const it = s.item(id); if (it && !s.guarded(it)) { n++; v += salvageValue(it); d += dustOf(it); if (it.rar >= 3 || it.lvl || (it.rn && it.rn.length)) big++; } } return { n, v, d, big }; }
+  feedSum() { const s = this.app.save, M = this.md, P = M && s.feedPlan(M.id, [...(this.sm || [])]); return P ? { n: P.L.length, xp: P.xp, big: P.L.some(a => a.rar >= 3 || a.lvl > 0 || (a.rn && a.rn.length)), pv: P.pv } : { n: 0, xp: 0, big: false, pv: null }; }
   sellHtml() {
     const S = this.sellSum(), G = [...RARITY.map((R, r) => ({ g: String(r), name: R.name, col: R.col })), { g: 'weak', name: 'Weaker than what you wear', col: '#ffffff' }];
     const chips = G.map(c => { const L = this.pickGroup(c.g), all = L.length && L.every(a => this.sm.has(a.id)); return `<button class="chip2${all ? ' on' : ''}" data-a="smg" data-g="${c.g}" style="--cc:${c.col}"${L.length ? '' : ' disabled'}>${c.name} <i>${L.length}</i></button>`; }).join('');
     return `<button class="ix" data-a="smclose" title="Done">✕</button><h3>Sell armor <small>${S.n ? S.n + ' picked' : 'pick pieces in your bag'}</small></h3>
       <p class="tip">Tap pieces in your bag below to pick them, or pick a whole group:</p><div class="smchips">${chips}</div>
-      <p class="tip">Pieces you wear can't be sold. Groups skip upgraded pieces (tap those to pick them).</p>`;
+      <p class="tip">Worn, locked and shelf pieces can't be sold. Groups skip upgraded pieces, pieces with runes and pieces in a saved set (tap those to pick them).</p>`;
   }
   sellAct(a, b) {
     const s = this.app.save, au = this.app.audio;
     if (a === 'smclose') { this.sm = null; au.ui('back'); }
     else if (a === 'smg') { if (!this.sm) return; const L = this.pickGroup(b.dataset.g), all = L.every(x => this.sm.has(x.id)); for (const x of L) { if (all) this.sm.delete(x.id); else { this.sm.add(x.id); s.seen(x.id); } } au.ui('click'); }
     else if (a === 'smgo') {
-      if (!this.sm) return; const S = this.sellSum(); if (!S.n) { au.ui('deny'); return; }
+      if (!this.sm) return; if (this.md && this.md.k === 'feed') { this.feedGo(b); return; }
+      const S = this.sellSum(); if (!S.n) { au.ui('deny'); return; }
       if (S.big && !b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'SURE? TAP AGAIN'; clearTimeout(this.cfT); this.cfT = setTimeout(() => { if (this.on) this.renderBar(); }, 2500); return; }
       const r = s.sellMany([...this.sm]); this.sm.clear();
-      if (r.n) { this.coinsFx(r.v); au.ui('salvage'); this.stage.fx.num(BX, 2, BZ + 0.5, `Sold ${r.n} ${r.n > 1 ? 'pieces' : 'piece'}!`, 'lvup'); }
+      if (r.n) { this.coinsFx(r.v, r.d); au.ui('salvage'); this.stage.fx.num(BX, 2, BZ + 0.5, `Sold ${r.n} ${r.n > 1 ? 'pieces' : 'piece'}!`, 'lvup'); }
     }
     this.render();
   }
   // the bar at the bottom of the panel while you pick: how many, how much, SELL
   renderBar() {
     const bar = $('iSellBar'), on = !!this.sm && this.tab === 'armor'; bar.classList.toggle('hidden', !on); if (!on) return;
-    const S = this.sellSum(), go = $('iSellGo');
-    $('iSellTxt').innerHTML = S.n ? `<b>${S.n}</b> picked<em class="coin"></em><b>${S.v.toLocaleString()}</b>` : 'Tap pieces to pick them';
-    go.classList.remove('confirm'); go.disabled = !S.n; go.textContent = S.n ? `SELL ${S.n}` : 'SELL';
+    const go = $('iSellGo'), feed = !!(this.md && this.md.k === 'feed'); go.classList.remove('confirm'); go.classList.toggle('red', !feed); go.classList.toggle('green', feed);
+    if (feed) { const F = this.feedSum(); $('iSellTxt').innerHTML = F.n ? `<b>${F.n}</b> picked · <b class="xpt">+${F.xp.toLocaleString()} XP</b>` : 'Tap old pieces to feed them'; go.disabled = !F.n; go.textContent = F.n ? `FEED ${F.n}` : 'FEED'; return; }
+    const S = this.sellSum();
+    $('iSellTxt').innerHTML = S.n ? `<b>${S.n}</b> picked<em class="coin"></em><b>${S.v.toLocaleString()}</b><em class="dust"></em><b>${S.d.toLocaleString()}</b>` : 'Tap pieces to pick them';
+    go.disabled = !S.n; go.textContent = S.n ? `SELL ${S.n}` : 'SELL';
   }
   // ---------- auto-sell: which new pieces are sold the moment you find them ----------
   openAuto() {
     if (this.busy) return;
     if (this.am) { this.am = false; this.render(); this.app.audio.ui('back'); return; }
-    this.am = true; this.sm = null; this.fz = null; this.sel = 0; this.slotF = null; this.setView('full'); this.dress(); this.render(); this.app.audio.ui('click');
+    this.am = true; this.sm = null; this.md = null; this.fz = null; this.sel = 0; this.slotF = null; this.setView('full'); this.dress(); this.render(); this.app.audio.ui('click');
   }
   autoHtml() {
     const s = this.app.save, M = s.autoMatches(), v = M.reduce((t, a) => t + salvageValue(a), 0);
@@ -413,17 +505,17 @@ export class Inventory {
     else if (a === 'amnow') {
       const M = s.autoMatches(); if (!M.length) { au.ui('deny'); return; }
       if (M.some(x => x.rar >= 3) && !b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'SURE? TAP AGAIN'; clearTimeout(this.cfT); this.cfT = setTimeout(() => { if (this.on) this.renderCard(); }, 2500); return; }
-      const r = s.sellMany(M.map(x => x.id)); if (r.n) { this.coinsFx(r.v); au.ui('salvage'); this.stage.fx.num(BX, 2, BZ + 0.5, `Sold ${r.n} ${r.n > 1 ? 'pieces' : 'piece'}!`, 'lvup'); }
+      const r = s.sellMany(M.map(x => x.id)); if (r.n) { this.coinsFx(r.v, r.d); au.ui('salvage'); this.stage.fx.num(BX, 2, BZ + 0.5, `Sold ${r.n} ${r.n > 1 ? 'pieces' : 'piece'}!`, 'lvup'); }
     }
     this.render();
   }
   // ---------- fusion ----------
   fuseCounts() { const c = {}; for (const a of this.app.save.armor) c[a.slot + a.rar] = (c[a.slot + a.rar] || 0) + 1; return c; }
-  readyCount() { const c = this.fuseCounts(); let n = 0; for (const slot of SLOTS) for (let r = 0; r < 4; r++) if ((c[slot + r] || 0) >= FUSE_N[r]) n++; return n; }
+  readyCount() { const c = this.fuseCounts(); let n = 0; for (const slot of SLOTS) for (let r = 0; r < MAX_RAR; r++) if ((c[slot + r] || 0) >= FUSE_N[r]) n++; return n; }
   openFuse() {
     if (this.busy) return;
     if (this.fz && this.fz.mode === 'list') { this.fuseAct('fzclose'); return; }
-    this.fz = { mode: 'list' }; this.sm = null; this.am = false; this.fzPlan = null; this.sel = 0; this.slotF = null; this.setView('full'); this.dress(); this.render(); this.app.audio.ui('click');
+    this.fz = { mode: 'list' }; this.sm = null; this.md = null; this.am = false; this.fzPlan = null; this.sel = 0; this.slotF = null; this.setView('full'); this.dress(); this.render(); this.app.audio.ui('click');
   }
   fuseAct(a, b) {
     const s = this.app.save, au = this.app.audio, F = this.fz;
@@ -450,16 +542,16 @@ export class Inventory {
   }
   fuseHtml() { const m = this.fz.mode; return m === 'list' ? this.fuseListHtml() : m === 'prev' ? this.fusePrevHtml() : this.fuseDoneHtml(); }
   fuseListHtml() {
-    const s = this.app.save, c = this.fuseCounts(), R4 = [0, 1, 2, 3];
+    const s = this.app.save, c = this.fuseCounts(), R4 = FUSE_N.map((_, r) => r);
     const head = R4.map(r => `<b style="color:${RARITY[r].col}">${RARITY[r].name}</b>`).join('');
     const rows = SLOTS.map(slot => `<span>${SLOT_NAME[slot]}</span>` + R4.map(r => { const n = c[slot + r] || 0, ok = n >= FUSE_N[r]; return `<button class="fzc${ok ? ' ok' : ''}" data-a="fzpick" data-k="${slot}|${r}" style="--rc:${RARITY[r].col}"${ok ? '' : ' disabled'}>${n}<small>/${FUSE_N[r]}</small></button>`; }).join('')).join('');
-    const D = s.fuseAll(true), byR = [0, 0, 0, 0, 0]; for (const x of D.made) byR[x.rar]++;
+    const D = s.fuseAll(true), byR = RARITY.map(() => 0); for (const x of D.made) byR[x.rar]++;
     const madeTxt = byR.map((k, r) => k ? `<b style="color:${RARITY[r].col}">${k} ${RARITY[r].name}</b>` : '').filter(Boolean).join(', ');
     return `<button class="ix" data-a="fzclose" title="Back">✕</button><h3>Fusion <small>same slot · any set</small></h3>
       <p class="fzrule">${R4.map(r => `<span><b style="color:${RARITY[r].col}">${FUSE_N[r]} ${RARITY[r].name}</b> → <b style="color:${RARITY[r + 1].col}">1 ${RARITY[r + 1].name}</b></span>`).join('')}</p>
       <div class="fzgrid"><span></span>${head}${rows}</div>
       <div class="ibtns"><button class="btn purple wide" data-a="fzall"${D.n ? '' : ' disabled'}>${D.n ? `FUSE ALL <small>${D.gone.length} → ${D.made.length}</small>` : 'NOTHING TO FUSE YET'}</button></div>
-      <p class="upnext">${D.n ? `Fuse all turns ${D.gone.length} pieces into ${madeTxt}.<br>` : ''}Tap a glowing box to see what you get. The new piece keeps the set of your best piece (or the one you wear), the highest level and the best quality.</p>`;
+      <p class="upnext">${D.n ? `Fuse all turns ${D.gone.length} pieces into ${madeTxt}.<br>` : ''}Tap a glowing box to see what you get. The new piece keeps the set of your best piece (or the one you wear), the highest level and the best quality. Locked, shelf and saved pieces are never used up.</p>`;
   }
   fusePrevHtml() {
     const s = this.app.save, P = this.fzPlan; if (!P) return '';
@@ -470,7 +562,8 @@ export class Inventory {
     }).join('');
     const pic = (it, cls, extra = '') => `<span class="${cls} r${it.rar}" style="${rarStyle(it)}">${thumbTag(it.set, it.slot, it.rar)}${it.lvl ? `<i class="lv">+${it.lvl}</i>` : ''}${extra}</span>`;
     const ins = [b, ...P.use].map((it, i) => pic(it, 'fzin', i === 0 ? '<i class="base">BASE</i>' : '')).join('');
-    const gain = o.rar === 1 ? `New: the ${I.name} set's own stat, <b>${STAT_LABEL[I.stat]}</b>.`
+    const gain = o.rar === 5 ? `🌈 <b>Prismatic</b>: it counts as 2 pieces for the ${I.name} set bonuses, and a stronger <b>${esc(I.eff)}</b>: ${esc(I.effDesc(EFF_U[5]))}.`
+      : o.rar === 1 ? `New: the ${I.name} set's own stat, <b>${STAT_LABEL[I.stat]}</b>.`
       : o.rar === 2 ? `New: the set effect <b>${esc(I.eff)}</b>: ${esc(I.effDesc(EFF_U[2]))}.`
       : `Stronger <b>${esc(I.eff)}</b>: ${esc(I.effDesc(EFF_U[o.rar]))} (was ${esc(I.effDesc(EFF_U[b.rar]))}).`;
     const keep = `Keeps the ${I.name} set${o.lvl ? `, level ${o.lvl}` : ''} and ${Math.round(o.q * 100)}% quality.` + (s.isWorn(b.id) ? ' You wear it, so the new piece goes straight on.' : '');
@@ -551,6 +644,267 @@ export class Inventory {
     else { this.fz = { mode: 'done', ids: made.map(x => x.id), used: this.fzUsed }; this.sel = 0; this.slotF = null; this.setView('full'); }
     this.dress(); this.render();
     const c = $('iCard'); c.classList.remove('fresh'); void c.offsetWidth; c.classList.add('fresh');
+  }
+  // ---------- saved sets: put on a whole set with one tap (the disk saves what you wear now) ----------
+  renderKits() {
+    const s = this.app.save;
+    $('iKits').innerHTML = '<span class="klab">SAVED<br>SETS</span>' + [0, 1, 2].map(i => {
+      const k = s.d.kits[i], on = s.kitOn(i), miss = k ? k.eq.filter(id => id < 0).length : 0;
+      const dots = k ? `<span class="kdots">${k.eq.map(id => { const x = id > 0 && s.item(id); return `<i${x ? ` style="background:${RARITY[x.rar].col}"` : ''}></i>`; }).join('')}</span>` : '';
+      const tip = k ? `Put on set ${i + 1}${miss ? ` (${miss} of its pieces ${miss > 1 ? 'are' : 'is'} gone)` : ''}` : 'Empty: press the disk to save what you wear now';
+      return `<div class="kit${k ? '' : ' empty'}${on ? ' on' : ''}"><button class="kw" data-k="wear" data-i="${i}"${k ? '' : ' disabled'} title="${tip}"><b>${k ? 'SET ' + (i + 1) : 'EMPTY'}${miss ? '<em>!</em>' : ''}</b>${dots}</button><button class="ks" data-k="save" data-i="${i}" title="Save what you wear now as set ${i + 1}">💾</button></div>`;
+    }).join('');
+  }
+  kitAct(b) {
+    if (this.busy || !b.dataset.k) return;
+    const a = this.app, s = a.save, au = a.audio, fx = this.stage.fx, i = +b.dataset.i;
+    if (b.dataset.k === 'save') {
+      if (!s.d.eq.some(Boolean)) { au.ui('deny'); this.why('Put some armor on first, then save it'); return; }
+      if (s.d.kits[i] && !s.kitOn(i) && !b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'SURE?'; clearTimeout(this.cfT); this.cfT = setTimeout(() => { if (this.on) this.renderKits(); }, 2500); return; }
+      s.saveKit(i); au.ui('equip', 2); fx.num(BX, 1.7, BZ + 0.5, `Saved as set ${i + 1}!`, 'lvup'); this.fxRing('#7ae8ff');
+    } else {
+      const r = s.wearKit(i); if (!r) { au.ui('deny'); return; }
+      if (r.ch.length) {
+        a.gearChanged(); this.md = null; this.sm = null; this.fz = null; this.sel = 0; this.slotF = null; this.setView('full'); this.dress();
+        const L = r.ch.filter(Boolean), top = L.reduce((m, x) => !m || x.rar > m.rar ? x : m, null);
+        this.bean.play('twirl', { dur: 0.8 }); this.bean.say('happy', 1.2); this.fxRing(top ? RARITY[top.rar].col : '#ffffff'); au.ui('equip', top ? top.rar : 1);
+        this.popSlots = L.map(x => x.slot); fx.num(BX, 1.7, BZ + 0.5, `Set ${i + 1}!`, 'lvup');
+      } else if (!r.miss) { au.ui('click'); this.why(`You already wear set ${i + 1}`); }
+      if (r.miss) { au.ui(r.ch.length ? 'equip' : 'deny'); this.why(`${r.miss} piece${r.miss > 1 ? 's' : ''} of set ${i + 1} ${r.miss > 1 ? 'are' : 'is'} gone (sold or used up)`); }
+    }
+    this.render();
+  }
+  // a tap on a piece in the bag: pick it (selling, feeding), take its levels (moving levels), or open it
+  bagTap(id) {
+    if (this.busy) return;
+    if (this.sm) { this.togglePick(id); return; }
+    if (this.md && this.md.k === 'move') { this.modeAct('mvpick', { dataset: { id } }); return; }
+    this.md = null; this.select(id);
+  }
+  // ---------- the tools on a piece: feed it, move levels onto it, its look, runes, offer it, give it ----------
+  modeHtml(it) { const k = this.md.k; return k === 'feed' ? this.feedHtml(it) : k === 'move' ? this.moveHtml(it) : k === 'look' ? this.lookHtml(it) : k === 'runes' ? this.runesHtml(it) : k === 'offer' ? this.offerHtml(it) : this.giveHtml(it); }
+  feedHtml(it) {
+    const F = this.feedSum(), pv = F.pv || xpPreview(it, 0), uc = pv.lvl >= MAX_LVL ? 0 : upCost(it, pv.lvl), k = uc ? Math.min(100, Math.round(pv.xp / uc * 100)) : 100;
+    const G = [...RARITY.map((R, r) => ({ g: String(r), name: R.name, col: R.col })), { g: 'weak', name: 'Weaker than what you wear', col: '#ffffff' }];
+    const chips = G.map(c => { const L = this.pickGroup(c.g), all = L.length && L.every(a => this.sm.has(a.id)); return `<button class="chip2${all ? ' on' : ''}" data-a="smg" data-g="${c.g}" style="--cc:${c.col}"${L.length ? '' : ' disabled'}>${c.name} <i>${L.length}</i></button>`; }).join('');
+    return `<button class="ix" data-a="mdback" title="Back">✕</button><h3>Feed it <small>old pieces turn into XP</small></h3>
+      <div class="fdrow">${mini(it)}<div class="fdinfo"><b>${esc(itemName(it))}</b><span>Level ${it.lvl}${pv.lvl > it.lvl ? ` → <b class="up">${pv.lvl}</b>` : ''} / ${MAX_LVL}</span>
+        <div class="xpbar"><i style="width:${k}%"></i><span>${uc ? `XP ${pv.xp.toLocaleString()} / ${uc.toLocaleString()}` : 'MAX LEVEL'}</span></div></div></div>
+      <p class="tip">Tap old pieces in your bag below, or pick a whole group. Every piece gives 3× the coins selling it would, as XP.</p><div class="smchips">${chips}</div>
+      ${pv.waste ? `<p class="fzwarn">${pv.waste.toLocaleString()} XP is more than it needs for level ${MAX_LVL}: that part is lost.</p>` : ''}
+      <p class="upnext">Worn, locked and shelf pieces can't be fed. Groups skip upgraded pieces, pieces with runes and pieces in a saved set.</p>`;
+  }
+  moveHtml(it) {
+    const s = this.app.save, L = s.armor.filter(a => a !== it && spent(a) > 0).sort((a, b) => spent(b) - spent(a)), P = this.md.from ? s.movePlan(this.md.from, it.id) : null;
+    const list = L.length ? `<div class="mvlist">${L.map(a => `<button class="iitem r${a.rar}${P && P.a === a ? ' sel' : ''}" data-a="mvpick" data-id="${a.id}" style="${rarStyle(a)}" title="${esc(RARITY[a.rar].name + ' ' + itemName(a))}">${thumbTag(a.set, a.slot, a.rar)}<i class="lv">+${a.lvl}</i>${s.isWorn(a.id) ? '<i class="worn">ON</i>' : ''}</button>`).join('')}</div>` : '<p class="tip">None of your other pieces has levels.</p>';
+    const prev = P ? `<div class="mvprev"><div>${mini(P.a)}<b>+${P.a.lvl} → +0</b></div><i>➜</i><div>${mini(it)}<b>+${it.lvl} → <span class="up">+${P.pv.lvl}</span></b></div></div>
+        ${P.pv.waste ? `<p class="fzwarn">It only needs part of it to reach level ${MAX_LVL}: the rest is lost.</p>` : ''}<div class="ibtns"><button class="btn orange wide" data-a="mvgo">MOVE THE LEVELS</button></div>`
+      : L.length ? '<p class="tip">Tap the old piece whose levels this one gets.</p>' : '';
+    return `<button class="ix" data-a="mdback" title="Back">✕</button><h3>Move levels <small>onto this ${esc(SLOT_NAME[it.slot].toLowerCase())}</small></h3>${list}${prev}
+      <p class="upnext">All the coins and XP the old piece's levels cost go to this piece. The old piece goes back to level 0, and you keep it.</p>`;
+  }
+  lookHtml(it) {
+    const s = this.app.save, cur = pieceLook(it), F = s.d.looks[it.slot] || [];
+    const tile = (set, rar, code, own) => `<button class="iitem r${rar}${cur.set === set && cur.rar === rar ? ' sel' : ''}" data-a="lkpick" data-c="${code}" style="${rarStyle({ rar })}" title="${esc(own ? 'Its own look' : RARITY[rar].name + ' ' + SET_INFO[set].name + ' look')}">${thumbTag(set, it.slot, rar)}${own ? '<i class="own">OWN</i>' : ''}</button>`;
+    const tiles = [tile(it.set, it.rar, 0, true)];
+    SETS.forEach((set, i) => { const r = (F[i] | 0) - 1; if (r < 0) tiles.push(`<span class="iitem nolook" title="Find a ${SET_INFO[set].name} ${SLOT_NAME[it.slot].toLowerCase()} to get this look">?</span>`); else if (!(set === it.set && r === it.rar)) tiles.push(tile(set, r, lookCode(set, r), false)); });
+    return `<button class="ix" data-a="mdback" title="Back">✕</button><h3>Look <small>${SLOT_NAME[it.slot]}</small></h3>
+      <p class="tip">It keeps all its stats and only looks different. You get the look of every piece you have ever found (the best one of each set).</p>
+      <div class="lkgrid">${tiles.join('')}</div>`;
+  }
+  runesHtml(it) {
+    const s = this.app.save, n = SOCKETS[it.rar], rn = it.rn || [], free = rn.length < n;
+    const slots = Array.from({ length: n }, (_, i) => { const c = rn[i]; return c ? `<div class="rslot on t${runeOf(c).tier}"><img src="${runeIcon(c, 64)}" alt=""><div><b>${esc(runeName(c))}</b><small>${esc(runeText(c))}</small></div><button class="rx" data-a="rnout" data-i="${i}" title="Take it out: it goes back into your rune bag">✕</button></div>` : '<div class="rslot"><i>+</i><div><b>Empty slot</b><small>Tap one of your runes below to put it here</small></div></div>'; }).join('');
+    const bag = Object.keys(s.d.runes).filter(c => s.runeCount(c) > 0 && runeOf(c)).sort((a, b) => RUNE_ORDER.indexOf(runeOf(a).kind) - RUNE_ORDER.indexOf(runeOf(b).kind) || runeOf(b).tier - runeOf(a).tier);
+    const list = bag.length ? `<div class="rbag">${bag.map(c => `<button class="rune t${runeOf(c).tier}" data-a="rnin" data-c="${c}"${free ? '' : ' disabled'} title="${esc(runeText(c))}"><img src="${runeIcon(c, 64)}" alt=""><b>${esc(runeName(c))}</b><i>×${s.runeCount(c)}</i></button>`).join('')}</div>${free ? '' : '<p class="tip">All its slots are full. Take a rune out to put another one in.</p>'}`
+      : '<p class="tip">You have no runes yet. The smith makes runes from old armor.</p>';
+    return `<button class="ix" data-a="mdback" title="Back">✕</button><h3>Runes <small>${rn.length}/${n} slots</small></h3><div class="rslots">${slots}</div>
+      <h4>Your runes</h4>${list}<div class="ibtns"><button class="btn purple wide" data-a="gorunes">◆ GO TO THE RUNE FORGE</button></div>
+      <p class="upnext">Runes work while you wear the piece. Taking one out is free: it goes back into your rune bag.</p>`;
+  }
+  offerHtml(it) {
+    const s = this.app.save, B = s.d.boons, full = B.length >= BOON_MAX;
+    const cur = B.length ? `<h4>Your next run (${B.length}/${BOON_MAX})</h4><ul class="tlist">${B.map(b => `<li style="--sc:#ff8a2a"><b>🔥 ${esc(boonText(SLOTS[b[0]], b[1]))}</b> · ${RARITY[b[1]].name} ${SLOT_NAME[SLOTS[b[0]]].toLowerCase()}</li>`).join('')}</ul>` : '';
+    return `<button class="ix" data-a="mdback" title="Back">✕</button><h3>Offer it <small>to the forge</small></h3>
+      <div class="ofrow">${mini(it)}<i>➜</i><div class="ofout"><small>Your next run</small><b>🔥 ${esc(boonText(it.slot, it.rar))}</b></div></div>
+      <p class="tip">It burns up in the smith's forge, and your next run starts with this boost for the whole run. The slot decides the boost, the rarity how big it is.</p>${cur}
+      <div class="ibtns"><button class="btn orange wide" data-a="ofgo"${full ? ' disabled' : ''}>${full ? `${BOON_MAX} OFFERINGS ALREADY` : 'OFFER IT'}</button></div>
+      <p class="upnext">Helmet: crit chance · Chest: max HP · Gloves: damage · Legs: defense · Boots: move speed</p>`;
+  }
+  giveHtml(it) {
+    const L = this.party();
+    return `<button class="ix" data-a="mdback" title="Back">✕</button><h3>Give it <small>to a friend</small></h3>
+      <div class="ofrow">${mini(it)}<div class="ofout"><small>${RARITY[it.rar].name} · Level ${it.lvl}</small><b>${esc(itemName(it))}</b></div></div>
+      ${L.length ? `<p class="tip">Who gets it?</p><div class="gvlist">${L.map(p => `<button class="gv" data-a="gvgo" data-id="${esc(p.id)}" data-name="${esc(p.name)}" style="--pc:${p.color}"><i></i><b>${esc(p.name)}</b></button>`).join('')}</div>` : '<p class="tip">Nobody else is in your party right now.</p>'}
+      <p class="upnext">Your friend gets it with its level and its look. Its runes stay with you.</p>`;
+  }
+  modeAct(a, b) {
+    const s = this.app.save, au = this.app.audio, M = this.md, it = s.item(M.id), fx = this.stage.fx;
+    const sure = (txt, re) => { if (b.classList.contains('confirm')) return true; b.classList.add('confirm'); b.textContent = txt || 'SURE? TAP AGAIN'; clearTimeout(this.cfT); this.cfT = setTimeout(() => { if (this.on) (re || (() => this.renderCard()))(); }, 2500); return false; };
+    if (a === 'mdback' || !it) { this.md = null; this.sm = null; if (it) this.sel = it.id; au.ui('back'); this.render(); return; }
+    const slotAt = () => new THREE.Vector3(BX, VIEWS[it.slot].y, BZ + 0.3), worn = s.isWorn(it.id);
+    if (a === 'mvpick') {
+      const x = s.item(+b.dataset.id); if (!x || x === it || spent(x) <= 0) { au.ui('deny'); if (x && x !== it) this.why('That piece has no levels to move'); return; }
+      M.from = x.id; au.ui('click');
+    } else if (a === 'mvgo') {
+      const P = s.movePlan(M.from, it.id); if (!P) { au.ui('deny'); return; }
+      if (!sure()) return;
+      const from = P.a, both = s.isWorn(from.id) || worn, r = s.moveLevels(from.id, it.id); if (!r) { au.ui('deny'); return; }
+      if (both) this.app.gearChanged();
+      this.md = null; this.sel = it.id; this.slotF = it.slot; this.setView('fuse'); this.dress(); au.ui('whoosh');
+      this.startAbsorb([from], slotAt(), { col: '#ffd23f', end: () => { this.setView(it.slot); this.upFx(it.slot, r.up ? `+${r.up} LEVEL${r.up > 1 ? 'S' : ''}!` : `+${r.xp.toLocaleString()} XP`); au.ui('upgrade'); this.bean.play('cheer', { dur: 0.9 }); } });
+    } else if (a === 'lkpick') {
+      if (!s.setLook(it.id, +b.dataset.c)) { au.ui('deny'); return; }
+      if (worn) this.app.gearChanged();
+      this.dress(); const L = pieceLook(it); this.fxRing(RARITY[L.rar].col); au.ui('equip', L.rar); this.bean.play('twirl', { dur: 0.7 });
+    } else if (a === 'rnin') {
+      const c = b.dataset.c; if (!s.socket(it.id, c)) { au.ui('deny'); return; }
+      if (worn) this.app.gearChanged();
+      this.upFx(it.slot, '◆ ' + runeName(c)); fx.burst('magic', BX, VIEWS[it.slot].y, BZ + 0.4, { cols: RUNES[runeOf(c).kind].icon[1], n: 16 }); au.ui('chime');
+    } else if (a === 'rnout') {
+      if (!s.unsocket(it.id, +b.dataset.i)) { au.ui('deny'); return; }
+      if (worn) this.app.gearChanged(); au.ui('back');
+    } else if (a === 'gorunes') { this.md = null; this.sk = 'runes'; this.setTab('smith'); return; }
+    else if (a === 'ofgo') {
+      const g = guardWhy(s, it); if (g || s.d.boons.length >= BOON_MAX) { au.ui('deny'); this.why(g || `You already offered ${BOON_MAX} pieces`); return; }
+      if ((it.rar >= 3 || it.lvl || (it.rn && it.rn.length)) && !sure()) return;
+      const slot = it.slot, rar = it.rar; if (!s.offer(it.id)) { au.ui('deny'); return; }
+      this.app.gearChanged(); this.md = null; this.sel = 0; this.slotF = null; this.setView('smith'); this.dress(); au.ui('whoosh');
+      this.startAbsorb([it], FORGE_IN, { col: '#ff7a1a', fire: true, end: () => {
+        fx.burst('fire', FORGE_IN.x, FORGE_IN.y, FORGE_IN.z, { n: 30, scale: 1.4 }); fx.burst('embers', FORGE_IN.x, FORGE_IN.y + 0.3, FORGE_IN.z, { n: 16 });
+        fx.light({ x: FORGE.x, y: FORGE.y + 0.6, z: FORGE.z + 0.6, col: '#ff8a2a', i: 8, d: 7, dur: 0.7 }); this.flashK = 0.18; this.stage.post.fx.flashCol.set('#ff8a2a');
+        fx.num(FORGE.x, FORGE.y + 1, FORGE.z + 0.3, '🔥 ' + boonText(slot, rar), 'lvup'); au.ui('surge'); if (this.smith) { this.smith.play('cheer', { dur: 0.9 }); this.smith.say('joy', 1.4); }
+      } });
+    } else if (a === 'gvgo') {
+      if (!sure('SURE? TAP AGAIN')) return;
+      const name = b.dataset.name || 'your friend'; if (!this.app.giveTo || !this.app.giveTo(b.dataset.id, it.id)) { au.ui('deny'); this.why('That did not work. Is your friend still in the party?'); return; }
+      this.md = null; this.sel = 0; this.slotF = null; this.setView('full'); this.dress(); au.ui('whoosh');
+      this.startAbsorb([it], new THREE.Vector3(BX + 0.6, 4.6, BZ + 1.2), { col: '#7ae8ff', end: () => { fx.num(BX, 2.1, BZ + 0.5, '🎁 Sent to ' + name + '!', 'lvup'); fx.burst('magic', BX + 0.6, 4.4, BZ + 1.2, { cols: ['#ffffff', '#7ae8ff', '#c79bff'], n: 20 }); au.ui('chime'); } });
+    }
+    this.render();
+  }
+  // feeding: the picked pieces fly into the piece on your bean and turn into levels
+  feedGo(b) {
+    const s = this.app.save, au = this.app.audio, it = s.item(this.md.id), F = this.feedSum();
+    if (!it || !F.n) { au.ui('deny'); return; }
+    if (F.big && !b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'SURE? TAP AGAIN'; clearTimeout(this.cfT); this.cfT = setTimeout(() => { if (this.on) this.renderBar(); }, 2500); return; }
+    const L = [...this.sm].map(id => s.item(id)).filter(x => x && !s.guarded(x) && x !== it), worn = s.isWorn(it.id), r = s.feed(it.id, L.map(x => x.id)); if (!r) { au.ui('deny'); return; }
+    if (worn && r.up) this.app.gearChanged();
+    this.sm = null; this.md = null; this.sel = it.id; this.slotF = it.slot; this.setView('fuse'); this.dress(); au.ui('whoosh');
+    this.startAbsorb(L, new THREE.Vector3(BX, VIEWS[it.slot].y, BZ + 0.3), { col: RARITY[it.rar].col, end: () => {
+      this.setView(it.slot); this.upFx(it.slot, r.up ? `+${r.up} LEVEL${r.up > 1 ? 'S' : ''}!` : `+${r.xp.toLocaleString()} XP`); au.ui(r.up ? 'upgrade' : 'equip', it.rar);
+      this.bean.play('cheer', { dur: 0.9 }); this.bean.say('joy', 1.4);
+    } });
+    this.render();
+  }
+  // ---------- the smith: a new quality, another set, and the rune forge ----------
+  smithHtml() {
+    const tabs = `<div class="sktabs"><button data-a="skp" data-p="reforge" class="${this.sk === 'reforge' ? 'on' : ''}">🔨 Reforge</button><button data-a="skp" data-p="runes" class="${this.sk === 'runes' ? 'on' : ''}">◆ Rune forge</button></div>`;
+    return tabs + (this.sk === 'runes' ? this.forgeHtml() : this.reforgeHtml());
+  }
+  reforgeHtml() {
+    const s = this.app.save, it = s.item(this.sel), R = s.d.roll, other = R && (!it || R.id !== it.id) && s.item(R.id);
+    const wait = other ? `<p class="tip">A new quality is waiting for your <b>${esc(itemName(other))}</b>. Keep it or the old one first.</p><div class="ibtns"><button class="btn orange wide" data-a="sqshow">SHOW IT</button></div>` : '';
+    if (!it) return `<h3>The smith <small>you have <em class="dust"></em>${s.d.dust.toLocaleString()} stardust</small></h3><p class="tip">Pick a piece in your bag below. The smith can give it a new quality, or forge it into another set. He is paid in stardust: you get it every time you sell armor.</p>${wait}`;
+    const q = Math.round(it.q * 100), c = REROLL[it.rar], rolled = R && R.id === it.id;
+    const head = `<div class="ihead sk" style="${rarStyle(it)}">${thumbTag(it.set, it.slot, it.rar)}<div><em>${RARITY[it.rar].name} · ${SLOT_NAME[it.slot]}</em><h2>${esc(itemName(it))}</h2><small>${SET_INFO[it.set].name} set · Level ${it.lvl}/${MAX_LVL} · Quality ${q}%</small></div></div>`;
+    const qual = rolled ? `<div class="sqroll"><div><small>OLD</small><b>${q}%</b></div><i>➜</i><div class="${this.ham ? '' : R.q > q ? 'up' : R.q < q ? 'dn' : ''}"><small>NEW</small><b>${this.ham ? '…' : R.q + '%'}</b></div></div><div class="ibtns"><button class="btn green" data-a="sqkeep">KEEP NEW</button><button class="btn ghost" data-a="sqold">KEEP OLD</button></div>`
+      : other ? wait
+      : `<div class="ibtns"><button class="btn orange wide" data-a="sqgo"${s.d.dust >= c ? '' : ` disabled title="You need ${c - s.d.dust} more stardust"`}>NEW QUALITY <em class="dust"></em>${c}</button></div>`;
+    const sets = SETS.filter(x => x !== it.set).map(x => { const ok = s.knowsSet(x), cost = reforgeCost(it, x); return `<button class="sset${ok && s.d.dust < cost ? ' poor' : ''}" data-a="ssgo" data-s="${x}" style="--sc:${SET_COL[x]}"${ok ? '' : ' disabled'} title="${ok ? `Forge it into the ${SET_INFO[x].name} set` : `Find a piece of the ${SET_INFO[x].name} set first`}"><b>${SET_INFO[x].name}</b><small>${ok ? `<em class="dust"></em>${cost}` : '🔒 not found yet'}</small></button>`; }).join('');
+    return `<button class="ix" data-a="close" title="Back">✕</button>${head}
+      <h4>Quality</h4><p class="tip">The smith rolls a new quality between 90% and 110%. Then you choose: keep the new one or the old one.</p>${qual}
+      <h4>Change set</h4><p class="tip">Forge it into another set you have found. It keeps its rarity, level, quality and runes.</p><div class="ssets">${sets}</div>`;
+  }
+  forgeHtml() {
+    const s = this.app.save, k = this.skRune, D = RUNES[k], L = s.weakest(RUNE_MAKE), ok = L.length >= RUNE_MAKE;
+    const kinds = RUNE_ORDER.map(x => { const n = [1, 2, 3].reduce((t, r) => t + s.runeCount(x + r), 0); return `<button class="rkind${x === k ? ' on' : ''}" data-a="rkpick" data-k="${x}" title="${esc(RUNES[x].name)}"><img src="${runeIcon(x + '1', 64)}" alt=""><b>${esc(RUNES[x].name)}</b>${n ? `<i>${n}</i>` : ''}</button>`; }).join('');
+    const tiers = [1, 2, 3].map(t => `<div class="rtier t${t}"><b>${TIER_NAME[t]}</b><span>${esc(D.desc(D.v[t - 1]))}</span><i>×${s.runeCount(k + t)}</i></div>`).join('');
+    const ups = [1, 2].map(t => { const c = k + t, n = s.runeCount(c), cost = RUNE_UP[t]; return `<button class="btn blue" data-a="rup" data-c="${c}"${n >= 3 && s.d.dust >= cost ? '' : ' disabled'}>${TIER_NAME[t]} → ${TIER_NAME[t + 1]}<small>${Math.min(n, 3)}/3 · <em class="dust"></em>${cost}</small></button>`; }).join('');
+    return `<h3>Rune forge <small>you have <em class="dust"></em>${s.d.dust.toLocaleString()} stardust</small></h3><div class="rkinds">${kinds}</div>
+      <div class="rinfo"><h4>${esc(D.name)}</h4>${tiers}</div>
+      <h4>Make one</h4><div class="rmake">${ok ? L.map(a => mini(a)).join('') : '<span class="tip">Not enough old pieces</span>'}<i>➜</i><img src="${runeIcon(k + '1', 64)}" alt=""></div>
+      <div class="ibtns"><button class="btn purple wide" data-a="rmake"${ok ? '' : ' disabled'}>MAKE ${esc(D.name.toUpperCase())} I</button></div>
+      <p class="upnext">${ok ? `The smith melts the ${RUNE_MAKE} weakest old pieces in your bag (above).` : `You need ${RUNE_MAKE} old pieces nothing keeps: not worn, locked, upgraded, with runes or in a saved set.`}</p>
+      <h4>Make it stronger: 3 runes → 1 of the next tier</h4><div class="ibtns">${ups}</div>
+      <p class="upnext">Put runes into Rare and better pieces: open a piece in your bag and press RUNES.</p>`;
+  }
+  smithAct(a, b) {
+    const s = this.app.save, au = this.app.audio, it = s.item(this.sel), fx = this.stage.fx, say = (t, y = 0.95) => fx.num(ANVIL.x, ANVIL.y + y, ANVIL.z + 0.2, t, 'lvup');
+    const sure = txt => { if (b.classList.contains('confirm')) return true; b.classList.add('confirm'); b.innerHTML = txt || 'SURE? TAP AGAIN'; clearTimeout(this.cfT); this.cfT = setTimeout(() => { if (this.on) this.renderCard(); }, 2500); return false; };
+    if (a === 'skp') { this.sk = b.dataset.p === 'runes' ? 'runes' : 'reforge'; au.ui('click'); }
+    else if (a === 'rkpick') { if (RUNES[b.dataset.k]) this.skRune = b.dataset.k; au.ui('click'); }
+    else if (a === 'sqshow') { const R = s.d.roll; if (R && s.item(R.id)) { this.sel = R.id; this.dress(); } au.ui('click'); }
+    else if (a === 'sqgo') {
+      const q = it ? s.rollQuality(it.id) : null; if (q === null) { au.ui('deny'); return; }
+      this.hammer(() => { say(q + '%'); au.ui(q > Math.round(it.q * 100) ? 'upgrade' : 'click'); this.render(); });
+    } else if (a === 'sqkeep' || a === 'sqold') {
+      const R = s.d.roll, x = R && s.item(R.id), keep = a === 'sqkeep'; if (!s.keepRoll(keep)) { au.ui('deny'); return; }
+      if (x && keep && s.isWorn(x.id)) this.app.gearChanged();
+      if (x && keep) { say('Quality ' + Math.round(x.q * 100) + '%'); au.ui('equip', x.rar); } else au.ui('back');
+    } else if (a === 'ssgo') {
+      const set = b.dataset.s; if (!it || !s.knowsSet(set)) { au.ui('deny'); return; }
+      const cost = reforgeCost(it, set); if (s.d.dust < cost) { au.ui('deny'); this.why(`You need ${cost - s.d.dust} more stardust`); return; }
+      if (!sure('<b>SURE?</b><small>tap again</small>')) return;
+      if (!s.reforge(it.id, set)) { au.ui('deny'); return; }
+      if (s.isWorn(it.id)) this.app.gearChanged();
+      this.hammer(() => { this.dress(); this.fxRing(SET_COL[set]); say(SET_INFO[set].name + '!'); au.ui('equip', it.rar); this.render(); });
+    } else if (a === 'rmake') {
+      const L = s.weakest(RUNE_MAKE), kind = this.skRune; if (L.length < RUNE_MAKE) { au.ui('deny'); return; }
+      if (L.some(x => x.rar >= 3) && !sure()) return;
+      const c = s.makeRune(kind, L.map(x => x.id)); if (!c) { au.ui('deny'); return; }
+      if (L.some(x => x.id === this.sel)) this.sel = 0;
+      au.ui('whoosh');
+      this.startAbsorb(L, FORGE_IN, { col: '#ff7a1a', fire: true, end: () => {
+        fx.burst('fire', FORGE_IN.x, FORGE_IN.y, FORGE_IN.z, { n: 20 });
+        this.hammer(() => { say('◆ ' + runeName(c) + '!'); fx.burst('magic', ANVIL.x, ANVIL.y + 0.3, ANVIL.z, { cols: RUNES[kind].icon[1], n: 26 }); au.ui('chime'); this.render(); });
+      } });
+    } else if (a === 'rup') {
+      const n = s.upRune(b.dataset.c); if (!n) { au.ui('deny'); return; }
+      this.hammer(() => { say('◆ ' + runeName(n) + '!'); fx.burst('magic', ANVIL.x, ANVIL.y + 0.3, ANVIL.z, { cols: RUNES[runeOf(n).kind].icon[1], n: 34 }); au.ui('chime'); this.render(); });
+    }
+    this.render();
+  }
+  // the smith slams the anvil: sparks fly and cb runs when the hammer lands (idle: a little tap now and then)
+  hammer(cb, idle) {
+    const sm = this.smith, tok = ++this.hamTok, A = this.app.audio;
+    const hit = () => {
+      if (tok !== this.hamTok) return; const fx = this.stage.fx;
+      if (!idle) { this.ham = false; this.busy = false; }
+      fx.burst('sparks', ANVIL.x, ANVIL.y + 0.14, ANVIL.z, { cols: SPARK, n: idle ? 6 : 24, scale: idle ? 0.6 : 1 });
+      try { if (A.ctx && A.ctx.state === 'running') A.fire('clang', null, null, idle ? 0.22 : 1, undefined, 0); } catch (e) {}
+      if (idle) return;
+      fx.light({ x: ANVIL.x, y: ANVIL.y + 0.5, z: ANVIL.z + 0.3, col: '#ffb03a', i: 5, d: 5, dur: 0.3 }); fx.ring({ x: ANVIL.x, z: ANVIL.z, r0: 0.2, r1: 1.4, dur: 0.35, cols: SPARK }); this.stage.shake(0.12);
+      if (cb) cb();
+    };
+    if (!idle) { this.busy = true; this.ham = true; setTimeout(() => { if (this.ham && tok === this.hamTok) hit(); }, 1500); }
+    if (sm) sm.play('slam', { speed: idle ? 0.9 : 1.3, onHit: hit }); else hit();
+  }
+  // ---------- pieces that fly: into the bean (feeding, levels), into the forge (offerings, runes) or up and away (gifts) ----------
+  startAbsorb(items, to, o = {}) {
+    const n = Math.min(items.length, 14), gap = Math.min(0.09, 0.6 / Math.max(1, n));
+    this.busy = true; this.drag = null;
+    this.abs = { t: 0, to: to.clone(), col: o.col || '#ffd23f', fire: !!o.fire, end: o.end || null, dur: 0.35 + gap * (n - 1) + 0.55,
+      S: items.slice(0, n).map((it, i) => ({ sp: this.sprite(it), a: i / Math.max(1, n) * TAU, d: 0.35 + gap * i, col: RARITY[it.rar].col, y: rand(-0.15, 0.2), done: false })) };
+    $('inv').classList.add('evolving');
+  }
+  stepAbsorb(dt) {
+    const A = this.abs, t = A.t += dt, fx = this.stage.fx, F0 = FZ_AT;
+    for (const S of A.S) {
+      if (S.done) continue;
+      const k0 = Math.min(1, t / 0.3), k = clamp((t - S.d) / 0.5, 0, 1), e = k * k * (3 - 2 * k), ang = S.a + t * 2.4, r = 0.85 * (1 - e);
+      const x = lerp(F0.x + Math.cos(ang) * r, A.to.x, e), z = lerp(F0.z + Math.sin(ang) * r * 0.6, A.to.z, e), y = lerp(F0.y + S.y, A.to.y, e) + Math.sin(e * Math.PI) * 0.7;
+      S.sp.position.set(x, y, z); S.sp.scale.setScalar(Math.max(0.001, 0.46 * k0 * (1 - 0.65 * e)));
+      if (k > 0 && Math.random() < 0.7) fx.spawn({ x, y, z, vx: 0, vy: rand(0, 0.3), vz: 0, life: 0.35, s0: 0.1, s1: 0.02, col: A.fire && Math.random() < 0.5 ? '#ffb03a' : S.col, f: 2, add: true });
+      if (k >= 1) { S.done = true; S.sp.visible = false; fx.burst('sparks', A.to.x, A.to.y, A.to.z, { cols: ['#ffffff', S.col, A.col], n: 8 }); if (A.fire) fx.burst('fire', A.to.x, A.to.y, A.to.z, { n: 6 }); }
+    }
+    if (t >= A.dur) { const e = A.end; this.endAbsorb(); if (e) e(); }
+  }
+  endAbsorb(quiet) {
+    const A = this.abs; if (!A) return;
+    for (const S of A.S) { this.grp.remove(S.sp); S.sp.material.dispose(); }
+    this.abs = null; this.busy = false; $('inv').classList.remove('evolving');
+    if (!quiet && this.on) this.render();
   }
   // ---------- weapons ----------
   renderWList() {
@@ -692,7 +1046,10 @@ export class Inventory {
   // ---------- little effects ----------
   fxRing(col) { this.stage.fx.ring({ x: BX, z: BZ, r0: 0.4, r1: 2.2, dur: 0.5, cols: ['#ffffff', col, col] }); this.stage.fx.burst('magic', BX, 1, BZ + 0.3, { cols: ['#ffffff', col, col], n: 12 }); }
   upFx(slot, text) { const y = VIEWS[slot] ? VIEWS[slot].y : 0.8, fx = this.stage.fx; fx.burst('sparks', BX, y, BZ + 0.4, { cols: TIERS.E.cols, n: 18 }); fx.light({ x: BX, y, z: BZ + 1, col: '#ffd23f', i: 4, d: 5, dur: 0.35 }); fx.num(BX, y + 0.45, BZ + 0.5, text, 'lvup'); }
-  coinsFx(v) { const fx = this.stage.fx; fx.burst('coins', BX, 1.1, BZ + 0.4, { n: 18 }); fx.num(BX, 1.6, BZ + 0.5, '+' + v, 'lvup'); }
+  coinsFx(v, d) {
+    const fx = this.stage.fx; fx.burst('coins', BX, 1.1, BZ + 0.4, { n: 18 }); fx.num(BX, 1.6, BZ + 0.5, '+' + v.toLocaleString(), 'lvup');
+    if (d) { fx.burst('magic', BX, 1.1, BZ + 0.4, { cols: ['#ffffff', '#e8d4ff', '#b07bff'], n: 8 + Math.min(22, d) }); fx.num(BX + 0.55, 1.2, BZ + 0.5, '+' + d + ' ✦', 'lvup'); }
+  }
   // armor pictures that weren't made yet: a few per frame so opening the bag never stalls
   fillThumbs() {
     const root = $('inv'), L = root.querySelectorAll('img[data-k]'); if (!L.length) return;
@@ -735,6 +1092,12 @@ export class Inventory {
     this.rune.rotation.z += dt * 0.3;
     if (this.evoT >= 0 && $('evoBanner').classList.contains('hidden')) this.stepEvolve(dt);
     if (this.fzT >= 0) this.stepFuse(dt);
+    if (this.abs) this.stepAbsorb(dt);
+    if (this.smith) {
+      this.smith.update(dt, { speed: 0, grounded: true });
+      if (this.tab === 'smith' && !this.busy && !this.smith.acting) { this.smT -= dt; if (this.smT <= 0) { this.smT = rand(3.5, 6.5); this.hammer(null, true); } }
+    }
+    if (Math.random() < 0.3) S.fx.spawn({ x: FORGE.x + rand(-0.35, 0.35), y: FORGE.y + 0.02, z: FORGE.z + rand(-0.15, 0.3), vx: rand(-0.1, 0.1), vy: rand(0.5, 1.1), vz: 0, life: rand(0.5, 1), s0: rand(0.05, 0.09), s1: 0.01, col: Math.random() < 0.5 ? '#ffb03a' : '#ff6a1a', f: 2, add: true });
     if (this.pv && this.tab === 'weapon' && !this.busy) this.pv.update(dt);
     const F = S.post.fx;
     if (this.flashK > 0) { this.flashK = Math.max(0, this.flashK - dt * 2.2); F.flash = this.flashK; }

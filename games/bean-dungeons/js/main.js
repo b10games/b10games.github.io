@@ -17,7 +17,7 @@ const cleanMode = m => ARENA_MODES.includes(m) ? m : 'normal';
 import { MAPS } from './maps.js';
 import { WEAPONS, applyWeaponLvl } from './weapons.js';
 import { newMods } from './player.js';
-import { applyArmor, packArmor } from './armor.js';
+import { applyArmor, packArmor, packPiece, applyBoons, prismTick, SLOTS, RARITY, itemName } from './armor.js';
 import { cleanCos } from './cosmetics.js';
 import { Wardrobe } from './wardrobe.js';
 import { Emotes } from './emotes.js';
@@ -33,7 +33,8 @@ class App {
     this.stage.dist = S.zoom || CAM.dist;
     this.input = new Input(this.canvas, S.keys); this.audio = new Audio(); this.ui = new UI(this);
     this.audio.vol.sfx = S.sfx; this.audio.vol.music = S.music;
-    this.me = { id: Math.random().toString(36).slice(2, 10), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false, arm: packArmor(this.save.equipped()), wl: this.save.wlvl(this.save.d.wid), cos: cleanCos(this.save.d.cos), lv: this.save.level };
+    this.me = { id: Math.random().toString(36).slice(2, 10), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false, arm: packArmor(this.save.equipped()), wl: this.save.wlvl(this.save.d.wid), cos: cleanCos(this.save.d.cos), lv: this.save.level, tr: [], bn: this.save.d.boons.map(b => b.slice()) };
+    this.me.tr = this.trophyPack();
     this.net = new Net(this.me);
     this.sel = { map: MAPS[this.save.d.map] ? this.save.d.map : 'crystal', mode: cleanMode(this.save.d.mode), diff: DIFF[this.save.d.diff] ? this.save.d.diff : 'medium' };
     if (this.sel.mode === 'final') { if (finalOpen(this.save)) this.sel.map = 'void'; else this.sel.mode = 'normal'; }
@@ -62,7 +63,7 @@ class App {
     requestAnimationFrame(t => this.frame(t));
     if (window.__noLoop) { this.last = now; return; }   // tests drive tick() by hand
     const rdt = Math.min(0.05, Math.max(0.001, (now - this.last) / 1000)); this.last = now;
-    this.tick(rdt);
+    prismTick(rdt); this.tick(rdt);
     this.stage.post.adapt(now);
   }
   tick(rdt, draw = true) {
@@ -98,13 +99,15 @@ class App {
   }
   // ---------- runs ----------
   // who comes along: everybody in the party (or just you), with their bean, weapon and armor
-  partyList() { const n = this.net, mine = { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm || 0, wl: this.me.wl | 0, cos: this.me.cos }; return n.code ? n.list().map(p => p.id === this.me.id ? mine : { id: p.id, name: p.name, color: p.color, wid: p.wid, arm: p.arm || 0, wl: p.wl | 0, cos: p.cos || null }) : [mine]; }
+  partyList() { const n = this.net, mine = { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm || 0, wl: this.me.wl | 0, cos: this.me.cos, bn: this.me.bn || [] }; return n.code ? n.list().map(p => p.id === this.me.id ? mine : { id: p.id, name: p.name, color: p.color, wid: p.wid, arm: p.arm || 0, wl: p.wl | 0, cos: p.cos || null, bn: p.bn || [] }) : [mine]; }
   // your armor, weapon or weapon level changed (shop, inventory): your bean in the lobby and your party see it
-  gearChanged() { this.me.arm = packArmor(this.save.equipped()); this.me.wl = this.save.wlvl(this.me.wid); this.net.updateProfile(); }
+  gearChanged() { this.me.arm = packArmor(this.save.equipped()); this.me.wl = this.save.wlvl(this.me.wid); this.me.tr = this.trophyPack(); this.me.bn = this.save.d.boons.map(b => b.slice()); this.net.updateProfile(); }
+  // your trophy shelf, as the party sees it
+  trophyPack() { return this.save.trophies().map(it => [SLOTS.indexOf(it.slot), ...packPiece(it)]); }
   // what you wear from the wardrobe changed (or you hid your armor): your bean in the lobby and your party see it
   cosChanged() { this.me.cos = cleanCos(this.save.d.cos); this.net.updateProfile(); if (!this.game && !this.shop.on && !this.inv.on) this.lobby.refresh(); }
   // your fight numbers at the start of a run: armor and weapon level
-  myMods() { return applyWeaponLvl(applyArmor(newMods(), this.save.equipped()), this.save.wlvl(this.me.wid)); }
+  myMods() { return applyBoons(applyWeaponLvl(applyArmor(newMods(), this.save.equipped()), this.save.wlvl(this.me.wid)), this.save.d.boons); }
   pressPlay() {
     this.audio.init(); const n = this.net;
     if (n.code && !n.leader && n.live) { this.watchRun(); return; }     // your party is in a dungeon: watch them
@@ -136,6 +139,8 @@ class App {
       me: { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm, wl: this.me.wl | 0, cos: this.me.cos, mods: this.myMods() },
       party: cfg.party.some(p => p.id === this.me.id) ? cfg.party : [...cfg.party, { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm, wl: this.me.wl | 0, cos: this.me.cos }] });
     if (n.leader) n.runStart(this.game.cfg.party.map(p => p.id));     // who plays (the others can watch)
+    // the pieces you offered in the smith's forge: their boost is in this run's numbers, and they are used up now
+    const used = this.save.takeBoons(); if (used.length) { this.me.bn = []; n.updateProfile(); this.game.boons = used; }
     this.save.stat('runs');
     this.audio.setMenu(false);
   }
@@ -211,9 +216,43 @@ class App {
       if (m.t === 'unwatch' && n.leader) { n.watch(from, false); return; }
       if (m.t === 'runinfo' && !n.leader) { this.startWatch(m); return; }
       if (m.t === 'emo') { this.emotes.onNet(from, m.e); return; }
+      if (m.t === 'gift' || m.t === 'giftok' || m.t === 'giftno') { this.onGift(m, from); return; }
       if (m.t === 'nowatch' && !n.leader) { if (this.watchReq) { this.watchReq = 0; clearTimeout(this.watchTimer); this.lobby.note('The run just ended. Your party is coming back to the lobby!'); } return; }
       if (this.game) this.game.onNet(m, from);
     });
+  }
+  // ---------- gifts: a piece of armor for a friend in the party (the leader passes it on) ----------
+  sendDirect(to, m) { const n = this.net; if (!n.code) return false; m.to = to; if (n.leader) { if (!n.conns.has(to)) return false; n.sendTo(to, { ...m, from: this.me.id }); } else n.send(m); return true; }
+  giveTo(to, id) {
+    const n = this.net, p = n.code && n.members.get(to); if (!p || to === this.me.id) return false;
+    const c = n.leader ? n.conns.get(to) : n.conn; if (!c || !c.open) return false;     // no way to reach them: the piece stays in your bag
+    const rec = this.save.giveOut(id); if (!rec) return false;
+    const g = Math.random().toString(36).slice(2, 10); if (!this.gifts) this.gifts = new Map();
+    this.gifts.set(g, { rec, to, name: p.name, T: setTimeout(() => this.giftBack(g, 'late'), 30000) });   // no answer in 30 seconds: it comes back
+    this.sendDirect(to, { t: 'gift', g, rec, name: this.me.name });
+    return true;
+  }
+  giftBack(g, why) {
+    const G = this.gifts && this.gifts.get(g); if (!G) return; this.gifts.delete(g); clearTimeout(G.T);
+    this.save.receive(G.rec, true);
+    if (why !== 'gone') this.ui.toast(why === 'full' ? `${G.name}'s bag is full. Your gift came back to you.` : `${G.name} did not get your gift. It came back to you.`);
+    this.giftRedraw();
+  }
+  giftRedraw() { if (this.inv.on) this.inv.render(); else this.lobby.renderCoins(); }
+  onGift(m, from) {
+    const n = this.net;
+    if (m.to && m.to !== this.me.id) { if (n.leader && n.conns.has(m.to)) n.sendTo(m.to, { ...m, from }); return; }   // not for me: the leader passes it on
+    if (typeof m.g !== 'string' || m.g.length > 12) return;
+    if (m.t === 'gift') {
+      const who = (n.members.get(from) || {}).name || String(m.name || 'A friend').slice(0, 16), x = this.save.receive(m.rec);
+      this.sendDirect(from, { t: x ? 'giftok' : 'giftno', g: m.g, why: x ? '' : 'full' });
+      if (!x) { this.ui.toast(`${who} tried to give you armor, but your bag is full!`); this.audio.ui('deny'); return; }
+      this.ui.toast(`🎁 ${who} gave you ${RARITY[x.rar].name} ${itemName(x)}!`); this.audio.ui('chime'); this.giftRedraw();
+      return;
+    }
+    const G = this.gifts && this.gifts.get(m.g); if (!G || G.to !== from) return;
+    if (m.t === 'giftok') { this.gifts.delete(m.g); clearTimeout(G.T); this.ui.toast(`🎁 ${G.name} got your gift!`); }
+    else this.giftBack(m.g, m.why === 'full' ? 'full' : 'no');
   }
   // ---------- settings ----------
   openSettings() {

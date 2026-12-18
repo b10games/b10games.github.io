@@ -8,6 +8,9 @@ import { $, esc } from './ui.js';
 import { UPGRADES, UPG, RARS, level, applyMods } from './upgrades.js';
 import { BASE_HP } from './player.js';
 import { MAPK } from './sim.js';
+import { SLOTS, RARITY, itemName, itemThumb, mapSet } from './armor.js';
+import { COS, KIND_NAME, cosThumb } from './cosmetics.js';
+import { rgba } from './ui.js';
 
 export const SHOP_T = 45;                          // seconds the shop stays open
 export const shopAfter = w => w % 10 === 5;        // the waves after which Mungo comes
@@ -33,15 +36,36 @@ function scrollCard(p) {
   for (const u of pool) { x -= SCROLL_W[u.rar]; if (x <= 0) return u; }
   return pool[pool.length - 1] || null;
 }
+// Mungo's trade: 10 spare pieces of armor (your weakest ones, never one you wear, locked, leveled or with runes) for a
+// Mystery Chest: half the time an Epic or Legendary piece of this dungeon's set, sometimes a wardrobe item you don't own yet,
+// else a pile of coins (more the further you are). Once each time he comes.
+export const TRADE_N = 10;
+export function chestRoll(s, set, wave) {
+  const r = Math.random();
+  if (r < 0.5) {
+    const rar = Math.random() < 0.25 ? 4 : 3, it = s.addArmor({ set, slot: SLOTS[(Math.random() * 5) | 0], rar, q: (90 + ((Math.random() * 21) | 0)) / 100 });
+    if (it) return { rar, img: itemThumb(it, 128), tag: RARITY[rar].name + ' armor', name: itemName(it), txt: 'A piece of this dungeon\'s set. It is in your bag now!', got: 'IN YOUR BAG ✓', snd: rar };
+  }
+  if (r < 0.7) {
+    const pool = Object.keys(KIND_NAME).flatMap(kind => (COS[kind] || []).filter(c => c.price && !s.ownsCos(kind, c.id)).map(c => ({ kind, c })));
+    if (pool.length) {
+      const { kind, c } = pool[(Math.random() * pool.length) | 0]; s.d.cosOwn.push(kind + ':' + c.id); s.write();
+      return { rar: 4, img: cosThumb(kind, c.id, { col: s.d.color, wid: s.d.wid }), tag: 'New ' + KIND_NAME[kind], name: c.name, txt: 'For your bean! Put it on in the Wardrobe.', got: 'IT\'S YOURS ✓', snd: 4 };
+    }
+  }
+  const coins = Math.round((800 + Math.random() * 1700) * (1 + Math.min(wave | 0, 100) / 100) / 50) * 50; s.d.coins += coins; s.write();
+  return { coins, img: icon('burst', 'holy', 128), tag: 'A pile of coins', name: '+' + coins.toLocaleString() + ' coins', txt: 'Mungo\'s chest was full of gold!', got: '+' + coins.toLocaleString(), snd: 2 };
+}
+const sumText = L => { const n = RARITY.map(() => 0); for (const a of L) n[a.rar]++; return n.map((k, i) => k ? k + ' ' + RARITY[i].name : '').filter(Boolean).join(', '); };
 export function pickOffer() { return Object.keys(WARES).sort(() => Math.random() - 0.5).slice(0, OFFER); }
 
 export class Merchant {
-  constructor(g) { this.g = g; this.on = false; this.t = 0; this.T = 0; this.ids = []; this.bought = new Map(); this.skipped = false; this.who = new Set(); this.n = 1; this.stall = null; this.wave = 0; }
+  constructor(g) { this.g = g; this.on = false; this.t = 0; this.T = 0; this.ids = []; this.bought = new Map(); this.skipped = false; this.who = new Set(); this.n = 1; this.stall = null; this.wave = 0; this.traded = null; this.sure = false; }
   get party() { return this.g.cfg.party && this.g.cfg.party.length > 1; }
   price(id) { const W = WARES[id], k = Math.sqrt(MAPK[this.g.cfg.map] || 1); return Math.max(5, Math.round((W.base + W.perW * this.wave) * k / 5) * 5); }
   // the leader opened the shop (d: wave, the wares, how long, where Mungo stands)
   open(d) {
-    const g = this.g; this.on = true; this.wave = (d.pw ?? d.wave) | 0; this.T = +d.T || SHOP_T; this.t = 0; this.bought.clear(); this.skipped = false; this.who = new Set(); this.n = g.sim ? g.sim.P.size : (g.remotes.size + (g.spec ? 0 : 1));
+    const g = this.g; this.on = true; this.traded = null; this.sure = false; clearTimeout(this.sureT); this.wave = (d.pw ?? d.wave) | 0; this.T = +d.T || SHOP_T; this.t = 0; this.bought.clear(); this.skipped = false; this.who = new Set(); this.n = g.sim ? g.sim.P.size : (g.remotes.size + (g.spec ? 0 : 1));
     this.ids = (Array.isArray(d.ids) ? d.ids : []).filter(id => WARES[id]).slice(0, 6);
     g.state = 'shop'; g.input.reset(); g.ui.hideUpgrades();
     this.makeStall(isFinite(+d.x) ? +d.x : g.local.x, isFinite(+d.z) ? +d.z : g.local.z);
@@ -70,6 +94,40 @@ export class Merchant {
       b.addEventListener('click', () => this.buy(id, b));
       box.appendChild(b);
     });
+    this.renderTrade(first);
+  }
+  // the Mystery Chest strip under the wares
+  renderTrade(first) {
+    const el = $('mTrade'); if (!el) return;
+    const s = this.g.app.save, R = this.traded;
+    el.classList.toggle('in', !first); el.onclick = () => this.trade(el);
+    if (R) {
+      el.className = 'mtrade done' + (R.rar != null ? ' rr' : '') + (first ? '' : ' in'); el.style.cssText = R.rar != null ? `--rc:${RARITY[R.rar].col};--rg:${rgba(RARITY[R.rar].col, 0.45)}` : '';
+      el.innerHTML = `<img src="${R.img}" alt=""><div class="mtt"><small>${esc(R.tag)}</small><b>${esc(R.name)}</b><p>${esc(R.txt)}</p></div><span class="price got">${esc(R.got)}</span>`;
+      return;
+    }
+    const L = s.weakest(TRADE_N), ok = L.length >= TRADE_N;
+    el.className = 'mtrade' + (ok ? '' : ' poor') + (this.sure ? ' sure' : '') + (first ? '' : ' in'); el.style.cssText = '';
+    el.innerHTML = `<img src="${icon('chest', 'holy', 128)}" alt=""><div class="mtt"><small>Trade with Mungo</small><b>Mystery Chest</b><p>${ok
+      ? `Give him ${TRADE_N} spare armor pieces (your weakest: ${esc(sumText(L))}). Out comes a good armor piece, a wardrobe item or a pile of coins!`
+      : `Bring ${TRADE_N} spare armor pieces: ones you don't wear, lock or level up. You have ${L.length}.`}</p></div>` +
+      `<span class="price${ok ? '' : ' no'}">${ok ? (this.sure ? 'SURE? TAP AGAIN' : 'TRADE ' + TRADE_N) : L.length + ' / ' + TRADE_N}</span>`;
+  }
+  trade(el) {
+    const g = this.g, s = g.app.save; if (!this.on || this.traded || g.spec) return;
+    const L = s.weakest(TRADE_N);
+    if (L.length < TRADE_N) { g.audio.ui('deny'); el.classList.remove('deny'); void el.offsetWidth; el.classList.add('deny'); return; }
+    if (!this.sure) { this.sure = true; g.audio.ui('click'); this.renderTrade(); clearTimeout(this.sureT); this.sureT = setTimeout(() => { this.sure = false; if (this.on && !this.traded) this.renderTrade(); }, 2500); return; }
+    clearTimeout(this.sureT); this.sure = false;
+    if (!s.trade(L.map(a => a.id))) { g.audio.ui('deny'); return; }
+    const R = this.traded = chestRoll(s, mapSet(g.cfg.map), this.wave), P = g.local, fx = g.fx;
+    g.audio.ui('buy'); setTimeout(() => g.audio.ui('loot', Math.min(4, R.snd | 0)), 220);
+    const cols = R.rar != null ? ['#ffffff', RARITY[R.rar].col, '#ffd23f'] : ['#ffffff', '#ffd23f', '#ff9a2a'];
+    if (this.stall) { const p = this.stall.g.position; fx.burst('magic', p.x, 1.4, p.z, { cols, n: 30 }); fx.ring({ x: p.x, z: p.z, r0: 0.3, r1: 2.6, dur: 0.5, cols }); }
+    if (R.coins) fx.burst('coins', P.x, 1.4, P.z, { n: 22 }); else fx.burst('magic', P.x, 1.2, P.z, { cols, n: 18 });
+    P.bean.play('cheer', { dur: 0.9 }); P.bean.say('joy', 1.4);
+    if (this.mungo) { this.mungo.play('twirl', { dur: 0.8 }); this.mungo.say('happy', 1.6); }
+    this.render();
   }
   buy(id, el) {
     const g = this.g, P = g.local, s = g.app.save, W = WARES[id], pr = this.price(id);

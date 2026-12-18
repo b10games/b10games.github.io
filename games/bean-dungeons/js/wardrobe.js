@@ -4,6 +4,7 @@ import { $, esc } from './ui.js';
 import { COS, COS_TABS, cosItem, cosKey, cosThumb, cleanCos } from './cosmetics.js';
 import { COLORS } from './save.js';
 import { TOUCH, clamp } from './engine.js';
+import { RARITY } from './armor.js';
 
 const TAB_NOTE = { hat: 'A hat covers your helmet. Your helmet still protects you.', back: 'Capes and wings move when you run and jump.', pat: 'Most skins are painted in your own colour.', wsk: 'The skin goes on every weapon you hold.', col: 'Your bean\'s colour. Free to change any time.' };
 
@@ -43,6 +44,7 @@ export class Wardrobe {
       const s = this.save, on = !s.d.cos.x; s.hideArmor(on); a.cosChanged(); this.preview(); this.render();
       a.audio.ui(on ? 'lock' : 'equip'); const B = a.lobby.beans[0]; if (B) B.bean.play('twirl', { dur: 0.7 });
     });
+    $('wdKits').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b && !b.disabled) this.kitAct(b); });
     $('wdTabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b || b.dataset.t === this.tab) return; this.setTab(b.dataset.t); });
     $('wdGrid').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) this.choose(b.dataset.id); });
     $('wdInfo').addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b) this.act(b.dataset.act); });
@@ -96,6 +98,29 @@ export class Wardrobe {
     if (big) fx.ring({ x: B.x, z: B.z, r0: 0.3, r1: 1.6, dur: 0.5, cols: ['#ffffff', '#ffd23f', '#ff9a1a'] });
   }
   flash(text) { const n = $('wdNote'); n.textContent = text; n.classList.add('on'); clearTimeout(this.flT); this.flT = setTimeout(() => n.classList.remove('on'), 1800); }
+  // ---------- your saved armor sets (the same three as in the Inventory): save what you wear, put a set on ----------
+  renderKits() {
+    const s = this.save;
+    $('wdKits').innerHTML = '<span class="klab">ARMOR<br>SETS</span>' + [0, 1, 2].map(i => {
+      const k = s.d.kits[i], on = s.kitOn(i), miss = k ? k.eq.filter(id => id < 0).length : 0;
+      const dots = k ? `<span class="kdots">${k.eq.map(id => { const x = id > 0 && s.item(id); return `<i${x ? ` style="background:${RARITY[x.rar].col}"` : ''}></i>`; }).join('')}</span>` : '';
+      return `<div class="kit${k ? '' : ' empty'}${on ? ' on' : ''}"><button class="kw" data-k="wear" data-i="${i}"${k ? '' : ' disabled'} title="${k ? 'Put on armor set ' + (i + 1) : 'Empty: press the disk to save the armor you wear now'}"><b>${k ? 'SET ' + (i + 1) : 'EMPTY'}${miss ? '<em>!</em>' : ''}</b>${dots}</button><button class="ks" data-k="save" data-i="${i}" title="Save the armor you wear now as set ${i + 1}">💾</button></div>`;
+    }).join('');
+  }
+  kitAct(b) {
+    const a = this.app, s = this.save, i = +b.dataset.i;
+    if (b.dataset.k === 'save') {
+      if (!s.d.eq.some(Boolean)) { a.audio.ui('deny'); this.flash('Put some armor on first (in the Inventory)'); return; }
+      if (s.d.kits[i] && !s.kitOn(i) && !b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'SURE?'; clearTimeout(this.cfT); this.cfT = setTimeout(() => { if (this.on) this.renderKits(); }, 2500); return; }
+      s.saveKit(i); a.audio.ui('equip', 2); this.flash(`Saved as armor set ${i + 1}!`);
+    } else {
+      const r = s.wearKit(i); if (!r) { a.audio.ui('deny'); return; }
+      if (r.ch.length) { a.gearChanged(); this.preview(); const B = a.lobby.beans[0]; if (B) B.bean.play('twirl', { dur: 0.8 }); a.audio.ui('equip', 3); this.flash(`Armor set ${i + 1}!`); }
+      else if (!r.miss) { a.audio.ui('click'); this.flash(`You already wear set ${i + 1}`); }
+      if (r.miss) { a.audio.ui(r.ch.length ? 'equip' : 'deny'); this.flash(`${r.miss} piece${r.miss > 1 ? 's' : ''} of set ${i + 1} ${r.miss > 1 ? 'are' : 'is'} gone (sold or used up)`); }
+    }
+    this.renderKits();
+  }
   // ---------- drawing the panel ----------
   render() {
     if (!this.on) return;
@@ -104,6 +129,7 @@ export class Wardrobe {
     const hid = !!worn.x; $('wdHide').classList.toggle('on', hid);
     $('wdHideT').textContent = hid ? 'ARMOR HIDDEN' : 'HIDE ARMOR';
     $('wdHideS').textContent = hid ? 'Tap to show your armor again. It still protects you.' : 'Hide the look of your armor. It still protects you.';
+    this.renderKits();
     $('wdTabs').innerHTML = COS_TABS.map(([k, n]) => `<button data-t="${k}" class="${k === t ? 'on' : ''}">${n}</button>`).join('');
     $('wdNoteTab').textContent = TAB_NOTE[t] || '';
     const g = $('wdGrid'); this.queue = [];

@@ -92,6 +92,8 @@ const GLYPH = {
   heart: (g) => { g.beginPath(); g.moveTo(50, 84); g.bezierCurveTo(4, 52, 18, 12, 50, 34); g.bezierCurveTo(82, 12, 96, 52, 50, 84); g.fill(); },
   clock: (g) => { ring(g, 50, 50, 34, 7); g.fillRect(47, 26, 6, 26); g.fillRect(47, 47, 22, 6); },
   burst: (g) => { star(g, 50, 50, 44, 10, 0.45); },
+  // Mungo's Mystery Chest: a round lid, metal bands and a lock
+  chest: (g, C) => { g.beginPath(); g.moveTo(14, 48); g.quadraticCurveTo(50, 10, 86, 48); g.closePath(); g.fill(); g.fillRect(14, 52, 72, 32); g.fillStyle = C[2]; g.fillRect(14, 47, 72, 6); g.fillRect(28, 36, 7, 48); g.fillRect(65, 36, 7, 48); g.fillRect(42, 42, 16, 20); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(50, 50, 3.5, 0, TAU); g.fill(); g.fillRect(48.5, 50, 3, 7); },
   // upgrade cards: a lucky star, and a critical hit (a sharp burst with a slash through it)
   star: (g) => { star(g, 50, 52, 42, 5, 0.42, -Math.PI / 2); },
   crit: (g, C) => { star(g, 50, 50, 44, 8, 0.32, 0.2); g.fillStyle = C[2]; blade(g, 18, 82, 84, 16, 8); },

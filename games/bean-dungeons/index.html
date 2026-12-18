@@ -500,7 +500,7 @@ body:not(.touch) .tonly, body.touch .ponly { display: none !important; }
 #iArmor, #iWeapon { display: flex; flex-direction: column; gap: 10px; }
 #inv.evolving .ipanel { opacity: .3; pointer-events: none; transition: opacity .3s; }
 #inv.evolving #invBack { pointer-events: none; opacity: .4; }
-.itabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 14px; background: rgba(0,0,0,.3); flex-shrink: 0; }
+.itabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px; border-radius: 14px; background: rgba(0,0,0,.3); flex-shrink: 0; }
 .itabs button { position: relative; font: 400 20px var(--title); padding: 8px; border: 0; border-radius: 10px; background: transparent; color: #fff; opacity: .55; cursor: pointer; }
 .itabs button.on { background: rgba(255,255,255,.14); opacity: 1; }
 .itabs .badge { top: -4px; right: 6px; }
@@ -514,7 +514,7 @@ body:not(.touch) .tonly, body.touch .ponly { display: none !important; }
 .islot .lv, .iitem .lv { position: absolute; right: 3px; top: 3px; font: 400 11px var(--title); font-style: normal; background: #0b0918; color: #ffd23f; border-radius: 6px; padding: 0 4px; }
 .icard { position: relative; flex-shrink: 0; padding: 12px; border-radius: 16px; border: 2px solid var(--line); background: rgba(255,255,255,.05); }
 .icard.item { border-color: var(--rc); background: linear-gradient(165deg, var(--rg), rgba(255,255,255,.03) 55%); }
-.icard h3 { font: 400 20px var(--title); } .icard h3 small { font: 600 12px var(--ui); opacity: .6; }
+.icard h3 { font: 400 20px var(--title); } .icard h3 small { font: 600 12px var(--ui); opacity: .6; } .icard h3 small em.dust { width: 12px; height: 12px; vertical-align: -1px; margin: 0 1px; }
 .icard h4 { font: 700 11px var(--ui); letter-spacing: .12em; text-transform: uppercase; opacity: .6; margin: 10px 0 4px; }
 .icard .tip { font-size: 13px; opacity: .75; margin-top: 8px; line-height: 1.35; }
 .ix { position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: rgba(0,0,0,.3); color: #fff; cursor: pointer; font-size: 14px; z-index: 1; }
@@ -593,7 +593,7 @@ body:not(.touch) .tonly, body.touch .ponly { display: none !important; }
 #iFuse.on { box-shadow: 0 0 0 2px #fff, 0 5px 0 #4c1d95; }
 .islot.pop { animation: slotpop .7s; } @keyframes slotpop { 30% { transform: scale(1.16); box-shadow: 0 0 0 2px #fff, 0 0 24px var(--rc); } }
 .fzrule { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: 11.5px; font-weight: 700; margin-top: 6px; }
-.fzgrid { display: grid; grid-template-columns: auto repeat(4, 1fr); gap: 5px; align-items: center; margin-top: 10px; }
+.fzgrid { display: grid; grid-template-columns: auto repeat(5, 1fr); gap: 5px; align-items: center; margin-top: 10px; }
 .fzgrid > b { font: 700 10px var(--ui); text-transform: uppercase; letter-spacing: .03em; text-align: center; }
 .fzgrid > span { font: 700 11px var(--ui); opacity: .75; text-transform: uppercase; letter-spacing: .04em; padding-right: 2px; }
 .fzc { font: 400 18px var(--title); color: #fff; padding: 4px 0; border-radius: 10px; border: 2px solid rgba(255,255,255,.12); background: rgba(0,0,0,.25); cursor: pointer; }
@@ -887,7 +887,24 @@ body.bossfight #waveBox { display: none; } body.bossfight #bossBar { top: 12px; 
 .mhead h2 { font: 400 clamp(32px, 4.6vw, 52px) var(--title); margin: 2px 0 0; color: #ffd23f; text-shadow: 0 4px 0 #7a3a10, 0 0 26px rgba(255,180,58,.45); }
 .msub { font-weight: 600; opacity: .9; margin: 2px 0 8px; text-shadow: 0 2px 6px #000; }
 .mcoins { display: inline-flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 99px; background: rgba(0,0,0,.45); border: 2px solid rgba(255,210,63,.5); font: 400 22px var(--title); } .mcoins .coin { width: 22px; height: 22px; }
-#mCards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; width: min(1000px, 100%); }
+#mCards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; width: 100%; }
+.mbot { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: min(1000px, 100%); }
+/* Mungo's trade: a strip under the wares (10 spare armor pieces for a Mystery Chest) */
+.mtrade { display: grid; grid-template-columns: 54px 1fr auto; align-items: center; column-gap: 14px; padding: 9px 14px; border-radius: 16px; border: 2px dashed rgba(255,210,63,.6); background: linear-gradient(90deg, rgba(90,50,16,.95), rgba(40,22,10,.95)); color: #fff; cursor: pointer; text-align: left; animation: cardin .45s .3s cubic-bezier(.2,1.2,.4,1) backwards; transition: transform .12s, box-shadow .12s; }
+.mtrade:hover { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(255,180,58,.28); } .mtrade.in { animation: none; }
+.mtrade img { width: 54px; height: 54px; filter: drop-shadow(0 0 10px rgba(255,210,63,.4)); border-radius: 12px; }
+.mtrade .mtt { min-width: 0; } .mtrade small { display: block; font: 400 12px var(--title); letter-spacing: .14em; text-transform: uppercase; color: #ffd23f; }
+.mtrade b { display: block; font: 400 20px var(--title); line-height: 1.1; } .mtrade p { margin: 2px 0 0; font-size: 13px; line-height: 1.3; opacity: .85; }
+.mtrade .price { display: inline-flex; align-items: center; padding: 7px 16px; border-radius: 99px; background: linear-gradient(180deg, #ffd23f, #f0a020); color: #3a1e00; font: 400 18px var(--title); box-shadow: 0 3px 0 #9a5a10; white-space: nowrap; }
+.mtrade .price.no { background: rgba(255,255,255,.12); color: #ffb0b8; box-shadow: none; font: 700 14px var(--ui); }
+.mtrade .price.got { background: #26a352; color: #fff; box-shadow: 0 3px 0 #146a30; }
+.mtrade.sure .price { background: linear-gradient(180deg, #ff7a5a, #e8423a); color: #fff; box-shadow: 0 3px 0 #8a2a10; animation: tradebeat .8s infinite; }
+.mtrade.poor { filter: saturate(.5) brightness(.8); cursor: default; } .mtrade.poor:hover { transform: none; box-shadow: none; }
+.mtrade.done { border-style: solid; border-color: #7dff8a; cursor: default; animation: chestpop .5s cubic-bezier(.2,1.4,.4,1); } .mtrade.done:hover { transform: none; }
+.mtrade.done.rr { border-color: var(--rc); box-shadow: 0 0 26px var(--rg); background: radial-gradient(circle at 8% 50%, var(--rg), transparent 40%), linear-gradient(90deg, rgba(60,36,20,.96), rgba(30,16,8,.96)); } .mtrade.done.rr small { color: var(--rc); }
+.mtrade.deny { animation: deny .3s; }
+@keyframes tradebeat { 50% { transform: scale(1.06); } }
+@keyframes chestpop { 0% { transform: scale(.92); filter: brightness(2); } 60% { transform: scale(1.03); } 100% { transform: none; filter: none; } }
 .ware { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 10px 10px; border-radius: 18px; border: 2px solid rgba(255,210,63,.55); background: radial-gradient(circle at 50% 18%, rgba(255,190,70,.22), transparent 62%), linear-gradient(180deg, rgba(74,46,20,.95), rgba(30,16,8,.96)); color: #fff; cursor: pointer; animation: cardin .4s cubic-bezier(.2,1.2,.4,1) backwards; transition: transform .12s, box-shadow .12s; }
 .ware:hover { transform: translateY(-5px) scale(1.02); box-shadow: 0 14px 34px rgba(255,180,58,.3); }
 .ware img { width: 60px; height: 60px; filter: drop-shadow(0 0 10px rgba(255,210,63,.35)); }
@@ -919,6 +936,7 @@ body.bossfight #waveBox { display: none; } body.bossfight #bossBar { top: 12px; 
 @media (max-width: 640px) {
   #merchant { padding: 12px 12px 86px; gap: 8px; } .msub { font-size: 13px; }
   /* phones: one list, each ware a row (icon, name and text, price) */
+  .mbot { gap: 6px; } .mtrade { grid-template-columns: 44px 1fr auto; column-gap: 10px; padding: 8px 10px; border-radius: 14px; } .mtrade img { width: 44px; height: 44px; } .mtrade b { font-size: 17px; } .mtrade p { font-size: 12px; line-height: 1.25; } .mtrade .price { font-size: 15px; padding: 5px 11px; } .mtrade .price.no { font-size: 12px; } .mtrade.sure .price { font-size: 12px; white-space: normal; max-width: 90px; text-align: center; }
   #mCards { grid-template-columns: 1fr; gap: 6px; } .ware { display: grid; grid-template-columns: 44px 1fr auto; grid-template-areas: 'i n p' 'i d p'; align-items: center; column-gap: 10px; row-gap: 0; padding: 8px 10px; text-align: left; border-radius: 14px; }
   .ware img { grid-area: i; width: 44px; height: 44px; } .ware b { grid-area: n; font-size: 17px; } .ware p { grid-area: d; font-size: 12px; line-height: 1.25; } .ware .price { grid-area: p; margin: 0; font-size: 16px; padding: 5px 11px; } .ware .price.no { font-size: 11px; max-width: 84px; text-align: center; } .ware .wr { display: none; } .ware:hover { transform: none; }
   #mSkip { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); transform: none; width: auto; min-width: 150px; flex-direction: row; gap: 8px; padding: 10px 16px 10px 54px; }
@@ -1195,6 +1213,14 @@ body.story > *:not(#c):not(#story):not(#boot) { visibility: hidden !important; }
 .opt.final { background: linear-gradient(160deg, rgba(160,50,200,.35), rgba(40,10,70,.5)); } .opt.final.on { border-color: #ff6af0; box-shadow: 0 0 18px rgba(255,106,240,.4); }
 .mbtn.story { background: linear-gradient(160deg, rgba(200,107,255,.45), rgba(70,30,140,.5)); }
 .mbtn.story b { display: inline-flex; align-items: center; gap: 8px; }
+/* the Smith in the lobby: a wide stripe over the Story one; on phones it is one cell next to a shorter Story button */
+/* offerings waiting for your next run, under PLAY (on a short screen they take the note's place) */
+.boonnote { font: 700 13px var(--ui); color: #ffc890; text-align: center; text-shadow: 0 2px 6px #000; margin-top: -2px; } .boonnote b { color: #fff; }
+@media (max-height: 520px) { .lside.boons #playNote { display: none; } .boonnote { font-size: 12px; } }
+.mbtn.smith { background: linear-gradient(160deg, rgba(255,140,60,.45), rgba(120,40,20,.5)); }
+.mbtn.smith b { display: inline-flex; align-items: center; gap: 8px; } .mbtn.smith small em.dust { width: 13px; height: 13px; vertical-align: -2px; margin-right: 3px; }
+@media (max-height: 520px) { .lbtns .mbtn.wide.smith { grid-column: auto; flex-direction: column; align-items: flex-start; justify-content: center; padding: 8px 9px; } .lbtns .mbtn.wide.story { grid-column: span 2; padding: 8px 9px; } .lbtns .mbtn.smith small, .lbtns .mbtn.story small { display: none; } .lbtns .mbtn b { white-space: nowrap; } }
+@media (max-aspect-ratio: 11/10) and (max-width: 560px) { .lbtns .mbtn.wide.smith { grid-column: auto; flex-direction: column; align-items: flex-start; justify-content: center; padding: 9px 10px; } .lbtns .mbtn.wide.story { grid-column: span 2; gap: 8px; } .lbtns .mbtn.smith small { display: none; } .lbtns .mbtn b { white-space: nowrap; } .lbtns .mbtn.story small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } }
 #storyPanel .pbox { width: min(820px, 96vw); }
 .stintro { margin: -4px 0 14px; opacity: .85; font-weight: 600; }
 .stlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
@@ -1214,6 +1240,120 @@ body.story > *:not(#c):not(#story):not(#boot) { visibility: hidden !important; }
 .stfinal .fi { font-size: 38px; filter: drop-shadow(0 0 10px #ff6af0); } .stfinal.locked .fi { filter: grayscale(1); opacity: .6; }
 .stfinal b { display: block; font: 400 24px var(--title); } .stfinal small { display: block; font-weight: 600; opacity: .85; }
 @media (max-width: 560px) { .stfinal { grid-template-columns: auto 1fr; } .stfinal .btn { grid-column: 1 / -1; } .stlist { grid-template-columns: 1fr; } .stch b { font-size: 19px; } }
+
+/* ---------- armor: stardust, locks, saved sets, the tools on a piece, Prismatic, the smith and runes ---------- */
+em.dust { display: inline-block; width: 18px; height: 18px; flex: none; font-style: normal; vertical-align: -3px; background: linear-gradient(160deg, #ffffff, #e2ccff 40%, #a070ff); clip-path: polygon(50% 0, 61% 37%, 100% 50%, 61% 63%, 50% 100%, 39% 63%, 0 50%, 39% 37%); filter: drop-shadow(0 0 4px #c79bff); }
+.ibtns .btn em.dust { width: 15px; height: 15px; margin-left: 2px; } #iSellTxt em.dust { width: 14px; height: 14px; vertical-align: -2px; margin: 0 3px 0 8px; }
+.chip.dchip { color: #ecdcff; border-color: rgba(199,155,255,.55); } .chip.dchip em.dust { width: 20px; height: 20px; }
+.dusty { color: #e2ccff !important; font-weight: 700; }
+#inv .stop { flex-wrap: wrap; right: max(18px, env(safe-area-inset-right)); }
+@media (max-height: 520px) { #inv .stop h1 { font-size: 22px; } #inv .stop { gap: 8px; } #inv .stop .btn { padding: 7px 12px; font-size: 17px; } #inv .stop .chip { font-size: 17px; padding: 4px 10px 4px 6px; gap: 5px; } #inv .stop .chip em.coin, #inv .stop .chip em.dust { width: 17px; height: 17px; } }
+@media (max-width: 440px) { #inv .stop .chip { font-size: 17px; padding: 4px 10px 4px 6px; gap: 5px; } #inv .stop .chip em.coin { width: 17px; height: 17px; } }
+#iWhy { position: absolute; left: max(18px, env(safe-area-inset-left)); top: 112px; max-width: min(440px, 52vw); padding: 8px 14px; border-radius: 14px; background: rgba(40,10,24,.9); border: 2px solid #ff8a9a; color: #ffe2e6; font-weight: 700; font-size: 14px; line-height: 1.3; pointer-events: none; z-index: 3; }
+#iWhy.go { animation: whyin .3s; } @keyframes whyin { from { transform: translateY(-6px) scale(.96); opacity: 0; } }
+@media (max-aspect-ratio: 11/10) { #iWhy { left: 12px; right: 12px; max-width: none; text-align: center; top: 66px; } }
+/* saved sets: three buttons, each with a disk to save what you wear */
+#iKits, #wdKits { display: grid; grid-template-columns: auto repeat(3, 1fr); gap: 6px; align-items: stretch; flex-shrink: 0; }
+#iKits .klab, #wdKits .klab { font: 700 9.5px/1.15 var(--ui); letter-spacing: .1em; opacity: .55; align-self: center; text-align: right; }
+.kit { display: flex; border-radius: 12px; border: 2px solid var(--line); background: rgba(255,255,255,.05); overflow: hidden; min-width: 0; }
+.kit.on { border-color: #7ae8ff; box-shadow: 0 0 12px rgba(122,232,255,.35); background: rgba(122,232,255,.1); }
+.kit button { border: 0; background: none; color: #fff; cursor: pointer; padding: 5px 4px; }
+.kit .kw { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.kit .kw b { font: 400 15px var(--title); letter-spacing: .03em; position: relative; } .kit.empty .kw b { opacity: .4; font-size: 13px; }
+.kit .kw b em { font-style: normal; color: #ff8a9a; margin-left: 3px; }
+.kit .kw:disabled { cursor: default; }
+.kdots { display: flex; gap: 2px; } .kdots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.16); }
+.kit .ks { flex: none; width: 34px; font-size: 15px; border-left: 2px solid var(--line); background: rgba(0,0,0,.2); }
+.kit .ks.confirm { width: auto; padding: 0 6px; font: 700 11px var(--ui); background: #26a352; animation: deny .3s; }
+.kit .kw:not(:disabled):hover, .kit .ks:hover { background: rgba(255,255,255,.1); }
+#iArmor.smithing #iSlots, #iArmor.smithing #iKits, #iArmor.smithing #iActs { display: none; }
+/* the piece's card: lock, XP, runes, tools */
+.ix.ilk { right: 44px; display: grid; place-items: center; padding: 0; } .ix.ilk svg { width: 15px; height: 15px; }
+.ix.ilk.on { background: #ffd23f; color: #3a2400; border-color: #ffd23f; box-shadow: 0 0 10px rgba(255,210,63,.6); }
+.icard.item .ihead { padding-right: 70px; }
+.ttag { background: #b8860b; color: #fff; border-radius: 5px; padding: 0 5px; letter-spacing: .05em; }
+.ilook { display: block; margin-top: 2px; color: #bfe8ff; }
+.xpbar { position: relative; height: 18px; margin-top: 8px; border-radius: 99px; background: rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.12); overflow: hidden; }
+.xpbar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #3fd47a, #b8ffc0); border-radius: 99px; transition: width .35s; }
+.xpbar span { position: relative; display: block; text-align: center; font: 700 11px/18px var(--ui); text-shadow: 0 1px 2px #000; }
+.xpt { color: #9dffa0; }
+.ifx.prism { background: linear-gradient(90deg, rgba(255,154,213,.22), rgba(255,226,122,.18), rgba(138,255,200,.18), rgba(122,232,255,.2), rgba(199,155,255,.22)); font-weight: 700; }
+.irunes { display: grid; gap: 5px; margin-top: 8px; }
+.rsock { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 4px; border-radius: 10px; border: 2px dashed rgba(255,255,255,.22); background: rgba(0,0,0,.22); color: #fff; cursor: pointer; text-align: left; }
+.rsock img { width: 32px; height: 32px; flex: none; border-radius: 8px; }
+.rsock > i { width: 32px; height: 32px; flex: none; display: grid; place-items: center; font: 400 22px var(--title); font-style: normal; opacity: .5; }
+.rsock span { display: flex; flex-direction: column; min-width: 0; } .rsock b { font-size: 13px; } .rsock small { font-size: 11.5px; opacity: .78; line-height: 1.25; }
+.rsock.on { border-style: solid; border-color: var(--tc, #d08a4a); }
+.t1 { --tc: #d08a4a; } .t2 { --tc: #cfd8e8; } .t3 { --tc: #ffd23f; }
+.itools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.itool { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px 5px; border-radius: 11px; border: 2px solid var(--line); background: rgba(255,255,255,.07); color: #fff; font: 700 10.5px var(--ui); letter-spacing: .05em; cursor: pointer; }
+.itool i { font-style: normal; font-size: 19px; line-height: 1.15; }
+.itool:hover { background: rgba(255,255,255,.14); transform: translateY(-1px); }
+.itool.off { opacity: .38; } .itool.off:hover { transform: none; }
+.itool.on { border-color: #ffd23f; background: rgba(255,210,63,.16); color: #ffe27a; }
+/* the bag: lock, trophy, runes and look badges; the piece a tool works on */
+.iitem .lkb { position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 5px; background: #ffd23f; color: #3a2400; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.iitem .lkb svg { width: 11px; height: 11px; }
+.iitem .trb { position: absolute; left: 2px; top: 1px; font-style: normal; font-size: 13px; filter: drop-shadow(0 1px 2px #000); }
+.iitem .rnb { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); display: flex; gap: 2px; }
+.iitem .rnb b { width: 6px; height: 6px; transform: rotate(45deg); background: #e8b8ff; box-shadow: 0 0 4px #c79bff; border-radius: 1px; }
+.iitem .lob { position: absolute; right: 3px; bottom: 15px; font-style: normal; font-size: 10px; opacity: .9; }
+.iitem.tgt { box-shadow: 0 0 0 3px #ffd23f, 0 0 16px #ffd23f; }
+.iitem .own { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); font: 700 8.5px var(--ui); font-style: normal; background: #fff; color: #1a1030; border-radius: 4px; padding: 0 4px; letter-spacing: .05em; }
+.iitem.nolook { display: grid; place-items: center; cursor: default; border: 2px dashed rgba(255,255,255,.15); background: rgba(0,0,0,.2); font: 400 22px var(--title); opacity: .35; } .iitem.nolook:hover { transform: none; }
+/* Prismatic: a rainbow that slowly turns */
+.iitem.r5, .islot.has.r5, .icard.item.r5, .mini.r5, .fzin.r5, .fzout.r5 { animation: prismb 3s linear infinite; }
+@keyframes prismb { 0%, 100% { border-color: #ff9ad5; box-shadow: 0 0 12px rgba(255,154,213,.55); } 20% { border-color: #ffe27a; box-shadow: 0 0 12px rgba(255,226,122,.55); } 40% { border-color: #8affc8; box-shadow: 0 0 12px rgba(138,255,200,.55); } 60% { border-color: #7ae8ff; box-shadow: 0 0 12px rgba(122,232,255,.55); } 80% { border-color: #c79bff; box-shadow: 0 0 12px rgba(199,155,255,.55); } }
+.icard.item.r5 .ihead em, .fzname[style*="ff9af0"] em { background: linear-gradient(90deg, #ff9ad5, #ffe27a, #8affc8, #7ae8ff, #c79bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.iitem.r5.sel { box-shadow: 0 0 0 2px #fff, 0 0 16px #ff9af0; animation: none; border-color: #ff9af0; }
+/* the modes: feed, move levels, look, runes, offer, give */
+.mini { position: relative; display: inline-block; width: 52px; height: 52px; flex: none; padding: 2px; border-radius: 10px; border: 2px solid var(--rc); background: radial-gradient(circle at 50% 42%, var(--rg), rgba(255,255,255,.03) 74%); }
+.mini img { width: 100%; height: 100%; object-fit: contain; display: block; } .mini .lv { position: absolute; right: 1px; top: 1px; font: 400 10px var(--title); font-style: normal; background: #0b0918; color: #ffd23f; border-radius: 5px; padding: 0 3px; }
+.fdrow, .ofrow { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.fdinfo { flex: 1; min-width: 0; } .fdinfo > b { display: block; font: 400 18px var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fdinfo > span { font-size: 13px; font-weight: 700; opacity: .9; } .fdinfo .up, .mvprev .up { color: #9dffa0; }
+.fdinfo .xpbar { margin-top: 5px; }
+.mvlist, .lkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; margin-top: 8px; }
+.mvprev { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; } .mvprev > div { display: flex; flex-direction: column; align-items: center; gap: 3px; } .mvprev b { font-size: 13px; } .mvprev > i { font-style: normal; font-size: 22px; opacity: .8; }
+.ofrow > i { font-style: normal; font-size: 22px; opacity: .8; } .ofout { flex: 1; padding: 8px 10px; border-radius: 12px; background: rgba(255,138,42,.14); border: 2px solid rgba(255,138,42,.45); min-width: 0; }
+.ofout small { display: block; font: 700 10.5px var(--ui); letter-spacing: .08em; text-transform: uppercase; opacity: .7; } .ofout b { font: 400 18px var(--title); color: #ffcf8a; }
+.rslots { display: grid; gap: 6px; margin-top: 8px; }
+.rslot { position: relative; display: flex; align-items: center; gap: 9px; padding: 6px 40px 6px 6px; border-radius: 12px; border: 2px dashed rgba(255,255,255,.2); background: rgba(0,0,0,.22); }
+.rslot.on { border-style: solid; border-color: var(--tc); background: rgba(255,255,255,.05); }
+.rslot img, .rslot > i { width: 40px; height: 40px; flex: none; border-radius: 9px; } .rslot > i { display: grid; place-items: center; font: 400 24px var(--title); font-style: normal; opacity: .45; }
+.rslot b { display: block; font-size: 14px; } .rslot small { display: block; font-size: 12px; opacity: .8; line-height: 1.3; }
+.rslot .rx { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line); background: rgba(0,0,0,.35); color: #fff; cursor: pointer; }
+.rbag { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.rune { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 12px; border: 2px solid var(--tc); background: rgba(0,0,0,.25); color: #fff; cursor: pointer; }
+.rune img { width: 38px; height: 38px; border-radius: 9px; } .rune b { font-size: 11.5px; text-align: center; line-height: 1.15; } .rune i { position: absolute; right: 5px; top: 3px; font: 700 11px var(--ui); font-style: normal; opacity: .8; }
+.rune:disabled { opacity: .4; cursor: default; } .rune:not(:disabled):hover { transform: translateY(-2px); }
+.gvlist { display: grid; gap: 6px; margin-top: 4px; }
+.gv { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; border: 2px solid var(--line); background: rgba(255,255,255,.07); color: #fff; cursor: pointer; font: 400 18px var(--title); }
+.gv i { width: 22px; height: 26px; border-radius: 50% 50% 46% 46%; background: var(--pc); box-shadow: inset -3px -3px 0 rgba(0,0,0,.2); } .gv:hover { background: rgba(255,255,255,.14); }
+.gv.confirm { background: #26a352; border-color: #26a352; font-size: 15px; }
+/* the smith */
+.sktabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 12px; background: rgba(0,0,0,.3); margin-bottom: 10px; }
+.sktabs button { font: 400 17px var(--title); padding: 7px; border: 0; border-radius: 9px; background: transparent; color: #fff; opacity: .55; cursor: pointer; } .sktabs button.on { background: rgba(255,138,42,.28); opacity: 1; }
+.icard.skcard { border-color: rgba(255,138,42,.45); background: linear-gradient(170deg, rgba(255,120,30,.13), rgba(255,255,255,.03) 50%); }
+.icard.skcard .ihead { padding-right: 34px; } .icard.skcard .ihead em { color: var(--rc); }
+.sqroll { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 6px; }
+.sqroll > div { min-width: 92px; text-align: center; padding: 6px 10px; border-radius: 12px; background: rgba(0,0,0,.3); border: 2px solid var(--line); }
+.sqroll small { display: block; font: 700 10.5px var(--ui); letter-spacing: .1em; opacity: .65; } .sqroll b { font: 400 28px var(--title); }
+.sqroll .up { border-color: #3fd47a; box-shadow: 0 0 14px rgba(63,212,122,.45); } .sqroll .up b { color: #9dffa0; } .sqroll .dn { border-color: #e11d48; } .sqroll .dn b { color: #ff9aa6; } .sqroll > i { font-style: normal; font-size: 22px; opacity: .7; }
+.ssets { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.sset { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 4px; border-radius: 11px; border: 2px solid var(--sc); background: rgba(0,0,0,.25); color: #fff; cursor: pointer; }
+.sset b { font: 400 15px var(--title); color: var(--sc); } .sset small { font: 700 11.5px var(--ui); opacity: .9; } .sset small em.dust { width: 12px; height: 12px; vertical-align: -1px; margin-right: 2px; }
+.sset:disabled { opacity: .3; cursor: default; filter: grayscale(.6); } .sset.poor { opacity: .6; } .sset:not(:disabled):hover { background: rgba(255,255,255,.1); }
+.sset.confirm { background: #26a352; border-color: #26a352; } .sset.confirm b { color: #fff; }
+.rkinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.rkind { position: relative; display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 11px; border: 2px solid var(--line); background: rgba(0,0,0,.22); color: #fff; cursor: pointer; text-align: left; min-width: 0; }
+.rkind img { width: 30px; height: 30px; border-radius: 8px; flex: none; } .rkind b { font-size: 11.5px; line-height: 1.15; } .rkind i { position: absolute; right: 4px; top: 2px; font: 700 10.5px var(--ui); font-style: normal; color: #ffd23f; }
+.rkind.on { border-color: #e8b8ff; background: rgba(199,155,255,.18); box-shadow: 0 0 10px rgba(199,155,255,.35); }
+.rinfo { margin-top: 8px; padding: 6px 10px 8px; border-radius: 12px; background: rgba(0,0,0,.25); } .rinfo h4 { margin-top: 2px; }
+.rtier { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center; font-size: 13px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.rtier b { font: 400 15px var(--title); color: var(--tc); text-align: center; } .rtier i { font-style: normal; font-weight: 700; opacity: .75; }
+.rmake { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; } .rmake > i { font-style: normal; font-size: 22px; opacity: .8; } .rmake > img { width: 52px; height: 52px; border-radius: 12px; box-shadow: 0 0 14px rgba(199,155,255,.5); }
+.ibtns .btn.blue small { display: block; margin-top: 1px; } .ibtns .btn.blue { flex-direction: column; font-size: 16px; } .ibtns .btn.blue em.dust { width: 11px; height: 11px; }
+@media (max-width: 820px), (max-height: 520px) { .itool { font-size: 9.5px; padding: 5px 1px 4px; } .itool i { font-size: 17px; } .rkinds { grid-template-columns: repeat(3, minmax(0, 1fr)); } .rkind img { width: 24px; height: 24px; } .rkind b { font-size: 10.5px; } }
 </style>
 </head>
 <body>
@@ -1227,6 +1367,7 @@ body.story > *:not(#c):not(#story):not(#boot) { visibility: hidden !important; }
   <div id="wdHint"></div>
   <div class="spanel wdpanel">
     <button id="wdHide" class="wdhide"><i class="ic"></i><span><b id="wdHideT">HIDE ARMOR</b><small id="wdHideS"></small></span><em class="sw"><u></u></em></button>
+    <div id="wdKits" class="kits"></div>
     <div id="wdTabs" class="wdtabs"></div>
     <p id="wdNoteTab" class="wdnote"></p>
     <div id="wdGrid" class="wdgrid"></div>
@@ -1241,6 +1382,7 @@ body.story > *:not(#c):not(#story):not(#boot) { visibility: hidden !important; }
     <button id="lSummary" class="summary"></button>
     <button id="bPlay" class="btn play">PLAY</button>
     <div id="playNote"></div>
+    <div id="boonNote" class="boonnote hidden"></div>
     <div class="lbtns">
       <button id="bShop" class="mbtn shop"><b>Shop</b><small>Weapons &amp; abilities</small></button>
       <button id="bInv" class="mbtn inv"><b>Inventory</b><small>Armor &amp; upgrades</small><em id="invNew" class="badge"></em></button>
@@ -1248,6 +1390,7 @@ body.story > *:not(#c):not(#story):not(#boot) { visibility: hidden !important; }
       <button id="bParty" class="mbtn"><b>Party</b><small>Solo</small></button>
       <button id="bWard" class="mbtn ward"><b>Wardrobe</b><small>Hats, skins &amp; more</small></button>
       <button id="bSettings" class="mbtn"><b>Settings</b><small>Graphics &amp; sound</small></button>
+      <button id="bSmith" class="mbtn wide smith"><b>🔨 Smith</b><small id="bSmithSub">Reforge &amp; runes</small><em id="smithNew" class="badge"></em></button>
       <button id="bStory" class="mbtn wide story"><b>📖 Story</b><small id="bStorySub">Why are the peas zombies?</small><em id="storyNew" class="badge"></em></button>
     </div>
   </div>
@@ -1327,14 +1470,16 @@ body.story > *:not(#c):not(#story):not(#boot) { visibility: hidden !important; }
 </div>
 
 <div id="inv" class="hidden">
-  <div class="stop"><button id="invBack" class="btn ghost">← Lobby</button><h1>INVENTORY</h1><div class="chip"><em class="coin"></em><span id="iCoins">0</span></div></div>
+  <div class="stop"><button id="invBack" class="btn ghost">← Lobby</button><h1 id="invTitle">INVENTORY</h1><div class="chip"><em class="coin"></em><span id="iCoins">0</span></div><div class="chip dchip" title="Stardust: you get it when you sell armor. The smith is paid with it."><em class="dust"></em><span id="iDust">0</span></div></div>
   <div id="iTry" class="hidden"></div>
   <div id="iHint"></div>
+  <div id="iWhy" class="hidden"></div>
   <div class="spanel ipanel">
-    <div class="itabs"><button id="iTabArmor" class="on">Armor<em id="iNewA" class="badge"></em></button><button id="iTabWeapon">Weapons</button></div>
+    <div class="itabs"><button id="iTabArmor" class="on">Armor<em id="iNewA" class="badge"></em></button><button id="iTabWeapon">Weapons</button><button id="iTabSmith">Smith</button></div>
     <div id="iArmor">
       <div id="iSlots"></div>
-      <div id="iActs"><button id="iBest" class="btn green" title="Put on the strongest piece you have for every slot">EQUIP BEST<em id="iBestN" class="badge"></em></button><button id="iFuse" class="btn purple" title="5 Common → Uncommon · 4 Uncommon → Rare · 3 Rare → Epic · 2 Epic → Legendary">FUSE<em id="iFuseN" class="badge"></em></button><button id="iSell" class="btn red" title="Pick many pieces and sell them together">SELL</button><button id="iAuto" class="btn ghost" title="Sell new armor for coins the moment you find it">AUTO-SELL<em id="iAutoOn" class="badge on"></em></button></div>
+      <div id="iKits"></div>
+      <div id="iActs"><button id="iBest" class="btn green" title="Put on the strongest piece you have for every slot">EQUIP BEST<em id="iBestN" class="badge"></em></button><button id="iFuse" class="btn purple" title="5 Common → Uncommon · 4 Uncommon → Rare · 3 Rare → Epic · 2 Epic → Legendary · 2 Legendary → Prismatic">FUSE<em id="iFuseN" class="badge"></em></button><button id="iSell" class="btn red" title="Pick many pieces and sell them together">SELL</button><button id="iAuto" class="btn ghost" title="Sell new armor for coins the moment you find it">AUTO-SELL<em id="iAutoOn" class="badge on"></em></button></div>
       <div id="iCard" class="icard"></div>
       <div class="bhead"><h3>Bag <small id="iBagN"></small></h3><label>Sort <select id="iSort"><option value="rarity">Rarity</option><option value="power">Power</option><option value="newest">Newest</option><option value="set">Set</option><option value="slot">Slot</option></select></label></div>
       <div id="iFilter"></div>
@@ -1392,7 +1537,7 @@ body.story > *:not(#c):not(#story):not(#boot) { visibility: hidden !important; }
 <div id="introCard"><small id="icTop"></small><b id="icName"></b><span id="icSub"></span><div id="icParty"></div></div>
 <div id="introSkip"></div>
 <div id="upgrades" class="hidden"><div class="uin"><small id="upWave"></small><h2>CHOOSE AN UPGRADE</h2><div id="upOdds"></div><p id="upTip" class="hidden"></p><div id="upCards"></div><p id="upWait" class="hidden">Waiting for your party to pick…</p></div></div>
-<div id="merchant" class="hidden"><div class="mhead"><small id="mWave"></small><h2>MUNGO'S SHOP</h2><p class="msub">A traveling merchant bean! The run waits while you shop.</p><div class="mcoins"><em class="coin"></em><b id="mCoins">0</b></div></div><div id="mCards"></div></div>
+<div id="merchant" class="hidden"><div class="mhead"><small id="mWave"></small><h2>MUNGO'S SHOP</h2><p class="msub">A traveling merchant bean! The run waits while you shop.</p><div class="mcoins"><em class="coin"></em><b id="mCoins">0</b></div></div><div class="mbot"><div id="mCards"></div><div id="mTrade" class="mtrade"></div></div></div>
 <button id="mSkip" class="hidden"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" class="bg"/><circle id="mSkipRing" cx="32" cy="32" r="28" class="fg"/></svg><b id="mSkipL">SKIP</b><span class="arr">▶▶</span><em id="mSkipT">45s</em><small id="mSkipN"></small></button>
 <div id="death" class="hidden"><h2>YOU'RE DOWN!</h2><p id="deathSub"></p><div id="deathRev"><b>A friend is reviving you…</b><i></i></div></div>
 <div id="pause" class="hidden"><div class="pin"><h2>PAUSED</h2><p id="pNote"></p><button id="pResume" class="btn orange">Resume</button><button id="pSettings" class="btn ghost">Settings</button><button id="pLeave" class="btn red">Leave run</button></div></div>

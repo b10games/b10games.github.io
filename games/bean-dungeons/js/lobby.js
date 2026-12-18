@@ -9,9 +9,18 @@ import { DIFF, WAVES, wavePlan } from './sim.js';
 import { COLORS } from './save.js';
 import { $, esc } from './ui.js';
 import { dressAll } from './cosmetics.js';
+import { pieceModel, unpackPiece, boonText, RARITY, SLOTS as ASLOTS } from './armor.js';
 import { STORY, storyOpen, storyNew, finalOpen } from './story.js';
 
 const SLOTS = [[0, 0.2], [-2.4, -0.7], [2.4, -0.7], [-4.6, -1.9]];
+const STANDS = [[0.95, -0.55], [-1.45, -1.45], [3.3, -1.45], [-3.65, -2.65]];      // each bean's trophy stand: a little behind it, on the side away from its sword
+// a soft round glow (behind each trophy, in its rarity's colour)
+let GLOW = null;
+function glowTex() {
+  if (GLOW) return GLOW; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,0.9)'); r.addColorStop(0.35, 'rgba(255,255,255,0.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  GLOW = new THREE.CanvasTexture(c); return GLOW;
+}
 const _v = new THREE.Vector3();
 const PORTAL_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
 const PORTAL_FS = `uniform float time; varying vec2 vUv;
@@ -93,7 +102,7 @@ export class Lobby {
   hide() { if (this.offOn) this.stage.cam.clearViewOffset(); this.wardK = 0; this.offOn = false; this.on = false; this.grp.visible = false; for (const b of this.beans) b.bean.root.visible = false; $('tags').innerHTML = ''; this.tags = []; $('lobby').classList.add('hidden'); }
   // ---------- the party on the platform ----------
   members() {
-    const a = this.app, me = { id: a.me.id, name: a.me.name, color: a.me.color, wid: a.me.wid, arm: a.me.arm, wl: a.me.wl | 0, cos: a.me.cos, lv: a.save.level, ready: a.me.ready, leader: !a.net.code || a.net.leader, self: true };
+    const a = this.app, me = { id: a.me.id, name: a.me.name, color: a.me.color, wid: a.me.wid, arm: a.me.arm, wl: a.me.wl | 0, cos: a.me.cos, lv: a.save.level, tr: a.me.tr || [], ready: a.me.ready, leader: !a.net.code || a.net.leader, self: true };
     if (!a.net.code) return [me];
     const others = a.net.list().filter(p => p.id !== a.me.id).map(p => ({ ...p, self: false }));
     const mine = a.net.list().find(p => p.id === a.me.id);
@@ -115,6 +124,7 @@ export class Lobby {
       B.ready = !!p.ready; B.id = p.id;
       const [x, z] = SLOTS[i]; B.x = x; B.z = z; B.bean.root.position.set(x, 0, z); B.bean.root.rotation.y = -x * 0.06;
     });
+    this.renderStands(list);
     // name tags
     const box = $('tags'); box.innerHTML = ''; this.tags = [];
     list.forEach((p, i) => {
@@ -154,6 +164,7 @@ export class Lobby {
       else if (B.t <= 0 && !B.bean.acting && !B.bean.emo) { B.t = rand(4, 8); const W = WEAPONS[B.wid] || WEAPONS.basic, r = Math.random(); if (r < 0.45) { const c = W.combo[(Math.random() * W.combo.length) | 0]; B.bean.play(c[0], { dur: c[1] * 1.2, mirror: !!c[2] }); } else if (r < 0.7) B.bean.play('twirl', { dur: 0.8 }); else B.bean.say('happy', 1.2); }
       B.bean.update(dt, { speed: 0, grounded: true });
     }
+    this.updateStands(dt);
     for (const tc of this.torches) if (Math.random() < 0.9) { S.fx.burst('fire', tc.x + rand(-0.06, 0.06), tc.y, tc.z, { n: 1, scale: 0.7 }); if (Math.random() < 0.2) S.fx.burst('embers', tc.x, tc.y + 0.2, tc.z, { n: 1 }); }
     if (Math.random() < 0.5) S.fx.spawn({ x: rand(-10, 10), y: rand(0.2, 4), z: rand(-9, 4), vx: rand(-0.2, 0.2), vy: rand(0.1, 0.4), vz: rand(-0.2, 0.2), life: rand(2.5, 4), s0: rand(0.05, 0.11), s1: 0.02, col: Math.random() < 0.5 ? '#b98bff' : '#8ae8ff', a: 0.85, f: 0, fin: 0.3, fpow: 1, drag: 0.2 });
     if (Math.random() < 0.25) { const a = rand(0, TAU), r = rand(0.5, 3.3); S.fx.spawn({ x: Math.cos(a) * r, y: 4.1 + Math.sin(a) * r * 1.1 - 0.4, z: -9.3, vx: -Math.cos(a) * 0.6, vy: -Math.sin(a) * 0.6, vz: 0.3, life: 1.2, s0: 0.12, s1: 0.02, col: '#d4b4ff', add: true }); }
@@ -161,6 +172,37 @@ export class Lobby {
     // name tags follow the beans
     // name tags over the beans, kept inside the screen
     for (const tg of this.tags) { const B = this.beans[tg.i]; if (!B) continue; const p = S.toScreen(B.x, 2.35, B.z), hw = (tg.d.offsetWidth || 120) / 2 + 8; const x = clamp(p.x, hw, Math.max(hw, innerWidth - hw)); tg.d.style.transform = `translate(${x}px, ${p.y}px) translate(-50%, -100%)`; }
+  }
+  // ---------- trophy stands: the pieces a bean put on its shelf float round a little pillar beside it ----------
+  renderStands(list) {
+    const K = this.standKit || (this.standKit = { stone: T('#3a3358'), gold: T('#e0b048'), pillar: new THREE.CylinderGeometry(0.2, 0.27, 0.5, 12), top: new THREE.CylinderGeometry(0.31, 0.27, 0.07, 18), ring: new THREE.RingGeometry(0.29, 0.4, 28) });
+    if (!this.stands) this.stands = [];
+    for (let i = 0; i < STANDS.length; i++) {
+      const p = list[i], tr = p && p.tr ? p.tr : [], key = p ? p.id + p.color + JSON.stringify(tr) : '';
+      let S = this.stands[i]; if (S && S.key === key) continue;
+      if (S && S.g) { S.g.removeFromParent(); for (const m of S.models) m.userData.dispose(); S.ringMat.dispose(); for (const h of S.halos) h.material.dispose(); }
+      this.stands[i] = S = { key, g: null, models: [], halos: [] };
+      const items = tr.map(c => unpackPiece(c.slice(1), ASLOTS[c[0]])).filter(Boolean); if (!items.length) continue;
+      const [x, z] = STANDS[i], g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -x * 0.05;
+      const pil = new THREE.Mesh(K.pillar, K.stone); pil.position.y = 0.25; pil.castShadow = true; pil.receiveShadow = true; g.add(pil);
+      const top = new THREE.Mesh(K.top, K.gold); top.position.y = 0.535; top.castShadow = true; g.add(top);
+      S.ringMat = G(p.color, { add: true, opacity: 0.9 }); const ring = new THREE.Mesh(K.ring, S.ringMat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.575; fxLayer(ring); g.add(ring);
+      for (const it of items) {
+        const m = pieceModel(it.set, it.slot, it.rar, 1.0); g.add(m); S.models.push(m);
+        const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: RARITY[it.rar].col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.7 + 0.06 * it.rar }));
+        h.scale.setScalar(0.85 + 0.07 * it.rar); fxLayer(h); g.add(h); S.halos.push(h);
+      }
+      S.cols = items.map(it => RARITY[it.rar].col); S.g = g; this.grp.add(g);
+    }
+  }
+  updateStands(dt) {
+    const t = this.t, fx = this.stage.fx;
+    for (const S of this.stands || []) {
+      if (!S || !S.g) continue; S.g.visible = !this.ward; if (this.ward) continue;
+      const n = S.models.length, r = n > 1 ? 0.42 : 0;
+      S.models.forEach((m, k) => { const a = t * 0.4 + k / n * TAU; m.position.set(Math.sin(a) * r, 1.0 + Math.sin(t * 1.7 + k * 2.1) * 0.05, Math.cos(a) * r); m.rotation.y = t * 0.8 + k * 2; S.halos[k].position.copy(m.position).z -= 0.12; });
+      if (Math.random() < dt * 2.5) { const k = (Math.random() * n) | 0, w = S.models[k].getWorldPosition(_v); fx.spawn({ x: w.x + rand(-0.15, 0.15), y: w.y + rand(-0.1, 0.15), z: w.z + rand(-0.15, 0.15), vx: 0, vy: rand(0.2, 0.45), vz: 0, life: rand(0.7, 1.2), s0: rand(0.05, 0.09), s1: 0.01, col: S.cols[k], add: true }); }
+    }
   }
   // ---------- menus ----------
   bindUI() {
@@ -173,6 +215,7 @@ export class Lobby {
     $('bParty').addEventListener('click', () => { a.audio.ui('click'); this.openParty(); });
     $('bSettings').addEventListener('click', () => { a.audio.ui('click'); a.openSettings(); });
     $('bStory').addEventListener('click', () => { a.audio.ui('click'); this.openStory(); });
+    $('bSmith').addEventListener('click', () => { a.audio.ui('click'); a.openInventory('smith'); });
     for (const id of ['mapPanel', 'partyPanel', 'storyPanel']) $(id).querySelector('.x').addEventListener('click', () => { a.audio.ui('back'); $(id).classList.add('hidden'); });
     // waves: the slider moves live, the - / + buttons step by 5
     const setW = (n, snd) => { const v = Math.max(WAVES.min, Math.min(WAVES.max, Math.round(n / WAVES.step) * WAVES.step)); if (v === a.sel.waves) return this.renderWaves(); a.setSel({ waves: v }); if (snd) a.audio.ui('click'); this.renderWaves(); };
@@ -190,7 +233,9 @@ export class Lobby {
     const sw = $('pColors'); COLORS.forEach(c => { const b = document.createElement('button'); b.style.background = c; b.dataset.c = c; b.addEventListener('click', () => { a.me.color = c; a.save.set('color', c); a.net.updateProfile(); this.refresh(); this.renderParty(); a.audio.ui('click'); }); sw.appendChild(b); });
   }
   // coins, and how many new pieces of armor wait in your bag
-  renderCoins() { const s = this.app.save, n = s.newCount; $('lCoins').textContent = s.coins.toLocaleString(); $('invNew').textContent = n ? String(n) : ''; if (this.app.stats) this.app.stats.badge(); this.storyBadge(); }
+  renderCoins() { const s = this.app.save, n = s.newCount; $('lCoins').textContent = s.coins.toLocaleString(); $('invNew').textContent = n ? String(n) : ''; if (this.app.stats) this.app.stats.badge(); this.storyBadge(); this.smithBadge(); }
+  // the Smith button shows your stardust, and a dot when a quality roll is waiting for you
+  smithBadge() { const d = this.app.save.d; $('bSmithSub').innerHTML = `<em class="dust"></em>${(d.dust || 0).toLocaleString()} stardust · reforge &amp; runes`; $('smithNew').textContent = d.roll ? '!' : ''; }
   renderSummary() {
     const s = this.app.sel, M = MAPS[s.map];
     $('lSummary').innerHTML = `<span class="mapdot ${s.map}"></span><div><b>${esc(M.name)}</b><small>${s.mode === 'infinity' ? 'Infinity Mode' : s.mode === 'final' ? 'Final Battle · ' + DIFF[s.diff].name + ' · the Void Pod' : s.mode === 'rush' ? 'Boss Rush · ' + DIFF[s.diff].name + ' · all 10 bosses' : DIFF[s.diff].name + ' · ' + (s.waves || DIFF[s.diff].waves) + ' waves + boss'}</small></div><i>›</i>`;
@@ -210,6 +255,9 @@ export class Lobby {
     const spec = !!(a.net.code && !a.net.leader && a.net.live);
     b.classList.toggle('isready', !spec && !!(a.net.code && !a.net.leader && a.me.ready)); b.classList.toggle('spec', spec);
     if (this.noteTxt && performance.now() < this.noteT) n.textContent = this.noteTxt;
+    const bn = this.app.save.d.boons || [], bel = $('boonNote');
+    bel.innerHTML = bn.length ? `🔥 Next run: <b>${bn.map(x => esc(boonText(ASLOTS[x[0]], x[1]))).join(' · ')}</b>` : ''; bel.classList.toggle('hidden', !bn.length); bel.title = 'Your offerings from the forge: they are used up in your next run';
+    b.closest('.lside').classList.toggle('boons', bn.length > 0);
   }
   // ----- map, mode and difficulty -----
   openMap() {

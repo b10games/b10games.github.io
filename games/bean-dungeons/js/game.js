@@ -26,7 +26,7 @@ const GOLDC = ['#fff6c0', '#ffd23f', '#ff9a1a'];   // the golden pea's sparkles
 // the first time a run meets one of the newer kinds of pea, a note says how to beat it
 const KIND_TIP = { bomber: 'Bomb pea! It blows up next to you: hit it from afar or roll out of the red circle.', medic: 'Medic pea! It heals the peas around it: take it out first.',
   twin: 'Twin pea! When it dies it splits into two angry halves.', guard: 'Shield pea! Its shield blocks hits from the front: hit it from the side or the back.', flyer: 'Flying pea! It swoops down on you from the air.' };   // paint splats (Paint Brush)
-import { unpackArmor, applyArmor, lootItem, mapSet, salvageValue, itemName, RARITY, SETS } from './armor.js';
+import { unpackArmor, applyArmor, applyBoons, boonText, lootItem, mapSet, salvageValue, dustOf, itemName, RARITY, SETS, SLOTS } from './armor.js';
 // the colours of the armor effects (splashes, lightning, rends, curses, overclock sparks)
 const ARM_COLS = { water: ['#f0ffff', '#5ae8ff', '#1a8ab8'], shock: ['#ffffff', '#bff4ff', '#3a8aff'], void: ['#ffe0ff', '#d86bff', '#4a1a8a'], sand: ['#fff4d0', '#ffd060', '#a8641a'], gear: ['#fff6d0', '#ffb02a', '#c2400a'] };
 
@@ -74,7 +74,7 @@ export class Game {
     this.perks = new Perks(this, this.local); this.looks = new PerkLooks(this);
     this.secrets = new Secrets(this);     // the cracked wall, the hidden cave and its treasure chests     // the upgrades that act on their own, and their looks on every bean
     // the leader knows what everybody wears, so it can check their hits against their real damage
-    for (const p of party) if (p.id !== this.me) this.rmods[p.id] = applyWeaponLvl(applyArmor(newMods(), unpackArmor(p.arm)), p.wl);
+    for (const p of party) if (p.id !== this.me) this.rmods[p.id] = applyBoons(applyWeaponLvl(applyArmor(newMods(), unpackArmor(p.arm)), p.wl), p.bn);
     if (this.host) {
       this.sim = new Sim({ map: this.map, mapId: cfg.map, mode: cfg.mode, diff: cfg.diff, waves: cfg.waves, seed: cfg.seed, players: party }, (t, d) => this.emit(t, d));
       this.enemies = this.sim.enemies;
@@ -312,6 +312,7 @@ export class Game {
         }
         this.sfx('zdie', d.x, d.z, 0.9);
         this.kills++; this.addCoins(d.coins);
+        if (d.pid === me && d.coins > 0 && this.local.mods.coinK > 0) { const x = Math.round(d.coins * this.local.mods.coinK); if (x > 0) this.addCoins(x); }     // the Greedy rune
         if (d.pid === me) { this.local.stats.kills++; this.local.addUlt(ULT_KILL * (this.local.mods.ultK || 1)); this.perks.onKill(d); this.killFx(d); }
         if (!this.host) { const m = this.mirror.get(d.id); if (m) { m.st = 'dead'; m.dvx = d.kx; m.dvz = d.kz; } }
         break; }
@@ -370,10 +371,10 @@ export class Game {
       if (pid === this.me) {
         if (!it) { if (!d.chest) this.ui.lootToast(null, { wave: d.w }); continue; }
         // your auto-sell rules: sold for coins the moment it drops
-        if (this.app.save.autoSells(it)) { const v = salvageValue(it); this.app.save.addCoins(v); this.sold.n++; this.sold.v += v; this.ui.lootToast(it, { sold: v }); this.audio.ui('salvage'); continue; }
+        if (this.app.save.autoSells(it)) { const v = salvageValue(it); this.app.save.addCoins(v); this.app.save.addDust(dustOf(it)); this.sold.n++; this.sold.v += v; this.ui.lootToast(it, { sold: v }); this.audio.ui('salvage'); continue; }
         const saved = this.app.save.addArmor(it);
         if (saved) { this.found.push(saved); this.ui.lootToast(saved, { boss: !!d.boss, chest: d.chest | 0 }); }
-        else { const v = salvageValue(it); this.app.save.addCoins(v); this.ui.lootToast(it, { full: v }); }
+        else { const v = salvageValue(it); this.app.save.addCoins(v); this.app.save.addDust(dustOf(it)); this.ui.lootToast(it, { full: v }); }
         this.audio.ui('loot', it.rar);
       } else if (it && it.rar >= 3) { const r = this.remotes.get(pid); if (r) this.ui.toast(`${r.name} found ${RARITY[it.rar].name} ${itemName(it)}!`); }
     }
@@ -646,6 +647,7 @@ export class Game {
   }
   update(rdt) {
     const inp = this.input; inp.update();
+    if (this.boons && !(this.intro && this.intro.active) && this.time > 0.5) { const b = this.boons; this.boons = null; this.ui.toast('🔥 Your offerings: ' + b.map(x => boonText(SLOTS[x[0]], x[1])).join(' · ')); }
     const paused = this.paused || this.state === 'upgrade' || this.state === 'shop';
     if (this.state === 'shop' && this.host && !this.paused) { this.shopT -= rdt; if (this.shopT <= 0) this.endShop(); }     // time is up: the run goes on (the pause menu stops the clock when you play alone)
     this.merch.update(this.paused ? 0 : rdt);

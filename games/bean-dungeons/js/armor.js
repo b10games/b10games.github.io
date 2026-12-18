@@ -1,6 +1,7 @@
 // Armor from the dungeons. Five slots (helmet, chest, gloves, legs, boots), one set from every dungeon
 // (Amethyst, Wildwood, Frostbound, Gravewarden, Magmaforged, and from the five harder dungeons Tidebound,
-// Gearwright, Sunscarab, Thunderborn and Voidborn) and five rarities, Common to Legendary.
+// Gearwright, Sunscarab, Thunderborn and Voidborn) and five rarities, Common to Legendary, plus Prismatic
+// (only made by fusing two Legendary pieces: it shines in every colour and counts twice for its set bonus).
 // Every piece adds stats. Uncommon and better add the set's own stat, Rare and better the set's special
 // effect, and wearing 2 or 4 pieces of one set unlocks set bonuses.
 // Every piece is a real 3D part on the bean: helmets and chest plates follow the bean's round shape,
@@ -19,8 +20,10 @@ export const RARITY = [
   { id: 'uncommon', name: 'Uncommon', col: '#6bdc6a', k: 1.22, w: 27 },
   { id: 'rare', name: 'Rare', col: '#4aa8ff', k: 1.5, w: 10.5 },
   { id: 'epic', name: 'Epic', col: '#c86bff', k: 1.85, w: 3.6 },
-  { id: 'legendary', name: 'Legendary', col: '#ffb43a', k: 2.3, w: 0.9 }
+  { id: 'legendary', name: 'Legendary', col: '#ffb43a', k: 2.3, w: 0.9 },
+  { id: 'prismatic', name: 'Prismatic', col: '#ff9af0', k: 2.9, w: 0 }       // never drops: fuse 2 Legendary
 ];
+export const MAX_RAR = RARITY.length - 1;
 export const MAX_LVL = 10;
 export const TIER = { crystal: 1, forest: 2, frost: 3, grave: 4, lava: 5, temple: 6, foundry: 7, tomb: 8, spire: 9, void: 10 };
 const f1 = v => (Math.round(v * 10) / 10).toString();
@@ -62,11 +65,11 @@ export const STAT_LABEL = { hp: 'Max HP', def: 'Defense', dmg: 'Damage', crit: '
 export const STAT_ORDER = ['hp', 'def', 'dmg', 'crit', 'spd', 'cdr', 'ult'];
 export const fmtStat = (k, v) => k === 'hp' ? '+' + Math.round(v) : (k === 'cdr' ? '−' : '+') + f1(v) + '%';
 const BASE = { helmet: { hp: 12, crit: 1.2 }, chest: { hp: 22, def: 2.5 }, gloves: { dmg: 3, crit: 1 }, legs: { hp: 14, def: 1.5 }, boots: { spd: 3, def: 1 } };
-export const EFF_U = [0, 0, 1, 1.3, 1.7];
+export const EFF_U = [0, 0, 1, 1.3, 1.7, 2.2];
 const CAP = { def: 55, cdr: 40, spd: 25, crit: 30 };
 
 // ---------- items ----------
-export const validItem = it => !!it && SETS.includes(it.set) && SLOTS.includes(it.slot) && it.rar >= 0 && it.rar <= 4;
+export const validItem = it => !!it && SETS.includes(it.set) && SLOTS.includes(it.slot) && it.rar >= 0 && it.rar <= MAX_RAR;
 export const itemName = it => SET_INFO[it.set].names[SLOTS.indexOf(it.slot)];
 export function power(it, lvl = it.lvl || 0) { return (1 + 0.12 * ((TIER[it.set] || 1) - 1)) * RARITY[it.rar].k * (1 + 0.08 * lvl) * (it.q || 1); }
 // a piece's stats (at its level, or at another level to preview an upgrade)
@@ -78,47 +81,132 @@ export function itemStats(it, lvl) {
   return out;
 }
 export const effectText = it => it.rar >= 2 ? SET_INFO[it.set].eff + ': ' + SET_INFO[it.set].effDesc(EFF_U[it.rar]) : '';
+export const PRISM_TEXT = 'Prismatic: counts as 2 pieces for its set bonuses';
 export const score = it => power(it) * (it.rar >= 2 ? 1.15 : 1);
 // coins to upgrade a piece one level, and what salvaging it gives back
 export function upCost(it, lvl = it.lvl || 0) { return Math.round(60 * Math.pow(1.45, lvl) * RARITY[it.rar].k * (1 + 0.25 * ((TIER[it.set] || 1) - 1)) / 5) * 5; }
-export function spent(it) { let s = 0; for (let l = 0; l < (it.lvl || 0); l++) s += upCost(it, l); return s; }
-export function salvageValue(it) { return Math.round(12 * RARITY[it.rar].k * RARITY[it.rar].k * (1 + 0.12 * ((TIER[it.set] || 1) - 1)) + spent(it) * 0.4); }
+// spent: the coins its levels cost, plus the XP it was fed towards the next one
+export function spent(it) { let s = 0; for (let l = 0; l < (it.lvl || 0); l++) s += upCost(it, l); return s + (it.xp || 0); }
+export const salvageBase = it => Math.round(12 * RARITY[it.rar].k * RARITY[it.rar].k * (1 + 0.12 * ((TIER[it.set] || 1) - 1)));
+export function salvageValue(it) { return Math.round(salvageBase(it) + spent(it) * 0.4); }
+// the next level with coins: what is left after the XP it was fed
+export const upCostNow = it => Math.max(5, upCost(it) - (it.xp || 0));
+// stardust: selling armor gives it too (the smith wants it), more for rarer pieces
+export const DUST = [1, 2, 4, 8, 16, 32];
+export const dustOf = it => DUST[it.rar] || 1;
 
-// ---------- fusion: 5 Common → 1 Uncommon, 4 Uncommon → 1 Rare, 3 Rare → 1 Epic, 2 Epic → 1 Legendary ----------
+// ---------- feeding and moving levels ----------
+// a piece fed to another gives 3x what selling it would (and most of what was spent on it); XP buys levels like coins do
+export const feedXp = it => Math.round(3 * salvageBase(it) + 0.8 * spent(it));
+// XP on a piece: level it up as far as the XP goes (what is left waits for the next level; at the top nothing is kept)
+export function addXp(it, n) {
+  it.xp = (it.xp || 0) + Math.max(0, Math.round(n)); let up = 0;
+  while (it.lvl < MAX_LVL && it.xp >= upCost(it)) { it.xp -= upCost(it); it.lvl++; up++; }
+  if (it.lvl >= MAX_LVL) it.xp = 0;
+  return up;
+}
+// what XP would do to a piece without changing it: { lvl, xp, up, waste }
+export function xpPreview(it, n) {
+  const c = { set: it.set, slot: it.slot, rar: it.rar, q: it.q, lvl: it.lvl || 0, xp: it.xp || 0 }; let need = 0;
+  for (let l = c.lvl; l < MAX_LVL; l++) need += upCost(c, l); need -= c.xp;
+  const up = addXp(c, n); return { lvl: c.lvl, xp: c.xp, up, waste: Math.max(0, Math.round(n) - Math.max(0, need)), need: Math.max(0, need) };
+}
+
+// ---------- the smith: new quality, another set ----------
+export const REROLL = [3, 5, 8, 12, 20, 30];                  // stardust for a new quality roll
+export const reforgeCost = (it, set) => Math.round([10, 15, 25, 40, 60, 90][it.rar] * (1 + 0.15 * ((TIER[set] || 1) - 1)));
+
+// ---------- runes: sockets in Rare and better pieces ----------
+// tier I is made from 3 pieces of armor; 3 of one rune make the next tier. Stat runes add to your armor stats (with the same caps).
+export const RUNES = {
+  slay:  { name: 'Giant Slayer', icon: ['axe', ['#ffffff', '#ff5a5a', '#5a1010']], v: [6, 12, 20], desc: v => `+${v}% damage to elite peas and bosses` },
+  vamp:  { name: 'Vampire', icon: ['fang', ['#ffffff', '#ff4a8a', '#4a0a24']], v: [1, 2, 3.5], desc: v => `Every pea you knock out heals ${v}% of your max HP` },
+  greed: { name: 'Greedy', icon: ['crown', ['#fff6c0', '#ffc23a', '#4a3008']], v: [5, 10, 18], desc: v => `+${v}% coins from the peas you knock out` },
+  sharp: { name: 'Sharp', icon: ['crit', ['#ffffff', '#ffe04a', '#4a3a08']], v: [2, 4, 7], stat: 'crit', desc: v => `+${v}% crit chance` },
+  iron:  { name: 'Iron', icon: ['shield', ['#ffffff', '#b8c4d8', '#2a3040']], v: [2, 4, 7], stat: 'def', desc: v => `+${v}% defense` },
+  vital: { name: 'Vital', icon: ['heart', ['#ffffff', '#6aff8a', '#0a3a18']], v: [15, 30, 50], stat: 'hp', desc: v => `+${v} max HP` },
+  swift: { name: 'Swift', icon: ['boots', ['#ffffff', '#7ae4ff', '#0a2a3a']], v: [3, 6, 10], stat: 'spd', desc: v => `+${v}% move speed` },
+  quick: { name: 'Quick', icon: ['clock', ['#ffffff', '#b07bff', '#24104a']], v: [3, 6, 10], stat: 'cdr', desc: v => `E, R and T recharge ${v}% faster` },
+  spark: { name: 'Spark', icon: ['battery', ['#ffffff', '#ffd23f', '#3a2a08']], v: [5, 10, 18], stat: 'ult', desc: v => `Your ultimate charges ${v}% faster` }
+};
+export const RUNE_ORDER = Object.keys(RUNES);
+export const SOCKETS = [0, 0, 1, 2, 3, 3];                    // rune slots per rarity
+export const RUNE_MAKE = 3;                                    // pieces of armor for one tier I rune
+export const RUNE_UP = [0, 10, 30];                            // stardust to make tier II and tier III (from 3 runes)
+export const TIER_NAME = ['', 'I', 'II', 'III'];
+// a rune is written 'slay1' .. 'spark3'
+export function runeOf(c) { const m = /^([a-z]+)([123])$/.exec(String(c || '')); return m && RUNES[m[1]] ? { kind: m[1], tier: +m[2] } : null; }
+export const runeName = c => { const R = runeOf(c); return R ? RUNES[R.kind].name + ' ' + TIER_NAME[R.tier] : ''; };
+export const runeText = c => { const R = runeOf(c); return R ? RUNES[R.kind].desc(RUNES[R.kind].v[R.tier - 1]) : ''; };
+const runeInt = c => { const R = runeOf(c); return R ? RUNE_ORDER.indexOf(R.kind) * 3 + R.tier - 1 : -1; };
+const intRune = n => (n >= 0 && n < RUNE_ORDER.length * 3) ? RUNE_ORDER[(n / 3) | 0] + ((n % 3) + 1) : null;
+export const cleanRunes = (list, rar) => (Array.isArray(list) ? list : []).filter(c => runeOf(c)).slice(0, SOCKETS[rar] || 0);
+
+// ---------- looks: wear the look of another piece (same slot) and keep your stats ----------
+// a look is written as one number: set * 8 + rarity + 1 (0: the piece's own look)
+export const lookCode = (set, rar) => SETS.includes(set) && rar >= 0 && rar <= MAX_RAR ? SETS.indexOf(set) * 8 + rar + 1 : 0;
+export function lookOf(code) { code |= 0; if (code <= 0) return null; const set = SETS[((code - 1) / 8) | 0], rar = (code - 1) % 8; return set && rar <= MAX_RAR ? { set, rar } : null; }
+export const pieceLook = it => (it && lookOf(it.lo)) || (it ? { set: it.set, rar: it.rar } : null);
+
+// ---------- offerings: burn a piece in the smith's forge for a boost in your next run ----------
+// the slot decides what it gives, the rarity how much
+export const BOON = {
+  helmet: { name: 'Crit chance', v: [1.5, 2.5, 4, 6, 9, 12], apply: (m, v) => { m.crit += v / 100; } },
+  chest:  { name: 'Max HP', v: [4, 6, 10, 15, 22, 30], apply: (m, v) => { m.hpK = (m.hpK || 1) * (1 + v / 100); } },
+  gloves: { name: 'Damage', v: [3, 5, 8, 12, 18, 25], apply: (m, v) => { m.dmg *= 1 + v / 100; } },
+  legs:   { name: 'Defense', v: [2, 3, 5, 8, 12, 16], apply: (m, v) => { m.def = Math.min(0.65, (m.def || 0) + v / 100); } },
+  boots:  { name: 'Move speed', v: [2, 3, 5, 7, 10, 14], apply: (m, v) => { m.spd = (m.spd || 1) * (1 + v / 100); } }
+};
+export const BOON_MAX = 3;
+export const boonText = (slot, rar) => { const B = BOON[slot]; return B ? `+${B.v[rar]}% ${B.name.toLowerCase()}` : ''; };
+// boons: [[slot index, rarity], ...] as saved and sent to the party
+export function applyBoons(m, boons) {
+  for (const b of Array.isArray(boons) ? boons.slice(0, BOON_MAX) : []) { const slot = SLOTS[b && b[0]], B = BOON[slot], r = b && b[1] | 0; if (B && r >= 0 && r <= MAX_RAR) B.apply(m, B.v[r]); }
+  return m;
+}
+
+// ---------- fusion: 5 Common → 1 Uncommon, 4 Uncommon → 1 Rare, 3 Rare → 1 Epic, 2 Epic → 1 Legendary, 2 Legendary → 1 Prismatic ----------
 // All pieces are of one slot and one rarity (any set). The piece you fuse is the base: the new piece gets its set,
 // and the highest level and the best quality of all the pieces used. The others are the weakest pieces you have
-// of that slot and rarity (the least upgraded first), never the one you wear.
-export const FUSE_N = [5, 4, 3, 2];
-export function fusePlan(list, eq, base) {
-  if (!validItem(base) || base.rar >= 4) return null;
+// of that slot and rarity (the least upgraded first), never the one you wear, a locked one or one on your trophy shelf
+// (guard: true for the pieces that may not be used up).
+export const FUSE_N = [5, 4, 3, 2, 2];
+export function fusePlan(list, eq, base, guard) {
+  if (!validItem(base) || base.rar >= MAX_RAR) return null;
   const need = FUSE_N[base.rar];
-  const pool = list.filter(a => a !== base && a.slot === base.slot && a.rar === base.rar && !eq.includes(a.id))
+  const pool = list.filter(a => a !== base && a.slot === base.slot && a.rar === base.rar && !eq.includes(a.id) && !(guard && guard(a)))
     .sort((a, b) => (a.lvl - b.lvl) || (score(a) - score(b)) || (a.id - b.id));
   const use = pool.slice(0, need - 1), all = [base, ...use];
   return { base, use, need, have: pool.length + 1, ok: use.length === need - 1,
     lost: Math.max(0, all.filter(a => a.lvl > 0).length - 1),       // upgraded pieces whose levels don't carry over
-    out: { set: base.set, slot: base.slot, rar: base.rar + 1, q: Math.max(...all.map(a => a.q)), lvl: Math.max(...all.map(a => a.lvl)) } };
+    out: { set: base.set, slot: base.slot, rar: base.rar + 1, q: Math.max(...all.map(a => a.q)), lvl: Math.max(...all.map(a => a.lvl)), xp: 0, lk: base.lk ? 1 : 0, lo: base.lo | 0, rn: (base.rn || []).slice() } };
 }
 // the base for fusing a whole group: the piece you wear if it is in it (so you keep wearing it), else the strongest
-export function fuseBase(list, eq, slot, rar) {
+export function fuseBase(list, eq, slot, rar, guard) {
   const g = list.filter(a => a.slot === slot && a.rar === rar);
-  return g.find(a => eq.includes(a.id)) || g.reduce((b, a) => !b || score(a) > score(b) ? a : b, null);
+  return g.find(a => eq.includes(a.id)) || g.find(a => guard && guard(a)) || g.reduce((b, a) => !b || score(a) > score(b) ? a : b, null);
 }
 
 // everything you wear added up: stats (with caps), effect strengths per set and how many pieces of each set
 export function armorTotals(items) {
-  const S = { hp: 0, def: 0, dmg: 0, crit: 0, spd: 0, cdr: 0, ult: 0 }, U = {}, N = {};
+  const S = { hp: 0, def: 0, dmg: 0, crit: 0, spd: 0, cdr: 0, ult: 0 }, U = {}, N = {}, X = { slay: 0, vamp: 0, greed: 0 };
   for (const s of SETS) { U[s] = 0; N[s] = 0; }
-  for (const it of items || []) { if (!validItem(it)) continue; const st = itemStats(it); for (const k in st) S[k] += st[k]; U[it.set] += EFF_U[it.rar]; N[it.set]++; }
+  for (const it of items || []) {
+    if (!validItem(it)) continue; const st = itemStats(it); for (const k in st) S[k] += st[k]; U[it.set] += EFF_U[it.rar]; N[it.set] += it.rar >= 5 ? 2 : 1;
+    for (const c of it.rn || []) { const R = runeOf(c); if (!R) continue; const v = RUNES[R.kind].v[R.tier - 1]; if (RUNES[R.kind].stat) S[RUNES[R.kind].stat] += v; else X[R.kind] += v; }
+  }
+  for (const s of SETS) N[s] = Math.min(5, N[s]);
   if (N.crystal >= 2) S.def += 6; if (N.forest >= 2) S.hp += 35; if (N.frost >= 2) S.cdr += 8; if (N.grave >= 2) S.ult += 15; if (N.lava >= 2) S.dmg += 8;
   if (N.temple >= 2) S.hp += 50; if (N.foundry >= 2) S.crit += 5; if (N.tomb >= 2) S.def += 8; if (N.spire >= 2) S.spd += 8; if (N.void >= 2) S.dmg += 10;
   for (const k in CAP) S[k] = Math.min(S[k], CAP[k]);
   for (const k in S) S[k] = k === 'hp' ? Math.round(S[k]) : Math.round(S[k] * 10) / 10;
-  return { S, U, N };
+  return { S, U, N, X };
 }
 // write what you wear into the fight numbers ("mods") that swings, abilities and taking hits all read
 export function applyArmor(m, items) {
-  const { S, U, N } = armorTotals(items);
+  const { S, U, N, X } = armorTotals(items);
+  // runes: Giant Slayer, Vampire and Greedy (the stat runes are in S already)
+  m.slayer = (m.slayer || 0) + X.slay / 100; m.killHeal = (m.killHeal || 0) + X.vamp / 100; m.coinK = (m.coinK || 0) + X.greed / 100;
   m.hp += S.hp; m.def = S.def / 100; m.dmg *= 1 + S.dmg / 100; m.crit += S.crit / 100; m.spd = 1 + S.spd / 100; m.cd *= 1 - S.cdr / 100; m.ultK *= 1 + S.ult / 100;
   m.block = U.crystal * 0.025; m.regen = U.forest * 0.002; m.chillHit = U.frost * 0.06; m.leech = U.grave * 0.006; m.burnHit = U.lava * 0.05;
   m.prism = N.crystal >= 4; m.permafrost = N.frost >= 4; m.undying = N.grave >= 4; m.magma = N.lava >= 4;
@@ -156,16 +244,25 @@ export function lootItem(set, code) {
   if (s < 0 || s > 4 || r < 0 || r > 4 || q < 90 || q > 110) return null;
   return { set, slot: SLOTS[s], rar: r, q: q / 100, lvl: 0 };
 }
-// what you wear, for the party: per slot 0 or [set index, rarity, level, quality %]
-export function packArmor(items) { return SLOTS.map((s, i) => { const it = items && items[i]; return validItem(it) ? [SETS.indexOf(it.set), it.rar, it.lvl | 0, Math.round((it.q || 1) * 100)] : 0; }); }
+// what you wear, for the party: per slot 0 or [set index, rarity, level, quality %]; a Prismatic piece, another look or
+// runes add [.., look, [runes]] (older copies of the game skip those pieces, everything else still works with them)
+export function packPiece(it) {
+  const c = [SETS.indexOf(it.set), it.rar, it.lvl | 0, Math.round((it.q || 1) * 100)], rn = (it.rn || []).map(runeInt).filter(n => n >= 0);
+  if (it.rar > 4 || it.lo || rn.length) c.push(it.lo | 0, rn);
+  return c;
+}
+export function packArmor(items) { return SLOTS.map((s, i) => { const it = items && items[i]; return validItem(it) ? packPiece(it) : 0; }); }
+export function unpackPiece(c, slot) {
+  if (!Array.isArray(c) || (c.length !== 4 && c.length !== 6) || !SLOTS.includes(slot)) return null;
+  const set = SETS[c[0] | 0], rar = c[1] | 0, lvl = c[2] | 0, q = c[3] | 0;
+  if (!set || rar < 0 || rar > MAX_RAR || lvl < 0 || lvl > MAX_LVL || q < 90 || q > 110) return null;
+  const it = { set, slot, rar, lvl, q: q / 100 };
+  if (c.length === 6) { const L = lookOf(c[4]); if (L) it.lo = c[4] | 0; it.rn = (Array.isArray(c[5]) ? c[5] : []).map(n => intRune(n | 0)).filter(Boolean).slice(0, SOCKETS[rar]); }
+  return it;
+}
 export function unpackArmor(a) {
   if (!Array.isArray(a)) return [null, null, null, null, null];
-  return SLOTS.map((slot, i) => {
-    const c = a[i]; if (!Array.isArray(c)) return null;
-    const set = SETS[c[0] | 0], rar = c[1] | 0, lvl = c[2] | 0, q = c[3] | 0;
-    if (!set || rar < 0 || rar > 4 || lvl < 0 || lvl > MAX_LVL || q < 90 || q > 110) return null;
-    return { set, slot, rar, lvl, q: q / 100 };
-  });
+  return SLOTS.map((slot, i) => unpackPiece(a[i], slot));
 }
 
 // ---------- the 3D parts ----------
@@ -593,11 +690,43 @@ const BUILD = { helmet, chest, gloves, legs, boots };
 const cache = new Map();
 function piece(slot, set, rar) {
   const k = slot + set + rar; if (cache.has(k)) return cache.get(k);
-  const P = { body: new Parts(), arm: new Parts(), leg: new Parts() };
-  try { BUILD[slot](set, rar, P); } catch (e) { console.error('armor', slot, set, e); }
+  let P = { body: new Parts(), arm: new Parts(), leg: new Parts() };
+  if (rar >= 5) P = prismatize(piece(slot, set, 4));
+  else { try { BUILD[slot](set, rar, P); } catch (e) { console.error('armor', slot, set, e); } }
   cache.set(k, P); return P;
 }
-let MT = null, MG = null;
+// Prismatic: the Legendary piece with pearl instead of gold, and every glowing part in all the colours of the rainbow
+const PEARL = new THREE.Color('#f6ecff'), GOLDC = new THREE.Color(GOLD), _pc = new THREE.Color();
+function prismatize(L) {
+  const P = { body: new Parts(), arm: new Parts(), leg: new Parts() };
+  for (const w in P) {
+    for (const g of L[w].toon) {
+      const c = g.clone(), a = c.getAttribute('color');
+      if (a) for (let i = 0; i < a.count; i++) { _pc.fromBufferAttribute(a, i); if (Math.abs(_pc.r - GOLDC.r) + Math.abs(_pc.g - GOLDC.g) + Math.abs(_pc.b - GOLDC.b) < 0.12) a.setXYZ(i, PEARL.r, PEARL.g, PEARL.b); }
+      P[w].toon.push(c);
+    }
+    for (const g of L[w].glow) {
+      const c = g.clone(), a = c.getAttribute('color'), p = c.getAttribute('position');
+      if (a && p) for (let i = 0; i < a.count; i++) { const h = ((Math.atan2(p.getX(i), p.getZ(i)) / TAU + p.getY(i) * 1.6) % 1 + 1) % 1; _pc.setHSL(h, 1, 0.62); a.setXYZ(i, _pc.r, _pc.g, _pc.b); }
+      P[w].glow.push(c);
+    }
+  }
+  return P;
+}
+// on a bean, the Prismatic glow keeps turning through the colours (prismTick moves it on every frame)
+const PRISM_T = { value: 0 };
+export const prismTick = dt => { PRISM_T.value = (PRISM_T.value + dt * 1.4) % TAU; };
+function prismMat() {
+  const m = new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, toneMapped: false, fog: false });
+  m.onBeforeCompile = s => {
+    s.uniforms.uPT = PRISM_T;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uPT;\nvec3 hueRot(vec3 c, float a) { const vec3 k = vec3(0.57735); float ca = cos(a); return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca); }')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = max(hueRot(diffuseColor.rgb, uPT), vec3(0.0));');
+  };
+  m.customProgramCacheKey = () => 'bd-prism-glow';
+  return m;
+}
+let MT = null, MG = null, MP = null;
 // put armor on a bean. looks: 5 entries in slot order, each null or { set, rar }
 export function dressBean(bean, looks) {
   const key = (looks || []).map(l => l && SETS.includes(l.set) ? l.set + (l.rar | 0) : '-').join(',');
@@ -605,9 +734,9 @@ export function dressBean(bean, looks) {
   if (bean.armor) { for (const m of bean.armor) { m.removeFromParent(); if (!m.userData.shared) m.geometry.dispose(); } }
   bean.armor = [];
   if (!looks || !looks.some(Boolean)) return;
-  MT = MT || T('#ffffff', { vc: true }); MG = MG || G('#ffffff', { vc: true });
-  const all = { body: { toon: [], glow: [] }, arm: { toon: [], glow: [] }, leg: { toon: [], glow: [] } };
-  SLOTS.forEach((slot, i) => { const l = looks[i]; if (!l || !SETS.includes(l.set)) return; const P = piece(slot, l.set, clamp(l.rar | 0, 0, 4)); for (const w in all) { all[w].toon.push(...P[w].toon); all[w].glow.push(...P[w].glow); } });
+  MT = MT || T('#ffffff', { vc: true }); MG = MG || G('#ffffff', { vc: true }); MP = MP || prismMat();
+  const all = { body: { toon: [], glow: [], pg: [] }, arm: { toon: [], glow: [], pg: [] }, leg: { toon: [], glow: [], pg: [] } };
+  SLOTS.forEach((slot, i) => { const l = looks[i]; if (!l || !SETS.includes(l.set)) return; const r = clamp(l.rar | 0, 0, MAX_RAR), P = piece(slot, l.set, r); for (const w in all) { all[w].toon.push(...P[w].toon); (r >= 5 ? all[w].pg : all[w].glow).push(...P[w].glow); } });
   const add = (parents, list, mat, shadow) => {
     if (!list.length) return; const geo = merge(list);
     parents.forEach((p, i) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.userData.shared = i > 0; p.add(m); bean.armor.push(m); });
@@ -615,8 +744,9 @@ export function dressBean(bean, looks) {
   add([bean.body], all.body.toon, MT, true); add([bean.body], all.body.glow, MG, false);
   add(bean.arms, all.arm.toon, MT, true); add(bean.arms, all.arm.glow, MG, false);
   add(bean.legs, all.leg.toon, MT, true); add(bean.legs, all.leg.glow, MG, false);
+  add([bean.body], all.body.pg, MP, false); add(bean.arms, all.arm.pg, MP, false); add(bean.legs, all.leg.pg, MP, false);
 }
-export const looksOf = items => SLOTS.map((s, i) => items && items[i] ? { set: items[i].set, rar: items[i].rar } : null);
+export const looksOf = items => SLOTS.map((s, i) => items && items[i] ? pieceLook(items[i]) : null);
 export function showArmor(bean, on) { if (bean.armor) for (const m of bean.armor) m.visible = on; }
 
 // ---------- pictures of single pieces (inventory, loot messages, results) ----------
@@ -642,7 +772,7 @@ function thumbKit() {
   return TK;
 }
 export function armorThumb(set, slot, rar, size = 128) {
-  rar = clamp(rar | 0, 0, 4); const key = set + slot + rar + '/' + size;
+  rar = clamp(rar | 0, 0, MAX_RAR); const key = set + slot + rar + '/' + size;
   if (thumbs.has(key)) return thumbs.get(key);
   let url = '';
   const K = thumbKit();
@@ -658,6 +788,23 @@ export function armorThumb(set, slot, rar, size = 128) {
     K.scene.remove(grp); for (const g of made) g.dispose();
   }
   thumbs.set(key, url); return url;
+}
+// a piece of armor as a small model of its own (the trophy stands in the lobby): centred, about `size` across.
+// userData.dispose() frees its geometry
+export function pieceModel(set, slot, rar, size = 0.4) {
+  rar = clamp(rar | 0, 0, MAX_RAR); const out = new THREE.Group(), grp = new THREE.Group(), made = []; out.add(grp);
+  out.userData.dispose = () => { for (const g of made) g.dispose(); made.length = 0; };
+  if (!SETS.includes(set) || !SLOTS.includes(slot)) return out;
+  MT = MT || T('#ffffff', { vc: true }); MG = MG || G('#ffffff', { vc: true }); MP = MP || prismMat();
+  const P = piece(slot, set, rar), O = [new THREE.Vector3()], glow = rar >= 5 ? MP : MG;
+  const add = (list, mat, at, shadow) => { if (!list.length) return; const geo = merge(list); made.push(geo); for (const p of at) { const m = new THREE.Mesh(geo, mat); m.position.copy(p); m.castShadow = shadow; grp.add(m); } };
+  add(P.body.toon, MT, O, true); add(P.body.glow, glow, O, false);
+  const AP = slot === 'gloves' ? GLOVE_POS : ARM_POS; add(P.arm.toon, MT, AP, true); add(P.arm.glow, glow, AP, false);
+  const LP = slot === 'legs' ? KNEE_POS : LEG_POS; add(P.leg.toon, MT, LP, true); add(P.leg.glow, glow, LP, false);
+  grp.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(grp), c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2 || 1;
+  grp.position.copy(c).multiplyScalar(-1); out.scale.setScalar(size / (2 * r));
+  return out;
 }
 // frame a model from a direction, draw it with the ink outline and give back the picture
 function shoot(K, grp, v, size, fill = 0.98) {
@@ -684,7 +831,7 @@ export function objThumb(key, make, view = [0.55, 0.4, 1], size = 112, fill = 0.
 }
 export const itemThumb = (it, size) => it ? armorThumb(it.set, it.slot, it.rar, size) : '';
 // is that picture made already? (the inventory makes missing ones a few per frame)
-export const hasThumb = (set, slot, rar, size = 128) => thumbs.has(set + slot + clamp(rar | 0, 0, 4) + '/' + size);
+export const hasThumb = (set, slot, rar, size = 128) => thumbs.has(set + slot + clamp(rar | 0, 0, MAX_RAR) + '/' + size);
 // the stats of a piece as short text: "+34 Max HP · +3.1% Defense"
 export function statText(it, lvl, sep = ' · ') { const st = itemStats(it, lvl); return STAT_ORDER.filter(k => st[k]).map(k => fmtStat(k, st[k]) + ' ' + STAT_LABEL[k]).join(sep); }
 // which set a dungeon drops: every dungeon has its own
