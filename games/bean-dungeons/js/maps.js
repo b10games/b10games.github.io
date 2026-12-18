@@ -73,7 +73,7 @@ export function ellipseSdf(R, x, z) {
 
 // ---------- layout + distance field ----------
 export function buildMap(id, mode = 'normal', seed = 0) {
-  const arena = mode === 'infinity' || mode === 'rush';     // Infinity and Boss Rush: one big arena
+  const arena = mode === 'infinity' || mode === 'rush' || mode === 'final';     // Infinity, Boss Rush and the Final Battle: one big arena
   const M = MAPS[id], R = rng(M.seed * 31 + (arena ? 999 : 1));
   const rooms = [], cors = [], obst = [], gates = [];
   if (arena) rooms.push({ x: 0, z: 0, rx: 20, rz: 16.5, kind: 'arena' });
@@ -100,7 +100,7 @@ export function buildMap(id, mode = 'normal', seed = 0) {
     }
   }
   // a secret cave behind a cracked wall of one arena, with treasure chests (a different place every run; none in Boss Rush)
-  const secret = mode === 'rush' ? null : placeSecret(rooms, cors, gates, arena, rng((Math.imul((seed | 0) || 7, 0x9E3779B1) ^ (M.seed * 53 + 11)) >>> 0));
+  const secret = mode === 'rush' || mode === 'final' ? null : placeSecret(rooms, cors, gates, arena, rng((Math.imul((seed | 0) || 7, 0x9E3779B1) ^ (M.seed * 53 + 11)) >>> 0));
   // pillars and pools inside the arenas
   const farFrom = (x, z, r) => obst.every(o => Math.hypot(o.x - x, o.z - z) > o.r + r + 2.6) && gates.every(g => Math.hypot(g.x - x, g.z - z) > r + 5.5);
   rooms.forEach((rm, i) => {

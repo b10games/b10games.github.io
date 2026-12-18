@@ -19,7 +19,7 @@ export class Save {
   constructor() {
     let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
     const def = { v: 1, name: 'Bean' + (100 + ((Math.random() * 900) | 0)), color: COLORS[(Math.random() * 5) | 0], coins: 0, owned: ['basic'], wid: 'basic',
-      best: {}, cleared: {}, map: 'crystal', mode: 'normal', diff: 'medium', stats: { kills: 0, runs: 0, wins: 0, bosses: 0, golden: 0, revives: 0, deaths: 0, waves: 0, coins: 0, armor: 0, time: 0, maxKills: 0, ults: 0, secrets: 0, chests: 0 }, armor: [], eq: [0, 0, 0, 0, 0], aid: 1, wlvl: {}, tut: { tour: 0, hints: 1, seen: {} },
+      best: {}, cleared: {}, map: 'crystal', mode: 'normal', diff: 'medium', stats: { kills: 0, runs: 0, wins: 0, bosses: 0, golden: 0, revives: 0, deaths: 0, waves: 0, coins: 0, armor: 0, time: 0, maxKills: 0, ults: 0, secrets: 0, chests: 0 }, armor: [], eq: [0, 0, 0, 0, 0], aid: 1, wlvl: {}, tut: { tour: 0, hints: 1, seen: {} }, story: { seen: [], open: {}, won: 0, first: {} },
       settings: { q: TOUCH ? 'fast' : 'high', sfx: 0.8, music: 0.5, zoom: 21, hitstop: true, shake: true, nums: true } };
     this.d = Object.assign(def, d || {}); this.d.settings = Object.assign(def.settings, (d && d.settings) || {}); this.d.stats = Object.assign(def.stats, (d && d.stats) || {});
     if (!this.d.owned.includes('basic')) this.d.owned.unshift('basic');
@@ -42,7 +42,12 @@ export class Save {
     const ru = D.rush && typeof D.rush === 'object' ? D.rush : {}; D.rush = {}; for (const id in ru) { const n = clamp(ru[id] | 0, 0, 10); if (n > 0 && /^[a-z]+$/.test(id)) D.rush[id] = n; }
     for (const k in D.stats) D.stats[k] = Math.max(0, Math.floor(+D.stats[k] || 0));
     const wr = D.wruns && typeof D.wruns === 'object' ? D.wruns : {}; D.wruns = {}; for (const id in wr) if (WEAPONS[id] && wr[id] > 0) D.wruns[id] = Math.floor(wr[id]);
-    D.cosOwn = (Array.isArray(D.cosOwn) ? D.cosOwn : []).filter((k, i, A) => { if (typeof k !== 'string' || A.indexOf(k) !== i) return false; const [kind, id] = k.split(':'), it = cosItem(kind, id); return !!it && !it.lvl; });
+    // the story: films you have seen, chapters opened by beating a dungeon, Final Battle wins (and on which difficulties)
+    const so = D.story && typeof D.story === 'object' ? D.story : {};
+    D.story = { seen: (Array.isArray(so.seen) ? so.seen : []).filter((k, i, A) => typeof k === 'string' && /^[a-z]+$/.test(k) && A.indexOf(k) === i), open: {}, won: Math.max(0, Math.floor(+so.won || 0)), first: {} };
+    for (const k in (so.open && typeof so.open === 'object' ? so.open : {})) if (/^[a-z]+$/.test(k) && so.open[k]) D.story.open[k] = 1;
+    for (const k of ['easy', 'medium', 'hard']) if (so.first && so.first[k]) D.story.first[k] = 1;
+    D.cosOwn = (Array.isArray(D.cosOwn) ? D.cosOwn : []).filter((k, i, A) => { if (typeof k !== 'string' || A.indexOf(k) !== i) return false; const [kind, id] = k.split(':'), it = cosItem(kind, id); return !!it && !it.lvl && !it.story; });
     D.cos = cleanCos(D.cos);
     for (const kind of ['hat', 'back', 'pat', 'wsk']) { const k = cosKey(kind); if (D.cos[k] && !this.ownsCos(kind, D.cos[k])) D.cos[k] = ''; }
     this.t = null; this.write();
@@ -59,6 +64,10 @@ export class Save {
   setBest(map, wave) { const old = this.d.best[map] || 0; if (wave > old) { this.d.best[map] = wave; this.write(); return { wave, isNew: true }; } return { wave: old, isNew: false }; }
   setRush(map, n) { const old = this.d.rush[map] || 0; n = clamp(n | 0, 0, 10); if (n > old) { this.d.rush[map] = n; this.write(); return { n, isNew: true }; } return { n: old, isNew: false }; }
   markCleared(map, diff) { this.d.cleared[map + '-' + diff] = true; this.d.stats.wins++; this.write(); }
+  // ---------- the story ----------
+  storySeen(id) { const S = this.d.story; if (!S.seen.includes(id)) { S.seen.push(id); this.write(); } }
+  storyOpenMap(map) { const S = this.d.story; if (S.open[map]) return false; S.open[map] = 1; this.write(); return true; }
+  finalWon(diff) { const S = this.d.story, first = !S.first[diff]; S.won++; S.first[diff] = 1; this.write(); return first; }
   set(k, v) { this.d[k] = v; this.write(); }
   setting(k, v) { this.d.settings[k] = v; this.write(); }
   stat(k, n = 1) { this.d.stats[k] = (this.d.stats[k] || 0) + n; this.soon(); }
@@ -139,8 +148,8 @@ export class Save {
     for (let l = from.lvl + 1; l <= to.lvl; l++) { ups.push(l); coins += levelCoins(l); }
     this.d.coins += coins; this.write(); return { gain: n, from, to, ups, coins };
   }
-  ownsCos(kind, id) { const it = cosItem(kind, id); return !!it && (it.lvl ? this.level >= it.lvl : this.d.cosOwn.includes(kind + ':' + id)); }
-  buyCos(kind, id) { const it = cosItem(kind, id); if (!it || it.lvl || this.ownsCos(kind, id) || this.d.coins < it.price) return false; this.d.coins -= it.price; this.d.cosOwn.push(kind + ':' + id); this.write(); return true; }
+  ownsCos(kind, id) { const it = cosItem(kind, id); return !!it && (it.story ? (this.d.story.won | 0) > 0 : it.lvl ? this.level >= it.lvl : this.d.cosOwn.includes(kind + ':' + id)); }
+  buyCos(kind, id) { const it = cosItem(kind, id); if (!it || it.lvl || it.story || this.ownsCos(kind, id) || this.d.coins < it.price) return false; this.d.coins -= it.price; this.d.cosOwn.push(kind + ':' + id); this.write(); return true; }
   wearCos(kind, id) { const k = cosKey(kind); if (!k || (id && !this.ownsCos(kind, id))) return false; this.d.cos[k] = id || ''; this.write(); return true; }
   hideArmor(on) { this.d.cos.x = on ? 1 : 0; this.write(); }
   // ---------- weapon levels ----------

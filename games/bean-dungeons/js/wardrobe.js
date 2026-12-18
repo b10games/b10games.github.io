@@ -82,7 +82,7 @@ export class Wardrobe {
     const a = this.app, s = this.save, P = this.pick; if (!P) return;
     if (what === 'buy') {
       const it = cosItem(P.kind, P.id);
-      if (!it || it.lvl) return;
+      if (!it || it.lvl || it.story) return;
       if (s.coins < it.price) { a.audio.ui('deny'); this.flash('You need ' + (it.price - s.coins).toLocaleString() + ' more coins'); return; }
       if (!s.buyCos(P.kind, P.id)) return;
       s.wearCos(P.kind, P.id); a.cosChanged(); this.pick = null; this.preview(); this.render(); a.lobby.renderCoins();
@@ -116,9 +116,9 @@ export class Wardrobe {
     const cur = worn[cosKey(t)], P = this.pick, lvl = s.level;
     let html = `<button data-id="-" class="wdcard none${!cur ? ' worn' : ''}"><div class="th"><i class="nothing"></i></div><b>None</b><small>${!cur ? 'Wearing' : 'Take off'}</small></button>`;
     for (const it of COS[t]) {
-      const own = this.owns(t, it.id), on = cur === it.id, lock = !!it.lvl && lvl < it.lvl, sel = P && P.id === it.id;
-      const tag = on ? 'Wearing' : own ? 'Owned' : it.lvl ? `Bean level ${it.lvl}` : `<em class="coin"></em>${it.price.toLocaleString()}`;
-      html += `<button data-id="${it.id}" class="wdcard${on ? ' worn' : ''}${own ? ' own' : ''}${lock ? ' locked' : ''}${sel ? ' sel' : ''}${!own && !it.lvl && s.coins < it.price ? ' poor' : ''}"><div class="th"><img alt=""></div><b>${esc(it.name)}</b><small>${tag}</small></button>`;
+      const own = this.owns(t, it.id), on = cur === it.id, lock = (!!it.lvl && lvl < it.lvl) || (!!it.story && !own), sel = P && P.id === it.id;
+      const tag = on ? 'Wearing' : own ? 'Owned' : it.story ? 'Beat the Void Pod' : it.lvl ? `Bean level ${it.lvl}` : `<em class="coin"></em>${it.price.toLocaleString()}`;
+      html += `<button data-id="${it.id}" class="wdcard${on ? ' worn' : ''}${own ? ' own' : ''}${lock ? ' locked' : ''}${sel ? ' sel' : ''}${!own && !it.lvl && !it.story && s.coins < it.price ? ' poor' : ''}"><div class="th"><img alt=""></div><b>${esc(it.name)}</b><small>${tag}</small></button>`;
     }
     g.innerHTML = html;
     // pictures: drawn a few per frame (the first time), so opening a tab never stutters
@@ -128,7 +128,8 @@ export class Wardrobe {
     const I = $('wdInfo');
     if (!P) { I.classList.add('hidden'); I.innerHTML = ''; return; }
     const it = cosItem(P.kind, P.id); I.classList.remove('hidden');
-    if (it.lvl) I.innerHTML = `<div><b>${esc(it.name)}</b><small>A reward for reaching bean level ${it.lvl} (you are level ${lvl}). Play runs to level up!</small></div><button data-act="cancel" class="btn ghost">OK</button>`;
+    if (it.story) I.innerHTML = `<div><b>${esc(it.name)}</b><small>Professor Pod's thank-you gift. Finish the story and beat the Void Pod in the Final Battle to win it!</small></div><button data-act="cancel" class="btn ghost">OK</button>`;
+    else if (it.lvl) I.innerHTML = `<div><b>${esc(it.name)}</b><small>A reward for reaching bean level ${it.lvl} (you are level ${lvl}). Play runs to level up!</small></div><button data-act="cancel" class="btn ghost">OK</button>`;
     else {
       const can = s.coins >= it.price;
       I.innerHTML = `<div><b>${esc(it.name)}</b><small>Trying it on. ${can ? 'Buy it to keep it.' : 'You need ' + (it.price - s.coins).toLocaleString() + ' more coins.'}</small></div><button data-act="cancel" class="btn ghost">Back</button><button data-act="buy" class="btn ${can ? 'green' : 'ghost'}"${can ? '' : ' disabled'}>BUY <em class="coin"></em>${it.price.toLocaleString()}</button>`;

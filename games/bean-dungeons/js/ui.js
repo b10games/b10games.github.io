@@ -67,8 +67,8 @@ export class UI {
       if (game.spec) d.addEventListener('click', () => { game.setWatch(r.id); this.app.audio.ui('click'); });     // watching: tap a name to follow them
       $('party').appendChild(d); this.partyEls.set(r.id, { d, bar: d.querySelector('u') });
     }
-    $('modeTag').textContent = game.cfg.mode === 'infinity' ? 'INFINITY' : game.cfg.mode === 'rush' ? 'BOSS RUSH · ' + (game.cfg.diffName || '').toUpperCase() : (game.cfg.diffName || '').toUpperCase();
-    $('waveWord').textContent = game.cfg.mode === 'rush' ? 'BOSS' : 'WAVE';
+    $('modeTag').textContent = game.cfg.mode === 'infinity' ? 'INFINITY' : game.cfg.mode === 'rush' ? 'BOSS RUSH · ' + (game.cfg.diffName || '').toUpperCase() : game.cfg.mode === 'final' ? 'FINAL BATTLE · ' + (game.cfg.diffName || '').toUpperCase() : (game.cfg.diffName || '').toUpperCase();
+    $('waveWord').textContent = game.cfg.mode === 'rush' || game.cfg.mode === 'final' ? 'BOSS' : 'WAVE';
     this.rooms = game.map.rooms.length;
     // the 4-piece set bonuses you wear, under your health bar (the ones that recharge show their timer)
     const M = L.mods, B = [];
@@ -78,7 +78,7 @@ export class UI {
     $('lootBox').innerHTML = '';
   }
   partyGone(id) { const p = this.partyEls && this.partyEls.get(id); if (p) { p.d.remove(); this.partyEls.delete(id); } }
-  endRun() { document.body.classList.remove('inrun', 'bossfight', 'spec'); this.hudEl.classList.add('hidden'); this.cine(false); this.hideUpgrades(); this.hidePause(); $('death').classList.add('hidden'); $('bossBar').classList.add('hidden'); $('lootBox').innerHTML = ''; clearTimeout(this.annT); $('announce').className = ''; this.fireOut(); this.g = null; }
+  endRun() { document.body.classList.remove('inrun', 'bossfight', 'spec'); this.hudEl.classList.add('hidden'); this.cine(false); this.hideUpgrades(); this.hidePause(); this.hideResults(); $('death').classList.add('hidden'); $('bossBar').classList.add('hidden'); $('lootBox').innerHTML = ''; clearTimeout(this.annT); $('announce').className = ''; this.fireOut(); this.g = null; }
   // ---------- per frame ----------
   set(key, val, f) { if (this.last[key] !== val) { this.last[key] = val; f(val); } }
   hud(g) {
@@ -90,10 +90,10 @@ export class UI {
       $('specBar').classList.toggle('one', g.remotes.size < 2);
       if (this.partyEls) for (const [id, p] of this.partyEls) p.d.classList.toggle('watch', id === P.id);
     });
-    const inf = g.cfg.mode === 'infinity', rush = g.cfg.mode === 'rush';
+    const inf = g.cfg.mode === 'infinity', rush = g.cfg.mode === 'rush', fin = g.cfg.mode === 'final';
     this.set('wave', g.wave + '|' + g.waveTotal, () => { $('waveNum').textContent = g.wave || '–'; $('waveOf').textContent = inf ? (g.best ? 'BEST ' + g.best : 'ENDLESS') : 'OF ' + (g.waveTotal || '?'); });
     this.set('room', g.room + '|' + g.roomWave + '|' + g.wave, () => {
-      if (inf) { $('rooms').innerHTML = ''; return; }
+      if (inf || fin) { $('rooms').innerHTML = ''; return; }
       if (rush) { let h = ''; for (let i = 1; i <= RUSH_N; i++) h += `<span class="${i < g.wave ? 'done' : i === g.wave ? 'now' : ''}${i === RUSH_N ? ' boss' : ''}"></span>`; $('rooms').innerHTML = h; return; }
       let h = ''; for (let i = 1; i < this.rooms; i++) { const boss = i === this.rooms - 1; h += `<span class="${i < g.room ? 'done' : i === g.room ? 'now' : ''}${boss ? ' boss' : ''}"></span>`; } $('rooms').innerHTML = h;
     });
@@ -216,7 +216,7 @@ export class UI {
   // ---------- upgrades every 5 waves ----------
   // info: { inf (Infinity: every card is 100% random), odds (how likely each rarity is right now) }
   showUpgrades(cards, wave, onPick, multi, info = {}) {
-    const box = $('upCards'); box.innerHTML = ''; this.cards = cards; $('upWave').textContent = info.rush ? `BOSS ${wave} OF ${RUSH_N} DEFEATED` : 'WAVE ' + wave + ' CLEARED'; const tok = this.upTok = (this.upTok || 0) + 1;
+    const box = $('upCards'); box.innerHTML = ''; this.cards = cards; $('upWave').textContent = info.gift ? `PROFESSOR POD'S GIFT ${wave} OF 2` : info.rush ? `BOSS ${wave} OF ${RUSH_N} DEFEATED` : 'WAVE ' + wave + ' CLEARED'; const tok = this.upTok = (this.upTok || 0) + 1;
     $('upWait').classList.add('hidden'); $('upgrades').classList.remove('hidden');
     const od = $('upOdds');
     if (info.inf) od.innerHTML = '<b class="oinf">INFINITY · EVERY CARD IS 100% RANDOM</b>';
@@ -257,11 +257,11 @@ export class UI {
     this.hideDeath(); this.hideUpgrades(); this.hidePause();
     const el = $('results'); el.classList.remove('hidden'); el.classList.toggle('win', r.win);
     $('resTitle').textContent = r.win ? 'VICTORY!' : (r.mode === 'infinity' ? 'RUN OVER' : 'DEFEATED');
-    const rush = r.mode === 'rush';
-    $('resSub').textContent = r.mode === 'infinity' ? `${r.map} · Infinity Mode` : rush ? `${r.map} · Boss Rush · ${r.diff}` : `${r.map} · ${r.diff}`;
+    const rush = r.mode === 'rush', fin = r.mode === 'final';
+    $('resSub').textContent = r.mode === 'infinity' ? `${r.map} · Infinity Mode` : fin ? `The Final Battle · ${r.diff}` : rush ? `${r.map} · Boss Rush · ${r.diff}` : `${r.map} · ${r.diff}`;
     const best = !r.best ? '' : rush ? (r.best.isNew ? `<div class="newbest">NEW BEST: ${r.best.n} OF ${RUSH_N} BOSSES!</div>` : `<div class="best">Best: ${r.best.n} of ${RUSH_N} bosses</div>`)
       : r.best.isNew ? `<div class="newbest">NEW BEST: WAVE ${r.best.wave}!</div>` : `<div class="best">Best: wave ${r.best.wave}</div>`;
-    $('resStats').innerHTML = (rush ? `<div><b>${r.beaten | 0}/${RUSH_N}</b><span>Bosses</span></div>` : `<div><b>${r.wave}</b><span>Wave</span></div>`) + `<div><b>${r.kills}</b><span>Kills</span></div><div><b>${r.dmg.toLocaleString()}</b><span>Damage</span></div><div class="gold"><b>+${r.coins}</b><span>Coins</span></div>` + best;
+    $('resStats').innerHTML = (fin ? `<div><b>${r.win ? 1 : 0}/1</b><span>Void Pod</span></div>` : rush ? `<div><b>${r.beaten | 0}/${RUSH_N}</b><span>Bosses</span></div>` : `<div><b>${r.wave}</b><span>Wave</span></div>`) + `<div><b>${r.kills}</b><span>Kills</span></div><div><b>${r.dmg.toLocaleString()}</b><span>Damage</span></div><div class="gold"><b>+${r.coins}</b><span>Coins</span></div>` + best + (r.story ? `<div class="newbest">${r.story.crown ? 'STAR CROWN UNLOCKED! · ' : ''}${r.story.first ? 'FIRST WIN ON ' + esc((r.diff || '').toUpperCase()) + ' · ' : ''}+${r.story.coins.toLocaleString()} COINS</div>` : '');
     // the armor you found: already in your bag, you choose what to wear in the lobby
     const loot = (r.loot || []).slice().sort((a, b) => b.rar - a.rar || a.id - b.id);
     $('resLoot').innerHTML = loot.length

@@ -7,6 +7,8 @@ import { Horde, ZSKIN, SKIN_OF } from './zombies.js';
 import { buildMapScene } from './maps.js';
 
 export const CAM = { fov: 30, dist: 21, min: 16, max: 32, pitch: 0.84 };
+// films are framed for a wide screen: on a narrow one (a phone held upright) the view opens up so more of the shot fits
+const cineFov = (f, asp) => asp >= 1 ? f : 2 * Math.atan(Math.tan(f * Math.PI / 360) * Math.pow(asp, -0.6)) * 180 / Math.PI;
 
 export class Stage {
   // o: { main (full screen view), lights (max point lights) }
@@ -70,11 +72,11 @@ export class Stage {
   placeCam(dt, snap) {
     const c = this.cam;
     if (this.cineCam) {
-      const C = this.cineCam; c.position.copy(C.pos); c.lookAt(C.look); if (c.fov !== C.fov) { c.fov = C.fov; c.updateProjectionMatrix(); }
+      const C = this.cineCam, nr = C.near || 1, fv = cineFov(C.fov, c.aspect); c.position.copy(C.pos); c.lookAt(C.look); if (c.fov !== fv || c.near !== nr) { c.fov = fv; c.near = nr; c.updateProjectionMatrix(); }
     } else {
       this.baseCam(c.position, this.look);
       c.lookAt(this.look);
-      if (c.fov !== CAM.fov) { c.fov = CAM.fov; c.updateProjectionMatrix(); }
+      if (c.fov !== CAM.fov || c.near !== 1) { c.fov = CAM.fov; c.near = 1; c.updateProjectionMatrix(); }
     }
     // trauma shake: strong hits kick the camera, then it settles
     if (this.shakeK > 0.001) {

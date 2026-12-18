@@ -47,7 +47,7 @@ const KEY = { lobby: [48, 'major'], crystal: [45, 'dorian'], forest: [50, 'minor
   temple: [43, 'dorian'], foundry: [52, 'minor'], tomb: [50, 'phryg'], spire: [53, 'minor'], void: [49, 'phryg'] };
 // chord progressions as scale steps (four bars, then again)
 const PROG = { major: [0, 4, 5, 3], minor: [0, 5, 2, 6], dorian: [0, 3, 0, 6], phryg: [0, 1, 0, 6], harm: [0, 5, 3, 4], boss: [0, 5, 3, 4] };
-const BPM = { lobby: 88, run: 104, boss: 128, end: 80 };
+const BPM = { lobby: 88, run: 104, boss: 128, end: 80, story: 76 };
 // patterns per mood: 16 steps per bar. arp: chord tone per step (3-5 = an octave up), null = rest.
 // bass: [step, 'r'oot / 'f'ifth / 'o'ctave, loudness, length in steps]
 const _ = null, ALL = [...Array(16).keys()], EIGHTHS = [0, 2, 4, 6, 8, 10, 12, 14];
@@ -67,7 +67,9 @@ const PAT = {
   boss: { kick: [0, 3, 6, 8, 11, 14], kv: 0.9, snare: [4, 12], nv: 0.7, clap: [12], hat: ALL, hv: 0.26, ohat: [14], keys: 'm_pluck', arp: [0, 3, 1, 3, 2, 3, 1, 3, 0, 4, 1, 4, 2, 5, 1, 4], av: 0.4,
     bass: [[0, 'r', 0.9, 1], [2, 'r', 0.6, 1], [3, 'r', 0.6, 1], [4, 'o', 0.7, 1], [6, 'r', 0.8, 1], [7, 'r', 0.6, 1], [8, 'r', 0.85, 1], [10, 'r', 0.6, 1], [11, 'r', 0.6, 1], [12, 'f', 0.7, 1], [14, 'o', 0.7, 1], [15, 'r', 0.5, 1]],
     dbass: true, pad: 'm_choir', bell: 4, fill: true, crash: 4, mix: { pad: 0.55, keys: 0.75, bass: 1, drums: 1, bell: 0.45 } },
-  end: { kick: [], keys: 'm_marimba', arp: [0, _, _, _, 2, _, _, _, 4, _, _, _, _, _, _, _], av: 0.35, bass: [], pad: 'm_pad', mix: { pad: 0.45, keys: 0.5, bass: 0, drums: 0, bell: 0.4 } }
+  end: { kick: [], keys: 'm_marimba', arp: [0, _, _, _, 2, _, _, _, 4, _, _, _, _, _, _, _], av: 0.35, bass: [], pad: 'm_pad', mix: { pad: 0.45, keys: 0.5, bass: 0, drums: 0, bell: 0.4 } },
+  // the story films: a soft pad, a music-box tune and a low hum, no drums
+  story: { kick: [], keys: 'm_pluck', arp: [0, _, _, 2, _, _, 4, _, 3, _, _, 2, _, 1, _, _], av: 0.34, bass: [[0, 'r', 0.35, 16]], pad: 'm_pad', bell: 2, mix: { pad: 0.7, keys: 0.6, bass: 0.4, drums: 0, bell: 0.55 } }
 };
 
 // a dark, rocky cave echo: a few early bounces off the walls, then a tail that gets darker as it fades
@@ -219,7 +221,7 @@ export class Audio {
   setMusic(mode) {
     const M = this.mus; if (M.want === mode) return; M.want = mode;
     if (!this.ctx) { M.mode = mode; return; }
-    if (mode === 'boss' || mode === 'end') { M.step = 0; M.next = Math.max(M.next, this.ctx.currentTime + 0.05); }   // these start right away
+    if (mode === 'boss' || mode === 'end' || mode === 'story') { M.step = 0; M.next = Math.max(M.next, this.ctx.currentTime + 0.05); }   // these start right away
   }
   setMap(id) { this.mus.map = id; }
   // menus: lobby music; leaving the menu never interrupts a boss fight or the end of a run

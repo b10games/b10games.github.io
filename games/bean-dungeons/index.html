@@ -1149,6 +1149,71 @@ body.spec #hEmo, body.shopping #hEmo { display: none; }
 body.touch .ew-ring kbd { display: none; }
 .ew-mid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; font: 400 22px var(--title); pointer-events: none; }
 .ew-mid small { display: block; font: 600 11px var(--ui); opacity: .65; }
+
+/* ---------- the story: films between the dungeons ---------- */
+#story { position: fixed; inset: 0; z-index: 50; overflow: hidden; user-select: none; -webkit-user-select: none; }
+#story.hidden { display: none; }
+body.story > *:not(#c):not(#story):not(#boot) { visibility: hidden !important; }
+.stbar { position: absolute; left: 0; right: 0; height: 8vh; background: #000; pointer-events: none; z-index: 2; }
+.stbar.top { top: 0; } .stbar.bot { bottom: 0; }
+#stFade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 3; }
+#story.mem::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1; box-shadow: inset 0 0 18vh rgba(90,55,20,.55); background: repeating-linear-gradient(0deg, rgba(255,240,210,.035) 0 2px, transparent 2px 4px); animation: memFlick .18s steps(2) infinite; }
+@keyframes memFlick { 50% { opacity: .82; } }
+#stCap { position: absolute; left: 50%; bottom: calc(8vh + 14px); transform: translate(-50%, 10px); width: min(860px, calc(100vw - 32px)); padding: 12px 20px 14px; border-radius: 16px; background: rgba(8,6,20,.74); border: 1px solid rgba(255,255,255,.16); text-align: center; opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; z-index: 4; }
+#stCap.show { opacity: 1; transform: translate(-50%, 0); }
+#stWho { display: block; font: 700 12px var(--ui); letter-spacing: .24em; color: var(--gold); margin-bottom: 4px; }
+#stTxt { margin: 0; font: 600 clamp(16px, 2.3vw, 23px)/1.35 var(--ui); color: #fff; text-shadow: 0 2px 4px #000; min-height: 1.35em; }
+#stCard { position: absolute; left: 16px; right: 16px; top: 40%; transform: translateY(-50%); text-align: center; pointer-events: none; opacity: 0; transition: opacity .6s ease; z-index: 4; }
+#stCard.show { opacity: 1; }
+#stTop { display: block; font: 700 clamp(13px, 1.7vw, 17px) var(--ui); letter-spacing: .34em; color: var(--gold); text-shadow: 0 2px 6px #000; }
+#stName { display: block; margin-top: 6px; font: 400 clamp(40px, 8vw, 92px)/1 var(--title); color: #f3dcff; -webkit-text-stroke: 3px #0b0918; paint-order: stroke fill; text-shadow: 0 6px 0 #5a1a8a, 0 14px 36px rgba(0,0,0,.7); }
+#stCard.show #stName { animation: icIn 1s cubic-bezier(.2, 1.35, .4, 1) both; }
+#stSub { display: block; margin-top: 10px; font: 700 clamp(14px, 1.9vw, 20px) var(--ui); text-shadow: 0 2px 6px #000; opacity: .9; }
+#stBan { position: absolute; left: 16px; right: 16px; top: 20%; text-align: center; pointer-events: none; opacity: 0; z-index: 4; }
+#stBan.show { animation: banIn 4.2s ease both; }
+#stBanT { display: block; font: 400 clamp(32px, 6vw, 70px)/1 var(--title); color: var(--gold); -webkit-text-stroke: 3px #0b0918; paint-order: stroke fill; text-shadow: 0 5px 0 #8a5a00, 0 0 40px rgba(255,210,63,.6); }
+#stBanS { display: block; margin-top: 8px; font: 700 clamp(13px, 1.8vw, 18px) var(--ui); text-shadow: 0 2px 6px #000; }
+@keyframes banIn { 0% { opacity: 0; transform: scale(.7); } 10% { opacity: 1; transform: scale(1.06); } 16% { transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 1; } }
+#stSkip { position: absolute; right: max(14px, env(safe-area-inset-right)); top: calc(8vh + 12px); z-index: 5; font: 700 14px var(--ui); letter-spacing: .06em; color: #fff; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.28); border-radius: 99px; padding: 8px 16px; cursor: pointer; opacity: .8; }
+#stSkip:hover { opacity: 1; background: rgba(0,0,0,.65); }
+@media (max-height: 520px) { .stbar { height: 6vh; } #stCap { bottom: calc(6vh + 8px); padding: 8px 14px 10px; } #stTxt { font-size: 15px; } #stSkip { top: calc(6vh + 8px); padding: 6px 12px; font-size: 12px; } #stName { font-size: 40px; } }
+/* the lobby's buttons on phones: three in a row (with the Story button under them), so the map card and PLAY still fit */
+@media (max-height: 520px) {
+  .lbtns { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; } .lbtns .mbtn { padding: 8px 9px; } .lbtns .mbtn b { font-size: 16px; }
+  .lbtns .mbtn:not(.wide) small { display: none; } .lbtns .mbtn.wide { grid-column: 1 / -1; padding: 6px 10px; }
+}
+@media (max-aspect-ratio: 11/10) and (max-width: 560px) {   /* phones held upright: the panel spans the bottom of the screen */
+  .lside { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); width: auto; bottom: max(12px, env(safe-area-inset-bottom)); gap: 8px; }
+  .lbtns { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; } .lbtns .mbtn { padding: 9px 10px; } .lbtns .mbtn b { font-size: 17px; }
+  .lbtns .mbtn:not(.wide) small { display: none; } .lbtns .mbtn.wide { grid-column: 1 / -1; padding: 7px 12px; }
+}
+@media (max-width: 440px) {   /* a narrow phone: the top bar wraps instead of running off the screen */
+  .ltop { flex-wrap: wrap; gap: 8px; left: max(12px, env(safe-area-inset-left)); right: 12px; } .ltop .brand { font-size: 24px; }
+  .ltop .home { font-size: 13px; padding: 6px 10px; } .ltop .helpbtn { width: 34px; height: 34px; font-size: 18px; }
+}
+/* the Story book in the lobby */
+.opt.final { background: linear-gradient(160deg, rgba(160,50,200,.35), rgba(40,10,70,.5)); } .opt.final.on { border-color: #ff6af0; box-shadow: 0 0 18px rgba(255,106,240,.4); }
+.mbtn.story { background: linear-gradient(160deg, rgba(200,107,255,.45), rgba(70,30,140,.5)); }
+.mbtn.story b { display: inline-flex; align-items: center; gap: 8px; }
+#storyPanel .pbox { width: min(820px, 96vw); }
+.stintro { margin: -4px 0 14px; opacity: .85; font-weight: 600; }
+.stlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.stch { position: relative; display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 12px 14px; border-radius: 16px; border: 2px solid var(--line); background: linear-gradient(160deg, rgba(120,70,200,.42), rgba(40,22,90,.55)); color: #fff; cursor: pointer; font: inherit; transition: transform .12s, border-color .12s; }
+.stch:hover:not(:disabled) { transform: translateY(-2px); border-color: rgba(255,255,255,.45); }
+.stch small { font: 700 11px var(--ui); letter-spacing: .2em; color: var(--gold); }
+.stch b { font: 400 21px var(--title); }
+.stch span { font-size: 13px; font-weight: 600; opacity: .8; }
+.stch .go { margin-top: 4px; font: 700 13px var(--ui); color: #fff; opacity: 1; }
+.stch .go::before { content: '▶ '; color: var(--gold); }
+.stch.new { border-color: var(--gold); box-shadow: 0 0 18px rgba(255,210,63,.35); }
+.stch.new::after { content: 'NEW'; position: absolute; top: -8px; right: 10px; font: 700 11px var(--ui); letter-spacing: .1em; background: var(--red); color: #fff; padding: 2px 8px; border-radius: 99px; box-shadow: 0 2px 0 #8f1230; }
+.stch:disabled { cursor: default; background: rgba(255,255,255,.05); opacity: .7; }
+.stch:disabled b { opacity: .6; } .stch:disabled .go::before { content: '🔒 '; }
+.stfinal { margin-top: 14px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; border: 2px solid rgba(255,106,240,.5); background: radial-gradient(circle at 12% 50%, rgba(255,106,240,.35), transparent 50%), linear-gradient(160deg, rgba(90,20,120,.8), rgba(30,8,50,.9)); }
+.stfinal.locked { border-color: var(--line); background: rgba(255,255,255,.05); } .stfinal.top { margin: 0 0 14px; }
+.stfinal .fi { font-size: 38px; filter: drop-shadow(0 0 10px #ff6af0); } .stfinal.locked .fi { filter: grayscale(1); opacity: .6; }
+.stfinal b { display: block; font: 400 24px var(--title); } .stfinal small { display: block; font-weight: 600; opacity: .85; }
+@media (max-width: 560px) { .stfinal { grid-template-columns: auto 1fr; } .stfinal .btn { grid-column: 1 / -1; } .stlist { grid-template-columns: 1fr; } .stch b { font-size: 19px; } }
 </style>
 </head>
 <body>
@@ -1183,6 +1248,7 @@ body.touch .ew-ring kbd { display: none; }
       <button id="bParty" class="mbtn"><b>Party</b><small>Solo</small></button>
       <button id="bWard" class="mbtn ward"><b>Wardrobe</b><small>Hats, skins &amp; more</small></button>
       <button id="bSettings" class="mbtn"><b>Settings</b><small>Graphics &amp; sound</small></button>
+      <button id="bStory" class="mbtn wide story"><b>📖 Story</b><small id="bStorySub">Why are the peas zombies?</small><em id="storyNew" class="badge"></em></button>
     </div>
   </div>
   <div class="lhelp tch"><kbd>Left thumb</kbd> move · <kbd>Tap a pea</kbd> lock on · <kbd>ATTACK</kbd> hold for combos · <kbd>JUMP</kbd> · <kbd>DODGE</kbd><br><kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> abilities · big gold button: ultimate · <kbd>II</kbd> menu</div>
@@ -1210,6 +1276,13 @@ body.touch .ew-ring kbd { display: none; }
   <h3>Level rewards</h3><div id="stRew" class="strew"></div>
   <h3>Stats</h3><div id="stGrid" class="stgrid"></div>
   <h3>Dungeons</h3><div id="stBest" class="stbest"></div>
+</div></div>
+
+<div id="storyPanel" class="panel hidden"><div class="pbox"><button class="x">✕</button>
+  <h2>The Story</h2>
+  <p class="stintro">Why did the peas turn into zombies? Beat a dungeon in Dungeon mode to unlock its chapter. Every film you unlock can be watched here again.</p>
+  <div id="storyList" class="stlist"></div>
+  <div id="storyFinal"></div>
 </div></div>
 
 <div id="partyPanel" class="panel hidden"><div class="pbox"><button class="x">✕</button>
@@ -1309,6 +1382,12 @@ body.touch .ew-ring kbd { display: none; }
 <div id="hurt"></div>
 <div id="announce"><b id="annTitle"></b><span id="annSub"></span></div>
 <div id="multiK"></div>
+<div id="story" class="hidden"><div class="stbar top"></div><div class="stbar bot"></div><div id="stFade"></div>
+  <div id="stCard"><small id="stTop"></small><b id="stName"></b><span id="stSub"></span></div>
+  <div id="stBan"><b id="stBanT"></b><span id="stBanS"></span></div>
+  <div id="stCap"><small id="stWho"></small><p id="stTxt"></p></div>
+  <button id="stSkip">Skip ▸▸</button>
+</div>
 <div id="cineBars"><div class="top"></div><div class="bot"><small id="cineWho"></small><b id="cineName"></b></div></div>
 <div id="introCard"><small id="icTop"></small><b id="icName"></b><span id="icSub"></span><div id="icParty"></div></div>
 <div id="introSkip"></div>

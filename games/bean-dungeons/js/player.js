@@ -260,6 +260,7 @@ export class Player {
   // an enemy attack reached us (the host says so; we check our own dodge/position)
   onHit(d) {
     if (!this.alive) return false;
+    if (d.safe && d.safe.some(s => Math.hypot(this.x - s[0], this.z - s[1]) < (d.sr || 2) + 0.35)) return false;     // you made it into the light (Collapse)
     const M = this.mods, g = this.g, P = g.perks;
     if (this.inv > 0 || this.rollT > 0 || (this.mv && this.mv.h > 0.5)) { if (Math.hypot(this.x - d.x, this.z - d.z) < d.r + 0.5) this.g.fx.num(this.x, 2.3, this.z, P && P.avatarT > 0 ? 'IMMUNE' : 'DODGE', 'dodge'); return false; }
     if (Math.hypot(this.x - d.x, this.z - d.z) > d.r + 0.4) return false;

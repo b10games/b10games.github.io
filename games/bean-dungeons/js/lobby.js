@@ -9,6 +9,7 @@ import { DIFF, WAVES, wavePlan } from './sim.js';
 import { COLORS } from './save.js';
 import { $, esc } from './ui.js';
 import { dressAll } from './cosmetics.js';
+import { STORY, storyOpen, storyNew, finalOpen } from './story.js';
 
 const SLOTS = [[0, 0.2], [-2.4, -0.7], [2.4, -0.7], [-4.6, -1.9]];
 const _v = new THREE.Vector3();
@@ -171,7 +172,8 @@ export class Lobby {
     $('lSummary').addEventListener('click', () => { a.audio.ui('click'); this.openMap(); });
     $('bParty').addEventListener('click', () => { a.audio.ui('click'); this.openParty(); });
     $('bSettings').addEventListener('click', () => { a.audio.ui('click'); a.openSettings(); });
-    for (const id of ['mapPanel', 'partyPanel']) $(id).querySelector('.x').addEventListener('click', () => { a.audio.ui('back'); $(id).classList.add('hidden'); });
+    $('bStory').addEventListener('click', () => { a.audio.ui('click'); this.openStory(); });
+    for (const id of ['mapPanel', 'partyPanel', 'storyPanel']) $(id).querySelector('.x').addEventListener('click', () => { a.audio.ui('back'); $(id).classList.add('hidden'); });
     // waves: the slider moves live, the - / + buttons step by 5
     const setW = (n, snd) => { const v = Math.max(WAVES.min, Math.min(WAVES.max, Math.round(n / WAVES.step) * WAVES.step)); if (v === a.sel.waves) return this.renderWaves(); a.setSel({ waves: v }); if (snd) a.audio.ui('click'); this.renderWaves(); };
     $('wRange').addEventListener('input', () => setW(+$('wRange').value, false));
@@ -188,10 +190,10 @@ export class Lobby {
     const sw = $('pColors'); COLORS.forEach(c => { const b = document.createElement('button'); b.style.background = c; b.dataset.c = c; b.addEventListener('click', () => { a.me.color = c; a.save.set('color', c); a.net.updateProfile(); this.refresh(); this.renderParty(); a.audio.ui('click'); }); sw.appendChild(b); });
   }
   // coins, and how many new pieces of armor wait in your bag
-  renderCoins() { const s = this.app.save, n = s.newCount; $('lCoins').textContent = s.coins.toLocaleString(); $('invNew').textContent = n ? String(n) : ''; if (this.app.stats) this.app.stats.badge(); }
+  renderCoins() { const s = this.app.save, n = s.newCount; $('lCoins').textContent = s.coins.toLocaleString(); $('invNew').textContent = n ? String(n) : ''; if (this.app.stats) this.app.stats.badge(); this.storyBadge(); }
   renderSummary() {
     const s = this.app.sel, M = MAPS[s.map];
-    $('lSummary').innerHTML = `<span class="mapdot ${s.map}"></span><div><b>${esc(M.name)}</b><small>${s.mode === 'infinity' ? 'Infinity Mode' : s.mode === 'rush' ? 'Boss Rush · ' + DIFF[s.diff].name + ' · all 10 bosses' : DIFF[s.diff].name + ' · ' + (s.waves || DIFF[s.diff].waves) + ' waves + boss'}</small></div><i>›</i>`;
+    $('lSummary').innerHTML = `<span class="mapdot ${s.map}"></span><div><b>${esc(M.name)}</b><small>${s.mode === 'infinity' ? 'Infinity Mode' : s.mode === 'final' ? 'Final Battle · ' + DIFF[s.diff].name + ' · the Void Pod' : s.mode === 'rush' ? 'Boss Rush · ' + DIFF[s.diff].name + ' · all 10 bosses' : DIFF[s.diff].name + ' · ' + (s.waves || DIFF[s.diff].waves) + ' waves + boss'}</small></div><i>›</i>`;
   }
   // a short message under the Play button (toasts only show in a run)
   note(text) { this.noteTxt = text; this.noteT = performance.now() + 4500; this.renderPlay(); clearTimeout(this.noteTm); this.noteTm = setTimeout(() => this.renderPlay(), 4600); }
@@ -227,12 +229,15 @@ export class Lobby {
       box.appendChild(b);
     }
     const modes = $('modeBtns'); modes.innerHTML = '';
-    for (const [m, label, sub] of [['normal', 'Dungeon', 'Rooms of waves, a boss every 10 waves and a final boss'], ['infinity', 'Infinity', 'Endless waves and a tougher boss every 10 waves'], ['rush', 'Boss Rush', 'All 10 bosses, one after the other. Each one is tougher!']]) {
-      const b = document.createElement('button'); b.className = 'opt' + (s.mode === m ? ' on' : ''); b.disabled = !canPick; b.innerHTML = `<b>${label}</b><small>${sub}</small>`;
+    const fo = finalOpen(a.save) || s.mode === 'final';      // in a party the leader's story decides
+    for (const [m, label, sub] of [['normal', 'Dungeon', 'Rooms of waves, a boss every 10 waves and a final boss'], ['infinity', 'Infinity', 'Endless waves and a tougher boss every 10 waves'], ['rush', 'Boss Rush', 'All 10 bosses, one after the other. Each one is tougher!'],
+      ['final', fo ? 'Final Battle' : '🔒 Final Battle', fo ? "The story's last boss: the Void Pod, in the Void. Win the Star Crown!" : 'Beat the Void Rift in Dungeon mode to unlock the last chapter of the story']]) {
+      const b = document.createElement('button'); b.className = 'opt' + (m === 'final' ? ' final' : '') + (s.mode === m ? ' on' : ''); b.disabled = !canPick || (m === 'final' && !fo); b.innerHTML = `<b>${label}</b><small>${sub}</small>`;
       b.addEventListener('click', () => { a.setSel({ mode: m }); a.audio.ui('click'); this.renderMap(); }); modes.appendChild(b);
     }
     const diffs = $('diffBtns'); diffs.innerHTML = ''; diffs.classList.toggle('hidden', s.mode === 'infinity'); $('diffLabel').classList.toggle('hidden', s.mode === 'infinity');
-    const info = s.mode === 'rush' ? { easy: 'Weaker bosses that hit softer.', medium: 'The real thing: every boss at full strength by the end.', hard: 'Tougher bosses that hit harder. For heroes only!' }
+    const info = s.mode === 'final' ? { easy: 'A weaker Void Pod that hits softer.', medium: 'The real final battle.', hard: 'The Void Pod at full fury. The biggest reward!' }
+      : s.mode === 'rush' ? { easy: 'Weaker bosses that hit softer.', medium: 'The real thing: every boss at full strength by the end.', hard: 'Tougher bosses that hit harder. For heroes only!' }
       : { easy: 'Fewer, weaker and slower peas. Standard: 20 waves.', medium: 'The real dungeon. Spitters, biters and brutes. Standard: 30 waves.', hard: 'Huge hordes, elite peas, brutes from wave 6. Standard: 40 waves.' };
     for (const d of ['easy', 'medium', 'hard']) {
       const b = document.createElement('button'); b.className = 'opt ' + d + (s.diff === d ? ' on' : ''); b.disabled = !canPick; b.innerHTML = `<b>${DIFF[d].name}</b><small>${info[d]}</small>`;
@@ -253,6 +258,40 @@ export class Lobby {
       const b = document.createElement('button'); b.className = (v === n ? 'on' : '') + (v === std ? ' std' : ''); b.textContent = v + (v === std ? ' (standard)' : ''); b.disabled = !canPick;
       b.addEventListener('click', () => { if (v === a.sel.waves) return; a.setSel({ waves: v }); a.audio.ui('click'); this.renderWaves(); }); box.appendChild(b);
     }
+  }
+  // ----- the Story book: every chapter you have unlocked, and the Final Battle -----
+  storyBadge() {
+    const s = this.app.save, n = storyNew(s), open = STORY.filter(c => c.map && storyOpen(s, c.id)).length;
+    $('storyNew').textContent = n ? String(n) : '';
+    $('bStorySub').textContent = s.d.story.won > 0 ? 'The End ✓ · watch it all again' : finalOpen(s) ? 'The Final Battle awaits!' : open ? `${open} of 10 chapters unlocked` : 'Why are the peas zombies?';
+  }
+  openStory() {
+    for (const id of ['mapPanel', 'partyPanel']) $(id).classList.add('hidden');
+    $('storyPanel').classList.remove('hidden'); this.renderStory();
+  }
+  renderStory() {
+    const a = this.app, s = a.save, S = s.d.story;
+    $('storyList').innerHTML = STORY.map(c => {
+      const open = storyOpen(s, c.id), seen = S.seen.includes(c.id), where = c.map ? MAPS[c.map].name : c.sub;
+      const lock = c.id === 'ending' ? 'Win the Final Battle' : 'Beat ' + (c.map ? MAPS[c.map].name : '') + ' in Dungeon mode';
+      return `<button class="stch${open && !seen ? ' new' : ''}" data-id="${c.id}"${open ? '' : ' disabled'}><small>${esc(c.top)}</small><b>${open ? esc(c.name) : '???'}</b><span>${esc(where)}</span><span class="go">${open ? (seen ? 'Watch again' : 'Watch') : esc(lock)}</span></button>`;
+    }).join('');
+    for (const b of $('storyList').querySelectorAll('.stch')) b.addEventListener('click', () => this.watch(b.dataset.id));
+    // the Final Battle
+    const fo = finalOpen(s), canPick = !a.net.code || a.net.leader, F = $('storyFinal'), won = S.won | 0;
+    F.className = 'stfinal' + (fo ? ' top' : ' locked');
+    if (fo) $('storyList').before(F); else $('storyList').after(F);      // once it is open, the Final Battle comes first (no scrolling to find it)
+    F.innerHTML = `<span class="fi">${fo ? '🌌' : '🔒'}</span><div><b>Final Battle: The Void Pod</b><small>${!fo ? 'Watch Chapter 10 to unlock it: beat the Void Rift in Dungeon mode.'
+      : won ? `Beaten ${won} time${won > 1 ? 's' : ''} · Star Crown unlocked ✓ · first win on each difficulty gives a big coin prize` : 'Two gifts from Professor Pod, then the biggest boss of all. Win the STAR CROWN!'}</small></div>`
+      + (fo ? `<button class="btn ${a.sel.mode === 'final' ? 'ghost' : 'purple'}" id="stFinalGo"${canPick && a.sel.mode !== 'final' ? '' : ' disabled'}>${a.sel.mode === 'final' ? 'CHOSEN ✓' : canPick ? 'CHOOSE' : 'LEADER PICKS'}</button>` : '');
+    const go = $('stFinalGo');
+    if (go) go.addEventListener('click', () => { a.setSel({ mode: 'final' }); a.audio.ui('equip'); $('storyPanel').classList.add('hidden'); this.note('Final Battle chosen. Press PLAY when you are ready!'); });
+  }
+  watch(id) {
+    const a = this.app; if (a.story.on) return;
+    const me = { color: a.me.color, wid: a.me.wid, arm: a.me.arm, cos: a.me.cos, name: a.me.name }, cast = [me, ...a.partyList().filter(p => p.id !== a.me.id)];
+    a.audio.ui('click');
+    if (a.story.play(id, { cast, onEnd: () => { this.renderStory(); this.storyBadge(); } })) this.storyBadge();
   }
   // ----- party -----
   openParty() { $('partyPanel').classList.remove('hidden'); $('mapPanel').classList.add('hidden'); this.renderParty(); }

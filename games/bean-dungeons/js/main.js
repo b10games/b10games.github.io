@@ -22,6 +22,7 @@ import { cleanCos } from './cosmetics.js';
 import { Wardrobe } from './wardrobe.js';
 import { Emotes } from './emotes.js';
 import { StatsPage } from './stats.js';
+import { Story, finalOpen } from './story.js';
 
 class App {
   constructor() {
@@ -35,10 +36,11 @@ class App {
     this.me = { id: Math.random().toString(36).slice(2, 10), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false, arm: packArmor(this.save.equipped()), wl: this.save.wlvl(this.save.d.wid), cos: cleanCos(this.save.d.cos), lv: this.save.level };
     this.net = new Net(this.me);
     this.sel = { map: MAPS[this.save.d.map] ? this.save.d.map : 'crystal', mode: cleanMode(this.save.d.mode), diff: DIFF[this.save.d.diff] ? this.save.d.diff : 'medium' };
+    if (this.sel.mode === 'final') { if (finalOpen(this.save)) this.sel.map = 'void'; else this.sel.mode = 'normal'; }
     this.sel.waves = runWaves(this.sel.diff, this.save.d.waves);
     this.settings = S; this.game = null; this.lastCfg = null;
     this.lobby = new Lobby(this); this.shop = new Shop(this); this.inv = new Inventory(this); this.tut = new Tutorial(this);
-    this.ward = new Wardrobe(this); this.emotes = new Emotes(this); this.stats = new StatsPage(this);
+    this.ward = new Wardrobe(this); this.emotes = new Emotes(this); this.stats = new StatsPage(this); this.story = new Story(this);
     this.bindNet(); this.bindSettings();
     addEventListener('resize', () => this.resize()); this.resize();
     document.body.classList.toggle('touch', TOUCH);
@@ -64,6 +66,12 @@ class App {
     this.stage.post.adapt(now);
   }
   tick(rdt, draw = true) {
+    // a story film: it has a stage of its own and covers everything (a finished run behind it keeps going quietly)
+    if (this.story.on) {
+      try { if (this.game) this.game.update(rdt); } catch (e) { console.error(e); }
+      this.story.update(rdt);
+      if (this.story.on) { if (draw) { try { this.story.render(); } catch (e) { console.error(e); } } return; }
+    }
     try {
       if (this.game) this.game.update(rdt);
       else if (this.shop.on) this.shop.update(rdt);
@@ -79,6 +87,9 @@ class App {
   setSel(o) {
     if (this.net.code && !this.net.leader) return;
     const S = this.sel, std = DIFF[S.diff] ? DIFF[S.diff].waves : 30;
+    // the Final Battle is always in the Void, and only once the story has got there; another dungeon means Dungeon mode again
+    if (o.mode === 'final') { if (!finalOpen(this.save)) return; o = { ...o, map: 'void' }; }
+    else if (o.map && o.map !== 'void' && S.mode === 'final' && !o.mode) o = { ...o, mode: 'normal' };
     // a wave count nobody changed follows the difficulty's standard (20 / 30 / 40); a picked one stays
     if (o.diff && DIFF[o.diff] && o.waves === undefined && S.waves === std) o = { ...o, waves: DIFF[o.diff].waves };
     if (o.waves !== undefined) o = { ...o, waves: runWaves(o.diff || S.diff, o.waves) };
@@ -98,6 +109,8 @@ class App {
     this.audio.init(); const n = this.net;
     if (n.code && !n.leader && n.live) { this.watchRun(); return; }     // your party is in a dungeon: watch them
     if (n.code && !n.leader) { this.me.ready = !this.me.ready; n.updateProfile(); this.lobby.refresh(); this.audio.ui(this.me.ready ? 'ready' : 'click'); return; }
+    // the story's prologue plays before your first solo run (it can be skipped, and watched again in the Story book)
+    if (!n.code && !window.__noIntro && !this.save.d.story.seen.includes('prologue') && this.story.play('prologue', { onEnd: () => { if (!this.game && !this.net.code) this.pressPlay(); else this.lobby.refresh(); } })) return;
     const party = this.partyList();
     const cfg = { ...this.sel, seed: (Math.random() * 1e9) | 0, party };
     if (n.code) n.send({ t: 'start', cfg });
@@ -105,13 +118,14 @@ class App {
   }
   // leave the lobby, the shop and every panel for a dungeon
   leaveMenus() {
+    if (this.story.on) this.story.finish(true, true);       // a run starts: a film you were watching stops
     if (this.game) this.endGame();
     this.watchReq = 0; clearTimeout(this.watchTimer);
     if (this.shop.on) { this.shop.on = false; this.shop.grp.visible = false; $('shop').classList.add('hidden'); this.shop.clearPeas(); }
     if (this.inv.on) this.inv.close(true);
     if (this.ward.on) this.ward.close(true);
     this.emotes.closeWheel();
-    for (const id of ['mapPanel', 'partyPanel', 'settings', 'statsPanel']) $(id).classList.add('hidden');
+    for (const id of ['mapPanel', 'partyPanel', 'settings', 'statsPanel', 'storyPanel']) $(id).classList.add('hidden');
     this.lobby.hide(); this.stage.cam.clearViewOffset(); this.stage.cineCam = null;
   }
   startRun(cfg) {
@@ -271,7 +285,7 @@ class App {
   setQuality(q) {
     if (!GFX[q] || q === this.q) return;
     this.q = q; this.save.setting('q', q); setBeanDetail(GFX[q].beanDetail);
-    this.renderer.setPixelRatio(pixelRatio(q)); this.stage.setQuality(q); if (this.inv.pv) this.inv.pv.setQuality(q); this.resize();
+    this.renderer.setPixelRatio(pixelRatio(q)); this.stage.setQuality(q); if (this.inv.pv) this.inv.pv.setQuality(q); this.story.setQuality(q); this.resize();
     this.ui.toast('Graphics: ' + GFX[q].name); this.audio.ui('click');
   }
 }

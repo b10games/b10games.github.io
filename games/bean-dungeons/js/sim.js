@@ -92,7 +92,9 @@ export const RUSH_N = 10;
 export const rushHp = n => 0.24 + 0.084 * (clamp(n, 1, RUSH_N) - 1);
 export const rushDmg = n => 0.8 + 0.035 * (clamp(n, 1, RUSH_N) - 1);
 export const rushWave = n => 3 * clamp(n, 1, RUSH_N);
-export const ARENA_MODES = ['infinity', 'rush'];      // the modes played in one big arena instead of a chain of rooms
+export const ARENA_MODES = ['infinity', 'rush', 'final'];      // the modes played in one big arena instead of a chain of rooms
+// the Final Battle (the story's end): Professor Pod gives the party a few gifts (upgrade picks), then the Void Pod comes
+export const FINAL_GIFTS = 2, FINAL_LVL = 6;     // the Void Pod fights like a level 6 boss (quicker, more minions, an extra move)
 
 export class Sim {
   // o: { map, mode: 'normal'|'infinity', diff, waves, seed, players: [{ id }] }, emit(type, data)
@@ -103,10 +105,10 @@ export class Sim {
     this.R = rng(o.seed || 1234); this.LR = rng(((o.seed || 1234) ^ 0x5bd1e995) >>> 0); this.t = 0; this.nextId = 1; this.eliteWave = false;
     this.enemies = []; this.proj = []; this.queue = []; this.byId = new Map();
     this.P = new Map(); for (const p of o.players) this.addPlayer(p.id);
-    this.rush = this.mode === 'rush'; const arena = ARENA_MODES.includes(this.mode);
+    this.rush = this.mode === 'rush'; this.final = this.mode === 'final'; this.gifts = 0; const arena = ARENA_MODES.includes(this.mode);
     this.phase = arena ? 'fight' : 'explore'; this.room = arena ? 0 : 1;
     this.wave = 0; this.roomWave = 0; this.waveT = arena ? 2.5 : -1; this.coins = 0; this.kills = 0; this.boss = null; this.paused = false;
-    this.totalWaves = this.mode === 'infinity' ? Infinity : this.rush ? RUSH_N : runWaves(o.diff, o.waves);
+    this.totalWaves = this.mode === 'infinity' ? Infinity : this.rush ? RUSH_N : this.final ? 1 : runWaves(o.diff, o.waves);
     this.plan = arena ? null : wavePlan(this.totalWaves);
     // fewer waves mean fewer upgrade picks before the boss, so the boss gets a little weaker (and tougher after long runs)
     this.wavesK = arena ? 1 : clamp(Math.pow(this.totalWaves / this.D.waves, 0.3), 0.62, 1.5);
@@ -159,6 +161,7 @@ export class Sim {
     this.waveT = 0; this.wave++; this.roomWave++;
     const w = this.wave, D = this.D, inf = this.mode === 'infinity', S = this.S = this.scale();
     if (this.rush) return this.rushBoss(w);
+    if (this.final) return this.finalStep();
     if (w % 10 === 0) return this.bossWave(w);
     // early waves are small and friendly; later ones grow, and harder maps and bigger parties bring more
     let budget = Math.round((inf ? 5 + w * 1.5 : 4 + w * 1.15) * S.count);
@@ -199,6 +202,14 @@ export class Sim {
     this.emit('wave', { wave: n, total: RUSH_N, roomWave: n, perRoom: 0, room: this.room, n: 1, elite: false, boss: 1, rush: 1 });
     this.emit('bossroom', { room: this.room, kind: BOSS_ORDER[(n - 1) % BOSS_ORDER.length], form: '', cyc: 0, lvl: n, wave: n, rush: 1 });
   }
+  // the Final Battle: first Professor Pod's gifts (one pick each), then the Void Pod climbs out of the Void
+  finalStep() {
+    this.eliteWave = false;
+    if (this.gifts < FINAL_GIFTS) { this.gifts++; this.wave = 0; this.roomWave = 0; this.paused = true; this.after = 'next'; this.emit('upgrade', { wave: this.gifts, gift: this.gifts }); return; }
+    this.wave = 1; this.roomWave = 1;
+    this.emit('wave', { wave: 1, total: 1, roomWave: 1, perRoom: 0, room: this.room, n: 1, elite: false, boss: 1, final: 1 });
+    this.emit('bossroom', { room: this.room, kind: 'voidpod', form: '', cyc: 0, lvl: FINAL_LVL, wave: 0, story: 1 });
+  }
   waveDone() {
     const w = this.wave, inf = this.mode === 'infinity';
     if (this.rush) {      // Boss Rush: a boss is down. Coins, fallen friends get back up, everybody heals a bit (on their own screen) and picks an upgrade
@@ -216,7 +227,7 @@ export class Sim {
     roomDone ? this.clearRoom() : (this.waveT = 2.4);
   }
   // called when every player has picked an upgrade
-  resume() { if (!this.paused) return; this.paused = false; if (this.after === 'clear') this.clearRoom(); else this.waveT = this.rush ? 3.2 : 1.6; this.after = null; }
+  resume() { if (!this.paused) return; this.paused = false; if (this.after === 'clear') this.clearRoom(); else this.waveT = this.rush ? 3.2 : this.final ? (this.gifts < FINAL_GIFTS ? 0.5 : 2.4) : 1.6; this.after = null; }
   clearRoom() {
     const map = this.map, rm = map.rooms[this.room];
     for (const gi of [rm.gIn, rm.gOut]) if (gi !== undefined) map.gates[gi].closed = false;

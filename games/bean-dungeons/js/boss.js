@@ -45,8 +45,15 @@ export const BOSSES = {
   // the last boss: a black hole, a sweeping void beam, spirals of stars, rings of void and a step through a rift
   emperor: { look: 'emperor', name: 'The Void Emperor', title: 'Ruler of the Endless Void', model: 1, scale: 3.4, hp: 11800, dmg: 42, spd: 2.4, r: 1.6, coin: 300, gapK: 0.88, pcol: ['#ff7af0', '#fff0ff'],
     tint: [0.42, 0.18, 0.62, 0.42], cols: ['#fbe8ff', '#d86bff', '#3a0a6a'], elem: 'void', spike: ['#2a1a3a', '#d84aff'], moves: ['blink', 'pull', 'burst', 'beam', 'ripple', 'rain'], minions: ['biter', 'spitter'],
-    names: { blink: 'Rift Step', pull: 'Black Hole', burst: 'Star Spiral', beam: 'Void Beam', ripple: 'Void Rings', rain: 'Starfall' } }
+    names: { blink: 'Rift Step', pull: 'Black Hole', burst: 'Star Spiral', beam: 'Void Beam', ripple: 'Void Rings', rain: 'Starfall' } },
+  // the story's last boss (only in the Final Battle): the fallen star, grown into a giant pea pod. Collapse pulls the light
+  // out of the arena: only the gold circles stay safe. Plus gravity, seed storms, beams, shockwaves and falling stars
+  voidpod: { look: 'voidpod', name: 'The Void Pod', title: 'The Fallen Star', model: 1, scale: 3.6, hp: 16000, dmg: 44, spd: 2.2, r: 1.75, coin: 600, gapK: 0.86, pcol: ['#ff7af0', '#fff0ff'],
+    tint: [0.34, 0.1, 0.5, 0.5], cols: ['#fff0ff', '#ff6af0', '#3a0a6a'], elem: 'void', spike: ['#2a0f40', '#e070ff'], moves: ['collapse', 'pull', 'burst', 'beam', 'ripple', 'rain', 'cross'], minions: ['biter', 'flyer'],
+    names: { collapse: 'Collapse: get into the light!', pull: 'Star Gravity', burst: 'Seed Storm', beam: 'Void Beams', ripple: 'Shockwaves', rain: 'Falling Stars', cross: 'Thorn Cross' } }
 };
+// the Final Battle's boss: its health (x the dungeon's scaling) and hits, tuned for a party with two of Professor Pod's gifts
+export const FINAL_HP = 0.62, FINAL_DMG = 1.05;
 const INTRO = 3.0;
 // ----- boss forms: once every boss has been fought, they come back looking different -----
 // pre: the name, tint: the pea's skin, cols: its effects, mat/em/glow: the armour's new colours, extra: the form's own parts
@@ -132,8 +139,9 @@ class BossBrain {
     // boss wave before it.
     const S = this.SC = sim.scale(), last = isFinite(sim.totalWaves) ? Math.floor(sim.totalWaves / 10) * 10 : 0;
     let hp, dk;
-    this.final = !!(sim.rush && lvl >= RUSH_N);     // Boss Rush: the tenth boss ends the run
-    if (sim.rush) { hp = def.hp * S.bossHp * rushHp(lvl); dk = rushDmg(lvl); }
+    this.final = !!(sim.rush && lvl >= RUSH_N) || !!d.story;     // Boss Rush: the tenth boss ends the run; so does the Final Battle's
+    if (d.story) { hp = def.hp * S.bossHp * FINAL_HP; dk = FINAL_DMG; }
+    else if (sim.rush) { hp = def.hp * S.bossHp * rushHp(lvl); dk = rushDmg(lvl); }
     else if (wave) { hp = 1.6 * waveHp(sim, wave); dk = 0.8 * waveDmg(sim, wave); }
     else { hp = def.hp * S.bossHp * (sim.wavesK || 1); dk = 1; if (last) { hp = Math.max(hp, 1.3 * 1.6 * waveHp(sim, last)); dk = Math.max(1, 0.85 * waveDmg(sim, last)); } }
     hp = Math.round(hp);
@@ -218,7 +226,7 @@ class BossBrain {
   choose(e, p, d) {
     const W = { slam: d < 6.5 ? 4 : 0.4, line: 2.2, rain: this.phase > 1 ? 2.4 : 1.4, charge: d > 7 ? 3 : 0.7, sweep: d < 7.5 ? 3 : 0.5, spit: d > 5 ? 2.6 : 1,
       nova: d < 4.5 ? 1 : 2.8, blink: d > 6 ? 3.4 : 1.1, skulls: d > 5 ? 2.6 : 1.2,
-      ripple: 2.6, pull: d < 9 ? 2.4 : 1.6, beam: d < 10 ? 2.6 : 1.6, cross: 2.6, bolts: d > 5 ? 3 : 1.8, burst: 2.4 };
+      ripple: 2.6, pull: d < 9 ? 2.4 : 1.6, beam: d < 10 ? 2.6 : 1.6, cross: 2.6, bolts: d > 5 ? 3 : 1.8, burst: 2.4, collapse: this.phase > 1 ? 3 : 1.8 };
     const opts = this.moves.filter(m => m !== this.last);
     let tot = 0; for (const m of opts) tot += W[m]; let r = Math.random() * tot, mv = opts[0];
     for (const m of opts) { r -= W[m]; if (r <= 0) { mv = m; break; } }
@@ -280,6 +288,15 @@ class BossBrain {
       this.T = 0.55 / k; this.S = { n: [4, 5, 6][this.phase - 1], gap: [0.5, 0.44, 0.38][this.phase - 1] };
     } else if (mv === 'burst') {      // rings of projectiles in every direction, each ring turned a little: weave between them
       this.T = 0.6 / k; this.S = { n: [10, 12, 14][this.phase - 1], v: this.phase > 2 ? 4 : 3 };
+    } else if (mv === 'collapse') {   // the light drains out of the arena: get into a gold circle before it goes dark
+      const R = this.rm, pl = this.players(), r = this.phase > 2 ? 2.1 : 2.5, pts = [], map = this.g.map;
+      const ok = (x, z) => map.sample(x, z) > r * 0.6 + 0.5 && Math.hypot(x - e.x, z - e.z) > e.r + r + 1.2 && pts.every(o => Math.hypot(o[0] - x, o[1] - z) > r * 2.2);
+      // a circle a few steps from each player (you have to move to it), and one more somewhere in the arena
+      for (const q of pl) for (let i = 0; i < 24; i++) { const a = Math.random() * TAU, dd = 3.2 + Math.random() * 3, x = q.x + Math.sin(a) * dd, z = q.z + Math.cos(a) * dd; if (ok(x, z)) { pts.push([x, z]); break; } }
+      for (let i = 0; i < 40 && pts.length < pl.length + 1; i++) { const a = Math.random() * TAU, rr = Math.sqrt(Math.random()) * 0.8, x = R.x + Math.cos(a) * R.rx * rr, z = R.z + Math.sin(a) * R.rz * rr; if (ok(x, z)) pts.push([x, z]); }
+      this.T = 2.5 / Math.sqrt(k); this.S = { pts, r };
+      for (const [x, z] of pts) this.sim.emit('tele', { shape: 'circle', x, z, r, dur: this.T, col: '#ffd23f' });
+      this.emit({ a: 'collapse', x: e.x, z: e.z, pts, r, dur: this.T });
     }
     this.emit({ a: 'wind', mv, dur: this.T, name: this.def.names[mv] || EXTRA_NAMES[mv] });
   }
@@ -326,6 +343,10 @@ class BossBrain {
       }
       this.emit({ a: 'skulls', x: e.x, z: e.z });
       this.T = 0.75 / k;
+    } else if (mv === 'collapse') {   // everybody outside the light is hit (your own screen has the last word on where you stood)
+      this.emit({ a: 'collapsehit', x: e.x, z: e.z, pts: S.pts, r: S.r });
+      for (const q of this.players()) if (!S.pts.some(([x, z]) => Math.hypot(q.x - x, q.z - z) < S.r + 0.8)) this.sim.emit('phit', { pid: q.id, dmg: this.dmg(1.25), x: e.x, z: e.z, r: 999, kind: 'nova', id: e.id, kb: 5, elem: 'void', safe: S.pts, sr: S.r });
+      this.T = 1.1 / k;
     } else if (mv === 'ripple') {
       const R = this.rm, n = [3, 4, 5][this.phase - 1], spd = 6.4 + 0.8 * (k - 1), gapW = 3.6, w = 0.5, pl = this.players();
       const Rmax = Math.hypot(Math.abs(S.x - R.x) + R.rx, Math.abs(S.z - R.z) + R.rz) + 1;
@@ -476,8 +497,8 @@ class BossView {
   constructor(game, def, d) {
     const lvl = Math.max(1, d.lvl | 0);
     this.g = game; this.def = def; this.name = def.name; this.hpf = 1; this.shield = false; this.enraged = false; this.stunned = false; this.wave = d.wave | 0; this.lvl = lvl;
-    this.rush = !!d.rush; this.final = this.rush && lvl >= RUSH_N;
-    this.title = this.rush ? `Boss Rush · boss ${lvl} of ${RUSH_N}` : this.wave ? `Boss wave ${this.wave} · level ${lvl}` : lvl > 1 ? `${def.title} · level ${lvl}` : def.title;
+    this.rush = !!d.rush; this.story = !!d.story; this.final = (this.rush && lvl >= RUSH_N) || this.story; this.darkK = 0; this.darkT = 0;
+    this.title = this.story ? 'The Final Battle · ' + def.title : this.rush ? `Boss Rush · boss ${lvl} of ${RUSH_N}` : this.wave ? `Boss wave ${this.wave} · level ${lvl}` : lvl > 1 ? `${def.title} · level ${lvl}` : def.title;
     this.introT = INTRO; this.deathT = -1; this.timers = []; this.e = null; this.cols = def.cols; this.dead = false;
     this.grp = new THREE.Group(); this.mid = new THREE.Group(); this.body = new THREE.Group(); this.grp.add(this.mid); this.mid.add(this.body);
     this.parts = []; this.spin = []; this.puffs = []; this.rips = []; this.beams = []; this.myRifts = []; this.build(def); if (def.F) this.formLook(def.F); game.stage.scene.add(this.grp); this.grp.visible = false;
@@ -646,6 +667,37 @@ class BossView {
       }
       this.orbit = new THREE.Group(); this.orbit.position.y = 0.95; this.body.add(this.orbit); this.orbCol = '#ff8af0';
       for (let i = 0; i < 5; i++) { const o = new THREE.Mesh(cr, i % 2 ? glow : glowW); fxLayer(o); const a = i * TAU / 5; o.position.set(Math.cos(a) * 0.9, Math.sin(i * 2.1) * 0.14, Math.sin(a) * 0.9); this.orbit.add(o); this.parts.push(o); }
+    } else if (def.look === 'voidpod') {
+      // The Void Pod: two dark pod shells around the body with glowing veins, the star on its brow, a curling stem and seeds circling it
+      const shell = new THREE.MeshToonMaterial({ color: '#3a1656', emissive: new THREE.Color('#3a0a5a'), emissiveIntensity: 0.45, side: THREE.DoubleSide }), vein = G('#ff6af0'), veinW = G('#fff0ff'), dark = T('#2a0f40', { emissive: '#1a0430', ei: 0.3 });
+      this.shells = [];
+      for (const s of [-1, 1]) {
+        const piv = new THREE.Group(); piv.position.set(0, 0.74, 0); this.body.add(piv); this.shells.push({ g: piv, s });
+        const geo = new THREE.SphereGeometry(0.64, 26, 16, s < 0 ? -Math.PI / 2 : Math.PI / 2 + 0.55, Math.PI - 0.55), m = new THREE.Mesh(geo, shell);
+        m.scale.set(1, 1.22, 1.05); m.castShadow = true; piv.add(m); this.parts.push(m);
+        for (let i = 0; i < 3; i++) {     // veins: lines down the shell, from the top to the bottom
+          const az = s * (1.25 + i * 0.55), pts = [];
+          for (let k = 0; k <= 10; k++) { const th = 0.35 + k / 10 * 2.4; pts.push(new THREE.Vector3(Math.sin(az) * Math.sin(th) * 0.655, Math.cos(th) * 0.655 * 1.22, Math.cos(az) * Math.sin(th) * 0.655 * 1.05)); }
+          const v = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.016, 5), i === 1 ? veinW : vein); fxLayer(v); piv.add(v); this.parts.push(v);
+        }
+      }
+      // the star on its brow, in a halo
+      const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + Math.PI / 2, q = i % 2 ? 0.07 : 0.16; if (i) sh.lineTo(Math.cos(a) * q, Math.sin(a) * q); else sh.moveTo(Math.cos(a) * q, Math.sin(a) * q); }
+      const sg = new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }); sg.center();
+      const star = add(sg, veinW, true); star.position.set(0, 1.06, 0.43); star.rotation.x = -0.35; this.spin.push({ m: star, ax: 'z', v: 0.8 });
+      const halo = add(new THREE.SphereGeometry(0.2, 14, 10), G('#ff6af0', { add: true, opacity: 0.35 }), true); halo.position.copy(star.position);
+      // the curling stem on top
+      const stem = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 1.38, -0.05), new THREE.Vector3(0.05, 1.62, -0.1), new THREE.Vector3(0.28, 1.74, 0.02), new THREE.Vector3(0.36, 1.6, 0.16), new THREE.Vector3(0.24, 1.52, 0.18)]), 20, 0.05, 7);
+      add(stem, dark);
+      // dark seeds with glowing eyes, circling it
+      this.orbit = new THREE.Group(); this.orbit.position.y = 0.95; this.body.add(this.orbit); this.orbCol = '#ff6af0';
+      for (let i = 0; i < 5; i++) {
+        const a = i * TAU / 5, o = new THREE.Group(); o.position.set(Math.cos(a) * 0.98, Math.sin(i * 2.1) * 0.16, Math.sin(a) * 0.98); this.orbit.add(o);
+        const sd = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 9), dark); sd.castShadow = true; o.add(sd); this.parts.push(sd);
+        for (const ex of [-1, 1]) { const ey = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), vein); ey.position.set(ex * 0.04, 0.02, 0.085); fxLayer(ey); o.add(ey); this.parts.push(ey); }
+        o.lookAt(0, o.position.y, 0); o.rotateY(Math.PI);
+      }
+      this.puffs.push({ o: star, rate: 10, mk: p => ({ x: p.x + rand(-0.5, 0.5), y: p.y + rand(-0.4, 0.5), z: p.z + rand(-0.5, 0.5), vy: rand(0.3, 0.9), life: 0.7, s0: 0.35, s1: 0.03, col: Math.random() < 0.5 ? '#ffb0ff' : '#ffffff', f: PF.star, vr: rand(-3, 3) }) });
     } else {
       // Magma Pea Behemoth: cooled lava plates with glowing cracks and two horns
       const plate = rockGeo(0.2, 11, 0, 0.55), horn = new THREE.ConeGeometry(0.07, 0.38, 7); horn.translate(0, 0.19, 0);
@@ -732,6 +784,9 @@ class BossView {
       this.shK = damp(this.shK, this.shield ? 1 : 0, 6, rdt); this.shMat.uniforms.alpha.value = this.shK * (0.8 + 0.2 * Math.sin(g.time * 6)); this.shMat.uniforms.time.value = g.time; this.shMesh.visible = this.shK > 0.01;
       if (this.orbit) { this.orbit.rotation.y += gdt * 1.7; if (Math.random() < gdt * 12) { const o = this.orbit.children[(Math.random() * 3) | 0], wp = _p; o.getWorldPosition(wp); fx.spawn({ x: wp.x, y: wp.y, z: wp.z, vy: rand(0.2, 0.6), life: 0.6, s0: 0.35, s1: 0.05, col: this.orbCol || '#7dffb0', f: 7 }); } }
       for (const s of this.spin) s.m.rotation[s.ax] += s.v * gdt;
+      if (this.shells) { const open = clamp(0.12 + Math.max(0, e.atk) * 0.5 + (1 - this.hpf) * 0.25 + (this.enraged ? 0.12 + 0.05 * Math.sin(g.time * 7) : 0), 0, 0.85); for (const S of this.shells) S.g.rotation.y = damp(S.g.rotation.y, S.s * open, 6, gdt); }
+      // Collapse: the arena goes dark until the blast (the gold circles keep their light)
+      this.darkT = Math.max(0, this.darkT - gdt); this.darkK = damp(this.darkK, this.darkT > 0 ? 0.42 : 0, this.darkT > 0 ? 1.6 : 5, gdt);
       if (this.grp.visible && !this.dead) {
         for (const p of this.puffs) if (Math.random() < gdt * p.rate) { p.o.getWorldPosition(_p); fx.spawn(p.mk(_p)); }
         // lightning flickering inside the storm cloud
@@ -775,6 +830,17 @@ class BossView {
       case 'roar':
         sfx('roar', d.x, d.z, 1.2); g.shake(0.9, d.x, d.z, false); fx.ring({ x: d.x, z: d.z, r0: 1, r1: 12, dur: 0.8, cols: C, a: 0.8 }); fx.burst('dust', d.x, 0, d.z, { n: 24, scale: 2 });
         g.ui.toast(this.name + ' wakes up!'); break;
+      case 'collapse': {     // the light drains into the Void Pod; pillars of gold light mark the safe spots
+        this.darkT = d.dur;
+        for (const [x, z] of d.pts) { fx.light({ x, y: 2.6, z, col: '#ffd23f', i: 7, d: d.r * 3.4, dur: d.dur + 0.3 }); for (let i = 0; i * 0.42 < d.dur; i++) this.later(i * 0.42, () => fx.pillar({ x, z, r: d.r * 0.85, h: 10, dur: 0.85, col: '#ffd23f', rim: '#fff8d8', a: 0.75 })); }
+        for (let i = 0; i < 14; i++) this.later(i * d.dur / 14, () => { if (!e) return; for (let k = 0; k < 6; k++) { const a = rand(0, TAU), rr = rand(7, 14), sp = rr / 0.9; fx.spawn({ x: e.x + Math.sin(a) * rr, y: rand(0.5, 3.5), z: e.z + Math.cos(a) * rr, vx: -Math.sin(a) * sp, vy: 0.6, vz: -Math.cos(a) * sp, life: 0.9, s0: 0.3, s1: 0.06, col: k % 2 ? '#ffe9a0' : '#ffffff', f: PF.star, vr: rand(-4, 4) }); } });
+        g.ui.toast('Get into a gold circle!'); sfx('ultriser', d.x, d.z, 1); sfx('void', d.x, d.z, 1); sfx('rumble', d.x, d.z, 0.7); break; }
+      case 'collapsehit': {
+        this.darkT = 0; this.darkK = 0;
+        fx.dome({ x: d.x, y: 0.4, z: d.z, r0: 1, r1: 20, dur: 0.75, col: C[1], rim: C[0], squash: 0.45 }); fx.ring({ x: d.x, z: d.z, r0: 1, r1: 24, dur: 0.8, cols: C });
+        for (const [x, z] of d.pts) { fx.ring({ x, z, r0: 0.4, r1: d.r * 1.1, dur: 0.5, cols: ['#ffffff', '#fff3b0', '#ffd23f'] }); fx.burst('magic', x, 1.2, z, { n: 14, cols: ['#ffffff', '#ffe14a', '#ffd23f'] }); }
+        fx.light({ x: d.x, y: 3, z: d.z, col: C[1], i: 12, d: 30, dur: 0.6 });
+        g.flash('#ff8af0', 0.6); g.shake(1.3, d.x, d.z, false); sfx('ultboom', d.x, d.z, 1.1); sfx('void', d.x, d.z, 1.2); break; }
       case 'wind': if (d.name) g.ui.bossMove(d.name); if (e) { fx.burst('magic', e.x, 2.5, e.z, { cols: C, n: 6 }); } sfx('warn', undefined, undefined, 0.5); if (d.mv !== 'spit') sfx('growl', undefined, undefined, 0.9); break;
       case 'slam': {
         fx.ring({ x: d.x, z: d.z, r0: 0.6, r1: d.r * 1.1, dur: 0.55, cols: C }); fx.dome({ x: d.x, y: 0, z: d.z, r0: 0.5, r1: d.r * 0.8, dur: 0.4, col: C[1], rim: C[0], squash: 0.45 });
@@ -990,7 +1056,8 @@ class BossView {
     this.dyaw = Math.atan2(g.stage.cam.position.x - d.x, g.stage.cam.position.z - d.z);
     g.slowK = 0.3; g.slowT = this.wave && !this.final ? 1.6 : 2.4; g.flash('#ffffff', 0.8); g.shake(1.4, d.x, d.z, false);
     g.sfx('ultboom', d.x, d.z, 1.2); g.sfx('roar', d.x, d.z, 1.2);
-    if (this.final) g.ui.announce('VICTORY!', `You beat all ${RUSH_N} bosses!`, 'win');
+    if (this.story) g.ui.announce('VICTORY!', 'The Void Pod is broken. The peas are free!', 'win');
+    else if (this.final) g.ui.announce('VICTORY!', `You beat all ${RUSH_N} bosses!`, 'win');
     else if (this.rush) g.ui.announce('BOSS DEFEATED!', `${this.lvl} of ${RUSH_N} down · ${RUSH_N - this.lvl} to go`, 'win');
     else if (this.wave) g.ui.announce('BOSS DEFEATED!', this.name + ' is down · the waves go on', 'win');
     else g.ui.announce('VICTORY!', this.name + ' is defeated', 'win');

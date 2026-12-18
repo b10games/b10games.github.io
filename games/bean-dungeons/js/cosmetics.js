@@ -13,7 +13,8 @@ export const COS = {
     { id: 'cap', name: 'Propeller Cap', price: 900 }, { id: 'chef', name: 'Chef Hat', price: 1100 }, { id: 'cone', name: 'Traffic Cone', price: 1200 },
     { id: 'cowboy', name: 'Cowboy Hat', price: 1500 }, { id: 'bunny', name: 'Bunny Ears', price: 1800 }, { id: 'pirate', name: 'Pirate Hat', price: 2400 },
     { id: 'wizard', name: 'Wizard Hat', price: 3000 }, { id: 'tophat', name: 'Top Hat', price: 3800 }, { id: 'halo', name: 'Halo', lvl: 10 },
-    { id: 'horns', name: 'Devil Horns', lvl: 20 }, { id: 'crown', name: 'Royal Crown', price: 9000 }
+    { id: 'horns', name: 'Devil Horns', lvl: 20 }, { id: 'crown', name: 'Royal Crown', price: 9000 },
+    { id: 'starcrown', name: 'Star Crown', story: 1 }
   ],
   back: [
     { id: 'backpack', name: 'Backpack', price: 600 }, { id: 'cape', name: 'Hero Cape', price: 900 }, { id: 'shell', name: 'Turtle Shell', price: 1600 },
@@ -174,6 +175,21 @@ const HATS = {
       g.computeVertexNormals(); g.rotateZ(-s * 0.35); g.translate(s * 0.17, -0.07, 0.03);
       K.toon.push(paint(g, (x, y) => (y > 0.17 ? '#ffd8c8' : '#c41e2e')));
     }
+  },
+  // the story's prize: a gold band with star-tipped points, and the fallen star (gold and friendly now) in front
+  starcrown(K) {
+    const star = r => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + Math.PI / 2, q = i % 2 ? r * 0.45 : r; if (i) s.lineTo(Math.cos(a) * q, Math.sin(a) * q); else s.moveTo(Math.cos(a) * q, Math.sin(a) * q); } s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: r * 0.4, bevelEnabled: false }); g.center(); return g; };
+    K.toon.push(C(place(cyl(0.32, 0.3, 0.12, 28), 0, 0, 0, 0, 0, 0, 1, 1, 0.88), '#ffc83a'));
+    K.toon.push(C(place(new THREE.TorusGeometry(0.318, 0.02, 6, 32), 0, 0.06, 0, Math.PI / 2, 0, 0, 1, 1, 0.88), '#fff0b0'));
+    K.toon.push(C(place(new THREE.TorusGeometry(0.31, 0.02, 6, 32), 0, -0.058, 0, Math.PI / 2, 0, 0, 1, 1, 0.88), '#d89a1a'));
+    for (let i = 0; i < 6; i++) {
+      const a = (i + 0.5) / 6 * TAU, x = Math.sin(a) * 0.3, z = Math.cos(a) * 0.3 * 0.88, h = i === 2 || i === 3 ? 0.15 : 0.12;
+      K.toon.push(C(place(new THREE.ConeGeometry(0.045, h, 6), x, 0.06 + h / 2, z), '#ffd84a'));
+      K.glow.push(C(place(star(0.05), x, 0.08 + h, z, 0, a, 0), i % 2 ? '#fff3a0' : '#ffb0f0'));
+    }
+    K.toon.push(C(place(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 20), 0, 0.08, 0.27, Math.PI / 2, 0, 0), '#d89a1a'));
+    K.glow.push(C(place(star(0.12), 0, 0.12, 0.3), '#ffe14a'));
+    K.glow.push(C(place(star(0.06), 0, 0.12, 0.33), '#ff8af0'));
   },
   crown(K) {
     K.toon.push(C(place(cyl(0.31, 0.29, 0.13, 24), 0, 0.02, 0, 0, 0, 0, 1, 1, 0.88), '#ffc83a'));
