@@ -2,7 +2,7 @@
 // best Infinity waves, cleared dungeons, how far you got in the tutorial and settings.
 // Stored in this browser (and synced to your B10GAMES account when you are logged in).
 import { TOUCH, clamp } from './engine.js';
-import { WEAPONS, WMAX, wUpCost } from './weapons.js';
+import { WEAPONS, WMAX, wUpCost, wRuneSlots } from './weapons.js';
 import { SLOTS, SETS, RARITY, MAX_LVL, MAX_RAR, validItem, upCostNow, salvageValue, score, fusePlan, fuseBase, dustOf, feedXp, addXp, xpPreview, spent,
   REROLL, reforgeCost, RUNES, RUNE_MAKE, RUNE_UP, SOCKETS, runeOf, cleanRunes, lookOf, BOON_MAX } from './armor.js';
 import { cleanCos, cosItem, cosKey } from './cosmetics.js';
@@ -50,6 +50,12 @@ export class Save {
     // weapon levels: only for weapons you own, 0..WMAX
     const wl = D.wlvl && typeof D.wlvl === 'object' ? D.wlvl : {}; D.wlvl = {};
     for (const id of D.owned) { const l = clamp(wl[id] | 0, 0, WMAX); if (WEAPONS[id] && l > 0) D.wlvl[id] = l; }
+    // weapon runes: every weapon keeps its own, in 4 slots + 1 per evolved ability; runes without a slot go back into the bag
+    const wn = D.wrn && typeof D.wrn === 'object' ? D.wrn : {}; D.wrn = {};
+    for (const id in wn) {
+      const L = (Array.isArray(wn[id]) ? wn[id] : []).filter(c => typeof c === 'string' && runeOf(c)), keep = WEAPONS[id] && D.owned.includes(id) ? L.slice(0, wRuneSlots(D.wlvl[id] | 0)) : [];
+      if (keep.length) D.wrn[id] = keep; for (const c of L.slice(keep.length)) D.runes[c] = Math.min(999, (D.runes[c] | 0) + 1);
+    }
     // the wardrobe: what you bought ("hat:party") and what you wear; level rewards are yours once your bean is that level
     D.xp = Math.max(0, Math.floor(+D.xp || 0));
     // Boss Rush: the most bosses you beat in one go, per dungeon
@@ -271,6 +277,14 @@ export class Save {
   hideArmor(on) { this.d.cos.x = on ? 1 : 0; this.write(); }
   // ---------- weapon levels ----------
   wlvl(wid) { return this.d.wlvl[wid] | 0; }
+  // ---------- weapon runes: each weapon keeps its own (4 slots, +1 for every evolved ability) ----------
+  wRunes(wid) { return (this.d.wrn[wid] || []).slice(); }
+  wSlots(wid) { return wRuneSlots(this.wlvl(wid)); }
+  wSocket(wid, c) {
+    if (!this.owns(wid) || !runeOf(c) || this.runeCount(c) < 1) return false; const L = this.d.wrn[wid] || []; if (L.length >= this.wSlots(wid)) return false;
+    L.push(c); this.d.wrn[wid] = L; this.d.runes[c]--; if (!this.d.runes[c]) delete this.d.runes[c]; this.write(); return true;
+  }
+  wUnsocket(wid, i) { const L = this.d.wrn[wid]; if (!L || !L[i]) return null; const c = L.splice(i, 1)[0]; if (!L.length) delete this.d.wrn[wid]; this.d.runes[c] = Math.min(999, (this.d.runes[c] | 0) + 1); this.write(); return c; }
   upgradeWeapon(wid) { const l = this.wlvl(wid); if (!this.owns(wid) || l >= WMAX) return false; const c = wUpCost(wid, l); if (this.d.coins < c) return false; this.d.coins -= c; this.d.wlvl[wid] = l + 1; this.write(); return true; }
   upgradeArmor(id) { const it = this.item(id); if (!it || it.lvl >= MAX_LVL) return false; const c = upCostNow(it); if (this.d.coins < c) return false; this.d.coins -= c; it.xp = 0; it.lvl++; this.write(); return true; }
 }

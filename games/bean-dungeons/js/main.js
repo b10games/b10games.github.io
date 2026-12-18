@@ -33,7 +33,7 @@ class App {
     this.stage.dist = S.zoom || CAM.dist;
     this.input = new Input(this.canvas, S.keys); this.audio = new Audio(); this.ui = new UI(this);
     this.audio.vol.sfx = S.sfx; this.audio.vol.music = S.music;
-    this.me = { id: Math.random().toString(36).slice(2, 10), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false, arm: packArmor(this.save.equipped()), wl: this.save.wlvl(this.save.d.wid), cos: cleanCos(this.save.d.cos), lv: this.save.level, tr: [], bn: this.save.d.boons.map(b => b.slice()) };
+    this.me = { id: Math.random().toString(36).slice(2, 10), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false, arm: packArmor(this.save.equipped()), wl: this.save.wlvl(this.save.d.wid), cos: cleanCos(this.save.d.cos), lv: this.save.level, tr: [], bn: this.save.d.boons.map(b => b.slice()), wr: this.save.wRunes(this.save.d.wid) };
     this.me.tr = this.trophyPack();
     this.net = new Net(this.me);
     this.sel = { map: MAPS[this.save.d.map] ? this.save.d.map : 'crystal', mode: cleanMode(this.save.d.mode), diff: DIFF[this.save.d.diff] ? this.save.d.diff : 'medium' };
@@ -99,15 +99,15 @@ class App {
   }
   // ---------- runs ----------
   // who comes along: everybody in the party (or just you), with their bean, weapon and armor
-  partyList() { const n = this.net, mine = { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm || 0, wl: this.me.wl | 0, cos: this.me.cos, bn: this.me.bn || [] }; return n.code ? n.list().map(p => p.id === this.me.id ? mine : { id: p.id, name: p.name, color: p.color, wid: p.wid, arm: p.arm || 0, wl: p.wl | 0, cos: p.cos || null, bn: p.bn || [] }) : [mine]; }
-  // your armor, weapon or weapon level changed (shop, inventory): your bean in the lobby and your party see it
-  gearChanged() { this.me.arm = packArmor(this.save.equipped()); this.me.wl = this.save.wlvl(this.me.wid); this.me.tr = this.trophyPack(); this.me.bn = this.save.d.boons.map(b => b.slice()); this.net.updateProfile(); }
+  partyList() { const n = this.net, mine = { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm || 0, wl: this.me.wl | 0, cos: this.me.cos, bn: this.me.bn || [], wr: this.me.wr || [] }; return n.code ? n.list().map(p => p.id === this.me.id ? mine : { id: p.id, name: p.name, color: p.color, wid: p.wid, arm: p.arm || 0, wl: p.wl | 0, cos: p.cos || null, bn: p.bn || [], wr: p.wr || [] }) : [mine]; }
+  // your armor, weapon, weapon level or weapon runes changed (shop, inventory): your bean in the lobby and your party see it
+  gearChanged() { this.me.arm = packArmor(this.save.equipped()); this.me.wl = this.save.wlvl(this.me.wid); this.me.wr = this.save.wRunes(this.me.wid); this.me.tr = this.trophyPack(); this.me.bn = this.save.d.boons.map(b => b.slice()); this.net.updateProfile(); }
   // your trophy shelf, as the party sees it
   trophyPack() { return this.save.trophies().map(it => [SLOTS.indexOf(it.slot), ...packPiece(it)]); }
   // what you wear from the wardrobe changed (or you hid your armor): your bean in the lobby and your party see it
   cosChanged() { this.me.cos = cleanCos(this.save.d.cos); this.net.updateProfile(); if (!this.game && !this.shop.on && !this.inv.on) this.lobby.refresh(); }
-  // your fight numbers at the start of a run: armor and weapon level
-  myMods() { return applyBoons(applyWeaponLvl(applyArmor(newMods(), this.save.equipped()), this.save.wlvl(this.me.wid)), this.save.d.boons); }
+  // your fight numbers at the start of a run: armor (and the runes on your weapon) and weapon level
+  myMods() { return applyBoons(applyWeaponLvl(applyArmor(newMods(), this.save.equipped(), this.save.wRunes(this.me.wid)), this.save.wlvl(this.me.wid)), this.save.d.boons); }
   pressPlay() {
     this.audio.init(); const n = this.net;
     if (n.code && !n.leader && n.live) { this.watchRun(); return; }     // your party is in a dungeon: watch them
@@ -136,8 +136,8 @@ class App {
     this.lastCfg = cfg; this.net.inRun = !!this.net.code; this.me.ready = false;
     const n = this.net, host = !n.code || n.leader;
     this.game = new Game(this, { map: cfg.map, mode: cfg.mode, diff: cfg.diff, waves: runWaves(cfg.diff, cfg.waves), diffName: DIFF[cfg.diff] ? DIFF[cfg.diff].name : '', seed: cfg.seed, host,
-      me: { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm, wl: this.me.wl | 0, cos: this.me.cos, mods: this.myMods() },
-      party: cfg.party.some(p => p.id === this.me.id) ? cfg.party : [...cfg.party, { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm, wl: this.me.wl | 0, cos: this.me.cos }] });
+      me: { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm, wl: this.me.wl | 0, cos: this.me.cos, wr: this.me.wr || [], mods: this.myMods() },
+      party: cfg.party.some(p => p.id === this.me.id) ? cfg.party : [...cfg.party, { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm, wl: this.me.wl | 0, cos: this.me.cos, wr: this.me.wr || [] }] });
     if (n.leader) n.runStart(this.game.cfg.party.map(p => p.id));     // who plays (the others can watch)
     // the pieces you offered in the smith's forge: their boost is in this run's numbers, and they are used up now
     const used = this.save.takeBoons(); if (used.length) { this.me.bn = []; n.updateProfile(); this.game.boons = used; }

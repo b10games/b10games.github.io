@@ -1326,6 +1326,31 @@ em.dust { display: inline-block; width: 18px; height: 18px; flex: none; font-sty
 .rune { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 12px; border: 2px solid var(--tc); background: rgba(0,0,0,.25); color: #fff; cursor: pointer; }
 .rune img { width: 38px; height: 38px; border-radius: 9px; } .rune b { font-size: 11.5px; text-align: center; line-height: 1.15; } .rune i { position: absolute; right: 5px; top: 3px; font: 700 11px var(--ui); font-style: normal; opacity: .8; }
 .rune:disabled { opacity: .4; cursor: default; } .rune:not(:disabled):hover { transform: translateY(-2px); }
+.wrsec { margin-top: 10px; padding: 8px 9px 9px; border-radius: 16px; border: 2px solid rgba(199,155,255,.45); background: linear-gradient(160deg, rgba(176,123,255,.16), rgba(255,255,255,.02) 60%); }
+.wrhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+.wrhead > span { font: 700 10.5px var(--ui); letter-spacing: .12em; color: #d8b8ff; white-space: nowrap; } .wrhead > span b { color: #fff; margin-left: 3px; }
+.wrhead small { font: 700 10.5px var(--ui); opacity: .7; text-align: right; }
+.wrgrid { display: grid; grid-template-columns: repeat(8, minmax(0, 62px)); justify-content: center; gap: 5px; }
+.wrs { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; border-radius: 10px; border: 2px dashed rgba(255,255,255,.25); background: rgba(0,0,0,.28); color: #fff; cursor: pointer; display: grid; place-items: center; }
+.wrs img { width: 86%; height: 86%; border-radius: 8px; }
+.wrs > i { font: 400 22px var(--title); font-style: normal; opacity: .55; }
+.wrs em { position: absolute; right: -3px; bottom: -4px; font: 400 11px var(--title); font-style: normal; padding: 0 4px; border-radius: 6px; background: #0b0918; color: var(--tc); border: 1px solid var(--tc); line-height: 1.25; }
+.wrs.on { border-style: solid; border-color: var(--tc); background: radial-gradient(circle at 50% 40%, rgba(255,255,255,.14), rgba(0,0,0,.25) 75%); }
+.wrs.free.can { border-color: rgba(214,170,255,.75); animation: wrcan 1.6s ease-in-out infinite; } @keyframes wrcan { 50% { background: rgba(176,123,255,.24); } }
+.wrs.lock { border: 2px solid rgba(255,255,255,.08); background: rgba(0,0,0,.45); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.wrs.lock b { font: 400 16px var(--title); color: var(--ev); opacity: .85; line-height: 1; } .wrs.lock small { font: 700 8.5px var(--ui); opacity: .6; white-space: nowrap; }
+.wrs.lock::after { content: '🔒'; position: absolute; top: 1px; right: 2px; font-size: 8px; opacity: .6; } @media (max-width: 520px) { .wrs.lock::after { display: none; } }
+.wrs.sel { box-shadow: 0 0 0 2px #fff, 0 0 12px rgba(214,170,255,.7); }
+.wrs:not(.lock):hover { transform: translateY(-2px); }
+.wrsec .rslot, .wrsec .rbag { margin-top: 8px; }
+.wrinfo { margin-top: 8px; padding: 7px 10px; border-radius: 12px; background: rgba(0,0,0,.25); border: 2px solid rgba(255,255,255,.1); }
+.wrinfo b { display: block; font: 400 15px var(--title); color: var(--ev); } .wrinfo small { font-size: 12px; opacity: .85; line-height: 1.3; }
+.wrsum { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 3px; }
+.wrsum li { position: relative; padding-left: 13px; font-size: 12.5px; line-height: 1.3; } .wrsum li::before { content: '◆'; position: absolute; left: 0; top: 1px; color: var(--rc); font-size: 10px; } .wrsum b { color: var(--rc); }
+.wrsum em.cap { font: 700 9.5px var(--ui); font-style: normal; padding: 1px 5px; border-radius: 6px; background: rgba(255,90,90,.2); color: #ffb0b0; border: 1px solid rgba(255,120,120,.5); white-space: nowrap; }
+.wrsec .tip { font-size: 12.5px; opacity: .78; margin-top: 7px; line-height: 1.35; } .wrsec .ibtns { margin-top: 6px; }
+.wcard em.wrn { position: absolute; left: 4px; top: 4px; font: 400 10.5px var(--title); font-style: normal; background: #24104a; color: #e2c8ff; border-radius: 6px; padding: 0 4px; }
+.evrune { font-size: 14px; font-weight: 700; color: #e2c8ff; margin: -8px 0 16px; text-shadow: 0 2px 4px #000; }
 .gvlist { display: grid; gap: 6px; margin-top: 4px; }
 .gv { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; border: 2px solid var(--line); background: rgba(255,255,255,.07); color: #fff; cursor: pointer; font: 400 18px var(--title); }
 .gv i { width: 22px; height: 26px; border-radius: 50% 50% 46% 46%; background: var(--pc); box-shadow: inset -3px -3px 0 rgba(0,0,0,.2); } .gv:hover { background: rgba(255,255,255,.14); }
@@ -1498,6 +1523,7 @@ em.dust { display: inline-block; width: 18px; height: 18px; flex: none; font-sty
     <div class="evrow"><img id="evoIcon" alt=""><div><span id="evoFrom"></span><i>➜</i><b id="evoTo"></b></div></div>
     <p id="evoDesc"></p>
     <p class="evplus" id="evoPlus"></p>
+    <p class="evrune" id="evoRune"></p>
     <div class="rbtns"><button id="evoTry" class="btn orange">See it in action</button><button id="evoOk" class="btn ghost">Awesome!</button></div>
   </div></div>
 </div>

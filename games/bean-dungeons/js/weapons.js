@@ -745,5 +745,8 @@ export const nextEvo = lvl => ['E', 'R', 'T', 'V'].find(s => (lvl | 0) < EVO_AT[
 // how many of the four abilities have evolved at a level, and the highest one ('E'..'V' or null)
 export const evoCount = lvl => ['E', 'R', 'T', 'V'].filter(s => (lvl | 0) >= EVO_AT[s]).length;
 export const topEvo = lvl => ['V', 'T', 'R', 'E'].find(s => (lvl | 0) >= EVO_AT[s]) || null;
+// rune slots on a weapon: 4, and one more for every evolved ability (E, R, T and V), so 8 when it is fully upgraded
+export const W_RUNES = 8;
+export const wRuneSlots = lvl => 4 + evoCount(lvl);
 // write a weapon's level into the fight numbers ("mods"): more damage, and which abilities are evolved
 export function applyWeaponLvl(m, lvl) { const l = clampLvl(lvl); m.dmg *= wDmgK(l); m.wl = l; m.evo = l >= EVO_AT.E; m.evoR = l >= EVO_AT.R; m.evoT = l >= EVO_AT.T; m.evoV = l >= EVO_AT.V; return m; }

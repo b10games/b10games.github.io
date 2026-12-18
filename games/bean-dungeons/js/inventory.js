@@ -4,12 +4,12 @@
 // plays a live video of the next evolution). Drag to turn the bean or the weapon, scroll to zoom, pick a slot to zoom in on it.
 import { THREE, clamp, lerp, damp, dampAngle, rand, TAU, T, G, fxLayer, TOUCH, merge, place } from './engine.js';
 import { Bean } from './bean.js';
-import { WEAPONS, WEAPON_ORDER, WMAX, EVO_AT, wDmgK, wUpCost, nextEvo, evoAt, evoCount, topEvo } from './weapons.js';
+import { WEAPONS, WEAPON_ORDER, WMAX, EVO_AT, wDmgK, wUpCost, nextEvo, evoAt, evoCount, topEvo, wRuneSlots, W_RUNES } from './weapons.js';
 import { ABIL, ULTS, EVOLVE, TIERS, tierPerks, rune, evoDef } from './abilities.js';
 import { AbilityPreview } from './preview.js';
 import { SLOTS, SLOT_NAME, SETS, RARITY, SET_INFO, MAX_LVL, MAX_RAR, STAT_LABEL, STAT_ORDER, fmtStat, itemName, itemStats, effectText, upCost, upCostNow, salvageValue,
   armorTotals, dressBean, looksOf, armorThumb, hasThumb, score, EFF_U, FUSE_N, PRISM_TEXT, dustOf, spent, feedXp, xpPreview, REROLL, reforgeCost, TIER,
-  RUNES, RUNE_ORDER, RUNE_MAKE, RUNE_UP, SOCKETS, TIER_NAME, runeOf, runeName, runeText, lookCode, lookOf, pieceLook, BOON, BOON_MAX, boonText } from './armor.js';
+  RUNES, RUNE_ORDER, RUNE_MAKE, RUNE_UP, SOCKETS, TIER_NAME, runeOf, runeName, runeText, runeSums, runeMax, lookCode, lookOf, pieceLook, BOON, BOON_MAX, boonText } from './armor.js';
 import { BAG } from './save.js';
 import { weaponAura } from './player.js';
 import { icon } from './icons.js';
@@ -296,13 +296,13 @@ export class Inventory {
     for (const b of box.querySelectorAll('[data-a]')) b.addEventListener('click', () => this.act(b.dataset.a, b));
   }
   totalsHtml() {
-    const s = this.app.save, eq = s.equipped(), { S, U, N, X } = armorTotals(eq), worn = eq.filter(Boolean).length;
+    const s = this.app.save, eq = s.equipped(), wr = s.wRunes(this.app.me.wid), { S, U, N, X } = armorTotals(eq, wr), worn = eq.filter(Boolean).length;
     const stats = STAT_ORDER.map(k => `<div><span>${STAT_LABEL[k]}</span><b${S[k] ? '' : ' class="zero"'}>${S[k] ? fmtStat(k, S[k]) : '–'}</b></div>`).join('');
     const fx = SETS.filter(x => U[x] > 0).map(x => `<li style="--sc:${SET_COL[x]}"><b>${SET_INFO[x].eff}</b> ${esc(SET_INFO[x].effDesc(U[x]))}</li>`).join('')
       + ['slay', 'vamp', 'greed'].filter(k => X[k] > 0).map(k => `<li style="--sc:#e8b8ff"><b>◆ ${RUNES[k].name}</b> ${esc(RUNES[k].desc(Math.round(X[k] * 10) / 10))}</li>`).join('');
     const B = s.d.boons, bo = B.length ? `<h4>Your next run: offerings</h4><ul class="tlist">${B.map(b => `<li style="--sc:#ff8a2a"><b>🔥 ${esc(boonText(SLOTS[b[0]], b[1]))}</b> · ${RARITY[b[1]].name} ${SLOT_NAME[SLOTS[b[0]]].toLowerCase()}</li>`).join('')}</ul>` : '';
     const sets = SETS.filter(x => N[x] > 0).map(x => { const I = SET_INFO[x]; return `<li style="--sc:${SET_COL[x]}"><b>${I.name} ${N[x]}/5</b> <span class="${N[x] >= 2 ? 'on' : 'off'}">2: ${esc(I.two)}</span> <span class="${N[x] >= 4 ? 'on' : 'off'}">4: ${esc(I.four)}</span></li>`; }).join('');
-    return `<h3>Your armor <small>${worn}/5 pieces</small></h3><div class="tstats">${stats}</div>` +
+    return `<h3>Your armor <small>${worn}/5 pieces${wr.length ? ` · ◆ ${wr.length} weapon rune${wr.length > 1 ? 's' : ''}` : ''}</small></h3><div class="tstats">${stats}</div>` +
       (fx ? `<h4>Effects</h4><ul class="tlist">${fx}</ul>` : '') + (sets ? `<h4>Sets</h4><ul class="tlist">${sets}</ul>` : '') + bo +
       (worn ? '' : `<p class="tip">${s.armor.length ? 'Tap a piece in your bag to try it on, then equip it.' : 'Peas drop armor after every wave. Everything you find lands in your bag here.'}</p>`);
   }
@@ -712,10 +712,12 @@ export class Inventory {
       <p class="tip">It keeps all its stats and only looks different. You get the look of every piece you have ever found (the best one of each set).</p>
       <div class="lkgrid">${tiles.join('')}</div>`;
   }
+  // your loose runes, sorted by kind (in the rune order), the best tier first
+  runeBag() { const s = this.app.save; return Object.keys(s.d.runes).filter(c => s.runeCount(c) > 0 && runeOf(c)).sort((a, b) => RUNE_ORDER.indexOf(runeOf(a).kind) - RUNE_ORDER.indexOf(runeOf(b).kind) || runeOf(b).tier - runeOf(a).tier); }
   runesHtml(it) {
     const s = this.app.save, n = SOCKETS[it.rar], rn = it.rn || [], free = rn.length < n;
     const slots = Array.from({ length: n }, (_, i) => { const c = rn[i]; return c ? `<div class="rslot on t${runeOf(c).tier}"><img src="${runeIcon(c, 64)}" alt=""><div><b>${esc(runeName(c))}</b><small>${esc(runeText(c))}</small></div><button class="rx" data-a="rnout" data-i="${i}" title="Take it out: it goes back into your rune bag">✕</button></div>` : '<div class="rslot"><i>+</i><div><b>Empty slot</b><small>Tap one of your runes below to put it here</small></div></div>'; }).join('');
-    const bag = Object.keys(s.d.runes).filter(c => s.runeCount(c) > 0 && runeOf(c)).sort((a, b) => RUNE_ORDER.indexOf(runeOf(a).kind) - RUNE_ORDER.indexOf(runeOf(b).kind) || runeOf(b).tier - runeOf(a).tier);
+    const bag = this.runeBag();
     const list = bag.length ? `<div class="rbag">${bag.map(c => `<button class="rune t${runeOf(c).tier}" data-a="rnin" data-c="${c}"${free ? '' : ' disabled'} title="${esc(runeText(c))}"><img src="${runeIcon(c, 64)}" alt=""><b>${esc(runeName(c))}</b><i>×${s.runeCount(c)}</i></button>`).join('')}</div>${free ? '' : '<p class="tip">All its slots are full. Take a rune out to put another one in.</p>'}`
       : '<p class="tip">You have no runes yet. The smith makes runes from old armor.</p>';
     return `<button class="ix" data-a="mdback" title="Back">✕</button><h3>Runes <small>${rn.length}/${n} slots</small></h3><div class="rslots">${slots}</div>
@@ -827,7 +829,7 @@ export class Inventory {
       <div class="ibtns"><button class="btn purple wide" data-a="rmake"${ok ? '' : ' disabled'}>MAKE ${esc(D.name.toUpperCase())} I</button></div>
       <p class="upnext">${ok ? `The smith melts the ${RUNE_MAKE} weakest old pieces in your bag (above).` : `You need ${RUNE_MAKE} old pieces nothing keeps: not worn, locked, upgraded, with runes or in a saved set.`}</p>
       <h4>Make it stronger: 3 runes → 1 of the next tier</h4><div class="ibtns">${ups}</div>
-      <p class="upnext">Put runes into Rare and better pieces: open a piece in your bag and press RUNES.</p>`;
+      <p class="upnext">Put runes into Rare and better pieces (open a piece in your bag and press RUNES) and into your weapons: every weapon has 4 rune slots, and one more for every evolved ability (Weapons tab).</p>`;
   }
   smithAct(a, b) {
     const s = this.app.save, au = this.app.audio, it = s.item(this.sel), fx = this.stage.fx, say = (t, y = 0.95) => fx.num(ANVIL.x, ANVIL.y + y, ANVIL.z + 0.2, t, 'lvup');
@@ -913,8 +915,9 @@ export class Inventory {
       if (!s.owns(id)) continue;
       const W = WEAPONS[id], lv = s.wlvl(id), b = document.createElement('button');
       b.className = 'wcard own' + (this.wsel === id ? ' on' : ''); b.style.setProperty('--c1', W.col[1]); b.style.setProperty('--c2', W.col[2]);
-      b.innerHTML = `<i class="sw"></i><b>${esc(W.name)}</b><small>${this.app.me.wid === id ? 'EQUIPPED' : esc(W.tier)}</small><span class="lv${evoCount(lv) ? ' evo ev' + topEvo(lv) : ''}">Lv ${lv}</span>`;
-      b.addEventListener('click', () => { if (this.busy || this.wsel === id) return; this.wsel = id; this.evPick = null; this.pvEvo = true; this.showWeapon(id); this.wyawV = 7; this.renderWList(); this.renderWCard(); this.app.audio.ui('click'); });
+      const nr = s.wRunes(id).length;
+      b.innerHTML = `<i class="sw"></i><b>${esc(W.name)}</b><small>${this.app.me.wid === id ? 'EQUIPPED' : esc(W.tier)}</small><span class="lv${evoCount(lv) ? ' evo ev' + topEvo(lv) : ''}">Lv ${lv}</span>${nr ? `<em class="wrn" title="${nr} rune${nr > 1 ? 's' : ''}">◆${nr}</em>` : ''}`;
+      b.addEventListener('click', () => { if (this.busy || this.wsel === id) return; this.wsel = id; this.evPick = null; this.wrSel = null; this.pvEvo = true; this.showWeapon(id); this.wyawV = 7; this.renderWList(); this.renderWCard(); this.app.audio.ui('click'); });
       box.appendChild(b);
     }
     // one row that scrolls sideways: keep where it was, and keep the weapon you picked in view
@@ -938,7 +941,7 @@ export class Inventory {
     const head = done ? `${slot} · ${TIERS[slot].name.toUpperCase()}` : slot === nx ? `NEXT EVOLUTION · LEVEL ${at}` : `${slot} · LEVEL ${at}`;
     const sub = done ? `${slot} · ${SHOUT[slot]} AT LEVEL ${at}` : `${slot} ${VERB[slot]} at level ${at}${left > 0 ? ` · ${left} level${left > 1 ? 's' : ''} to go` : ''}`;
     const nxS = MS[lv + 1], next = max ? 'Fully upgraded: all four abilities are evolved!'
-      : nxS ? `<b class="evc ev${nxS}">Level ${lv + 1}: your ${nxS} ${VERB[nxS]} into ${esc(abilOf(id, nxS).ev.name)}!</b>`
+      : nxS ? `<b class="evc ev${nxS}">Level ${lv + 1}: your ${nxS} ${VERB[nxS]} into ${esc(abilOf(id, nxS).ev.name)}!</b> · +1 ◆ rune slot`
       : `Level ${lv + 1}: damage ${d0} → <b>${d1}</b>${nx ? ` · ${EVO_AT[nx] - lv} levels to ${nx}` : ''}`;
     $('iWCard').innerHTML = `
       <div class="whead"><div><h2 style="--c1:${W.col[1]}">${esc(W.name)}</h2><small class="wsub">${esc(W.tier)} · Level ${lv}/${WMAX}${eq ? ' · <span class="eqtag">EQUIPPED</span>' : ''}</small></div>
@@ -949,6 +952,7 @@ export class Inventory {
         ${eq ? '' : '<button class="btn green" id="iWUse">USE IT</button>'}
       </div>
       <p class="upnext">${next}${!max && !can ? ` · <span class="need">${(cost - s.coins).toLocaleString()} more coins</span>` : ''}</p>
+      ${this.wRunesHtml(id, lv)}
       <div class="evsec ev${slot}${done ? ' done' : ''}">
         <div class="evhead"><span>${head}</span><div class="evtabs">${tabs}</div></div>
         <div class="etile"><img src="${icon(EI.icon[0], EI.icon[1] || EI.elem, 96)}" alt=""><div><em>${sub}</em><b>${done ? esc(ev.name) : `${esc(def.name)} <span class="arrow">➜</span> ${esc(ev.name)}`}</b><p>${esc(ev.desc)} Also ${tierPerks(slot)}.</p></div></div>
@@ -957,12 +961,65 @@ export class Inventory {
       </div>`;
     $('iWUp').addEventListener('click', () => this.upWeapon());
     const u = $('iWUse'); if (u) u.addEventListener('click', () => this.useWeapon());
+    this.bindWRunes();
     for (const b of $('iWCard').querySelectorAll('[data-ev]')) b.addEventListener('click', () => { if (this.busy || b.dataset.ev === slot) return; this.evPick = b.dataset.ev; this.pvEvo = true; this.renderWCard(); this.app.audio.ui('click'); });
     // the live video: one canvas that moves into every new card
     if (!this.pv) this.pv = new AbilityPreview(this.app);
     const box = $('iPv'); box.prepend(this.pv.canvas); this.pvSlot = slot;
     for (const b of box.querySelectorAll('[data-pv]')) b.addEventListener('click', () => this.pvAct(b.dataset.pv));
     this.syncPv();
+  }
+  // ---------- weapon runes: 4 slots, and one more for every evolved ability (E 5, R 10, T 15, V 20), so 8 in all ----------
+  // tap a rune to see it (and take it out), tap + to pick one from your bag, tap a locked slot to see when it opens
+  wRunesHtml(id, lv) {
+    const s = this.app.save, L = s.wRunes(id), n = wRuneSlots(lv), sel = this.wrSel, bag = this.runeBag(), nx = SLOTS4[n - 4];
+    const tiles = Array.from({ length: W_RUNES }, (_, i) => {
+      if (i >= n) { const x = SLOTS4[i - 4]; return `<button class="wrs lock ev${x}${sel === i ? ' sel' : ''}" data-wr="lock" data-i="${i}" title="Opens at level ${EVO_AT[x]}, when ${x} evolves"><b>${x}</b><small>Lv ${EVO_AT[x]}</small></button>`; }
+      const c = L[i]; if (c) { const R = runeOf(c); return `<button class="wrs on t${R.tier}${sel === i ? ' sel' : ''}" data-wr="pick" data-i="${i}" title="${esc(runeName(c) + ': ' + runeText(c))}"><img src="${runeIcon(c, 64)}" alt=""><em>${TIER_NAME[R.tier]}</em></button>`; }
+      return `<button class="wrs free${sel === 'add' ? ' sel' : ''}${bag.length ? ' can' : ''}" data-wr="add" title="Put a rune here"><i>+</i></button>`;
+    }).join('');
+    let body;
+    if (typeof sel === 'number' && sel >= n) {
+      const x = SLOTS4[sel - 4], left = EVO_AT[x] - lv;
+      body = `<div class="wrinfo ev${x}"><b>🔒 ${x} slot</b><small>It opens at level ${EVO_AT[x]}, when ${x} ${VERB[x]} into ${esc(abilOf(id, x).ev.name)}${left > 0 ? ` · ${left} level${left > 1 ? 's' : ''} to go` : ''}.</small></div>`;
+    } else if (typeof sel === 'number' && L[sel]) {
+      const c = L[sel];
+      body = `<div class="rslot on t${runeOf(c).tier}"><img src="${runeIcon(c, 64)}" alt=""><div><b>${esc(runeName(c))}</b><small>${esc(runeText(c))}</small></div><button class="rx" data-wr="out" data-i="${sel}" title="Take it out: it goes back into your rune bag">✕</button></div>`;
+    } else if (sel === 'add') {
+      body = bag.length ? `<div class="rbag">${bag.map(c => `<button class="rune t${runeOf(c).tier}" data-wr="in" data-c="${c}" title="${esc(runeText(c))}"><img src="${runeIcon(c, 64)}" alt=""><b>${esc(runeName(c))}</b><i>×${s.runeCount(c)}</i></button>`).join('')}</div>`
+        : '<p class="tip">You have no runes in your bag. The smith makes runes from old armor.</p><div class="ibtns"><button class="btn purple wide" data-wr="forge">◆ GO TO THE RUNE FORGE</button></div>';
+    } else {
+      // what all its runes do together, with the armor you wear: at the max (MAX) a rune only adds what is left up to it
+      const eqA = s.equipped(), T0 = armorTotals(eqA), T1 = armorTotals(eqA, L), sums = runeSums(L);
+      body = sums.length ? `<ul class="wrsum">${sums.map(({ kind, v }) => {
+        const D = RUNES[kind], k = D.stat || kind, top = !!T1.over[k], add = top ? Math.max(0, Math.round((D.stat ? T1.S[k] - T0.S[k] : T1.X[k] - T0.X[k]) * 10) / 10) : v;
+        return `<li style="--rc:${D.icon[1][1]}"><b>${esc(D.name)}</b> ${esc(D.desc(add))}${top ? ` <em class="cap" title="That is the most it can give: ${runeMax(kind)}% with your armor and all your runes">MAX ${runeMax(kind)}%</em>` : ''}</li>`; }).join('')}</ul>`
+        : `<p class="tip">${bag.length ? 'Tap + to put a rune in.' : 'The smith makes runes from old armor.'} Runes work in every run you play with this weapon.</p>`;
+    }
+    return `<div class="wrsec"><div class="wrhead"><span>◆ RUNES <b>${L.length}/${n}</b></span><small>${n < W_RUNES ? `+1 slot at level ${EVO_AT[nx]} (${nx})` : 'All 8 slots open!'}</small></div><div class="wrgrid">${tiles}</div>${body}</div>`;
+  }
+  bindWRunes() { const box = $('iWCard').querySelector('.wrsec'); if (box) for (const b of box.querySelectorAll('[data-wr]')) b.addEventListener('click', () => this.wrAct(b.dataset.wr, b)); }
+  // only the rune section changes (the live video keeps playing)
+  renderWRunes() { const box = $('iWCard').querySelector('.wrsec'); if (!box) return this.renderWCard(); box.outerHTML = this.wRunesHtml(this.wsel, this.app.save.wlvl(this.wsel)); this.bindWRunes(); }
+  wrAct(a, b) {
+    if (this.busy) return;
+    const s = this.app.save, id = this.wsel, au = this.app.audio, fx = this.stage.fx, eq = this.app.me.wid === id;
+    if (a === 'pick' || a === 'lock') { const i = +b.dataset.i; this.wrSel = this.wrSel === i ? null : i; au.ui('click'); }
+    else if (a === 'add') { this.wrSel = this.wrSel === 'add' ? null : 'add'; au.ui('click'); }
+    else if (a === 'in') {
+      const c = b.dataset.c; if (!s.wSocket(id, c)) { au.ui('deny'); return; }
+      if (eq) this.app.gearChanged();
+      const cols = RUNES[runeOf(c).kind].icon[1];
+      fx.burst('magic', WX, WY, WZ, { cols, n: 18 }); fx.ring({ x: WX, z: WZ, r0: 0.3, r1: 1.7, dur: 0.45, cols }); fx.light({ x: WX, y: WY, z: WZ, col: cols[1], i: 4, d: 6, dur: 0.35 });
+      fx.num(WX, WY + 1.3, WZ, '◆ ' + runeName(c), 'lvup'); this.wyawV = 8; au.ui('chime');
+      if (s.wRunes(id).length >= s.wSlots(id) || !this.runeBag().length) this.wrSel = null;     // full (or no runes left): show what they do
+    } else if (a === 'out') {
+      if (!s.wUnsocket(id, +b.dataset.i)) { au.ui('deny'); return; }
+      if (eq) this.app.gearChanged(); this.wrSel = null; au.ui('back');
+    } else if (a === 'forge') { this.wrSel = null; this.md = null; this.sk = 'runes'; au.ui('click'); this.setTab('smith'); return; }
+    this.renderWRunes(); if (a === 'in' || a === 'out') this.renderWList();
+    // on a small screen the picker can open below the fold: bring the rune section into view
+    if (this.wrSel !== null) { const el = $('iWCard').querySelector('.wrsec'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   }
   syncPv() {
     const pv = this.pv, box = $('iPv'); if (!pv || !box) return;
@@ -1035,6 +1092,7 @@ export class Inventory {
     $('evoTitle').textContent = sl + ' ' + SHOUT[sl] + '!';
     $('evoFrom').textContent = def.name; $('evoTo').textContent = ev.name; $('evoDesc').textContent = ev.desc;
     const p = tierPerks(sl); $('evoPlus').textContent = p.charAt(0).toUpperCase() + p.slice(1);
+    $('evoRune').textContent = `◆ +1 rune slot! Your ${W.name} has ${wRuneSlots(EVO_AT[sl])} of 8 now.`;
     for (const x of SLOTS4) B.classList.toggle('ev' + x, x === sl);
     B.classList.remove('hidden');
   }

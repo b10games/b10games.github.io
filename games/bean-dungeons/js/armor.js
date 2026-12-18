@@ -66,7 +66,9 @@ export const STAT_ORDER = ['hp', 'def', 'dmg', 'crit', 'spd', 'cdr', 'ult'];
 export const fmtStat = (k, v) => k === 'hp' ? '+' + Math.round(v) : (k === 'cdr' ? '−' : '+') + f1(v) + '%';
 const BASE = { helmet: { hp: 12, crit: 1.2 }, chest: { hp: 22, def: 2.5 }, gloves: { dmg: 3, crit: 1 }, legs: { hp: 14, def: 1.5 }, boots: { spd: 3, def: 1 } };
 export const EFF_U = [0, 0, 1, 1.3, 1.7, 2.2];
-const CAP = { def: 55, cdr: 40, spd: 25, crit: 30 };
+export const CAP = { def: 55, cdr: 40, spd: 25, crit: 30 };
+// the most the Giant Slayer, Vampire and Greedy runes can give together (armor and weapon)
+export const XCAP = { slay: 100, vamp: 10, greed: 100 };
 
 // ---------- items ----------
 export const validItem = it => !!it && SETS.includes(it.set) && SLOTS.includes(it.slot) && it.rar >= 0 && it.rar <= MAX_RAR;
@@ -141,6 +143,8 @@ export const runeText = c => { const R = runeOf(c); return R ? RUNES[R.kind].des
 const runeInt = c => { const R = runeOf(c); return R ? RUNE_ORDER.indexOf(R.kind) * 3 + R.tier - 1 : -1; };
 const intRune = n => (n >= 0 && n < RUNE_ORDER.length * 3) ? RUNE_ORDER[(n / 3) | 0] + ((n % 3) + 1) : null;
 export const cleanRunes = (list, rar) => (Array.isArray(list) ? list : []).filter(c => runeOf(c)).slice(0, SOCKETS[rar] || 0);
+// the runes on a weapon as a friend sends them: rune codes ('slay1' .. 'spark3'), at most 8
+export const cleanWr = a => Array.isArray(a) ? a.slice(0, 8).filter(c => typeof c === 'string' && c.length <= 8 && !!runeOf(c)) : [];
 
 // ---------- looks: wear the look of another piece (same slot) and keep your stats ----------
 // a look is written as one number: set * 8 + rarity + 1 (0: the piece's own look)
@@ -187,24 +191,32 @@ export function fuseBase(list, eq, slot, rar, guard) {
   return g.find(a => eq.includes(a.id)) || g.find(a => guard && guard(a)) || g.reduce((b, a) => !b || score(a) > score(b) ? a : b, null);
 }
 
-// everything you wear added up: stats (with caps), effect strengths per set and how many pieces of each set
-export function armorTotals(items) {
-  const S = { hp: 0, def: 0, dmg: 0, crit: 0, spd: 0, cdr: 0, ult: 0 }, U = {}, N = {}, X = { slay: 0, vamp: 0, greed: 0 };
+// everything you wear added up: stats (with caps), effect strengths per set and how many pieces of each set.
+// wr: the runes on the weapon you use (they count just like the runes in your armor). over: what hit its max
+export function armorTotals(items, wr) {
+  const S = { hp: 0, def: 0, dmg: 0, crit: 0, spd: 0, cdr: 0, ult: 0 }, U = {}, N = {}, X = { slay: 0, vamp: 0, greed: 0 }, over = {};
+  const rune = c => { const R = runeOf(c); if (!R) return; const v = RUNES[R.kind].v[R.tier - 1]; if (RUNES[R.kind].stat) S[RUNES[R.kind].stat] += v; else X[R.kind] += v; };
   for (const s of SETS) { U[s] = 0; N[s] = 0; }
   for (const it of items || []) {
     if (!validItem(it)) continue; const st = itemStats(it); for (const k in st) S[k] += st[k]; U[it.set] += EFF_U[it.rar]; N[it.set] += it.rar >= 5 ? 2 : 1;
-    for (const c of it.rn || []) { const R = runeOf(c); if (!R) continue; const v = RUNES[R.kind].v[R.tier - 1]; if (RUNES[R.kind].stat) S[RUNES[R.kind].stat] += v; else X[R.kind] += v; }
+    for (const c of it.rn || []) rune(c);
   }
+  for (const c of wr || []) rune(c);
   for (const s of SETS) N[s] = Math.min(5, N[s]);
   if (N.crystal >= 2) S.def += 6; if (N.forest >= 2) S.hp += 35; if (N.frost >= 2) S.cdr += 8; if (N.grave >= 2) S.ult += 15; if (N.lava >= 2) S.dmg += 8;
   if (N.temple >= 2) S.hp += 50; if (N.foundry >= 2) S.crit += 5; if (N.tomb >= 2) S.def += 8; if (N.spire >= 2) S.spd += 8; if (N.void >= 2) S.dmg += 10;
-  for (const k in CAP) S[k] = Math.min(S[k], CAP[k]);
+  for (const k in CAP) if (S[k] > CAP[k]) { S[k] = CAP[k]; over[k] = 1; }
+  for (const k in XCAP) if (X[k] > XCAP[k]) { X[k] = XCAP[k]; over[k] = 1; }
   for (const k in S) S[k] = k === 'hp' ? Math.round(S[k]) : Math.round(S[k] * 10) / 10;
-  return { S, U, N, X };
+  return { S, U, N, X, over };
 }
+// a list of runes added up per kind (for "what the runes on this weapon do"), in the rune order
+export function runeSums(list) { const T = {}; for (const c of list || []) { const R = runeOf(c); if (R) T[R.kind] = Math.round(((T[R.kind] || 0) + RUNES[R.kind].v[R.tier - 1]) * 10) / 10; } return RUNE_ORDER.filter(k => T[k]).map(k => ({ kind: k, v: T[k] })); }
+// the most one rune kind can give (its stat's cap), or 0 when it has none
+export const runeMax = kind => { const D = RUNES[kind]; return D ? (D.stat ? CAP[D.stat] || 0 : XCAP[kind] || 0) : 0; };
 // write what you wear into the fight numbers ("mods") that swings, abilities and taking hits all read
-export function applyArmor(m, items) {
-  const { S, U, N, X } = armorTotals(items);
+export function applyArmor(m, items, wr) {
+  const { S, U, N, X } = armorTotals(items, wr);
   // runes: Giant Slayer, Vampire and Greedy (the stat runes are in S already)
   m.slayer = (m.slayer || 0) + X.slay / 100; m.killHeal = (m.killHeal || 0) + X.vamp / 100; m.coinK = (m.coinK || 0) + X.greed / 100;
   m.hp += S.hp; m.def = S.def / 100; m.dmg *= 1 + S.dmg / 100; m.crit += S.crit / 100; m.spd = 1 + S.spd / 100; m.cd *= 1 - S.cdr / 100; m.ultK *= 1 + S.ult / 100;
