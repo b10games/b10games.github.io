@@ -26,7 +26,7 @@ export class Net {
     this.members = new Map(); this.conns = new Map(); this.conn = null; this.handlers = {};
     this.offset = 0; this.bestRtt = 1e9; this.pingTimer = null; this.inRun = false;
     // the party's run: live while it can be watched (everybody knows); the leader also knows who plays in it and who watches
-    this.live = false; this.runIds = new Set(); this.watchers = new Set();
+    this.live = false; this.runIds = new Set(); this.watchers = new Set(); this.rejoinKeys = new Set();     // the keys of players who left the run and may go back in
   }
   on(t, f) { (this.handlers[t] = this.handlers[t] || []).push(f); }
   emit(t, ...a) { (this.handlers[t] || []).forEach(f => { try { f(...a); } catch (e) { console.error('net', t, e); } }); }
@@ -36,16 +36,19 @@ export class Net {
   // seconds on the leader's clock
   now() { return (performance.now() + (this.leader || !this.code ? 0 : this.offset)) / 1000; }
   // the leader marks who is in the dungeon (run) and who watches it (watch)
-  list() { return this.leader ? [...this.members.values()].map(p => ({ ...p, run: this.live && this.runIds.has(p.id) ? 1 : 0, watch: this.live && this.watchers.has(p.id) ? 1 : 0 })) : [...this.members.values()]; }
+  list() { return this.leader ? [...this.members.values()].map(p => ({ ...p, run: this.live && this.runIds.has(p.id) ? 1 : 0, watch: this.live && this.watchers.has(p.id) ? 1 : 0, rj: this.live && !this.runIds.has(p.id) && !!p.key && this.rejoinKeys.has(p.key) ? 1 : 0 })) : [...this.members.values()]; }
   roster() { return { t: 'roster', members: this.list(), run: this.live ? 1 : 0 }; }
   // leader: a run starts (ids: who plays in it), ends (nobody can watch it any more) or is left
   runStart(ids) { this.runIds = new Set(ids); this.watchers.clear(); this.setLive(true); }
   setLive(on) { if (!this.leader) return; this.live = !!on; if (!on) this.watchers.clear(); this.sendAll(this.roster()); this.emit('roster'); }
-  runOver() { this.runIds.clear(); this.watchers.clear(); if (this.live) this.setLive(false); }
+  runOver() { this.runIds.clear(); this.watchers.clear(); this.rejoinKeys.clear(); if (this.live) this.setLive(false); }
+  // a player who left the run may go back in (on), or went back in / can't any more (off)
+  goneKey(key, on) { if (!this.leader || !key) return; if (on) this.rejoinKeys.add(key); else this.rejoinKeys.delete(key); this.sendAll(this.roster()); this.emit('roster'); }
+  runBack(id) { if (!this.leader) return; this.runIds.add(id); this.watchers.delete(id); this.sendAll(this.roster()); this.emit('roster'); }
   runLeft(id) { if (!this.leader || !this.runIds.delete(id)) return; this.sendAll(this.roster()); this.emit('roster'); }
   watch(id, on) { if (!this.leader || (on ? this.watchers.has(id) : !this.watchers.has(id))) return; if (on) this.watchers.add(id); else this.watchers.delete(id); this.sendAll(this.roster()); this.emit('roster'); }
   wants(id) { return !this.inRun || this.runIds.has(id) || this.watchers.has(id); }
-  profile() { return { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, ready: !!this.me.ready, arm: this.me.arm || 0, wl: this.me.wl | 0, cos: this.me.cos || null, lv: this.me.lv | 0, tr: this.me.tr || [], bn: this.me.bn || [], wr: this.me.wr || [] }; }
+  profile() { return { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, ready: !!this.me.ready, arm: this.me.arm || 0, wl: this.me.wl | 0, cos: this.me.cos || null, lv: this.me.lv | 0, tr: this.me.tr || [], bn: this.me.bn || [], wr: this.me.wr || [], key: this.me.key || '' }; }
 
   // ---------- create ----------
   create() {
@@ -96,7 +99,7 @@ export class Net {
     conn.on('close', () => { if (id) this.drop(id); });
     conn.on('error', () => { if (id) this.drop(id); });
   }
-  clean(p) { return { name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: String(p.wid || 'basic').slice(0, 12), ready: !!p.ready, arm: cleanArm(p.arm), wl: Math.min(20, Math.max(0, p.wl | 0)), cos: cleanCos(p.cos), lv: Math.min(50, Math.max(1, p.lv | 0)), tr: cleanTro(p.tr), bn: cleanBoons(p.bn), wr: cleanWr(p.wr) }; }   // weapon level 0..20 (WMAX)
+  clean(p) { return { key: typeof p.key === 'string' ? p.key.replace(/[^a-z0-9]/g, '').slice(0, 20) : '', name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: String(p.wid || 'basic').slice(0, 12), ready: !!p.ready, arm: cleanArm(p.arm), wl: Math.min(20, Math.max(0, p.wl | 0)), cos: cleanCos(p.cos), lv: Math.min(50, Math.max(1, p.lv | 0)), tr: cleanTro(p.tr), bn: cleanBoons(p.bn), wr: cleanWr(p.wr) }; }   // weapon level 0..20 (WMAX)
   drop(id) {
     if (!this.members.has(id)) return;
     const p = this.members.get(id); this.members.delete(id); this.runIds.delete(id); this.watchers.delete(id);
@@ -148,7 +151,7 @@ export class Net {
   reset() {
     clearInterval(this.pingTimer); const peer = this.peer;
     this.peer = null; this.conn = null; this.code = null; this.leader = false; this.leaderId = null; this.inRun = false;
-    this.conns.clear(); this.members.clear(); this.live = false; this.runIds.clear(); this.watchers.clear();
+    this.conns.clear(); this.members.clear(); this.live = false; this.runIds.clear(); this.watchers.clear(); this.rejoinKeys.clear();
     setTimeout(() => { try { peer && peer.destroy(); } catch (e) {} }, 300);
     this.emit('roster');
   }

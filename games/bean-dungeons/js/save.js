@@ -81,6 +81,8 @@ export class Save {
   write() { try { localStorage.setItem(KEY, JSON.stringify(this.d)); } catch (e) {} }
   // coins arrive often in a fight: write at most twice a second
   soon() { if (this.t) return; this.t = setTimeout(() => { this.t = null; this.write(); }, 500); }
+  // a fixed random key for this browser: your party's leader knows you by it when you left a run and come back (after a reload too)
+  pkey() { if (typeof this.d.pkey !== 'string' || !/^[a-z0-9]{6,20}$/.test(this.d.pkey)) { this.d.pkey = (Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 8)).replace(/[^a-z0-9]/g, '').slice(0, 16) || 'k' + Date.now().toString(36); this.write(); } return this.d.pkey; }
   addCoins(n) { if (!(n > 0)) return; this.d.coins += Math.round(n); this.soon(); }
   owns(wid) { return this.d.owned.includes(wid); }
   buy(wid) { const W = WEAPONS[wid]; if (!W || this.owns(wid) || this.d.coins < W.price) return false; this.d.coins -= W.price; this.d.owned.push(wid); this.write(); return true; }

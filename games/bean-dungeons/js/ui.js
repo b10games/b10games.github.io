@@ -62,11 +62,7 @@ export class UI {
     $('hpName').textContent = L.name || 'You';
     $('bossBar').classList.add('hidden'); $('death').classList.add('hidden'); $('results').classList.add('hidden'); $('upgrades').classList.add('hidden'); $('pause').classList.add('hidden');
     $('party').innerHTML = ''; this.partyEls = new Map();
-    for (const r of game.remotes.values()) {
-      const d = document.createElement('div'); d.className = 'pm'; d.innerHTML = `<span class="dot" style="background:${esc(r.color)}"></span><b>${esc(r.name)}</b><i><u></u></i>`;
-      if (game.spec) d.addEventListener('click', () => { game.setWatch(r.id); this.app.audio.ui('click'); });     // watching: tap a name to follow them
-      $('party').appendChild(d); this.partyEls.set(r.id, { d, bar: d.querySelector('u') });
-    }
+    for (const r of game.remotes.values()) this.partyAdd(game, r);
     $('modeTag').textContent = game.cfg.mode === 'infinity' ? 'INFINITY' : game.cfg.mode === 'rush' ? 'BOSS RUSH · ' + (game.cfg.diffName || '').toUpperCase() : game.cfg.mode === 'final' ? 'FINAL BATTLE · ' + (game.cfg.diffName || '').toUpperCase() : (game.cfg.diffName || '').toUpperCase();
     $('waveWord').textContent = game.cfg.mode === 'rush' || game.cfg.mode === 'final' ? 'BOSS' : 'WAVE';
     this.rooms = game.map.rooms.length;
@@ -76,6 +72,13 @@ export class UI {
     if (M.permafrost) B.push(['', 'frost', 'Permafrost']); if (M.hpK > 1) B.push(['', 'forest', 'Heartwood']); if (M.magma) B.push(['', 'lava', 'Magma Heart']);
     $('buffs').innerHTML = B.map(b => `<span class="buff ${b[1]}"${b[0] ? ` data-b="${b[0]}"` : ''}><i></i>${b[2]}<em></em></span>`).join('');
     $('lootBox').innerHTML = '';
+  }
+  // a friend's name and HP bar in the corner (also when they come back into the run)
+  partyAdd(game, r) {
+    if (!this.partyEls || this.partyEls.has(r.id)) return;
+    const d = document.createElement('div'); d.className = 'pm'; d.innerHTML = `<span class="dot" style="background:${esc(r.color)}"></span><b>${esc(r.name)}</b><i><u></u></i>`;
+    if (game.spec) d.addEventListener('click', () => { game.setWatch(r.id); this.app.audio.ui('click'); });     // watching: tap a name to follow them
+    $('party').appendChild(d); this.partyEls.set(r.id, { d, bar: d.querySelector('u') });
   }
   partyGone(id) { const p = this.partyEls && this.partyEls.get(id); if (p) { p.d.remove(); this.partyEls.delete(id); } }
   endRun() { document.body.classList.remove('inrun', 'bossfight', 'spec'); this.hudEl.classList.add('hidden'); this.cine(false); this.hideUpgrades(); this.hidePause(); this.hideResults(); $('death').classList.add('hidden'); $('bossBar').classList.add('hidden'); $('lootBox').innerHTML = ''; clearTimeout(this.annT); $('announce').className = ''; this.fireOut(); this.g = null; }

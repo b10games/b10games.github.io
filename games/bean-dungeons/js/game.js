@@ -2,7 +2,7 @@
 // Solo or as party leader this machine runs the simulation (sim.js) and tells the others what happened;
 // as a party member it sends its own actions and shows what the leader reports.
 import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, rand, TAU, TOUCH, fxLayer } from './engine.js';
-import { dressAll } from './cosmetics.js';
+import { dressAll, cleanCos } from './cosmetics.js';
 import { Bean } from './bean.js';
 import { WEAPONS, applyWeaponLvl, wRuneSlots } from './weapons.js';
 import { buildMap, CUT } from './maps.js';
@@ -12,7 +12,7 @@ import { PauseMarks } from './pause.js';
 import { GOLD_V } from './zombies.js';
 import { Sim, KINDS, DIFF, runWaves, PAINT_TINT, RUSH_N, rushWave, FINAL_GIFTS } from './sim.js';
 import { AbilitySystem, ABIL, ULTS, TIERS } from './abilities.js';
-import { Player, RemotePlayer, ultNeed, ULT_KILL, newMods } from './player.js';
+import { Player, RemotePlayer, ultNeed, ULT_KILL, newMods, ULT_MIN } from './player.js';
 import { Cinematics } from './cinematic.js';
 import { makeBoss, BOSSES } from './boss.js';
 import { Intro } from './intro.js';
@@ -51,7 +51,8 @@ export class Game {
     this.host = cfg.host !== false && !this.spec; this.me = cfg.me.id; this.time = 0; this.hitT = 0; this.slowK = 1; this.slowT = 0; this.flashK = 0;
     this.enemies = []; this.mirror = new Map(); this.eproj = new Map(); this.state = 'play'; this.coins = 0; this.wave = 0; this.room = 0; this.kills = 0;
     this.picks = new Set(); this.boss = null; this.dead = false; this.ended = false; this.snapT = 0; this.sendT = 0; this.waveTotal = cfg.mode === 'infinity' ? 0 : cfg.mode === 'rush' ? RUSH_N : cfg.mode === 'final' ? 1 : runWaves(cfg.diff, cfg.waves); this.roomWave = 0;
-    this.rmods = {}; this.ultCharge = {}; this.hitBudget = {}; this.best = cfg.mode === 'infinity' ? (app.save.d.best[cfg.map] || 0) : cfg.mode === 'rush' ? (app.save.d.rush[cfg.map] || 0) : 0;
+    // gone / rejoinQ (leader): who left the run (by their key, so they can go back in with what they had) and who asked to go back in
+    this.rmods = {}; this.ultCharge = {}; this.hitBudget = {}; this.gone = new Map(); this.rejoinQ = []; this.best = cfg.mode === 'infinity' ? (app.save.d.best[cfg.map] || 0) : cfg.mode === 'rush' ? (app.save.d.rush[cfg.map] || 0) : 0;
     this.found = [];     // armor you found this run (already in your bag)
     this.sold = { n: 0, v: 0 };   // and what your auto-sell rules sold
     this.target = 0; this.lockE = null; this.mkMarker();
@@ -89,7 +90,7 @@ export class Game {
     // the opening film (skippable); without it the run starts with the old title announcement
     this.intro = new Intro(this);
     if (this.spec) this.ui.announce('SPECTATING', 'Watching your party in ' + this.map.name + ' · you join the next run', 'big');
-    else if (!this.intro.active) {
+    else if (!this.intro.active && !cfg.late) {
       if (cfg.mode === 'infinity') this.ui.announce('INFINITY', 'Survive as long as you can', 'big');
       else if (cfg.mode === 'rush') this.ui.announce('BOSS RUSH', `Beat all ${RUSH_N} bosses, one after the other`, 'big');
       else if (cfg.mode === 'final') this.ui.announce('FINAL BATTLE', 'Professor Pod has gifts for you. Then: the Void Pod!', 'big');
@@ -448,6 +449,10 @@ export class Game {
       case 'crack': if (this.host && this.remotes.has(from)) this.secrets.hostHit(from); break;
       case 'bought': if (this.host && this.remotes.has(from) && this.state === 'shop') this.merch.hostApply(from, String(m.id), String(m.u || '')); break;
       case 'snap': if (!this.host) { this.onSnap(m.s); this.setAllPaused(!!m.pz); } break;
+      case 'pjoin': if (!this.host && m.p && typeof m.p.id === 'string' && m.p.id !== this.me && !this.remotes.has(m.p.id)) {
+        const p = m.p, r = this.addRemote({ id: p.id, key: String(p.key || ''), name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: WEAPONS[p.wid] ? p.wid : 'basic', arm: p.arm || 0, wl: p.wl | 0, cos: cleanCos(p.cos) }, +m.x || 0, +m.z || 0);
+        if (r) { r.alive = !!m.al; this.ui.toast(`↩ ${r.name} is back in the run!`); }
+      } break;
       case 'ev': if (!this.host) this.onEvent(m.e, m.d); break;
       case 'cine': if (!this.host) this.onEvent('cine', m); break;
     }
@@ -476,6 +481,14 @@ export class Game {
   validUlt(pid) { const r = this.remotes.get(pid); if (!r || !r.alive) return false; if ((this.ultCharge[pid] || 0) < 0.85) return false; this.ultCharge[pid] = 0; return true; }
   removeRemote(id) {
     const r = this.remotes.get(id); if (!r) return;
+    // leader: remember them, so they can go back in from the lobby with what they had (upgrades, HP, ultimate, weapon)
+    const key = this.keyOf(id);
+    if (this.host && !this.ended && key && this.state !== 'over') {
+      const pe = (this.cfg.party || []).find(q => q.id === id) || {};
+      this.gone.set(key, { name: r.name, wid: r.wid, wl: pe.wl | 0, mods: this.rmods[id] || newMods(), hp: Math.round(r.hp), alive: !!r.alive, ult: this.ultCharge[id] || 0 });
+      this.net.goneKey(key, true);
+    }
+    this.dropRejoin(id);
     this.remotes.delete(id); if (r.bean.trail) this.fx.removeTrail(r.bean.trail); r.bean.dispose(); this.looks.forget(id);
     if (this.sim) this.sim.removePlayer(id); this.picks.delete(id); this.ui.partyGone(id);
     if (this.state === 'upgrade' && this.host) this.markPicked(null);
@@ -531,6 +544,61 @@ export class Game {
       if (this.state !== 'over') this.ui.toast(r.pz ? `⏸ ${r.name} paused: their bean is safe` : `▶ ${r.name} is back!`);
     }
   }
+  keyOf(id) { const p = (this.cfg.party || []).find(q => q.id === id); return p && p.key ? String(p.key) : ''; }
+  // a friend comes (back) into the run: their bean, their place in the leader's simulation and in the HUD
+  addRemote(p, x, z) {
+    if (!p || p.id === this.me || this.remotes.has(p.id)) return null;
+    const q = WEAPONS[p.wid] ? p : { ...p, wid: 'basic' };
+    const bean = this.mkBean(q, false), r = new RemotePlayer(this, { ...q, bean, x, z });
+    this.remotes.set(q.id, r); r.pzSeen = false;
+    this.cfg.party = [...(this.cfg.party || []).filter(o => o.id !== q.id), q];
+    if (this.sim) { this.sim.addPlayer(q.id); Object.assign(this.sim.P.get(q.id), { x, z }); }
+    this.ui.partyAdd(this, r);
+    return r;
+  }
+  // leader: a friend who left wants back in. It happens at the next calm moment (not during picks, the shop, a film or a pause)
+  queueRejoin(id, p) { if (!this.rejoinQ.some(q => q.id === id)) this.rejoinQ.push({ id, t: 0 }); }
+  dropRejoin(id) { if (this.rejoinQ.length) this.rejoinQ = this.rejoinQ.filter(q => q.id !== id); }
+  stepRejoin(rdt) {
+    if (!this.rejoinQ.length) return;
+    const n = this.net, calm = this.state === 'play' && !this.ended && !this.cine.active && !this.cine.pending && !(this.boss && this.boss.introActive) && !(this.intro && this.intro.active) && !this.paused;
+    for (const q of [...this.rejoinQ]) {
+      q.t += rdt;
+      const p = n.members.get(q.id), rec = p && p.key ? this.gone.get(p.key) : null;
+      if (!p || !rec || this.remotes.has(q.id)) { this.dropRejoin(q.id); if (p) n.sendTo(q.id, { t: 'norejoin', why: rec ? 'in' : 'new' }); continue; }
+      if (!calm) { if (q.t > 30) { this.dropRejoin(q.id); n.sendTo(q.id, { t: 'norejoin', why: 'busy' }); } continue; }
+      this.dropRejoin(q.id); this.hostRejoin(q.id, p, rec);
+    }
+  }
+  hostRejoin(id, p, rec) {
+    const n = this.net, s = this.rejoinSpot();
+    this.gone.delete(p.key); n.rejoinKeys.delete(p.key);
+    const prof = { id, key: p.key, name: p.name, color: p.color, wid: WEAPONS[rec.wid] ? rec.wid : 'basic', arm: p.arm || 0, wl: rec.wl | 0, cos: p.cos || null };
+    const r = this.addRemote(prof, s.x, s.z); if (!r) return;
+    this.rmods[id] = rec.mods; this.ultCharge[id] = rec.ult || 0; r.hp = rec.hp; r.alive = rec.alive;
+    const P = this.sim.P.get(id); if (P) P.alive = rec.alive;
+    n.runBack(id);     // the roster: they play again (it goes to everybody)
+    n.broadcast({ t: 'pjoin', p: prof, x: s.x, z: s.z, al: rec.alive ? 1 : 0 });
+    n.sendTo(id, { t: 'rejoinok', ...this.watchInfo(), rec: { mods: rec.mods, hp: rec.hp, alive: rec.alive, ult: rec.ult, wid: prof.wid, wl: prof.wl, x: s.x, z: s.z } });
+    this.ui.toast(`↩ ${p.name} is back in the run!`); this.audio.ui('ready');
+  }
+  // next to a friend who is up (and not paused), on open ground
+  rejoinSpot() {
+    const L = this.local, o = [L, ...this.remotes.values()].find(q => q && q.alive && !q.pz) || L;
+    for (let i = 0; i < 16; i++) { const a = i * 0.9 + 0.4, r = 1.5 + (i >> 2) * 0.7, x = o.x + Math.cos(a) * r, z = o.z + Math.sin(a) * r; if (this.map.sample(x, z) > 0.75) return { x, z }; }
+    return { x: o.x, z: o.z };
+  }
+  // you went back into the run (see startRejoin in main.js): where you stand, your HP and ultimate, and what you already got
+  rejoin(R) {
+    const L = this.local, x = +R.x, z = +R.z;
+    if (Number.isFinite(x) && Number.isFinite(z)) L.teleport(x, z);
+    L.hp = clamp(Math.round(+R.hp || L.maxHp), 1, L.maxHp); L.ult = clamp(+R.ult || 0, 0, 1); L.ultT = L.ult * ULT_MIN;     // the meter goes on filling from where it was
+    this.stage.snapCamera(L.x, L.z); this.aimP.x = L.x; this.aimP.z = L.z - 5;
+    this.rejoined = true; this.waveBase = Math.max(0, this.wave - 1); this.coinBase = this.coins | 0;     // you got the XP for those when you left
+    this.ui.announce('BACK IN!', `Wave ${Math.max(1, this.wave)} · your upgrades are still yours`, 'big');
+    if (R.alive === false) { L.die(); this.tally.deaths = Math.max(0, this.tally.deaths - 1); }     // you left while you were down: a friend can still revive you
+    else L.iframes(2);     // a moment to look around before the peas can hit you
+  }
   checkLose() { if (!this.host || this.ended) return; const alive = [...this.sim.P.values()].some(p => p.alive); if (!alive) this.emit('lose', { wave: this.wave, coins: this.coins }); }
   finish(win, d) {
     if (this.ended) return; this.ended = true; this.state = 'over'; this.input.reset();
@@ -577,10 +645,10 @@ export class Game {
     if (this.banked || this.spec || !this.local) return null; this.banked = true;
     const s = this.app.save, st = s.d.stats, T = this.tally, inf = this.cfg.mode === 'infinity', kills = this.local.stats.kills | 0;
     if (win && !inf) T.bosses++;      // the big boss at the end
-    const cleared = win ? this.wave : Math.max(0, this.wave - 1);
+    const cleared = Math.max(0, (win ? this.wave : this.wave - 1) - (this.waveBase | 0));     // after going back in, only the waves since
     st.bosses += T.bosses; st.golden += T.golden; st.revives += T.revives; st.deaths += T.deaths; st.ults += T.ults; st.secrets += T.secrets; st.chests += T.chests;
-    st.waves += cleared; st.coins += this.coins | 0; st.armor += this.found.length; st.time += Math.round(this.time || 0); st.maxKills = Math.max(st.maxKills | 0, kills);
-    const wid = this.cfg.me && this.cfg.me.wid; if (WEAPONS[wid]) s.d.wruns[wid] = (s.d.wruns[wid] | 0) + 1;
+    st.waves += cleared; st.coins += Math.max(0, (this.coins | 0) - (this.coinBase | 0)); st.armor += this.found.length; st.time += Math.round(this.time || 0); st.maxKills = Math.max(st.maxKills | 0, kills);
+    const wid = this.cfg.me && this.cfg.me.wid; if (WEAPONS[wid] && !this.rejoined) s.d.wruns[wid] = (s.d.wruns[wid] | 0) + 1;
     const D = DIFF[this.cfg.diff] || DIFF.medium;
     let xp = kills + cleared * 12 + T.bosses * 120 + T.golden * 40 + T.revives * 30 + T.secrets * 50 + (T.chests - T.big) * 25 + T.big * 80;
     const dk = { easy: 0.7, medium: 1, hard: 1.5 }[this.cfg.diff] || 1;
@@ -696,7 +764,7 @@ export class Game {
     } else this.updateMirrors(rdt, frozen);
     if (this.net && this.net.active && !this.spec) { this.sendT -= rdt; if (this.sendT <= 0) { this.sendT = 1 / 15; this.net.sendState(L); } }
     if (!frozen) { this.abil.update(gdt); this.updateEProj(gdt); this.hzfx.update(gdt); this.perks.update(gdt); }
-    this.revs.update(rdt); this.pzm.update(rdt); this.pzWatch(); this.goldFx(frozen ? 0 : gdt);
+    this.revs.update(rdt); this.pzm.update(rdt); this.pzWatch(); if (this.host) this.stepRejoin(rdt); this.goldFx(frozen ? 0 : gdt);
     if (this.sim && !frozen && !op && this.state === 'play' && !this.ended) this.secrets.hostStep();
     this.secrets.update(frozen ? 0 : gdt, frozen);
     this.looks.draw(L, this.perks.bits(), frozen ? 0 : gdt); for (const r of this.remotes.values()) this.looks.draw(r, r.pk || 0, frozen ? 0 : gdt);
@@ -761,7 +829,7 @@ export class Game {
   // leader: what a friend who starts watching needs, to see the run as it is right now
   watchInfo() {
     const c = this.cfg, ids = new Set([this.me, ...this.remotes.keys()]), B = this.boss;
-    return { cfg: { map: c.map, mode: c.mode, diff: c.diff, waves: c.waves, seed: c.seed, party: (c.party || []).filter(p => ids.has(p.id)).map(p => ({ id: p.id, name: p.name, color: p.color, wid: p.wid, arm: p.arm || 0, wl: p.wl | 0, cos: p.cos || null })) },
+    return { cfg: { map: c.map, mode: c.mode, diff: c.diff, waves: c.waves, seed: c.seed, party: (c.party || []).filter(p => ids.has(p.id)).map(p => ({ id: p.id, key: p.key || '', name: p.name, color: p.color, wid: p.wid, arm: p.arm || 0, wl: p.wl | 0, cos: p.cos || null })) },
       st: { wave: this.wave, room: this.room, total: this.waveTotal, roomWave: this.roomWave, coins: this.coins, kills: this.kills, state: this.state, gates: (this.map.gates || []).map(G => G.closed ? 1 : 0),
         boss: B && !B.dead && this.bossD ? this.bossD : null, bs: B ? [B.shield ? 1 : 0, B.enraged ? 1 : 0] : 0, sec: this.secrets.state() } };
   }

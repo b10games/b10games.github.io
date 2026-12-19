@@ -248,12 +248,15 @@ export class Lobby {
       b.textContent = 'PLAY'; b.disabled = false;
       const others = a.net.code ? a.net.list().filter(p => !p.leader) : [], waiting = others.filter(p => !p.ready).length;
       n.textContent = !a.net.code ? 'Solo · make a party to play with friends' : others.length === 0 ? 'Party ' + a.net.code + ' · waiting for friends to join' : waiting ? `${waiting} not ready yet · you can start anyway` : 'Everyone is ready!';
+    } else if (a.net.live && a.canRejoin()) {     // you left your party's run: go back in
+      b.textContent = a.rejoinReq ? 'JOINING…' : 'REJOIN RUN'; b.disabled = !!a.rejoinReq;
+      n.textContent = a.rejoinReq ? 'Waiting for a calm moment in the run…' : 'Your party is still in the dungeon · jump back in with your upgrades';
     } else if (a.net.live) {     // your party is in a dungeon: watch them until the next run
       if (a.watchReq) b.textContent = 'CONNECTING…'; else b.innerHTML = '<i class="eye"></i>SPECTATE';
       b.disabled = !!a.watchReq; n.textContent = 'Your party is in a dungeon · watch them, you join the next run';
     } else { const r = a.me.ready; b.textContent = r ? 'READY ✓' : 'READY UP'; b.disabled = false; n.textContent = r ? 'Waiting for the leader to start…' : 'Press when you are ready'; }
-    const spec = !!(a.net.code && !a.net.leader && a.net.live);
-    b.classList.toggle('isready', !spec && !!(a.net.code && !a.net.leader && a.me.ready)); b.classList.toggle('spec', spec);
+    const back = !!(a.net.code && !a.net.leader && a.net.live && a.canRejoin()), spec = !back && !!(a.net.code && !a.net.leader && a.net.live);
+    b.classList.toggle('isready', !spec && !!(a.net.code && !a.net.leader && a.me.ready)); b.classList.toggle('spec', spec); b.classList.toggle('rejoin', back);
     if (this.noteTxt && performance.now() < this.noteT) n.textContent = this.noteTxt;
     const bn = this.app.save.d.boons || [], bel = $('boonNote');
     bel.innerHTML = bn.length ? `🔥 Next run: <b>${bn.map(x => esc(boonText(ASLOTS[x[0]], x[1]))).join(' · ')}</b>` : ''; bel.classList.toggle('hidden', !bn.length); bel.title = 'Your offerings from the forge: they are used up in your next run';

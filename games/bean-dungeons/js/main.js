@@ -33,7 +33,7 @@ class App {
     this.stage.dist = S.zoom || CAM.dist;
     this.input = new Input(this.canvas, S.keys); this.audio = new Audio(); this.ui = new UI(this);
     this.audio.vol.sfx = S.sfx; this.audio.vol.music = S.music;
-    this.me = { id: Math.random().toString(36).slice(2, 10), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false, arm: packArmor(this.save.equipped()), wl: this.save.wlvl(this.save.d.wid), cos: cleanCos(this.save.d.cos), lv: this.save.level, tr: [], bn: this.save.d.boons.map(b => b.slice()), wr: this.save.wRunes(this.save.d.wid) };
+    this.me = { id: Math.random().toString(36).slice(2, 10), key: this.save.pkey(), name: this.save.d.name, color: this.save.d.color, wid: this.save.d.wid, ready: false, arm: packArmor(this.save.equipped()), wl: this.save.wlvl(this.save.d.wid), cos: cleanCos(this.save.d.cos), lv: this.save.level, tr: [], bn: this.save.d.boons.map(b => b.slice()), wr: this.save.wRunes(this.save.d.wid) };
     this.me.tr = this.trophyPack();
     this.net = new Net(this.me);
     this.sel = { map: MAPS[this.save.d.map] ? this.save.d.map : 'crystal', mode: cleanMode(this.save.d.mode), diff: DIFF[this.save.d.diff] ? this.save.d.diff : 'medium' };
@@ -102,7 +102,7 @@ class App {
   }
   // ---------- runs ----------
   // who comes along: everybody in the party (or just you), with their bean, weapon and armor
-  partyList() { const n = this.net, mine = { id: this.me.id, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm || 0, wl: this.me.wl | 0, cos: this.me.cos, bn: this.me.bn || [], wr: this.me.wr || [] }; return n.code ? n.list().map(p => p.id === this.me.id ? mine : { id: p.id, name: p.name, color: p.color, wid: p.wid, arm: p.arm || 0, wl: p.wl | 0, cos: p.cos || null, bn: p.bn || [], wr: p.wr || [] }) : [mine]; }
+  partyList() { const n = this.net, mine = { id: this.me.id, key: this.me.key, name: this.me.name, color: this.me.color, wid: this.me.wid, arm: this.me.arm || 0, wl: this.me.wl | 0, cos: this.me.cos, bn: this.me.bn || [], wr: this.me.wr || [] }; return n.code ? n.list().map(p => p.id === this.me.id ? mine : { id: p.id, key: p.key || '', name: p.name, color: p.color, wid: p.wid, arm: p.arm || 0, wl: p.wl | 0, cos: p.cos || null, bn: p.bn || [], wr: p.wr || [] }) : [mine]; }
   // your armor, weapon, weapon level or weapon runes changed (shop, inventory): your bean in the lobby and your party see it
   gearChanged() { this.me.arm = packArmor(this.save.equipped()); this.me.wl = this.save.wlvl(this.me.wid); this.me.wr = this.save.wRunes(this.me.wid); this.me.tr = this.trophyPack(); this.me.bn = this.save.d.boons.map(b => b.slice()); this.net.updateProfile(); }
   // your trophy shelf, as the party sees it
@@ -113,7 +113,7 @@ class App {
   myMods() { return applyBoons(applyWeaponLvl(applyArmor(newMods(), this.save.equipped(), this.save.wRunes(this.me.wid)), this.save.wlvl(this.me.wid)), this.save.d.boons); }
   pressPlay() {
     this.audio.init(); const n = this.net;
-    if (n.code && !n.leader && n.live) { this.watchRun(); return; }     // your party is in a dungeon: watch them
+    if (n.code && !n.leader && n.live) { if (this.canRejoin()) this.rejoinRun(); else this.watchRun(); return; }     // your party is in a dungeon: go back in if you left it, else watch them
     if (n.code && !n.leader) { this.me.ready = !this.me.ready; n.updateProfile(); this.lobby.refresh(); this.audio.ui(this.me.ready ? 'ready' : 'click'); return; }
     // the story's prologue plays before your first solo run (it can be skipped, and watched again in the Story book)
     if (!n.code && !window.__noIntro && !this.save.d.story.seen.includes('prologue') && this.story.play('prologue', { onEnd: () => { if (!this.game && !this.net.code) this.pressPlay(); else this.lobby.refresh(); } })) return;
@@ -135,7 +135,7 @@ class App {
     this.lobby.hide(); this.stage.cam.clearViewOffset(); this.stage.cineCam = null;
   }
   startRun(cfg) {
-    this.leaveMenus();
+    this.leaveMenus(); this.rejoinReq = 0; clearTimeout(this.rejoinTimer);
     this.lastCfg = cfg; this.net.inRun = !!this.net.code; this.me.ready = false;
     const n = this.net, host = !n.code || n.leader;
     this.game = new Game(this, { map: cfg.map, mode: cfg.mode, diff: cfg.diff, waves: runWaves(cfg.diff, cfg.waves), diffName: DIFF[cfg.diff] ? DIFF[cfg.diff].name : '', seed: cfg.seed, host,
@@ -186,6 +186,42 @@ class App {
     n.sendTo(id, { t: 'runinfo', ...g.watchInfo() });     // first, so it arrives before the next snapshot
     const p = n.members.get(id); g.emit('spec', { pid: id, name: p ? p.name : 'A friend' });
   }
+  // ---------- going back into your party's run after you left it ----------
+  canRejoin() { const n = this.net, m = n.code && !n.leader && n.live && n.members.get(this.me.id); return !!(m && m.rj); }
+  rejoinRun() {
+    const n = this.net; if (!this.canRejoin() || this.rejoinReq || this.game) return;
+    this.audio.ui('click'); n.send({ t: 'rejoin' }); this.rejoinReq = 1; this.lobby.renderPlay();
+    clearTimeout(this.rejoinTimer);
+    this.rejoinTimer = setTimeout(() => { if (!this.rejoinReq) return; this.rejoinReq = 0; this.lobby.note('Could not get back in. Try again!'); this.lobby.renderPlay(); }, 40000);
+  }
+  // the leader let you back in: the same run, with the upgrades, HP and weapon you left with
+  startRejoin(m) {
+    const n = this.net, c = m.cfg, R = m.rec && typeof m.rec === 'object' ? m.rec : {};
+    if (!this.rejoinReq || !n.live || this.game) { n.send({ t: 'unrejoin' }); return; }
+    this.rejoinReq = 0; clearTimeout(this.rejoinTimer);
+    if (!c || !MAPS[c.map] || !Array.isArray(c.party)) { this.lobby.renderPlay(); return; }
+    this.leaveMenus();
+    const wid = WEAPONS[R.wid] ? R.wid : WEAPONS[this.me.wid] ? this.me.wid : 'basic', wl = Math.min(20, Math.max(0, R.wl | 0));
+    const party = c.party.filter(p => p && p.id !== this.me.id).slice(0, 4).map(p => ({ id: String(p.id), key: String(p.key || ''), name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: WEAPONS[p.wid] ? p.wid : 'basic', arm: p.arm || 0, wl: p.wl | 0, cos: cleanCos(p.cos) }));
+    const mods = newMods(), M = R.mods && typeof R.mods === 'object' ? R.mods : {};
+    for (const k in mods) {     // only the numbers (and the list of picks) a run knows
+      const v = M[k], d = mods[k];
+      if (Array.isArray(d)) { if (Array.isArray(v)) mods[k] = v.filter(x => typeof x === 'string' || typeof x === 'number').slice(0, 300); }
+      else if (typeof v === typeof d && v !== null && typeof v !== 'object' && (typeof v !== 'number' || Number.isFinite(v))) mods[k] = v;
+    }
+    const mine = { id: this.me.id, key: this.me.key, name: this.me.name, color: this.me.color, wid, arm: this.me.arm || 0, wl, cos: this.me.cos, wr: [] };
+    n.inRun = true; this.me.ready = false;
+    this.game = new Game(this, { map: c.map, mode: cleanMode(c.mode), diff: DIFF[c.diff] ? c.diff : 'medium', waves: c.waves | 0, diffName: DIFF[c.diff] ? DIFF[c.diff].name : '', seed: c.seed | 0, host: false, late: true,
+      me: { ...mine, mods }, party: [...party, mine] });
+    this.game.lateJoin(m.st || {}); this.game.rejoin(R);
+    this.audio.setMenu(false); this.audio.ui('ready');
+  }
+  // leader: a friend who left the run wants back in
+  serveRejoin(id) {
+    const n = this.net, g = this.game, p = n.members.get(id), why = !g || g.spec || g.ended || !n.live ? 'over' : !p || !p.key || !g.gone.has(p.key) ? 'new' : g.remotes.has(id) ? 'in' : '';
+    if (why) { n.sendTo(id, { t: 'norejoin', why }); return; }
+    g.queueRejoin(id, p);
+  }
   toLobby() { this.endGame(); this.me.lv = this.save.level; if (this.shop.on) this.shop.close(); if (this.inv.on) this.inv.close(true); this.lobby.show(); this.lobby.renderCoins(); if (this.net.code) this.net.updateProfile(); }
   playAgain() { if (!this.lastCfg) return this.toLobby(); const n = this.net; if (n.code && !n.leader) return this.toLobby(); const cfg = { ...this.lastCfg, seed: (Math.random() * 1e9) | 0, party: this.partyList() }; if (n.code) n.send({ t: 'start', cfg }); this.startRun(cfg); }
   leaveRun() { const n = this.net; if (n.code && this.game && !this.game.spec) { if (n.leader) n.send({ t: 'runend' }); else n.send({ t: 'quit' }); } this.toLobby(); }
@@ -206,7 +242,7 @@ class App {
   }
   bindNet() {
     const n = this.net;
-    n.on('roster', () => { if (!this.game && !this.shop.on && !this.inv.on) this.lobby.refresh(); else this.lobby.renderParty(); });
+    n.on('roster', () => { if (this.rejoinReq && !n.live) { this.rejoinReq = 0; clearTimeout(this.rejoinTimer); } if (!this.game && !this.shop.on && !this.inv.on) this.lobby.refresh(); else this.lobby.renderParty(); });
     n.on('joined', p => { this.ui.toast(p.name + ' joined the party!'); this.audio.ui('ready'); if (n.leader) n.sendTo(p.id, { t: 'sel', sel: this.sel }); });
     n.on('left', p => { this.audio.ui('back'); if (this.game) this.game.removeRemote(p.id); else this.ui.toast(p.name + ' left the party'); });
     n.on('ended', why => { if (this.game) this.toLobby(); this.ui.toast(why); this.me.ready = false; this.lobby.refresh(); this.lobby.note(why); });
@@ -216,6 +252,10 @@ class App {
       if (m.t === 'runend' && !n.leader) { if (this.game) { this.toLobby(); this.lobby.note('The leader ended the run.'); } return; }
       if (m.t === 'quit' && n.leader) { n.runLeft(from); if (this.game) this.game.removeRemote(from); return; }
       if (m.t === 'watch' && n.leader) { this.serveWatch(from); return; }
+      if (m.t === 'rejoin' && n.leader) { this.serveRejoin(from); return; }
+      if (m.t === 'unrejoin' && n.leader) { const g = this.game; if (g) { g.dropRejoin(from); if (g.remotes.has(from) && !g.spec) { n.runLeft(from); g.removeRemote(from); } } return; }     // they did not come in after all: their bean leaves again (and can come back later)
+      if (m.t === 'rejoinok' && !n.leader) { this.startRejoin(m); return; }
+      if (m.t === 'norejoin' && !n.leader) { if (this.rejoinReq) { this.rejoinReq = 0; clearTimeout(this.rejoinTimer); this.lobby.note(m.why === 'busy' ? 'Your party is busy right now (upgrades, the shop or a film). Try again in a moment!' : m.why === 'new' ? 'You were not in this run: you can watch it.' : m.why === 'over' ? 'The run just ended. Your party is coming back to the lobby!' : 'Could not get back in. Try again!'); this.lobby.renderPlay(); } return; }
       if (m.t === 'unwatch' && n.leader) { n.watch(from, false); return; }
       if (m.t === 'runinfo' && !n.leader) { this.startWatch(m); return; }
       if (m.t === 'emo') { this.emotes.onNet(from, m.e); return; }
