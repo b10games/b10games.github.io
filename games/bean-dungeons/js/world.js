@@ -35,7 +35,7 @@ export class Stage {
     const S = this.sun.shadow, sz = this.cfg.shadowSize;
     this.sun.castShadow = this.cfg.shadows;
     if (S.mapSize.x !== sz) { S.mapSize.set(sz, sz); if (S.map) { S.map.dispose(); S.map = null; } }
-    const e = 17; Object.assign(S.camera, { left: -e, right: e, top: e, bottom: -e, near: 1, far: 60 }); S.camera.updateProjectionMatrix();
+    const e = this.cfg.shadowExt || 17; Object.assign(S.camera, { left: -e, right: e, top: e, bottom: -e, near: 1, far: 60 }); S.camera.updateProjectionMatrix();   // (Ultra High: a bigger, sharper map)
     this.r.shadowMap.enabled = this.cfg.shadows; this.r.shadowMap.type = this.cfg.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     // a fixed number of point lights per mode (changing the count would recompile every shader)
     const want = this.cfg.lights;

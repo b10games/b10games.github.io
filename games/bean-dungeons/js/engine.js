@@ -122,6 +122,10 @@ export function rockGeo(r = 1, seed = 1, detail = 1, squash = 0.8) {
 }
 
 // ---------- graphics modes ----------
+// uhigh = ULTRA HIGH: more pixels than the screen has (supersampling, up to about a 4K picture) and FXAA smoothing,
+//         ambient occlusion (soft shadows in corners, under peas and beans), a 4096 shadow map over a bigger area
+//         redrawn every frame, bloom with three blur levels, richer colours, 60% more particles, 8 lights, more
+//         decorations and smoother beans. For strong computers (dynamic resolution still steps in when it gets slow)
 // high  = HIGH / NORMAL: soft shadows, bloom with two blur levels, every particle, 6 lights, all decorations
 // fast  = FAST: smaller hard shadows, one bloom level, fewer particles and lights, fewer decorations
 // ultra = ULTRA FAST: no shadow maps (round blob shadows instead), no bloom, few particles, 2 lights, fewer
@@ -129,6 +133,7 @@ export function rockGeo(r = 1, seed = 1, detail = 1, squash = 0.8) {
 // Every mode also has dynamic resolution: when frames get slow it draws fewer pixels and sharpens again later.
 export const TOUCH = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
 export const GFX = {
+  uhigh: { name: 'Ultra High', ss: 2, pr: 2.5, prTouch: 2, px: 8.4e6, prMin: 1, shadows: true, shadowSize: 4096, shadowExt: 24, soft: true, shadowEvery: 1, bloom: 3, bloomK: 1.05, taps: 8, particles: 1.6, lights: 8, decor: 1.35, beanDetail: 3, ao: 1, aa: 1, grade: 1 },
   high:  { name: 'High', pr: 2, prTouch: 1.5, prMin: 1, shadows: true, shadowSize: 2048, soft: true, shadowEvery: 2, bloom: 2, bloomK: 0.95, taps: 8, tapsTouch: 6, particles: 1, lights: 6, decor: 1, beanDetail: 2 },
   fast:  { name: 'Fast', pr: 1.25, prMin: 0.85, shadows: true, shadowSize: 1024, soft: false, shadowEvery: 2, bloom: 1, bloomK: 0.75, taps: 6, particles: 0.6, lights: 4, decor: 0.7, beanDetail: 2 },
   ultra: { name: 'Ultra Fast', pr: 0.85, prMin: 0.65, shadows: false, shadowSize: 512, soft: false, bloom: 0, bloomK: 0, taps: 4, particles: 0.35, lights: 2, decor: 0.45, beanDetail: 1 }
@@ -144,7 +149,12 @@ export function createRenderer(canvas, quality) {
   r.setSize(window.innerWidth, window.innerHeight, false);
   return r;
 }
-export function pixelRatio(q) { const d = window.devicePixelRatio || 1, c = GFX[q]; return Math.min(d, TOUCH && c.prTouch ? c.prTouch : c.pr); }
+export function pixelRatio(q) {
+  const d = window.devicePixelRatio || 1, c = GFX[q];
+  // Ultra High: up to twice the screen's pixels each way (sharper, smoother edges), but never more than about a 4K picture
+  if (c.ss) { const cap = Math.sqrt(c.px / Math.max(1, innerWidth * innerHeight)); return Math.round(Math.max(Math.min(d, 1), Math.min(d * c.ss, TOUCH ? c.prTouch : c.pr, cap)) * 100) / 100; }
+  return Math.min(d, TOUCH && c.prTouch ? c.prTouch : c.pr);
+}
 
 // mark an object (and its children) as an effect: drawn after solids, never outlined, no shadows
 export function fxLayer(o) { o.traverse(c => { c.layers.set(LAYER_FX); c.castShadow = false; c.receiveShadow = false; }); return o; }
@@ -166,9 +176,9 @@ void main(){
   c += (texture2D(tSrc, vUv + dir * 3.231).rgb + texture2D(tSrc, vUv - dir * 3.231).rgb) * 0.07;
   gl_FragColor = vec4(c, 1.);
 }`;
-const COMP = `uniform sampler2D tColor; uniform sampler2D tDepth; uniform sampler2D tBloomA; uniform sampler2D tBloomB;
+const COMP = `uniform sampler2D tColor; uniform sampler2D tDepth; uniform sampler2D tBloomA; uniform sampler2D tBloomB; uniform sampler2D tBloomC;
 uniform vec2 px; uniform float cnear; uniform float cfar; uniform vec3 ink; uniform float inkK; uniform int taps;
-uniform float bloomK; uniform float useA; uniform float useB;
+uniform float bloomK; uniform float useA; uniform float useB; uniform float useC; uniform float grade;
 uniform float vign; uniform vec3 flashCol; uniform float flash; uniform float impact; uniform float sat; uniform float aberr; uniform float dark; uniform vec3 tintCol; uniform float tintK;
 varying vec2 vUv;
 float lin(float d){ float z = d * 2. - 1.; return 2. * cnear * cfar / (cfar + cnear - z * (cfar - cnear)); }
@@ -189,6 +199,14 @@ void main(){
   col = mix(col, ink, e * inkK);
   if (useA > 0.5) col += texture2D(tBloomA, uv).rgb * bloomK;
   if (useB > 0.5) col += texture2D(tBloomB, uv).rgb * bloomK * 0.9;
+  if (useC > 0.5) col += texture2D(tBloomC, uv).rgb * bloomK * 0.75;
+  if (grade > 0.001) {     // Ultra High: richer colours where they are dull and a soft S-curve (worked out in display space)
+    vec3 g = sqrt(max(col, vec3(0.)));
+    float gl = dot(g, vec3(0.299, 0.587, 0.114)), gs = max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b));
+    g = mix(vec3(gl), g, 1. + grade * 0.3 * (1. - gs));
+    vec3 gc = clamp(g, 0., 1.); g = mix(g, gc * gc * (3. - 2. * gc) + max(g - 1., vec3(0.)), grade * 0.2);
+    col = g * g;
+  }
   float l = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(l), col, sat);
   col = mix(col, col * tintCol, tintK);
@@ -204,6 +222,60 @@ void main(){
   gl_FragColor = vec4(col, 1.);
   #include <colorspace_fragment>
 }`;
+// Ultra High: ambient occlusion from the depth buffer (half size): the view-space point and its normal (from the
+// neighbour with the smaller depth jump, so edges don't smear), 12 samples in the half-sphere above the surface
+const AO_FS = `uniform sampler2D tDepth; uniform vec2 px; uniform float cnear; uniform float cfar; uniform vec2 tanH; uniform float rad; varying vec2 vUv;
+float lin(float d){ float z = d * 2. - 1.; return 2. * cnear * cfar / (cfar + cnear - z * (cfar - cnear)); }
+vec3 vpos(vec2 uv){ float z = lin(texture2D(tDepth, uv).x); return vec3((uv * 2. - 1.) * tanH * z, -z); }
+void main(){
+  if (texture2D(tDepth, vUv).x > 0.99999) { gl_FragColor = vec4(1.); return; }
+  vec3 P = vpos(vUv);
+  vec3 L = vpos(vUv - vec2(px.x, 0.)), R = vpos(vUv + vec2(px.x, 0.)), D = vpos(vUv - vec2(0., px.y)), U = vpos(vUv + vec2(0., px.y));
+  vec3 dx = abs(R.z - P.z) < abs(P.z - L.z) ? R - P : P - L, dy = abs(U.z - P.z) < abs(P.z - D.z) ? U - P : P - D;
+  vec3 N = normalize(cross(dx, dy)); if (N.z < 0.) N = -N;
+  vec3 T = normalize(cross(abs(N.y) < 0.99 ? vec3(0., 1., 0.) : vec3(1., 0., 0.), N)), B = cross(N, T);
+  float a0 = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) * 6.2831, occ = 0.;
+  for (int i = 0; i < 12; i++) {
+    float f = (float(i) + 0.5) / 12., a = a0 + float(i) * 2.39996, ct = 1. - f * 0.85, st = sqrt(1. - ct * ct);
+    float len = rad * mix(0.15, 1., f * f);
+    vec3 S = P + (T * (cos(a) * st) + B * (sin(a) * st) + N * ct) * len;
+    vec2 su = S.xy / (-S.z) / tanH * 0.5 + 0.5;
+    float sz = lin(texture2D(tDepth, su).x);
+    occ += step(sz, -S.z - 0.02 - 0.04 * len) * smoothstep(0., 1., rad / max(abs(-P.z - sz), 1e-3));
+  }
+  gl_FragColor = vec4(vec3(clamp(1. - occ / 12., 0., 1.)), 1.);
+}`;
+// a blur that keeps to one surface (it skips samples at a very different depth)
+const AOBLUR_FS = `uniform sampler2D tAO; uniform sampler2D tDepth; uniform vec2 dir; uniform float cnear; uniform float cfar; varying vec2 vUv;
+float lin(float d){ float z = d * 2. - 1.; return 2. * cnear * cfar / (cfar + cnear - z * (cfar - cnear)); }
+void main(){
+  float z0 = lin(texture2D(tDepth, vUv).x), s = 0., w = 0.;
+  for (int i = -3; i <= 3; i++) {
+    vec2 uv = vUv + dir * float(i);
+    float k = exp(-float(i * i) / 7.) * max(0., 1. - abs(lin(texture2D(tDepth, uv).x) - z0) / (z0 * 0.03));
+    s += texture2D(tAO, uv).r * k; w += k;
+  }
+  gl_FragColor = vec4(vec3(w > 0.001 ? s / w : 1.), 1.);
+}`;
+const AOMUL_FS = `uniform sampler2D tAO; uniform float k; varying vec2 vUv;
+void main(){ float a = texture2D(tAO, vUv).r; gl_FragColor = vec4(vec3(mix(1., a * a, k)), 1.); }`;
+// FXAA (the console version): smooths the edges that are left, the ink lines too (luma in display space)
+const FXAA_FS = `uniform sampler2D tSrc; uniform vec2 px; varying vec2 vUv;
+float lu(vec3 c){ return sqrt(dot(c, vec3(0.299, 0.587, 0.114))); }
+void main(){
+  vec3 nw = texture2D(tSrc, vUv + vec2(-1., -1.) * px).rgb, ne = texture2D(tSrc, vUv + vec2(1., -1.) * px).rgb, sw = texture2D(tSrc, vUv + vec2(-1., 1.) * px).rgb, se = texture2D(tSrc, vUv + vec2(1., 1.) * px).rgb;
+  vec3 m = texture2D(tSrc, vUv).rgb;
+  float lNW = lu(nw), lNE = lu(ne), lSW = lu(sw), lSE = lu(se), lM = lu(m);
+  float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE))), lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+  vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+  float red = max((lNW + lNE + lSW + lSE) * 0.03125, 0.0078125), rcp = 1. / (min(abs(dir.x), abs(dir.y)) + red);
+  dir = clamp(dir * rcp, vec2(-8.), vec2(8.)) * px;
+  vec3 a = 0.5 * (texture2D(tSrc, vUv + dir * (1. / 3. - 0.5)).rgb + texture2D(tSrc, vUv + dir * (2. / 3. - 0.5)).rgb);
+  vec3 b = a * 0.5 + 0.25 * (texture2D(tSrc, vUv - dir * 0.5).rgb + texture2D(tSrc, vUv + dir * 0.5).rgb);
+  float lB = lu(b);
+  gl_FragColor = vec4((lB < lMin || lB > lMax) ? a : b, 1.);
+  #include <colorspace_fragment>
+}`;
 
 export class Post {
   constructor(renderer, quality, main = true) {
@@ -216,8 +288,15 @@ export class Post {
       tColor: { value: null }, tDepth: { value: null }, tBloomA: { value: null }, tBloomB: { value: null },
       px: { value: new THREE.Vector2() }, cnear: { value: 1 }, cfar: { value: 100 }, ink: { value: new THREE.Color('#0b0a16') }, inkK: { value: 0.88 }, taps: { value: 8 },
       bloomK: { value: 1 }, useA: { value: 0 }, useB: { value: 0 },
-      vign: { value: 0.32 }, flashCol: { value: new THREE.Color(1, 1, 1) }, flash: { value: 0 }, impact: { value: 0 }, sat: { value: 1 }, aberr: { value: 0 }, dark: { value: 0 }, tintCol: { value: new THREE.Color(1, 1, 1) }, tintK: { value: 0 }
+      vign: { value: 0.32 }, flashCol: { value: new THREE.Color(1, 1, 1) }, flash: { value: 0 }, impact: { value: 0 }, sat: { value: 1 }, aberr: { value: 0 }, dark: { value: 0 }, tintCol: { value: new THREE.Color(1, 1, 1) }, tintK: { value: 0 },
+      tBloomC: { value: null }, useC: { value: 0 }, grade: { value: 0 }
     });
+    // Ultra High only
+    this.ao = mk(AO_FS, { tDepth: { value: null }, px: { value: new THREE.Vector2() }, cnear: { value: 1 }, cfar: { value: 100 }, tanH: { value: new THREE.Vector2(1, 1) }, rad: { value: 0.95 } });
+    this.aoBlur = mk(AOBLUR_FS, { tAO: { value: null }, tDepth: { value: null }, dir: { value: new THREE.Vector2() }, cnear: { value: 1 }, cfar: { value: 100 } });
+    this.aoMul = mk(AOMUL_FS, { tAO: { value: null }, k: { value: 0.78 } });
+    Object.assign(this.aoMul, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+    this.fxaa = mk(FXAA_FS, { tSrc: { value: null }, px: { value: new THREE.Vector2() } });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.comp); this.quad.frustumCulled = false;
     this.qs = new THREE.Scene(); this.qs.add(this.quad);
     this.qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -229,6 +308,12 @@ export class Post {
     this.shadowEvery = TOUCH ? (this.cfg.shadowEvery || 1) : 1; this.fN = 0;
     if (this.main) { this.prMax = pixelRatio(q); this.prMin = Math.min(this.prMax, this.cfg.prMin || this.prMax); this.r.setPixelRatio(this.prMax); this.ad = null; }
     this.w = 0;   // reallocate on the next render
+  }
+  // the window changed size: Ultra High's pixel budget depends on it
+  refit() {
+    if (!this.main) return;
+    const m = pixelRatio(this.q); this.prMax = m; this.prMin = Math.min(m, this.cfg.prMin || m);
+    if (this.r.getPixelRatio() > m + 0.01) this.r.setPixelRatio(m);
   }
   // dynamic resolution for the main view: slow frames -> fewer pixels, steady fast frames -> sharper
   adapt(now) {
@@ -244,9 +329,10 @@ export class Post {
     else { A.slow = 0; A.good = 0; }
   }
   alloc(w, h) {
-    if (this.w === w && this.h === h && this.bq === this.cfg.bloom) return;
+    const key = this.cfg.bloom * 4 + (this.cfg.ao ? 2 : 0) + (this.cfg.aa ? 1 : 0);
+    if (this.w === w && this.h === h && this.bq === key) return;
     this.dispose();
-    this.w = w; this.h = h; this.bq = this.cfg.bloom;
+    this.w = w; this.h = h; this.bq = key;
     this.color = new THREE.WebGLRenderTarget(w, h, { colorSpace: THREE.SRGBColorSpace });
     this.color.depthTexture = new THREE.DepthTexture(w, h); this.color.depthTexture.type = THREE.UnsignedIntType;
     const o = { depthBuffer: false, type: THREE.HalfFloatType };
@@ -254,11 +340,14 @@ export class Post {
       const w2 = Math.max(1, w >> 2), h2 = Math.max(1, h >> 2);
       this.b1 = new THREE.WebGLRenderTarget(w2, h2, o); this.b2 = new THREE.WebGLRenderTarget(w2, h2, o);
       if (this.cfg.bloom > 1) { const w3 = Math.max(1, w >> 3), h3 = Math.max(1, h >> 3); this.b3 = new THREE.WebGLRenderTarget(w3, h3, o); this.b4 = new THREE.WebGLRenderTarget(w3, h3, o); }
+      if (this.cfg.bloom > 2) { const w4 = Math.max(1, w >> 4), h4 = Math.max(1, h >> 4); this.b5 = new THREE.WebGLRenderTarget(w4, h4, o); this.b6 = new THREE.WebGLRenderTarget(w4, h4, o); }
     }
+    if (this.cfg.ao) { const w2 = Math.max(1, w >> 1), h2 = Math.max(1, h >> 1), a = { depthBuffer: false }; this.a1 = new THREE.WebGLRenderTarget(w2, h2, a); this.a2 = new THREE.WebGLRenderTarget(w2, h2, a); }
+    if (this.cfg.aa) this.fin = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, colorSpace: THREE.SRGBColorSpace });
   }
   dispose() {
     if (this.color) { this.color.depthTexture.dispose(); this.color.dispose(); this.color = null; }
-    for (const k of ['b1', 'b2', 'b3', 'b4']) if (this[k]) { this[k].dispose(); this[k] = null; }
+    for (const k of ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'a1', 'a2', 'fin']) if (this[k]) { this[k].dispose(); this[k] = null; }
   }
   pass(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.qs, this.qc); }
   // rect: { x, y, w, h } in CSS pixels for a small view (the shop preview); null = the whole screen
@@ -273,6 +362,18 @@ export class Post {
     // 1) solid things
     cam.layers.set(0);
     r.setRenderTarget(this.color); r.render(scene, cam);
+    // 1b) Ultra High: ambient occlusion, worked out from the depth at half size, blurred, then multiplied into the solids
+    //     (before the effects go on top, so glows and sparks stay bright)
+    if (this.cfg.ao) {
+      const A = this.ao.uniforms, th = Math.tan(cam.fov * Math.PI / 360);
+      A.tDepth.value = this.color.depthTexture; A.px.value.set(2 / w, 2 / h); A.cnear.value = cam.near; A.cfar.value = cam.far; A.tanH.value.set(th * cam.aspect, th);
+      this.pass(this.ao, this.a1);
+      const B = this.aoBlur.uniforms; B.tDepth.value = this.color.depthTexture; B.cnear.value = cam.near; B.cfar.value = cam.far;
+      B.tAO.value = this.a1.texture; B.dir.value.set(1 / this.a1.width, 0); this.pass(this.aoBlur, this.a2);
+      B.tAO.value = this.a2.texture; B.dir.value.set(0, 1 / this.a1.height); this.pass(this.aoBlur, this.a1);
+      this.aoMul.uniforms.tAO.value = this.a1.texture;
+      const ac0 = r.autoClear; r.autoClear = false; this.pass(this.aoMul, this.color); r.autoClear = ac0;
+    }
     // 2) effects on top (they test depth but never write it, so they get no outlines)
     const ac = r.autoClear, su = r.shadowMap.autoUpdate, bg0 = scene.background;
     r.autoClear = false; r.shadowMap.autoUpdate = false; cam.layers.set(LAYER_FX); scene.background = null;
@@ -293,15 +394,24 @@ export class Post {
         bl.tSrc.value = this.b4.texture; bl.dir.value.set(2 / this.b3.width, 0); this.pass(this.blur, this.b3);
         bl.tSrc.value = this.b3.texture; bl.dir.value.set(0, 2 / this.b3.height); this.pass(this.blur, this.b4);
       }
+      if (this.cfg.bloom > 2) {     // Ultra High: a third, wider glow at 1/16
+        bl.tSrc.value = this.b4.texture; bl.dir.value.set(1 / this.b5.width, 0); this.pass(this.blur, this.b5);
+        bl.tSrc.value = this.b5.texture; bl.dir.value.set(0, 1 / this.b5.height); this.pass(this.blur, this.b6);
+        bl.tSrc.value = this.b6.texture; bl.dir.value.set(2 / this.b5.width, 0); this.pass(this.blur, this.b5);
+        bl.tSrc.value = this.b5.texture; bl.dir.value.set(0, 2 / this.b5.height); this.pass(this.blur, this.b6);
+      }
     }
     // 4) ink + bloom + screen effects, onto the screen
     u.tColor.value = this.color.texture; u.tDepth.value = this.color.depthTexture;
     u.tBloomA.value = this.b1 ? this.b1.texture : this.color.texture; u.tBloomB.value = this.b4 ? this.b4.texture : this.color.texture;
     u.useA.value = this.cfg.bloom > 0 ? 1 : 0; u.useB.value = this.cfg.bloom > 1 ? 1 : 0; u.bloomK.value = this.cfg.bloomK;
+    u.tBloomC.value = this.b6 ? this.b6.texture : this.color.texture; u.useC.value = this.cfg.bloom > 2 ? 1 : 0; u.grade.value = this.cfg.grade || 0;
     const thick = Math.max(1, Math.round(1.25 * pr));
     u.px.value.set(thick / w, thick / h); u.cnear.value = cam.near; u.cfar.value = cam.far; u.taps.value = this.taps;
     u.flash.value = F.flash; u.flashCol.value.copy(F.flashCol); u.impact.value = F.impact; u.sat.value = F.sat; u.vign.value = F.vign; u.aberr.value = F.aberr; u.dark.value = F.dark; u.tintCol.value.copy(F.tint); u.tintK.value = F.tintK;
-    this.quad.material = this.comp;
+    // Ultra High: the picture goes through FXAA on its way to the screen
+    if (this.cfg.aa) { this.pass(this.comp, this.fin); this.fxaa.uniforms.tSrc.value = this.fin.texture; this.fxaa.uniforms.px.value.set(1 / w, 1 / h); this.quad.material = this.fxaa; }
+    else this.quad.material = this.comp;
     r.setRenderTarget(null);
     if (rect) {
       const H = window.innerHeight;
@@ -309,5 +419,6 @@ export class Post {
       r.render(this.qs, this.qc);
       r.setScissorTest(false); r.setViewport(0, 0, window.innerWidth, window.innerHeight);
     } else r.render(this.qs, this.qc);
+    this.quad.material = this.comp;
   }
 }

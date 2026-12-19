@@ -408,6 +408,8 @@ body.cine #tutHand, body.cine #tutJoy, body.cine .tut-rip { opacity: 0; }
 .seg { display: flex; gap: 8px; } .seg button { flex: 1; padding: 10px; border-radius: 12px; border: 2px solid var(--line); background: rgba(255,255,255,.06); cursor: pointer; text-align: left; }
 .seg button b { display: block; font: 400 19px var(--title); } .seg button small { opacity: .7; font-size: 12px; }
 .seg button.on { border-color: var(--gold); background: rgba(255,210,63,.14); }
+#setQ button.uh b { background: linear-gradient(90deg, #ffe36a, #ff9de2, #8fd8ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+@media (max-width: 620px) { #setQ { display: grid; grid-template-columns: 1fr 1fr; } }
 .tog { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: rgba(255,255,255,.06); cursor: pointer; font-weight: 600; font-size: 16px; margin-top: 8px; }
 .tog::after { content: 'OFF'; font: 700 12px var(--ui); padding: 3px 10px; border-radius: 99px; background: rgba(255,255,255,.15); }
 .tog.on::after { content: 'ON'; background: var(--green); color: #063a12; }
@@ -1455,7 +1457,7 @@ em.dust { display: inline-block; width: 18px; height: 18px; flex: none; font-sty
   <h2>Settings</h2>
   <button id="setTut" class="btn"><i class="ic">🎓</i><span><b>REVIEW TUTORIAL</b><small id="setTutSub">See the step-by-step tour and the controls again</small></span></button>
   <h3>Graphics</h3>
-  <div id="setQ" class="seg"><button data-q="high"><b>High</b><small>Normal · shadows, glow, everything</small></button><button data-q="fast"><b>Fast</b><small>Smaller shadows, less glow</small></button><button data-q="ultra"><b>Ultra Fast</b><small>For slow devices</small></button></div>
+  <div id="setQ" class="seg"><button data-q="uhigh" class="uh"><b>Ultra High</b><small>The best picture · for strong computers</small></button><button data-q="high"><b>High</b><small>Normal · shadows, glow, everything</small></button><button data-q="fast"><b>Fast</b><small>Smaller shadows, less glow</small></button><button data-q="ultra"><b>Ultra Fast</b><small>For slow devices</small></button></div>
   <h3>Sound &amp; camera</h3>
   <div class="row"><span>Effects</span><input id="setSfx" type="range" min="0" max="1" step="0.05"></div>
   <div class="row"><span>Music</span><input id="setMusic" type="range" min="0" max="1" step="0.05"></div>

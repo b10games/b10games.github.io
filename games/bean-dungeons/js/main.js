@@ -61,7 +61,7 @@ class App {
     setTimeout(() => { const u = window.B10Account && window.B10Account.user; if (u && u.name && /^Bean\d+$/.test(this.me.name)) { this.me.name = u.name.slice(0, 14); this.save.set('name', this.me.name); this.net.updateProfile(); if (!this.game) this.lobby.refresh(); } }, 1500);
     window.__app = this;
   }
-  resize() { this.renderer.setSize(innerWidth, innerHeight, false); this.stage.cam.aspect = innerWidth / innerHeight; this.stage.cam.updateProjectionMatrix(); }
+  resize() { this.stage.post.refit(); this.renderer.setSize(innerWidth, innerHeight, false); this.stage.cam.aspect = innerWidth / innerHeight; this.stage.cam.updateProjectionMatrix(); }
   frame(now) {
     requestAnimationFrame(t => this.frame(t));
     if (window.__noLoop) { this.last = now; return; }   // tests drive tick() by hand

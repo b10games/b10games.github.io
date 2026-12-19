@@ -54,7 +54,7 @@ const MAT = {
   MAT.blob.map = new THREE.CanvasTexture(c); }
 
 const BODY_GEO = {}; let DETAIL = 2;
-const bodyGeo = l => BODY_GEO[l] || (BODY_GEO[l] = l === 2 ? beanGeometry({}) : beanGeometry({}, 18, 13));
+const bodyGeo = l => BODY_GEO[l] || (BODY_GEO[l] = l >= 3 ? beanGeometry({}, 56, 42) : l === 2 ? beanGeometry({}) : beanGeometry({}, 18, 13));   // 3 = Ultra High
 export function setBeanDetail(l) { DETAIL = l; }
 
 // blade direction in the bean's own space: az around (0 = ahead, -90 = its right), el up

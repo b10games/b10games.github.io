@@ -247,13 +247,13 @@ export class FX {
   constructor(scene, camera, quality = 'high') {
     this.scene = scene; this.camera = camera; this.time = 0; this.q = 1;
     const tex = atlasTex();
-    this.add = new Pool(scene, 2600, true, tex); this.alpha = new Pool(scene, 1600, false, tex);
+    this.add = new Pool(scene, 4200, true, tex); this.alpha = new Pool(scene, 2600, false, tex);     // (room for Ultra High's extra particles)
     this.trails = []; this.effects = []; this.lights = []; this.nums = [];
     this.setQuality(quality);
     this.numLayer = document.getElementById('nums');
     this.lightReq = []; this.home = HOME;
   }
-  setQuality(q) { this.q = { high: 1, fast: 0.6, ultra: 0.35 }[q] ?? 1; }
+  setQuality(q) { this.q = { uhigh: 1.6, high: 1, fast: 0.6, ultra: 0.35 }[q] ?? 1; }
   n(k) { return Math.max(1, Math.round(k * this.q)); }
 
   // ---------- raw particle ----------
