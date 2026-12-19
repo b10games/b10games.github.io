@@ -16,7 +16,7 @@ export function reviveStep(g, dt) {
     if (d.alive) { d.revT = 0; d.revSent = 0; d.revCool = 0; continue; }
     if (d.revCool > 0) { d.revCool -= dt; continue; }
     let n = 0, by = null;
-    for (const p of P.values()) if (p !== d && p.alive && Math.hypot(p.x - d.x, p.z - d.z) < REV_R) { n++; if (!by) by = p.id; }
+    for (const p of P.values()) if (p !== d && p.alive && !p.pz && Math.hypot(p.x - d.x, p.z - d.z) < REV_R) { n++; if (!by) by = p.id; }
     const was = d.revT || 0;
     d.revT = n ? was + dt * (1 + 0.5 * (n - 1)) : Math.max(0, was - dt * 0.8);
     if (d.revT >= REV_T) { d.revT = 0; d.revSent = 0; d.revCool = 1; g.emit('revive', { pid: d.id, hp: REV_HP, by }); continue; }

@@ -39,7 +39,7 @@ export class Emotes {
   // where emoting makes sense: the lobby, or a run where you have a bean that stands in the fight
   can() {
     const a = this.app, g = a.game;
-    if (g) return !g.spec && !g.ended && !g.paused && g.state === 'play' && !!g.local && g.local.alive && !document.body.classList.contains('cine') && !(g.intro && g.intro.active);
+    if (g) return !g.spec && !g.ended && !g.paused && !(g.local && g.local.pz) && g.state === 'play' && !!g.local && g.local.alive && !document.body.classList.contains('cine') && !(g.intro && g.intro.active);
     return !!a.lobby.on && !a.lobby.ward && !a.shop.on && !a.inv.on && $('settings').classList.contains('hidden');
   }
   toggle() { if (this.open) this.closeWheel(true); else this.openWheel(); }

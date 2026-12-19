@@ -244,12 +244,20 @@ export class UI {
     const el = $('pause'), open = el.classList.contains('hidden');
     el.classList.toggle('hidden', !open);
     const solo = !g.spec && (!g.net || !g.net.active);
-    g.paused = open && solo; $('pNote').textContent = g.spec ? 'You are watching your party. The run goes on.' : solo ? 'The dungeon is paused.' : 'Your party keeps fighting while this menu is open!';
+    // alone everything stops; in a party your bean is safe and stands still while the others play on
+    // (when every player in the run has paused, the leader stops the whole dungeon)
+    if (solo) g.paused = open;
+    else if (!g.spec) { g.local.pz = open; g.sendT = 0; if (!open) g.paused = false; }
+    this.pauseNote(g);
     $('pLeave').textContent = g.spec ? 'Back to lobby' : g.net && g.net.active && g.host ? 'End run for everyone' : 'Leave run';
     if (open) g.input.reset();
     this.app.audio.ui('click');
   }
-  hidePause() { $('pause').classList.add('hidden'); if (this.g) this.g.paused = false; }
+  pauseNote(g) {
+    const solo = !g.spec && (!g.net || !g.net.active);
+    $('pNote').textContent = g.spec ? 'You are watching your party. The run goes on.' : solo ? 'The dungeon is paused.' : g.paused ? 'Everyone has paused: the whole dungeon has stopped.' : 'Your bean is safe and stands still while your party plays on. When everyone pauses, the dungeon stops.';
+  }
+  hidePause() { $('pause').classList.add('hidden'); if (this.g) { this.g.paused = false; if (this.g.local) this.g.local.pz = false; } }
   // ---------- death / results ----------
   showDeath(multi, mode) { const el = $('death'); el.classList.remove('hidden'); $('deathSub').textContent = multi ? 'A friend can revive you: they stand next to you for 3 seconds.' + (mode === 'infinity' ? '' : mode === 'rush' ? ' Or you get back up when your team beats this boss.' : ' Or you get back up when your team clears this room.') : ''; $('deathRev').classList.remove('on'); }
   hideDeath() { $('death').classList.add('hidden'); }

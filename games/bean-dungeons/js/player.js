@@ -81,6 +81,7 @@ export class Player {
     this.g = game; this.id = o.id; this.name = o.name; this.color = o.color; this.bean = o.bean; this.setWeapon(o.wid);
     this.x = 0; this.z = 0; this.y = 0; this.vy = 0; this.vx = 0; this.vz = 0; this.yaw = Math.PI; this.r = 0.42;
     this.mods = o.mods || newMods(); this.maxHp = Math.round((BASE_HP + this.mods.hp) * (this.mods.hpK || 1)); this.hp = this.maxHp; this.alive = true;
+    this.pz = false;      // paused in a party run: safe and standing still while the others play on
     this.prismT = 0; this.undyT = 0;      // armor set bonuses that recharge: the crystal shield and the grave's last stand
     this.rollT = 0; this.rollCd = 0; this.rdx = 0; this.rdz = 1; this.inv = 0; this.lockT = 0; this.lockK = 1; this.noAtk = false; this.mv = null;
     this.atkT = 0; this.ci = 0; this.lastAtk = -9; this.buffer = 0; this.aimYaw = Math.PI; this.faceT = 0;
@@ -260,6 +261,7 @@ export class Player {
   // an enemy attack reached us (the host says so; we check our own dodge/position)
   onHit(d) {
     if (!this.alive) return false;
+    if (this.pz) return false;      // paused in a party: nothing can hurt you
     if (d.safe && d.safe.some(s => Math.hypot(this.x - s[0], this.z - s[1]) < (d.sr || 2) + 0.35)) return false;     // you made it into the light (Collapse)
     const M = this.mods, g = this.g, P = g.perks;
     if (this.inv > 0 || this.rollT > 0 || (this.mv && this.mv.h > 0.5)) { if (Math.hypot(this.x - d.x, this.z - d.z) < d.r + 0.5) this.g.fx.num(this.x, 2.3, this.z, P && P.avatarT > 0 ? 'IMMUNE' : 'DODGE', 'dodge'); return false; }
@@ -326,10 +328,10 @@ export class RemotePlayer {
   constructor(game, o) {
     this.g = game; this.id = o.id; this.name = o.name; this.color = o.color; this.bean = o.bean; this.wid = o.wid; this.W = WEAPONS[o.wid]; this.bean.setWeapon(o.wid);
     this.x = o.x || 0; this.z = o.z || 0; this.y = 0; this.yaw = 0; this.alive = true; this.hp = BASE_HP; this.maxHp = BASE_HP; this.r = 0.42;
-    this.buf = []; this.speed = 0; this.rollT = 0; this.ult = 0; this.vanishT = 0; this.busyWeapon = 0; this.critNext = false; this.aura = 0; this.pk = 0; this.auraSt = {};
+    this.buf = []; this.speed = 0; this.rollT = 0; this.ult = 0; this.vanishT = 0; this.busyWeapon = 0; this.critNext = false; this.aura = 0; this.pk = 0; this.auraSt = {}; this.pz = false;
   }
   // a network state: { t, x, z, y, yaw, hp, mhp, al, ult }
-  push(s) { if (!this.got) { this.got = 1; this.x = s.x; this.z = s.z; this.y = s.y || 0; this.yaw = s.yaw || 0; } this.buf.push(s); if (this.buf.length > 20) this.buf.shift(); this.hp = s.hp; this.maxHp = s.mhp || this.maxHp; this.ult = s.ult || 0; if (s.al !== undefined) { if (this.alive && !s.al) this.bean.stopAct(); this.alive = !!s.al; } if (s.w && s.w !== this.wid && WEAPONS[s.w]) { this.wid = s.w; this.W = WEAPONS[s.w]; this.bean.setWeapon(s.w); } this.aura = (s.au | 0) & 4095; this.pk = (s.pk | 0) & 63; }
+  push(s) { if (!this.got) { this.got = 1; this.x = s.x; this.z = s.z; this.y = s.y || 0; this.yaw = s.yaw || 0; } this.buf.push(s); if (this.buf.length > 20) this.buf.shift(); this.hp = s.hp; this.maxHp = s.mhp || this.maxHp; this.ult = s.ult || 0; if (s.al !== undefined) { if (this.alive && !s.al) this.bean.stopAct(); this.alive = !!s.al; } if (s.w && s.w !== this.wid && WEAPONS[s.w]) { this.wid = s.w; this.W = WEAPONS[s.w]; this.bean.setWeapon(s.w); } this.aura = (s.au | 0) & 4095; this.pk = (s.pk | 0) & 63; this.pz = !!s.pz; }
   update(dt, now, frozen) {
     if (frozen) { this.bean.update(0, { frozen: true }); return; }
     // show other players ~110 ms in the past, smoothly between the two states around that time

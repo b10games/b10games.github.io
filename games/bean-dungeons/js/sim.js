@@ -277,9 +277,9 @@ export class Sim {
     if (e.seeId !== p.id || this.t >= (e.seeT || 0)) { e.seeId = p.id; e.seeT = this.t + 0.2 + (e.id % 6) * 0.02; e.see = this.map.ray(e.x, e.z, p.x, p.z, 0.42) >= 1; }
     return e.see;
   }
-  pickTarget(e) {
+  pickTarget(e) {     // the nearest player (a paused player in a party is left alone)
     let best = null, bd = 1e9;
-    for (const p of this.P.values()) { if (!p.alive) continue; const d = Math.hypot(p.x - e.x, p.z - e.z) - (p.id === e.tgt ? 2.5 : 0); if (d < bd) { bd = d; best = p; } }
+    for (const p of this.P.values()) { if (!p.alive || p.pz) continue; const d = Math.hypot(p.x - e.x, p.z - e.z) - (p.id === e.tgt ? 2.5 : 0); if (d < bd) { bd = d; best = p; } }
     e.tgt = best ? best.id : null;
     return best;
   }
@@ -322,7 +322,7 @@ export class Sim {
     else {
       e.cd -= dt * (e.frenzyT > 0 ? 1.7 : 1); e.tgtT -= dt;
       let p = K.gold ? null : e.tgt !== null ? this.P.get(e.tgt) : null;
-      if (!K.gold && (!p || !p.alive || e.tgtT <= 0)) { p = this.pickTarget(e); e.tgtT = 0.5; }
+      if (!K.gold && (!p || !p.alive || p.pz || e.tgtT <= 0)) { p = this.pickTarget(e); e.tgtT = 0.5; }
       if (K.gold) { const f = this.goldRun(e, dt, map); mx = f.x; mz = f.z; spd *= f.k; if (f.k > 0.05) face = Math.atan2(mx, mz); }
       if (K.heal) this.medicStep(e, dt);       // the medic heals, and still moves like the others below
       if (e.boss && this.boss) { this.boss.ai(e, p, dt); }

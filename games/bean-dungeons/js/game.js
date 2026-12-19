@@ -8,6 +8,7 @@ import { WEAPONS, applyWeaponLvl, wRuneSlots } from './weapons.js';
 import { buildMap, CUT } from './maps.js';
 import { Merchant, SHOP_T, shopAfter, pickOffer } from './merchant.js';
 import { reviveStep, ReviveMarks } from './revive.js';
+import { PauseMarks } from './pause.js';
 import { GOLD_V } from './zombies.js';
 import { Sim, KINDS, DIFF, runWaves, PAINT_TINT, RUSH_N, rushWave, FINAL_GIFTS } from './sim.js';
 import { AbilitySystem, ABIL, ULTS, TIERS } from './abilities.js';
@@ -54,7 +55,7 @@ export class Game {
     this.found = [];     // armor you found this run (already in your bag)
     this.sold = { n: 0, v: 0 };   // and what your auto-sell rules sold
     this.target = 0; this.lockE = null; this.mkMarker();
-    this.abil = new AbilitySystem(this); this.hzfx = new HazardFx(this); this.merch = new Merchant(this); this.revs = new ReviveMarks(this); this.goldT = 0; this.metKinds = new Set(); this.skips = new Set(); this.shopT = 0; this.lastShop = 0;
+    this.abil = new AbilitySystem(this); this.hzfx = new HazardFx(this); this.merch = new Merchant(this); this.revs = new ReviveMarks(this); this.pzm = new PauseMarks(this); this.goldT = 0; this.metKinds = new Set(); this.skips = new Set(); this.shopT = 0; this.lastShop = 0;
     this.tally = { bosses: 0, golden: 0, revives: 0, deaths: 0, ults: 0, secrets: 0, chests: 0, big: 0 }; this.banked = false;     // for your bean's XP and the stats page
     this.beans = [];
     // a friend on an older or newer copy of the game can hold a weapon this copy does not know: show them with the starter sword instead of failing the run
@@ -108,7 +109,7 @@ export class Game {
   }
   // ---------- the world interface used by abilities ----------
   hit(pid, hits, o = {}) {
-    if (!hits.length || this.state === 'over') return;
+    if (!hits.length || this.state === 'over' || (pid === this.me && this.local.pz)) return;
     const fx = this.fx, mine = pid === this.me; let sum = 0, crit = false, cx = 0, cz = 0;
     if (mine && this.perks) this.perks.mod(hits, o);      // upgrades: crit damage, Executioner, Giant Slayer, Avatar...
     // armor effects; the extra hits they make (splash, lightning, rend...) are dealt after this one
@@ -286,7 +287,7 @@ export class Game {
         if (d.phase === 'lunge') { const e = this.findE(d.id); if (e) { fx.burst('dust', e.x, 0, e.z, { n: 4 }); this.sfx('bite', e.x, e.z); } }
         if (d.phase === 'fuse') { fx.burst('sparks', d.x, 1.3, d.z, { n: 12, cols: ['#fff0c0', '#ffd23f', '#ff6a1a'] }); fx.light({ x: d.x, y: 1.3, z: d.z, col: '#ff7a2a', i: 3, d: 6, dur: d.dur }); this.sfx('fizz', d.x, d.z, 0.8); this.sfx('charge', d.x, d.z, 0.4); }
         break;
-      case 'phit': if (d.pid === me) this.local.onHit(d); else { const r = this.remotes.get(d.pid); if (r) r.bean.hit(0.8); } break;
+      case 'phit': if (d.pid === me) this.local.onHit(d); else { const r = this.remotes.get(d.pid); if (r && !r.pz) r.bean.hit(0.8); } break;
       case 'eproj': this.addEProj(d); this.sfx('spit', d.x, d.z, 0.7); break;
       case 'splat': {
         const p = this.eproj.get(d.id); if (p) p.dead = true; const el = p ? p.el : 'poison';
@@ -446,7 +447,7 @@ export class Game {
       case 'skip': if (this.host && this.remotes.has(from)) this.markSkip(from); break;
       case 'crack': if (this.host && this.remotes.has(from)) this.secrets.hostHit(from); break;
       case 'bought': if (this.host && this.remotes.has(from) && this.state === 'shop') this.merch.hostApply(from, String(m.id), String(m.u || '')); break;
-      case 'snap': if (!this.host) this.onSnap(m.s); break;
+      case 'snap': if (!this.host) { this.onSnap(m.s); this.setAllPaused(!!m.pz); } break;
       case 'ev': if (!this.host) this.onEvent(m.e, m.d); break;
       case 'cine': if (!this.host) this.onEvent('cine', m); break;
     }
@@ -454,7 +455,7 @@ export class Game {
   // the leader checks a party member's hits: the zombie must exist and be near them, the damage must be possible
   // for their weapon and upgrades, and nobody can send an endless stream of hits
   remoteHits(pid, list) {
-    const pl = this.remotes.get(pid); if (!pl || !pl.alive || this.cine.active) return;
+    const pl = this.remotes.get(pid); if (!pl || !pl.alive || pl.pz || this.cine.active) return;
     const W = WEAPONS[pl.wid] || WEAPONS.basic, M = this.modsOf(pid), cap = W.dmg * 16 * M.dmg * Math.max(M.abil || 1, M.swing || 1) * 1.8 * (pl.dmgK || 1.6) * capK(M) + 40, now = this.time;
     const B = this.hitBudget[pid] || (this.hitBudget[pid] = { t: now, n: 0 }); if (now - B.t > 1) { B.t = now; B.n = 0; }
     const ok = [];
@@ -514,6 +515,21 @@ export class Game {
     this.dead = true; this.tally.deaths++; this.clearTarget(); this.ui.showDeath(this.cfg.party && this.cfg.party.length > 1, this.cfg.mode);
     const P = this.sim && this.sim.P.get(this.me); if (P) P.alive = false;
     if (this.host) this.checkLose();
+  }
+  // party pause: every player in the run paused (the leader decides) stops it all; returns true when it changed
+  setAllPaused(all) {
+    if (!this.net || !this.net.active || all === !!this.paused) return false;
+    this.paused = all; this.ui.pauseNote(this);
+    if (this.spec) this.ui.toast(all ? '⏸ Everyone paused: the dungeon has stopped' : '▶ The run goes on');
+    return true;
+  }
+  // a friend paused or came back: a short note for everybody else
+  pzWatch() {
+    for (const r of this.remotes.values()) {
+      if (r.pzSeen === undefined) { r.pzSeen = r.pz; continue; }
+      if (r.pz === r.pzSeen) continue; r.pzSeen = r.pz;
+      if (this.state !== 'over') this.ui.toast(r.pz ? `⏸ ${r.name} paused: their bean is safe` : `▶ ${r.name} is back!`);
+    }
   }
   checkLose() { if (!this.host || this.ended) return; const alive = [...this.sim.P.values()].some(p => p.alive); if (!alive) this.emit('lose', { wave: this.wave, coins: this.coins }); }
   finish(win, d) {
@@ -666,18 +682,21 @@ export class Game {
     const aim = this.aimPoint();
     const intro = this.boss && this.boss.introActive;
     const L = this.local, frozen = cine || paused || this.state === 'over' || intro;
-    if (!(cine && this.cine.bean === L.bean)) L.update(gdt, frozen || op || this.spec ? null : inp, aim, frozen || this.spec);
+    const selfPz = L.pz;
+    if (!(cine && this.cine.bean === L.bean)) L.update(selfPz ? 0 : gdt, frozen || op || this.spec || selfPz ? null : inp, aim, frozen || this.spec || selfPz);
     for (const r of this.remotes.values()) if (!(cine && this.cine.bean === r.bean)) r.update(rdt, this.net ? this.net.now() : 0, frozen);
     // the leader's simulation
     if (this.sim) {
-      const P = this.sim.P.get(this.me); if (P) { P.x = L.x; P.z = L.z; P.alive = L.alive; P.hp = L.hp; P.hidden = L.vanishT > 0; }
-      for (const r of this.remotes.values()) { const Q = this.sim.P.get(r.id); if (Q) { Q.x = r.x; Q.z = r.z; Q.alive = r.alive; Q.hidden = r.vanishT > 0; } }
+      const P = this.sim.P.get(this.me); if (P) { P.x = L.x; P.z = L.z; P.alive = L.alive; P.hp = L.hp; P.pz = L.pz; P.hidden = L.vanishT > 0 || L.pz; }
+      for (const r of this.remotes.values()) { const Q = this.sim.P.get(r.id); if (Q) { Q.x = r.x; Q.z = r.z; Q.alive = r.alive; Q.pz = r.pz; Q.hidden = r.vanishT > 0 || r.pz; } }
+      // a party run stops only when every player in it has paused
+      if (this.net && this.net.active) { let n = 0, z = 0; for (const p of this.sim.P.values()) { n++; if (p.pz) z++; } if (this.setAllPaused(n > 0 && z === n)) this.snapT = 0; }
       if (!cine && !paused && !op && !this.cine.pending && this.state !== 'over') { this.sim.step(gdt); this.chargeUlts(); if (this.state === 'play' && !this.ended) { reviveStep(this, gdt); this.checkLose(); } }
-      if (this.net && this.net.active && !cine) { this.snapT -= rdt; if (this.snapT <= 0) { this.snapT = 1 / 14; this.net.broadcast({ t: 'snap', s: this.sim.snapshot() }); } }
+      if (this.net && this.net.active && !cine) { this.snapT -= rdt; if (this.snapT <= 0) { this.snapT = 1 / 14; this.net.broadcast({ t: 'snap', s: this.sim.snapshot(), pz: this.paused ? 1 : 0 }); } }
     } else this.updateMirrors(rdt, frozen);
     if (this.net && this.net.active && !this.spec) { this.sendT -= rdt; if (this.sendT <= 0) { this.sendT = 1 / 15; this.net.sendState(L); } }
     if (!frozen) { this.abil.update(gdt); this.updateEProj(gdt); this.hzfx.update(gdt); this.perks.update(gdt); }
-    this.revs.update(rdt); this.goldFx(frozen ? 0 : gdt);
+    this.revs.update(rdt); this.pzm.update(rdt); this.pzWatch(); this.goldFx(frozen ? 0 : gdt);
     if (this.sim && !frozen && !op && this.state === 'play' && !this.ended) this.secrets.hostStep();
     this.secrets.update(frozen ? 0 : gdt, frozen);
     this.looks.draw(L, this.perks.bits(), frozen ? 0 : gdt); for (const r of this.remotes.values()) this.looks.draw(r, r.pk || 0, frozen ? 0 : gdt);
@@ -806,7 +825,7 @@ export class Game {
   }
   dispose() {
     this.fx.home.on = false;
-    clearTimeout(this.pickTimer); if (this.intro) this.intro.dispose(); this.hzfx.dispose(); this.looks.dispose(); this.merch.dispose(); this.revs.dispose(); this.secrets.dispose(); document.getElementById('goldArrow').classList.remove('on');
+    clearTimeout(this.pickTimer); if (this.intro) this.intro.dispose(); this.hzfx.dispose(); this.looks.dispose(); this.merch.dispose(); this.revs.dispose(); this.pzm.dispose(); this.secrets.dispose(); document.getElementById('goldArrow').classList.remove('on');
     for (const b of this.beans) { if (b.trail) this.fx.removeTrail(b.trail); b.dispose(); }
     for (const p of this.eproj.values()) p.orb.visible = false;
     if (this.boss) this.boss.dispose();
