@@ -16,7 +16,7 @@ import { DIFF, runWaves, ARENA_MODES } from './sim.js';
 const cleanMode = m => ARENA_MODES.includes(m) ? m : 'normal';
 import { MAPS } from './maps.js';
 import { WEAPONS, applyWeaponLvl } from './weapons.js';
-import { newMods } from './player.js';
+import { newMods, cleanMods } from './player.js';
 import { applyArmor, packArmor, packPiece, applyBoons, prismTick, SLOTS, RARITY, itemName } from './armor.js';
 import { cleanCos } from './cosmetics.js';
 import { Wardrobe } from './wardrobe.js';
@@ -59,6 +59,9 @@ class App {
     if (code) { history.replaceState(null, '', location.pathname); const tryJoin = (n) => { if (typeof window.Peer === 'function') this.joinParty(code); else if (n > 0) setTimeout(() => tryJoin(n - 1), 400); }; tryJoin(20); }
     // use your B10GAMES account name if you are logged in and still have the random one
     setTimeout(() => { const u = window.B10Account && window.B10Account.user; if (u && u.name && /^Bean\d+$/.test(this.me.name)) { this.me.name = u.name.slice(0, 14); this.save.set('name', this.me.name); this.net.updateProfile(); if (!this.game) this.lobby.refresh(); } }, 1500);
+    // a solo run is also saved when the page goes away (closed, reloaded, another app on top): CONTINUE RUN picks it up
+    const keep = () => { const g = this.game; if (g && !g.ended && g.canSave) g.checkpoint(); };
+    addEventListener('pagehide', keep); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keep(); });
     window.__app = this;
   }
   resize() { this.stage.post.refit(); this.renderer.setSize(innerWidth, innerHeight, false); this.stage.cam.aspect = innerWidth / innerHeight; this.stage.cam.updateProjectionMatrix(); }
@@ -136,6 +139,7 @@ class App {
   }
   startRun(cfg) {
     this.leaveMenus(); this.rejoinReq = 0; clearTimeout(this.rejoinTimer);
+    if (!this.net.code) this.dropCont();     // a new solo run: the one you left (CONTINUE RUN) is replaced
     this.lastCfg = cfg; this.net.inRun = !!this.net.code; this.me.ready = false;
     const n = this.net, host = !n.code || n.leader;
     this.game = new Game(this, { map: cfg.map, mode: cfg.mode, diff: cfg.diff, waves: runWaves(cfg.diff, cfg.waves), diffName: DIFF[cfg.diff] ? DIFF[cfg.diff].name : '', seed: cfg.seed, host,
@@ -155,6 +159,8 @@ class App {
       if (g.cfg.mode === 'infinity' && !g.ended && g.wave > 0) this.save.setBest(g.cfg.map, g.wave);   // leaving an Infinity run still counts
       if (g.cfg.mode === 'rush' && !g.ended && g.wave > 1) this.save.setRush(g.cfg.map, g.wave - 1);     // and so do the bosses you beat in a Boss Rush
       this.save.stat('kills', g.local.stats.kills);
+      // a solo run you leave is saved: CONTINUE RUN in the lobby takes you back to the start of the wave you were in
+      if (!g.ended && g.canSave) { const R = g.runRecord(false); if (R) this.save.setCont(R); }
     }
     this.save.write(); g.dispose(); this.game = null; this.ui.endRun(); this.input.reset();
     if (!g.spec) { n.inRun = false; if (n.leader) n.runOver(); }
@@ -186,6 +192,35 @@ class App {
     n.sendTo(id, { t: 'runinfo', ...g.watchInfo() });     // first, so it arrives before the next snapshot
     const p = n.members.get(id); g.emit('spec', { pid: id, name: p ? p.name : 'A friend' });
   }
+  // ---------- CONTINUE RUN: the solo run you left (only when you are not in a party) ----------
+  contRun() {
+    const R = this.save.cont(), c = R && R.cfg;
+    if (!R || !c || !MAPS[c.map] || !DIFF[c.diff] || cleanMode(c.mode) !== c.mode) return null;
+    return R;
+  }
+  // PLAY with a saved solo run: it is given up. What the page did not count yet (it went away mid-run) is counted now
+  dropCont() {
+    const R = this.save.cont(); if (!R) return;
+    if (R.ub) this.save.bankRun(R.ub, true);
+    const c = R.cfg || {}, at = Math.max(0, R.at | 0);
+    if (R.ub && MAPS[c.map] && c.mode === 'infinity' && at > 0) this.save.setBest(c.map, at);
+    if (R.ub && MAPS[c.map] && c.mode === 'rush' && at > 1) this.save.setRush(c.map, at - 1);
+    this.save.clearCont();
+  }
+  continueRun() {
+    const R = this.contRun(); if (this.net.code || this.game || !R) { this.lobby.renderPlay(); return; }
+    this.audio.init(); this.audio.ui('click');
+    // the page went away in the middle of the run: what you did then is counted now (XP, stats)
+    if (R.ub) { const r = this.save.bankRun(R.ub, true); R.ub = null; this.save.setCont(R); if (r && r.ups.length) this.ui.toast(`Level up! You are level ${r.to.lvl} (+${r.coins} coins)`); }
+    this.leaveMenus(); this.rejoinReq = 0; this.me.ready = false;
+    const c = R.cfg, wid = WEAPONS[R.wid] && this.save.owns(R.wid) ? R.wid : this.me.wid, wl = Math.min(20, Math.max(0, R.wl | 0));
+    const me = { id: this.me.id, name: this.me.name, color: this.me.color, wid, arm: this.me.arm, wl, cos: this.me.cos, wr: [] };
+    this.lastCfg = { map: c.map, mode: c.mode, diff: c.diff, waves: c.waves };     // "Play again" after it starts a new run like it
+    this.game = new Game(this, { map: c.map, mode: c.mode, diff: c.diff, waves: c.waves | 0 || runWaves(c.diff), diffName: DIFF[c.diff].name, seed: c.seed | 0, host: true, cont: true,
+      me: { ...me, mods: cleanMods(R.mods) }, party: [me] });
+    this.game.resumeRun(R);
+    this.audio.setMenu(false);
+  }
   // ---------- going back into your party's run after you left it ----------
   canRejoin() { const n = this.net, m = n.code && !n.leader && n.live && n.members.get(this.me.id); return !!(m && m.rj); }
   rejoinRun() {
@@ -203,12 +238,7 @@ class App {
     this.leaveMenus();
     const wid = WEAPONS[R.wid] ? R.wid : WEAPONS[this.me.wid] ? this.me.wid : 'basic', wl = Math.min(20, Math.max(0, R.wl | 0));
     const party = c.party.filter(p => p && p.id !== this.me.id).slice(0, 4).map(p => ({ id: String(p.id), key: String(p.key || ''), name: String(p.name || 'Bean').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#5cc94a', wid: WEAPONS[p.wid] ? p.wid : 'basic', arm: p.arm || 0, wl: p.wl | 0, cos: cleanCos(p.cos) }));
-    const mods = newMods(), M = R.mods && typeof R.mods === 'object' ? R.mods : {};
-    for (const k in mods) {     // only the numbers (and the list of picks) a run knows
-      const v = M[k], d = mods[k];
-      if (Array.isArray(d)) { if (Array.isArray(v)) mods[k] = v.filter(x => typeof x === 'string' || typeof x === 'number').slice(0, 300); }
-      else if (typeof v === typeof d && v !== null && typeof v !== 'object' && (typeof v !== 'number' || Number.isFinite(v))) mods[k] = v;
-    }
+    const mods = cleanMods(R.mods);     // only the numbers (and the list of picks) a run knows
     const mine = { id: this.me.id, key: this.me.key, name: this.me.name, color: this.me.color, wid, arm: this.me.arm || 0, wl, cos: this.me.cos, wr: [] };
     n.inRun = true; this.me.ready = false;
     this.game = new Game(this, { map: c.map, mode: cleanMode(c.mode), diff: DIFF[c.diff] ? c.diff : 'medium', waves: c.waves | 0, diffName: DIFF[c.diff] ? DIFF[c.diff].name : '', seed: c.seed | 0, host: false, late: true,

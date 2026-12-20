@@ -131,6 +131,12 @@ export function rollUpgrades(player, wave, o = {}) {
   }
   return out.map(u => ({ id: u.id, name: u.name, icon: u.icon, desc: u.desc, tag: u.tag, rar: u.rar, lv: level(m, u.id) + 1, max: u.max }));
 }
+// the same cards again (your saved run was waiting for this pick): the ones you can still take
+export function cardsOf(player, ids) {
+  const m = player.mods, out = [];
+  for (const id of Array.isArray(ids) ? ids.slice(0, 3) : []) { const u = UPG[id]; if (u && level(m, u.id) < u.max && (!u.need || u.need(player)) && !out.some(c => c.id === u.id)) out.push({ id: u.id, name: u.name, icon: u.icon, desc: u.desc, tag: u.tag, rar: u.rar, lv: level(m, u.id) + 1, max: u.max }); }
+  return out;
+}
 export function applyUpgrade(player, card) { applyMods(player.mods, card.id, player); }
 export function applyMods(m, id, p) { const u = UPG[id]; if (!u || level(m, id) >= u.max) return false; u.apply(m, p); m.picks.push(id); return true; }
 // how much harder than a plain hit a party member's single hit may land with their upgrades (the leader's damage check)

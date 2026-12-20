@@ -74,6 +74,8 @@ export class Save {
     D.cosOwn = (Array.isArray(D.cosOwn) ? D.cosOwn : []).filter((k, i, A) => { if (typeof k !== 'string' || A.indexOf(k) !== i) return false; const [kind, id] = k.split(':'), it = cosItem(kind, id); return !!it && !it.lvl && !it.story; });
     D.cos = cleanCos(D.cos);
     for (const kind of ['hat', 'back', 'pat', 'wsk']) { const k = cosKey(kind); if (D.cos[k] && !this.ownsCos(kind, D.cos[k])) D.cos[k] = ''; }
+    // a solo run you left, to go on with from the lobby (CONTINUE RUN); see Game.runRecord
+    const C = D.cont; D.cont = C && typeof C === 'object' && C.v === 1 && C.cfg && typeof C.cfg === 'object' && typeof C.cfg.map === 'string' && C.mods && typeof C.mods === 'object' ? C : null;
     this.t = null; this.write();
   }
   get coins() { return this.d.coins; }
@@ -269,6 +271,20 @@ export class Save {
     n = Math.max(0, Math.round(+n || 0)); const from = levelOf(this.d.xp); this.d.xp += n; const to = levelOf(this.d.xp), ups = []; let coins = 0;
     for (let l = from.lvl + 1; l <= to.lvl; l++) { ups.push(l); coins += levelCoins(l); }
     this.d.coins += coins; this.write(); return { gain: n, from, to, ups, coins };
+  }
+  // ---------- CONTINUE RUN: your solo run, saved when you leave it (or the page goes away) ----------
+  cont() { return this.d.cont || null; }
+  setCont(R) { if (!R || typeof R !== 'object') return; this.d.cont = R; this.write(); }
+  clearCont() { if (!this.d.cont) return; this.d.cont = null; this.write(); }
+  // a run's XP and stats (see Game.bankData): the stats page, how often you played each weapon, then the XP (and level-ups)
+  bankRun(B, kills) {
+    if (!B || typeof B !== 'object') return null;
+    const st = this.d.stats, S = B.st && typeof B.st === 'object' ? B.st : {}, n = v => Math.max(0, Math.floor(+v || 0));
+    for (const k of ['bosses', 'golden', 'revives', 'deaths', 'ults', 'secrets', 'chests', 'waves', 'coins', 'armor', 'time']) st[k] = (st[k] || 0) + n(S[k]);
+    st.maxKills = Math.max(st.maxKills || 0, n(B.max));
+    if (kills) st.kills = (st.kills || 0) + n(B.kills);
+    if (typeof B.wid === 'string' && WEAPONS[B.wid]) this.d.wruns[B.wid] = (this.d.wruns[B.wid] | 0) + 1;
+    return this.addXp(n(B.xp));
   }
   ownsCos(kind, id) { const it = cosItem(kind, id); return !!it && (it.story ? (this.d.story.won | 0) > 0 : it.lvl ? this.level >= it.lvl : this.d.cosOwn.includes(kind + ':' + id)); }
   buyCos(kind, id) { const it = cosItem(kind, id); if (!it || it.lvl || it.story || this.ownsCos(kind, id) || this.d.coins < it.price) return false; this.d.coins -= it.price; this.d.cosOwn.push(kind + ':' + id); this.write(); return true; }

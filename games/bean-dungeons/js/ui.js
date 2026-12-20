@@ -258,7 +258,8 @@ export class UI {
   }
   pauseNote(g) {
     const solo = !g.spec && (!g.net || !g.net.active);
-    $('pNote').textContent = g.spec ? 'You are watching your party. The run goes on.' : solo ? 'The dungeon is paused.' : g.paused ? 'Everyone has paused: the whole dungeon has stopped.' : 'Your bean is safe and stands still while your party plays on. When everyone pauses, the dungeon stops.';
+    const keep = solo && g.canSave && !!g.runRecord(false);      // leaving a solo run saves it (CONTINUE RUN in the lobby)
+    $('pNote').textContent = g.spec ? 'You are watching your party. The run goes on.' : keep ? 'The dungeon is paused. If you leave, your run is saved: press CONTINUE RUN in the lobby to go on.' : solo ? 'The dungeon is paused.' : g.paused ? 'Everyone has paused: the whole dungeon has stopped.' : 'Your bean is safe and stands still while your party plays on. When everyone pauses, the dungeon stops.';
   }
   hidePause() { $('pause').classList.add('hidden'); if (this.g) { this.g.paused = false; if (this.g.local) this.g.local.pz = false; } }
   // ---------- death / results ----------

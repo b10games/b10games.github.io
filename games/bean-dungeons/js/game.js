@@ -17,7 +17,7 @@ import { Cinematics } from './cinematic.js';
 import { makeBoss, BOSSES } from './boss.js';
 import { Intro } from './intro.js';
 import { HazardFx } from './hazards.js';
-import { rollUpgrades, applyUpgrade, applyMods, capK, rarityOdds, runProgress } from './upgrades.js';
+import { rollUpgrades, cardsOf, applyUpgrade, applyMods, capK, rarityOdds, runProgress } from './upgrades.js';
 import { Perks, PerkLooks } from './perks.js';
 import { Secrets } from './secrets.js';
 import { chapter } from './story.js';
@@ -90,7 +90,7 @@ export class Game {
     // the opening film (skippable); without it the run starts with the old title announcement
     this.intro = new Intro(this);
     if (this.spec) this.ui.announce('SPECTATING', 'Watching your party in ' + this.map.name + ' · you join the next run', 'big');
-    else if (!this.intro.active && !cfg.late) {
+    else if (!this.intro.active && !cfg.late && !cfg.cont) {
       if (cfg.mode === 'infinity') this.ui.announce('INFINITY', 'Survive as long as you can', 'big');
       else if (cfg.mode === 'rush') this.ui.announce('BOSS RUSH', `Beat all ${RUSH_N} bosses, one after the other`, 'big');
       else if (cfg.mode === 'final') this.ui.announce('FINAL BATTLE', 'Professor Pod has gifts for you. Then: the Void Pod!', 'big');
@@ -319,7 +319,7 @@ export class Game {
         if (!this.host) { const m = this.mirror.get(d.id); if (m) { m.st = 'dead'; m.dvx = d.kx; m.dvz = d.kz; } }
         break; }
       case 'coins': this.addCoins(d.n); if (d.n > 0) this.ui.coinPop(d.n); break;
-      case 'wave': this.wave = d.wave; this.room = d.room; this.waveTotal = d.total === Infinity || d.total === null ? 0 : d.total; this.roomWave = d.roomWave; this.sfx('wave'); this.audio.cue('wave'); if (d.boss) { if (d.final) this.ui.announce('THE VOID POD', 'The fallen star itself! Watch for the gold circles', 'boss'); else if (d.rush) this.ui.announce(`BOSS ${d.wave} OF ${RUSH_N}`, d.wave >= RUSH_N ? 'The last one. Give it everything!' : 'Watch the floor!', 'boss'); else this.ui.announce('BOSS WAVE ' + d.wave, 'A boss is coming. Watch the floor!', 'boss'); break; }
+      case 'wave': this.cpT = 0.6; this.wave = d.wave; this.room = d.room; this.waveTotal = d.total === Infinity || d.total === null ? 0 : d.total; this.roomWave = d.roomWave; this.sfx('wave'); this.audio.cue('wave'); if (d.boss) { if (d.final) this.ui.announce('THE VOID POD', 'The fallen star itself! Watch for the gold circles', 'boss'); else if (d.rush) this.ui.announce(`BOSS ${d.wave} OF ${RUSH_N}`, d.wave >= RUSH_N ? 'The last one. Give it everything!' : 'Watch the floor!', 'boss'); else this.ui.announce('BOSS WAVE ' + d.wave, 'A boss is coming. Watch the floor!', 'boss'); break; }
         this.ui.announce(d.elite ? 'ELITE WAVE ' + d.wave : 'WAVE ' + d.wave, d.total !== null && d.total !== Infinity && d.total ? `of ${d.total}` : (this.cfg.mode === 'infinity' ? 'Infinity Mode' : ''), 'wave'); break;
       case 'wavedone': this.sfx('wavedone'); this.stage.punch(2.5); if (d.rush && !this.spec && this.local.alive) this.local.heal(0.4);     // Boss Rush: a breather between bosses
         if (this.host) this.secrets.onWave();
@@ -327,7 +327,7 @@ export class Game {
       case 'loot': this.onLoot(d); break;
       case 'crack': case 'secret': case 'chest': case 'key': this.secrets.onEvent(t, d); break;
       case 'lock': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = true; this.ui.toast(LOCK_MSG[this.cfg.map] || LOCK_MSG.crystal); this.sfx('slam', this.local.x, this.local.z, 0.5); break;
-      case 'clear': for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = false; this.ui.announce('ROOM CLEARED', `+${d.coins} coins · the way ahead is open`, 'clear'); this.sfx('clear'); if (this.local.alive) this.local.heal(0.35); break;
+      case 'clear': this.cpT = 0.6; for (const g of d.gates) if (g !== undefined && g !== null) this.map.gates[g].closed = false; this.ui.announce('ROOM CLEARED', `+${d.coins} coins · the way ahead is open`, 'clear'); this.sfx('clear'); if (this.local.alive) this.local.heal(0.35); break;
       case 'tp': if (d.pid === me) this.local.teleport(d.x, d.z); break;
       case 'revive': {
         if (d.pid === me && !this.local.alive) { this.local.revive(d.hp); this.dead = false; this.ui.hideDeath(); }
@@ -350,9 +350,9 @@ export class Game {
         for (const id of d.ids || []) { const e = this.findE(id); if (e) { fx.burst('heal', e.x, 0.9 + (e.y || 0), e.z, { n: 5 }); } }
         this.sfx('heal', d.x, d.z, 0.5); break; }
       case 'gesc': fx.burst('dust', d.x, 0.2, d.z, { n: 18, col: '#c9a26a' }); fx.burst('magic', d.x, 0.5, d.z, { cols: GOLDC, n: 14 }); this.sfx('dig', d.x, d.z); this.ui.toast('The golden pea got away!'); break;
-      case 'upgrade': if (this.spec) { this.state = 'upgrade'; break; } this.openUpgrades(d.wave); break;     // watching: the run waits while they pick
-      case 'resume': this.ui.hideUpgrades(); if (this.state === 'upgrade' || this.state === 'shop') this.state = 'play'; break;
-      case 'shop': this.merch.open(d); break;           // Mungo's shop (the run waits)
+      case 'upgrade': if (this.spec) { this.state = 'upgrade'; break; } this.openUpgrades(d.wave); this.cpT = 0.6; break;     // watching: the run waits while they pick
+      case 'resume': this.ui.hideUpgrades(); if (this.state === 'upgrade' || this.state === 'shop') this.state = 'play'; this.cpT = 0.6; break;
+      case 'shop': this.merch.open(d); this.cpT = 0.6; break;           // Mungo's shop (the run waits)
       case 'skipn': this.merch.skips(d); break;
       case 'shopdone': this.merch.close(); if (this.state === 'shop') this.state = 'play'; break;
       case 'bossroom': this.startBoss(d); break;
@@ -423,12 +423,14 @@ export class Game {
     if (!quiet) this.audio.setMusic('run');
   }
   // ---------- upgrades every 5 waves ----------
-  openUpgrades(wave) {
+  openUpgrades(wave, keep) {
     this.state = 'upgrade'; this.input.reset(); this.sfx('upgrade');
     // the further into the run, the better the odds (Boss Rush: boss 1 has the worst odds, boss 9 the best)
     // the Final Battle: Professor Pod's gifts are good cards (the last one the best)
     const inf = this.cfg.mode === 'infinity', rush = this.cfg.mode === 'rush', gift = this.cfg.mode === 'final' ? wave : 0;
-    const k = gift ? (gift >= FINAL_GIFTS ? 1 : 0.8) : rush ? clamp((wave - 1) / (RUSH_N - 2), 0, 1) : runProgress(wave, this.waveTotal), cards = rollUpgrades(this.local, wave, { inf, total: this.waveTotal, k });
+    const k = gift ? (gift >= FINAL_GIFTS ? 1 : 0.8) : rush ? clamp((wave - 1) / (RUSH_N - 2), 0, 1) : runProgress(wave, this.waveTotal), kept = keep ? cardsOf(this.local, keep) : [];
+    const cards = kept.length ? kept : rollUpgrades(this.local, wave, { inf, total: this.waveTotal, k });
+    this.offer = cards.map(c => c.id); this.pickWave = wave;     // a saved run shows these same cards again
     this.ui.showUpgrades(cards, wave, (card) => {
       applyUpgrade(this.local, card); this.audio.ui('buy');
       if (this.host) this.markPicked(this.me); else this.net.send({ t: 'picked', id: card.id });
@@ -504,7 +506,7 @@ export class Game {
     this.sim.resume(); this.emit('resume', {});
   }
   // ---------- Mungo's shop (leader) ----------
-  startShop(w) {
+  startShop(w, keep) {
     this.skips = new Set(); this.shopT = SHOP_T;
     // he sets up his stall a few steps ahead of the party, inside the arena
     const A = [...this.sim.P.values()].filter(p => p.alive), n = A.length || 1;
@@ -512,7 +514,9 @@ export class Game {
     let x = NaN, z = NaN;
     for (const [dx, dz] of [[0, -3], [2.2, -2.2], [-2.2, -2.2], [3, 0], [-3, 0], [0, 3], [0, -2.2]]) if (this.map.sample(cx + dx, cz + dz) > 2.3 && !this.map.gateBlocks(cx + dx, cz + dz, 1.4)) { x = cx + dx; z = cz + dz; break; }
     if (!isFinite(x)) { const rm = this.map.rooms[this.sim.room] || this.map.rooms[0]; x = rm ? rm.x : cx; z = rm ? rm.z - 1 : cz - 3; }
-    this.emit('shop', { wave: w, pw: this.cfg.mode === 'rush' ? rushWave(w) : w, ids: pickOffer(), T: SHOP_T, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
+    const ids = keep && Array.isArray(keep.ids) && keep.ids.length ? keep.ids : pickOffer();
+    this.emit('shop', { wave: w, pw: this.cfg.mode === 'rush' ? rushWave(w) : w, ids, T: SHOP_T, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
+    if (keep && Array.isArray(keep.bought) && keep.bought.length) { for (const id of keep.bought) if (this.merch.ids.includes(id)) this.merch.bought.set(id, { u: null }); if (!this.spec) this.merch.render(); }
   }
   markSkip(pid) {
     if (this.state !== 'shop' || !this.sim) return;
@@ -599,9 +603,72 @@ export class Game {
     if (R.alive === false) { L.die(); this.tally.deaths = Math.max(0, this.tally.deaths - 1); }     // you left while you were down: a friend can still revive you
     else L.iframes(2);     // a moment to look around before the peas can hit you
   }
+  // ---------- CONTINUE RUN: your solo run, saved so you can go on with it later from the lobby ----------
+  // only alone and outside a party; it starts again at the beginning of the wave you were in
+  get canSave() { return !!(this.host && this.sim && this.solo && !this.spec && !(this.net && this.net.code)); }
+  // ub: also what this run is worth so far (the page went away: nothing was counted yet). Leaving counts it first (bank)
+  runRecord(ub) {
+    const S = this.sim, L = this.local, c = this.cfg;
+    if (!this.canSave || this.ended || this.state === 'over' || !L || !L.alive) return null;
+    const arena = !S.plan, waiting = this.state === 'upgrade' || this.state === 'shop' || S.paused;
+    if (!(S.wave > 0 || (S.gifts | 0) > 0 || (!arena && S.room > 1) || waiting)) return null;      // nothing done yet: nothing to go on with
+    let done = S.wave, rw = S.roomWave, pick = '', cards = null, shop = null, pw = 0;
+    if (waiting) {     // the wave was cleared: the pick (or Mungo's shop) it was waiting for comes back first
+      pick = this.state === 'shop' ? 'shop' : 'up';
+      if (pick === 'up') { cards = (this.offer || []).slice(0, 3); pw = this.pickWave | 0; }
+      else shop = { ids: this.merch.ids.slice(0, 6), bought: [...this.merch.bought.keys()].slice(0, 6) };
+    } else if (S.phase === 'fight' && !(S.waveT > 0)) { done = Math.max(0, S.wave - 1); rw = Math.max(0, S.roomWave - 1); }     // a wave was going on: it starts again
+    if (c.mode === 'final') { done = 0; rw = 0; }
+    const pv = this.prev || {}, copy = o => JSON.parse(JSON.stringify(o));
+    return { v: 1, t: Date.now(), cfg: { map: c.map, mode: c.mode, diff: c.diff, waves: this.waveTotal | 0, seed: c.seed | 0 }, wid: L.wid, wl: (c.me && c.me.wl) | 0,
+      mods: copy(L.mods), hp: Math.round(L.hp), ult: Math.round(L.ult * 1000) / 1000, done, rw, at: S.wave | 0, room: S.room | 0, ph: S.phase, gifts: S.gifts | 0, pick, after: S.after === 'clear' ? 'clear' : 'next', pw, cards, shop,
+      coins: this.coins | 0, kills: this.kills | 0, pk: (pv.kills | 0) + (L.stats.kills | 0), pd: Math.round((+pv.dmg || 0) + (L.stats.dmg || 0)),
+      fo: [...(this.foundPrev || []), ...this.found].map(a => a.id).slice(-60), sold: { n: this.sold.n | 0, v: this.sold.v | 0 }, sec: this.secrets.state(),
+      ub: ub && !this.banked ? this.bankData(false) : null };
+  }
+  // saved as you go (each wave, each cleared room, each pick) and when the page goes away
+  checkpoint() { const R = this.runRecord(true); if (R) this.app.save.setCont(R); return !!R; }
+  // CONTINUE RUN (main.js continueRun): the saved run goes on
+  resumeRun(R) {
+    const S = this.sim, L = this.local, mode = this.cfg.mode;
+    S.restore(R);
+    this.wave = S.wave; this.room = S.room; this.roomWave = S.roomWave;
+    this.coins = S.coins = Math.max(0, R.coins | 0); this.kills = S.kills = Math.max(0, R.kills | 0);
+    this.waveBase = S.wave; this.coinBase = this.coins; this.rejoined = true;     // what you did before was counted when you left
+    this.prev = { kills: Math.max(0, R.pk | 0), dmg: Math.max(0, +R.pd || 0) };
+    this.foundPrev = (Array.isArray(R.fo) ? R.fo : []).map(id => this.app.save.item(id | 0)).filter(Boolean);
+    if (R.sold && typeof R.sold === 'object') this.sold = { n: Math.max(0, R.sold.n | 0), v: Math.max(0, R.sold.v | 0) };
+    this.secrets.restore(R.sec);
+    const p = this.resumeSpot(R.ph);
+    L.teleport(p.x, p.z); const P = S.P.get(this.me); if (P) { P.x = p.x; P.z = p.z; }
+    this.stage.snapCamera(L.x, L.z); this.aimP.x = L.x; this.aimP.z = L.z - 5;
+    L.hp = clamp(Math.round(+R.hp || L.maxHp), 1, L.maxHp); L.ult = clamp(+R.ult || 0, 0, 1); L.ultT = L.ult * ULT_MIN; L.iframes(2.5);
+    const next = S.wave + 1, boss = this.map.rooms[S.room] && this.map.rooms[S.room].kind === 'boss';
+    const sub = mode === 'final' ? 'The Final Battle goes on' : mode === 'rush' ? `Boss ${next} of ${RUSH_N} is next` : S.phase === 'explore' ? (boss ? 'The boss waits behind the next door' : 'Walk into the next ' + this.roomWord) : `Wave ${next} starts in a moment`;
+    if (R.pick === 'up') { this.ui.toast(`Welcome back! Wave ${S.wave} is cleared: pick your upgrade`); this.openUpgrades(R.pw || S.wave, R.cards); }
+    else if (R.pick === 'shop') { this.ui.toast("Welcome back! Mungo's shop is still open"); this.lastShop = S.wave; this.startShop(S.wave, R.shop); }
+    else this.ui.announce('WELCOME BACK!', this.map.name + ' · ' + sub, 'big');
+  }
+  // where you stand when the run goes on: in the room you were fighting in, the last room you cleared, or at the boss room's door
+  resumeSpot(ph) {
+    const map = this.map, S = this.sim, rm = map.rooms[S.room] || map.rooms[0];
+    let x = map.start.x, z = map.start.z;
+    if (S.plan) {
+      if (S.phase === 'fight') { x = rm.x; z = rm.z; }
+      else if (rm.kind === 'boss' || ph === 'boss') { const G = map.gates[rm.gIn]; if (G) { x = G.x - G.nx * 4.5; z = G.z - G.nz * 4.5; } }
+      else if (S.room > 1) { const pr = map.rooms[S.room - 1]; x = pr.x; z = pr.z; }
+    }
+    return this.openSpot(x, z);
+  }
+  // the nearest open ground (no pillar, pool or wall)
+  openSpot(x0, z0) {
+    for (let i = 0; i < 48; i++) { const a = i * 2.4, r = i ? 0.8 + i * 0.35 : 0, x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r; if (this.map.sample(x, z) > 1.2) return { x, z }; }
+    return { x: x0, z: z0 };
+  }
   checkLose() { if (!this.host || this.ended) return; const alive = [...this.sim.P.values()].some(p => p.alive); if (!alive) this.emit('lose', { wave: this.wave, coins: this.coins }); }
   finish(win, d) {
     if (this.ended) return; this.ended = true; this.state = 'over'; this.input.reset();
+    if (this.canSave) this.app.save.clearCont();      // a won or lost solo run is over: nothing to go on with
     this.sfx(win ? 'win' : 'lose'); this.audio.setMusic('end'); this.fx.home.on = false;
     if (this.host && this.net && this.net.leader) this.net.setLive(false);       // a finished run can't be watched any more
     if (this.spec) {     // you only watched: how it went, then back to the lobby (you are in the next run)
@@ -615,7 +682,7 @@ export class Game {
     if (win) { if (this.cfg.mode === 'normal' && this.waveTotal >= (DIFF[this.cfg.diff] || DIFF.medium).waves) this.app.save.markCleared(this.cfg.map, this.cfg.diff); else this.app.save.stat('wins'); }
     const story = win && this.cfg.mode === 'final' ? this.finalReward() : null;
     const xp = this.bank(win);
-    const res = () => this.app.game === this && this.ui.results({ win, mode: this.cfg.mode, map: this.map.name, diff: this.cfg.diffName, wave: this.wave, beaten, coins: this.coins, kills: this.local.stats.kills, dmg: Math.round(this.local.stats.dmg), best, loot: this.found.slice(), sold: this.sold, xp, story });
+    const res = () => this.app.game === this && this.ui.results({ win, mode: this.cfg.mode, map: this.map.name, diff: this.cfg.diffName, wave: this.wave, beaten, coins: this.coins, kills: this.local.stats.kills + ((this.prev && this.prev.kills) | 0), dmg: Math.round(this.local.stats.dmg + ((this.prev && this.prev.dmg) || 0)), best, loot: [...(this.foundPrev || []), ...this.found], sold: this.sold, xp, story });
     // the story: a dungeon won in Dungeon mode opens its chapter, and the first time, the film plays before the results
     const film = win ? this.storyFilm() : null;
     if (film) setTimeout(() => { if (this.app.game === this && !this.app.story.play(film, { cast: this.castList(), onEnd: res })) res(); }, 2200);
@@ -643,20 +710,25 @@ export class Game {
   // XP: 1 a pea, 12 a wave, 120 a boss, 40 a golden pea, 30 a friend you got back up, and a bonus for winning
   bank(win) {
     if (this.banked || this.spec || !this.local) return null; this.banked = true;
-    const s = this.app.save, st = s.d.stats, T = this.tally, inf = this.cfg.mode === 'infinity', kills = this.local.stats.kills | 0;
-    if (win && !inf) T.bosses++;      // the big boss at the end
-    const cleared = Math.max(0, (win ? this.wave : this.wave - 1) - (this.waveBase | 0));     // after going back in, only the waves since
-    st.bosses += T.bosses; st.golden += T.golden; st.revives += T.revives; st.deaths += T.deaths; st.ults += T.ults; st.secrets += T.secrets; st.chests += T.chests;
-    st.waves += cleared; st.coins += Math.max(0, (this.coins | 0) - (this.coinBase | 0)); st.armor += this.found.length; st.time += Math.round(this.time || 0); st.maxKills = Math.max(st.maxKills | 0, kills);
-    const wid = this.cfg.me && this.cfg.me.wid; if (WEAPONS[wid] && !this.rejoined) s.d.wruns[wid] = (s.d.wruns[wid] | 0) + 1;
-    const D = DIFF[this.cfg.diff] || DIFF.medium;
-    let xp = kills + cleared * 12 + T.bosses * 120 + T.golden * 40 + T.revives * 30 + T.secrets * 50 + (T.chests - T.big) * 25 + T.big * 80;
+    return this.app.save.bankRun(this.bankData(win));
+  }
+  // what this run (so far) is worth: XP, and the numbers for the stats page. After going back in (a friend's run, or
+  // CONTINUE RUN) only what happened since counts: the rest was counted when you left
+  bankData(win) {
+    const T = this.tally, inf = this.cfg.mode === 'infinity', kills = this.local.stats.kills | 0, D = DIFF[this.cfg.diff] || DIFF.medium;
+    const bosses = T.bosses + (win && !inf ? 1 : 0);      // the big boss at the end
+    const cleared = Math.max(0, (win ? this.wave : this.host && this.sim ? this.doneWaves() : this.wave - 1) - (this.waveBase | 0));
+    const st = { bosses, golden: T.golden, revives: T.revives, deaths: T.deaths, ults: T.ults, secrets: T.secrets, chests: T.chests, waves: cleared, coins: Math.max(0, (this.coins | 0) - (this.coinBase | 0)), armor: this.found.length, time: Math.round(this.time || 0) };
+    let xp = kills + cleared * 12 + bosses * 120 + T.golden * 40 + T.revives * 30 + T.secrets * 50 + (T.chests - T.big) * 25 + T.big * 80;
     const dk = { easy: 0.7, medium: 1, hard: 1.5 }[this.cfg.diff] || 1;
     if (win && this.cfg.mode === 'rush') xp += Math.round(450 * dk);
     else if (win && this.cfg.mode === 'final') xp += Math.round(600 * dk);
     else if (win && !inf) xp += Math.round(250 * dk * clamp((this.waveTotal || D.waves) / D.waves, 0.5, 3));
-    return s.addXp(xp);
+    const wid = this.cfg.me && this.cfg.me.wid;
+    return { st, xp, kills, max: kills + ((this.prev && this.prev.kills) | 0), wid: WEAPONS[wid] && !this.rejoined ? wid : '' };
   }
+  // waves fully cleared so far (leader): a wave that is still going does not count yet
+  doneWaves() { const S = this.sim; return S.paused || S.phase !== 'fight' || S.waveT > 0 ? S.wave : Math.max(0, S.wave - 1); }
   // ---------- target lock: click (PC) or tap (iPad) a pea ----------
   mkMarker() {
     const g = new THREE.Group(), col = '#ffd84a';
@@ -765,6 +837,7 @@ export class Game {
     if (this.net && this.net.active && !this.spec) { this.sendT -= rdt; if (this.sendT <= 0) { this.sendT = 1 / 15; this.net.sendState(L); } }
     if (!frozen) { this.abil.update(gdt); this.updateEProj(gdt); this.hzfx.update(gdt); this.perks.update(gdt); }
     this.revs.update(rdt); this.pzm.update(rdt); this.pzWatch(); if (this.host) this.stepRejoin(rdt); this.goldFx(frozen ? 0 : gdt);
+    if (this.cpT > 0) { this.cpT -= rdt; if (this.cpT <= 0 && this.canSave) this.checkpoint(); }     // CONTINUE RUN: keep your solo run saved
     if (this.sim && !frozen && !op && this.state === 'play' && !this.ended) this.secrets.hostStep();
     this.secrets.update(frozen ? 0 : gdt, frozen);
     this.looks.draw(L, this.perks.bits(), frozen ? 0 : gdt); for (const r of this.remotes.values()) this.looks.draw(r, r.pk || 0, frozen ? 0 : gdt);

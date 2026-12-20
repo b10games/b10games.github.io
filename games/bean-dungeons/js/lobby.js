@@ -35,6 +35,14 @@ void main(){ vec2 p = vUv - 0.5; float r = length(p) * 2.; float a = atan(p.y, p
 // "Katana · Lv 12 ★★": a party member's weapon, its level and a star per evolved ability (in the top tier's colour)
 const wLabel = p => { const W = WEAPONS[p.wid]; if (!W) return ''; const l = p.wl | 0, n = evoCount(l); return esc(W.name) + (l ? ` · Lv ${l}` : '') + (n ? ` <i class="evo ev${topEvo(l)}">${'★'.repeat(n)}</i>` : ''); };
 
+// CONTINUE RUN's small line: where the saved solo run goes on (the wave it starts again at, or the boss)
+function contText(R) {
+  const c = R.cfg, M = MAPS[c.map], D = DIFF[c.diff], name = M ? M.name : '', done = Math.max(0, R.done | 0);
+  if (c.mode === 'final') return 'The Final Battle · ' + (D ? D.name : '');
+  if (c.mode === 'rush') return `Boss ${Math.min(10, done + 1)} of 10 · ${name}`;
+  if (c.mode === 'infinity') return `Wave ${done + 1} · ${name} · Infinity`;
+  return (done >= (c.waves | 0) && c.waves ? 'The boss' : 'Wave ' + (done + 1)) + ` · ${name} · ${D ? D.name : ''}`;
+}
 export class Lobby {
   constructor(app) {
     this.app = app; this.stage = app.stage; this.t = 0; this.beans = []; this.tags = []; this.anchors = []; this.flourishT = 3;
@@ -208,6 +216,7 @@ export class Lobby {
   bindUI() {
     const a = this.app;
     $('bPlay').addEventListener('click', () => a.pressPlay());
+    $('bCont').addEventListener('click', () => a.continueRun());
     $('bShop').addEventListener('click', () => { a.audio.ui('click'); a.openShop(); });
     $('bInv').addEventListener('click', () => { a.audio.ui('click'); a.openInventory(); });
     $('bMap').addEventListener('click', () => { a.audio.ui('click'); this.openMap(); });
@@ -244,10 +253,14 @@ export class Lobby {
   note(text) { this.noteTxt = text; this.noteT = performance.now() + 4500; this.renderPlay(); clearTimeout(this.noteTm); this.noteTm = setTimeout(() => this.renderPlay(), 4600); }
   renderPlay() {
     const a = this.app, b = $('bPlay'), n = $('playNote');
+    // alone, with a solo run you left: CONTINUE RUN, with PLAY (a new run) on its left. Never in a party
+    const R = !a.net.code && !a.game ? a.contRun() : null;
+    $('bCont').classList.toggle('hidden', !R); $('playRow').classList.toggle('two', !!R);
+    if (R) { $('contSub').textContent = contText(R); $('bCont').title = 'Go on with the run you left: ' + contText(R); }
     if (!a.net.code || a.net.leader) {
       b.textContent = 'PLAY'; b.disabled = false;
       const others = a.net.code ? a.net.list().filter(p => !p.leader) : [], waiting = others.filter(p => !p.ready).length;
-      n.textContent = !a.net.code ? 'Solo · make a party to play with friends' : others.length === 0 ? 'Party ' + a.net.code + ' · waiting for friends to join' : waiting ? `${waiting} not ready yet · you can start anyway` : 'Everyone is ready!';
+      n.textContent = R ? 'PLAY: a new run · CONTINUE: your saved run' : !a.net.code ? 'Solo · make a party to play with friends' : others.length === 0 ? 'Party ' + a.net.code + ' · waiting for friends to join' : waiting ? `${waiting} not ready yet · you can start anyway` : 'Everyone is ready!';
     } else if (a.net.live && a.canRejoin()) {     // you left your party's run: go back in
       b.textContent = a.rejoinReq ? 'JOINING…' : 'REJOIN RUN'; b.disabled = !!a.rejoinReq;
       n.textContent = a.rejoinReq ? 'Waiting for a calm moment in the run…' : 'Your party is still in the dungeon · jump back in with your upgrades';

@@ -230,6 +230,22 @@ export class Sim {
   }
   // called when every player has picked an upgrade
   resume() { if (!this.paused) return; this.paused = false; if (this.after === 'clear') this.clearRoom(); else this.waveT = this.rush ? 3.2 : this.final ? (this.gifts < FINAL_GIFTS ? 0.5 : 2.4) : 1.6; this.after = null; }
+  // CONTINUE RUN: a saved solo run goes on (see Game.runRecord). The waves already done, the room you are in and its
+  // doors, and what comes next: the next wave in a moment, or the pick (or Mungo's shop) the run was waiting for
+  restore(r) {
+    const map = this.map, arena = !this.plan;
+    this.wave = Math.max(0, r.done | 0); this.roomWave = Math.max(0, r.rw | 0); this.gifts = clamp(r.gifts | 0, 0, FINAL_GIFTS);
+    this.paused = false; this.after = null; this.waveT = -1;
+    if (arena) { this.phase = 'fight'; this.room = 0; }
+    else {
+      this.room = clamp(r.room | 0, 1, map.rooms.length - 1);
+      this.phase = r.ph === 'fight' && map.rooms[this.room].kind !== 'boss' ? 'fight' : 'explore';     // the dungeon's boss room: you walk in again
+      for (const G of map.gates) { G.closed = false; G.k = 0; }
+      if (this.phase === 'fight') { const rm = map.rooms[this.room]; for (const gi of [rm.gIn, rm.gOut]) if (gi !== undefined) { map.gates[gi].closed = true; map.gates[gi].k = 1; } }
+    }
+    if (r.pick) { this.paused = true; this.after = r.after === 'clear' ? 'clear' : 'next'; }
+    else if (this.phase === 'fight') this.waveT = 2.6;      // the next wave climbs out in a moment
+  }
   clearRoom() {
     const map = this.map, rm = map.rooms[this.room];
     for (const gi of [rm.gIn, rm.gOut]) if (gi !== undefined) map.gates[gi].closed = false;

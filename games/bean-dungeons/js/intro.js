@@ -16,7 +16,8 @@ const TITLE = { crystal: ['#d6b8ff', '#5a2aa8'], forest: ['#b8ff9a', '#1f6a2a'],
 
 export class Intro {
   constructor(g) {
-    this.g = g; this.t = 0; this.active = !window.__noIntro && !g.spec && !(g.cfg && g.cfg.late);     // not when you go back into a run this.skipReq = false;
+    // no opening film when you go back into a run (a friend's, or your own saved one)
+    this.g = g; this.t = 0; this.active = !window.__noIntro && !g.spec && !(g.cfg && (g.cfg.late || g.cfg.cont)); this.skipReq = false;
     this.cc = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 46 };
     this.base = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
     const map = g.map, R = map.rooms, inf = g.cfg.mode === 'infinity' || g.cfg.mode === 'rush' || g.cfg.mode === 'final', S = map.start, rush = g.cfg.mode === 'rush', fin = g.cfg.mode === 'final';

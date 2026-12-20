@@ -36,6 +36,17 @@ export const newMods = () => ({ dmg: 1, cd: 1, aoe: 1, range: 1, dotK: 1, durK: 
   // upgrade perks (see upgrades.js / perks.js)
   critX: 0, exec: 0, slayer: 0, bleed: 0, killCd: 0, killHeal: 0, ambush: 0, rollCut: 0, rollK: 1, thorns: 0, statT: 0, orbit: 0, meteorN: 0, dburst: 0, thunderN: 0, frenzy: 0,
   coinK: 0, shieldT: 0, frostArm: 0, waves: 0, stunCh: 0, ultD: 1, lives: 0, phoenix: 0, immortal: 0, dbl: 0, reset: 0, hole: 0, giant: 0, storm: 0, infAura: 0, exe: 0, avatar: 0, apoc: 0, nova: 0, chaos: 0, regenU: 0 });
+// a run's numbers that came from somewhere else (your saved run, or the party leader when you go back in): only the
+// numbers a run knows, of the right kind, and the list of picks
+export function cleanMods(M) {
+  const mods = newMods(); if (!M || typeof M !== 'object') return mods;
+  for (const k in mods) {
+    const v = M[k], d = mods[k];
+    if (Array.isArray(d)) { if (Array.isArray(v)) mods[k] = v.filter(x => typeof x === 'string' || typeof x === 'number').slice(0, 300); }
+    else if (typeof v === typeof d && v !== null && typeof v !== 'object' && (typeof v !== 'number' || Number.isFinite(v))) mods[k] = v;
+  }
+  return mods;
+}
 // which upgrades show on your weapon (fire, goo, frost, sparks...): a small bitmask that is also sent to the party
 export const auraBits = m => (m.burn ? 1 : 0) | (m.toxic ? 2 : 0) | (m.frost ? 4 : 0) | (m.chain ? 8 : 0) | (m.vamp ? 16 : 0) | (m.echo ? 32 : 0) | (m.shock ? 64 : 0) | (m.dmg * (m.swing || 1) > 1.5 ? 128 : 0) | (m.evo ? 256 : 0) | (m.evoR ? 512 : 0) | (m.evoT ? 1024 : 0) | (m.evoV ? 2048 : 0);
 const _ab = new THREE.Vector3(), _at = new THREE.Vector3();
