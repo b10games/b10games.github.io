@@ -11,8 +11,12 @@ import { Player } from './actors/player.js';
 import { CamRig } from './actors/camera.js';
 import { Spawner } from './actors/enemies.js';
 import { Combat } from './game/combat.js';
-import { newState, loadState, saveState, hasSave } from './game/state.js';
+import { newState, loadState, saveState, hasSave, wipeState } from './game/state.js';
 import { HUD } from './ui/hud.js';
+import { Town } from './actors/npc.js';
+import { Dialogue } from './game/dialogue.js';
+import { Quests } from './game/quests.js';
+import { bark } from './game/story.js';
 
 const $ = (id) => document.getElementById(id);
 const TIPS = [
@@ -66,8 +70,11 @@ class App {
     this.combat = new Combat(this);
     this.spawner = new Spawner(this, CAMPS);
     this.hud = new HUD(this); this.hud.setEra(this.era);
+    this.town = new Town(this, this.era.village);
+    this.quests = new Quests(this);
+    this.dialogue = new Dialogue(this);
     this.hookEvents();
-    const sp = this.era.spawn; this.player.place(sp.x, sp.z, sp.a);
+    this.placeHero();
     clearInterval(tipTimer);
     // look at the world from the title camera, let the ground near it fill in, then show the title
     this.titleCam(0);
@@ -83,8 +90,21 @@ class App {
     $('title').classList.remove('hidden'); if (this.hud) this.hud.show(false);
     const menu = $('titleMenu'); menu.innerHTML = '';
     const add = (label, cls, fn) => { const b = document.createElement('button'); b.className = 'mbtn ' + (cls || ''); b.textContent = label; b.onclick = fn; menu.appendChild(b); return b; };
-    add('Play', 'main', () => this.beginPlay());
+    if (hasSave() && this.prog.playTime > 5) {
+      add('Continue', 'main', () => this.beginPlay());
+      const nb = add('New Game', '', () => {
+        if (!nb.dataset.sure) { nb.dataset.sure = 1; nb.textContent = 'Start over? Click again'; return; }
+        wipeState(); this.prog = newState(); this.placeHero(); this.sky.time = 9.5; this.beginPlay();
+      });
+    } else add('Play', 'main', () => this.beginPlay());
     if (this.dev) add('Free camera', '', () => this.beginFly());
+  }
+  // where the hero stands at the start: the saved place, or Sprig's doorstep
+  placeHero() {
+    const S = this.prog, sp = this.era.spawn, P = this.player;
+    if (S.pos && S.playTime > 5 && S.era === this.era.id) { P.place(S.pos[0], S.pos[2], S.yaw || 0); if (S.hp) P.hp = Math.max(1, Math.min(P.maxHp, S.hp)); if (S.time !== undefined) this.sky.time = S.time; }
+    else P.place(sp.x, sp.z, sp.a);
+    this.quests && this.quests.refresh();
   }
   beginFly() {
     $('title').classList.add('hidden');
@@ -96,6 +116,9 @@ class App {
   beginPlay() {
     $('title').classList.add('hidden');
     this.state = 'play'; this.hud.show(true);
+    // a new game: the first quest begins once the title has gone
+    if (this.quests.state('sprout') === -1) setTimeout(() => { if (this.quests.state('sprout') === -1) this.quests.start('sprout'); }, 2200);
+    this.quests.refresh();
     this.cam.snap(this.player.pos, this.player.yaw + Math.PI);
     this.input.wantLock = true; this.input.lock();
   }
@@ -128,15 +151,23 @@ class App {
     this.t += dt; U.uTime.value += dt;
     if (this.state === 'title') this.titleCam(this.t);
     else if (this.state === 'fly') this.updateFly(dt);
-    if (this.state === 'play' || this.state === 'still') {
+    if (this.state === 'play' || this.state === 'still' || this.state === 'talk') {
       // a hit freezes the action for a blink; a Time Slip slows the world (not the hero)
       const C = this.combat, hs = C.hitstop > 0; C.hitstop = Math.max(0, C.hitstop - dt);
       const hdt = hs ? dt * 0.02 : dt; this.wdt = hdt * C.slow;
+      const talk = this.state === 'talk';
+      if (talk) this.dialogue.update(dt);
+      // (while talking the hero stands still and listens)
+      if (talk) this.input.enabled = false;
       C.heroInput(hdt);
       this.player.update(hdt);
+      this.input.enabled = true;
       C.update(hdt, this.wdt);
       this.spawner.update(dt);
+      this.town.update(dt, this.player.pos, this.player.yaw, this.camera, v => bark(this, v));
+      this.quests.update(dt);
       this.updateHero(dt);
+      this.hud.marker(this.quests.target(), this.camera);
       if (this.state === 'play') {
         this.cam.update(dt, this.input);
         if (this.input.pressed('Escape') || (!this.input.locked && this.input.pressed('KeyP'))) { this.state = 'title'; this.input.wantLock = false; this.input.unlock(); this.showTitle(); }
@@ -144,16 +175,17 @@ class App {
     }
     const cam = this.camera;
     cam.updateMatrixWorld();
-    const focus = this.state === 'play' ? this.player.pos : cam.position;
-    if (this.state === 'play') U.uPlayer.value.copy(this.player.pos); else U.uPlayer.value.set(0, -999, 0);
+    const inPlay = this.state === 'play' || this.state === 'talk';
+    const focus = inPlay ? this.player.pos : cam.position;
+    if (inPlay) U.uPlayer.value.copy(this.player.pos); else U.uPlayer.value.set(0, -999, 0);
     this.sky.update(dt, cam, focus);
     this.era.update(dt, cam, focus);
     // drifting things around the camera (the player later)
     this.envT = (this.envT || 0) - dt;
     if (this.envT <= 0) { this.envT = 0.3; this.env = this.era.ambience(focus.x, focus.z, this.sky.night); this.env.ground = (x, z) => this.era.groundAt(x, z); this.env.water = (x, z) => this.era.waterAt(x, z); }
     this.fx.ambient(dt, focus, this.env);
-    this.fx.update(this.state === 'play' || this.state === 'still' ? this.wdt : dt, cam);
-    if (this.hud && (this.state === 'play' || this.state === 'still')) this.hud.update(dt);
+    this.fx.update(this.state === 'play' || this.state === 'still' || this.state === 'talk' ? this.wdt : dt, cam);
+    if (this.hud && (this.state === 'play' || this.state === 'still' || this.state === 'talk')) this.hud.update(dt);
     // light shafts when the sun is on screen
     const sd = U.uSunDir.value, sp = new THREE.Vector3().copy(cam.position).addScaledVector(sd, 1000).project(cam);
     const onScreen = sp.z < 1 && Math.abs(sp.x) < 1.6 && Math.abs(sp.y) < 1.6;
@@ -164,6 +196,12 @@ class App {
   // things that happen to the hero over time: drinking a Dew Tonic (R), being knocked out, the region
   updateHero(dt) {
     const P = this.player, S = this.prog, I = this.input;
+    // someone to talk to (or something to read) close by
+    if (this.state === 'play') {
+      const t = !this.combat.act && P.mode !== 'ko' && P.ground ? this.town.talkTarget(P.pos, P.yaw) : null;
+      this.hud.prompt(t ? (t.verb ? t.verb + ' <b>' + t.name + '</b>' : 'Talk to <b>' + t.name + '</b>') : null);
+      if (t && I.pressed('KeyE')) this.dialogue.open(t);
+    }
     if (this.state === 'play' && I.pressed('KeyR') && P.mode !== 'ko' && !this.combat.act) {
       if ((S.items.dew || 0) > 0 && P.hp < P.maxHp && !(P.healT > 0)) { S.items.dew--; P.healT = 0.9; P.healLeft = 45; this.bus.emit('drink'); this.fx.burst('heal', P.pos.x, P.pos.y + 0.8, P.pos.z, 18, 1.8, { up: 1 }); }
       else this.hud.pop(document.getElementById('hR'), 'shake');
@@ -214,6 +252,7 @@ class App {
     b.on('amber', ({ n }) => { S.amber += n; });
     b.on('loot', ({ item, n }) => { S.items[item] = (S.items[item] || 0) + n; this.hud.item(item, n); });
     b.on('campCleared', () => { if (this.player.mode !== 'ko') this.player.cheerT = 1.6; });
+    for (const ev of ['questStart', 'questStep', 'questDone']) b.on(ev, () => this.save());
   }
   render() { this.post.render(this.scene, this.camera); }
   loop(now) {

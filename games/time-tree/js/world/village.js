@@ -176,23 +176,25 @@ function well(k) {
   // little lanterns hanging from the branches
   for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; k.addAt('glass', sph(0.14, 8, 6), '#ffcf6a', Math.cos(a) * 1.5, 3.9, Math.sin(a) * 1.5, 0, 0, 0, 1, 1.3, 1, { glow: 1.2 }); }
 }
-function lanternPost(k, x, z, gy) {
+function lanternPost(k, x, z, gy, h = 2.8) {
   k.at(x, gy, z, 0);
-  k.addAt('wall', cyl(0.09, 0.12, 2.8, 8), C.dark, 0, 1.4, 0);
-  k.addAt('wall', box(0.7, 0.08, 0.08), C.dark, 0.3, 2.75, 0);
-  k.addAt('wall', cyl(0.18, 0.13, 0.12, 8), C.dark, 0.6, 2.62, 0);
-  k.addAt('glass', cyl(0.14, 0.17, 0.36, 8), '#ffcf6a', 0.6, 2.38, 0, 0, 0, 0, 1, 1, 1, { glow: 1.4 });
+  k.addAt('wall', cyl(0.09, 0.12, h, 8), C.dark, 0, h / 2, 0);
+  k.addAt('wall', box(0.7, 0.08, 0.08), C.dark, 0.3, h - 0.05, 0);
+  k.addAt('wall', cyl(0.18, 0.13, 0.12, 8), C.dark, 0.6, h - 0.18, 0);
+  k.addAt('glass', cyl(0.14, 0.17, 0.36, 8), '#ffcf6a', 0.6, h - 0.42, 0, 0, 0, 0, 1, 1, 1, { glow: 1.4 });
 }
 function stall(k, colA, colB) {
+  // four posts, a low counter at the front (the stallholder stands behind it, between the back posts)
   for (const [x, z] of [[-1.6, -1], [1.6, -1], [-1.6, 1], [1.6, 1]]) k.addAt('wall', box(0.14, 2.6, 0.14), C.wood, x, 1.3, z);
-  k.addAt('wall', box(3.4, 0.12, 2.0), C.wood, 0, 0.95, 0); k.addAt('wall', box(3.4, 0.9, 0.1), C.wood2, 0, 0.5, 1);
+  k.addAt('wall', box(3.4, 0.1, 1.15), C.wood, 0, 0.78, 0.42); k.addAt('wall', box(3.4, 0.74, 0.1), C.wood2, 0, 0.38, 1);
+  for (const x of [-1.6, 1.6]) k.addAt('wall', box(0.1, 0.74, 1.15), C.wood2, x, 0.38, 0.42);
+  k.addAt('wall', box(1.3, 0.18, 0.75), C.wood2, 0, 0.09, -0.58);   // a step for the stallholder, to see over the goods
   // striped awning
   for (let i = 0; i < 6; i++) { const g = box(0.6, 0.06, 2.6); k.addAt('cloth', g, i % 2 ? colA : colB, -1.5 + i * 0.6, 2.75, -0.05, 0.28, 0, 0); }
   for (let i = 0; i < 6; i++) { const g = new THREE.CylinderGeometry(0.3, 0.3, 0.6, 8, 1, false, 0, Math.PI); k.addAt('cloth', g, i % 2 ? colA : colB, -1.5 + i * 0.6, 2.42, 1.28, 0, 0, Math.PI / 2); }
-  // goods: crates of apples, pumpkins, bread, jars
-  const R = rng(Math.round(colA.length * 99));
-  for (let i = 0; i < 4; i++) { const x = -1.2 + i * 0.8; k.addAt('wall', box(0.66, 0.28, 0.6), C.wood, x, 1.15, -0.1); for (let j = 0; j < 5; j++) k.addAt('wall', sph(0.11, 7, 5), ['#e8402a', '#ffd23a', '#7bd44a', '#ff8a2a'][i], x - 0.18 + (j % 3) * 0.18, 1.36, -0.25 + Math.floor(j / 3) * 0.28); }
-  for (let i = 0; i < 3; i++) k.addAt('glass', cyl(0.1, 0.1, 0.26, 8), ['#8fe0ff', '#ffd0f0', '#c8ff8a'][i], -0.6 + i * 0.6, 1.15, 0.6, 0, 0, 0, 1, 1, 1, { glow: 0.3 });
+  // goods at the two ends of the counter: crates of apples, lemons, pears and oranges, and glowing jars
+  for (let i = 0; i < 4; i++) { const x = [-1.25, -0.62, 0.62, 1.25][i]; k.addAt('wall', box(0.56, 0.24, 0.5), C.wood, x, 0.95, 0.55); for (let j = 0; j < 5; j++) k.addAt('wall', sph(0.1, 7, 5), ['#e8402a', '#ffd23a', '#7bd44a', '#ff8a2a'][i], x - 0.16 + (j % 3) * 0.16, 1.1 + (j > 2 ? 0.07 : 0), 0.5 + (j > 2 ? 0.08 : (j % 2) * 0.1)); }
+  for (let i = 0; i < 2; i++) k.addAt('glass', cyl(0.09, 0.09, 0.22, 8), ['#8fe0ff', '#ffd0f0'][i], i ? 0.28 : -0.28, 0.94, 0.86, 0, 0, 0, 1, 1, 1, { glow: 0.3 });
 }
 function barrel(k, x, z, gy, ry = 0) { k.at(x, gy, z, ry); k.addAt('wall', cyl(0.42, 0.36, 1.0, 12), C.wood, 0, 0.5, 0); for (const y of [0.15, 0.85]) k.addAt('wall', new THREE.TorusGeometry(0.4, 0.035, 4, 14), '#3a3a3a', 0, y, 0, Math.PI / 2, 0, 0); }
 function crate(k, x, z, gy, ry = 0, s = 0.8) { k.at(x, gy, z, ry); k.addAt('wall', box(s, s, s), '#a8763e', 0, s / 2, 0); for (const sx of [-1, 1]) k.addAt('wall', box(0.08, s, s + 0.02), C.wood2, sx * s * 0.45, s / 2, 0); }
@@ -431,8 +433,8 @@ export function buildVillage(scene, era, fx) {
     clearGrass(CX, CZ, 15); placed.push([CX, CZ, 16]);
     for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.5, x = CX + Math.cos(a) * 9, z = CZ + Math.sin(a) * 9, ry = faceTo(x, z); bench(k, x, z, gy(x, z), ry); cols.box(x, z, 1.0, 0.3, -ry, gy(x, z) - 1, gy(x, z) + 0.55, {}); }
     const posts = [15, 50, 115, 145, 175, 235, 305].map(d => ring(d, 13.5));
-    for (const [x, z] of posts) { lanternPost(k, x, z, gy(x, z)); cols.cyl(x, z, 0.15, gy(x, z) - 1, gy(x, z) + 2.8, { noStand: true }); }
-    for (let i = 0; i < posts.length; i++) { const [x0, z0] = posts[i], [x1, z1] = posts[(i + 1) % posts.length]; stringLights(k, new V3(x0, gy(x0, z0) + 2.85, z0), new V3(x1, gy(x1, z1) + 2.85, z1), 0.45, 9); }
+    for (const [x, z] of posts) { lanternPost(k, x, z, gy(x, z), 3.7); cols.cyl(x, z, 0.15, gy(x, z) - 1, gy(x, z) + 3.7, { noStand: true }); }
+    for (let i = 0; i < posts.length; i++) { const [x0, z0] = posts[i], [x1, z1] = posts[(i + 1) % posts.length]; stringLights(k, new V3(x0, gy(x0, z0) + 3.75, z0), new V3(x1, gy(x1, z1) + 3.75, z1), 0.4, 9); }
     // the notice board (side quests)
     { const [x, z] = ring(240, 16.5), y2 = gy(x, z), ry = faceTo(x, z); k.at(x, y2, z, ry);
       for (const s of [-1, 1]) k.addAt('wall', box(0.16, 2.4, 0.16), C.wood2, s * 0.95, 1.2, 0);
@@ -443,7 +445,7 @@ export function buildVillage(scene, era, fx) {
   }
   // Marigold's market at the edge of the square
   { const pts = [[...ring(290, 18), '#e8473f', '#fff4e0'], [...ring(322, 18), '#3f8ae8', '#fff4e0'], [...ring(37, 17.5), '#f0b02a', '#fff4e0']];
-    for (const [x, z, a, b] of pts) { const ry = faceTo(x, z); k.at(x, gy(x, z), z, ry); stall(k, a, b); cols.box(x, z, 1.75, 1.05, -ry, gy(x, z) - 1, gy(x, z) + 1.0, {}); clearGrass(x, z, 2.5); placed.push([x, z, 3]); }
+    for (const [x, z, a, b] of pts) { const ry = faceTo(x, z), y = gy(x, z); k.at(x, y, z, ry); stall(k, a, b); const fx = Math.sin(ry), fz = Math.cos(ry); cols.box(x + fx * 0.42, z + fz * 0.42, 1.72, 0.62, -ry, y - 1, y + 0.85, {}); for (const s of [-1, 1]) { const px = x - fx + fz * s * 1.6, pz = z - fz - fx * s * 1.6; cols.cyl(px, pz, 0.12, y - 1, y + 2.6, { noStand: true }); } cols.box(x - fx * 0.58, z - fz * 0.58, 0.65, 0.375, -ry, y - 1, y + 0.18, {}); clearGrass(x, z, 2.5); placed.push([x, z, 3]); }
     out.spots.market = { x: pts[2][0], z: pts[2][1], ry: faceTo(pts[2][0], pts[2][1]) }; }
   // Bramble's smithy: an open workshop with a forge that glows
   { const [x, z] = along('W', 40, -11.5), [tx, tz] = along('W', 40, 0), y = gy(x, z), ry = faceTo(x, z, tx, tz); k.at(x, y, z, ry);
@@ -506,5 +508,17 @@ export function buildVillage(scene, era, fx) {
   // smoke from every chimney
   if (fx) for (const p of smoke) fx.emitter({ kind: 'smoke', x: p.x, y: p.y, z: p.z, rate: 1.6, r: 0.15, speed: 0.5, up: 2.2, out: 0.25, range: 220 });
   out.smoke = smoke;
+  // the plan, for the villagers to find their way around
+  out.plan = { CX, CZ, ST, along, ring };
+  { const S = out.spots, at = (x, z, ry) => ({ x, z, ry });
+    const [sx, sz] = ring(37, 18.12); S.stall = at(sx, sz, faceTo(sx, sz)); S.stall.via = ring(37, 19.6);   // in and out behind the stall
+    const [fx, fz] = ring(37, 15.4); S.shopFront = at(fx, fz, faceTo(fx, fz) + Math.PI);   // where customers stand
+    const [wx, wz] = ring(205, 4.3); S.well = at(wx, wz, faceTo(wx, wz));
+    const [nx, nz] = along('N', 84, -3.6), [nx2, nz2] = along('N', 120, 0); S.gateN = at(nx, nz, faceTo(nx, nz, nx2, nz2));
+    const [gx, gz] = along('W', 88, 3.6), [gx2, gz2] = along('W', 120, 0); S.gateW = at(gx, gz, faceTo(gx, gz, gx2, gz2));
+    const jr = Math.atan2(1, 0.12); S.jettyEnd = at(220 + Math.sin(jr) * 10.8, 806 + Math.cos(jr) * 10.8, jr);
+    S.innDoor = at(S.inn.door.x, S.inn.door.z, S.inn.ry); S.millDoor = at(S.mill.door.x, S.mill.door.z, S.mill.ry);
+    S.anvil = at(S.smithy.anvil.x + Math.sin(S.smithy.ry + Math.PI) * 0.1, S.smithy.anvil.z, S.smithy.ry + Math.PI);
+    S.field = at(152, 986, 0); S.rowanDoor = at(S.rowan.door.x, S.rowan.door.z, S.rowan.ry); }
   return out;
 }

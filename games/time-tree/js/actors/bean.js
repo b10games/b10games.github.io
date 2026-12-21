@@ -83,11 +83,11 @@ export class BeanRig {
     // scarf: a ring round the middle and a tail that swings behind (simulated as a little chain)
     const scarfM = worldMat({ color: o.scarf || '#e8473f', double: true, wrap: 0.6, rim: 0.8 });
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.405, 0.055, 8, 28), scarfM); ring.rotation.x = Math.PI / 2; ring.position.y = 0.52; ring.scale.set(1.02, 1.0, 1.2); ring.castShadow = true;
-    this.body.add(ring); this.scarfRing = ring;
+    if (!o.noScarf) this.body.add(ring); this.scarfRing = ring;
     this.tailN = 7; this.tail = []; for (let i = 0; i < this.tailN; i++) this.tail.push({ p: new V(), o: new V() });
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.tailN * 2 * 3), 3));
     const ti = []; for (let i = 0; i < this.tailN - 1; i++) { const a = i * 2; ti.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } tg.setIndex(ti);
-    this.tailMesh = new THREE.Mesh(tg, scarfM); this.tailMesh.frustumCulled = false; this.tailMesh.castShadow = true;
+    this.tailMesh = new THREE.Mesh(tg, scarfM); this.tailMesh.frustumCulled = false; this.tailMesh.castShadow = true; this.tailMesh.visible = !o.noScarf;
     this.tailInit = false;
     // hands and boots
     const handM = mat(o.hand || o.body || '#9bd768'), bootM = mat(o.boots || '#7a5236');
@@ -194,7 +194,7 @@ export class BeanRig {
     // a red flash when hurt
     if (this.flash > 0) { this.flash -= dt; this.bodyMat.emissive.setRGB(1.2 * this.flash / 0.3, 0.1, 0.1); } else this.bodyMat.emissive.setRGB(0, 0, 0);
     this.root.updateMatrixWorld(true);
-    this.updateScarf(dt, s);
+    if (!this.o.noScarf) this.updateScarf(dt, s);
   }
   // the scarf's tail: a chain of points hanging from the back of the scarf, swung by gravity, wind and movement
   updateScarf(dt, s) {

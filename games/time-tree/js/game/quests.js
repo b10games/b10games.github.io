@@ -1,0 +1,112 @@
+// Quests: the main story and the jobs the villagers ask for. Each quest is a list of steps; a step is done
+// either when a conversation says so (advance) or when its check comes true (has five glowcaps, the glade
+// is free of Gloom…). The tracked quest's current step shows on the right of the screen, with a marker
+// in the world pointing where to go. Progress lives in the save (prog.quests).
+import { ITEMS } from './items.js';
+
+// where things are (for the markers)
+const at = (x, z) => () => [x, z];
+const npc = (id) => (g) => { const v = g.town && g.town.find(id); return v ? [v.pos.x, v.pos.z, v.pos.y + 2.3] : null; };
+const campsDone = (g, ids) => ids.every(id => { const c = g.spawner.camps.find(c => c.id === id); return !c || c.cleared || !c.alive || (c.on && c.alive.every(e => !e.alive)); });
+
+export const QUESTS = {
+  // ---------- main story ----------
+  sprout: { kind: 'main', title: 'A Sprout in Mossbrook', desc: 'The Heartling in the village square is turning violet, and last night the Time Tree went dark.',
+    steps: [
+      { id: 'rowan', text: 'Talk to *Elder Rowan* at his hollow tree', where: npc('rowan') },
+      { id: 'bramble', text: 'Ask *Bramble* at the smithy to wake your Sproutblade', where: npc('bramble') },
+      { id: 'juni', text: 'Find *Juni* at the west gate', where: npc('juni') }
+    ], reward: { amber: 20, items: { dew: 2 } }, next: 'seeds' },
+  seeds: { kind: 'main', title: 'Seeds in the Dark', desc: 'The Gloom spreads from the Wilted Glade, where an old Root Shrine has gone dark.',
+    steps: [
+      { id: 'go', text: 'Follow the west road to the *Wilted Glade*', where: at(-215, 745), check: g => g.regionId === 'glade' || g.prog.found.glade && near(g, -215, 745, 140) },
+      { id: 'clear', text: 'Drive the Gloom creatures out of the glade', where: g => nearestCamp(g, ['glade-a', 'glade-b']), check: g => campsDone(g, ['glade-a', 'glade-b']) },
+      { id: 'shrine', text: 'Wake the *Root Shrine* and plant its Timeseed', where: at(-215, 745), check: g => g.era.healed && g.era.healed.glade }
+    ], reward: { amber: 40, items: { dew: 1 } }, next: 'guardian' },
+  guardian: { kind: 'main', title: 'The Blighted Guardian', desc: 'The great stag who guards the forest has been taken by the Gloom.',
+    steps: [
+      { id: 'rowan', text: 'Tell *Elder Rowan* about the glade', where: npc('rowan') },
+      { id: 'ring', text: 'Find the *Antler Ring* beyond Whisperwood', where: at(-905, 255), check: g => near(g, -905, 255, 70) },
+      { id: 'boss', text: 'Free *Gloamhorn* from the Gloom', where: at(-905, 255), check: g => g.prog.flags.gloamhorn }
+    ], reward: { amber: 120, items: { dew: 2 } }, next: null },
+  // ---------- jobs around the village ----------
+  lanterns: { kind: 'side', title: 'Lantern Lights', giver: 'hazel', desc: 'Hazel needs fresh glowcaps for the Sleepy Acorn\'s lanterns before Lantern Night.',
+    steps: [
+      { id: 'find', text: g => `Gather glowcaps in Whisperwood or the fen (${Math.min(5, g.prog.items.glowcap || 0)}/5)`, where: at(-560, 600), check: g => (g.prog.items.glowcap || 0) >= 5 },
+      { id: 'back', text: 'Bring the glowcaps to *Hazel* at the inn', where: npc('hazel') }
+    ], reward: { amber: 30, items: { honeybread: 2 } } },
+  lure: { kind: 'side', title: 'Fennick\'s Big Catch', giver: 'fennick', desc: 'A Murkwisp stole Old Fennick\'s lucky lure and flew off towards Lake Glimmer.',
+    steps: [
+      { id: 'find', text: 'Get the lucky lure back from the wisps by *Lake Glimmer*', where: at(600, 430), check: g => (g.prog.items.lure || 0) > 0 },
+      { id: 'back', text: 'Give the lure back to *Old Fennick*', where: npc('fennick') }
+    ], reward: { amber: 25, items: { starshell: 1 } } },
+  hides: { kind: 'side', title: 'Bramble\'s Bellows', giver: 'bramble', desc: 'The smithy\'s bellows are torn. Thornback hide would patch them.',
+    steps: [
+      { id: 'find', text: g => `Collect thornhide from Thornbacks (${Math.min(3, g.prog.items.thornhide || 0)}/3)`, where: at(-438, 902), check: g => (g.prog.items.thornhide || 0) >= 3 },
+      { id: 'back', text: 'Bring the thornhide to *Bramble*', where: npc('bramble') }
+    ], reward: { amber: 35, items: { dew: 1 } } }
+};
+function near(g, x, z, r) { const p = g.player.pos; return Math.hypot(p.x - x, p.z - z) < r; }
+function nearestCamp(g, ids) { const p = g.player.pos; let best = null, bd = 1e9; for (const id of ids) { const c = g.spawner.camps.find(c => c.id === id); if (!c || c.cleared) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = [c.x, c.z]; } } return best; }
+
+export class Quests {
+  constructor(app) { this.app = app; this.t = 0; }
+  get S() { return this.app.prog.quests; }
+  // -1 = not started, a number = the step it is on, 'done'
+  state(id) { const q = this.S[id]; return !q ? -1 : q.done ? 'done' : q.step; }
+  stepId(id) { const q = this.S[id], Q = QUESTS[id], st = q && !q.done && Q.steps[q.step]; return st ? st.id : null; }
+  on(id, stepId) { return this.stepId(id) === stepId; }
+  active() { return Object.keys(this.S).filter(id => !this.S[id].done && QUESTS[id]); }
+  start(id) {
+    if (this.S[id]) return;
+    this.S[id] = { step: 0, done: false, t: Date.now() };
+    const Q = QUESTS[id];
+    this.app.hud.questBanner(Q.kind === 'main' ? 'NEW QUEST' : 'NEW JOB', Q.title);
+    this.app.bus.emit('questStart', { id });
+    if (Q.kind === 'main' || !this.app.prog.track || this.state(this.app.prog.track) === 'done') this.app.prog.track = id;
+    this.refresh();
+  }
+  // the current step is done (only if it is the one named)
+  advance(id, stepId) {
+    const q = this.S[id], Q = QUESTS[id]; if (!q || q.done) return false;
+    if (stepId && Q.steps[q.step].id !== stepId) return false;
+    q.step++;
+    if (q.step >= Q.steps.length) this.complete(id);
+    else { this.app.hud.toast('<b>' + Q.title + '</b> · ' + fmt(this.stepText(id)), '#9dff7a'); this.refresh(); this.app.bus.emit('questStep', { id }); }
+    return true;
+  }
+  complete(id) {
+    const q = this.S[id], Q = QUESTS[id]; q.done = true; q.step = Q.steps.length;
+    const R = Q.reward || {}, g = this.app;
+    if (R.amber) g.prog.amber += R.amber;
+    for (const k in R.items || {}) g.prog.items[k] = (g.prog.items[k] || 0) + R.items[k];
+    const bits = []; if (R.amber) bits.push(R.amber + ' Amber'); for (const k in R.items || {}) bits.push(R.items[k] + '× ' + (ITEMS[k] ? ITEMS[k].name : k));
+    g.hud.questBanner(Q.kind === 'main' ? 'QUEST COMPLETE' : 'JOB DONE', Q.title, bits.join(' · '));
+    g.bus.emit('questDone', { id });
+    if (g.prog.track === id) g.prog.track = null;
+    if (Q.next) setTimeout(() => this.start(Q.next), 2600);
+    this.refresh();
+  }
+  stepText(id) { const q = this.S[id], Q = QUESTS[id]; if (!q || q.done) return ''; const t = Q.steps[q.step].text; return typeof t === 'function' ? t(this.app) : t; }
+  // which quest the tracker shows
+  tracked() {
+    const t = this.app.prog.track; if (t && this.state(t) !== 'done' && this.state(t) !== -1) return t;
+    const a = this.active(); return a.find(id => QUESTS[id].kind === 'main') || a[0] || null;
+  }
+  refresh() {
+    const id = this.tracked(), hud = this.app.hud;
+    if (!id) { hud.setTrack(null); return; }
+    hud.setTrack(QUESTS[id].title, fmt(this.stepText(id)), QUESTS[id].kind);
+  }
+  // where the marker should point (x, z[, y])
+  target() { const id = this.tracked(); if (!id) return null; const st = QUESTS[id].steps[this.S[id].step]; return st && st.where ? st.where(this.app) : null; }
+  update(dt) {
+    this.t -= dt; if (this.t > 0) return; this.t = 0.4;
+    for (const id of this.active()) {
+      const st = QUESTS[id].steps[this.S[id].step];
+      if (st && st.check && st.check(this.app)) this.advance(id, st.id);
+    }
+    const id = this.tracked(); if (id) { const txt = fmt(this.stepText(id)); if (txt !== this._last) { this._last = txt; this.refresh(); } }
+  }
+}
+export const fmt = (s) => String(s || '').replace(/\*(.+?)\*/g, '<b>$1</b>');

@@ -148,6 +148,7 @@ export class Combat {
         else if (!P.ground && !this.airUsed) this.start('air');
         else if (P.ground || above < 0.6) this.start(this.comboT > 0 && this.comboNext ? this.comboNext : 'l1');
       } else if (I.mb[2] && P.ground && P.tired <= 0 && I.mhit[2]) this.start('charge');
+      else if (I.pressed('KeyQ') && !g.prog.flags.bramble) { g.bus.emit('notReady', { kind: 'special' }); g.hud.toast('Your Sproutblade is still asleep. Ask <b>Bramble</b> at the smithy to wake it.', '#9bd768'); }
       else if (I.pressed('KeyQ') && this.cd.special <= 0 && P.ground) this.start('bramble');
       else if (I.pressed('KeyQ') && this.cd.special > 0) g.bus.emit('notReady', { kind: 'special' });
     }

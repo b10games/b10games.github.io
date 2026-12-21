@@ -17,6 +17,7 @@ export const ITEMS = {
   timeseed: { name: 'Timeseed', cat: 'seeds', icon: 'seed', color: '#ffd66b', desc: 'A seed of the Time Tree, glowing gold. Plant it in a Root Shrine to drive the Gloom away.' },
   // story
   lantern: { name: 'Festival Lantern', cat: 'quest', icon: 'lantern', color: '#ffb05a', desc: 'A paper lantern for the Lantern Lights. Pip and Posy lost a few around the meadows.' },
+  lure: { name: 'Lucky Lure', cat: 'quest', icon: 'lure', color: '#ff8a5a', desc: 'Old Fennick\'s lucky fishing lure: a little copper fish with one glass eye. It has caught forty years of supper.' },
   oldmap: { name: 'Juni\'s Scout Map', cat: 'quest', icon: 'map', color: '#e8d6a8', desc: 'Juniper\'s hand-drawn map of the forest, covered in notes and paw prints.' },
   // little treasures
   starshell: { name: 'Starshell', cat: 'collectibles', icon: 'shell', color: '#ffe9a8', desc: 'A spiral shell with a tiny star inside. Old Fennick collects them.' },

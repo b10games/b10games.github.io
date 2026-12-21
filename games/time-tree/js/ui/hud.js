@@ -27,6 +27,8 @@ export class HUD {
       <div class="track hidden" id="hTrack"><div class="tTitle" id="hTrackT"></div><div class="tStep" id="hTrackS"></div></div>
       <div class="toasts" id="hToasts"></div>
       <div class="prompt hidden" id="hPrompt"><kbd>E</kbd><span></span></div>
+      <div class="qMark hidden" id="hMark"><i></i><span></span></div>
+      <div class="qBanner" id="hQB"><small></small><b></b><span></span></div>
       <div class="bossBar hidden" id="hBoss"><b id="hBossN"></b><div class="bb"><i class="lag" id="hBossLag"></i><i class="fill" id="hBossHp"></i></div><span id="hBossT"></span></div>
       <div class="vig" id="hSlip"></div><div class="vig" id="hHurt"></div>`;
     this.hpLag = 1; this.stShow = 0; this.amberShown = 0; this.bossLag = 1; this.hurt = 0;
@@ -46,8 +48,33 @@ export class HUD {
   item(id, n = 1) { const I = ITEMS[id]; if (!I) return; this.toast(`<b>+${n}</b> ${I.name}`, I.color); }
   setEra(era) { $('hEra').textContent = era.name; $('hYear').textContent = era.year; }
   setRegion(name) { const el = $('hRegion'); if (el.textContent !== name) { el.textContent = name; this.pop(el, 'fadein'); } }
-  setTrack(title, step) { const t = $('hTrack'); if (!title) { t.classList.add('hidden'); return; } t.classList.remove('hidden'); if ($('hTrackT').textContent !== title || $('hTrackS').textContent !== step) { $('hTrackT').textContent = title; $('hTrackS').textContent = step; this.pop(t, 'fadein'); } }
-  prompt(text) { const p = $('hPrompt'); if (!text) { p.classList.add('hidden'); return; } p.classList.remove('hidden'); p.lastChild.textContent = text; }
+  setTrack(title, step, kind) {
+    const t = $('hTrack'); if (!title) { t.classList.add('hidden'); return; } t.classList.remove('hidden'); t.classList.toggle('side', kind === 'side');
+    if ($('hTrackT').textContent !== title || $('hTrackS').innerHTML !== step) { $('hTrackT').textContent = title; $('hTrackS').innerHTML = step; this.pop(t, 'fadein'); }
+  }
+  // the button to press for something close by ("E  Talk to Marigold")
+  prompt(html, key = 'E') { const p = $('hPrompt'); if (!html) { p.classList.add('hidden'); this._prompt = null; return; } p.classList.remove('hidden'); if (this._prompt !== html) { this._prompt = html; p.lastChild.innerHTML = html; p.firstChild.textContent = key; } }
+  // a big line across the top: NEW QUEST / QUEST COMPLETE
+  questBanner(kind, title, sub = '') {
+    const el = $('hQB'); el.querySelector('small').textContent = kind; el.querySelector('b').textContent = title; el.querySelector('span').textContent = sub;
+    el.classList.toggle('done', /COMPLETE|DONE/.test(kind)); this.pop(el, 'show'); this.g.bus.emit(/COMPLETE|DONE/.test(kind) ? 'questFanfare' : 'questChime');
+  }
+  // the marker over where the quest wants you to go
+  marker(t, cam) {
+    const el = $('hMark');
+    if (!t || this.g.state !== 'play') { el.classList.add('hidden'); return; }
+    const P = this.g.player.pos, d = Math.hypot(t[0] - P.x, t[1] - P.z);
+    if (d < 4) { el.classList.add('hidden'); return; }
+    const y = t[2] ?? (this.g.era.groundAt(t[0], t[1]) + 2.5);
+    const q = this._q || (this._q = new cam.position.constructor()); q.set(t[0], y, t[1]).project(cam);
+    const W = innerWidth, H = innerHeight; let x = q.x, yy = q.y;
+    if (q.z > 1) { x = -x; yy = -yy; }   // behind the camera
+    const edge = q.z > 1 || Math.abs(x) > 0.92 || Math.abs(yy) > 0.86;
+    if (edge) { const k = Math.max(Math.abs(x) / 0.92, Math.abs(yy) / 0.86, 1e-3); x /= k; yy /= k; if (q.z > 1) yy = -0.86; }
+    el.classList.remove('hidden'); el.classList.toggle('edge', edge);
+    el.style.transform = `translate(${((x * 0.5 + 0.5) * W).toFixed(1)}px, ${((-yy * 0.5 + 0.5) * H).toFixed(1)}px) translate(-50%, -50%)`;
+    el.lastChild.textContent = d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km';
+  }
   boss(b) {
     const el = $('hBoss');
     if (!b) { el.classList.add('hidden'); return; }
@@ -71,7 +98,7 @@ export class HUD {
     const C = g.combat, cd = C.cd.special / C.specialMax;
     $('hQcd').style.background = cd > 0 ? `conic-gradient(rgba(8, 14, 30, .78) ${(cd * 360).toFixed(1)}deg, transparent 0)` : 'none';
     $('hQn').textContent = cd > 0 ? Math.ceil(C.cd.special) : '';
-    $('hQ').classList.toggle('ready', cd <= 0);
+    $('hQ').classList.toggle('ready', cd <= 0); $('hQ').classList.toggle('locked', !g.prog.flags.bramble);
     $('hRn').textContent = S.items.dew || 0; $('hR').classList.toggle('empty', !(S.items.dew > 0));
     // edges of the screen
     this.hurt = Math.max(0, this.hurt - dt * 1.8);
