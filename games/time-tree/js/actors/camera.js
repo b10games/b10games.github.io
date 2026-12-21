@@ -50,7 +50,8 @@ export class CamRig {
     this.curDist = instant ? target : (target < this.curDist ? damp(this.curDist, target, 25, dt) : damp(this.curDist, target, 3.5, dt));
     const pos = base.addScaledVector(d, -this.curDist);
     // never under the ground or water's surface
-    const gy = g.era.groundAt(pos.x, pos.z) + 0.35; if (pos.y < gy) pos.y = gy;
+    // (over floating islands: only the island the camera is above; under one it may look up freely)
+    const E = g.era, gy = (E.camFloor ? E.camFloor(pos.x, pos.y, pos.z) : E.groundAt(pos.x, pos.z)) + 0.35; if (pos.y < gy) pos.y = gy;
     // shake
     this.trauma = Math.max(0, this.trauma - dt * 1.6);
     const sh = this.trauma * this.trauma;
@@ -70,7 +71,7 @@ export class CamRig {
     // the ground (sampled along the line)
     for (let i = 1; i <= 12; i++) {
       const s = want * i / 12, x = p.x - d.x * s, y = p.y - d.y * s, z = p.z - d.z * s;
-      if (y < era.groundAt(x, z) + 0.25) { best = Math.min(best, s - want / 12 * 0.5); break; }
+      if (era.solidAt ? era.solidAt(x, y - 0.25, z) : y < era.groundAt(x, z) + 0.25) { best = Math.min(best, s - want / 12 * 0.5); break; }
     }
     // trunks, stones, walls
     const list = era.cols.near(p.x - d.x * want * 0.5, p.z - d.z * want * 0.5, this._near || (this._near = []));

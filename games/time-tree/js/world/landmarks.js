@@ -6,14 +6,14 @@ import { rng } from '../core/noise.js';
 
 const V3 = THREE.Vector3;
 // paint a geometry with a colour that varies by noise (bark, stone)
-function paint(g, a, b, f = 0.3, seed = 1) {
+export function paint(g, a, b, f = 0.3, seed = 1) {
   tint(g, a);
   const p = g.attributes.position, c = g.attributes.color, A = new THREE.Color(a), B = new THREE.Color(b), t = new THREE.Color();
   for (let i = 0; i < p.count; i++) { const k = 0.5 + 0.5 * Math.sin(p.getX(i) * f + seed) * Math.sin(p.getY(i) * f * 1.7 + p.getZ(i) * f * 0.6 + seed * 2.1); t.copy(A).lerp(B, k); c.setXYZ(i, t.r, t.g, t.b); }
   return g;
 }
 // a trunk with deep vertical grooves and a twist
-function barkTrunk(pts, seg, grooves, depth, twist) {
+export function barkTrunk(pts, seg, grooves, depth, twist) {
   const g = tubeGeo(pts, seg), p = g.attributes.position;
   const n = pts.length, ring = seg + 1;
   for (let i = 0; i < n; i++) {

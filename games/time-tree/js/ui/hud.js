@@ -59,6 +59,9 @@ export class HUD {
   prompt(html, key = 'E') { const p = $('hPrompt'); if (!html) { p.classList.add('hidden'); this._prompt = null; return; } p.classList.remove('hidden'); p.classList.toggle('info', !key); if (this._prompt !== html) { this._prompt = html; p.lastChild.innerHTML = html; p.firstChild.textContent = key || ''; } }
   // a big line across the top: NEW QUEST / QUEST COMPLETE
   questBanner(kind, title, sub = '') {
+    // a region name on screen right now gives way and comes back afterwards
+    this.qbUntil = performance.now() + 4200;
+    const rb = $('banner'); if (rb && rb.classList.contains('on') && this.g._bannerNow) { rb.classList.remove('on'); this.g.banner(...this.g._bannerNow); }
     const el = $('hQB'); el.querySelector('small').textContent = kind; el.querySelector('b').textContent = title; el.querySelector('span').textContent = sub;
     el.classList.toggle('done', /COMPLETE|DONE/.test(kind)); this.pop(el, 'show'); this.g.bus.emit(/COMPLETE|DONE/.test(kind) ? 'questFanfare' : 'questChime');
   }

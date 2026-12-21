@@ -11,6 +11,7 @@ const GLADE = ['glade-a', 'glade-b'];
 const cleared = (g, ids) => ids.filter(id => g.prog.cleared && g.prog.cleared[id]).length;
 const seedAt = (g, id) => { const sd = g.restore && g.restore.seeds.find(s => s.id === id); return sd ? [sd.pos.x, sd.pos.z, sd.pos.y + 2.6] : null; };
 const shrineAt = (g, id) => { const s = g.era.shrines[id]; return s ? [s.x, s.z, s.top + 1.6] : null; };
+const portalAt = (g) => { const P = g.era && g.era.portal; return P ? [P.x, P.z, P.gy + 9] : null; };
 const campsDone = (g, ids) => ids.every(id => { const c = g.spawner.camps.find(c => c.id === id); return !c || c.cleared || !c.alive || (c.on && c.alive.every(e => !e.alive)); });
 
 export const QUESTS = {
@@ -35,7 +36,20 @@ export const QUESTS = {
       { id: 'boss', text: 'Free *Gloamhorn* from the Gloom', where: at(-905, 255), check: g => g.prog.flags.gloamhorn },
       { id: 'seed', text: 'Pick up the *Timeseed* Glimmerhorn gave you', where: g => seedAt(g, 'seed-arena'), check: g => g.prog.opened['seed-arena'] || g.prog.healed.arena },
       { id: 'shrine', text: g => g.restore && g.restore.sealed('arena') ? 'Drive the Gloom creatures away from the *Ring Road* to free its Root Shrine' : 'Plant the Timeseed in the *Root Shrine* by the Antler Ring', where: g => g.restore && g.restore.sealed('arena') ? nearestCamp(g, ['ring-road']) : shrineAt(g, 'arena'), check: g => g.prog.healed.arena }
-    ], reward: { amber: 120, items: { dew: 2 } }, next: null },
+    ], reward: { amber: 120, items: { dew: 2 } }, next: 'door' },
+  door: { kind: 'main', title: 'The Green Door', desc: 'An old Keepers\' song says the Time Tree keeps a door at its foot, and that it wakes when the roots are healed.',
+    steps: [
+      { id: 'rowan', text: 'Ask *Elder Rowan* what comes next', where: npc('rowan') },
+      { id: 'seed', text: 'Find the *Timeseed* among the roots of the Time Tree', where: g => seedAt(g, 'seed-tree'), check: g => g.prog.opened['seed-tree'] || g.prog.healed.tree },
+      { id: 'shrine', text: g => g.restore && g.restore.sealed('tree') ? 'Drive the Gloom creatures away from the *Root Shrine* by the Time Tree' : 'Plant the Timeseed in the *Root Shrine* by the Time Tree', where: g => g.restore && g.restore.sealed('tree') ? nearestCamp(g, ['tree']) || shrineAt(g, 'tree') : shrineAt(g, 'tree'), check: g => g.prog.healed.tree },
+      { id: 'door', text: 'Go to the *Green Door* at the foot of the Time Tree', where: portalAt, check: g => g.prog.flags.doorOpen && g.era.portal && near(g, g.era.portal.x, g.era.portal.z, 16) },
+      { id: 'step', era: 'any', text: 'Step through the *Green Door* (E)', where: portalAt, check: g => g.prog.flags.skyVisited }
+    ], reward: { amber: 60, items: { dew: 2 } }, next: 'dawn' },
+  dawn: { kind: 'main', era: 'sky', title: 'Year Zero', desc: 'The Green Door opened onto the first days: islands floating over a sea of clouds, and a young Time Tree.',
+    steps: [
+      { id: 'tree', text: 'Look at the young *Time Tree* on Heartspring', where: g => g.era.tree ? [g.era.tree.x, g.era.tree.z, g.era.tree.gy + 30] : null, check: g => g.era.tree && near(g, g.era.tree.x, g.era.tree.z, 34) },
+      { id: 'aerie', text: 'Follow the *Sky Road* east to the village of *Aerie*', where: g => g.era.village ? [g.era.village.x, g.era.village.z, g.era.village.gy + 6] : null, check: g => g.era.village && near(g, g.era.village.x, g.era.village.z, 55) }
+    ], reward: { amber: 40, items: { dew: 1 } }, next: null },
   // ---------- jobs around the village ----------
   lanterns: { kind: 'side', title: 'Lantern Lights', giver: 'hazel', desc: 'Hazel needs fresh glowcaps for the Sleepy Acorn\'s lanterns before Lantern Night.',
     steps: [
@@ -53,6 +67,9 @@ export const QUESTS = {
       { id: 'back', text: 'Bring the thornhide to *Bramble*', where: npc('bramble') }
     ], reward: { amber: 35, items: { dew: 1 } } }
 };
+// which age a step happens in (the quest's, unless the step says; 'any' = wherever Sprig is)
+const eraOf = (Q, st) => st.era || Q.era || 'forest';
+export const ERA_NAMES = { forest: 'Magic Forest', sky: 'Sky Isles', city: 'Neon City' };
 function near(g, x, z, r) { const p = g.player.pos; return Math.hypot(p.x - x, p.z - z) < r; }
 function nearestCamp(g, ids) { const p = g.player.pos; let best = null, bd = 1e9; for (const id of ids) { const c = g.spawner.camps.find(c => c.id === id); if (!c || c.cleared || (g.prog.cleared && g.prog.cleared[id])) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = [c.x, c.z]; } } return best; }
 
@@ -94,7 +111,14 @@ export class Quests {
     if (Q.next) setTimeout(() => this.start(Q.next), 2600);
     this.refresh();
   }
-  stepText(id) { const q = this.S[id], Q = QUESTS[id]; if (!q || q.done) return ''; const t = Q.steps[q.step].text; return typeof t === 'function' ? t(this.app) : t; }
+  stepText(id) {
+    const q = this.S[id], Q = QUESTS[id]; if (!q || q.done) return '';
+    const st = Q.steps[q.step], t = typeof st.text === 'function' ? st.text(this.app) : st.text, e = eraOf(Q, st);
+    // a step in another age: say where (the marker points to the way back, the Green Door)
+    return e !== 'any' && e !== this.here() ? t + ' (in the *' + ERA_NAMES[e] + '*)' : t;
+  }
+  here() { return this.app.era ? this.app.era.id : 'forest'; }
+  away(id) { const q = this.S[id], Q = QUESTS[id], st = q && !q.done && Q.steps[q.step]; if (!st) return false; const e = eraOf(Q, st); return e !== 'any' && e !== this.here(); }
   // which quest the tracker shows
   tracked() {
     const t = this.app.prog.track; if (t && this.state(t) !== 'done' && this.state(t) !== -1) return t;
@@ -106,12 +130,16 @@ export class Quests {
     hud.setTrack(QUESTS[id].title, fmt(this.stepText(id)), QUESTS[id].kind);
   }
   // where the marker should point (x, z[, y])
-  target() { const id = this.tracked(); if (!id) return null; const st = QUESTS[id].steps[this.S[id].step]; return st && st.where ? st.where(this.app) : null; }
+  target() {
+    const id = this.tracked(); if (!id) return null; const st = QUESTS[id].steps[this.S[id].step]; if (!st) return null;
+    if (this.away(id)) return portalAt(this.app);
+    return st.where ? st.where(this.app) : null;
+  }
   update(dt) {
     this.t -= dt; if (this.t > 0) return; this.t = 0.4;
     for (const id of this.active()) {
-      const st = QUESTS[id].steps[this.S[id].step];
-      if (st && st.check && st.check(this.app)) this.advance(id, st.id);
+      const Q = QUESTS[id], st = Q.steps[this.S[id].step], e = st && eraOf(Q, st);
+      if (st && st.check && (e === 'any' || e === this.here()) && st.check(this.app)) this.advance(id, st.id);
     }
     const id = this.tracked(); if (id) { const txt = fmt(this.stepText(id)); if (txt !== this._last) { this._last = txt; this.refresh(); } }
   }

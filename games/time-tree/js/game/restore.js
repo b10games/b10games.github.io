@@ -26,7 +26,7 @@ export const SEEDS = [
   { id: 'seed-whisper', hint: 'On the highest shelf of a Skyspire in Whisperwood', at: E => { const t = E.spires[0].top; return [t.x, t.z, t.y]; } },
   { id: 'seed-lake', hint: 'On the little island in Lake Glimmer', at: (E, P) => [P.isle.x, P.isle.z, null] },
   { id: 'seed-fen', hint: 'Beside the Gloom vortex in the heart of Gloomfen', at: () => [-1152, 2, null] },
-  { id: 'seed-tree', hint: 'Among the roots of the Time Tree', at: () => [-61, -81, null] },
+  { id: 'seed-tree', hint: 'Among the roots of the Time Tree', at: () => [-40, -95, null] },
   { id: 'seed-ruins', hint: 'In the middle of the old colonnade at Aldermoor', at: (E, P) => [P.ruins.x, P.ruins.z, null] },
   { id: 'seed-amber', hint: 'Where the Thornbacks graze in the Amber Fields', at: () => [-640, -820, null] }
 ];

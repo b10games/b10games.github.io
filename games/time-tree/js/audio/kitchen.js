@@ -227,6 +227,12 @@ const S = {
   wake: (r) => mix(2, [[mul(saws(2, midi(69), r, 3, 0.01), t => swell(0.7, 1.1)(t) * 0.15), 0, 1], [bell(2, midi(81), 1.2), 0.5, 0.35], [bell(2, midi(86), 1.2), 0.7, 0.3]]),
   travel: (r) => { const d = 1.2; return mix(d, [[whoosh(r, d, [[0, 400], [0.6, 3500]], 1.1, swell(0.6, 0.4)), 0, 0.7], [arp([74, 78, 81, 86, 90], 0.08, d, 0.8, 0.28), 0.2, 1], [twinkle(r, d, 12, 2500, 7000, 0.8), 0.2, 0.15]]); },
   arrive: (r) => { const d = 1.3; return mix(d, [[arp([90, 86, 81, 78], 0.06, d, 0.9, 0.25), 0, 1], [thump(d, 90, 45, 0.2), 0.05, 0.4], [twinkle(r, d, 10, 2500, 6500, 0.6), 0, 0.15]]); },
+  // the Green Door waking up: stone humming, then a ring of bright notes going up
+  portalWake: (r) => { const d = 3.4, out = buf(d); add(out, mul(lp(saws(d, midi(38), r, 3, 0.01), 500), swell(1.2, 2)), 0, 0.3); add(out, arp([62, 66, 69, 74, 78, 81, 86], 0.16, d, 1.4, 0.3), 0.5, 1); add(out, twinkle(r, d, 24, 2500, 8000, 2.2), 0.7, 0.18); add(out, whoosh(r, d, [[0, 300], [1.6, 2600], [3.4, 900]], 0.9, swell(1.8, 1.2)), 0, 0.35); return out; },
+  // stepping through: the world pulled in, a deep swell and a long rising rush with bells
+  timeRush: (r) => { const d = 3.4; return mix(d, [[whoosh(r, d, [[0, 160], [1.4, 900], [2.7, 4400], [3.4, 1500]], 0.9, swell(2.3, 0.9)), 0, 0.9], [thump(d, 70, 26, 1.8), 0, 0.5], [arp([62, 66, 69, 74, 78, 81, 86, 90, 93], 0.2, d, 1.6, 0.22), 0.5, 1], [twinkle(r, d, 30, 2500, 9000, 2.8), 0.4, 0.2]]); },
+  // out of the tunnel: a burst of light and a bright chord blooming
+  timeArrive: (r) => { const d = 3.2, out = buf(d); add(out, whoosh(r, d, [[0, 5200], [0.6, 600]], 1, ad(0.01, 0.7)), 0, 0.6); for (const m of [50, 62, 69, 74, 78, 81]) add(out, mul(lp(saws(d, midi(m), r, 3, 0.008), 2200), swell(0.15, 2.6)), 0, 0.085); add(out, bell(d, midi(90), 2.2), 0.1, 0.3); add(out, bell(d, midi(86), 2.2), 0.4, 0.25); add(out, bell(d, midi(93), 2.2), 0.7, 0.2); add(out, twinkle(r, d, 18, 3000, 8000, 1.8), 0.05, 0.2); return out; },
   victory: (r) => { const d = 1.8, out = buf(d); [62, 66, 69, 74, 78].forEach((m, i) => add(out, mul(pluck(1.5, midi(m), r, { t60: 1.3 }), ad(0.002, 1.2)), i * 0.05, 0.35)); add(out, bell(d, midi(86), 1.2), 0.3, 0.3); return out; },
   pop: (r) => mix(0.12, [[mul(osc(0.12, glide(700, 220, 0.05)), ad(0.001, 0.05)), 0, 0.8], [mul(hp(noise(0.12, r), 2000), ad(0.0005, 0.01)), 0, 0.3]]),
   whoosh: (r) => whoosh(r, 0.4, [[0, 500], [0.15, 2000], [0.4, 600]], 1.2),

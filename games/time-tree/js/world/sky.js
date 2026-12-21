@@ -8,7 +8,7 @@ import { rng } from '../core/noise.js';
 const L = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k);
 // key moments of the day: hour, zenith, horizon (= haze), haze towards the sun, sun colour & strength,
 // sky light, ground light, lit cloud, shaded cloud
-const KEYS_FOREST = [
+export const KEYS_FOREST = [
   { h: 0,    zen: L('#050a22'), hor: L('#18244f'), sunHaze: L('#26305e'), sun: L('#8ea6ff'), sunK: 0.28, sky: L('#3a4a8a'), gnd: L('#141a2c'), hemiK: 0.55, cLit: L('#3b4a7e'), cShade: L('#151b3a') },
   { h: 4.8,  zen: L('#0b1436'), hor: L('#2a2f62'), sunHaze: L('#5d4a7c'), sun: L('#8ea6ff'), sunK: 0.25, sky: L('#3d4a86'), gnd: L('#161a2a'), hemiK: 0.55, cLit: L('#4a4d84'), cShade: L('#1d2042') },
   { h: 6,    zen: L('#3a5aa8'), hor: L('#f4a77a'), sunHaze: L('#ffb27a'), sun: L('#ffad6b'), sunK: 1.2,  sky: L('#90a6d8'), gnd: L('#5a4a3a'), hemiK: 0.85, cLit: L('#ffcaa0'), cShade: L('#8b7fb0') },
@@ -19,6 +19,21 @@ const KEYS_FOREST = [
   { h: 19.8, zen: L('#1c2460'), hor: L('#8a4f86'), sunHaze: L('#c25a6a'), sun: L('#ff6a4a'), sunK: 0.5,  sky: L('#5a5a96'), gnd: L('#2a2230'), hemiK: 0.7,  cLit: L('#a06a96'), cShade: L('#3a3060') },
   { h: 21,   zen: L('#070d2a'), hor: L('#1f2b5c'), sunHaze: L('#2b3366'), sun: L('#8ea6ff'), sunK: 0.28, sky: L('#3a4a8a'), gnd: L('#141a2c'), hemiK: 0.55, cLit: L('#3b4a7e'), cShade: L('#151b3a') },
   { h: 24,   zen: L('#050a22'), hor: L('#18244f'), sunHaze: L('#26305e'), sun: L('#8ea6ff'), sunK: 0.28, sky: L('#3a4a8a'), gnd: L('#141a2c'), hemiK: 0.55, cLit: L('#3b4a7e'), cShade: L('#151b3a') }
+];
+// the Sky Isles in the first days: deeper blue above, brighter haze, a white sea of clouds below that lights
+// the islands from underneath, and warmer, pinker mornings and evenings
+const N0 = { h: 0, zen: L('#060c2a'), hor: L('#22306a'), sunHaze: L('#2c3a78'), sun: L('#9ab0ff'), sunK: 0.32, sky: L('#4256a0'), gnd: L('#2a3466'), hemiK: 0.62, cLit: L('#4a5a96'), cShade: L('#1e2650') };
+export const KEYS_SKY = [
+  N0,
+  { h: 4.8,  zen: L('#101a44'), hor: L('#3c3c7c'), sunHaze: L('#7a5a94'), sun: L('#9ab0ff'), sunK: 0.3,  sky: L('#4652a0'), gnd: L('#30305e'), hemiK: 0.62, cLit: L('#5c5c9c'), cShade: L('#262a58') },
+  { h: 6,    zen: L('#4a6cc0'), hor: L('#ffb58a'), sunHaze: L('#ffc08a'), sun: L('#ffb878'), sunK: 1.35, sky: L('#a0b4e8'), gnd: L('#e8b8a8'), hemiK: 0.95, cLit: L('#ffd6b0'), cShade: L('#a092c8') },
+  { h: 8,    zen: L('#2280f0'), hor: L('#a8daff'), sunHaze: L('#fff0c8'), sun: L('#fff4e0'), sunK: 2.55, sky: L('#b0d8fa'), gnd: L('#d4e2ee'), hemiK: 1.35, cLit: L('#ffffff', 1.15), cShade: L('#b8cbeb') },
+  { h: 12.5, zen: L('#186ee8'), hor: L('#a6dcff'), sunHaze: L('#fff6dc'), sun: L('#fffcf2'), sunK: 2.8,  sky: L('#a8d6fc'), gnd: L('#dce8f2'), hemiK: 1.4,  cLit: L('#ffffff', 1.2), cShade: L('#bcd0f0') },
+  { h: 16.5, zen: L('#2276e4'), hor: L('#b2def8'), sunHaze: L('#ffe8b8'), sun: L('#ffefd0'), sunK: 2.6,  sky: L('#b0d2f4'), gnd: L('#e0dcd6'), hemiK: 1.3,  cLit: L('#fff8ec', 1.12), cShade: L('#b4bee2') },
+  { h: 18.6, zen: L('#3c60b0'), hor: L('#ffa676'), sunHaze: L('#ff9c5e'), sun: L('#ff9a52'), sunK: 1.7,  sky: L('#9aa0d4'), gnd: L('#f0b498'), hemiK: 1.0,  cLit: L('#ffc09a'), cShade: L('#8a7cb4') },
+  { h: 19.8, zen: L('#222c70'), hor: L('#9a5a96'), sunHaze: L('#d0647a'), sun: L('#ff7250'), sunK: 0.55, sky: L('#6262a6'), gnd: L('#6a4a7a'), hemiK: 0.75, cLit: L('#b078a6'), cShade: L('#423870') },
+  { h: 21,   zen: L('#08102e'), hor: L('#26346c'), sunHaze: L('#303c74'), sun: L('#9ab0ff'), sunK: 0.32, sky: L('#4256a0'), gnd: L('#2a3466'), hemiK: 0.62, cLit: L('#4a5a96'), cShade: L('#1e2650') },
+  Object.assign({}, N0, { h: 24 })
 ];
 
 const SKY_VS = `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }`;
@@ -71,7 +86,7 @@ void main(){
   gl_FragColor = vec4(c, 1.);
 }`;
 
-function cloudCluster(seed, puffs) {
+export function cloudCluster(seed, puffs) {
   const R = rng(seed), list = [];
   for (let i = 0; i < puffs; i++) {
     const a = R() * TAU, d = Math.pow(R(), 0.7) * 1.0;
@@ -114,7 +129,7 @@ export class Sky {
     this.hemi = new THREE.HemisphereLight(0xa9d2f6, 0x6e8048, 1.3); scene.add(this.hemi);
     // clouds
     this.cloudU = { cLit: { value: new THREE.Color(1, 1, 1) }, cShade: { value: new THREE.Color(0.7, 0.75, 0.9) } };
-    const cmat = new THREE.ShaderMaterial({ vertexShader: CLOUD_VS, fragmentShader: CLOUD_FS, uniforms: Object.assign({}, U, this.cloudU), toneMapped: false });
+    const cmat = this.cloudMat = new THREE.ShaderMaterial({ vertexShader: CLOUD_VS, fragmentShader: CLOUD_FS, uniforms: Object.assign({}, U, this.cloudU), toneMapped: false });
     this.clouds = [];
     const R = rng(4242), shapes = [0, 1, 2, 3].map(i => cloudCluster(100 + i, 9 + i * 3));
     const n = Math.round(46 * cfg.clouds), perShape = Math.ceil(n / shapes.length);
@@ -123,12 +138,21 @@ export class Sky {
       const list = [];
       for (let i = 0; i < perShape; i++) {
         const a = R() * TAU, d = 900 + Math.pow(R(), 0.6) * 4200;
-        list.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y: 330 + R() * 420 + (d > 3000 ? 160 : 0), s: (110 + R() * 190) * (d > 3000 ? 1.7 : 1), r: R() * TAU, sp: 0.6 + R() * 0.8 });
+        const y = 330 + R() * 420 + (d > 3000 ? 160 : 0);
+        list.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y, y0: y, s: (110 + R() * 190) * (d > 3000 ? 1.7 : 1), r: R() * TAU, sp: 0.6 + R() * 0.8 });
       }
       im.userData.list = list; this.clouds.push(im); scene.add(im);
     });
     this.windDir = new THREE.Vector2(1, 0.25).normalize();
     this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.sv = new THREE.Vector3();
+    this.apply();
+  }
+  // another age: its colours for each hour, how high its drifting clouds float, and its haze
+  // o: { lift (metres the clouds move up), fog: [density, height falloff, base height, most] }
+  setEra(keys, o = {}) {
+    this.keys = keys;
+    for (const im of this.clouds) for (const c of im.userData.list) c.y = c.y0 + (o.lift || 0);
+    const f = o.fog || [0.00034, 0.0052, 0, 0.86]; U.uFog.value.set(f[0], f[1], f[2], f[3]);
     this.apply();
   }
   // the colours at an hour (blended between the key moments)

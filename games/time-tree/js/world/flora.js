@@ -11,11 +11,11 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vect
 
 export class Flora {
   // rules: { trees(x, z, h, ny, rand) -> [kind, scale] | null, small(...) -> [kind, scale] | null }
-  constructor(scene, T, rules, cfg) {
+  constructor(scene, T, rules, cfg, o = {}) {
     this.scene = scene; this.T = T; this.rules = rules; this.cfg = cfg;
     this.cells = new Map(); this.meshes = {}; this.last = new THREE.Vector3(1e9, 0, 1e9); this.dirty = true;
     U.uLod.value.set(cfg.near, cfg.far, Math.max(10, cfg.near * 0.12), 0);
-    for (const k in KINDS) {
+    for (const k of o.kinds || Object.keys(KINDS)) {
       const K = KINDS[k];
       const mk = (far) => {
         const geo = K.make({ far });

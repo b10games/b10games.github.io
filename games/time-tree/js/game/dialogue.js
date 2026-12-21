@@ -30,12 +30,12 @@ export class Dialogue {
     app.player.yaw = Math.atan2(dx, dz); app.player.vel && app.player.vel.set(0, app.player.vel.y, 0);
     const sx = -uz, sz = ux, c0 = app.camera.position, pref = Math.sign((c0.x - P.x) * sx + (c0.z - P.z) * sz) || 1;
     const spot = (sg) => new THREE.Vector3(P.x - ux * 1.5 + sx * sg * 2.3, P.y + 1.75, P.z - uz * 1.5 + sz * sg * 2.3);
-    const free = (v) => { const cols = app.era.cols, L = cols.near(v.x, v.z, []); if (v.y < app.era.groundAt(v.x, v.z) + 0.4) return false; for (const c of L) if (!c.npc && cols.push(c, v.x, v.z, 0.35, v.y - 0.6, v.y + 0.4)) return false; return true; };
+    const free = (v) => { const cols = app.era.cols, L = cols.near(v.x, v.z, []); const E = app.era; if (v.y < (E.camFloor ? E.camFloor(v.x, v.y, v.z) : E.groundAt(v.x, v.z)) + 0.4) return false; for (const c of L) if (!c.npc && cols.push(c, v.x, v.z, 0.35, v.y - 0.6, v.y + 0.4)) return false; return true; };
     let cp = spot(pref); if (!free(cp)) { const other = spot(-pref); if (free(other)) cp = other; else cp.set(P.x - ux * 1.8, P.y + 1.9, P.z - uz * 1.8); }
     this.camPos.copy(cp);
     this.camLook.set(P.x + ux * d * 0.6, P.y + 0.4, P.z + uz * d * 0.6);   // looking a little low puts both faces in the top half, above the text box
     if (who.cam) { const [cp2, cl2] = who.cam(app); this.camPos.copy(cp2); this.camLook.copy(cl2); }
-    const gy = app.era.groundAt(this.camPos.x, this.camPos.z) + 0.6; if (this.camPos.y < gy) this.camPos.y = gy;
+    const E = app.era, cq = this.camPos, gy = (E.camFloor ? E.camFloor(cq.x, cq.y, cq.z) : E.groundAt(cq.x, cq.z)) + 0.6; if (cq.y < gy) cq.y = gy;
     app.hud.root.classList.add('talking');
     this.camFrom = this.app.camera.position.clone(); this.camFromLook = this.app.camera.position.clone().add(this.app.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(8)); this.camK = 0;
     this.show(id);

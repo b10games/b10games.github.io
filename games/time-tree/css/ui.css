@@ -378,3 +378,35 @@ kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); 
 .keyHints { display: flex; gap: 12px; font: 800 11px var(--ui); letter-spacing: .06em; color: rgba(255, 255, 255, .78); text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
 .keyHints kbd { position: static; transform: none; display: inline-block; margin-right: 5px; padding: 0 5px; min-width: 18px; font-size: 10px; }
 #hud.talking .keyHints { opacity: 0; }
+
+/* ---------- time travel ---------- */
+#tunnelYear { position: fixed; left: 0; right: 0; bottom: 13vh; text-align: center; z-index: 22; pointer-events: none; opacity: 0; transition: opacity .8s; }
+#tunnelYear.on { opacity: 1; }
+#tunnelYear b { display: block; font: 900 clamp(34px, 5.6vw, 78px) var(--title); letter-spacing: .14em; color: #f2fff4; font-variant-numeric: tabular-nums; text-shadow: 0 0 26px rgba(90, 255, 150, .85), 0 3px 12px rgba(0, 30, 10, .9); }
+#tunnelYear span { display: block; margin-top: 8px; font: 800 clamp(13px, 1.4vw, 18px) var(--ui); letter-spacing: .5em; color: #b8ffd0; text-shadow: 0 2px 10px rgba(0, 0, 0, .85); }
+#tunnelYear i { display: block; min-height: 1.4em; margin-top: 14px; font: 700 12px var(--ui); font-style: normal; letter-spacing: .22em; text-transform: uppercase; color: rgba(220, 255, 230, .72); }
+#titlecard.era small { color: #b8ffd0; letter-spacing: .6em; }
+#titlecard.era b { text-shadow: 0 4px 26px rgba(10, 110, 50, .7), 0 0 2px rgba(0, 0, 0, .8); }
+#titlecard.era b::after { background: linear-gradient(90deg, transparent, rgba(120, 255, 170, .95), transparent); }
+#titlecard.era span { color: #e6fff0; }
+#titlecard.era.sky small { color: #c8ecff; }
+#titlecard.era.sky b { text-shadow: 0 4px 26px rgba(20, 80, 160, .7), 0 0 2px rgba(0, 0, 0, .8); }
+#titlecard.era.sky b::after { background: linear-gradient(90deg, transparent, rgba(150, 220, 255, .95), transparent); }
+#ages { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; background: radial-gradient(ellipse at center, rgba(10, 70, 34, .5), rgba(2, 14, 8, .86)); opacity: 0; transition: opacity .35s; }
+#ages.on { opacity: 1; }
+#ages.hidden { display: none; }
+.agesBox { width: min(580px, 100%); text-align: center; }
+.agesBox > small { font: 800 12px var(--ui); letter-spacing: .5em; color: #9dffb8; }
+.agesBox h3 { margin: 8px 0 22px; font: 900 clamp(26px, 3.4vw, 40px) var(--title); letter-spacing: .08em; color: #fff; text-shadow: 0 0 22px rgba(90, 255, 150, .6); }
+.age { display: flex; align-items: center; gap: 16px; width: 100%; margin: 10px 0; padding: 14px 18px; border-radius: 16px; border: 2px solid rgba(160, 255, 190, .22); background: rgba(8, 30, 18, .72); color: #fff; cursor: pointer; text-align: left; font: inherit; transition: transform .15s, background .15s, border-color .15s; }
+.age:hover:not(:disabled) { transform: translateY(-2px); border-color: #7dffa8; background: rgba(20, 74, 42, .88); }
+.age:disabled { opacity: .5; cursor: default; }
+.age.here { opacity: .8; border-style: dashed; }
+.age .ageNum { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font: 900 20px var(--title); font-style: normal; color: #062010; background: radial-gradient(circle at 35% 30%, #fff, var(--c) 55%, rgba(0, 0, 0, .3)); box-shadow: 0 0 18px var(--c); }
+.age .ageTxt { flex: 1; min-width: 0; }
+.age b { display: block; font: 900 19px var(--title); letter-spacing: .08em; }
+.age span { display: block; font: 700 13px var(--ui); color: #c4ecd0; margin-top: 3px; }
+.age em { flex: none; font: 800 11px var(--ui); font-style: normal; letter-spacing: .18em; color: #9dffb8; }
+.age:disabled em { color: #c8c8c8; }
+.agesFoot { margin-top: 16px; font: 700 13px var(--ui); color: rgba(220, 255, 230, .78); }
+.agesFoot kbd { position: static; transform: none; display: inline-block; min-width: 22px; padding: 2px 6px; border-radius: 6px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .25); font: 800 12px var(--ui); color: #fff; }

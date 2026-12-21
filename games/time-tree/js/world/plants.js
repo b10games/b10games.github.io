@@ -182,6 +182,26 @@ function stump(seed) {
 
 // ---------- the kinds, with their colliders ----------
 // r: trunk radius for collisions (x the instance scale), wind: sway at the top, H: height for the sway
+// glowing crystals growing out of the ground (the Sky Isles' Crystal Hollows and windharp rocks)
+function crystals(seed, o = {}) {
+  const R = rng(seed), parts = [], cols = o.cols || ['#7ff3ff', '#b58cff', '#dffbff', '#8fd8ff'], n = o.far ? 3 : 7;
+  for (let i = 0; i < n; i++) {
+    const h = (i === 0 ? 2.8 : 0.8 + R() * 1.7) * (o.H || 1), w = h * (0.15 + R() * 0.06), sides = 6;
+    const body = new THREE.CylinderGeometry(w * 0.8, w, h, sides, 1, true); body.translate(0, h / 2, 0);
+    const tip = new THREE.ConeGeometry(w * 0.8, w * 2.4, sides, 1, true); tip.translate(0, h + w * 1.2, 0);
+    const g = merge([body, tip]);
+    const a = R() * TAU, lean = i === 0 ? 0.08 : 0.25 + R() * 0.45, d = i === 0 ? 0 : 0.25 + R() * 0.5;
+    g.rotateZ(lean); g.rotateY(a); g.translate(Math.cos(a) * d, -0.15, Math.sin(a) * d);
+    g.computeVertexNormals();
+    tint(g, cols[i % cols.length]);
+    parts.push(glowA(anch(g, 0, 0, 0, 0), 0.55 + R() * 0.35));
+  }
+  // a little rock they grow from
+  const base = blobGeo(0.9, seed + 3, o.far ? 0 : 1, 0.4, 0.45, 1.3, true); base.translate(0, -0.1, 0); tint(base, '#8d8aa0');
+  parts.push(glowA(anch(base, 0, 0, 0, 0), 0));
+  return merge(parts);
+}
+
 export const KINDS = {
   oak:      { make: o => broadleaf(11, o), r: 0.42, wind: 0.35, H: 10, shadow: true, leaf: true },
   oak2:     { make: o => broadleaf(29, Object.assign({ H: 6.5, top: '#9bd85a', bottom: '#3d8a35' }, o)), r: 0.38, wind: 0.35, H: 9, shadow: true, leaf: true },
@@ -202,5 +222,16 @@ export const KINDS = {
   flowers2: { make: o => flowers(157, Object.assign({ cols: ['#ffffff', '#fff3a8', '#ffd84a'] }, o)), r: 0, wind: 0.1, H: 0.7, small: true, nofar: true, flower: true },
   reeds:    { make: o => reeds(163), r: 0, wind: 0.25, H: 2, small: true, nofar: true },
   log:      { make: o => log(167), r: 0, wind: 0, H: 1, shadow: true, nofar: true },
-  stump:    { make: o => stump(173), r: 0.55, wind: 0, H: 1, shadow: true, nofar: true }
+  stump:    { make: o => stump(173), r: 0.55, wind: 0, H: 1, shadow: true, nofar: true },
+  // ---------- the Sky Isles (Year 0): a young, bright world ----------
+  skyoak:   { make: o => broadleaf(203, Object.assign({ H: 7.5, top: '#b8f070', bottom: '#3f9d4a', bark: '#7a5a40' }, o)), r: 0.42, wind: 0.45, H: 10, shadow: true, leaf: true },
+  sunbloom: { make: o => broadleaf(211, Object.assign({ H: 6.5, top: '#fff3b8', bottom: '#f0a63c', bark: '#7d5c3c' }, o)), r: 0.4, wind: 0.45, H: 9, shadow: true, leaf: true },
+  skyblossom:{ make: o => broadleaf(223, Object.assign({ H: 6, top: '#fff0f8', bottom: '#f08cc4', bark: '#6c4c40' }, o)), r: 0.38, wind: 0.45, H: 9, shadow: true, leaf: true },
+  cloudpine:{ make: o => conifer(229, Object.assign({ H: 11, top: '#86e0bc', bottom: '#2c7a68' }, o)), r: 0.35, wind: 0.35, H: 13, shadow: true, leaf: true },
+  skyapple: { make: o => broadleaf(237, Object.assign({ H: 4.6, top: '#c2ec5e', bottom: '#5c9e38', bark: '#6e5038' }, o)), r: 0.34, wind: 0.4, H: 7, shadow: true, leaf: true },
+  crystal:  { make: o => crystals(241, o), r: 0.6, wind: 0, H: 3, shadow: true, glow: true, rock: true },
+  crystal2: { make: o => crystals(251, Object.assign({ cols: ['#ffd27a', '#ff9de2', '#fff3c4'], H: 0.8 }, o)), r: 0.5, wind: 0, H: 2.4, shadow: true, glow: true, rock: true }
 };
+// which kinds each age grows (each kind is two meshes, so an age only makes the ones it uses)
+export const FOREST_KINDS = ['oak', 'oak2', 'autumn', 'blossom', 'birch', 'pine', 'giantwood', 'mushroom', 'mushroom2', 'dead', 'bush', 'berrybush', 'fern', 'rock', 'rock2', 'flowers', 'flowers2', 'reeds', 'log', 'stump'];
+export const SKY_KINDS = ['skyoak', 'sunbloom', 'skyblossom', 'cloudpine', 'skyapple', 'birch', 'crystal', 'crystal2', 'bush', 'berrybush', 'fern', 'rock', 'rock2', 'flowers', 'flowers2', 'stump'];

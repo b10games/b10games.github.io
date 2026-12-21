@@ -123,7 +123,10 @@ const TREE = {
   oak: [4.6, '#2f7a34', '#6cc04a'], oak2: [4.2, '#3f8a34', '#9bd85a'], autumn: [4.6, '#b8502a', '#ffb347'],
   blossom: [4.2, '#d0709a', '#ffd0e6'], birch: [3.2, '#4f9a40', '#bfe878'], pine: [3.0, '#1d5236', '#3f8a50'],
   giantwood: [11, '#1d5e42', '#5cb86a'], mushroom: [3.2, '#c8406a', '#ff9ab4'], mushroom2: [2.8, '#6a58e8', '#b7fff4'],
-  dead: [2.2, '#5e5044', '#8a7a68'], rock: [1.8, '#7c766c', '#c4beb0'], rock2: [1.8, '#7a8470', '#b8c2a8']
+  dead: [2.2, '#5e5044', '#8a7a68'], rock: [1.8, '#7c766c', '#c4beb0'], rock2: [1.8, '#7a8470', '#b8c2a8'],
+  // the Sky Isles
+  skyoak: [4.4, '#3f9a3a', '#8fe060'], sunbloom: [4.0, '#d09a20', '#ffe680'], skyblossom: [4.0, '#d08ab8', '#ffe0f2'], cloudpine: [3.0, '#2f7a5a', '#9fe0c0'],
+  skyapple: [3.2, '#4f9a3a', '#ff9a7a'], crystal: [2.4, '#5a7ad8', '#d0f0ff'], crystal2: [1.6, '#7a6ae8', '#e8e0ff']
 };
 function shade(h, f) { const [r, g, b] = hex(h); return `rgb(${Math.round(r * f)}, ${Math.round(g * f)}, ${Math.round(b * f)})`; }
 

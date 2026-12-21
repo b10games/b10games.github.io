@@ -12,10 +12,12 @@ import { rules, clearAt, clearGrass } from './forest_layout.js';
 import { TerrainLOD } from './terrainlod.js';
 import { Water } from './water.js';
 import { Flora } from './flora.js';
+import { FOREST_KINDS } from './plants.js';
 import { Grass } from './grass.js';
 import { Colliders } from './colliders.js';
 import { buildTimeTree, buildSkyspire, buildShrine, buildAntlerRing, buildHollowStump, buildRuins, buildVortex } from './landmarks.js';
 import { buildVillage, VILLAGE } from './village.js';
+import { buildPortal } from './portal.js';
 
 const { P, LAKE_Y, FEN_Y } = T;
 
@@ -62,7 +64,8 @@ const SPIRES = [[-520, 520, 128, 92], [-735, 690, 150, 112], [-850, 470, 112, 80
 export class ForestEra {
   constructor(app) {
     this.app = app; this.scene = app.scene; this.cfg = app.cfg;
-    this.id = 'forest'; this.name = 'MAGIC FOREST'; this.year = 'YEAR 1,024';
+    this.id = 'forest'; this.name = 'MAGIC FOREST'; this.year = 'YEAR 1,024'; this.yearN = 1024; this.home = 'Mossbrook';
+    this.sky = { lift: 0, fog: null };   // (the sky's settings: clouds at their usual height, the usual haze)
     this.T = T; this.cols = new Colliders(); this.t = 0;
     this.spawn = { x: 150, z: 905, a: Math.PI };   // the middle of Mossbrook, facing north
     this.healed = {};                               // zone -> { r, target, glow }
@@ -99,6 +102,7 @@ export class ForestEra {
     // landmarks
     const gy = (x, z) => T.height(x, z);
     this.tree = buildTimeTree(scene, cols, P.tree.x, P.tree.z, gy(P.tree.x, P.tree.z) - 2);
+    this.portal = this.placePortal(scene, cols);
     for (const [x, z, H, top] of SPIRES) this.spires.push(buildSkyspire(scene, cols, x, z, gy(x, z) - 1, H, Math.abs(x * 7 + z), top));
     await frame();
     this.shrines.glade = buildShrine(scene, cols, P.glade.x, P.glade.z, gy(P.glade.x, P.glade.z), 11);
@@ -122,16 +126,44 @@ export class ForestEra {
     progress(0.36, 'Planting the forest');
     await frame();
     // plants and grass
-    this.flora = new Flora(scene, T, rules, cfg);
+    this.flora = new Flora(scene, T, rules, cfg, { kinds: FOREST_KINDS });
     const sp = new THREE.Vector3(this.spawn.x, 0, this.spawn.z);
     await this.flora.prebuild(sp, p => progress(0.36 + p * 0.5, 'Planting the forest'));
     this.grass = new Grass(scene, T, rules, cfg);
     progress(0.9, 'Waking the fireflies');
     // the Gloom
+    this.activate();
+    progress(1, 'Ready');
+  }
+  // the Green Door: on the Mossbrook side of the Time Tree, on the flattest ground clear of its roots. It sleeps
+  // (violet runes, no light) until the Root Shrine by the Tree is woken.
+  placePortal(scene, cols) {
+    const tr = P.tree, base = Math.atan2(VILLAGE.x - tr.x, VILLAGE.z - tr.z), L = [];
+    let best = null;
+    for (let ai = -7; ai <= 7; ai++) {
+      for (let d = 50; d <= 92; d += 6) {
+        const a = base + ai * 0.08, x = tr.x + Math.sin(a) * d, z = tr.z + Math.cos(a) * d;
+        let hit = false;
+        for (const q of [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]]) { for (const c of cols.near(x + q[0], z + q[1], L)) if (cols.over(c, x, z, 10)) { hit = true; break; } if (hit) break; }
+        if (hit) continue;
+        let lo = 1e9, hi = -1e9;
+        for (let k = 0; k < 16; k++) { const b = k / 16 * Math.PI * 2; for (const r of [0, 4, 8.4]) { const h = T.height(x + Math.cos(b) * r, z + Math.sin(b) * r); lo = Math.min(lo, h); hi = Math.max(hi, h); } }
+        const score = hi - lo + Math.abs(ai) * 0.12 + Math.abs(d - 66) * 0.02;
+        if (!best || score < best.score) best = { x, z, a, score, lo, hi };
+      }
+    }
+    const { x, z, lo, hi } = best, gy = (lo + hi) / 2;
+    clearAt(x, z, 13, true); clearGrass(x, z, 9);
+    const face = Math.atan2(VILLAGE.x - x, VILLAGE.z - z);
+    const portal = buildPortal(scene, cols, x, z, gy, face, { skirt: Math.max(2.5, hi - lo + 2.2) });
+    portal.setOpen(false, true);
+    return portal;
+  }
+  // this age becomes the one being played: its Gloom goes into the shaders
+  activate() {
     ZONE_IDS.forEach((id, i) => { const z = ZONES[id]; U.uCorr.value[i].set(z[0], z[1], z[2], z[3]); });
     for (let i = ZONE_IDS.length; i < NCORR; i++) U.uCorr.value[i].set(0, 0, 0, 0);
     this.applyHeal();
-    progress(1, 'Ready');
   }
   // ---------- the Gloom and its healing ----------
   // how deep in the Gloom a point is (0..1), the same as the shaders work it out (without the wobble)
@@ -176,6 +208,7 @@ export class ForestEra {
       places: [
         F('village', 'Mossbrook', P.village.x, P.village.z, 'village', { always: true, sub: 'Home' }),
         F('tree', 'The Time Tree', P.tree.x, P.tree.z, 'tree', { always: true, sub: 'Where the Heart was taken' }),
+        F('portal', 'The Green Door', this.portal.x, this.portal.z, 'portal', { sub: () => this.portal.want ? 'To other ages' : 'Asleep' }),
         F('stump', 'The Hollow Stump', P.hollow.x, P.hollow.z, 'stump'),
         F('ring', 'The Antler Ring', P.arena.x, P.arena.z, 'boss', { sub: 'The guardian\'s stone circle' }),
         F('ruins', 'Ruins of Aldermoor', P.ruins.x, P.ruins.z - 40, 'ruins'),
@@ -242,6 +275,7 @@ export class ForestEra {
     if (this.ruins) this.ruins.isle.position.y = this.ruins.isleBase + Math.sin(this.t * 0.4) * 1.6;
     if (this.vortex) this.vortex.rotation.y += dt * 0.05;
     if (this.village && this.village.wheel) this.village.wheel.rotation.z -= dt * 0.7;
+    if (this.portal) this.portal.update(dt, this.app.fx, Math.hypot(focus.x - this.portal.x, focus.z - this.portal.z) < 120);
   }
 }
 function frame() { return new Promise(r => setTimeout(r, 0)); }

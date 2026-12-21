@@ -3,8 +3,9 @@
 What is built and what is still planned. Everything marked done can be played in the browser today.
 The design is in [DESIGN.md](DESIGN.md), the original brief in [SPEC.md](SPEC.md).
 
-**Where it stands:** Phase 1 (the foundation in the Magic Forest) is done. Next is Phase 2: time travel, the
-Sky Isles and Neon City. Armor, more steeds, dungeons and the rest come in Phase 3.
+**Where it stands:** Phase 1 (the foundation in the Magic Forest) is done. Phase 2 has started: the Green Door
+at the Time Tree, the time tunnel and the Sky Isles (Year 0) can be played and explored. The Sky Isles'
+restoration (Windharps), their people and enemies, and all of Neon City are still to come.
 
 ## Phase 1: the foundation (Magic Forest)
 
@@ -38,11 +39,25 @@ Done:
 
 ## Phase 2: time travel
 
-Each new age also gets its own music and sounds.
+Done:
+- [x] The Green Door at the foot of the Time Tree. It sleeps until the Root Shrine by the Tree is healed, then
+      wakes in a short film. Step through it (E) and pick an age in the menu.
+- [x] The time tunnel: a green rush of light with a year counter that runs back to the new age, a loading line
+      while the new age is built, a white flash and the arrival title ("SKY ISLES / YEAR 0")
+- [x] A new main quest, "The Green Door" (Elder Rowan, a Timeseed by the roots, the shrine, the Door), and
+      "Year Zero", the first quest in the Sky Isles
+- [x] Sky Isles (Year 0): 43 floating islands over a sea of clouds, about 3 by 3 km, in 12 regions (Heartspring
+      with the young Time Tree, Aerie, Sunfield Isle, the Cascades, the Temple of First Light, the Crystal
+      Hollows, Stormcrown, the Orchard, the Old Rookery, Nimbus's Roost, the Sky Road and the Windharp isles).
+      Rivers that run off the edges, bridges, updrafts to glide on, a storm that never ends, crystal caves.
+      Fall off an island and you come back where you last stood, with a little less health.
+- [x] Each age keeps its own map (with its own fog of war), its own sky and light, music and wind
+- [x] The game saves which age you are in and starts there again
 
-- [ ] The green portal at the Time Tree
-- [ ] The time tunnel film, loading and the arrival title ("NEON CITY / YEAR 12,000")
-- [ ] Sky Isles (Year 0): floating islands, Windharps and Aria Crystals
+Still to do:
+- [ ] Sky Isles restoration: Aria Crystals set into the five Windharps (the islands stop drifting, the storm
+      calms, wind bridges form)
+- [ ] People of the Sky Isles (Lio and the folk of Aerie, young Orin), enemies, quests and the dragon Nimbus
 - [ ] Neon City (Year 12,000): streets and rooftops, Heartline Relays and Viridian Cells
 - [ ] Changes in one age that show up in the others
 

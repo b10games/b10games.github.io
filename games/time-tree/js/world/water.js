@@ -62,7 +62,7 @@ void main(){
 
 // falling water: streaks pouring down, brighter at the edges, foam where it lands
 const FALL_VS = `varying vec2 vUv; varying vec3 vWP; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const FALL_FS = `varying vec2 vUv; varying vec3 vWP;
+const FALL_FS = `uniform float uFade; varying vec2 vUv; varying vec3 vWP;
 ${GLSL_COMMON}
 void main(){
   float y = vUv.y * 6. + uTime * 2.6;
@@ -73,12 +73,13 @@ void main(){
   c *= 0.75 + 0.35 * max(dot(vec3(0., 0.3, 0.95), uSunDir), 0.);
   c += uSunCol * 0.08;
   c = tt_fog(c, vWP);
-  gl_FragColor = vec4(c, (0.55 + 0.45 * n) * edge);
+  float fade = uFade > 0. ? smoothstep(0., uFade, vUv.y + (n - 0.5) * uFade * 0.6) : 1.;   // (a fall into the open sky thins out into spray)
+  gl_FragColor = vec4(c, (0.55 + 0.45 * n) * edge * fade);
 }`;
 
 export class Water {
   constructor(scene, era, T) {
-    this.scene = scene; this.T = T; this.meshes = [];
+    this.scene = scene; this.T = T; this.meshes = []; this.eraName = era;
     this.u = {
       tH: { value: null }, hBox: { value: new THREE.Vector4(-1600, -1600, 3200, 3200) }, zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() },
       shallow: { value: new THREE.Color('#3fd2c8') }, deep: { value: new THREE.Color('#1d5aa8') }, murk: { value: 0 }, level: { value: -999 }
@@ -116,17 +117,23 @@ export class Water {
     this.scene.add(m); this.meshes.push(m); return m;
   }
   // a waterfall from (x, top, z) down to the water below, facing direction a (radians)
-  fall(x, z, top, bottom, width, a, fx) {
+  // o.fade: how much of the bottom thins out into spray (for falls into the open sky)
+  fall(x, z, top, bottom, width, a, fx, o = {}) {
     const h = top - bottom, g = new THREE.PlaneGeometry(width, h, 8, 24);
     // water leaves the cliff edge and arcs outwards as it falls, so the bottom lands further out
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const v = (p.getY(i) + h / 2) / h; p.setZ(i, Math.pow(Math.max(0, 1 - v), 1.6) * 8 + Math.sin(p.getX(i) * 0.7) * 0.4); }
     g.computeVertexNormals();
-    const mat = new THREE.ShaderMaterial({ vertexShader: FALL_VS, fragmentShader: FALL_FS, uniforms: Object.assign({}, U), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    const mat = new THREE.ShaderMaterial({ vertexShader: FALL_VS, fragmentShader: FALL_FS, uniforms: Object.assign({ uFade: { value: o.fade || 0 } }, U), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
     const m = new THREE.Mesh(g, mat); m.position.set(x, bottom + h / 2, z); m.rotation.y = a; m.renderOrder = 3;
     this.scene.add(m); this.meshes.push(m);
     // spray where it lands
-    if (fx) fx.emitter({ x: x + Math.sin(a) * 8, y: bottom + 1, z: z + Math.cos(a) * 8, kind: 'mist', rate: 18, r: width * 0.5 });
+    if (fx && !o.fade) fx.emitter({ x: x + Math.sin(a) * 8, y: bottom + 1, z: z + Math.cos(a) * 8, kind: 'mist', rate: 18, r: width * 0.5, era: this.eraName });
+    if (fx && o.fade) {
+      // spray where it thins out, and a splash of white where it tips over the edge
+      fx.emitter({ x: x + Math.sin(a) * 7, y: bottom + h * o.fade * 0.7, z: z + Math.cos(a) * 7, kind: 'mist', rate: 10, r: width * 0.6, speed: 1.5, up: -0.4, range: 600, era: this.eraName });
+      fx.emitter({ x: x + Math.sin(a) * 0.6, y: top - 0.2, z: z + Math.cos(a) * 0.6, kind: 'splash', rate: 12, r: width * 0.4, speed: 1.2, up: 0.6, out: 0.4, range: 140, era: this.eraName });
+    }
     return m;
   }
   update(sky) { for (const m of this.meshes) { const u = m.material.uniforms; if (u.zen) { u.zen.value.copy(sky.u.zen.value); u.hor.value.copy(sky.u.hor.value); } } }

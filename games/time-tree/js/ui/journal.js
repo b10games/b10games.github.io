@@ -51,8 +51,8 @@ export class Journal {
               <div class="msHere"><small>You are in</small><b id="jmRegion"></b></div>
               <div class="msStats">
                 <div><span>Explored</span><b id="jmExpl">0%</b></div>
-                <div><span>Root Shrines healed</span><b id="jmShr">0</b></div>
-                <div><span>Timeseeds carried</span><b id="jmSeeds">0</b></div>
+                <div><span id="jmShrL">Root Shrines healed</span><b id="jmShr">0</b></div>
+                <div><span id="jmSeedsL">Timeseeds carried</span><b id="jmSeeds">0</b></div>
               </div>
               <div class="msQuest" id="jmQuest"></div>
               <div class="msLegend" id="jmLegend"></div>
@@ -121,26 +121,42 @@ export class Journal {
   }
 
   // ---------- the map ----------
+  // each age has its own map (painted the first time it is opened there)
+  useEra() {
+    const id = this.app.era.id; if (this.eraId === id) return;
+    this.maps = this.maps || {};
+    if (this.eraId) this.maps[this.eraId] = { info: this.info, artP: this.artP, art: this.art };
+    const m = this.maps[id] || {}; this.info = m.info || null; this.artP = m.artP || null; this.art = m.art || null;
+    this.eraId = id; this.fogVer = -1; this.gloom = null; this.dirty = true;
+    $('jmBusy').classList.toggle('hidden', !!this.art);
+  }
   ensureArt() {
+    this.useEra();
     if (this.artP) return;
-    const info = this.info = this.app.era.mapInfo(); info.getColors = () => this.app.era.mapColors;
-    this.artP = buildMapArt(info, (p) => { $('jmBusy').textContent = `Drawing the map… ${Math.round(p * 100)}%`; })
-      .then(cv => { this.art = cv; $('jmBusy').classList.add('hidden'); this.dirty = true; })
+    const E = this.app.era, id = E.id;
+    if (!this.info) { this.info = E.mapInfo(); this.info.getColors = () => E.mapColors; }
+    $('jmBusy').classList.remove('hidden');
+    this.artP = buildMapArt(this.info, (p) => { if (this.eraId === id) $('jmBusy').textContent = `Drawing the map… ${Math.round(p * 100)}%`; })
+      .then(cv => { if (this.eraId !== id) { (this.maps[id] || (this.maps[id] = {})).art = cv; return; } this.art = cv; $('jmBusy').classList.add('hidden'); this.dirty = true; })
       .catch(e => { $('jmBusy').textContent = 'The map could not be drawn'; console.warn(e); });
   }
   mapInfo() {
     const app = this.app, E = app.era, S = app.prog, rs = app.restore;
+    this.useEra();
     if (!this.info) { this.info = E.mapInfo(); this.info.getColors = () => E.mapColors; }
     $('jmEra').textContent = E.name; $('jmYear').textContent = E.year;
     $('jmRegion').textContent = E.regionTitle(E.regionName(app.player.pos.x, app.player.pos.z))[0];
     $('jmExpl').textContent = Math.round(app.explore.share(this.info.half) * 100) + '%';
-    $('jmShr').textContent = `${rs.count()} / ${Object.keys(ZONE_NAMES).length}`;
-    $('jmSeeds').textContent = S.items.timeseed || 0;
+    // how much of this age is healed (each age heals in its own way)
+    const st = E.healStat ? E.healStat() : { label: 'Root Shrines healed', text: `${rs.count()} / ${Object.keys(ZONE_NAMES).length}`, carry: 'Timeseeds carried', n: S.items.timeseed || 0 };
+    $('jmShrL').textContent = st.label; $('jmShr').textContent = st.text; $('jmSeedsL').textContent = st.carry; $('jmSeeds').textContent = st.n;
     const id = app.quests.tracked();
     $('jmQuest').innerHTML = id ? `<small>${QUESTS[id].kind === 'main' ? 'Following' : 'Job'}</small><b>${esc(QUESTS[id].title)}</b><span>${fmt(app.quests.stepText(id))}</span>` : '<small>No quest followed</small>';
-    if (!this.legendDone) {
-      this.legendDone = true;
-      const L = [['hero', 'Sprig'], ['quest', 'Quest'], ['shrineHealed', 'Healed shrine (travel)'], ['shrine', 'Shrine in the Gloom'], ['camp', 'Gloom creatures'], ['steed', 'Glimmerhorn'], ['pin', 'Your pin']];
+    // (each age's own legend)
+    if (this.legendDone !== E.id) {
+      this.legendDone = E.id;
+      const L = E.id === 'sky' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['harp', 'Windharp'], ['pin', 'Your pin']]
+        : [['hero', 'Sprig'], ['quest', 'Quest'], ['shrineHealed', 'Healed shrine (travel)'], ['shrine', 'Shrine in the Gloom'], ['camp', 'Gloom creatures'], ['steed', 'Glimmerhorn'], ['pin', 'Your pin']];
       $('jmLegend').innerHTML = L.map(([k, n]) => `<div><canvas data-g="${k}" width="44" height="44"></canvas><span>${n}</span></div>`).join('');
       $('jmLegend').querySelectorAll('canvas').forEach(c => { const x = c.getContext('2d'); const k = c.dataset.g; glyph(x, k === 'shrineHealed' ? 'shrine' : k, 22, 22, 13, { healed: k === 'shrineHealed', rot: 0 }); });
     }
@@ -182,7 +198,7 @@ export class Journal {
     const app = this.app, E = app.era, S = app.prog, X = app.explore, rs = app.restore, out = [];
     for (const p of this.info.places) {
       if (!p.always && !X.seen(p.x, p.z)) continue;
-      let kind = p.icon, sub = p.sub || '';
+      let kind = p.icon, sub = (typeof p.sub === 'function' ? p.sub() : p.sub) || '';
       if (p.icon === 'boss') { const freed = S.flags.gloamhorn; kind = freed ? 'bossFree' : 'boss'; sub = freed ? 'Glimmerhorn is free again' : 'Gloamhorn waits here'; }
       out.push({ kind, x: p.x, z: p.z, r: p.always ? 15 : 11, name: p.name, sub });
     }
@@ -200,7 +216,7 @@ export class Journal {
     const tr = app.quests.tracked();
     for (const id of app.quests.active()) {
       const st = QUESTS[id].steps[S.quests[id].step]; if (!st || !st.where) continue;
-      const w = st.where(app); if (!w) continue;
+      const w = app.quests.away(id) ? (E.portal ? [E.portal.x, E.portal.z] : null) : st.where(app); if (!w) continue;
       out.push({ kind: 'quest', side: QUESTS[id].kind !== 'main', tracked: id === tr, x: w[0], z: w[1], r: id === tr ? 13 : 10, name: QUESTS[id].title, sub: fmt(app.quests.stepText(id)), quest: id });
     }
     if (S.pin) out.push({ kind: 'pin', x: S.pin[0], z: S.pin[1], r: 10, name: 'Your pin', sub: 'Right-click it to take it away' });
@@ -446,11 +462,13 @@ export function glyph(ctx, kind, x, y, s, o = {}) {
       break;
     }
     default: {
-      const P = { stump: ['#b0804e', '#3a2410'], ruins: ['#d4d0c4', '#4a463c'], fall: ['#bfeeff', '#1a5a8a'], isle: ['#f4dc96', '#6a5420'], farm: ['#ffe08a', '#7a5a10'], cave: ['#6a6070', '#1a141e'], vortex: ['#6a2aa8', '#1c0830'] }[kind] || ['#eee', '#333'];
+      const P = { portal: ['#c8ffd8', '#13582e'], harp: ['#eaf4ff', '#2a4a7a'], harpOn: ['#fff2b0', '#7a5410'], stump: ['#b0804e', '#3a2410'], ruins: ['#d4d0c4', '#4a463c'], fall: ['#bfeeff', '#1a5a8a'], isle: ['#f4dc96', '#6a5420'], farm: ['#ffe08a', '#7a5a10'], cave: ['#6a6070', '#1a141e'], vortex: ['#6a2aa8', '#1c0830'] }[kind] || ['#eee', '#333'];
       token(ctx, s, P[0], P[1]); ctx.shadowColor = 'transparent'; ctx.fillStyle = P[1]; ctx.strokeStyle = P[1]; ctx.lineWidth = Math.max(1.4, s * 0.15);
       if (kind === 'stump') { ctx.beginPath(); ctx.ellipse(0, 0, s * 0.42, s * 0.3, 0, 0, TAU); ctx.fill(); }
       else if (kind === 'ruins') { for (const dx of [-0.35, 0, 0.35]) ctx.fillRect(dx * s - s * 0.08, -s * 0.4, s * 0.16, s * 0.8); }
       else if (kind === 'fall') { ctx.beginPath(); ctx.moveTo(0, -s * 0.5); ctx.quadraticCurveTo(s * 0.45, s * 0.1, 0, s * 0.45); ctx.quadraticCurveTo(-s * 0.45, s * 0.1, 0, -s * 0.5); ctx.fill(); }
+      else if (kind === 'portal') { ctx.beginPath(); ctx.moveTo(-s * 0.36, s * 0.45); ctx.lineTo(-s * 0.36, -s * 0.05); ctx.quadraticCurveTo(-s * 0.34, -s * 0.5, 0, -s * 0.62); ctx.quadraticCurveTo(s * 0.34, -s * 0.5, s * 0.36, -s * 0.05); ctx.lineTo(s * 0.36, s * 0.45); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, 0, s * 0.2, s * 0.36, 0, 0, TAU); ctx.fillStyle = '#3ddc78'; ctx.fill(); }
+      else if (kind === 'harp' || kind === 'harpOn') { ctx.beginPath(); ctx.moveTo(-s * 0.3, s * 0.45); ctx.quadraticCurveTo(-s * 0.4, -s * 0.4, s * 0.1, -s * 0.5); ctx.quadraticCurveTo(s * 0.4, -s * 0.2, s * 0.3, s * 0.45); ctx.closePath(); ctx.stroke(); ctx.lineWidth = Math.max(0.8, s * 0.06); for (const dx of [-0.12, 0.02, 0.16]) { ctx.beginPath(); ctx.moveTo(dx * s, -s * 0.38); ctx.lineTo(dx * s, s * 0.42); ctx.stroke(); } }
       else if (kind === 'isle') { ctx.beginPath(); ctx.arc(0, -s * 0.1, s * 0.3, 0, TAU); ctx.fillStyle = '#3a9a4a'; ctx.fill(); }
       else if (kind === 'farm') { ctx.beginPath(); ctx.moveTo(0, s * 0.5); ctx.lineTo(0, -s * 0.5); for (let i = 0; i < 3; i++) { ctx.moveTo(0, -s * 0.3 + i * s * 0.25); ctx.lineTo(-s * 0.3, -s * 0.5 + i * s * 0.25); ctx.moveTo(0, -s * 0.3 + i * s * 0.25); ctx.lineTo(s * 0.3, -s * 0.5 + i * s * 0.25); } ctx.stroke(); }
       else if (kind === 'cave') { ctx.beginPath(); ctx.moveTo(-s * 0.45, s * 0.4); ctx.lineTo(-s * 0.45, 0); ctx.arc(0, 0, s * 0.45, Math.PI, 0); ctx.lineTo(s * 0.45, s * 0.4); ctx.closePath(); ctx.fill(); }

@@ -67,6 +67,13 @@ export const LINES = {
   rowan_g2: { t: 'If the Gloom has taken him, the whole forest will follow. Go carefully. And Sprig... don\'t hurt him more than you must. He is not the enemy.', do: g => Q(g).advance('guardian', 'rowan'), c: [{ t: 'I\'ll bring him back.', n: 'rowan_g3' }, { t: 'Where is the Antler Ring?', n: 'rowan_gw' }] },
   rowan_g3: { t: 'That is all an old bean can ask.' },
   rowan_gw: { t: 'West along the road, through *Whisperwood* with its giant trees, then south-west where the ground turns soft. The stones of the Ring stand up out of the fen like antlers.' },
+  rowan_d0: { t: 'Glimmerhorn runs free again, and Whisperwood is breathing. But look at the Tree, Sprig. Still dark. Without its Heart, the Gloom will only creep back.', n: 'rowan_d1' },
+  rowan_d1: { t: 'There is an old song the Keepers sing. *"At the Tree\'s foot a Green Door sleeps. Heal the roots, and the Door will wake."* I always thought it was only a song.', n: 'rowan_d2' },
+  rowan_d2: { t: 'The Gloom has its teeth in the roots of the Tree itself. A *Timeseed* fell among them the night the Heart was taken. Find it, and wake the *Root Shrine* there.', do: g => Q(g).advance('door', 'rowan'), c: [{ t: 'Then I\'ll wake the Door.', n: 'rowan_d3' }, { t: 'Where would a door like that go?', n: 'rowan_d4' }] },
+  rowan_d3: { t: 'Go well, little sprout. And if it opens... listen to where it wants to take you.' },
+  rowan_d4: { t: 'To other times, the song says. To the first days, when the Tree was young. Whoever took the Heart, Sprig... perhaps the answer is not in our age at all.' },
+  rowan_dw: { t: 'The Time Tree stands north of Mossbrook, up the hill road. The seed will be glowing somewhere among the roots. Mind the Gloom creatures there.' },
+  rowan_do: { t: g => g.prog.flags.skyVisited ? 'You went through! Islands in the sky, you say? The song never said the first days were so... high. Go back when you are ready. The Door will wait.' : 'The whole village felt it when the Door woke. A green light, like the first leaf of spring. Go, Sprig. The past is waiting.' },
   rowan_idle: { t: g => ['Every era has its keepers, little sprout. Mossbrook\'s is me. For now.', 'The Heartling hums when you are near. It knows you.', 'Rest when you can. The Gloom does not sleep, but beans must.'][Math.floor(g.t / 30) % 3] },
   // ---------- Bramble ----------
   bramble_0: { t: 'Hmph. Sprig. Heard the hammer, did you?', c: [{ t: 'Rowan says you can wake my Sproutblade.', n: 'bramble_1' }, { t: 'What are you making?', n: 'bramble_0b' }] },
@@ -149,7 +156,10 @@ export const TALK = {
   rowan: g => { const q = Q(g); if (q.state('sprout') === -1) q.start('sprout');
     if (q.on('sprout', 'rowan')) return 'rowan_0'; if (q.on('sprout', 'bramble')) return 'rowan_b'; if (q.on('sprout', 'juni')) return 'rowan_j';
     if (q.on('guardian', 'rowan')) return 'rowan_g0'; if (q.state('guardian') !== -1 && q.state('guardian') !== 'done') return 'rowan_gw';
-    if (q.state('seeds') !== -1 && q.state('seeds') !== 'done') return 'rowan_seeds'; return 'rowan_idle'; },
+    if (q.state('seeds') !== -1 && q.state('seeds') !== 'done') return 'rowan_seeds';
+    if (q.on('door', 'rowan')) return 'rowan_d0'; if (q.on('door', 'seed') || q.on('door', 'shrine')) return 'rowan_dw';
+    if (q.state('door') !== -1 && (q.state('door') !== 'done' || !g.prog.flags.rowanSky)) { if (g.prog.flags.skyVisited) g.prog.flags.rowanSky = 1; return 'rowan_do'; }
+    return 'rowan_idle'; },
   bramble: g => Q(g).on('sprout', 'bramble') ? 'bramble_0' : 'bramble_idle',
   juni: g => { const q = Q(g); if (q.on('sprout', 'juni')) return 'juni_0'; if (q.state('seeds') !== -1 && q.state('seeds') !== 'done') return 'juni_seeds'; if (q.state('seeds') === 'done' && !g.prog.flags.juniThanks) { g.prog.flags.juniThanks = 1; return 'juni_after'; } return 'juni_idle'; },
   marigold: g => 'mari_0',

@@ -156,7 +156,10 @@ export class FX {
     for (let q = 0; q < n; q++) { const a = q / n * TAU + Math.random() * 0.2; this.one(kind, x + Math.cos(a) * radius, y, z + Math.sin(a) * radius, Math.cos(a) * speed, (o.vy ?? 0.5) * (0.6 + Math.random() * 0.8), Math.sin(a) * speed, o); }
   }
   // a fountain that keeps going: { x, y, z, kind, rate (per second), r, speed, up, range }
-  emitter(e) { e.acc = 0; e.on = e.on ?? true; this.emitters.push(e); return e; }
+  // (an emitter belongs to the age it was made in, and only runs while that age is shown)
+  emitter(e) { e.acc = 0; e.on = e.on ?? true; if (e.era === undefined) e.era = this.eraNow || null; this.emitters.push(e); return e; }
+  // forget the particles in the air (not the emitters): when the world around them changes
+  flush() { this.add.n = 0; this.norm.n = 0; }
   removeEmitter(e) { this.emitters = this.emitters.filter(q => q !== e); }
   // env: { ground(x, z) -> y, water(x, z) -> y or -Infinity, motes, fireflies, leaves, petals, gloom (0..1 each) }
   ambient(dt, focus, env) {
@@ -182,7 +185,7 @@ export class FX {
     this.t += dt;
     const cp = cam.position;
     for (const e of this.emitters) {
-      if (!e.on) continue;
+      if (!e.on || (e.era && this.eraNow && e.era !== this.eraNow)) continue;
       const d = Math.hypot(e.x - cp.x, e.z - cp.z);
       if (d > (e.range || 260)) continue;
       e.acc += dt * e.rate * (this.cfg.fx || 1) * (d > 120 ? 0.5 : 1);

@@ -11,7 +11,7 @@ const R = 0.36, HGT = 1.15;
 
 export class Player {
   constructor(game) {
-    this.g = game; this.era = game.era;
+    this.g = game;
     this.pos = new V(); this.vel = new V(); this.yaw = 0; this.ground = true; this.groundY = 0; this.mode = 'ground';
     this.maxHp = 100; this.hp = 100; this.maxSt = 100; this.st = 100; this.stWait = 0; this.tired = 0;
     this.coyote = 0; this.jumpBuf = 0; this.jumps = 0; this.dashT = 0; this.dashCd = 0; this.iframes = 0; this.airDash = true;
@@ -23,15 +23,19 @@ export class Player {
     this._c = []; this._f = []; this.stepT = 0; this.lastGround = 0; this.splashT = 0;
     this.pose = null; this.action = null;          // set by the combat system
   }
+  // (the age being played: it changes when Sprig travels through time)
+  get era() { return this.g.era; }
   place(x, z, yaw = 0, y) {
     if (this.ride) this.ride.dismount(true);
     const gy = y ?? this.groundHeight(x, z, 999);
     this.pos.set(x, gy, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.ground = true; this.mode = 'ground';
     this.rig.root.position.copy(this.pos); this.rig.root.rotation.set(0, yaw, 0); this.tiltX = this.tiltZ = 0;
+    this.safe = { x, z, yaw };
   }
   // the highest thing to stand on under (x, z) that is not above 'top' (the ground, rock tops, shelves, roofs)
   groundHeight(x, z, top) {
-    let h = this.era.groundAt(x, z);
+    // (an age of floating islands only counts ground under the feet, not an island overhead)
+    let h = this.era.floorAt ? this.era.floorAt(x, z, top) : this.era.groundAt(x, z);
     const L = this.era.cols.near(x, z, this._c);
     for (const c of L) if (c.y1 > h && c.y1 <= top && this.era.cols.over(c, x, z, R * 0.4) && !c.noStand) h = c.y1;
     const F = this.era.flora.collidersNear(x, z, this._f);
@@ -51,6 +55,8 @@ export class Player {
         if (d < m && d > 1e-4) { const k = (m - d) / d; p.x += dx * k; p.z += dz * k; this.slide([dx * k, dz * k]); }
       }
     }
+    // the rock of a floating island (from the side or from below)
+    if (this.era.pushSolid) this.era.pushSolid(p, HGT, this.vel);
   }
   // lose the speed going into a wall (keep the speed along it)
   slide(d) {
@@ -93,7 +99,7 @@ export class Player {
     if (this.ride) { this.ride.drive(dt, ctl, wish, wl); return; }
     // ---------- water ----------
     const water = this.era.waterAt(p.x, p.z), gyHere = this.era.groundAt(p.x, p.z);
-    const deep = water - gyHere > 1.05 && p.y < water - 0.55 && this.mode !== 'dash';
+    const deep = water - gyHere > 1.05 && p.y < water - 0.55 && p.y > gyHere - 1.5 && this.mode !== 'dash';
     if (deep && this.mode !== 'swim') { this.mode = 'swim'; this.vel.y *= 0.2; g.fx && g.fx.burst('splash', p.x, water, p.z, 18, 4, { up: 1.2 }); g.bus && g.bus.emit('splash', { big: true }); }
     if (this.mode === 'swim') {
       if (!deep && p.y > water - 0.9 && water - gyHere < 1.05) { this.mode = 'ground'; }
@@ -142,8 +148,10 @@ export class Player {
         const before = this.yaw; this.yaw = dampAngle(this.yaw, want, 2.6, dt); this.turnRate = wrapAngle(this.yaw - before) / Math.max(dt, 1e-4);
         const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
         v.x = damp(v.x, fx * GLIDE_SPEED, 2.2, dt); v.z = damp(v.z, fz * GLIDE_SPEED, 2.2, dt);
-        v.y = damp(v.y, -GLIDE_FALL, 5, dt);
-        if (!this.useSt(dt * 3.5) || !(ctl && I.held('Space'))) { this.mode = 'air'; this.rig.kick(0.12); }
+        // rising air (an updraft) lifts the leaf, and gliding in it hardly tires
+        const lift = this.era.liftAt ? this.era.liftAt(p.x, p.y, p.z) : 0; this.lift = lift;
+        v.y = damp(v.y, -GLIDE_FALL + lift, lift > 0 ? 2.2 : 5, dt);
+        if (!this.useSt(dt * (lift > 1 ? 0.6 : 3.5)) || !(ctl && I.held('Space'))) { this.mode = 'air'; this.rig.kick(0.12); }
       } else {
         const accel = this.ground ? (target > this.speed ? 15 : 18) : 3.2;
         v.x = damp(v.x, wish.x * target, accel, dt); v.z = damp(v.z, wish.z * target, accel, dt);
@@ -180,11 +188,14 @@ export class Player {
     this.pushOut();
     // the edge of the world (the mountains should stop you long before)
     const LIM = this.era.T.HALF + 150; p.x = clamp(p.x, -LIM, LIM); p.z = clamp(p.z, -LIM, LIM);
+    // fallen off an island, down into the sea of clouds: back on the last safe ground
+    if (this.era.killY !== undefined && p.y < this.era.killY && !this.falling) this.fellOff();
     // ---------- ground ----------
     const stepUp = this.ground ? 0.55 : 0.25;
     const gy = this.groundHeight(p.x, p.z, Math.max(p.y, oldY) + stepUp);
     // steep ground: slide down it
-    const e = 0.6, hx = this.era.groundAt(p.x + e, p.z) - this.era.groundAt(p.x - e, p.z), hz = this.era.groundAt(p.x, p.z + e) - this.era.groundAt(p.x, p.z - e);
+    const e = 0.6, cl = this.era.floorAt ? (d) => clamp(d, -2.4, 2.4) : (d) => d;   // (at an island's rim one side is open sky)
+    const hx = cl(this.era.groundAt(p.x + e, p.z) - this.era.groundAt(p.x - e, p.z)), hz = cl(this.era.groundAt(p.x, p.z + e) - this.era.groundAt(p.x, p.z - e));
     const ny = 1 / Math.hypot(hx / (2 * e), 1, hz / (2 * e)), steep = ny < 0.64 && Math.abs(gy - this.era.groundAt(p.x, p.z)) < 0.05;
     if (p.y <= gy + 0.02 && v.y <= 0.5) {
       if (!this.ground) {   // landing
@@ -196,6 +207,8 @@ export class Player {
         if (this.mode === 'glide' || this.mode === 'air') this.mode = 'ground';
       }
       p.y = gy; v.y = 0; this.ground = true; this.airT = 0;
+      // remember good ground to come back to (away from an island's edge)
+      if (this.era.isSafe && !steep && (this.safeT = (this.safeT || 0) - dt) <= 0 && this.era.isSafe(p.x, p.z)) { this.safeT = 0.5; this.safe = { x: p.x, z: p.z, yaw: this.yaw }; }
       if (steep) { v.x += -hx / (2 * e) * 30 * dt; v.z += -hz / (2 * e) * 30 * dt; }
     } else {
       // walking off an edge keeps you on the ground for small steps down (no hopping down slopes)
@@ -203,6 +216,21 @@ export class Player {
       else { this.ground = false; this.airT += dt; if (this.mode === 'ground') this.mode = 'air'; }
     }
     this.finish(dt, wl, steep);
+  }
+  // a fall into the clouds: a white fade, then Sprig is put back where the ground was safe, a little hurt
+  fellOff() {
+    const g = this.g, fade = document.getElementById('fade'), sf = this.safe || g.era.spawn;
+    this.falling = true; fade.style.background = '#f4fbff'; fade.style.opacity = 1;
+    g.bus && g.bus.emit('fall');
+    setTimeout(() => {
+      this.falling = false;
+      if (this.mode === 'ko') { fade.style.opacity = 0; return; }
+      this.place(sf.x, sf.z, sf.yaw ?? sf.a ?? 0); this.iframes = 1.5;
+      this.hp = Math.max(1, this.hp - Math.round(this.maxHp * 0.1));
+      g.cam && g.cam.snap(this.pos, this.yaw + Math.PI);
+      fade.style.opacity = 0; setTimeout(() => { fade.style.background = ''; }, 700);
+      g.hud && g.hud.toast('Sprig fell into the clouds and found the way back', '#cfefff');
+    }, 650);
   }
   // pose the body and keep the weapon in the hand or on the back
   finish(dt, wl) {

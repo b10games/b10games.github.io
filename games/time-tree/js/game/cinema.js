@@ -57,7 +57,7 @@ export class Cinema {
       if (S._blend) { const b = clamp(lt / S.blendIn, 0, 1), be = b * b * (3 - 2 * b); pos.lerpVectors(S._blend[0], pos, be); look.lerpVectors(S._blend[1], look, be); }
       // stay inside a circle (a boss's ring of stones), and above the ground
       if (this.bound) { const B = this.bound, dx = pos.x - B.x, dz = pos.z - B.z, r = Math.hypot(dx, dz); if (r > B.r) { pos.x = B.x + dx / r * B.r; pos.z = B.z + dz / r * B.r; } }
-      const gy = app.era.groundAt(pos.x, pos.z) + 0.3; if (pos.y < gy) pos.y = gy;
+      const E = app.era, gy = (E.camFloor ? E.camFloor(pos.x, pos.y, pos.z) : E.groundAt(pos.x, pos.z)) + 0.3; if (pos.y < gy) pos.y = gy;
       cam.position.copy(pos);
       if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 1.2); const q = this.shake * this.shake * 0.6; cam.position.x += (Math.random() - 0.5) * q; cam.position.y += (Math.random() - 0.5) * q; cam.position.z += (Math.random() - 0.5) * q; }
       cam.lookAt(look);
