@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0c1630">
+<title>TIME TREE: The Stolen Heart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<link rel="stylesheet" href="css/ui.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="loading" class="screen">
+  <div class="logo">
+    <div class="logo-tree"></div>
+    <h1>TIME TREE</h1>
+    <h2>The Stolen Heart</h2>
+  </div>
+  <div class="load-box">
+    <div class="load-bar"><i id="loadFill"></i><b id="loadLeaf"></b></div>
+    <div id="loadText" class="load-text">Waking the world…</div>
+  </div>
+  <div id="loadTip" class="tip"></div>
+</div>
+
+<div id="title" class="screen hidden">
+  <div class="logo small">
+    <h1>TIME TREE</h1>
+    <h2>The Stolen Heart</h2>
+  </div>
+  <div class="menu" id="titleMenu"></div>
+  <div class="foot">Mouse + keyboard · best in a desktop browser</div>
+</div>
+
+<div id="nums"></div>
+<div id="hud" class="hidden"></div>
+<div id="banner" class="banner"><b></b><span></span></div>
+<div id="fade"></div>
+<div id="err" class="hidden"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

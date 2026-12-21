@@ -1,0 +1,199 @@
+// The Magic Forest, Year 1,024: everything that makes up the world in this era, put together. The ground
+// (streamed in tiles), Lake Glimmer, Gloomfen's still pools, Silverthread River, Silverfall, millions of
+// plants, the grass, the Time Tree and the other big landmarks, the patches of Gloom (and their healing),
+// and the little lights, leaves and petals drifting around the player.
+//
+// Every era offers the same things to the game: build(progress), update(dt, cam, focus), groundAt(x, z),
+// waterAt(x, z), regionName(x, z), corrAt(x, z), cols (things to bump into), flora (trees to bump into),
+// spawn (where a new game starts) and the sky's colours for each hour.
+import { THREE, U, worldMat, NCORR, clamp, smooth } from '../core/engine.js';
+import * as T from './forest_terrain.js';
+import { rules, clearAt } from './forest_layout.js';
+import { TerrainLOD } from './terrainlod.js';
+import { Water } from './water.js';
+import { Flora } from './flora.js';
+import { Grass } from './grass.js';
+import { Colliders } from './colliders.js';
+import { buildTimeTree, buildSkyspire, buildShrine, buildAntlerRing, buildHollowStump, buildRuins, buildVortex } from './landmarks.js';
+import { buildVillage, VILLAGE } from './village.js';
+
+const { P, LAKE_Y, FEN_Y } = T;
+
+// patches of Gloom: [x, z, radius, strength]; the first ones are healed by the Root Shrines of Phase 1
+export const ZONES = {
+  glade:   [-215, 745, 125, 1],
+  hollow:  [-470, 930, 75, 1],
+  fen:     [-1110, -20, 470, 1],
+  arena:   [-905, 255, 115, 1],
+  tree:    [-150, -60, 95, 0.65],
+  lake:    [800, 430, 150, 0.8],
+  ruins:   [780, -640, 170, 0.75],
+  amber:   [-560, -880, 160, 0.8],
+  whisper: [-780, 660, 130, 0.75]
+};
+const ZONE_IDS = Object.keys(ZONES);
+
+// where the creatures of the Gloom gather. They come back a while after being beaten, until the land
+// around them (zone) is healed. list: [kind, how many]
+export const CAMPS = [
+  { id: 'glade-a', x: -170, z: 770, r: 14, list: [['gloomling', 3]], zone: 'glade' },
+  { id: 'glade-b', x: -255, z: 712, r: 16, list: [['gloomling', 2], ['murkwisp', 1]], zone: 'glade' },
+  { id: 'hollow', x: -438, z: 902, r: 14, list: [['gloomling', 2], ['thornback', 1]], zone: 'hollow' },
+  { id: 'whisper-a', x: -600, z: 528, r: 18, list: [['murkwisp', 2], ['gloomling', 2]], zone: 'whisper' },
+  { id: 'whisper-b', x: -775, z: 640, r: 16, list: [['gloomling', 3], ['thornback', 1]], zone: 'whisper' },
+  { id: 'ring-road', x: -772, z: 392, r: 16, list: [['thornback', 2]], zone: 'arena' },
+  { id: 'fen-a', x: -990, z: 140, r: 22, list: [['gloomling', 4], ['murkwisp', 2]], zone: 'fen' },
+  { id: 'fen-b', x: -1160, z: -160, r: 18, list: [['brute', 1], ['gloomling', 3]], zone: 'fen' },
+  { id: 'fen-c', x: -1262, z: 108, r: 18, list: [['thornback', 2], ['murkwisp', 1]], zone: 'fen' },
+  { id: 'tree', x: -182, z: -18, r: 18, list: [['gloomling', 3], ['murkwisp', 1]], zone: 'tree' },
+  { id: 'amber', x: -640, z: -820, r: 30, list: [['thornback', 3]], zone: 'amber' },
+  { id: 'ruins-a', x: 790, z: -610, r: 22, list: [['murkwisp', 3], ['gloomling', 3]], zone: 'ruins' },
+  { id: 'ruins-b', x: 700, z: -700, r: 12, list: [['brute', 1]], zone: 'ruins' },
+  { id: 'lake', x: 600, z: 430, r: 14, list: [['murkwisp', 2], ['gloomling', 1]], zone: 'lake' }
+];
+
+// the Skyspires of Whisperwood: [x, z, height, shelves up to]
+const SPIRES = [[-520, 520, 128, 92], [-735, 690, 150, 112], [-850, 470, 112, 80], [-615, 355, 98, 70]];
+
+export class ForestEra {
+  constructor(app) {
+    this.app = app; this.scene = app.scene; this.cfg = app.cfg;
+    this.id = 'forest'; this.name = 'MAGIC FOREST'; this.year = 'YEAR 1,024';
+    this.T = T; this.cols = new Colliders(); this.t = 0;
+    this.spawn = { x: 150, z: 905, a: Math.PI };   // the middle of Mossbrook, facing north
+    this.healed = {};                               // zone -> { r, target, glow }
+    this.shrines = {}; this.spires = [];
+  }
+  async build(progress = () => {}) {
+    const scene = this.scene, cfg = this.cfg, cols = this.cols;
+    // places that keep plants away (before anything is planted)
+    for (const [x, z, , ] of SPIRES) clearAt(x, z, 22, true);
+    progress(0.02, 'Raising the hills');
+    this.terrainMat = worldMat({ vc: true, terrain: true, corr: 'frag', wrap: 0.3 });
+    this.terrain = new TerrainLOD(scene, this.terrainMat, T, 'forest', { leaf: 64, split: 1.9, workers: 3, maxNodes: 640 });
+    await this.terrain.prebuild(p => progress(0.02 + p * 0.18, 'Raising the hills'));
+    // the whole valley's heights in one picture (for the water's depth and the map)
+    progress(0.2, 'Filling the lake');
+    const N = 1024, X0 = -1700, SZ = 3400, s = SZ / (N - 1);
+    this.H = await this.terrain.bake(X0, X0, s, N); this.Hbox = { x0: X0, s, N };
+    const half = new Uint16Array(N * N); for (let i = 0; i < N * N; i++) half[i] = THREE.DataUtils.toHalfFloat(this.H[i]);
+    const tex = new THREE.DataTexture(half, N, N, THREE.RedFormat, THREE.HalfFloatType);
+    tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+    this.heightTex = tex;
+    // water
+    const W = this.water = new Water(scene, 'forest', T);
+    W.setHeights(tex, X0, X0, SZ);
+    W.sheet(P.lake.x, P.lake.z, P.lake.rx * 2.9, P.lake.rz * 2.9, LAKE_Y, { shallow: '#43d6c6', deep: '#1b5fae' });
+    W.sheet(P.fen.x, P.fen.z, P.fen.r * 2.3, P.fen.r * 2.3, FEN_Y, { shallow: '#4f7a63', deep: '#203a3a', murk: 0.15 });
+    W.river(T.RIVER, T.riverAt, { shallow: '#4fd8cf', deep: '#2468b4' });
+    W.river(T.STREAM, T.streamAt, { shallow: '#58dcd3', deep: '#2a76bb' });
+    progress(0.3, 'Growing the Time Tree');
+    await frame();
+    // landmarks
+    const gy = (x, z) => T.height(x, z);
+    this.tree = buildTimeTree(scene, cols, P.tree.x, P.tree.z, gy(P.tree.x, P.tree.z) - 2);
+    for (const [x, z, H, top] of SPIRES) this.spires.push(buildSkyspire(scene, cols, x, z, gy(x, z) - 1, H, Math.abs(x * 7 + z), top));
+    await frame();
+    this.shrines.glade = buildShrine(scene, cols, P.glade.x, P.glade.z, gy(P.glade.x, P.glade.z), 11);
+    const asx = P.arena.x + 4, asz = P.arena.z - P.arena.r - 16;
+    clearAt(asx, asz, 10, true);
+    this.shrines.arena = buildShrine(scene, cols, asx, asz, gy(asx, asz), 23);
+    this.ring = buildAntlerRing(scene, cols, P.arena.x, P.arena.z, T.FEN_Y + 4.5, P.arena.r);
+    this.stump = buildHollowStump(scene, cols, P.hollow.x, P.hollow.z, gy(P.hollow.x, P.hollow.z), -Math.PI / 2);
+    this.ruins = buildRuins(scene, cols, P.ruins.x, P.ruins.z, gy);
+    this.vortex = buildVortex(scene, P.fen.x - 60, P.fen.z + 20, FEN_Y);
+    // Mossbrook
+    progress(0.33, 'Lighting the lanterns in Mossbrook');
+    { const n = T.RIVER.near(VILLAGE.x, VILLAGE.z); this.village = buildVillage(scene, { cols, gy, waterY: n ? T.riverAt(n.s).y : 22 }, this.app.fx); }
+    // a new game starts on Sprig's doorstep, looking out over the square
+    { const h = this.village.spots.home; this.spawn = { x: h.door.x + Math.sin(h.ry) * 5.5, z: h.door.z + Math.cos(h.ry) * 5.5, a: h.ry }; }
+    // Silverfall
+    const top = T.streamAt(T.STREAM.total).y;
+    this.fall = W.fall(T.FALL.x + 0.5, T.FALL.z, top + 0.3, LAKE_Y - 0.5, 15, -Math.PI / 2, this.app.fx);
+    progress(0.36, 'Planting the forest');
+    await frame();
+    // plants and grass
+    this.flora = new Flora(scene, T, rules, cfg);
+    const sp = new THREE.Vector3(this.spawn.x, 0, this.spawn.z);
+    await this.flora.prebuild(sp, p => progress(0.36 + p * 0.5, 'Planting the forest'));
+    this.grass = new Grass(scene, T, rules, cfg);
+    progress(0.9, 'Waking the fireflies');
+    // the Gloom
+    ZONE_IDS.forEach((id, i) => { const z = ZONES[id]; U.uCorr.value[i].set(z[0], z[1], z[2], z[3]); });
+    for (let i = ZONE_IDS.length; i < NCORR; i++) U.uCorr.value[i].set(0, 0, 0, 0);
+    this.applyHeal();
+    progress(1, 'Ready');
+  }
+  // ---------- the Gloom and its healing ----------
+  // how deep in the Gloom a point is (0..1), the same as the shaders work it out (without the wobble)
+  corrAt(x, z) {
+    let c = 0;
+    for (let i = 0; i < ZONE_IDS.length; i++) {
+      const id = ZONE_IDS[i], Z = ZONES[id];
+      const d = Math.hypot(x - Z[0], z - Z[1]);
+      let k = Z[3] * (1 - smooth(Z[2] * 0.6, Z[2], d));
+      const h = this.healed[id];
+      if (h && h.r > 0) k *= smooth(h.r - 9, h.r, Math.hypot(x - h.x, z - h.z));
+      c = Math.max(c, k);
+    }
+    return c;
+  }
+  // start (or finish at once) the healing of a zone from a point
+  heal(id, x, z, instant) {
+    const Z = ZONES[id]; if (!Z) return;
+    const reach = Math.hypot(Z[0] - x, Z[1] - z) + Z[2] + 30;
+    this.healed[id] = { x, z, r: instant ? reach : 0.1, target: reach, glow: instant ? 0 : 1, speed: 26 };
+    this.applyHeal();
+  }
+  isHealed(id) { const h = this.healed[id]; return !!h && h.r >= h.target - 1; }
+  applyHeal() {
+    ZONE_IDS.forEach((id, i) => { const h = this.healed[id], v = U.uHeal.value[i]; if (h) v.set(h.x, h.z, h.r, h.glow); else v.set(0, 0, 0, 0); });
+  }
+  // ---------- questions the game asks ----------
+  groundAt(x, z) { const h = this.terrain.heightAt(x, z); return h ?? T.height(x, z); }
+  // the water surface at a point (or -Infinity)
+  waterAt(x, z) {
+    let w = -Infinity;
+    const lx = (x - P.lake.x) / P.lake.rx, lz = (z - P.lake.z) / P.lake.rz;
+    if (lx * lx + lz * lz < 1.9 || Math.hypot(x - T.FALL.x + 60, z - T.FALL.z) < 80) w = LAKE_Y;
+    if (Math.hypot(x - P.fen.x, z - P.fen.z) < P.fen.r * 1.15) w = Math.max(w, FEN_Y);
+    const rv = T.RIVER.near(x, z); if (rv) { const r = T.riverAt(rv.s); if (rv.d < r.w * 0.5 + 2.5) w = Math.max(w, r.y); }
+    const st = T.STREAM.near(x, z); if (st && st.d < 5) w = Math.max(w, T.streamAt(st.s).y);
+    return w;
+  }
+  regionName(x, z) { return T.regionName(x, z); }
+  regionTitle(id) { return T.REGION_NAMES[id] || ['', '']; }
+  // what drifts in the air here (for the particles)
+  ambience(x, z, night) {
+    const R = T.regionAt(x, z), h = T.height(x, z), ny = 1, g = T.growth(x, z, h, ny), gloom = this.corrAt(x, z);
+    const meadow = (1 - R.whisper) * (1 - R.fen) * (1 - R.peaks);
+    return {
+      motes: (1 - night) * (0.35 + meadow * 0.65) * (1 - gloom),
+      fireflies: (night * (0.6 + R.whisper * 0.4) + R.whisper * 0.35 + R.fen * 0.2 * night) * (1 - R.peaks) * (1 - gloom * 0.8),
+      leaves: Math.min(1, R.whisper * 0.9 + g.forest * 0.8 + R.ruins * 0.3) * (1 - gloom * 0.5),
+      petals: (R.village * 0.8 + R.hill * 0.5 + meadow * g.flowers * 0.3) * (1 - gloom),
+      gloom,
+      autumn: R.ruins > 0.3 || R.amber > 0.3 || R.whisper > 0.6
+    };
+  }
+  update(dt, cam, focus) {
+    this.t += dt;
+    this.terrain.update(cam, focus);
+    this.flora.update(cam);
+    this.grass.update(cam);
+    this.water.update(this.app.sky);
+    // healing waves roll outwards, then their glow fades
+    let changed = false;
+    for (const id in this.healed) {
+      const h = this.healed[id];
+      if (h.r < h.target) { h.speed = Math.min(h.speed + dt * 10, 60); h.r = Math.min(h.target, h.r + h.speed * dt); changed = true; }
+      else if (h.glow > 0) { h.glow = Math.max(0, h.glow - dt * 0.6); changed = true; }
+    }
+    if (changed) this.applyHeal();
+    // the floating stone over the ruins bobs gently
+    if (this.ruins) this.ruins.isle.position.y = this.ruins.isleBase + Math.sin(this.t * 0.4) * 1.6;
+    if (this.vortex) this.vortex.rotation.y += dt * 0.05;
+    if (this.village && this.village.wheel) this.village.wheel.rotation.z -= dt * 0.7;
+  }
+}
+function frame() { return new Promise(r => setTimeout(r, 0)); }

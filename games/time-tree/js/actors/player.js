@@ -1,0 +1,243 @@
+// Sprig, moved by you: running (and sprinting), jumping and a second jump with a flip, gliding on a big
+// leaf, a quick dash you can't be hit during, swimming, standing on rocks, roots and fungus shelves, and
+// bumping softly off trunks and walls. Stamina pays for sprinting, dashing and gliding.
+import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, TAU } from '../core/engine.js';
+import { BeanRig } from './bean.js';
+import { makeWeapon, Trail, WEAPONS, bladeDir, bladeQuat } from './weapons.js';
+
+const V = THREE.Vector3;
+const RUN = 6.6, SPRINT = 10.2, WALK = 2.6, GRAV = 28, JUMP = 10.4, JUMP2 = 9.2, GLIDE_FALL = 2.4, GLIDE_SPEED = 9.5, SWIM = 3.6, SWIM_FAST = 5.6;
+const R = 0.36, HGT = 1.15;
+
+export class Player {
+  constructor(game) {
+    this.g = game; this.era = game.era;
+    this.pos = new V(); this.vel = new V(); this.yaw = 0; this.ground = true; this.groundY = 0; this.mode = 'ground';
+    this.maxHp = 100; this.hp = 100; this.maxSt = 100; this.st = 100; this.stWait = 0; this.tired = 0;
+    this.coyote = 0; this.jumpBuf = 0; this.jumps = 0; this.dashT = 0; this.dashCd = 0; this.iframes = 0; this.airDash = true;
+    this.inCombat = false; this.combatT = 0; this.sprinting = false; this.mounted = false; this.lock = 0; this.airT = 0;
+    this.rig = new BeanRig({ hero: true }).addTo(game.scene);
+    this.weaponId = 'sproutblade'; this.weapon = makeWeapon(this.weaponId); this.drawn = 0; this.drawWant = 0;
+    this.rig.backSlot.add(this.weapon); this.weaponIn = 'back';
+    this.trail = new Trail(game.scene, WEAPONS[this.weaponId].color);
+    this._c = []; this._f = []; this.stepT = 0; this.lastGround = 0; this.splashT = 0;
+    this.pose = null; this.action = null;          // set by the combat system
+  }
+  place(x, z, yaw = 0, y) {
+    const gy = y ?? this.groundHeight(x, z, 999);
+    this.pos.set(x, gy, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.ground = true; this.mode = 'ground';
+    this.rig.root.position.copy(this.pos); this.rig.root.rotation.y = yaw;
+  }
+  // the highest thing to stand on under (x, z) that is not above 'top' (the ground, rock tops, shelves, roofs)
+  groundHeight(x, z, top) {
+    let h = this.era.groundAt(x, z);
+    const L = this.era.cols.near(x, z, this._c);
+    for (const c of L) if (c.y1 > h && c.y1 <= top && this.era.cols.over(c, x, z, R * 0.4) && !c.noStand) h = c.y1;
+    const F = this.era.flora.collidersNear(x, z, this._f);
+    for (let q = 0; q < F.length; q += 5) if (F[q + 4] && F[q + 3] > h && F[q + 3] <= top && Math.hypot(x - F[q], z - F[q + 1]) < F[q + 2] * 0.85) h = F[q + 3];
+    return h;
+  }
+  // bump out of trunks, stones and walls (only the parts at the hero's height)
+  pushOut() {
+    const p = this.pos, y0 = p.y + 0.25, y1 = p.y + HGT;
+    for (let it = 0; it < 2; it++) {
+      const L = this.era.cols.near(p.x, p.z, this._c);
+      for (const c of L) { const d = this.era.cols.push(c, p.x, p.z, R, y0, y1); if (d) { p.x += d[0]; p.z += d[1]; this.slide(d); } }
+      const F = this.era.flora.collidersNear(p.x, p.z, this._f);
+      for (let q = 0; q < F.length; q += 5) {
+        if (F[q + 3] < y0) continue;
+        const dx = p.x - F[q], dz = p.z - F[q + 1], d = Math.hypot(dx, dz), m = F[q + 2] * (F[q + 4] ? 0.85 : 1) + R;
+        if (d < m && d > 1e-4) { const k = (m - d) / d; p.x += dx * k; p.z += dz * k; this.slide([dx * k, dz * k]); }
+      }
+    }
+  }
+  // lose the speed going into a wall (keep the speed along it)
+  slide(d) {
+    const l = Math.hypot(d[0], d[1]); if (l < 1e-6) return;
+    const nx = d[0] / l, nz = d[1] / l, vn = this.vel.x * nx + this.vel.z * nz;
+    if (vn < 0) { this.vel.x -= vn * nx; this.vel.z -= vn * nz; }
+  }
+  get speed() { return Math.hypot(this.vel.x, this.vel.z); }
+  useSt(n) { if (this.tired > 0 || this.st <= 0) return false; this.st = Math.max(0, this.st - n); this.stWait = 0.9; if (this.st <= 0) this.tired = 1.4; return true; }
+  hurt(dmg, from, knock = 6) {
+    if (this.mode === 'dash' && this.iframes > 0 && this.g.combat) { this.g.combat.timeSlip(from); return false; }
+    if (this.iframes > 0 || this.mode === 'ko' || this.g.god) return false;
+    if (this.armorK) dmg = Math.max(1, Math.round(dmg * this.armorK));
+    if (this.action && this.action.cancel && !this.action.superArmor) this.action.cancel();
+    this.hp = Math.max(0, this.hp - dmg); this.iframes = 0.7; this.rig.flash = 0.3; this.rig.kick(-0.25);
+    if (from) { const dx = this.pos.x - from.x, dz = this.pos.z - from.z, l = Math.hypot(dx, dz) || 1; this.vel.x = dx / l * knock; this.vel.z = dz / l * knock; this.vel.y = Math.max(this.vel.y, 4); this.ground = false; }
+    this.inCombat = true; this.combatT = 6;
+    this.g.cam.shake(0.35); this.g.bus && this.g.bus.emit('hurt', { dmg, from });
+    if (this.hp <= 0) { this.mode = 'ko'; this.g.onKO && this.g.onKO(); }
+    return true;
+  }
+  update(dt) {
+    const g = this.g, I = g.input, cam = g.cam, p = this.pos, v = this.vel;
+    const ctl = !this.lock && g.state === 'play' && this.mode !== 'ko';
+    // what the keys ask for, turned to where the camera looks
+    let ix = 0, iz = 0;
+    if (ctl) { if (I.held('KeyW')) iz += 1; if (I.held('KeyS')) iz -= 1; if (I.held('KeyD')) ix += 1; if (I.held('KeyA')) ix -= 1; }
+    const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
+    const f = cam.forward2(new V()), r = cam.right2(new V());
+    const wish = new V().addScaledVector(f, iz).addScaledVector(r, ix);
+    const wl = wish.length();
+    // timers
+    this.iframes = Math.max(0, this.iframes - dt); this.dashCd = Math.max(0, this.dashCd - dt); this.jumpBuf = Math.max(0, this.jumpBuf - dt);
+    this.tired = Math.max(0, this.tired - dt); this.stWait = Math.max(0, this.stWait - dt);
+    if (this.stWait <= 0 && this.tired <= 0) this.st = Math.min(this.maxSt, this.st + dt * (this.ground ? 34 : 14));
+    this.combatT = Math.max(0, this.combatT - dt); this.inCombat = this.combatT > 0;
+    if (ctl && I.pressed('Space')) this.jumpBuf = 0.13;
+    const busy = this.action && this.action.lockMove;
+    // ---------- water ----------
+    const water = this.era.waterAt(p.x, p.z), gyHere = this.era.groundAt(p.x, p.z);
+    const deep = water - gyHere > 1.05 && p.y < water - 0.55 && this.mode !== 'dash';
+    if (deep && this.mode !== 'swim') { this.mode = 'swim'; this.vel.y *= 0.2; g.fx && g.fx.burst('splash', p.x, water, p.z, 18, 4, { up: 1.2 }); g.bus && g.bus.emit('splash', { big: true }); }
+    if (this.mode === 'swim') {
+      if (!deep && p.y > water - 0.9 && water - gyHere < 1.05) { this.mode = 'ground'; }
+      else {
+        const fast = ctl && I.held('ShiftLeft') && wl > 0 && this.tired <= 0 && this.useSt(dt * 9);
+        const sp = fast ? SWIM_FAST : SWIM;
+        v.x = damp(v.x, wish.x * sp, 4, dt); v.z = damp(v.z, wish.z * sp, 4, dt);
+        v.y = damp(v.y, (water - 0.72 - p.y) * 6, 6, dt);
+        if (ctl && this.jumpBuf > 0) { this.jumpBuf = 0; v.y = 7.5; this.mode = 'air'; this.ground = false; this.jumps = 1; g.fx && g.fx.burst('splash', p.x, water, p.z, 10, 3, { up: 1.2 }); }
+        if (wl > 0.1) this.yaw = dampAngle(this.yaw, Math.atan2(wish.x, wish.z), 6, dt);
+        this.splashT -= dt * (this.speed > 1 ? 1 : 0.2);
+        if (this.splashT <= 0 && g.fx) { this.splashT = 0.12; g.fx.ring('splash', p.x, water + 0.05, p.z, 0.45, 4, 0.6, { vy: 1.2 }); }
+        p.addScaledVector(v, dt);
+        this.pushOut();
+        const gy = this.groundHeight(p.x, p.z, p.y + 0.6);
+        if (p.y < gy) p.y = gy;
+        this.finish(dt, wl, 0);
+        return;
+      }
+    }
+    // ---------- dash ----------
+    const shiftHit = ctl && I.pressed('ShiftLeft');
+    if (shiftHit && this.dashCd <= 0 && !busy && this.mode !== 'glide' && (this.ground || this.airDash) && this.tired <= 0 && this.useSt(18)) {
+      const dir = wl > 0.1 ? wish.clone().normalize() : new V(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+      this.dashDir = dir; this.dashT = 0.2; this.dashCd = 0.42; this.iframes = Math.max(this.iframes, 0.28); this.mode = 'dash'; this.yaw = Math.atan2(dir.x, dir.z);
+      if (!this.ground) this.airDash = false;
+      this.rig.kick(0.25); g.fx && g.fx.burst('dust', p.x, p.y + 0.2, p.z, 8, 2.5, { up: 0.2 }); g.bus && g.bus.emit('dash');
+      if (this.action && this.action.cancel) this.action.cancel();
+    }
+    if (this.mode === 'dash') {
+      this.dashT -= dt;
+      const k = this.dashT > 0.05 ? 1 : this.dashT / 0.05;
+      v.x = this.dashDir.x * 21 * k + this.dashDir.x * RUN * (1 - k); v.z = this.dashDir.z * 21 * k + this.dashDir.z * RUN * (1 - k);
+      v.y = this.ground ? 0 : Math.max(v.y - GRAV * dt * 0.3, -4);
+      if (g.fx && Math.random() < 0.7) g.fx.one('magic', p.x + (Math.random() - 0.5) * 0.4, p.y + 0.4 + Math.random() * 0.6, p.z + (Math.random() - 0.5) * 0.4, -v.x * 0.05, 0.3, -v.z * 0.05, { col: [1.4, 3, 1.2], scale: 0.8 });
+      if (this.dashT <= 0) this.mode = this.ground ? 'ground' : 'air';
+    } else {
+      // ---------- running ----------
+      this.sprinting = ctl && I.held('ShiftLeft') && wl > 0.1 && this.ground && !busy && this.tired <= 0 && this.st > 0 && this.mode === 'ground';
+      if (this.sprinting) this.useSt(dt * 13);
+      let target = (this.sprinting ? SPRINT : (ctl && I.held('AltLeft') ? WALK : RUN)) * Math.min(1, wl);
+      if (busy) target *= this.action.moveK ?? 0.15;
+      if (this.mode === 'glide') {
+        // gliding: always going forward, steering towards the keys (or the camera)
+        const want = wl > 0.1 ? Math.atan2(wish.x, wish.z) : this.yaw;
+        const before = this.yaw; this.yaw = dampAngle(this.yaw, want, 2.6, dt); this.turnRate = wrapAngle(this.yaw - before) / Math.max(dt, 1e-4);
+        const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+        v.x = damp(v.x, fx * GLIDE_SPEED, 2.2, dt); v.z = damp(v.z, fz * GLIDE_SPEED, 2.2, dt);
+        v.y = damp(v.y, -GLIDE_FALL, 5, dt);
+        if (!this.useSt(dt * 3.5) || !(ctl && I.held('Space'))) { this.mode = 'air'; this.rig.kick(0.12); }
+      } else {
+        const accel = this.ground ? (target > this.speed ? 15 : 18) : 3.2;
+        v.x = damp(v.x, wish.x * target, accel, dt); v.z = damp(v.z, wish.z * target, accel, dt);
+        if (!this.ground) v.y -= GRAV * dt * (v.y < 0 ? 1.12 : 1) * (this.action && this.action.grav !== undefined ? this.action.grav : 1);
+        if (this.action && this.action.fall !== undefined && !this.ground) v.y = this.action.fall;
+        if (v.y < -42) v.y = -42;
+        // an attack can push the hero along (a lunge) instead of the keys
+        if (this.action && this.action.drive) { v.x = this.action.drive.x; v.z = this.action.drive.z; }
+        // face where we go (an attack faces its target instead, a spin turns the hero itself)
+        if (this.action && this.action.holdYaw) this.turnRate = 0;
+        else if (this.action && this.action.face !== undefined) this.yaw = dampAngle(this.yaw, this.action.face, 18, dt);
+        else if (wl > 0.1) { const before = this.yaw; this.yaw = dampAngle(this.yaw, Math.atan2(wish.x, wish.z), this.ground ? 13 : 6, dt); this.turnRate = wrapAngle(this.yaw - before) / Math.max(dt, 1e-4); }
+        else this.turnRate = 0;
+      }
+      // ---------- jumping ----------
+      if (this.ground) { this.coyote = 0.12; this.jumps = 0; this.airDash = true; } else this.coyote -= dt;
+      if (ctl && this.jumpBuf > 0 && !busy) {
+        if (this.coyote > 0 && this.jumps === 0) {
+          this.jumpBuf = 0; v.y = JUMP; this.ground = false; this.coyote = 0; this.jumps = 1; this.mode = 'air';
+          this.rig.kick(0.35); g.fx && g.fx.burst('dust', p.x, p.y + 0.1, p.z, 6, 1.6, { up: 0 }); g.bus && g.bus.emit('jump');
+        } else if (!this.ground && this.jumps < 2 && this.mode !== 'glide') {
+          this.jumpBuf = 0; v.y = JUMP2; this.jumps = 2; this.rig.flip = 1; this.rig.kick(0.3); this.mode = 'air';
+          g.fx && g.fx.ring('magic', p.x, p.y + 0.2, p.z, 0.5, 12, 2.5, { vy: -0.5 }); g.bus && g.bus.emit('jump2');
+        } else if (!this.ground && this.jumps >= 2 && this.mode === 'air' && this.st > 5 && this.tired <= 0) {
+          this.jumpBuf = 0; this.mode = 'glide'; v.y = Math.max(v.y, -3); this.rig.kick(0.2); g.bus && g.bus.emit('glide');
+        }
+      }
+      // falling for a while with Space held opens the leaf too
+      if (!this.ground && this.mode === 'air' && ctl && I.held('Space') && v.y < -4 && this.airT > 0.35 && this.st > 5 && this.tired <= 0) { this.mode = 'glide'; this.rig.kick(0.2); }
+    }
+    // ---------- move ----------
+    const oldY = p.y;
+    p.addScaledVector(v, dt);
+    this.pushOut();
+    // the edge of the world (the mountains should stop you long before)
+    const LIM = this.era.T.HALF + 150; p.x = clamp(p.x, -LIM, LIM); p.z = clamp(p.z, -LIM, LIM);
+    // ---------- ground ----------
+    const stepUp = this.ground ? 0.55 : 0.25;
+    const gy = this.groundHeight(p.x, p.z, Math.max(p.y, oldY) + stepUp);
+    // steep ground: slide down it
+    const e = 0.6, hx = this.era.groundAt(p.x + e, p.z) - this.era.groundAt(p.x - e, p.z), hz = this.era.groundAt(p.x, p.z + e) - this.era.groundAt(p.x, p.z - e);
+    const ny = 1 / Math.hypot(hx / (2 * e), 1, hz / (2 * e)), steep = ny < 0.64 && Math.abs(gy - this.era.groundAt(p.x, p.z)) < 0.05;
+    if (p.y <= gy + 0.02 && v.y <= 0.5) {
+      if (!this.ground) {   // landing
+        const hard = clamp(-v.y / 20, 0, 1);
+        this.rig.kick(-0.15 - hard * 0.35);
+        if (hard > 0.25 && g.fx) g.fx.ring('dust', p.x, gy + 0.1, p.z, 0.4, Math.round(6 + hard * 10), 2 + hard * 3, { vy: 0.5 });
+        if (hard > 0.55) g.cam.shake(hard * 0.25);
+        g.bus && g.bus.emit('land', { hard });
+        if (this.mode === 'glide' || this.mode === 'air') this.mode = 'ground';
+      }
+      p.y = gy; v.y = 0; this.ground = true; this.airT = 0;
+      if (steep) { v.x += -hx / (2 * e) * 30 * dt; v.z += -hz / (2 * e) * 30 * dt; }
+    } else {
+      // walking off an edge keeps you on the ground for small steps down (no hopping down slopes)
+      if (this.ground && p.y - gy < 0.45 && v.y <= 0 && this.mode !== 'dash') { p.y = gy; }
+      else { this.ground = false; this.airT += dt; if (this.mode === 'ground') this.mode = 'air'; }
+    }
+    this.finish(dt, wl, steep);
+  }
+  // pose the body and keep the weapon in the hand or on the back
+  finish(dt, wl) {
+    const g = this.g, rig = this.rig, p = this.pos;
+    rig.root.position.copy(p);
+    rig.root.rotation.y = this.yaw;
+    // the sword comes out for a fight and goes back after a while
+    this.drawWant = (this.action || this.inCombat) ? 1 : 0;
+    const where = this.drawWant ? 'hand' : 'back';
+    if (where !== this.weaponIn && (where === 'hand' || !this.action)) {
+      this.weaponIn = where;
+      (where === 'hand' ? rig.handSlot : rig.backSlot).add(this.weapon);
+      if (where === 'hand') this.weapon.rotation.set(0, 0, 0), this.weapon.position.set(0, 0, 0); else this.weapon.rotation.set(0, 0, 0), this.weapon.position.set(0, 0, 0);
+      g.fx && g.fx.burst('magic', p.x, p.y + 0.8, p.z, 6, 1.2, { scale: 0.7 });
+    }
+    if (this.weaponIn === 'hand') {
+      const q = this.pose && this.pose.wq;
+      if (q) this.weapon.quaternion.slerp(q, 1 - Math.exp(-(this.pose.snap ? 45 : 18) * dt));
+      else {
+        const run = clamp(this.speed / 8, 0, 1), air = this.ground ? 0 : 1;
+        const d = bladeDir(lerp(-25, -150, run), lerp(-45, -20, run) + air * 30, this._bd || (this._bd = new V()));
+        this.weapon.quaternion.slerp(bladeQuat(d, new V(0, 0, 1), this._bq || (this._bq = new THREE.Quaternion())), 1 - Math.exp(-12 * dt));
+      }
+    }
+    rig.look.set(0, 0);
+    this.cheerT = Math.max(0, (this.cheerT || 0) - dt);
+    const cheer = this.cheerT > 0 && this.ground && this.speed < 0.6 && !this.action && this.mode === 'ground';
+    rig.update(dt, { speed: this.speed, ground: this.ground, vy: this.vel.y, mode: cheer ? 'cheer' : this.mode === 'air' ? 'air' : this.mode, turn: (this.turnRate || 0) * 0.15, pose: this.pose });
+    // the blade's trail
+    const w = this.weapon; w.updateMatrixWorld(true);
+    const tip = w.userData.tip.clone().applyMatrix4(w.matrixWorld), base = w.userData.base.clone().applyMatrix4(w.matrixWorld);
+    this.trail.on = !!(this.pose && this.pose.trail);
+    this.trail.push(base, tip, dt);
+    this.tipW = tip; this.baseW = base;
+    // footsteps
+    if (this.ground && this.mode === 'ground' && this.speed > 1) {
+      this.stepT -= dt * this.speed * 0.32;
+      if (this.stepT <= 0) { this.stepT = 1; g.bus && g.bus.emit('step', { sprint: this.sprinting }); if (this.sprinting && g.fx) g.fx.burst('dust', p.x, p.y + 0.05, p.z, 2, 0.8, { up: 0.3, scale: 0.6 }); }
+    }
+  }
+}

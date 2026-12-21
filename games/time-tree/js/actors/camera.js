@@ -1,0 +1,100 @@
+// The third-person camera: behind the hero and a little to the right, over the shoulder, turned freely
+// with the mouse. In a fight it eases back a little (never far) so you can see who is around you, and
+// eases in again afterwards. It slides forward instead of going through hills, trunks and walls, and
+// shakes when something big happens.
+import { THREE, clamp, lerp, damp, smooth } from '../core/engine.js';
+
+const V = THREE.Vector3;
+export class CamRig {
+  constructor(camera, game) {
+    this.cam = camera; this.game = game;
+    this.yaw = Math.PI; this.pitch = 0.18;              // yaw 0 looks north (-z); pitch > 0 looks down
+    this.dist = 4.4; this.curDist = 4.4; this.shoulder = 0.62; this.combat = 0; this.glide = 0; this.swim = 0; this.sprint = 0;
+    this.trauma = 0; this.t = 0; this.pivot = new V(); this.pos = new V(); this.fov = 55; this.extraFov = 0;
+    this.lockOn = null; this.cine = null;
+  }
+  shake(k) { this.trauma = Math.min(1, this.trauma + k); }
+  // the direction the camera looks
+  dir(out = new V()) { return out.set(-Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)); }
+  forward2(out = new V()) { return out.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); }
+  right2(out = new V()) { return out.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); }
+  // free the camera behind the hero at once (after loading, teleporting, a cutscene)
+  snap(p, yaw) { if (yaw !== undefined) this.yaw = yaw; this.pivot.set(p.x, p.y + 1.45, p.z); this.curDist = this.dist; this.update(0, null, true); }
+  update(dt, input, instant = false) {
+    const g = this.game, P = g.player;
+    this.t += dt;
+    if (input && input.enabled) {
+      const [dx, dy] = input.look();
+      this.yaw -= dx; this.pitch = clamp(this.pitch + dy, -0.95, 1.25);
+    }
+    // how far back: closer when exploring, a bit further in a fight, while gliding or swimming
+    this.combat = damp(this.combat, P && P.inCombat ? 1 : 0, P && P.inCombat ? 3 : 1.2, dt);
+    this.glide = damp(this.glide, P && P.mode === 'glide' ? 1 : 0, 3, dt);
+    this.swim = damp(this.swim, P && P.mode === 'swim' ? 1 : 0, 3, dt);
+    this.sprint = damp(this.sprint, P && (P.sprinting || P.mode === 'dash') ? 1 : 0, 4, dt);
+    const want = this.dist * (1 + this.combat * 0.45 + this.glide * 0.35 + this.swim * 0.1 + (P && P.mounted ? 0.6 : 0));
+    const shoulder = this.shoulder * (1 - this.combat * 0.45 - this.glide * 0.5);
+    const height = 1.45 + this.combat * 0.35 + this.glide * 0.2;
+    // the point the camera turns around: the hero's head, followed softly (a little lag feels smooth)
+    if (P) {
+      const tx = P.pos.x, ty = P.pos.y + height, tz = P.pos.z;
+      const k = instant ? 1 : 1 - Math.exp(-(P.mode === 'dash' ? 10 : 22) * dt), ky = instant ? 1 : 1 - Math.exp(-12 * dt);
+      this.pivot.x += (tx - this.pivot.x) * k; this.pivot.z += (tz - this.pivot.z) * k; this.pivot.y += (ty - this.pivot.y) * ky;
+    }
+    const d = this.dir(new V()), r = this.right2(new V());
+    const base = this.pivot.clone().addScaledVector(r, shoulder);
+    // slide in before anything that is in the way (the ground, trunks, walls), out again slowly
+    const hit = this.blocked(base, d, want);
+    const target = Math.max(0.8, Math.min(want, hit - 0.35));
+    this.curDist = instant ? target : (target < this.curDist ? damp(this.curDist, target, 25, dt) : damp(this.curDist, target, 3.5, dt));
+    const pos = base.addScaledVector(d, -this.curDist);
+    // never under the ground or water's surface
+    const gy = g.era.groundAt(pos.x, pos.z) + 0.35; if (pos.y < gy) pos.y = gy;
+    // shake
+    this.trauma = Math.max(0, this.trauma - dt * 1.6);
+    const sh = this.trauma * this.trauma;
+    if (sh > 0) { pos.x += (noise(this.t * 31) * 0.4) * sh; pos.y += (noise(this.t * 29 + 9) * 0.4) * sh; pos.z += (noise(this.t * 37 + 3) * 0.4) * sh; }
+    this.cam.position.copy(pos);
+    this.cam.lookAt(pos.x + d.x, pos.y + d.y, pos.z + d.z);
+    if (sh > 0) this.cam.rotation.z += noise(this.t * 23 + 7) * 0.05 * sh;
+    // a wider view when going fast
+    const fov = this.fov + this.sprint * 6 + this.glide * 4 + this.combat * 3 + this.extraFov;
+    if (Math.abs(this.cam.fov - fov) > 0.01) { this.cam.fov = instant ? fov : damp(this.cam.fov, fov, 5, dt); this.cam.updateProjectionMatrix(); }
+    this.cam.updateMatrixWorld();
+  }
+  // how far the camera can go back along -d from p before something is in the way
+  blocked(p, d, want) {
+    const g = this.game, era = g.era;
+    let best = want;
+    // the ground (sampled along the line)
+    for (let i = 1; i <= 12; i++) {
+      const s = want * i / 12, x = p.x - d.x * s, y = p.y - d.y * s, z = p.z - d.z * s;
+      if (y < era.groundAt(x, z) + 0.25) { best = Math.min(best, s - want / 12 * 0.5); break; }
+    }
+    // trunks, stones, walls
+    const list = era.cols.near(p.x - d.x * want * 0.5, p.z - d.z * want * 0.5, this._near || (this._near = []));
+    for (const c of list) {
+      if (c.kind !== 'cyl' || c.noCam) continue;
+      const s = rayCircle(p.x, p.z, -d.x, -d.z, c.x, c.z, c.r + 0.2);
+      if (s !== null && s < best) { const y = p.y - d.y * s; if (y > c.y0 && y < c.y1) best = s; }
+    }
+    const fl = era.flora ? era.flora.collidersNear(p.x, p.z, this._fl || (this._fl = [])) : [];
+    for (let q = 0; q < fl.length; q += 5) {
+      if (fl[q + 2] < 0.5) continue;
+      const s = rayCircle(p.x, p.z, -d.x, -d.z, fl[q], fl[q + 1], fl[q + 2] * 0.8 + 0.15);
+      if (s !== null && s < best && p.y - d.y * s < fl[q + 3]) best = s;
+    }
+    return best;
+  }
+}
+// where a ray (from x,z going dx,dz, not normalised in y) first meets a circle, or null
+function rayCircle(x, z, dx, dz, cx, cz, r) {
+  const l = Math.hypot(dx, dz); if (l < 1e-5) return null;
+  const ux = dx / l, uz = dz / l, ox = x - cx, oz = z - cz;
+  const b = ox * ux + oz * uz, c = ox * ox + oz * oz - r * r;
+  if (c < 0) return null;                    // already inside: ignore (it would trap the camera)
+  const h = b * b - c; if (h < 0) return null;
+  const s = -b - Math.sqrt(h); if (s < 0) return null;
+  return s / l;
+}
+function noise(t) { return Math.sin(t) * 0.6 + Math.sin(t * 2.3 + 1.7) * 0.3 + Math.sin(t * 5.1 + 0.3) * 0.1; }

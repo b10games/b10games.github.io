@@ -1,0 +1,81 @@
+// The heads-up display: health and stamina (bottom left), the Bramble Line and Dew Tonics (bottom right),
+// the era, year and region (top left), Amber (top right), the quest being followed, little messages
+// ("+1 Gloom Dust"), the button prompt for talking and picking things up, the boss's health bar, a red
+// edge when hurt and a green shimmer during a Time Slip. It stays small and out of the way.
+import { clamp, damp } from '../core/engine.js';
+import { ICON } from './icons.js';
+import { ITEMS } from '../game/items.js';
+
+const $ = id => document.getElementById(id);
+export class HUD {
+  constructor(game) {
+    this.g = game; this.root = $('hud');
+    this.root.innerHTML = `
+      <div class="hud-tl"><div class="eraTag"><b id="hEra"></b><span id="hYear"></span></div><div class="region" id="hRegion"></div></div>
+      <div class="hud-tr"><div class="amberBox" id="hAmberBox">${ICON.amber}<b id="hAmber">0</b></div></div>
+      <div class="hud-bl">
+        <div class="hpRow"><div class="heart">${ICON.heart}</div><div class="hpBar"><i class="lag" id="hHpLag"></i><i class="fill" id="hHp"></i><span id="hHpT">100</span></div></div>
+        <div class="stRow" id="hStRow"><div class="stBar"><i class="fill" id="hSt"></i></div></div>
+      </div>
+      <div class="hud-br">
+        <div class="weaponTag"><div class="wIcon">${ICON.sword}</div><div><b id="hWeap">Sproutblade</b><span>LMB combo · hold RMB to charge</span></div></div>
+        <div class="skills">
+          <div class="skill" id="hR">${ICON.drop}<span class="cnt" id="hRn">0</span><kbd>R</kbd></div>
+          <div class="skill big" id="hQ">${ICON.roots}<i class="cd" id="hQcd"></i><span class="cdn" id="hQn"></span><kbd>Q</kbd></div>
+        </div>
+      </div>
+      <div class="track hidden" id="hTrack"><div class="tTitle" id="hTrackT"></div><div class="tStep" id="hTrackS"></div></div>
+      <div class="toasts" id="hToasts"></div>
+      <div class="prompt hidden" id="hPrompt"><kbd>E</kbd><span></span></div>
+      <div class="bossBar hidden" id="hBoss"><b id="hBossN"></b><div class="bb"><i class="lag" id="hBossLag"></i><i class="fill" id="hBossHp"></i></div><span id="hBossT"></span></div>
+      <div class="vig" id="hSlip"></div><div class="vig" id="hHurt"></div>`;
+    this.hpLag = 1; this.stShow = 0; this.amberShown = 0; this.bossLag = 1; this.hurt = 0;
+    this.toastQ = [];
+    const bus = game.bus;
+    bus.on('hurt', () => { this.hurt = 1; });
+    bus.on('amber', ({ n }) => { this.pop($('hAmberBox')); });
+    bus.on('notReady', () => this.pop($('hQ'), 'shake'));
+  }
+  show(on) { this.root.classList.toggle('hidden', !on); }
+  pop(el, cls = 'pop') { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  toast(html, color) {
+    const box = $('hToasts'), el = document.createElement('div'); el.className = 'toast'; el.innerHTML = html; if (color) el.style.setProperty('--c', color);
+    box.appendChild(el); setTimeout(() => el.classList.add('out'), 2600); setTimeout(() => el.remove(), 3200);
+    while (box.children.length > 5) box.firstChild.remove();
+  }
+  item(id, n = 1) { const I = ITEMS[id]; if (!I) return; this.toast(`<b>+${n}</b> ${I.name}`, I.color); }
+  setEra(era) { $('hEra').textContent = era.name; $('hYear').textContent = era.year; }
+  setRegion(name) { const el = $('hRegion'); if (el.textContent !== name) { el.textContent = name; this.pop(el, 'fadein'); } }
+  setTrack(title, step) { const t = $('hTrack'); if (!title) { t.classList.add('hidden'); return; } t.classList.remove('hidden'); if ($('hTrackT').textContent !== title || $('hTrackS').textContent !== step) { $('hTrackT').textContent = title; $('hTrackS').textContent = step; this.pop(t, 'fadein'); } }
+  prompt(text) { const p = $('hPrompt'); if (!text) { p.classList.add('hidden'); return; } p.classList.remove('hidden'); p.lastChild.textContent = text; }
+  boss(b) {
+    const el = $('hBoss');
+    if (!b) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden'); $('hBossN').textContent = b.name; $('hBossT').textContent = b.title || '';
+    const f = clamp(b.hp / b.maxHp, 0, 1); this.bossLag = Math.max(f, damp(this.bossLag, f, 2, 1 / 60));
+    $('hBossHp').style.width = (f * 100).toFixed(2) + '%'; $('hBossLag').style.width = (this.bossLag * 100).toFixed(2) + '%';
+  }
+  update(dt) {
+    const g = this.g, P = g.player, S = g.prog;
+    const f = clamp(P.hp / P.maxHp, 0, 1);
+    this.hpLag = Math.max(f, damp(this.hpLag, f, 2.5, dt));
+    $('hHp').style.width = (f * 100).toFixed(2) + '%'; $('hHpLag').style.width = (this.hpLag * 100).toFixed(2) + '%';
+    $('hHpT').textContent = Math.ceil(P.hp) + ' / ' + P.maxHp;
+    $('hHp').classList.toggle('low', f < 0.3);
+    const s = clamp(P.st / P.maxSt, 0, 1);
+    this.stShow = s < 0.999 ? 1 : Math.max(0, this.stShow - dt * 0.8);
+    $('hSt').style.width = (s * 100).toFixed(2) + '%'; $('hStRow').style.opacity = Math.min(1, this.stShow * 2).toFixed(2); $('hSt').classList.toggle('tired', P.tired > 0);
+    // Amber counts up
+    if (this.amberShown !== S.amber) { this.amberShown += Math.sign(S.amber - this.amberShown) * Math.max(1, Math.ceil(Math.abs(S.amber - this.amberShown) * dt * 8)); if (Math.abs(this.amberShown - S.amber) < 1) this.amberShown = S.amber; $('hAmber').textContent = Math.round(this.amberShown); }
+    // Bramble Line cooldown, Dew Tonics
+    const C = g.combat, cd = C.cd.special / C.specialMax;
+    $('hQcd').style.background = cd > 0 ? `conic-gradient(rgba(8, 14, 30, .78) ${(cd * 360).toFixed(1)}deg, transparent 0)` : 'none';
+    $('hQn').textContent = cd > 0 ? Math.ceil(C.cd.special) : '';
+    $('hQ').classList.toggle('ready', cd <= 0);
+    $('hRn').textContent = S.items.dew || 0; $('hR').classList.toggle('empty', !(S.items.dew > 0));
+    // edges of the screen
+    this.hurt = Math.max(0, this.hurt - dt * 1.8);
+    $('hHurt').style.opacity = Math.max(this.hurt * 0.9, f < 0.3 ? (0.25 + Math.sin(g.t * 5) * 0.12) : 0).toFixed(3);
+    $('hSlip').style.opacity = (1 - C.slow) / 0.7 * 0.95;
+  }
+}

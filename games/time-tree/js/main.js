@@ -1,0 +1,235 @@
+// TIME TREE: The Stolen Heart. The app: the renderer, the main loop, loading an era, the title screen and
+// (for now) a free-flying camera to look around the world. The hero, fighting, the village, quests and the
+// rest are added on top of this.
+import { THREE, QUALITY, defaultQuality, createRenderer, U, clamp, damp, lerp, smooth, bus } from './core/engine.js';
+import { Post } from './core/post.js';
+import { Input } from './core/input.js';
+import { Sky } from './world/sky.js';
+import { FX } from './world/fx.js';
+import { ForestEra, CAMPS } from './world/forest_world.js';
+import { Player } from './actors/player.js';
+import { CamRig } from './actors/camera.js';
+import { Spawner } from './actors/enemies.js';
+import { Combat } from './game/combat.js';
+import { newState, loadState, saveState, hasSave } from './game/state.js';
+import { HUD } from './ui/hud.js';
+
+const $ = (id) => document.getElementById(id);
+const TIPS = [
+  'The <b>Time Tree</b> holds every era together. Without its Heart, the Gloom spreads through time.',
+  'Plant a <b>Timeseed</b> at a Root Shrine and watch the colour come back.',
+  'Hold <b>Space</b> in the air to glide on a leaf.',
+  'Tap <b>Shift</b> to dash through attacks. Hold it to sprint.',
+  'Whisperwood\'s giant trees have shelf fungus you can climb all the way up.',
+  'Beanfolk say the stag of the Antler Ring was once the forest\'s guardian.'
+];
+
+function showError(e) { const el = $('err'); el.classList.remove('hidden'); el.textContent += (e && (e.stack || e.message) || String(e)) + '\n'; }
+addEventListener('error', e => showError(e.error || e.message));
+addEventListener('unhandledrejection', e => showError(e.reason));
+
+function loadSettings() { try { return JSON.parse(localStorage.getItem('tt_settings') || '{}'); } catch (e) { return {}; } }
+
+class App {
+  constructor() {
+    this.settings = Object.assign({ quality: defaultQuality(), sens: 1, invertY: false, volume: 0.8, music: 0.6 }, loadSettings());
+    const qs = new URLSearchParams(location.search);
+    if (qs.get('q') && QUALITY[qs.get('q')]) this.settings.quality = qs.get('q');
+    this.dev = qs.has('dev');
+    this.q = this.settings.quality; this.cfg = QUALITY[this.q];
+    this.canvas = $('c');
+    this.renderer = createRenderer(this.canvas);
+    this.renderer.shadowMap.enabled = this.cfg.shadows > 0;
+    this.renderer.setSize(innerWidth, innerHeight, false);
+    this.post = new Post(this.renderer, this.q);
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.5, 14000);
+    this.input = new Input(this.canvas);
+    this.bus = bus;
+    this.state = 'loading'; this.t = 0; this.last = performance.now();
+    this.fly = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, speed: 30 };
+    addEventListener('resize', () => { this.renderer.setSize(innerWidth, innerHeight, false); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); });
+    window.__app = this;
+  }
+  async start() {
+    let tip = Math.floor(Math.random() * TIPS.length);
+    $('loadTip').innerHTML = TIPS[tip];
+    const tipTimer = setInterval(() => { tip = (tip + 1) % TIPS.length; $('loadTip').innerHTML = TIPS[tip]; }, 4500);
+    const progress = (p, msg) => { $('loadFill').style.width = (p * 100).toFixed(1) + '%'; $('loadLeaf').style.left = (p * 100).toFixed(1) + '%'; if (msg) $('loadText').textContent = msg + '…'; };
+    this.sky = new Sky(this.scene, this.cfg);
+    this.fx = new FX(this.scene, this.cfg);
+    this.era = new ForestEra(this);
+    await this.era.build(progress);
+    this.prog = loadState() || newState();
+    this.player = new Player(this);
+    this.cam = new CamRig(this.camera, this);
+    this.combat = new Combat(this);
+    this.spawner = new Spawner(this, CAMPS);
+    this.hud = new HUD(this); this.hud.setEra(this.era);
+    this.hookEvents();
+    const sp = this.era.spawn; this.player.place(sp.x, sp.z, sp.a);
+    clearInterval(tipTimer);
+    // look at the world from the title camera, let the ground near it fill in, then show the title
+    this.titleCam(0);
+    this.era.terrain.warm(this.camera, 30);
+    for (let i = 0; i < 3; i++) this.era.update(1 / 60, this.camera, this.camera.position);
+    this.ready = true;
+    this.state = 'title';
+    this.showTitle();
+    $('loading').classList.add('gone'); setTimeout(() => $('loading').classList.add('hidden'), 1000);
+    if (!window.__noLoop) requestAnimationFrame(t => this.loop(t));
+  }
+  showTitle() {
+    $('title').classList.remove('hidden'); if (this.hud) this.hud.show(false);
+    const menu = $('titleMenu'); menu.innerHTML = '';
+    const add = (label, cls, fn) => { const b = document.createElement('button'); b.className = 'mbtn ' + (cls || ''); b.textContent = label; b.onclick = fn; menu.appendChild(b); return b; };
+    add('Play', 'main', () => this.beginPlay());
+    if (this.dev) add('Free camera', '', () => this.beginFly());
+  }
+  beginFly() {
+    $('title').classList.add('hidden');
+    this.state = 'fly';
+    const c = this.camera; this.fly.pos.copy(c.position);
+    const d = new THREE.Vector3(); c.getWorldDirection(d); this.fly.yaw = Math.atan2(-d.x, -d.z); this.fly.pitch = Math.asin(clamp(d.y, -1, 1));
+    this.input.wantLock = true; this.input.lock();
+  }
+  beginPlay() {
+    $('title').classList.add('hidden');
+    this.state = 'play'; this.hud.show(true);
+    this.cam.snap(this.player.pos, this.player.yaw + Math.PI);
+    this.input.wantLock = true; this.input.lock();
+  }
+  // a slow circle around the valley, looking at the Time Tree
+  titleCam(t) {
+    const tr = this.era.tree, a = 2.1 + t * 0.018, r = 620;
+    const x = tr.x + Math.sin(a) * r, z = tr.z + Math.cos(a) * r;
+    const y = Math.max(this.era.T.height(x, z) + 40, 150) + 30;
+    this.camera.position.set(x, y, z);
+    this.camera.lookAt(tr.x, tr.gy + 120, tr.z);
+  }
+  updateFly(dt) {
+    const I = this.input, F = this.fly;
+    const [dx, dy] = I.look(); F.yaw -= dx; F.pitch = clamp(F.pitch - dy, -1.45, 1.45);
+    if (I.wheel) F.speed = clamp(F.speed * (I.wheel < 0 ? 1.25 : 0.8), 3, 600);
+    const fw = new THREE.Vector3(-Math.sin(F.yaw) * Math.cos(F.pitch), Math.sin(F.pitch), -Math.cos(F.yaw) * Math.cos(F.pitch));
+    const rt = new THREE.Vector3(Math.cos(F.yaw), 0, -Math.sin(F.yaw));
+    const v = new THREE.Vector3();
+    if (I.held('KeyW')) v.add(fw); if (I.held('KeyS')) v.sub(fw);
+    if (I.held('KeyD')) v.add(rt); if (I.held('KeyA')) v.sub(rt);
+    if (I.held('KeyE') || I.held('Space')) v.y += 1; if (I.held('KeyQ') || I.held('ControlLeft')) v.y -= 1;
+    const sp = F.speed * (I.held('ShiftLeft') ? 4 : 1);
+    F.pos.addScaledVector(v, sp * dt);
+    const g = this.era.groundAt(F.pos.x, F.pos.z); if (F.pos.y < g + 1.6) F.pos.y = g + 1.6;
+    this.camera.position.copy(F.pos);
+    this.camera.lookAt(F.pos.x + fw.x, F.pos.y + fw.y, F.pos.z + fw.z);
+    if (I.pressed('Escape') || (!I.locked && I.pressed('KeyP'))) { this.state = 'title'; this.input.wantLock = false; this.input.unlock(); this.showTitle(); }
+  }
+  update(dt) {
+    this.t += dt; U.uTime.value += dt;
+    if (this.state === 'title') this.titleCam(this.t);
+    else if (this.state === 'fly') this.updateFly(dt);
+    if (this.state === 'play' || this.state === 'still') {
+      // a hit freezes the action for a blink; a Time Slip slows the world (not the hero)
+      const C = this.combat, hs = C.hitstop > 0; C.hitstop = Math.max(0, C.hitstop - dt);
+      const hdt = hs ? dt * 0.02 : dt; this.wdt = hdt * C.slow;
+      C.heroInput(hdt);
+      this.player.update(hdt);
+      C.update(hdt, this.wdt);
+      this.spawner.update(dt);
+      this.updateHero(dt);
+      if (this.state === 'play') {
+        this.cam.update(dt, this.input);
+        if (this.input.pressed('Escape') || (!this.input.locked && this.input.pressed('KeyP'))) { this.state = 'title'; this.input.wantLock = false; this.input.unlock(); this.showTitle(); }
+      }
+    }
+    const cam = this.camera;
+    cam.updateMatrixWorld();
+    const focus = this.state === 'play' ? this.player.pos : cam.position;
+    if (this.state === 'play') U.uPlayer.value.copy(this.player.pos); else U.uPlayer.value.set(0, -999, 0);
+    this.sky.update(dt, cam, focus);
+    this.era.update(dt, cam, focus);
+    // drifting things around the camera (the player later)
+    this.envT = (this.envT || 0) - dt;
+    if (this.envT <= 0) { this.envT = 0.3; this.env = this.era.ambience(focus.x, focus.z, this.sky.night); this.env.ground = (x, z) => this.era.groundAt(x, z); this.env.water = (x, z) => this.era.waterAt(x, z); }
+    this.fx.ambient(dt, focus, this.env);
+    this.fx.update(this.state === 'play' || this.state === 'still' ? this.wdt : dt, cam);
+    if (this.hud && (this.state === 'play' || this.state === 'still')) this.hud.update(dt);
+    // light shafts when the sun is on screen
+    const sd = U.uSunDir.value, sp = new THREE.Vector3().copy(cam.position).addScaledVector(sd, 1000).project(cam);
+    const onScreen = sp.z < 1 && Math.abs(sp.x) < 1.6 && Math.abs(sp.y) < 1.6;
+    this.post.fx.sunUV = onScreen ? new THREE.Vector2(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5) : null;
+    this.post.fx.raysK = onScreen ? (1 - this.sky.night) * 0.35 * clamp(1.6 - Math.hypot(sp.x, sp.y), 0, 1) : 0;
+    this.input.endFrame();
+  }
+  // things that happen to the hero over time: drinking a Dew Tonic (R), being knocked out, the region
+  updateHero(dt) {
+    const P = this.player, S = this.prog, I = this.input;
+    if (this.state === 'play' && I.pressed('KeyR') && P.mode !== 'ko' && !this.combat.act) {
+      if ((S.items.dew || 0) > 0 && P.hp < P.maxHp && !(P.healT > 0)) { S.items.dew--; P.healT = 0.9; P.healLeft = 45; this.bus.emit('drink'); this.fx.burst('heal', P.pos.x, P.pos.y + 0.8, P.pos.z, 18, 1.8, { up: 1 }); }
+      else this.hud.pop(document.getElementById('hR'), 'shake');
+    }
+    if (P.healT > 0) { const k = Math.min(P.healT, dt) / 0.9 * 45; P.hp = Math.min(P.maxHp, P.hp + k); P.healT -= dt; if (Math.random() < dt * 20) this.fx.one('heal', P.pos.x + (Math.random() - 0.5) * 0.8, P.pos.y + Math.random() * 1.2, P.pos.z + (Math.random() - 0.5) * 0.8, 0, 1.2, 0, { life: 0.8 }); }
+    // knocked out: fade to black, wake up in Mossbrook (or at the last shrine) with full health
+    if (P.mode === 'ko') {
+      this.koT = (this.koT || 0) + dt;
+      if (this.koT > 1.5 && !this.koFade) { this.koFade = true; document.getElementById('fade').style.opacity = 1; }
+      if (this.koT > 2.4) {
+        const sp = this.prog.checkpoint || this.era.spawn;
+        this.combat.clear(); this.spawner.reset();
+        P.place(sp.x, sp.z, sp.a ?? 0); P.hp = P.maxHp; P.st = P.maxSt; P.mode = 'ground'; P.iframes = 2;
+        this.cam.snap(P.pos, P.yaw + Math.PI);
+        this.koT = 0; this.koFade = false; document.getElementById('fade').style.opacity = 0;
+        this.hud.toast('Sprig woke up in <b>Mossbrook</b>', '#ffd66b'); this.bus.emit('wake');
+      }
+    }
+    // the region's name
+    this.regT = (this.regT || 0) - dt;
+    if (this.regT <= 0) {
+      this.regT = 0.5;
+      const id = this.era.regionName(P.pos.x, P.pos.z);
+      if (id !== this.regionId) {
+        const [name, sub] = this.era.regionTitle(id), seen = this.bannerSeen || (this.bannerSeen = {});
+        this.hud.setRegion(name);
+        if (this.regionId !== undefined && (!seen[id] || this.t - seen[id] > 90)) this.banner(name, sub);
+        seen[id] = this.t; this.regionId = id;
+        if (!this.prog.found[id]) { this.prog.found[id] = 1; this.bus.emit('discover', { id, name }); }
+      }
+    }
+    this.prog.playTime += dt;
+    this.saveT = (this.saveT || 30) - dt;
+    if (this.saveT <= 0 && this.state === 'play' && P.mode !== 'ko') { this.saveT = 30; this.save(); }
+  }
+  // a region's name across the screen
+  banner(title, sub, ms = 3400) {
+    const el = document.getElementById('banner'); el.querySelector('b').textContent = title; el.querySelector('span').textContent = sub || '';
+    el.classList.add('on'); clearTimeout(this._bannerT); this._bannerT = setTimeout(() => el.classList.remove('on'), ms);
+  }
+  save() {
+    const P = this.player, S = this.prog;
+    S.pos = [P.pos.x, P.pos.y, P.pos.z]; S.yaw = P.yaw; S.hp = P.hp; S.time = this.sky.time; S.era = this.era.id;
+    saveState(S);
+  }
+  hookEvents() {
+    const b = this.bus, S = this.prog;
+    b.on('amber', ({ n }) => { S.amber += n; });
+    b.on('loot', ({ item, n }) => { S.items[item] = (S.items[item] || 0) + n; this.hud.item(item, n); });
+    b.on('campCleared', () => { if (this.player.mode !== 'ko') this.player.cheerT = 1.6; });
+  }
+  render() { this.post.render(this.scene, this.camera); }
+  loop(now) {
+    const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+    if (!this.manual) { this.update(dt); this.render(); this.post.adapt(now); }
+    requestAnimationFrame(t => this.loop(t));
+  }
+  // ---------- for tests ----------
+  tick(dt = 1 / 60, draw = false) { this.manual = true; this.update(dt); if (draw) this.render(); }
+  look(px, py, pz, tx, ty, tz) { this.state = 'still'; document.getElementById('title').classList.add('hidden'); this.camera.position.set(px, py, pz); this.camera.lookAt(tx, ty, tz); this.camera.updateMatrixWorld(); }
+  // the same, with heights above the ground
+  lookG(px, pz, ph, tx, tz, th) { const T = this.era.T; this.look(px, T.height(px, pz) + ph, pz, tx, T.height(tx, tz) + th, tz); }
+  setTime(h, freeze = true) { this.sky.time = h; this.sky.frozen = freeze; this.sky.apply(); }
+  play() { this.beginPlay(); }
+  key(code, down) { if (down) { if (!this.input.down.has(code)) this.input.hit.add(code); this.input.down.add(code); } else { this.input.down.delete(code); this.input.up.add(code); } }
+}
+
+const app = new App();
+app.start().catch(showError);
