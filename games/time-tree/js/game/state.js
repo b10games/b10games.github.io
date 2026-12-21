@@ -8,7 +8,8 @@ export function newState() {
     era: 'forest', pos: null, yaw: 0, time: 9.5,
     hp: 100, maxHp: 100, level: 1, xp: 0,
     amber: 0, items: { dew: 3 }, weapons: ['sproutblade'], weapon: 'sproutblade', armor: [], equip: { head: null, chest: null, legs: null, feet: null },
-    healed: {}, cleared: {}, drops: {}, checkpoint: null, quests: {}, flags: {}, found: {}, talked: {}, opened: {}
+    healed: {}, cleared: {}, drops: {}, checkpoint: null, quests: {}, track: null, flags: {}, found: {}, talked: {}, opened: {},
+    seen: '', pin: null
   };
 }
 export function hasSave() { try { return !!localStorage.getItem(KEY); } catch (e) { return false; } }

@@ -10,6 +10,17 @@ onmessage = (e) => {
     postMessage({ id, H }, [H.buffer]);
     return;
   }
+  if (d.kind === 'colors') {         // the ground's colours on a grid (for the painted map)
+    const { id, x0, z0, s, N } = d, rows = d.rows || N, C = new Uint8Array(N * rows * 3);
+    for (let j = 0; j < rows; j++) for (let i = 0; i < N; i++) {
+      const x = x0 + i * s, z = z0 + j * s, h = T.height(x, z);
+      const nx = (T.height(x - s * 0.5, z) - T.height(x + s * 0.5, z)) / s, nz = (T.height(x, z - s * 0.5) - T.height(x, z + s * 0.5)) / s;
+      const g = T.groundColor(x, z, h, 1 / Math.hypot(nx, 1, nz)), v = (j * N + i) * 3;
+      C[v] = Math.min(255, g.c[0] * 255); C[v + 1] = Math.min(255, g.c[1] * 255); C[v + 2] = Math.min(255, g.c[2] * 255);
+    }
+    postMessage({ id, C }, [C.buffer]);
+    return;
+  }
   const { id, x0, z0, s, G, W } = d, H = new Float32Array(G * G);
   for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) H[j * G + i] = T.height(x0 + (i - 1) * s, z0 + (j - 1) * s);
   const C = new Uint8Array(W * W * 3), R = new Uint8Array(W * W);

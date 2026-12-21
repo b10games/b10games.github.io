@@ -79,7 +79,10 @@ export class ForestEra {
     // the whole valley's heights in one picture (for the water's depth and the map)
     progress(0.2, 'Filling the lake');
     const N = 1024, X0 = -1700, SZ = 3400, s = SZ / (N - 1);
-    this.H = await this.terrain.bake(X0, X0, s, N); this.Hbox = { x0: X0, s, N };
+    this.H = await this.terrain.bake(X0, X0, s, N); this.Hbox = { x0: X0, s, N, size: SZ };
+    // the ground's colours for the painted map: worked out in the background while the rest is built
+    this.mapColors = null; this.mapColorsN = 512;
+    this.terrain.bakeColors(X0, X0, SZ / (this.mapColorsN - 1), this.mapColorsN).then(C => { this.mapColors = C; });
     const half = new Uint16Array(N * N); for (let i = 0; i < N * N; i++) half[i] = THREE.DataUtils.toHalfFloat(this.H[i]);
     const tex = new THREE.DataTexture(half, N, N, THREE.RedFormat, THREE.HalfFloatType);
     tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
@@ -154,6 +157,45 @@ export class ForestEra {
   isHealed(id) { const h = this.healed[id]; return !!h && h.r >= h.target - 1; }
   applyHeal() {
     ZONE_IDS.forEach((id, i) => { const h = this.healed[id], v = U.uHeal.value[i]; if (h) v.set(h.x, h.z, h.r, h.glow); else v.set(0, 0, 0, 0); });
+  }
+  // ---------- what the map needs to know ----------
+  mapInfo() {
+    const F = (id, name, x, z, icon, o = {}) => Object.assign({ id, name, x, z, icon }, o);
+    return {
+      box: this.Hbox, H: this.H, colors: this.mapColors, colorsN: this.mapColorsN, half: T.HALF,
+      water: (x, z) => this.waterAt(x, z), gloom: (x, z) => this.corrAt(x, z),
+      rivers: [[T.RIVER, T.riverAt], [T.STREAM, T.streamAt]], roads: T.ROADS,
+      // what stands on the land: every tree and stone (worked out a few cells at a time), the houses, the
+      // crowns of the Time Tree and the Skyspires
+      plants: (cb, tick) => this.mapPlants(cb, tick), houses: this.village.houses,
+      crowns: [{ big: true, list: this.tree.crown }, ...this.spires.map(s => ({ list: s.crown }))],
+      // names written across the land (shown once the region has been found)
+      regions: [['meadow', 520, 140], ['hill', -40, 160], ['whisper', -640, 600], ['fen', -1120, -60], ['amber', -800, -840], ['ruins', 780, -560],
+        ['lake', 860, 760], ['mesa', 1400, 520], ['peaks', 120, -1420], ['glade', -215, 790]],
+      // places with a little picture
+      places: [
+        F('village', 'Mossbrook', P.village.x, P.village.z, 'village', { always: true, sub: 'Home' }),
+        F('tree', 'The Time Tree', P.tree.x, P.tree.z, 'tree', { always: true, sub: 'Where the Heart was taken' }),
+        F('stump', 'The Hollow Stump', P.hollow.x, P.hollow.z, 'stump'),
+        F('ring', 'The Antler Ring', P.arena.x, P.arena.z, 'boss', { sub: 'The guardian\'s stone circle' }),
+        F('ruins', 'Ruins of Aldermoor', P.ruins.x, P.ruins.z - 40, 'ruins'),
+        F('fall', 'Silverfall', T.FALL.x, T.FALL.z, 'fall'),
+        F('isle', 'Glimmer Isle', P.isle.x, P.isle.z, 'isle'),
+        F('farms', 'Thistledown Farms', P.farms.x, P.farms.z, 'farm'),
+        F('caves', 'Echo Caverns', P.caves.x, P.caves.z, 'cave', { sub: 'Sealed for now' }),
+        F('vortex', 'The Gloom Vortex', P.fen.x - 60, P.fen.z + 20, 'vortex')
+      ]
+    };
+  }
+  async mapPlants(cb, tick) {
+    const F = this.flora, CELL = 64, n0 = Math.floor(-T.HALF / CELL), n1 = Math.ceil(T.HALF / CELL);
+    for (let i = n0; i < n1; i++) {
+      for (let j = n0; j < n1; j++) {
+        const c = F.makeCell(i, j, false);
+        for (const kind in c.big) { const L = c.big[kind]; for (let q = 0; q < L.length; q += 6) cb(kind, L[q], L[q + 2], L[q + 4], L[q + 5]); }
+      }
+      await tick((i - n0 + 1) / (n1 - n0));
+    }
   }
   // ---------- questions the game asks ----------
   groundAt(x, z) { const h = this.terrain.heightAt(x, z); return h ?? T.height(x, z); }

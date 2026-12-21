@@ -57,7 +57,7 @@ export function buildTimeTree(scene, cols, x, z, gy) {
   }
   // the canopy: a wide dome of leaf clusters (spread evenly over the top of a flattened ball) and more
   // clusters at the end of every branch
-  const C = new V3(top.x, 248, top.z), RX = 150, RY = 64, leaves = [];
+  const C = new V3(top.x, 248, top.z), RX = 150, RY = 64, leaves = [], mapCrown = [];
   for (let i = 0; i < 74; i++) {
     const t = (i + 0.5) / 74, phi = Math.acos(1 - t * 1.25), th = i * 2.399963;
     const sx = Math.sin(phi) * Math.cos(th), sy = Math.cos(phi), sz = Math.sin(phi) * Math.sin(th), r = 23 + R() * 15;
@@ -74,6 +74,7 @@ export function buildTimeTree(scene, cols, x, z, gy) {
     const A = new THREE.Color(ill ? '#7a4aa6' : isGold ? '#fff0a0' : '#a8e86a'), B = new THREE.Color(ill ? '#1d0f2e' : isGold ? '#d88c26' : '#24683a');
     for (let k = 0; k < p.count; k++) { const kk = THREE.MathUtils.clamp((p.getY(k) - (ly - r)) / (2 * r), 0, 1); t.copy(B).lerp(A, Math.pow(kk, 0.75)); c.setXYZ(k, t.r, t.g, t.b); }
     (ill ? sick : isGold ? gold : parts).push(g);
+    mapCrown.push([x + lx, z + lz, r, ill ? 2 : isGold ? 1 : 0]);   // (for the painted map)
   }
   // where the Heart was: a great burl high on the trunk, facing the village, with a deep hollow in it. The
   // bark there is found with rays first, so the burl sits snugly on the grooves (and well above the roots).
@@ -124,7 +125,7 @@ export function buildTimeTree(scene, cols, x, z, gy) {
     const m = new THREE.Mesh(tubeGeo(pts, 5), veinMat); m.position.set(x, gy, z); scene.add(m);
   }
   const mouth = P0.clone().add(new V3(x, gy, z));
-  return { bark, sick: sickM, gold: goldM, rim, veinMat, hollow, x, z, gy, face: FA, out: F.clone(), mouth, heartPos: mouth.clone().addScaledVector(F, -0.9) };
+  return { bark, sick: sickM, gold: goldM, rim, veinMat, hollow, x, z, gy, face: FA, crown: mapCrown, out: F.clone(), mouth, heartPos: mouth.clone().addScaledVector(F, -0.9) };
 }
 
 // ---------- a Skyspire tree of Whisperwood, with shelf fungus spiralling up the trunk ----------
@@ -160,14 +161,16 @@ export function buildSkyspire(scene, cols, x, z, gy, H, seed, shelvesTo) {
   sm.push(paint(plat, '#7a5a43', '#5a3f2e', 0.3, 7));
   cols.cyl(x + Math.cos(a) * (r0 * 0.55 + 6), z + Math.sin(a) * (r0 * 0.55 + 6), 6.6, gy + topY - 0.6, gy + topY + 0.6, { shelf: true });
   // crown
-  for (let i = 0; i < 16; i++) { const aa = R() * TAU, d = R() * 26; const g = blobGeo(12 + R() * 9, seed * 7 + i, 1, 0.35, 0.7, 1.5); g.translate(Math.cos(aa) * d + tp[10][0], H + R() * 14 - d * 0.25, Math.sin(aa) * d + tp[10][2]); tint(g, '#fff');
+  const mapCrown = [];
+  for (let i = 0; i < 16; i++) { const aa = R() * TAU, d = R() * 26, rr = 12 + R() * 9; const g = blobGeo(rr, seed * 7 + i, 1, 0.35, 0.7, 1.5); g.translate(Math.cos(aa) * d + tp[10][0], H + R() * 14 - d * 0.25, Math.sin(aa) * d + tp[10][2]); tint(g, '#fff');
+    mapCrown.push([x + Math.cos(aa) * d + tp[10][0], z + Math.sin(aa) * d + tp[10][2], rr, 0]);
     const p = g.attributes.position, c = g.attributes.color, A = new THREE.Color('#6fd15a'), B = new THREE.Color('#1b5a32'), t = new THREE.Color(); const cy = H + 8;
     for (let k = 0; k < p.count; k++) { const kk = THREE.MathUtils.clamp((p.getY(k) - (cy - 22)) / 44, 0, 1); t.copy(B).lerp(A, kk); c.setXYZ(k, t.r, t.g, t.b); }
     crown.push(g); }
   const trunkM = new THREE.Mesh(merge(parts), worldMat({ vc: true, wrap: 0.45 })); trunkM.position.set(x, gy, z); trunkM.castShadow = trunkM.receiveShadow = true; scene.add(trunkM);
   const shelfM = new THREE.Mesh(merge(sm), worldMat({ vc: true, wrap: 0.5, emissive: '#3a2010', ei: 0.4 })); shelfM.position.set(x, gy, z); shelfM.castShadow = shelfM.receiveShadow = true; scene.add(shelfM);
   const crownM = new THREE.Mesh(merge(crown), worldMat({ vc: true, wrap: 0.6, leaf: true, wind: 1.2, windH: H + 20 })); crownM.position.set(x, gy, z); crownM.castShadow = true; scene.add(crownM);
-  return { top: new V3(x + Math.cos(a) * (r0 * 0.55 + 6), gy + topY + 0.6, z + Math.sin(a) * (r0 * 0.55 + 6)) };
+  return { top: new V3(x + Math.cos(a) * (r0 * 0.55 + 6), gy + topY + 0.6, z + Math.sin(a) * (r0 * 0.55 + 6)), crown: mapCrown };
 }
 
 // ---------- a Root Shrine: a stone ring around a plinth where a Timeseed is planted ----------

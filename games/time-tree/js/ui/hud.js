@@ -12,7 +12,7 @@ export class HUD {
     this.g = game; this.root = $('hud');
     this.root.innerHTML = `
       <div class="hud-tl"><div class="eraTag"><b id="hEra"></b><span id="hYear"></span></div><div class="region" id="hRegion"></div></div>
-      <div class="hud-tr"><div class="amberBox seedBox hidden" id="hSeedBox" title="Timeseeds">${ICON.seed}<b id="hSeeds">0</b></div><div class="amberBox" id="hAmberBox">${ICON.amber}<b id="hAmber">0</b></div></div>
+      <div class="hud-tr"><div class="amberBox seedBox hidden" id="hSeedBox" title="Timeseeds">${ICON.seed}<b id="hSeeds">0</b></div><div class="amberBox" id="hAmberBox">${ICON.amber}<b id="hAmber">0</b></div><div class="keyHints"><span><kbd>M</kbd>Map</span><span><kbd>J</kbd>Quests</span><span><kbd>I</kbd>Bag</span></div></div>
       <div class="hud-bl">
         <div class="ridePanel hidden" id="hRide"><div class="rIcon">${ICON.stag}</div><div class="rInfo"><b id="hRideN">Glimmerhorn</b><div class="spBar"><i id="hSpirit"></i></div><span>Shift gallop · Space leap · LMB Antler Sweep · E climb down</span></div></div>
         <div class="hpRow"><div class="heart">${ICON.heart}</div><div class="hpBar"><i class="lag" id="hHpLag"></i><i class="fill" id="hHp"></i><span id="hHpT">100</span></div></div>
@@ -30,6 +30,7 @@ export class HUD {
       <div class="toasts" id="hToasts"></div>
       <div class="prompt hidden" id="hPrompt"><kbd>E</kbd><span></span></div>
       <div class="qMark hidden" id="hMark"><i></i><span></span></div>
+      <div class="qMark pin hidden" id="hPin"><i></i><span></span></div>
       <div class="qBanner" id="hQB"><small></small><b></b><span></span></div>
       <div class="bossBar hidden" id="hBoss"><b id="hBossN"></b><div class="bb"><i class="lag" id="hBossLag"></i><i class="fill" id="hBossHp"></i></div><span id="hBossT"></span></div>
       <div class="vig" id="hSlip"></div><div class="vig" id="hHurt"></div>`;
@@ -61,12 +62,12 @@ export class HUD {
     const el = $('hQB'); el.querySelector('small').textContent = kind; el.querySelector('b').textContent = title; el.querySelector('span').textContent = sub;
     el.classList.toggle('done', /COMPLETE|DONE/.test(kind)); this.pop(el, 'show'); this.g.bus.emit(/COMPLETE|DONE/.test(kind) ? 'questFanfare' : 'questChime');
   }
-  // the marker over where the quest wants you to go
-  marker(t, cam) {
-    const el = $('hMark');
+  // the marker over where the quest wants you to go (and the pin dropped on the map)
+  marker(t, cam) { this.mark($('hMark'), t, cam); this.mark($('hPin'), this.g.prog.pin, cam, 12); }
+  mark(el, t, cam, near = 4) {
     if (!t || this.g.state !== 'play') { el.classList.add('hidden'); return; }
     const P = this.g.player.pos, d = Math.hypot(t[0] - P.x, t[1] - P.z);
-    if (d < 4) { el.classList.add('hidden'); return; }
+    if (d < near) { el.classList.add('hidden'); return; }
     const y = t[2] ?? (this.g.era.groundAt(t[0], t[1]) + 2.5);
     const q = this._q || (this._q = new cam.position.constructor()); q.set(t[0], y, t[1]).project(cam);
     const W = innerWidth, H = innerHeight; let x = q.x, yy = q.y;

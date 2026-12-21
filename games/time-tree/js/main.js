@@ -22,6 +22,8 @@ import { Critters } from './actors/critters.js';
 import { Gloamhorn } from './actors/gloamhorn.js';
 import { Riding } from './actors/riding.js';
 import { playOpening } from './game/opening.js';
+import { Explore } from './game/explore.js';
+import { Journal } from './ui/journal.js';
 
 const $ = (id) => document.getElementById(id);
 const TIPS = [
@@ -70,6 +72,7 @@ class App {
     this.era = new ForestEra(this);
     await this.era.build(progress);
     this.prog = loadState() || newState();
+    this.explore = new Explore(); this.explore.load(this.prog.seen);
     this.player = new Player(this);
     this.cam = new CamRig(this.camera, this);
     this.combat = new Combat(this);
@@ -82,6 +85,10 @@ class App {
     this.restore = new Restoration(this);
     this.boss = new Gloamhorn(this, this.era.ring);
     this.riding = new Riding(this);
+    this.journal = new Journal(this);
+    this.applySettings();
+    // the pointer let go during play (Esc, or another window): stop and show the menu
+    this.input.onLock = (on) => { if (!on && this.state === 'play' && this.input.wantLock && this.ready) this.pauseMenu(); };
     this.hookEvents();
     this.placeHero();
     clearInterval(tipTimer);
@@ -103,13 +110,16 @@ class App {
       add('Continue', 'main', () => this.beginPlay());
       const nb = add('New Game', '', () => {
         if (!nb.dataset.sure) { nb.dataset.sure = 1; nb.textContent = 'Start over? Click again'; return; }
-        wipeState(); this.prog = newState(); this.spawner.reset(); for (const c of this.spawner.camps) { c.cleared = false; c.timer = 0; }
+        wipeState(); this.prog = newState(); this.explore.load(''); this.spawner.reset(); for (const c of this.spawner.camps) { c.cleared = false; c.timer = 0; }
         this.critters.clear(); this.restore.sync(false); this.boss.sync(); this.placeHero(); this.sky.time = 9.5; this.beginPlay();
       });
     } else add('Play', 'main', () => this.beginPlay());
     if (hasSave() && this.prog.flags.intro) add('Watch the Opening', '', () => { $('title').classList.add('hidden'); this.hud.show(true); this.state = 'play'; this.input.wantLock = true; this.input.lock(); const keep = this.player.pos.clone(), yaw = this.player.yaw, tm = this.sky.time; playOpening(this, () => { this.player.place(keep.x, keep.z, yaw); this.setTime(tm, false); this.cam.snap(this.player.pos, yaw + Math.PI); }); });
+    if (hasSave() && this.prog.playTime > 5) add('Map', '', () => { $('title').classList.add('hidden'); this.journal.open('map', 'title'); });
+    add('Settings', '', () => { $('title').classList.add('hidden'); this.journal.open('settings', 'title'); });
     if (this.dev) add('Free camera', '', () => this.beginFly());
   }
+  pauseMenu() { this.state = 'title'; this.input.wantLock = false; this.input.unlock(); this.showTitle(); }
   // where the hero stands at the start: the saved place, or Sprig's doorstep
   placeHero() {
     const S = this.prog, sp = this.era.spawn, P = this.player;
@@ -171,8 +181,9 @@ class App {
     this.t += dt; U.uTime.value += dt;
     if (this.state === 'title') this.titleCam(this.t);
     else if (this.state === 'fly') this.updateFly(dt);
+    const wasPlay = this.state === 'play';   // (an Escape that just closed a talk, a film or the journal doesn't also open the menu)
+    if (this.state === 'menu') this.journal.update(dt);
     const live = this.state === 'play' || this.state === 'still' || this.state === 'talk' || this.state === 'cine';
-    const wasPlay = this.state === 'play';   // (an Escape that just closed a talk or skipped a film doesn't also open the menu)
     if (live) {
       // a hit freezes the action for a blink; a Time Slip slows the world (not the hero)
       const C = this.combat, hs = C.hitstop > 0; C.hitstop = Math.max(0, C.hitstop - dt);
@@ -196,15 +207,19 @@ class App {
       this.hud.marker(this.quests.target(), this.camera);
       if (this.state === 'play') {
         this.cam.update(dt, this.input);
-        if (wasPlay && (this.input.pressed('Escape') || (!this.input.locked && this.input.pressed('KeyP')))) { this.state = 'title'; this.input.wantLock = false; this.input.unlock(); this.showTitle(); }
+        const I = this.input, free = wasPlay && this.player.mode !== 'ko' && !this.travelling;
+        if (wasPlay && (I.pressed('Escape') || (!I.locked && I.pressed('KeyP')))) this.pauseMenu();
+        else if (free && I.pressed('KeyM')) this.journal.open('map');
+        else if (free && I.pressed('KeyJ')) this.journal.open('quests');
+        else if (free && I.pressed('KeyI')) this.journal.open('bag');
       }
     }
     const cam = this.camera;
     cam.updateMatrixWorld();
-    const inPlay = this.state === 'play' || this.state === 'talk' || this.state === 'cine';
+    const inPlay = this.state === 'play' || this.state === 'talk' || this.state === 'cine' || (this.state === 'menu' && this.journal.from !== 'title');
     const focus = inPlay ? this.player.pos : cam.position;
     if (inPlay) U.uPlayer.value.copy(this.player.pos); else U.uPlayer.value.set(0, -999, 0);
-    this.sky.update(dt, cam, focus);
+    this.sky.update(this.state === 'menu' ? 0 : dt, cam, focus);   // (time stands still while the journal is open)
     this.era.update(dt, cam, focus);
     // drifting things around the camera (the player later)
     this.envT = (this.envT || 0) - dt;
@@ -257,6 +272,9 @@ class App {
         this.hud.toast('Sprig woke up ' + (sp.name ? 'at the shrine in <b>' + sp.name + '</b>' : 'in <b>Mossbrook</b>'), '#ffd66b'); this.bus.emit('wake');
       }
     }
+    // the map uncovers what Sprig has seen
+    this.explT = (this.explT || 0) - dt;
+    if (this.explT <= 0) { this.explT = 0.5; this.explore.mark(P.pos.x, P.pos.z, P.pos.y - this.era.T.height(P.pos.x, P.pos.z) > 25 ? 320 : 200); }
     // the region's name
     this.regT = (this.regT || 0) - dt;
     if (this.regT <= 0) {
@@ -281,7 +299,7 @@ class App {
   }
   save() {
     const P = this.player, S = this.prog;
-    S.pos = [P.pos.x, P.pos.y, P.pos.z]; S.yaw = P.yaw; S.hp = P.hp; S.time = this.sky.time; S.era = this.era.id;
+    S.pos = [P.pos.x, P.pos.y, P.pos.z]; S.yaw = P.yaw; S.hp = P.hp; S.time = this.sky.time; S.era = this.era.id; S.seen = this.explore.save();
     saveState(S);
   }
   hookEvents() {
@@ -290,6 +308,61 @@ class App {
     b.on('loot', ({ item, n }) => { S.items[item] = (S.items[item] || 0) + n; this.hud.item(item, n); });
     b.on('campCleared', () => { if (this.player.mode !== 'ko') this.player.cheerT = 1.6; });
     for (const ev of ['questStart', 'questStep', 'questDone']) b.on(ev, () => this.save());
+  }
+  // the Settings page changed something: mouse and sound now, graphics after a reload
+  applySettings() {
+    const st = this.settings;
+    this.input.sens = +st.sens || 1; this.input.invertY = !!st.invertY;
+    if (this.audio) this.audio.setVolumes(st.volume, st.music);
+    try { localStorage.setItem('tt_settings', JSON.stringify(st)); } catch (e) {}
+  }
+  // ---------- travelling between healed Root Shrines ----------
+  travelBlocked() {
+    const P = this.player;
+    if (P.mode === 'ko') return 'Sprig is knocked out.';
+    if (this.travelling) return 'Sprig is already on the way.';
+    if (this.boss && this.boss.awake) return 'Not now: Gloamhorn is fighting you!';
+    const near = this.combat.enemies.some(e => e.alive && e.state !== 'dying' && (e.aggro || e.state === 'chase' || e.state === 'attack') && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 45);
+    if (near) return 'Gloom creatures are after you. Get away from them first.';
+    return null;
+  }
+  travel(id) {
+    const R = this.restore.shrines[id];
+    if (!R || !this.restore.healed(id) || this.travelBlocked()) return false;
+    const s = R.s, sp = this.era.spawn, P = this.player, fade = $('fade'), rode = !!P.ride;
+    // land on the shrine's Mossbrook side, facing it
+    const a = Math.atan2(sp.x - s.x, sp.z - s.z), x = s.x + Math.sin(a) * 7.5, z = s.z + Math.cos(a) * 7.5;
+    this.travelling = true; this.state = 'cine'; this.hud.root.classList.add('cine');
+    this.bus.emit('travel', { id, phase: 'go' });
+    this.fx.burst('heal', P.pos.x, P.pos.y + 0.8, P.pos.z, 26, 2.4, { up: 1.4 });
+    fade.style.background = '#0a1a08'; fade.style.opacity = 1;
+    let t = 0, moved = false, wait = 0;
+    this.director = { update: (dt) => {
+      t += dt;
+      if (!moved && t > 0.65) {
+        moved = true;
+        this.combat.clear(); P.place(x, z, a + Math.PI); P.st = P.maxSt;
+        this.prog.checkpoint = { x, z, a: a + Math.PI, name: R.name };
+        this.cam.snap(P.pos, P.yaw + Math.PI); this.camera.updateMatrixWorld();
+        this.era.terrain.warm(this.camera, 40);
+        this.explore.mark(x, z, 200);
+      }
+      // (a moment longer in the dark while the ground there loads)
+      if (moved && this.era.terrain.pendingCount > 0 && wait < 1.6) { wait += dt; return; }
+      if (moved && fade.style.opacity !== '0') {
+        fade.style.opacity = 0;
+        this.fx.burst('gold', P.pos.x, P.pos.y + 0.9, P.pos.z, 30, 2.6, { up: 1.2 }); this.fx.ring('heal', s.x, s.top, s.z, 0.6, 16, 2.5, { vy: 0.8 });
+        this.bus.emit('travel', { id, phase: 'arrive' });
+      }
+      if (moved && t > 0.65 + wait + 0.55) {
+        this.director = null; this.travelling = false; this.state = 'play'; this.hud.root.classList.remove('cine');
+        setTimeout(() => { fade.style.background = ''; }, 700);
+        this.hud.toast(`Sprig travelled to <b>${R.name}</b>`, '#b6ff7a');
+        this.regT = 0; this.save();
+        if (rode) setTimeout(() => { if (this.state === 'play' && !P.ride) this.riding.call(); }, 500);
+      }
+    } };
+    return true;
   }
   render() { this.post.render(this.scene, this.camera); }
   loop(now) {

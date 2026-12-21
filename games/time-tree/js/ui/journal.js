@@ -1,0 +1,461 @@
+// The journal: one big panel with four pages. The world stands still while it is open.
+//   Map (M)      the painted map of the age: where Sprig is, the steed, Root Shrines (click a healed one to
+//                travel there), Gloom camps, quests, places, region names. Places not yet seen are under
+//                old parchment. Scroll to zoom, drag to move, right-click to drop a pin.
+//   Quests (J)   the main story and the villagers' jobs, with their steps; pick which one to follow.
+//   Bag (I)      the weapon, armour slots, and everything carried, sorted into bags.
+//   Settings     graphics, mouse, sound, and the keys.
+import { THREE, QUALITY, clamp, TAU } from '../core/engine.js';
+import { ICON } from './icons.js';
+import { ITEMS, CAT_NAMES } from '../game/items.js';
+import { QUESTS, fmt } from '../game/quests.js';
+import { NAMES } from '../game/story.js';
+import { ZONE_NAMES } from '../game/restore.js';
+import { buildMapArt, gloomLayer, fogLayer } from './mapart.js';
+
+const $ = id => document.getElementById(id);
+const TABS = [['map', 'Map', 'M'], ['quests', 'Quests', 'J'], ['bag', 'Bag', 'I'], ['settings', 'Settings', '']];
+const KEYTAB = { KeyM: 'map', KeyJ: 'quests', KeyI: 'bag' };
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// little pictures for things in the bag
+const G = (body) => `<svg viewBox="0 0 32 32">${body}</svg>`;
+const GLYPH = {
+  drop: ICON.drop, seed: ICON.seed, heart: ICON.heart, map: ICON.map, amber: ICON.amber,
+  bread: G('<path d="M5 18 C 5 10 27 10 27 18 L 27 22 C 27 25 5 25 5 22 Z" fill="#e8a24a" stroke="#7a4a18" stroke-width="1.6"/><path d="M10 15 L 12 12 M16 14 L 17 11 M22 15 L 21 12" stroke="#fff2c8" stroke-width="1.6" stroke-linecap="round"/>'),
+  dust: G('<circle cx="11" cy="20" r="4" fill="#b98bff"/><circle cx="20" cy="14" r="5" fill="#8a5ae0"/><circle cx="22" cy="23" r="3" fill="#d6b8ff"/><path d="M8 9 L 9 6 L 10 9 L 13 10 L 10 11 L 9 14 L 8 11 L 5 10 Z" fill="#fff"/>'),
+  hide: G('<path d="M7 8 C 12 5 20 5 25 8 L 26 22 C 22 27 10 27 6 22 Z" fill="#c9a06a" stroke="#6a4a26" stroke-width="1.6"/><path d="M11 12 L 13 15 M17 11 L 18 15 M22 13 L 21 17 M14 19 L 16 22" stroke="#6a4a26" stroke-width="1.6" stroke-linecap="round"/>'),
+  glass: G('<path d="M16 4 L 26 12 L 22 27 L 10 27 L 6 12 Z" fill="#e3a6ff" stroke="#7a3aa8" stroke-width="1.6"/><path d="M16 4 L 16 27 M6 12 L 26 12" stroke="#fff" stroke-opacity=".5" stroke-width="1.2"/>'),
+  shroom: G('<path d="M5 16 C 5 6 27 6 27 16 Z" fill="#8ff0ff" stroke="#2a7a8a" stroke-width="1.6"/><rect x="13" y="16" width="6" height="11" rx="3" fill="#f0f6e8" stroke="#2a7a8a" stroke-width="1.6"/><circle cx="12" cy="11" r="1.6" fill="#fff"/><circle cx="19" cy="10" r="1.3" fill="#fff"/>'),
+  wood: G('<rect x="4" y="11" width="24" height="10" rx="5" fill="#e0a060" stroke="#7a4a18" stroke-width="1.6"/><ellipse cx="25" cy="16" rx="3" ry="5" fill="#ffd28a" stroke="#7a4a18" stroke-width="1.4"/>'),
+  lantern: G('<path d="M16 3 L 16 7" stroke="#6a4a26" stroke-width="2"/><rect x="9" y="7" width="14" height="19" rx="6" fill="#ffb05a" stroke="#8a4a16" stroke-width="1.6"/><path d="M9 13 L 23 13 M9 20 L 23 20" stroke="#8a4a16" stroke-width="1.2"/><circle cx="16" cy="16.5" r="3" fill="#fff3c0"/>'),
+  lure: G('<path d="M6 16 C 10 9 20 9 24 16 C 20 23 10 23 6 16 Z" fill="#ff8a5a" stroke="#8a3a16" stroke-width="1.6"/><path d="M24 16 L 29 12 L 29 20 Z" fill="#ff8a5a" stroke="#8a3a16" stroke-width="1.4"/><circle cx="11" cy="15" r="2" fill="#fff"/>'),
+  shell: G('<path d="M16 5 C 25 5 28 14 24 21 C 20 27 9 27 6 20 C 4 14 9 9 15 11 C 20 13 19 19 15 19" fill="#ffe9a8" stroke="#8a6a26" stroke-width="1.6"/><path d="M16 15 L 17 13 L 18 15 L 20 15.5 L 18 16.5 L 17 18 L 16 16.5 L 14 15.5 Z" fill="#fff"/>'),
+  stone: G('<ellipse cx="16" cy="17" rx="11" ry="9" fill="#a6e3c8" stroke="#3a7a5a" stroke-width="1.6"/><path d="M12 18 C 12 13 20 13 20 18 C 20 22 12 22 12 18 Z M13 13 L 14 10 L 16 12 L 18 10 L 19 13" fill="none" stroke="#3a7a5a" stroke-width="1.4"/>'),
+  sword: ICON.sword
+};
+
+export class Journal {
+  constructor(app) {
+    this.app = app; this.tab = 'map'; this.isOpen = false; this.from = 'play';
+    const el = this.el = document.createElement('div'); el.id = 'journal'; el.className = 'hidden';
+    el.innerHTML = `
+      <div class="jFrame">
+        <div class="jTabs">${TABS.map(([id, name, k]) => `<button class="jTab" data-tab="${id}">${k ? `<kbd>${k}</kbd>` : ''}${name}</button>`).join('')}
+          <button class="jClose" id="jClose"><kbd>Esc</kbd>Close</button></div>
+        <div class="jBody">
+          <section class="jPage" id="jp-map">
+            <div class="mapWrap" id="jmWrap"><canvas id="jmC"></canvas><div class="mapTip hidden" id="jmTip"></div><div class="mapAsk hidden" id="jmAsk"></div><div class="mapBusy" id="jmBusy">Drawing the map…</div></div>
+            <aside class="mapSide">
+              <div class="msEra"><b id="jmEra"></b><span id="jmYear"></span></div>
+              <div class="msHere"><small>You are in</small><b id="jmRegion"></b></div>
+              <div class="msStats">
+                <div><span>Explored</span><b id="jmExpl">0%</b></div>
+                <div><span>Root Shrines healed</span><b id="jmShr">0</b></div>
+                <div><span>Timeseeds carried</span><b id="jmSeeds">0</b></div>
+              </div>
+              <div class="msQuest" id="jmQuest"></div>
+              <div class="msLegend" id="jmLegend"></div>
+              <div class="msHelp">Scroll to zoom · drag to move<br>Click a <b>healed shrine</b> to travel there<br>Right-click to drop a pin</div>
+              <button class="jBtn" id="jmCentre">Centre on Sprig</button>
+            </aside>
+          </section>
+          <section class="jPage" id="jp-quests"><div class="qList" id="jqList"></div><div class="qDetail" id="jqDetail"></div></section>
+          <section class="jPage" id="jp-bag"><div class="bagSide" id="jbSide"></div><div class="bagMain"><div class="bagCats" id="jbCats"></div><div class="bagGrid" id="jbGrid"></div></div><div class="bagInfo" id="jbInfo"></div></section>
+          <section class="jPage" id="jp-settings"><div class="setCol" id="jsCol"></div><div class="keysCol" id="jsKeys"></div></section>
+        </div>
+      </div>`;
+    document.body.appendChild(el);
+    el.querySelectorAll('.jTab').forEach(b => b.onclick = () => this.setTab(b.dataset.tab));
+    $('jClose').onclick = () => this.close();
+    // the map
+    this.cv = $('jmC'); this.ctx = this.cv.getContext('2d');
+    this.view = { cx: 0, cz: 0, zoom: 0.3 }; this.hits = []; this.dirty = true; this.drag = null;
+    this.mapEvents();
+    $('jmCentre').onclick = () => { const P = app.player.pos; this.view.cx = P.x; this.view.cz = P.z; this.dirty = true; };
+    this.qSel = null; this.bagCat = 'all'; this.bagSel = null;
+  }
+
+  // ---------- open, close, pages ----------
+  open(tab, from = 'play') {
+    const app = this.app;
+    if (this.isOpen) { this.setTab(tab); return; }
+    this.isOpen = true; this.from = from; this.prevState = app.state; app.state = 'menu';
+    app.input.wantLock = false; app.input.unlock();
+    if (app.hud) { app.hud.prompt(null); app.hud.root.classList.add('cine'); }
+    this.el.classList.remove('hidden'); requestAnimationFrame(() => this.el.classList.add('on'));
+    // the map opens over where Sprig stands
+    const P = app.player.pos; this.view.cx = P.x; this.view.cz = P.z; this.fogVer = -1; this.gloom = null;
+    this.setTab(tab || this.tab);
+    app.bus.emit('journal', { open: true });
+  }
+  close() {
+    if (!this.isOpen) return;
+    const app = this.app; this.isOpen = false;
+    this.el.classList.remove('on'); this.el.classList.add('hidden'); this.hideAsk();
+    app.bus.emit('journal', { open: false });
+    if (app.hud) app.hud.root.classList.remove('cine');
+    if (this.from === 'title') { app.state = 'title'; app.showTitle(); return; }
+    app.state = 'play'; app.input.wantLock = true; app.input.lock();
+  }
+  setTab(tab) {
+    this.tab = tab;
+    this.el.querySelectorAll('.jTab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    this.el.querySelectorAll('.jPage').forEach(p => p.classList.toggle('on', p.id === 'jp-' + tab));
+    this.app.bus.emit('uiTab');
+    if (tab === 'map') { this.mapInfo(); this.dirty = true; this.ensureArt(); }
+    if (tab === 'quests') this.renderQuests();
+    if (tab === 'bag') this.renderBag();
+    if (tab === 'settings') this.renderSettings();
+  }
+  // every frame while open (keys; the map's moving bits)
+  update(dt) {
+    const I = this.app.input;
+    if (I.pressed('Escape')) { this.close(); return; }
+    for (const k in KEYTAB) if (I.pressed(k)) { if (this.tab === KEYTAB[k]) this.close(); else this.setTab(KEYTAB[k]); return; }
+    if (I.pressed('Tab')) { const i = TABS.findIndex(t => t[0] === this.tab); this.setTab(TABS[(i + 1) % TABS.length][0]); return; }
+    if (this.tab === 'map') {
+      this.pulse = (this.pulse || 0) + dt; this.redrawT = (this.redrawT || 0) - dt;
+      if (this.dirty || this.redrawT <= 0) { this.redrawT = 0.08; this.drawMap(); }
+    }
+  }
+
+  // ---------- the map ----------
+  ensureArt() {
+    if (this.artP) return;
+    const info = this.info = this.app.era.mapInfo(); info.getColors = () => this.app.era.mapColors;
+    this.artP = buildMapArt(info, (p) => { $('jmBusy').textContent = `Drawing the map… ${Math.round(p * 100)}%`; })
+      .then(cv => { this.art = cv; $('jmBusy').classList.add('hidden'); this.dirty = true; })
+      .catch(e => { $('jmBusy').textContent = 'The map could not be drawn'; console.warn(e); });
+  }
+  mapInfo() {
+    const app = this.app, E = app.era, S = app.prog, rs = app.restore;
+    if (!this.info) { this.info = E.mapInfo(); this.info.getColors = () => E.mapColors; }
+    $('jmEra').textContent = E.name; $('jmYear').textContent = E.year;
+    $('jmRegion').textContent = E.regionTitle(E.regionName(app.player.pos.x, app.player.pos.z))[0];
+    $('jmExpl').textContent = Math.round(app.explore.share(this.info.half) * 100) + '%';
+    $('jmShr').textContent = `${rs.count()} / ${Object.keys(ZONE_NAMES).length}`;
+    $('jmSeeds').textContent = S.items.timeseed || 0;
+    const id = app.quests.tracked();
+    $('jmQuest').innerHTML = id ? `<small>${QUESTS[id].kind === 'main' ? 'Following' : 'Job'}</small><b>${esc(QUESTS[id].title)}</b><span>${fmt(app.quests.stepText(id))}</span>` : '<small>No quest followed</small>';
+    if (!this.legendDone) {
+      this.legendDone = true;
+      const L = [['hero', 'Sprig'], ['quest', 'Quest'], ['shrineHealed', 'Healed shrine (travel)'], ['shrine', 'Shrine in the Gloom'], ['camp', 'Gloom creatures'], ['steed', 'Glimmerhorn'], ['pin', 'Your pin']];
+      $('jmLegend').innerHTML = L.map(([k, n]) => `<div><canvas data-g="${k}" width="44" height="44"></canvas><span>${n}</span></div>`).join('');
+      $('jmLegend').querySelectorAll('canvas').forEach(c => { const x = c.getContext('2d'); const k = c.dataset.g; glyph(x, k === 'shrineHealed' ? 'shrine' : k, 22, 22, 13, { healed: k === 'shrineHealed', rot: 0 }); });
+    }
+  }
+  mapEvents() {
+    const cv = this.cv, V = this.view;
+    const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    cv.addEventListener('wheel', (e) => {
+      e.preventDefault(); this.hideAsk();
+      const [mx, my] = pos(e), [wx, wz] = this.toWorld(mx, my), f = Math.exp(-Math.sign(e.deltaY) * 0.18);
+      V.zoom = clamp(V.zoom * f, this.minZoom(), 1.4);
+      // keep the point under the mouse where it is
+      V.cx = wx - (mx - this.W / 2) / V.zoom; V.cz = wz - (my - this.H / 2) / V.zoom; this.clampView(); this.dirty = true;
+    }, { passive: false });
+    cv.addEventListener('mousedown', (e) => { if (e.button === 0) { const [x, y] = pos(e); this.drag = { x, y, cx: V.cx, cz: V.cz, moved: false }; } });
+    addEventListener('mousemove', (e) => {
+      if (!this.isOpen || this.tab !== 'map') return;
+      const [x, y] = pos(e);
+      if (this.drag) {
+        const dx = x - this.drag.x, dy = y - this.drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 4) { this.drag.moved = true; this.hideAsk(); }
+        if (this.drag.moved) { V.cx = this.drag.cx - dx / V.zoom; V.cz = this.drag.cz - dy / V.zoom; this.clampView(); this.dirty = true; }
+      }
+      this.hover(x, y);
+    });
+    addEventListener('mouseup', (e) => {
+      if (!this.drag) return;
+      const d = this.drag; this.drag = null;
+      if (!d.moved && e.button === 0) { const [x, y] = pos(e); this.click(x, y); }
+    });
+    cv.addEventListener('contextmenu', (e) => { e.preventDefault(); const [x, y] = pos(e); this.pin(x, y); });
+  }
+  minZoom() { return Math.min(this.W, this.H) / ((this.info ? this.info.half : 1600) * 2.05); }
+  clampView() { const h = this.info ? this.info.half : 1600; this.view.cx = clamp(this.view.cx, -h, h); this.view.cz = clamp(this.view.cz, -h, h); }
+  toScreen(x, z) { const V = this.view; return [this.W / 2 + (x - V.cx) * V.zoom, this.H / 2 + (z - V.cz) * V.zoom]; }
+  toWorld(sx, sy) { const V = this.view; return [V.cx + (sx - this.W / 2) / V.zoom, V.cz + (sy - this.H / 2) / V.zoom]; }
+  // everything that has a marker on the map right now
+  markers() {
+    const app = this.app, E = app.era, S = app.prog, X = app.explore, rs = app.restore, out = [];
+    for (const p of this.info.places) {
+      if (!p.always && !X.seen(p.x, p.z)) continue;
+      let kind = p.icon, sub = p.sub || '';
+      if (p.icon === 'boss') { const freed = S.flags.gloamhorn; kind = freed ? 'bossFree' : 'boss'; sub = freed ? 'Glimmerhorn is free again' : 'Gloamhorn waits here'; }
+      out.push({ kind, x: p.x, z: p.z, r: p.always ? 15 : 11, name: p.name, sub });
+    }
+    for (const id in E.shrines) {
+      const s = E.shrines[id], healed = rs.healed(id);
+      if (!healed && !X.seen(s.x, s.z)) continue;
+      const sealed = !healed && rs.sealed(id);
+      out.push({ kind: 'shrine', healed, sealed, x: s.x, z: s.z, r: 11, id, name: 'Root Shrine · ' + (ZONE_NAMES[id] || id),
+        sub: healed ? 'Healed · click to travel here' : sealed ? 'Black thorns: drive the Gloom creatures away first' : 'Plant a Timeseed here to heal it', travel: healed });
+    }
+    for (const c of app.spawner.camps) {
+      if (c.cleared || (S.cleared && S.cleared[c.id]) || (c.zone && E.isHealed(c.zone)) || !X.seen(c.x, c.z)) continue;
+      out.push({ kind: 'camp', x: c.x, z: c.z, r: 8, name: 'Gloom creatures', sub: 'A camp of ' + c.list.map(([k, n]) => n + ' ' + k + (n > 1 ? 's' : '')).join(', ') });
+    }
+    const tr = app.quests.tracked();
+    for (const id of app.quests.active()) {
+      const st = QUESTS[id].steps[S.quests[id].step]; if (!st || !st.where) continue;
+      const w = st.where(app); if (!w) continue;
+      out.push({ kind: 'quest', side: QUESTS[id].kind !== 'main', tracked: id === tr, x: w[0], z: w[1], r: id === tr ? 13 : 10, name: QUESTS[id].title, sub: fmt(app.quests.stepText(id)), quest: id });
+    }
+    if (S.pin) out.push({ kind: 'pin', x: S.pin[0], z: S.pin[1], r: 10, name: 'Your pin', sub: 'Right-click it to take it away' });
+    const m = app.riding && app.riding.mount;
+    if (m && !app.player.ride) out.push({ kind: 'steed', x: m.pos.x, z: m.pos.z, r: 10, name: 'Glimmerhorn', sub: 'Press H to call him' });
+    out.push({ kind: 'hero', x: app.player.pos.x, z: app.player.pos.z, r: 12, rot: Math.PI - app.player.yaw, name: 'Sprig', sub: app.player.ride ? 'Riding Glimmerhorn' : 'You are here' });
+    return out;
+  }
+  drawMap() {
+    this.dirty = false;
+    const cv = this.cv, wrap = $('jmWrap'), dpr = Math.min(2, devicePixelRatio || 1);
+    const W = this.W = wrap.clientWidth, H = this.H = wrap.clientHeight; if (!W || !H) return;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    if (!this.zoomSet) { this.zoomSet = true; this.view.zoom = Math.max(this.minZoom(), W / 1500); }
+    this.view.zoom = Math.max(this.view.zoom, this.minZoom());
+    const ctx = this.ctx, info = this.info, app = this.app; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#d6c49e'; ctx.fillRect(0, 0, W, H);
+    const { x0, size } = info.box, [ax, ay] = this.toScreen(x0, x0), sz = size * this.view.zoom;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    if (this.art) {
+      ctx.drawImage(this.art, ax, ay, sz, sz);
+      if (!this.gloom) this.gloom = gloomLayer(info);
+      ctx.drawImage(this.gloom, ax, ay, sz, sz);
+    }
+    if (this.fogVer !== app.explore.ver) { this.fogVer = app.explore.ver; this.fog = fogLayer(app.explore); }
+    ctx.drawImage(this.fog, ax, ay, sz, sz);
+    // the names of regions found
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const [id, x, z] of info.regions) {
+      if (!app.prog.found[id]) continue;
+      const [sx, sy] = this.toScreen(x, z), fs = clamp(11 + this.view.zoom * 9, 11, 22);
+      label(ctx, app.era.regionTitle(id)[0].toUpperCase(), sx, sy, fs, 'rgba(255, 250, 235, .92)');
+    }
+    // markers
+    this.hits = [];
+    const list = this.markers(), pz = 0.75 + Math.sin(this.pulse * 4) * 0.12;
+    for (const m of list) {
+      const [sx, sy] = this.toScreen(m.x, m.z); if (sx < -30 || sy < -30 || sx > W + 30 || sy > H + 30) continue;
+      if (m.kind === 'hero') { ctx.beginPath(); ctx.arc(sx, sy, m.r * 1.8 * pz, 0, TAU); ctx.fillStyle = 'rgba(255, 214, 107, .25)'; ctx.fill(); }
+      if (m.kind === 'quest' && m.tracked) { ctx.beginPath(); ctx.arc(sx, sy, m.r * 1.7 * pz, 0, TAU); ctx.strokeStyle = 'rgba(255, 214, 107, .7)'; ctx.lineWidth = 2; ctx.stroke(); }
+      glyph(ctx, m.kind, sx, sy, m.r, m);
+      if (m.kind === 'village' || m.kind === 'tree') label(ctx, m.name, sx, sy + m.r + 11, 12, '#fff6dc', true);
+      this.hits.push({ m, x: sx, y: sy, r: m.r + 4 });
+    }
+    // a soft dark edge
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.75);
+    g.addColorStop(0, 'rgba(20, 12, 4, 0)'); g.addColorStop(1, 'rgba(20, 12, 4, .45)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  hitAt(x, y) { let best = null, bd = 1e9; for (let i = this.hits.length - 1; i >= 0; i--) { const h = this.hits[i], d = Math.hypot(h.x - x, h.y - y); if (d < h.r && d < bd) { bd = d; best = h; } } return best; }
+  hover(x, y) {
+    const tip = $('jmTip'), h = this.hitAt(x, y);
+    this.cv.style.cursor = h && h.m.travel ? 'pointer' : this.drag && this.drag.moved ? 'grabbing' : 'grab';
+    if (!h) { tip.classList.add('hidden'); return; }
+    tip.innerHTML = `<b>${esc(h.m.name)}</b>${h.m.sub ? `<span>${h.m.sub}</span>` : ''}`;
+    tip.classList.remove('hidden'); tip.style.left = (h.x + 16) + 'px'; tip.style.top = (h.y - 10) + 'px';
+  }
+  click(x, y) {
+    const h = this.hitAt(x, y);
+    if (h && h.m.travel) this.ask(h); else this.hideAsk();
+  }
+  ask(h) {
+    const el = $('jmAsk'), app = this.app, why = app.travelBlocked();
+    el.innerHTML = why ? `<b>${esc(h.m.name.replace('Root Shrine · ', ''))}</b><span>${why}</span><div><button class="jBtn" data-a="no">OK</button></div>`
+      : `<b>Travel to ${esc(h.m.name.replace('Root Shrine · ', ''))}?</b><span>Sprig steps into the roots and comes out at the shrine.</span><div><button class="jBtn gold" data-a="go">Travel</button><button class="jBtn" data-a="no">Cancel</button></div>`;
+    el.classList.remove('hidden'); el.style.left = clamp(h.x + 18, 10, this.W - 260) + 'px'; el.style.top = clamp(h.y - 30, 10, this.H - 130) + 'px';
+    el.querySelectorAll('button').forEach(b => b.onclick = () => { this.hideAsk(); if (b.dataset.a === 'go') { this.close(); app.travel(h.m.id); } });
+  }
+  hideAsk() { const el = $('jmAsk'); if (el) el.classList.add('hidden'); }
+  pin(x, y) {
+    const S = this.app.prog, h = this.hitAt(x, y);
+    if (h && h.m.kind === 'pin') S.pin = null;
+    else { const [wx, wz] = this.toWorld(x, y); S.pin = [Math.round(wx), Math.round(wz)]; }
+    this.app.bus.emit('uiClick'); this.dirty = true;
+  }
+  // open the map over a point (a quest's "Show on map")
+  showAt(x, z) { this.setTab('map'); this.view.cx = x; this.view.cz = z; this.clampView(); this.dirty = true; }
+
+  // ---------- quests ----------
+  renderQuests() {
+    const app = this.app, S = app.prog.quests, Q = app.quests, tr = Q.tracked();
+    const ids = Object.keys(S).filter(id => QUESTS[id]);
+    const main = ids.filter(id => !S[id].done && QUESTS[id].kind === 'main'), side = ids.filter(id => !S[id].done && QUESTS[id].kind !== 'main'), done = ids.filter(id => S[id].done);
+    if (!this.qSel || !S[this.qSel]) this.qSel = tr || main[0] || side[0] || done[0] || null;
+    const item = (id) => `<button class="qItem ${id === this.qSel ? 'on' : ''} ${S[id].done ? 'done' : ''} ${QUESTS[id].kind}" data-q="${id}">${id === tr ? '<i class="qPin"></i>' : ''}<b>${esc(QUESTS[id].title)}</b><span>${S[id].done ? 'Finished' : fmt(Q.stepText(id))}</span></button>`;
+    const sec = (name, list) => list.length ? `<h4>${name}</h4>` + list.map(item).join('') : '';
+    $('jqList').innerHTML = (sec('Main story', main) + sec('Jobs', side) + sec('Finished', done)) || '<p class="empty">No quests yet. Talk to the people of Mossbrook.</p>';
+    $('jqList').querySelectorAll('.qItem').forEach(b => b.onclick = () => { this.qSel = b.dataset.q; app.bus.emit('uiClick'); this.renderQuests(); });
+    const id = this.qSel, D = $('jqDetail');
+    if (!id) { D.innerHTML = ''; return; }
+    const q = S[id], QD = QUESTS[id], giver = QD.giver && NAMES[QD.giver];
+    const steps = QD.steps.map((st, i) => {
+      if (i < q.step || q.done) return `<li class="done">${fmt(typeof st.text === 'function' ? 'Done' : st.text)}</li>`;
+      if (i === q.step) return `<li class="now">${fmt(Q.stepText(id))}</li>`;
+      return '';
+    }).join('') + (!q.done && q.step < QD.steps.length - 1 ? '<li class="later">…</li>' : '');
+    const R = QD.reward || {}, rw = []; if (R.amber) rw.push(`${R.amber} Amber`); for (const k in R.items || {}) rw.push(`${R.items[k]}× ${ITEMS[k] ? ITEMS[k].name : k}`);
+    const w = !q.done && QD.steps[q.step] && QD.steps[q.step].where ? QD.steps[q.step].where(app) : null;
+    D.innerHTML = `<small class="qKind">${QD.kind === 'main' ? 'Main quest' : 'Job' + (giver ? ' for ' + esc(giver.name) : '')}</small>
+      <h3>${esc(QD.title)}</h3><p class="qDesc">${fmt(QD.desc || '')}</p>
+      <ul class="qSteps">${steps}</ul>
+      ${rw.length ? `<div class="qReward"><small>Reward</small>${rw.join(' · ')}</div>` : ''}
+      <div class="qBtns">${!q.done && id !== tr ? '<button class="jBtn gold" data-a="track">Follow this quest</button>' : ''}${!q.done && id === tr ? '<span class="qFollow">You are following this quest</span>' : ''}${w ? '<button class="jBtn" data-a="map">Show on map</button>' : ''}</div>`;
+    D.querySelectorAll('button').forEach(b => b.onclick = () => {
+      app.bus.emit('uiClick');
+      if (b.dataset.a === 'track') { app.prog.track = id; Q.refresh(); this.renderQuests(); }
+      if (b.dataset.a === 'map' && w) this.showAt(w[0], w[1]);
+    });
+  }
+
+  // ---------- the bag ----------
+  renderBag() {
+    const app = this.app, S = app.prog;
+    // the hero's gear
+    const W = { sproutblade: { name: 'Sproutblade', desc: 'A wooden blade with a living sprout in its hilt. Bramble woke it with a spark of the Heartling. Three quick cuts, a charged spin (hold the right button), and the Bramble Line (Q) that roots Gloom creatures to the spot.', stats: [['Damage', '14 to 34'], ['Element', 'Bloom'], ['Charged', 'Spin, 46']] } };
+    const wp = W[S.weapon] || { name: S.weapon, desc: '', stats: [] };
+    const slot = (k, n) => `<div class="aSlot"><i></i><span>${n}</span><small>${S.equip && S.equip[k] ? esc(S.equip[k]) : 'Empty'}</small></div>`;
+    $('jbSide').innerHTML = `
+      <div class="money"><div>${ICON.amber}<b>${S.amber}</b><span>Amber</span></div><div>${ICON.seed}<b>${S.items.timeseed || 0}</b><span>Timeseeds</span></div></div>
+      <h4>Weapon</h4><div class="wCard"><div class="wPic">${ICON.sword}</div><div><b>${esc(wp.name)}</b><span>${wp.stats.map(([a, b]) => `${a} <em>${b}</em>`).join(' · ')}</span></div></div>
+      <h4>Armor</h4><div class="aSlots">${slot('head', 'Head')}${slot('chest', 'Chest')}${slot('legs', 'Legs')}${slot('feet', 'Feet')}</div>
+      <p class="aNote">No armor found yet.</p>`;
+    // the bags
+    const have = Object.keys(S.items).filter(k => S.items[k] > 0 && ITEMS[k]);
+    const cats = ['all', ...['consumables', 'materials', 'seeds', 'quest', 'collectibles'].filter(c => have.some(k => ITEMS[k].cat === c))];
+    if (!cats.includes(this.bagCat)) this.bagCat = 'all';
+    $('jbCats').innerHTML = cats.map(c => `<button class="bCat ${c === this.bagCat ? 'on' : ''}" data-c="${c}">${c === 'all' ? 'Everything' : CAT_NAMES[c]}</button>`).join('');
+    $('jbCats').querySelectorAll('.bCat').forEach(b => b.onclick = () => { this.bagCat = b.dataset.c; app.bus.emit('uiClick'); this.renderBag(); });
+    const list = have.filter(k => this.bagCat === 'all' || ITEMS[k].cat === this.bagCat);
+    if (!list.includes(this.bagSel)) this.bagSel = list[0] || null;
+    const cells = list.map(k => `<button class="bItem ${k === this.bagSel ? 'on' : ''}" data-k="${k}" style="--c:${ITEMS[k].color}">${GLYPH[ITEMS[k].icon] || G(`<circle cx="16" cy="16" r="10" fill="${ITEMS[k].color}"/>`)}<b>${S.items[k]}</b></button>`);
+    while (cells.length < 24) cells.push('<div class="bItem empty"></div>');
+    $('jbGrid').innerHTML = cells.join('');
+    $('jbGrid').querySelectorAll('.bItem[data-k]').forEach(b => b.onclick = () => { this.bagSel = b.dataset.k; app.bus.emit('uiClick'); this.renderBag(); });
+    const I = this.bagSel && ITEMS[this.bagSel];
+    $('jbInfo').innerHTML = I ? `<div class="biPic" style="--c:${I.color}">${GLYPH[I.icon] || ''}</div><small>${CAT_NAMES[I.cat]}</small><h3>${esc(I.name)}</h3><p>${esc(I.desc)}</p><div class="biN">You have <b>${S.items[this.bagSel]}</b></div>`
+      : `<div class="biPic">${ICON.bag}</div><h3>Your bag</h3><p>Things you find, buy and win go here. Gloom creatures drop materials; Marigold buys them in Mossbrook.</p>`;
+  }
+
+  // ---------- settings ----------
+  renderSettings() {
+    const app = this.app, st = app.settings;
+    const qBtns = Object.keys(QUALITY).map(k => `<button class="jBtn ${st.quality === k ? 'gold' : ''}" data-q="${k}">${QUALITY[k].name}</button>`).join('');
+    const changed = st.quality !== app.q;
+    $('jsCol').innerHTML = `
+      <h4>Graphics</h4><div class="sRow qRow">${qBtns}</div>
+      <p class="sNote ${changed ? 'warn' : ''}">${changed ? 'The new quality is used after the game reloads.' : 'Lower quality runs faster on older computers.'}</p>
+      ${changed ? '<button class="jBtn gold" id="jsReload">Save and reload now</button>' : ''}
+      <h4>Mouse</h4>
+      <label class="sRow"><span>Mouse speed</span><input type="range" id="jsSens" min="0.3" max="2.5" step="0.05" value="${st.sens}"><b id="jsSensV">${(+st.sens).toFixed(2)}</b></label>
+      <label class="sRow"><span>Turn the mouse up and down the other way</span><input type="checkbox" id="jsInv" ${st.invertY ? 'checked' : ''}></label>
+      <h4>Sound</h4>
+      <label class="sRow"><span>Sound effects</span><input type="range" id="jsVol" min="0" max="1" step="0.05" value="${st.volume}"><b id="jsVolV">${Math.round(st.volume * 100)}%</b></label>
+      <label class="sRow"><span>Music</span><input type="range" id="jsMus" min="0" max="1" step="0.05" value="${st.music}"><b id="jsMusV">${Math.round(st.music * 100)}%</b></label>
+      <h4>Game</h4>
+      <div class="sRow"><button class="jBtn" id="jsSave">Save the game now</button><span class="sNote" id="jsSaved">The game also saves by itself every half minute.</span></div>`;
+    $('jsCol').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { st.quality = b.dataset.q; app.applySettings(); app.bus.emit('uiClick'); this.renderSettings(); });
+    const rl = $('jsReload'); if (rl) rl.onclick = () => { if (app.state !== 'title') app.save(); app.applySettings(); location.reload(); };
+    $('jsSens').oninput = (e) => { st.sens = +e.target.value; $('jsSensV').textContent = st.sens.toFixed(2); app.applySettings(); };
+    $('jsInv').onchange = (e) => { st.invertY = e.target.checked; app.applySettings(); };
+    $('jsVol').oninput = (e) => { st.volume = +e.target.value; $('jsVolV').textContent = Math.round(st.volume * 100) + '%'; app.applySettings(); };
+    $('jsVol').onchange = () => app.bus.emit('uiClick');
+    $('jsMus').oninput = (e) => { st.music = +e.target.value; $('jsMusV').textContent = Math.round(st.music * 100) + '%'; app.applySettings(); };
+    $('jsSave').onclick = () => { app.save(); $('jsSaved').textContent = 'Saved.'; app.bus.emit('uiClick'); };
+    const K = [['W A S D', 'Walk'], ['Mouse', 'Look around'], ['Space', 'Jump · again in the air to jump twice · hold to glide'], ['Shift', 'Dash · hold to sprint'], ['Left button', 'Attack (keep clicking for a combo)'], ['Right button', 'Hold for a charged spin'], ['Q', 'Bramble Line: roots Gloom creatures'], ['R', 'Drink a Dew Tonic'], ['E', 'Talk · read · plant · rest · ride · climb down'], ['H', 'Call Glimmerhorn'], ['M', 'Map'], ['J', 'Quests'], ['I', 'Bag'], ['Esc', 'Menu · skip a film · close this book']];
+    $('jsKeys').innerHTML = `<h4>Keys</h4><table>${K.map(([k, d]) => `<tr><td><kbd>${k}</kbd></td><td>${d}</td></tr>`).join('')}</table>`;
+  }
+}
+
+// ---------- drawing ----------
+function label(ctx, text, x, y, size, color, small) {
+  ctx.save();
+  ctx.font = `${small ? 800 : 700} ${size}px ${small ? "'Nunito', sans-serif" : "'Cinzel', Georgia, serif"}`;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = small ? '0.5px' : (size * 0.18).toFixed(1) + 'px';
+  ctx.lineJoin = 'round'; ctx.lineWidth = small ? 3.5 : 4; ctx.strokeStyle = 'rgba(28, 18, 8, .72)'; ctx.strokeText(text, x, y);
+  ctx.fillStyle = color; ctx.fillText(text, x, y);
+  ctx.restore();
+}
+function token(ctx, s, fill, ring = '#2a1a08') {
+  ctx.beginPath(); ctx.arc(0, 0, s, 0, TAU); ctx.fillStyle = fill; ctx.fill();
+  ctx.lineWidth = Math.max(1.6, s * 0.17); ctx.strokeStyle = ring; ctx.stroke();
+}
+function antlers(ctx, s, col) {
+  ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.4, s * 0.16); ctx.lineCap = 'round';
+  for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(k * s * 0.15, s * 0.45); ctx.quadraticCurveTo(k * s * 0.2, -s * 0.1, k * s * 0.55, -s * 0.55); ctx.moveTo(k * s * 0.22, 0.05 * s); ctx.lineTo(k * s * 0.6, -s * 0.05); ctx.moveTo(k * s * 0.35, -s * 0.28); ctx.lineTo(k * s * 0.2, -s * 0.6); ctx.stroke(); }
+}
+export function glyph(ctx, kind, x, y, s, o = {}) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.shadowColor = 'rgba(0, 0, 0, .35)'; ctx.shadowBlur = s * 0.4; ctx.shadowOffsetY = s * 0.12;
+  switch (kind) {
+    case 'hero': {
+      ctx.rotate(o.rot || 0);
+      ctx.beginPath(); ctx.moveTo(0, -s * 1.05); ctx.lineTo(s * 0.78, s * 0.8); ctx.lineTo(0, s * 0.38); ctx.lineTo(-s * 0.78, s * 0.8); ctx.closePath();
+      ctx.fillStyle = '#ffd66b'; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.lineWidth = 2.2; ctx.strokeStyle = '#3a2208'; ctx.stroke();
+      break;
+    }
+    case 'village': {
+      token(ctx, s, '#fff3d6'); ctx.shadowColor = 'transparent';
+      ctx.beginPath(); ctx.moveTo(-s * 0.5, s * 0.45); ctx.lineTo(-s * 0.5, -s * 0.05); ctx.lineTo(0, -s * 0.5); ctx.lineTo(s * 0.5, -s * 0.05); ctx.lineTo(s * 0.5, s * 0.45); ctx.closePath();
+      ctx.fillStyle = '#d0703a'; ctx.fill(); ctx.fillStyle = '#5a2a10'; ctx.fillRect(-s * 0.12, s * 0.1, s * 0.24, s * 0.35);
+      break;
+    }
+    case 'tree': {
+      token(ctx, s, '#ffe08a', '#6a4010'); ctx.shadowColor = 'transparent';
+      ctx.fillStyle = '#7a4a26'; ctx.fillRect(-s * 0.1, -s * 0.05, s * 0.2, s * 0.6);
+      ctx.beginPath(); ctx.arc(0, -s * 0.22, s * 0.48, 0, TAU); ctx.fillStyle = '#3f9a4a'; ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -s * 0.12, s * 0.12, 0, TAU); ctx.fillStyle = '#c070ff'; ctx.fill();
+      break;
+    }
+    case 'shrine': {
+      if (o.healed) {
+        token(ctx, s, '#d8ffa8', '#2a5a1a'); ctx.shadowColor = 'transparent';
+        ctx.fillStyle = '#3a9a3a'; ctx.beginPath(); ctx.ellipse(-s * 0.22, -s * 0.1, s * 0.28, s * 0.14, -0.6, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(s * 0.22, -s * 0.18, s * 0.28, s * 0.14, 0.6, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#3a9a3a'; ctx.lineWidth = s * 0.14; ctx.beginPath(); ctx.moveTo(0, s * 0.5); ctx.lineTo(0, -s * 0.15); ctx.stroke();
+      } else {
+        token(ctx, s, '#5a2496', '#1c0830'); ctx.shadowColor = 'transparent';
+        ctx.beginPath(); ctx.moveTo(0, -s * 0.5); ctx.lineTo(s * 0.36, 0); ctx.lineTo(0, s * 0.5); ctx.lineTo(-s * 0.36, 0); ctx.closePath(); ctx.fillStyle = '#d8a8ff'; ctx.fill();
+        if (o.sealed) { ctx.strokeStyle = '#1c0830'; ctx.lineWidth = s * 0.12; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; ctx.beginPath(); ctx.moveTo(Math.cos(a) * s * 0.95, Math.sin(a) * s * 0.95); ctx.lineTo(Math.cos(a) * s * 1.35, Math.sin(a) * s * 1.35); ctx.stroke(); } }
+      }
+      break;
+    }
+    case 'boss': token(ctx, s, '#7a2a6a', '#240818'); ctx.shadowColor = 'transparent'; antlers(ctx, s, '#f0d8ff'); break;
+    case 'bossFree': token(ctx, s, '#ffe6a0', '#6a4010'); ctx.shadowColor = 'transparent'; antlers(ctx, s, '#8a5a1a'); break;
+    case 'steed': token(ctx, s, '#fff4d6', '#6a4010'); ctx.shadowColor = 'transparent'; antlers(ctx, s, '#8a5a1a'); break;
+    case 'camp': {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, r = i % 2 ? s * 0.5 : s; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      ctx.closePath(); ctx.fillStyle = '#b02a7a'; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.lineWidth = 1.6; ctx.strokeStyle = '#2a0618'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.28, 0, TAU); ctx.fillStyle = '#ffd0f0'; ctx.fill();
+      break;
+    }
+    case 'quest': {
+      const c = o.side ? '#8fdcff' : '#ffd66b';
+      ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.8, 0); ctx.lineTo(0, s); ctx.lineTo(-s * 0.8, 0); ctx.closePath();
+      ctx.fillStyle = c; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.lineWidth = 2; ctx.strokeStyle = '#2a1a08'; ctx.stroke();
+      ctx.fillStyle = '#2a1a08'; ctx.fillRect(-s * 0.09, -s * 0.5, s * 0.18, s * 0.58); ctx.fillRect(-s * 0.09, s * 0.22, s * 0.18, s * 0.18);
+      break;
+    }
+    case 'pin': {
+      ctx.beginPath(); ctx.moveTo(0, s * 1.1); ctx.bezierCurveTo(-s * 0.2, s * 0.4, -s * 0.75, s * 0.1, -s * 0.75, -s * 0.35); ctx.arc(0, -s * 0.35, s * 0.75, Math.PI, 0); ctx.bezierCurveTo(s * 0.75, s * 0.1, s * 0.2, s * 0.4, 0, s * 1.1);
+      ctx.fillStyle = '#ff5d6e'; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.lineWidth = 1.8; ctx.strokeStyle = '#4a0a14'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -s * 0.35, s * 0.28, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
+      break;
+    }
+    default: {
+      const P = { stump: ['#b0804e', '#3a2410'], ruins: ['#d4d0c4', '#4a463c'], fall: ['#bfeeff', '#1a5a8a'], isle: ['#f4dc96', '#6a5420'], farm: ['#ffe08a', '#7a5a10'], cave: ['#6a6070', '#1a141e'], vortex: ['#6a2aa8', '#1c0830'] }[kind] || ['#eee', '#333'];
+      token(ctx, s, P[0], P[1]); ctx.shadowColor = 'transparent'; ctx.fillStyle = P[1]; ctx.strokeStyle = P[1]; ctx.lineWidth = Math.max(1.4, s * 0.15);
+      if (kind === 'stump') { ctx.beginPath(); ctx.ellipse(0, 0, s * 0.42, s * 0.3, 0, 0, TAU); ctx.fill(); }
+      else if (kind === 'ruins') { for (const dx of [-0.35, 0, 0.35]) ctx.fillRect(dx * s - s * 0.08, -s * 0.4, s * 0.16, s * 0.8); }
+      else if (kind === 'fall') { ctx.beginPath(); ctx.moveTo(0, -s * 0.5); ctx.quadraticCurveTo(s * 0.45, s * 0.1, 0, s * 0.45); ctx.quadraticCurveTo(-s * 0.45, s * 0.1, 0, -s * 0.5); ctx.fill(); }
+      else if (kind === 'isle') { ctx.beginPath(); ctx.arc(0, -s * 0.1, s * 0.3, 0, TAU); ctx.fillStyle = '#3a9a4a'; ctx.fill(); }
+      else if (kind === 'farm') { ctx.beginPath(); ctx.moveTo(0, s * 0.5); ctx.lineTo(0, -s * 0.5); for (let i = 0; i < 3; i++) { ctx.moveTo(0, -s * 0.3 + i * s * 0.25); ctx.lineTo(-s * 0.3, -s * 0.5 + i * s * 0.25); ctx.moveTo(0, -s * 0.3 + i * s * 0.25); ctx.lineTo(s * 0.3, -s * 0.5 + i * s * 0.25); } ctx.stroke(); }
+      else if (kind === 'cave') { ctx.beginPath(); ctx.moveTo(-s * 0.45, s * 0.4); ctx.lineTo(-s * 0.45, 0); ctx.arc(0, 0, s * 0.45, Math.PI, 0); ctx.lineTo(s * 0.45, s * 0.4); ctx.closePath(); ctx.fill(); }
+      else if (kind === 'vortex') { ctx.strokeStyle = '#e0b0ff'; ctx.beginPath(); for (let i = 0; i < 40; i++) { const a = i * 0.42, r = s * 0.06 + i * s * 0.012; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.stroke(); }
+    }
+  }
+  ctx.restore();
+}

@@ -21,7 +21,7 @@ export class TerrainLOD {
       const n = Math.max(1, Math.min(o.workers || 3, (navigator.hardwareConcurrency || 2) - 1));
       for (let i = 0; i < n; i++) {
         const w = makeWorker(); w.busy = 0;
-        w.onmessage = (e) => { w.busy--; const job = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (!job) return; if (job.resolve) job.resolve(e.data.H); else this.done.push([job, e.data]); };
+        w.onmessage = (e) => { w.busy--; const job = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (!job) return; if (job.resolve) job.resolve(e.data.C || e.data.H); else this.done.push([job, e.data]); };
         w.onerror = (err) => { console.warn('terrain worker failed, building on the page instead', err.message || err); this.workers = []; };
         this.workers.push(w);
       }
@@ -55,6 +55,22 @@ export class TerrainLOD {
         this.jobs.set(id, { resolve: (H) => { for (let j = 0; j < nr; j++) for (let i = 0; i < N; i++) out[(j0 + j) * N + i] = H[j * N + i]; resolve(); } });
         w.busy++;
         w.postMessage({ era: this.era, kind: 'bake', id, x0, z0: z0 + j0 * s, s, N, rows: nr });
+      }));
+    }
+    return Promise.all(parts).then(() => out);
+  }
+  // the ground's colours on an N x N grid (linear RGB bytes), worked out by the workers in strips
+  bakeColors(x0, z0, s, N) {
+    const out = new Uint8Array(N * N * 3);
+    if (!this.workers.length) return Promise.resolve(out);
+    const strips = this.workers.length * 2, rows = Math.ceil(N / strips), parts = [];
+    for (let k = 0; k < strips; k++) {
+      const j0 = k * rows, nr = Math.min(rows, N - j0); if (nr <= 0) break;
+      parts.push(new Promise(resolve => {
+        const w = this.workers[k % this.workers.length], id = this.nextId++;
+        this.jobs.set(id, { resolve: (C) => { out.set(C, j0 * N * 3); resolve(); } });
+        w.busy++;
+        w.postMessage({ era: this.era, kind: 'colors', id, x0, z0: z0 + j0 * s, s, N, rows: nr });
       }));
     }
     return Promise.all(parts).then(() => out);
