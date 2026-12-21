@@ -84,7 +84,7 @@ float tt_corr(vec2 p){
 float tt_rim(vec2 p){
   float g = 0., wob = tt_noise(p * 0.031) - 0.5;
   for (int i = 0; i < ${NCORR}; i++) { vec4 h = uHeal[i]; if (h.w <= 0.) continue;
-    float dh = length(p - h.xy) + wob * 16.; g = max(g, h.w * (1. - smoothstep(0., 8., abs(dh - h.z + 4.)))); }
+    float dh = length(p - h.xy) + wob * 16.; g = max(g, h.w * smoothstep(3., 22., h.z) * (1. - smoothstep(0., 8., abs(dh - h.z + 4.)))); }
   return g;
 }
 // colours in the Gloom: drained of their own colour and pushed into deep violet and plum (dark and

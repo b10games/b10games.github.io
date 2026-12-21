@@ -17,6 +17,8 @@ import { Town } from './actors/npc.js';
 import { Dialogue } from './game/dialogue.js';
 import { Quests } from './game/quests.js';
 import { bark } from './game/story.js';
+import { Restoration } from './game/restore.js';
+import { Critters } from './actors/critters.js';
 
 const $ = (id) => document.getElementById(id);
 const TIPS = [
@@ -73,6 +75,8 @@ class App {
     this.town = new Town(this, this.era.village);
     this.quests = new Quests(this);
     this.dialogue = new Dialogue(this);
+    this.critters = new Critters(this);
+    this.restore = new Restoration(this);
     this.hookEvents();
     this.placeHero();
     clearInterval(tipTimer);
@@ -94,7 +98,8 @@ class App {
       add('Continue', 'main', () => this.beginPlay());
       const nb = add('New Game', '', () => {
         if (!nb.dataset.sure) { nb.dataset.sure = 1; nb.textContent = 'Start over? Click again'; return; }
-        wipeState(); this.prog = newState(); this.placeHero(); this.sky.time = 9.5; this.beginPlay();
+        wipeState(); this.prog = newState(); this.spawner.reset(); for (const c of this.spawner.camps) { c.cleared = false; c.timer = 0; }
+        this.critters.clear(); this.restore.sync(false); this.placeHero(); this.sky.time = 9.5; this.beginPlay();
       });
     } else add('Play', 'main', () => this.beginPlay());
     if (this.dev) add('Free camera', '', () => this.beginFly());
@@ -151,21 +156,24 @@ class App {
     this.t += dt; U.uTime.value += dt;
     if (this.state === 'title') this.titleCam(this.t);
     else if (this.state === 'fly') this.updateFly(dt);
-    if (this.state === 'play' || this.state === 'still' || this.state === 'talk') {
+    const live = this.state === 'play' || this.state === 'still' || this.state === 'talk' || this.state === 'cine';
+    if (live) {
       // a hit freezes the action for a blink; a Time Slip slows the world (not the hero)
       const C = this.combat, hs = C.hitstop > 0; C.hitstop = Math.max(0, C.hitstop - dt);
       const hdt = hs ? dt * 0.02 : dt; this.wdt = hdt * C.slow;
-      const talk = this.state === 'talk';
+      const talk = this.state === 'talk', cine = this.state === 'cine';
       if (talk) this.dialogue.update(dt);
-      // (while talking the hero stands still and listens)
-      if (talk) this.input.enabled = false;
-      C.heroInput(hdt);
+      // (while talking, or in a little scene, the hero doesn't listen to the keys)
+      if (talk || cine) this.input.enabled = false;
+      if (cine) { this.input.enabled = true; this.restore.update(dt); this.input.enabled = false; } else C.heroInput(hdt);
       this.player.update(hdt);
       this.input.enabled = true;
       C.update(hdt, this.wdt);
       this.spawner.update(dt);
       this.town.update(dt, this.player.pos, this.player.yaw, this.camera, v => bark(this, v));
       this.quests.update(dt);
+      if (!cine) this.restore.update(dt);
+      this.critters.update(dt);
       this.updateHero(dt);
       this.hud.marker(this.quests.target(), this.camera);
       if (this.state === 'play') {
@@ -175,7 +183,7 @@ class App {
     }
     const cam = this.camera;
     cam.updateMatrixWorld();
-    const inPlay = this.state === 'play' || this.state === 'talk';
+    const inPlay = this.state === 'play' || this.state === 'talk' || this.state === 'cine';
     const focus = inPlay ? this.player.pos : cam.position;
     if (inPlay) U.uPlayer.value.copy(this.player.pos); else U.uPlayer.value.set(0, -999, 0);
     this.sky.update(dt, cam, focus);
@@ -184,8 +192,8 @@ class App {
     this.envT = (this.envT || 0) - dt;
     if (this.envT <= 0) { this.envT = 0.3; this.env = this.era.ambience(focus.x, focus.z, this.sky.night); this.env.ground = (x, z) => this.era.groundAt(x, z); this.env.water = (x, z) => this.era.waterAt(x, z); }
     this.fx.ambient(dt, focus, this.env);
-    this.fx.update(this.state === 'play' || this.state === 'still' || this.state === 'talk' ? this.wdt : dt, cam);
-    if (this.hud && (this.state === 'play' || this.state === 'still' || this.state === 'talk')) this.hud.update(dt);
+    this.fx.update(live ? this.wdt : dt, cam);
+    if (this.hud && live) this.hud.update(dt);
     // light shafts when the sun is on screen
     const sd = U.uSunDir.value, sp = new THREE.Vector3().copy(cam.position).addScaledVector(sd, 1000).project(cam);
     const onScreen = sp.z < 1 && Math.abs(sp.x) < 1.6 && Math.abs(sp.y) < 1.6;
@@ -198,9 +206,11 @@ class App {
     const P = this.player, S = this.prog, I = this.input;
     // someone to talk to (or something to read) close by
     if (this.state === 'play') {
-      const t = !this.combat.act && P.mode !== 'ko' && P.ground ? this.town.talkTarget(P.pos, P.yaw) : null;
-      this.hud.prompt(t ? (t.verb ? t.verb + ' <b>' + t.name + '</b>' : 'Talk to <b>' + t.name + '</b>') : null);
-      if (t && I.pressed('KeyE')) this.dialogue.open(t);
+      const free = !this.combat.act && P.mode !== 'ko' && P.ground;
+      const t = free ? this.town.talkTarget(P.pos, P.yaw) : null, sh = free && !t ? this.restore.near(P.pos) : null;
+      if (t) { this.hud.prompt(t.verb ? t.verb + ' <b>' + t.name + '</b>' : 'Talk to <b>' + t.name + '</b>'); if (I.pressed('KeyE')) this.dialogue.open(t); }
+      else if (sh) { const pr = this.restore.promptFor(sh); this.hud.prompt(pr.html, pr.act ? 'E' : null); if (pr.act && I.pressed('KeyE')) { if (pr.rest) this.restore.rest(sh); else this.restore.plant(sh); } }
+      else this.hud.prompt(null);
     }
     if (this.state === 'play' && I.pressed('KeyR') && P.mode !== 'ko' && !this.combat.act) {
       if ((S.items.dew || 0) > 0 && P.hp < P.maxHp && !(P.healT > 0)) { S.items.dew--; P.healT = 0.9; P.healLeft = 45; this.bus.emit('drink'); this.fx.burst('heal', P.pos.x, P.pos.y + 0.8, P.pos.z, 18, 1.8, { up: 1 }); }
@@ -217,7 +227,7 @@ class App {
         P.place(sp.x, sp.z, sp.a ?? 0); P.hp = P.maxHp; P.st = P.maxSt; P.mode = 'ground'; P.iframes = 2;
         this.cam.snap(P.pos, P.yaw + Math.PI);
         this.koT = 0; this.koFade = false; document.getElementById('fade').style.opacity = 0;
-        this.hud.toast('Sprig woke up in <b>Mossbrook</b>', '#ffd66b'); this.bus.emit('wake');
+        this.hud.toast('Sprig woke up ' + (sp.name ? 'at the shrine in <b>' + sp.name + '</b>' : 'in <b>Mossbrook</b>'), '#ffd66b'); this.bus.emit('wake');
       }
     }
     // the region's name

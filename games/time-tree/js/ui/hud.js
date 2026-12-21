@@ -12,7 +12,7 @@ export class HUD {
     this.g = game; this.root = $('hud');
     this.root.innerHTML = `
       <div class="hud-tl"><div class="eraTag"><b id="hEra"></b><span id="hYear"></span></div><div class="region" id="hRegion"></div></div>
-      <div class="hud-tr"><div class="amberBox" id="hAmberBox">${ICON.amber}<b id="hAmber">0</b></div></div>
+      <div class="hud-tr"><div class="amberBox seedBox hidden" id="hSeedBox" title="Timeseeds">${ICON.seed}<b id="hSeeds">0</b></div><div class="amberBox" id="hAmberBox">${ICON.amber}<b id="hAmber">0</b></div></div>
       <div class="hud-bl">
         <div class="hpRow"><div class="heart">${ICON.heart}</div><div class="hpBar"><i class="lag" id="hHpLag"></i><i class="fill" id="hHp"></i><span id="hHpT">100</span></div></div>
         <div class="stRow" id="hStRow"><div class="stBar"><i class="fill" id="hSt"></i></div></div>
@@ -53,7 +53,7 @@ export class HUD {
     if ($('hTrackT').textContent !== title || $('hTrackS').innerHTML !== step) { $('hTrackT').textContent = title; $('hTrackS').innerHTML = step; this.pop(t, 'fadein'); }
   }
   // the button to press for something close by ("E  Talk to Marigold")
-  prompt(html, key = 'E') { const p = $('hPrompt'); if (!html) { p.classList.add('hidden'); this._prompt = null; return; } p.classList.remove('hidden'); if (this._prompt !== html) { this._prompt = html; p.lastChild.innerHTML = html; p.firstChild.textContent = key; } }
+  prompt(html, key = 'E') { const p = $('hPrompt'); if (!html) { p.classList.add('hidden'); this._prompt = null; return; } p.classList.remove('hidden'); p.classList.toggle('info', !key); if (this._prompt !== html) { this._prompt = html; p.lastChild.innerHTML = html; p.firstChild.textContent = key || ''; } }
   // a big line across the top: NEW QUEST / QUEST COMPLETE
   questBanner(kind, title, sub = '') {
     const el = $('hQB'); el.querySelector('small').textContent = kind; el.querySelector('b').textContent = title; el.querySelector('span').textContent = sub;
@@ -84,6 +84,7 @@ export class HUD {
   }
   update(dt) {
     const g = this.g, P = g.player, S = g.prog;
+    const ns = S.items.timeseed || 0; if (ns !== this.seedsShown) { const was = this.seedsShown; this.seedsShown = ns; $('hSeeds').textContent = ns; $('hSeedBox').classList.toggle('hidden', ns <= 0); if (was !== undefined && ns > was) this.pop($('hSeedBox')); }
     const f = clamp(P.hp / P.maxHp, 0, 1);
     this.hpLag = Math.max(f, damp(this.hpLag, f, 2.5, dt));
     $('hHp').style.width = (f * 100).toFixed(2) + '%'; $('hHpLag').style.width = (this.hpLag * 100).toFixed(2) + '%';

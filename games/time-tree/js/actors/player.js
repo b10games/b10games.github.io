@@ -227,7 +227,7 @@ export class Player {
     rig.look.set(0, 0);
     this.cheerT = Math.max(0, (this.cheerT || 0) - dt);
     const cheer = this.cheerT > 0 && this.ground && this.speed < 0.6 && !this.action && this.mode === 'ground';
-    rig.update(dt, { speed: this.speed, ground: this.ground, vy: this.vel.y, mode: cheer ? 'cheer' : this.mode === 'air' ? 'air' : this.mode, turn: (this.turnRate || 0) * 0.15, pose: this.pose });
+    rig.update(dt, { speed: this.forceMode ? 0 : this.speed, ground: this.ground, vy: this.vel.y, mode: this.forceMode || (cheer ? 'cheer' : this.mode === 'air' ? 'air' : this.mode), turn: (this.turnRate || 0) * 0.15, pose: this.pose });
     // the blade's trail
     const w = this.weapon; w.updateMatrixWorld(true);
     const tip = w.userData.tip.clone().applyMatrix4(w.matrixWorld), base = w.userData.base.clone().applyMatrix4(w.matrixWorld);

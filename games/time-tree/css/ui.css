@@ -59,6 +59,11 @@ button { font-family: var(--ui); color: inherit; }
 .amberBox { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border-radius: 30px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); }
 .amberBox svg { width: 24px !important; height: 24px !important; }
 .amberBox b { font: 900 18px var(--ui); color: #ffe3a3; min-width: 28px; text-align: right; }
+.hud-tr { flex-direction: row; align-items: center; }
+.seedBox b { color: #fff0b0; min-width: 14px; }
+.seedBox svg { filter: drop-shadow(0 0 6px rgba(255, 214, 107, .8)); }
+.prompt.info kbd { display: none; }
+.prompt.info { opacity: .88; }
 .hud-bl { position: absolute; left: 26px; bottom: 26px; }
 .hpRow { display: flex; align-items: center; }
 .heart { width: 40px; height: 40px; position: relative; z-index: 2; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .5)); margin-right: -10px; }

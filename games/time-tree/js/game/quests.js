@@ -7,6 +7,10 @@ import { ITEMS } from './items.js';
 // where things are (for the markers)
 const at = (x, z) => () => [x, z];
 const npc = (id) => (g) => { const v = g.town && g.town.find(id); return v ? [v.pos.x, v.pos.z, v.pos.y + 2.3] : null; };
+const GLADE = ['glade-a', 'glade-b'];
+const cleared = (g, ids) => ids.filter(id => g.prog.cleared && g.prog.cleared[id]).length;
+const seedAt = (g, id) => { const sd = g.restore && g.restore.seeds.find(s => s.id === id); return sd ? [sd.pos.x, sd.pos.z, sd.pos.y + 2.6] : null; };
+const shrineAt = (g, id) => { const s = g.era.shrines[id]; return s ? [s.x, s.z, s.top + 1.6] : null; };
 const campsDone = (g, ids) => ids.every(id => { const c = g.spawner.camps.find(c => c.id === id); return !c || c.cleared || !c.alive || (c.on && c.alive.every(e => !e.alive)); });
 
 export const QUESTS = {
@@ -20,8 +24,9 @@ export const QUESTS = {
   seeds: { kind: 'main', title: 'Seeds in the Dark', desc: 'The Gloom spreads from the Wilted Glade, where an old Root Shrine has gone dark.',
     steps: [
       { id: 'go', text: 'Follow the west road to the *Wilted Glade*', where: at(-215, 745), check: g => g.regionId === 'glade' || g.prog.found.glade && near(g, -215, 745, 140) },
-      { id: 'clear', text: 'Drive the Gloom creatures out of the glade', where: g => nearestCamp(g, ['glade-a', 'glade-b']), check: g => campsDone(g, ['glade-a', 'glade-b']) },
-      { id: 'shrine', text: 'Wake the *Root Shrine* and plant its Timeseed', where: at(-215, 745), check: g => g.era.healed && g.era.healed.glade }
+      { id: 'clear', text: g => `Drive the Gloom creatures out of the glade (${cleared(g, GLADE)}/2)`, where: g => nearestCamp(g, GLADE), check: g => cleared(g, GLADE) >= 2 },
+      { id: 'seed', text: 'Pick up the *Timeseed* the Gloomlings were hoarding', where: g => seedAt(g, 'seed-glade'), check: g => g.prog.opened['seed-glade'] || g.prog.healed.glade },
+      { id: 'shrine', text: 'Plant the Timeseed in the *Root Shrine*', where: g => shrineAt(g, 'glade'), check: g => g.prog.healed.glade }
     ], reward: { amber: 40, items: { dew: 1 } }, next: 'guardian' },
   guardian: { kind: 'main', title: 'The Blighted Guardian', desc: 'The great stag who guards the forest has been taken by the Gloom.',
     steps: [
@@ -47,7 +52,7 @@ export const QUESTS = {
     ], reward: { amber: 35, items: { dew: 1 } } }
 };
 function near(g, x, z, r) { const p = g.player.pos; return Math.hypot(p.x - x, p.z - z) < r; }
-function nearestCamp(g, ids) { const p = g.player.pos; let best = null, bd = 1e9; for (const id of ids) { const c = g.spawner.camps.find(c => c.id === id); if (!c || c.cleared) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = [c.x, c.z]; } } return best; }
+function nearestCamp(g, ids) { const p = g.player.pos; let best = null, bd = 1e9; for (const id of ids) { const c = g.spawner.camps.find(c => c.id === id); if (!c || c.cleared || (g.prog.cleared && g.prog.cleared[id])) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = [c.x, c.z]; } } return best; }
 
 export class Quests {
   constructor(app) { this.app = app; this.t = 0; }

@@ -8,7 +8,7 @@
 // spawn (where a new game starts) and the sky's colours for each hour.
 import { THREE, U, worldMat, NCORR, clamp, smooth } from '../core/engine.js';
 import * as T from './forest_terrain.js';
-import { rules, clearAt } from './forest_layout.js';
+import { rules, clearAt, clearGrass } from './forest_layout.js';
 import { TerrainLOD } from './terrainlod.js';
 import { Water } from './water.js';
 import { Flora } from './flora.js';
@@ -51,6 +51,10 @@ export const CAMPS = [
   { id: 'ruins-b', x: 700, z: -700, r: 12, list: [['brute', 1]], zone: 'ruins' },
   { id: 'lake', x: 600, z: 430, r: 14, list: [['murkwisp', 2], ['gloomling', 1]], zone: 'lake' }
 ];
+
+// the Root Shrines of the other patches of Gloom (the glade's stands in its middle, the Antler Ring's
+// just outside the ring): flat, dry ground near the middle of each, away from the creatures' camps
+export const SHRINE_SPOTS = { hollow: [-462, 957], whisper: [-776, 700], fen: [-1154, -74], tree: [-207, -71], lake: [767, 390], ruins: [762, -652], amber: [-588, -861] };
 
 // the Skyspires of Whisperwood: [x, z, height, shelves up to]
 const SPIRES = [[-520, 520, 128, 92], [-735, 690, 150, 112], [-850, 470, 112, 80], [-615, 355, 98, 70]];
@@ -98,6 +102,8 @@ export class ForestEra {
     const asx = P.arena.x + 4, asz = P.arena.z - P.arena.r - 16;
     clearAt(asx, asz, 10, true);
     this.shrines.arena = buildShrine(scene, cols, asx, asz, gy(asx, asz), 23);
+    for (const id in SHRINE_SPOTS) { const [x, z] = SHRINE_SPOTS[id]; clearAt(x, z, 11, true); clearGrass(x, z, 6.8); this.shrines[id] = buildShrine(scene, cols, x, z, gy(x, z), 31 + id.length * 7); }
+    clearGrass(asx, asz, 6.8);
     this.ring = buildAntlerRing(scene, cols, P.arena.x, P.arena.z, T.FEN_Y + 4.5, P.arena.r);
     this.stump = buildHollowStump(scene, cols, P.hollow.x, P.hollow.z, gy(P.hollow.x, P.hollow.z), -Math.PI / 2);
     this.ruins = buildRuins(scene, cols, P.ruins.x, P.ruins.z, gy);

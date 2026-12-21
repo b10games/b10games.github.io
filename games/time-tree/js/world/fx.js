@@ -54,7 +54,8 @@ const KIND = {
   gloommote: { add: 1, life: [2, 4], size: [0.12, 0.04], col: [1.6, 0.4, 2.4], a: 1, grav: -0.5, drag: 0.6, shape: 0, sway: 0.5, fadeIn: 0.4 },
   splash:  { add: 0, life: [0.5, 0.9], size: [0.18, 0.06], col: [0.9, 0.96, 1], a: 0.85, grav: 12, drag: 0.6, shape: 0, fadeIn: 0 },
   ember:   { add: 1, life: [1, 2], size: [0.08, 0.02], col: [3, 1.2, 0.3], a: 1, grav: -1.5, drag: 0.8, shape: 0, sway: 0.6, fadeIn: 0 },
-  star:    { add: 1, life: [0.5, 1.1], size: [0.3, 0.02], col: [3, 2.8, 1.6], a: 1, grav: 0, drag: 2.4, shape: 0, fadeIn: 0 }
+  star:    { add: 1, life: [0.5, 1.1], size: [0.3, 0.02], col: [3, 2.8, 1.6], a: 1, grav: 0, drag: 2.4, shape: 0, fadeIn: 0 },
+  gold:    { add: 1, life: [1.2, 2.4], size: [0.2, 0.04], col: [3.2, 2.3, 0.8], a: 1, grav: -1.1, drag: 0.9, shape: 0, sway: 0.5, fadeIn: 0.08 }
 };
 const LEAF_COLS = [[0.35, 0.62, 0.18], [0.5, 0.7, 0.2], [0.85, 0.55, 0.12], [0.9, 0.35, 0.1], [0.75, 0.68, 0.2]];
 const PETAL_COLS = [[1.0, 0.72, 0.84], [1, 0.9, 0.95], [1, 0.82, 0.6]];
