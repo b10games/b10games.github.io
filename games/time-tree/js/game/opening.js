@@ -135,6 +135,8 @@ export function playOpening(app, onDone) {
       } },
       { at: 27.4, fn: () => { rift.visible = true; rift.position.copy(kOut); app.bus.emit('rift'); } },
       // morning in Mossbrook (a skipped film comes straight here)
+      { at: 16.2, fn: (C) => { C.mood = 'dark'; } },
+      { at: 31.0, fn: (C) => { C.mood = 'title'; } },
       { at: 31.6, must: true, fn: morning },
       { at: 32.4, fn: () => titleCard('A STORY OF THE AGES', 'TIME TREE', 'The Stolen Heart', 4200, 'gold') }
     ],

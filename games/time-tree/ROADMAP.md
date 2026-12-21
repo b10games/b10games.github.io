@@ -3,8 +3,8 @@
 What is built and what is still planned. Everything marked done can be played in the browser today.
 The design is in [DESIGN.md](DESIGN.md), the original brief in [SPEC.md](SPEC.md).
 
-**Where it stands:** Phase 1 (the foundation in the Magic Forest) is nearly done: only the sound is missing.
-The other two ages, time travel and armor are not built yet.
+**Where it stands:** Phase 1 (the foundation in the Magic Forest) is done. Next is Phase 2: time travel, the
+Sky Isles and Neon City. Armor, more steeds, dungeons and the rest come in Phase 3.
 
 ## Phase 1: the foundation (Magic Forest)
 
@@ -25,18 +25,20 @@ Done:
 - [x] First steed: Glimmerhorn (call with H, gallop, leap, Antler Sweep, trample, swim)
 - [x] Opening film: the Dark King takes the Heart
 - [x] Saving: automatic every 30 seconds and after every quest step
-
 - [x] Map screen (M): a painted map of the whole forest with every tree and house, fog over the parts you have
       not seen yet, regions, shrines, quests, camps and found places, zoom and drag, and your own pin
 - [x] Quest log (J): main and side quests with their steps, follow a quest, show it on the map
 - [x] Bag (I): weapon, armor slots, seeds, tonics and keepsakes
 - [x] Settings (in the game and on the title screen): quality, mouse speed, invert Y, sound and music volume
 - [x] Fast travel between healed Root Shrines (not while a Gloom creature is chasing you)
-
-Still to do in Phase 1:
-- [ ] Sound effects and music (one theme for each age, boss music)
+- [x] Sound, all made in code (no sound files): 92 sounds for the blade, hits, steps, the steed, the boss, the
+      shrines, the menus and the films; sounds come from where they happen (left, right, far away, with echo)
+- [x] Music that follows the game: the title, day, night, Mossbrook, the Gloom, fights, the boss and the films
+- [x] Sounds of the land: wind, leaves, brooks, the waterfall, birds by day, crickets and owls at night
 
 ## Phase 2: time travel
+
+Each new age also gets its own music and sounds.
 
 - [ ] The green portal at the Time Tree
 - [ ] The time tunnel film, loading and the arrival title ("NEON CITY / YEAR 12,000")

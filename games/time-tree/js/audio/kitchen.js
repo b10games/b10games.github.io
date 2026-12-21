@@ -1,0 +1,298 @@
+// The sound kitchen of Time Tree. Every sound in the game is made here from plain maths (no sound files): the
+// blade's swish, hits on Gloom creatures, footsteps in the grass, hooves, bells, harps, flutes, choirs, the
+// guardian's roar, wind, brooks, crickets and birds. A few versions of each are made, so nothing repeats
+// exactly. audio.js runs this file as a Worker, so cooking never makes the game stutter (node can run it too).
+const TAU = Math.PI * 2;
+let SR = 32000;
+const N = d => Math.max(1, Math.round(d * SR));
+const F_ = v => typeof v === 'function' ? v : () => v;
+function rng(seed) { let s = (seed | 0) || 0x2545f491; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
+const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const midi = m => 440 * Math.pow(2, (m - 69) / 12);
+
+// ---------- shapes over time ----------
+const glide = (a, b, T, c = 1) => t => t >= T ? b : a * Math.pow(b / a, Math.pow(Math.max(0, t) / T, c));
+const pts = (P, ex) => t => {
+  if (t <= P[0][0]) return P[0][1];
+  for (let i = 1; i < P.length; i++) if (t <= P[i][0]) { const [t0, v0] = P[i - 1], [t1, v1] = P[i], k = (t - t0) / ((t1 - t0) || 1); return ex && v0 > 0 && v1 > 0 ? v0 * Math.pow(v1 / v0, k) : v0 + (v1 - v0) * k; }
+  return P[P.length - 1][1];
+};
+const ad = (a, t60, at = 0) => t => { t -= at; return t < 0 ? 0 : t < a ? t / a : Math.exp(-6.9 * (t - a) / t60); };
+const ahd = (a, h, t60) => t => t < a ? t / a : t < a + h ? 1 : Math.exp(-6.9 * (t - a - h) / t60);
+const swell = (a, t60, p = 2) => t => t < a ? Math.pow(t / a, p) : Math.exp(-6.9 * (t - a) / t60);
+// rise, hold, fall (for sustained notes: flute, pads, choir)
+const ahr = (a, h, r) => t => t < a ? Math.sin(t / a * Math.PI / 2) : t < a + h ? 1 : Math.max(0, Math.cos(Math.min(1, (t - a - h) / r) * Math.PI / 2));
+
+// ---------- sources ----------
+function blep(t, dt) { if (t < dt) { t /= dt; return t + t - t * t - 1; } if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1; } return 0; }
+function osc(d, f, type = 'sine', o = {}) {
+  const n = N(d), out = new Float32Array(n), Fq = F_(f), vib = o.vib || 0, vr = o.vr ?? 5.5, vd = o.vd ?? 0;
+  let ph = o.ph ?? 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / SR; let fr = Fq(t); if (vib) fr *= 1 + vib * Math.min(1, t / (vd || 1e-6) * (vd ? 1 : 1e6)) * Math.sin(TAU * vr * t);
+    const dt = Math.min(0.49, Math.max(0, fr / SR)); let v;
+    if (type === 'sine') v = Math.sin(TAU * ph);
+    else if (type === 'tri') v = 1 - 4 * Math.abs(((ph + 0.25) % 1) - 0.5);
+    else if (type === 'saw') v = 2 * ph - 1 - blep(ph, dt);
+    else v = (ph < 0.5 ? 1 : -1) + blep(ph, dt) - blep((ph + 0.5) % 1, dt);
+    out[i] = v; ph += dt; ph -= Math.floor(ph);
+  }
+  return out;
+}
+function saws(d, f, r, n = 5, det = 0.01, o = {}) {
+  const out = new Float32Array(N(d)), Fq = F_(f);
+  for (let k = 0; k < n; k++) { const m = 1 + (n > 1 ? (k / (n - 1) - 0.5) * 2 * det : 0); add(out, osc(d, t => Fq(t) * m, o.type || 'saw', { ph: r(), vib: o.vib, vr: (o.vr || 5) * (0.9 + r() * 0.2), vd: o.vd }), 0, 1 / Math.sqrt(n)); }
+  return out;
+}
+function fm(d, f, ratio, idx) {
+  const n = N(d), out = new Float32Array(n), Fq = F_(f), I = F_(idx); let pc = 0, pm = 0;
+  for (let i = 0; i < n; i++) { const t = i / SR, fr = Fq(t); pm += fr * ratio / SR; pc += fr / SR; pm -= Math.floor(pm); pc -= Math.floor(pc); out[i] = Math.sin(TAU * pc + I(t) * Math.sin(TAU * pm)); }
+  return out;
+}
+function noise(d, r, c = 'white') {
+  const n = N(d), out = new Float32Array(n);
+  if (c === 'pink') { let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0; for (let i = 0; i < n; i++) { const w = r() * 2 - 1; b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926; } }
+  else if (c === 'brown') { let l = 0; for (let i = 0; i < n; i++) { l = (l + 0.02 * (r() * 2 - 1)) / 1.02; out[i] = l * 3.5; } }
+  else for (let i = 0; i < n; i++) out[i] = r() * 2 - 1;
+  return out;
+}
+function crackle(d, r, rate, o = {}) {
+  const n = N(d), out = new Float32Array(n), R = F_(rate), len = o.len ?? 0.0018;
+  for (let i = 0; i < n; i++) if (r() < R(i / SR) / SR) {
+    const a = (0.25 + r() * 0.75) * (r() < 0.5 ? -1 : 1), L = Math.max(2, Math.round(len * SR * (0.5 + r())));
+    for (let j = 0; j < L && i + j < n; j++) out[i + j] += a * (1 - j / L) * (r() * 2 - 1);
+  }
+  return out;
+}
+// a plucked string (harp, lute, bass)
+function pluck(d, f, r, o = {}) {
+  const n = N(d), out = new Float32Array(n), f0 = f, M = 8192, line = new Float32Array(M);
+  const t60 = o.t60 ?? 1.5, g = Math.pow(0.001, 1 / (t60 * f0)), br = o.bright ?? 0.5;
+  const P = Math.max(2, Math.round(SR / f0)); let prev = 0;
+  for (let i = 0; i < P; i++) { const w = r() * 2 - 1; prev += (w - prev) * (o.tone ?? 0.75); line[i] = prev; }
+  let wp = P % M, z = 0; const D = Math.max(2, SR / f0 - (1 - br) * 0.5);
+  for (let i = 0; i < n; i++) {
+    let rp = wp - D; if (rp < 0) rp += M;
+    const i0 = rp | 0, fr = rp - i0, y = line[i0] + (line[(i0 + 1) % M] - line[i0]) * fr;
+    line[wp] = g * (br * y + (1 - br) * z); z = y; wp = (wp + 1) % M; out[i] = y;
+  }
+  return out;
+}
+// struck things ring at a few frequencies: list = [[ratio, loudness, t60], ...]
+function modes(d, f, list) {
+  const n = N(d), out = new Float32Array(n);
+  for (const [ratio, a, t60] of list) {
+    const fr = f * ratio; if (fr >= SR * 0.46) continue;
+    const w = TAU * fr / SR, dec = Math.exp(-6.9 / (Math.max(0.002, t60) * SR)), cr = dec * Math.cos(w), ci = dec * Math.sin(w);
+    let re = 1, im = 0;
+    for (let i = 0; i < n; i++) { const nr = re * cr - im * ci; im = re * ci + im * cr; re = nr; out[i] += im * a; }
+  }
+  return out;
+}
+
+// ---------- shaping ----------
+function svf(x, mode, f, q = 0.707) {
+  const Fq = F_(f), Q = F_(q), n = x.length, out = new Float32Array(n);
+  let ic1 = 0, ic2 = 0, a1 = 0, a2 = 0, a3 = 0, k = 1;
+  for (let i = 0; i < n; i++) {
+    if ((i & 7) === 0) { const fc = Math.min(SR * 0.45, Math.max(12, Fq(i / SR))), g = Math.tan(Math.PI * fc / SR); k = 1 / Math.max(0.05, Q(i / SR)); a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2; }
+    const v0 = x[i], v3 = v0 - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
+    ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2;
+    out[i] = mode === 'lp' ? v2 : mode === 'bp' ? v1 * k : v0 - k * v1 - v2;
+  }
+  return out;
+}
+const lp = (x, f, q) => svf(x, 'lp', f, q), hp = (x, f, q) => svf(x, 'hp', f, q), bp = (x, f, q) => svf(x, 'bp', f, q);
+// a voice-like colour: the sound through a few vowel peaks
+const formant = (x, F, Q = 6) => { const out = new Float32Array(x.length); F.forEach(([f, g], i) => add(out, bp(x, f, Q), 0, g ?? 1 / (i + 1))); return out; };
+function mul(x, e) { const E = F_(e); for (let i = 0; i < x.length; i++) x[i] *= E(i / SR); return x; }
+function add(dst, src, at = 0, g = 1) { const o = Math.round(at * SR); for (let i = 0; i < src.length && i + o < dst.length; i++) if (i + o >= 0) dst[i + o] += src[i] * g; return dst; }
+function drive(x, k = 2) { const t = Math.tanh(k); for (let i = 0; i < x.length; i++) x[i] = Math.tanh(x[i] * k) / t; return x; }
+function norm(x, peak = 0.9) { let m = 0; for (let i = 0; i < x.length; i++) m = Math.max(m, Math.abs(x[i])); if (m > 0) { const g = peak / m; for (let i = 0; i < x.length; i++) x[i] *= g; } return x; }
+// a short fade at both ends, so nothing clicks
+function edges(x, a = 0.002, b = 0.02) { const na = N(a), nb = N(b), n = x.length; for (let i = 0; i < na && i < n; i++) x[i] *= i / na; for (let i = 0; i < nb && i < n; i++) x[n - 1 - i] *= i / nb; return x; }
+const buf = d => new Float32Array(N(d));
+// several layers into one, each at its own start time and loudness: [[sound, at, gain], ...]
+function mix(d, layers) { const out = buf(d); for (const [x, at, g] of layers) add(out, x, at || 0, g ?? 1); return out; }
+// make a loop: the end fades into the start
+function loopify(x, xf) { const n = N(xf), L = x.length - n, out = x.slice(0, L); for (let i = 0; i < n; i++) { const k = i / n; out[i] = x[i] * Math.sin(k * Math.PI / 2) + x[L + i] * Math.cos(k * Math.PI / 2); } return out; }
+
+// ---------- little building blocks ----------
+// a bell: a sine bent by another (bright at first, mellow as it fades)
+const bell = (d, f, t60 = 1.2, ratio = 3.5, idx = 1.6) => mul(fm(d, f, ratio, t => idx * Math.exp(-t * 4)), ad(0.002, t60));
+// glass and twinkles: many high sines that ring and fade
+const twinkle = (r, d, n, lo = 2200, hi = 6000, spread = 0.25) => { const out = buf(d); for (let i = 0; i < n; i++) { const f = lo * Math.pow(hi / lo, r()); add(out, mul(osc(0.5, f), ad(0.001, 0.12 + r() * 0.25)), r() * spread, 0.5 + r() * 0.5); } return out; };
+// a whoosh: noise through a band that sweeps (P = [[t, Hz], ...])
+const whoosh = (r, d, P, q = 1.4, env = null, c = 'pink') => mul(bp(noise(d, r, c), pts(P, true), q), env || ahd(d * 0.3, d * 0.1, d * 0.5));
+// a soft body thump
+const thump = (d, f0, f1, t60) => mul(osc(d, glide(f0, f1, t60 * 0.6)), ad(0.002, t60));
+// a scale for sparkles and chimes (D major, with the bright raised fourth)
+const LYD = [62, 64, 66, 68, 69, 71, 73, 74, 76, 78, 80, 81, 83, 85, 86, 88, 90];
+const arp = (notes, gap, d, t60 = 0.9, gain = 0.6) => { const out = buf(d); notes.forEach((m, i) => add(out, bell(Math.min(d, 2.4), midi(m), t60), i * gap, gain)); return out; };
+const voice = (d, f, r, vowel = [[700, 1], [1150, 0.6], [2800, 0.25]]) => formant(mul(osc(d, f, 'saw', { vib: 0.012, vr: 6 }), ahr(0.015, d * 0.5, d * 0.4)), vowel, 5);
+
+// ---------- the recipes ----------
+// each takes a random source r and the version number v; return a Float32Array at SR
+const S = {
+  // the hero's blade
+  swing: (r) => { const d = 0.28, a = 2300 + r() * 700; return mix(d, [[whoosh(r, d, [[0, 600], [0.08, a], [0.28, 800]], 1.3, ahd(0.04, 0.03, 0.15)), 0, 1], [mul(hp(noise(d, r), 5200), ad(0.025, 0.09)), 0, 0.22]]); },
+  swingHeavy: (r) => { const d = 0.5; return mix(d, [[whoosh(r, d, [[0, 350], [0.16, 1500 + r() * 300], [0.5, 420]], 1.1, ahd(0.12, 0.05, 0.26)), 0, 1], [thump(d, 110, 55, 0.3), 0.08, 0.35], [mul(hp(noise(d, r), 4500), ahd(0.1, 0.02, 0.12)), 0, 0.15]]); },
+  hit: (r) => { const d = 0.32; return drive(mix(d, [[thump(d, 150 + r() * 30, 52, 0.13), 0, 0.9], [mul(bp(noise(d, r), 1400 + r() * 700, 1.1), ad(0.001, 0.05)), 0, 0.8], [mul(bp(noise(d, r, 'pink'), 620, 2.2), ad(0.002, 0.1)), 0.004, 0.7], [mul(osc(d, 2400 + r() * 800), ad(0.001, 0.07)), 0.01, 0.16]]), 1.6); },
+  crit: (r) => { const d = 0.7; return drive(mix(d, [[thump(d, 170, 45, 0.2), 0, 1], [mul(bp(noise(d, r), 1800, 1), ad(0.001, 0.07)), 0, 0.9], [mul(modes(d, 1760 + r() * 120, [[1, 0.6, 0.5], [2.76, 0.3, 0.3], [5.4, 0.2, 0.15]]), ad(0.001, 0.6)), 0.005, 0.45], [twinkle(r, d, 5, 3000, 7000, 0.12), 0.02, 0.25]]), 1.4); },
+  poof: (r) => { const d = 0.8; const notes = [0, 1, 2].map(() => LYD[8 + Math.floor(r() * 8)]); return mix(d, [[whoosh(r, d, [[0, 3200], [0.35, 500]], 1.2, ad(0.003, 0.3)), 0, 0.75], [thump(d, 120, 50, 0.15), 0, 0.4], [arp(notes, 0.05, d, 0.35, 0.3), 0.06, 1]]); },
+  step: (r) => { const d = 0.09; return mix(d, [[mul(lp(noise(d, r, 'pink'), 800 + r() * 600), ad(0.004, 0.035)), 0, 1], [mul(hp(noise(d, r), 3200), ad(0.002, 0.018)), 0.004, 0.25]]); },
+  jump: (r) => { const d = 0.2; return whoosh(r, d, [[0, 450], [0.12, 1500 + r() * 300]], 1.5, ahd(0.02, 0.02, 0.08)); },
+  land: (r) => { const d = 0.2; return mix(d, [[mul(lp(noise(d, r, 'pink'), 380), ad(0.002, 0.08)), 0, 1], [thump(d, 90, 45, 0.09), 0, 0.6]]); },
+  landHard: (r) => { const d = 0.4; return mix(d, [[mul(lp(noise(d, r, 'pink'), 600), ad(0.002, 0.15)), 0, 1], [thump(d, 80, 35, 0.22), 0, 0.9], [mul(lp(crackle(d, r, glide(400, 30, 0.3)), 2500), ad(0.01, 0.25)), 0.02, 0.35]]); },
+  dash: (r) => { const d = 0.32; return mix(d, [[whoosh(r, d, [[0, 900], [0.07, 3400], [0.3, 900]], 1.2, ahd(0.03, 0.03, 0.16)), 0, 1], [mul(osc(d, glide(1760, 2640, 0.12)), ad(0.004, 0.12)), 0.01, 0.12]]); },
+  glide: (r) => { const d = 0.75, x = mul(bp(noise(d, r, 'pink'), 950, 1.6), t => (0.55 + 0.45 * Math.sin(TAU * 17 * t)) * swell(0.18, 0.5)(t)); return x; },
+  slam: (r) => { const d = 1.1; return drive(mix(d, [[thump(d, 95, 32, 0.5), 0, 1], [mul(lp(noise(d, r), 900), ad(0.002, 0.25)), 0, 0.8], [mul(lp(crackle(d, r, glide(500, 20, 0.8)), 3000), ad(0.02, 0.6)), 0.03, 0.4], [twinkle(r, d, 6, 1800, 4000, 0.2), 0.05, 0.12]]), 1.8); },
+  roots: (r) => { const d = 1.3; return mix(d, [[mul(lp(crackle(d, r, glide(160, 25, 1.0), { len: 0.004 }), 2600), swell(0.15, 0.9)), 0, 0.9], [mul(lp(noise(d, r, 'brown'), 160), swell(0.25, 0.9)), 0, 0.8], [arp([69, 74, 78, 81], 0.09, d, 0.6, 0.35), 0.12, 1], [modes(d, 330 + r() * 60, [[1, 0.5, 0.08], [2.3, 0.3, 0.05], [4.1, 0.2, 0.04]]), 0.02, 0.5]]); },
+  snap: (r) => { const d = 0.25; return mix(d, [[modes(d, 360 + r() * 140, [[1, 0.6, 0.07], [2.3, 0.4, 0.05], [4.1, 0.25, 0.03]]), 0, 1], [mul(bp(noise(d, r), 2500, 0.8), ad(0.0005, 0.02)), 0, 0.6]]); },
+  charge: (r) => { const d = 0.7; return mix(d, [[mul(lp(saws(d, glide(180, 520, 0.65), r, 3, 0.02), glide(500, 3000, 0.65)), t => swell(0.6, 0.15)(t) * (0.7 + 0.3 * Math.sin(TAU * 14 * t))), 0, 0.7], [twinkle(r, d, 6, 2500, 6000, 0.6), 0.05, 0.2]]); },
+  charged: (r) => { const d = 0.9; return mix(d, [[bell(d, midi(86), 0.8, 2, 1.2), 0, 0.7], [bell(d, midi(93), 0.6, 2, 1), 0.04, 0.45], [twinkle(r, d, 6, 3000, 7500, 0.15), 0, 0.25]]); },
+  parry: (r) => { const d = 0.8; return mix(d, [[modes(d, 880 + r() * 60, [[1, 0.6, 0.5], [2.4, 0.4, 0.35], [3.9, 0.3, 0.2], [5.6, 0.2, 0.12]]), 0, 0.9], [mul(hp(noise(d, r), 3000), ad(0.0005, 0.03)), 0, 0.6], [bell(d, midi(88), 0.5), 0.01, 0.3]]); },
+  hurt: (r) => { const d = 0.3, f = 200 + r() * 40; return mix(d, [[voice(0.2, glide(f, f * 0.72, 0.18), r, [[650, 1], [1080, 0.55], [2500, 0.2]]), 0, 0.8], [thump(d, 130, 50, 0.12), 0, 0.7], [mul(bp(noise(d, r), 900, 1), ad(0.001, 0.05)), 0, 0.4]]); },
+  drink: (r) => { const d = 1.2, g = (at) => [mul(lp(osc(0.09, glide(320, 170, 0.08)), 900), ahr(0.01, 0.03, 0.04)), at, 0.6]; return mix(d, [g(0), g(0.14), [arp([74, 78, 81, 86], 0.07, d, 0.8, 0.28), 0.3, 1], [twinkle(r, d, 8, 2500, 6000, 0.6), 0.32, 0.12]]); },
+  pickup: (r) => { const d = 0.7, b = [76, 81, 83][Math.floor(r() * 3)]; return mix(d, [[bell(d, midi(b), 0.45), 0, 0.6], [bell(d, midi(b + 7), 0.5), 0.07, 0.5]]); },
+  loot: (r) => arp([74, 78, 81, 86], 0.06, 1.1, 0.7, 0.45),
+  seedFound: (r) => { const d = 2.4, up = [62, 66, 69, 73, 76, 78, 81, 85, 88]; const harp = buf(d); up.forEach((m, i) => add(harp, mul(pluck(1.8, midi(m), r, { t60: 1.6, bright: 0.6 }), ad(0.002, 1.4)), i * 0.035, 0.35)); return mix(d, [[harp, 0, 1], [arp([86, 90, 93], 0.12, d, 1.4, 0.35), 0.32, 1], [mul(saws(d, midi(62), r, 5, 0.008), t => swell(0.6, 1.4)(t) * 0.18), 0, 1], [twinkle(r, d, 14, 3000, 7000, 1.4), 0.2, 0.12]]); },
+  plant: (r) => { const d = 0.9; return mix(d, [[mul(lp(noise(d, r, 'brown'), 420), ad(0.004, 0.16)), 0, 1], [mul(lp(noise(d, r, 'brown'), 420), ad(0.004, 0.14)), 0.2, 0.8], [thump(d, 100, 50, 0.1), 0, 0.5], [bell(d, midi(81), 0.6), 0.3, 0.3]]); },
+  restore: (r) => {
+    const d = 4.2, out = buf(d), chord = [50, 57, 62, 66, 69, 74];
+    for (const m of chord) add(out, mul(lp(saws(d, midi(m), r, 3, 0.007), pts([[0, 300], [1.6, 3200], [4.2, 900]], true)), swell(1.4, 2.6)), 0, 0.16);
+    add(out, mul(formant(saws(d, midi(69), r, 4, 0.01, { vib: 0.01, vd: 0.5 }), [[800, 1], [1150, 0.5], [2900, 0.2]], 4), swell(1.6, 2.4)), 0, 0.35);
+    add(out, arp([81, 86, 90, 93, 98], 0.09, d, 1.8, 0.28), 1.35);
+    add(out, twinkle(r, d, 26, 2500, 7500, 2.6), 0.9, 0.12);
+    add(out, thump(d, 70, 35, 0.8), 1.35, 0.5);
+    return out;
+  },
+  rune: (r) => { const d = 1.6; return mix(d, [[mul(fm(d, 220, 1.4, t => 2.2 * Math.exp(-t * 2)), ad(0.004, 1.2)), 0, 0.6], [twinkle(r, d, 6, 2000, 5000, 0.8), 0.1, 0.15]]); },
+  rest: (r) => { const d = 2.6, out = buf(d); [50, 57, 62, 66, 69, 74].forEach((m, i) => add(out, mul(pluck(2.4, midi(m), r, { t60: 2.2, bright: 0.45 }), ad(0.002, 2)), i * 0.06, 0.35)); return add(out, bell(d, midi(86), 1.4), 0.45, 0.2); },
+  questStart: (r) => { const d = 1.6, out = buf(d); [[69, 0], [74, 0.16], [76, 0.32]].forEach(([m, at], i) => add(out, flute(i === 2 ? 1.1 : 0.3, midi(m), r), at, 0.5)); [50, 57, 62].forEach((m, i) => add(out, mul(pluck(1.4, midi(m), r, { t60: 1.2 }), ad(0.002, 1.1)), 0.32 + i * 0.03, 0.3)); return out; },
+  questDone: (r) => {
+    const d = 2.8, out = buf(d);
+    for (const [m, at] of [[62, 0], [66, 0], [69, 0], [74, 0.18], [78, 0.18], [81, 0.18]]) add(out, mul(lp(saws(1.8, midi(m), r, 3, 0.006), pts([[0, 600], [0.15, 2600], [1.8, 1200]], true)), ahd(0.05, 0.5, 0.9)), at, 0.16);
+    const up = [62, 66, 69, 74, 78, 81, 86]; up.forEach((m, i) => add(out, mul(pluck(1.6, midi(m), r, { t60: 1.3 }), ad(0.002, 1.2)), 0.02 + i * 0.03, 0.25));
+    add(out, arp([86, 90, 93], 0.1, d, 1.5, 0.3), 0.35); add(out, twinkle(r, d, 12, 3000, 7000, 1.2), 0.3, 0.1);
+    return out;
+  },
+  questStep: (r) => mix(1, [[bell(1, midi(81), 0.6), 0, 0.5], [bell(1, midi(86), 0.7), 0.09, 0.45]]),
+  discover: (r) => { const d = 2.6, out = buf(d); for (const m of [57, 62, 66, 69]) add(out, mul(lp(saws(d, midi(m), r, 3, 0.008), 1600), swell(0.9, 1.6)), 0, 0.12); add(out, bell(d, midi(86), 1.6), 0.6, 0.3); add(out, bell(d, midi(81), 1.6), 0.9, 0.25); return out; },
+  blip: (r, v) => { const d = 0.1, f = [300, 360, 420, 330, 390][v % 5] * (0.95 + r() * 0.1); const V = [[[700, 1], [1200, 0.5], [2600, 0.2]], [[400, 1], [2000, 0.6], [2800, 0.2]], [[500, 1], [900, 0.6], [2500, 0.2]]][v % 3]; return voice(d, glide(f, f * (r() < 0.5 ? 1.15 : 0.88), 0.08), r, V); },
+  click: (r) => mix(0.08, [[modes(0.08, 1900 + r() * 300, [[1, 0.6, 0.025], [2.7, 0.3, 0.015]]), 0, 1], [mul(hp(noise(0.08, r), 3000), ad(0.0003, 0.006)), 0, 0.4]]),
+  tab: (r) => { const d = 0.2; return mix(d, [[mul(bp(noise(d, r), 3200, 0.9), ahd(0.01, 0.02, 0.05)), 0, 0.7], [mul(bp(noise(d, r), 2200, 0.9), ad(0.004, 0.04)), 0.06, 0.4]]); },
+  book: (r) => { const d = 0.5; return mix(d, [[whoosh(r, d, [[0, 700], [0.18, 2600], [0.4, 1200]], 0.8, ahd(0.08, 0.04, 0.2)), 0, 0.8], [mul(lp(noise(d, r, 'pink'), 300), ad(0.003, 0.06)), 0.2, 0.6]]); },
+  buy: (r) => { const d = 0.6, c = (f, at) => [modes(0.5, f, [[1, 0.5, 0.25], [2.1, 0.3, 0.18], [3.3, 0.2, 0.1]]), at, 0.6]; return mix(d, [c(2600 + r() * 200, 0), c(3150 + r() * 200, 0.06), [bell(d, midi(88), 0.4), 0.1, 0.25]]); },
+  nope: (r) => mix(0.25, [[thump(0.25, 190, 120, 0.1), 0, 0.8], [mul(lp(noise(0.25, r), 700), ad(0.002, 0.05)), 0, 0.4]]),
+  splash: (r) => { const d = 0.9, out = mix(d, [[mul(bp(noise(d, r), pts([[0, 2400], [0.4, 900]], true), 0.8), ad(0.004, 0.3)), 0, 0.9], [mul(lp(noise(d, r, 'brown'), 400), ad(0.004, 0.2)), 0, 0.6]]); for (let i = 0; i < 9; i++) add(out, mul(osc(0.08, glide(400 + r() * 700, 900 + r() * 900, 0.06)), ad(0.002, 0.04)), 0.05 + r() * 0.5, 0.12); return out; },
+  // the steed
+  hoof: (r) => { const d = 0.16; return mix(d, [[modes(d, 520 + r() * 260, [[1, 0.5, 0.04], [1.8, 0.3, 0.03], [2.9, 0.2, 0.02]]), 0, 0.8], [mul(lp(noise(d, r, 'pink'), 260), ad(0.002, 0.05)), 0, 0.9]]); },
+  snort: (r) => { const d = 0.55; return mix(d, [[mul(bp(noise(d, r), 850 + r() * 200, 1.6), t => ahd(0.02, 0.12, 0.22)(t) * (0.6 + 0.4 * Math.sin(TAU * 31 * t))), 0, 1], [mul(lp(noise(d, r, 'brown'), 300), ahd(0.02, 0.12, 0.2)), 0, 0.5]]); },
+  whistle: (r) => { const d = 0.75, f = t => t < 0.18 ? 1500 + t * 2400 : t < 0.32 ? 1650 : 1650 + (t - 0.32) * 1400; return mix(d, [[mul(osc(d, f, 'sine', { vib: 0.01, vr: 7 }), t => t < 0.16 ? Math.min(1, t / 0.02) : t < 0.26 ? 0.35 : Math.min(1, (t - 0.26) / 0.02) * Math.exp(-(t - 0.3) * 5)), 0, 0.5], [mul(bp(noise(d, r), 1700, 2), ad(0.01, 0.35)), 0, 0.08]]); },
+  sparkle: (r) => { const d = 1.4; return mix(d, [[twinkle(r, d, 16, 2500, 7500, 0.9), 0, 0.3], [mul(saws(d, midi(74), r, 3, 0.01), t => swell(0.5, 0.7)(t) * 0.12), 0, 1], [bell(d, midi(86), 0.9), 0.4, 0.25]]); },
+  saddle: (r) => { const d = 0.35; return mix(d, [[mul(bp(crackle(d, r, 260, { len: 0.003 }), 900, 1.2), ahd(0.05, 0.1, 0.12)), 0, 0.9], [whoosh(r, d, [[0, 900], [0.15, 1800], [0.35, 700]], 1, ahd(0.06, 0.03, 0.12)), 0, 0.5]]); },
+  bigSweep: (r) => { const d = 0.9; return mix(d, [[whoosh(r, d, [[0, 250], [0.25, 1300], [0.9, 300]], 0.9, ahd(0.2, 0.05, 0.4)), 0, 1], [bell(d, midi(81), 0.7, 2, 1), 0.18, 0.25], [thump(d, 80, 40, 0.3), 0.2, 0.3]]); },
+  windUp: (r) => { const d = 0.6; return whoosh(r, d, [[0, 300], [0.55, 1800]], 2, swell(0.55, 0.06)); },
+  // the guardian (and other big beasts)
+  growl: (r) => { const d = 1.4; const x = mul(lp(saws(d, t => 62 + 8 * Math.sin(TAU * 0.7 * t), r, 4, 0.03), 700), t => swell(0.3, 1)(t) * (0.6 + 0.4 * Math.abs(Math.sin(TAU * 21 * t)))); return drive(mix(d, [[x, 0, 1], [mul(formant(noise(d, r, 'pink'), [[400, 1], [800, 0.5]], 3), swell(0.3, 0.9)), 0, 0.5]]), 2); },
+  roar: (r) => {
+    const d = 2.4, f = pts([[0, 95], [0.35, 150], [1.4, 120], [2.4, 70]], true);
+    const body = mul(formant(saws(d, f, r, 5, 0.03, { vib: 0.04, vr: 9 }), [[520, 1], [950, 0.7], [2400, 0.3]], 3), swell(0.3, 1.8));
+    return drive(mix(d, [[body, 0, 1], [mul(bp(noise(d, r), pts([[0, 600], [0.4, 1600], [2.4, 500]], true), 0.8), swell(0.3, 1.6)), 0, 0.5], [mul(lp(noise(d, r, 'brown'), 120), swell(0.4, 2)), 0, 0.8]]), 2.4);
+  },
+  stampede: (r) => { const d = 1.6; return mix(d, [[mul(lp(noise(d, r, 'brown'), 170), t => swell(0.3, 1.2)(t) * (0.55 + 0.45 * Math.max(0, Math.sin(TAU * 7.5 * t)))), 0, 1], [mul(lp(crackle(d, r, 120), 2000), swell(0.3, 1.1)), 0, 0.3]]); },
+  crash: (r) => { const d = 2.0; return drive(mix(d, [[thump(d, 70, 26, 1.1), 0, 1], [mul(lp(noise(d, r), 1300), ad(0.002, 0.4)), 0, 0.9], [mul(lp(crackle(d, r, glide(600, 15, 1.5)), 3500), ad(0.02, 1.2)), 0.04, 0.5]]), 2); },
+  thorns: (r) => { const d = 0.8; return mix(d, [[mul(bp(crackle(d, r, glide(900, 60, 0.5)), 2200, 0.8), ad(0.005, 0.45)), 0, 1], [whoosh(r, d, [[0, 500], [0.2, 2200], [0.8, 600]], 1.2, ad(0.02, 0.4)), 0, 0.5], [modes(d, 300, [[1, 0.4, 0.06], [2.3, 0.3, 0.04]]), 0.03, 0.4]]); },
+  skid: (r) => { const d = 0.8; return mix(d, [[mul(bp(noise(d, r, 'pink'), 650, 0.9), ahd(0.04, 0.35, 0.3)), 0, 1], [mul(lp(crackle(d, r, 200), 1500), ahd(0.04, 0.35, 0.3)), 0, 0.4]]); },
+  shatter: (r) => { const d = 1.6, out = mix(d, [[mul(hp(noise(d, r), 3000), ad(0.001, 0.12)), 0, 0.8]]); for (let i = 0; i < 14; i++) add(out, modes(1.2, 2600 + r() * 4500, [[1, 0.4, 0.3 + r() * 0.6], [2.32, 0.2, 0.2]]), r() * 0.25, 0.3); return out; },
+  collapse: (r) => { const d = 2.2; return drive(mix(d, [[thump(d, 80, 30, 1.0), 0, 1], [mul(lp(noise(d, r, 'brown'), 300), ad(0.01, 0.8)), 0, 0.9], [mul(lp(saws(d, glide(110, 55, 1.5), r, 3, 0.02), 500), swell(0.2, 1.4)), 0.1, 0.4]]), 1.8); },
+  choir: (r) => {
+    const d = 4.4, out = buf(d);
+    for (const m of [62, 66, 69, 74, 78]) add(out, mul(formant(saws(d, midi(m), r, 3, 0.008, { vib: 0.012, vd: 0.6 }), [[800, 1], [1150, 0.55], [2900, 0.25]], 5), swell(1.4, 2.8)), 0, 0.26);
+    add(out, arp([86, 90, 93, 98], 0.14, d, 2, 0.25), 1.2); add(out, twinkle(r, d, 20, 2800, 7500, 3), 0.6, 0.1);
+    return out;
+  },
+  // the Dark King, the Heart, the Gloom
+  kingDrone: (r) => { const d = 4.5; return mix(d, [[mul(lp(saws(d, midi(38), r, 4, 0.012), pts([[0, 150], [2.5, 900], [4.5, 300]], true)), swell(2.2, 2)), 0, 0.6], [mul(lp(saws(d, midi(44), r, 4, 0.012), 700), swell(2.4, 2)), 0, 0.4], [mul(hp(noise(d, r), 2000), swell(2.3, 0.3, 3)), 0, 0.25]]); },
+  heartTaken: (r) => { const d = 3; return mix(d, [[arp([86, 81, 77, 74, 69], 0.16, d, 1.6, 0.4), 0, 1], [thump(d, 60, 28, 1.2), 0.75, 0.8], [mul(lp(saws(d, midi(38), r, 3, 0.02), 400), swell(0.8, 1.8)), 0.6, 0.35]]); },
+  gloomBurst: (r) => { const d = 3.4; return drive(mix(d, [[thump(d, 60, 22, 1.8), 0, 1], [mul(lp(noise(d, r), pts([[0, 4000], [2.5, 180]], true)), ad(0.004, 1.6)), 0, 0.9], [mul(lp(saws(d, midi(32), r, 4, 0.03), 300), ad(0.02, 2.5)), 0, 0.5]]), 2); },
+  rift: (r) => { const d = 2.8; return mix(d, [[mul(bp(noise(d, r), pts([[0, 300], [1.4, 3200], [2.8, 900]], true), 6), swell(0.6, 2)), 0, 0.9], [mul(lp(crackle(d, r, 300), 3000), swell(0.6, 1.8)), 0, 0.35], [mul(lp(saws(d, midi(37), r, 3, 0.02), 260), swell(0.8, 2)), 0, 0.5]]); },
+  timeslip: (r) => { const d = 1.4; return mix(d, [[mul(osc(d, glide(520, 70, 1.0)), swell(0.15, 1)), 0, 0.5], [mul(bp(noise(d, r), glide(3000, 400, 1), 3), swell(0.2, 0.8)), 0, 0.4], [modes(0.2, 1300, [[1, 0.5, 0.04], [2.6, 0.3, 0.02]]), 0.3, 0.5], [modes(0.2, 1000, [[1, 0.5, 0.04], [2.6, 0.3, 0.02]]), 0.75, 0.5]]); },
+  bladeWake: (r) => { const d = 2.2, out = buf(d); [74, 78, 81, 86, 90, 93].forEach((m, i) => add(out, bell(1.6, midi(m), 1.2), i * 0.07, 0.3)); add(out, mul(saws(d, midi(62), r, 4, 0.01), t => swell(0.8, 1.2)(t) * 0.15), 0, 1); add(out, twinkle(r, d, 16, 3000, 7500, 1.4), 0.1, 0.12); return out; },
+  anvil: (r) => mix(1.6, [[modes(1.6, 520 + r() * 40, [[1, 0.5, 1.2], [2.76, 0.4, 0.8], [5.4, 0.3, 0.5], [8.9, 0.2, 0.3]]), 0, 0.8], [mul(hp(noise(0.2, r), 2500), ad(0.0005, 0.02)), 0, 0.5]]),
+  chitter: (r) => { const d = 0.4; return mix(d, [[mul(bp(noise(d, r), glide(2200 + r() * 600, 1400, 0.3), 5), t => ad(0.01, 0.25)(t) * (0.4 + 0.6 * Math.abs(Math.sin(TAU * 26 * t)))), 0, 1], [mul(osc(d, glide(900, 600, 0.3), 'saw'), ad(0.01, 0.15)), 0, 0.08]]); },
+  snarl: (r) => drive(mix(0.5, [[mul(formant(saws(0.5, glide(170, 120, 0.4), r, 3, 0.04), [[600, 1], [1200, 0.6]], 3), ahd(0.02, 0.1, 0.25)), 0, 1], [mul(bp(noise(0.5, r), 1500, 1), ad(0.01, 0.2)), 0, 0.3]]), 2.2),
+  stun: (r) => { const d = 0.9, out = buf(d); for (let i = 0; i < 3; i++) add(out, mul(osc(0.25, glide(2700 - i * 200, 2100 - i * 200, 0.2)), ahr(0.01, 0.05, 0.12)), i * 0.22, 0.3); return out; },
+  wake: (r) => mix(2, [[mul(saws(2, midi(69), r, 3, 0.01), t => swell(0.7, 1.1)(t) * 0.15), 0, 1], [bell(2, midi(81), 1.2), 0.5, 0.35], [bell(2, midi(86), 1.2), 0.7, 0.3]]),
+  travel: (r) => { const d = 1.2; return mix(d, [[whoosh(r, d, [[0, 400], [0.6, 3500]], 1.1, swell(0.6, 0.4)), 0, 0.7], [arp([74, 78, 81, 86, 90], 0.08, d, 0.8, 0.28), 0.2, 1], [twinkle(r, d, 12, 2500, 7000, 0.8), 0.2, 0.15]]); },
+  arrive: (r) => { const d = 1.3; return mix(d, [[arp([90, 86, 81, 78], 0.06, d, 0.9, 0.25), 0, 1], [thump(d, 90, 45, 0.2), 0.05, 0.4], [twinkle(r, d, 10, 2500, 6500, 0.6), 0, 0.15]]); },
+  victory: (r) => { const d = 1.8, out = buf(d); [62, 66, 69, 74, 78].forEach((m, i) => add(out, mul(pluck(1.5, midi(m), r, { t60: 1.3 }), ad(0.002, 1.2)), i * 0.05, 0.35)); add(out, bell(d, midi(86), 1.2), 0.3, 0.3); return out; },
+  pop: (r) => mix(0.12, [[mul(osc(0.12, glide(700, 220, 0.05)), ad(0.001, 0.05)), 0, 0.8], [mul(hp(noise(0.12, r), 2000), ad(0.0005, 0.01)), 0, 0.3]]),
+  whoosh: (r) => whoosh(r, 0.4, [[0, 500], [0.15, 2000], [0.4, 600]], 1.2),
+  // ---------- instruments for the music (cooked at one note; the player shifts the pitch) ----------
+  i_harp: (r, v) => { const m = [50, 62, 74][v]; return mul(add(pluck(3, midi(m), r, { t60: 2.6 - v * 0.5, bright: 0.55, tone: 0.6 }), mul(osc(3, midi(m) * 2), ad(0.002, 0.5)), 0, 0.05), ad(0.003, 2.6 - v * 0.5)); },
+  i_lute: (r, v) => { const m = [50, 62, 74][v], f = midi(m); return mul(add(pluck(1.6, f, r, { t60: 1.1, bright: 0.75, tone: 0.9 }), pluck(1.6, f * 1.003, r, { t60: 1.1, bright: 0.75, tone: 0.9 }), 0, 0.7), ad(0.002, 1.1)); },
+  i_bass: (r, v) => { const m = [38, 50][v], f = midi(m); return lp(mul(add(pluck(1.8, f, r, { t60: 1.2, bright: 0.3, tone: 0.5 }), osc(1.8, f), 0, 0.35), ad(0.006, 1.3)), 900); },
+  i_flute: (r, v) => flute(1.6, midi([62, 74, 86][v]), r),
+  i_pad: (r, v) => { const m = [50, 62][v]; return mul(lp(saws(4.5, midi(m), r, 5, 0.009, { vib: 0.004 }), 1500), ahr(0.9, 2.4, 1.2)); },
+  i_choir: (r, v) => { const m = [57, 69][v]; return mul(formant(saws(4.5, midi(m), r, 4, 0.009, { vib: 0.014, vd: 0.8 }), [[750, 1], [1150, 0.55], [2850, 0.22]], 5), ahr(1.0, 2.2, 1.2)); },
+  i_bell: (r, v) => { const m = [74, 86][v]; return mix(2.2, [[mul(osc(2.2, midi(m)), ad(0.002, 1.8)), 0, 0.7], [mul(osc(2.2, midi(m) * 4), ad(0.002, 0.4)), 0, 0.15], [mul(fm(2.2, midi(m), 3.5, t => 1.2 * Math.exp(-t * 6)), ad(0.002, 1.2)), 0, 0.3]]); },
+  i_strings: (r, v) => { const m = [38, 50][v]; return mul(lp(saws(0.45, midi(m), r, 3, 0.008), pts([[0, 2400], [0.3, 900]], true)), ahd(0.008, 0.1, 0.18)); },
+  i_brass: (r, v) => { const m = [50, 62][v]; return mul(lp(saws(1.4, midi(m), r, 3, 0.006), pts([[0, 500], [0.12, 2600], [1.4, 900]], true)), ahd(0.04, 0.35, 0.6)); },
+  i_kick: (r) => mix(0.6, [[thump(0.6, 120, 48, 0.32), 0, 1], [mul(lp(noise(0.6, r, 'pink'), 500), ad(0.002, 0.05)), 0, 0.4]]),
+  i_frame: (r) => mix(0.5, [[thump(0.5, 190, 140, 0.22), 0, 0.8], [mul(bp(noise(0.5, r, 'pink'), 900, 1), ad(0.002, 0.08)), 0, 0.5]]),
+  i_taiko: (r) => drive(mix(1.2, [[thump(1.2, 90, 42, 0.6), 0, 1], [mul(lp(noise(1.2, r), 900), ad(0.002, 0.12)), 0, 0.6]]), 1.6),
+  i_shaker: (r) => mul(hp(noise(0.12, r), 5200), ahd(0.012, 0.012, 0.04)),
+  i_rim: (r) => mix(0.1, [[modes(0.1, 1700, [[1, 0.5, 0.03], [2.5, 0.3, 0.02]]), 0, 1], [mul(hp(noise(0.1, r), 3000), ad(0.0005, 0.008)), 0, 0.4]]),
+  i_cymbal: (r) => mul(hp(noise(2.2, r), 5500), swell(1.6, 0.4, 3)),
+  // ---------- the sounds of the land (loops) and birds ----------
+  amb_wind: (r) => { const d = 9.5, n = noise(d, r, 'pink'), g = t => 0.55 + 0.25 * Math.sin(TAU * 0.11 * t) + 0.2 * Math.sin(TAU * 0.27 * t + 1); return loopify(norm(add(mul(lp(n, t => 420 + 260 * g(t)), g), mul(bp(noise(d, r, 'pink'), t => 900 + 500 * g(t), 2), g), 0, 0.25), 0.7), 1.5); },
+  // leaves: no hiss, but many tiny leaf ticks (more of them in a gust) over a soft breath of air
+  amb_leaves: (r) => {
+    const d = 9, gust = t => Math.pow(0.5 + 0.5 * Math.sin(TAU * 0.19 * t) * Math.sin(TAU * 0.07 * t + 2), 2);
+    const ticks = bp(crackle(d, r, t => 40 + 700 * gust(t), { len: 0.005 }), t => 1700 + 900 * gust(t), 0.8);
+    const air = mul(lp(noise(d, r, 'pink'), t => 500 + 700 * gust(t)), t => 0.12 + 0.88 * gust(t));
+    return loopify(norm(add(lp(ticks, 5200), air, 0, 0.9), 0.6), 1.5);
+  },
+  amb_water: (r) => { const d = 7.5, out = mul(lp(noise(d, r, 'brown'), 900), 0.9); for (let i = 0; i < 160; i++) add(out, mul(osc(0.07, glide(300 + r() * 900, 700 + r() * 1400, 0.05)), ad(0.003, 0.035)), r() * (d - 0.1), 0.05 + r() * 0.06); add(out, mul(bp(noise(d, r), 2400, 0.8), 0.18)); return loopify(norm(out, 0.65), 1.5); },
+  amb_fall: (r) => { const d = 7.5; return loopify(norm(add(lp(noise(d, r, 'brown'), 500), mul(bp(noise(d, r, 'pink'), 1500, 0.6), 0.5)), 0.7), 1.5); },
+  amb_crickets: (r) => {
+    const d = 6.5, out = buf(d);
+    for (const [f, rate, ph] of [[4300, 0.62, 0], [4750, 0.81, 0.3], [3900, 1.07, 0.55]]) for (let t = ph; t < d - 0.3; t += rate * (0.9 + r() * 0.2)) for (let k = 0; k < 3; k++) add(out, mul(osc(0.04, f * 0.86), ahr(0.006, 0.01, 0.014)), t + k * 0.05, 0.2);
+    return loopify(lp(out, 4200), 0.6);
+  },
+  amb_gloom: (r) => { const d = 9.5; return loopify(norm(mix(d, [[mul(lp(saws(d, midi(26), r, 4, 0.02), 220), t => 0.7 + 0.3 * Math.sin(TAU * 0.13 * t)), 0, 1], [mul(lp(saws(d, midi(32), r, 3, 0.015), 260), 0.6), 0, 0.6], [mul(bp(noise(d, r), 1400, 3), t => 0.3 + 0.7 * Math.pow(Math.sin(TAU * 0.09 * t), 6)), 0, 0.35]]), 0.7), 1.5); },
+  bird: (r, v) => {
+    const d = 1.2, out = buf(d), base = [3100, 2400, 3600, 2800][v % 4];
+    if (v % 4 === 0) for (let i = 0; i < 3 + (r() * 3 | 0); i++) add(out, mul(osc(0.12, glide(base * (1.1 + r() * 0.1), base * 0.8, 0.1)), ahr(0.005, 0.03, 0.05)), i * 0.13, 0.4);
+    else if (v % 4 === 1) { add(out, mul(osc(0.3, t => base + 600 * Math.sin(TAU * 18 * t)), ahr(0.02, 0.15, 0.1)), 0, 0.35); add(out, mul(osc(0.25, glide(base * 1.3, base * 0.9, 0.2)), ahr(0.01, 0.1, 0.1)), 0.38, 0.35); }
+    else if (v % 4 === 2) for (let i = 0; i < 6; i++) add(out, mul(osc(0.06, base * (1 + (i % 2) * 0.12)), ahr(0.003, 0.02, 0.02)), i * 0.07, 0.3);
+    else { add(out, mul(osc(0.35, glide(base * 0.7, base * 1.2, 0.3)), ahr(0.03, 0.2, 0.1)), 0, 0.3); add(out, mul(osc(0.35, glide(base * 1.2, base * 0.75, 0.3)), ahr(0.03, 0.2, 0.1)), 0.45, 0.3); }
+    return out;
+  },
+  owl: (r) => { const d = 1.4, out = buf(d); for (const [at, len] of [[0, 0.28], [0.45, 0.5]]) add(out, mul(lp(osc(len + 0.1, t => 380 - t * 60, 'tri'), 900), ahr(0.06, len * 0.5, len * 0.4)), at, 0.35); return out; }
+};
+// a flute: a pure tone with breath and a little vibrato that grows
+function flute(d, f, r) {
+  const n = mul(bp(noise(d, r), f * 2, 3), 0.25);
+  const tone = mix(d, [[osc(d, f, 'sine', { vib: 0.007, vr: 5.2, vd: 0.35 }), 0, 1], [osc(d, f * 2, 'sine', { vib: 0.007, vr: 5.2, vd: 0.35 }), 0, 0.12], [osc(d, f * 3, 'sine'), 0, 0.04], [n, 0, 1]]);
+  return mul(tone, ahr(0.07, Math.max(0.05, d - 0.4), 0.3));
+}
+// how many versions of each sound to make, and which are not made at the start (made on first use)
+const VERSIONS = { i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
+export const NAMES = Object.keys(S);
+export function cook(name, sr = 32000) {
+  SR = sr;
+  const n = VERSIONS[name] ?? 3, out = [];
+  for (let v = 0; v < n; v++) { const r = rng(hash(name) + v * 7919); let x = S[name](r, v); if (!name.startsWith('amb_')) x = edges(x); out.push(norm(x, name.startsWith('i_') ? 0.8 : 0.9)); }
+  return out;
+}
+// as a Worker: cook what is asked, in order, and send each back as soon as it is ready
+if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof self.postMessage === 'function') {
+  self.onmessage = (e) => {
+    const { list, sr } = e.data;
+    for (const name of list) { if (!S[name]) continue; const v = cook(name, sr); self.postMessage({ name, v }, v.map(a => a.buffer)); }
+    self.postMessage({ done: true });
+  };
+}

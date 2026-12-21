@@ -14,6 +14,8 @@ export class Cinema {
     this.captions = o.captions || []; this.onEnd = o.onEnd; this.skipAfter = o.skipAfter ?? 1.2; this.update0 = o.update;
     this.total = this.shots.reduce((s, x) => s + x.dur, 0); this.t = 0; this.i = -1; this.done = false; this.keepHud = !!o.keepHud;
     this.bars = o.bars !== false; this.noSkip = !!o.noSkip; this.bound = o.bound;
+    // the music follows the film: o.mood is one of the music's moods (an event can change it as the film goes on)
+    this.film = true; this.mood = o.mood || 'film';
   }
   start() {
     const app = this.app;

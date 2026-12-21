@@ -138,7 +138,7 @@ export class Gloamhorn {
     const head = () => this.stag.headWorld(new V());
     const side = new V(Math.cos(toH), 0, -Math.sin(toH));
     new Cinema(app, {
-      bound: { x: this.c.x, z: this.c.z, r: 39 },
+      mood: 'boss', bound: { x: this.c.x, z: this.c.z, r: 39 },
       shots: [
         { dur: 2.6, from: [() => new V(P.pos.x - Math.sin(toH) * 4 + side.x * 1.6, P.pos.y + 1.9, P.pos.z - Math.cos(toH) * 4 + side.z * 1.6), () => this.pos.clone().setY(this.pos.y + 2.2)],
           to: [() => new V(P.pos.x - Math.sin(toH) * 2.5 + side.x * 1.2, P.pos.y + 1.5, P.pos.z - Math.cos(toH) * 2.5 + side.z * 1.2), () => this.pos.clone().setY(this.pos.y + 3.2)], blendIn: 0.6 },

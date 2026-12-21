@@ -24,6 +24,7 @@ import { Riding } from './actors/riding.js';
 import { playOpening } from './game/opening.js';
 import { Explore } from './game/explore.js';
 import { Journal } from './ui/journal.js';
+import { AudioSys } from './audio/audio.js';
 
 const $ = (id) => document.getElementById(id);
 const TIPS = [
@@ -57,6 +58,8 @@ class App {
     this.camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.5, 14000);
     this.input = new Input(this.canvas);
     this.bus = bus;
+    // the sounds start cooking now, while the world is being built (they play after the first click or key)
+    this.audio = new AudioSys(this);
     this.state = 'loading'; this.t = 0; this.last = performance.now();
     this.fly = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, speed: 30 };
     addEventListener('resize', () => { this.renderer.setSize(innerWidth, innerHeight, false); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); });
@@ -179,6 +182,7 @@ class App {
   }
   update(dt) {
     this.t += dt; U.uTime.value += dt;
+    this.audio.update(dt);
     if (this.state === 'title') this.titleCam(this.t);
     else if (this.state === 'fly') this.updateFly(dt);
     const wasPlay = this.state === 'play';   // (an Escape that just closed a talk, a film or the journal doesn't also open the menu)
