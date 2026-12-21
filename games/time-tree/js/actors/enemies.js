@@ -123,8 +123,10 @@ export class Enemy {
     const d = this.dist, toP = new V(P.pos.x - this.pos.x, 0, P.pos.z - this.pos.z), want = new V();
     if (toP.lengthSq() > 1e-6) toP.normalize();
     // noticing the hero
-    if (!this.aggro && d < K.sight && P.mode !== 'ko') { this.aggro = true; this.state = 'chase'; this.st = 0; this.g.bus && this.g.bus.emit('aggro', this); }
-    if (this.aggro && (d > K.sight * 2.4 || P.mode === 'ko')) { this.aggro = false; this.state = 'idle'; }
+    if (this.state !== 'dying') {
+      if (!this.aggro && d < K.sight && P.mode !== 'ko') { this.aggro = true; this.state = 'chase'; this.st = 0; this.g.bus && this.g.bus.emit('aggro', this); }
+      if (this.aggro && (d > K.sight * 2.4 || P.mode === 'ko')) { this.aggro = false; this.state = 'idle'; }
+    }
     let speed = 0, face = null;
     switch (this.state) {
       case 'idle': {

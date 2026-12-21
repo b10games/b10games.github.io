@@ -19,6 +19,9 @@ import { Quests } from './game/quests.js';
 import { bark } from './game/story.js';
 import { Restoration } from './game/restore.js';
 import { Critters } from './actors/critters.js';
+import { Gloamhorn } from './actors/gloamhorn.js';
+import { Riding } from './actors/riding.js';
+import { playOpening } from './game/opening.js';
 
 const $ = (id) => document.getElementById(id);
 const TIPS = [
@@ -77,6 +80,8 @@ class App {
     this.dialogue = new Dialogue(this);
     this.critters = new Critters(this);
     this.restore = new Restoration(this);
+    this.boss = new Gloamhorn(this, this.era.ring);
+    this.riding = new Riding(this);
     this.hookEvents();
     this.placeHero();
     clearInterval(tipTimer);
@@ -99,9 +104,10 @@ class App {
       const nb = add('New Game', '', () => {
         if (!nb.dataset.sure) { nb.dataset.sure = 1; nb.textContent = 'Start over? Click again'; return; }
         wipeState(); this.prog = newState(); this.spawner.reset(); for (const c of this.spawner.camps) { c.cleared = false; c.timer = 0; }
-        this.critters.clear(); this.restore.sync(false); this.placeHero(); this.sky.time = 9.5; this.beginPlay();
+        this.critters.clear(); this.restore.sync(false); this.boss.sync(); this.placeHero(); this.sky.time = 9.5; this.beginPlay();
       });
     } else add('Play', 'main', () => this.beginPlay());
+    if (hasSave() && this.prog.flags.intro) add('Watch the Opening', '', () => { $('title').classList.add('hidden'); this.hud.show(true); this.state = 'play'; this.input.wantLock = true; this.input.lock(); const keep = this.player.pos.clone(), yaw = this.player.yaw, tm = this.sky.time; playOpening(this, () => { this.player.place(keep.x, keep.z, yaw); this.setTime(tm, false); this.cam.snap(this.player.pos, yaw + Math.PI); }); });
     if (this.dev) add('Free camera', '', () => this.beginFly());
   }
   // where the hero stands at the start: the saved place, or Sprig's doorstep
@@ -121,6 +127,15 @@ class App {
   beginPlay() {
     $('title').classList.add('hidden');
     this.state = 'play'; this.hud.show(true);
+    // a brand new game: the opening film first (Escape skips it), then the first quest
+    if (this.quests.state('sprout') === -1 && !this.prog.flags.intro && !this.noIntro) {
+      this.input.wantLock = true; this.input.lock();
+      playOpening(this, () => {
+        this.cam.snap(this.player.pos, this.player.yaw + Math.PI); this.quests.refresh();
+        setTimeout(() => { if (this.quests.state('sprout') === -1) this.quests.start('sprout'); }, 1400);
+      });
+      return;
+    }
     // a new game: the first quest begins once the title has gone
     if (this.quests.state('sprout') === -1) setTimeout(() => { if (this.quests.state('sprout') === -1) this.quests.start('sprout'); }, 2200);
     this.quests.refresh();
@@ -157,6 +172,7 @@ class App {
     if (this.state === 'title') this.titleCam(this.t);
     else if (this.state === 'fly') this.updateFly(dt);
     const live = this.state === 'play' || this.state === 'still' || this.state === 'talk' || this.state === 'cine';
+    const wasPlay = this.state === 'play';   // (an Escape that just closed a talk or skipped a film doesn't also open the menu)
     if (live) {
       // a hit freezes the action for a blink; a Time Slip slows the world (not the hero)
       const C = this.combat, hs = C.hitstop > 0; C.hitstop = Math.max(0, C.hitstop - dt);
@@ -165,20 +181,22 @@ class App {
       if (talk) this.dialogue.update(dt);
       // (while talking, or in a little scene, the hero doesn't listen to the keys)
       if (talk || cine) this.input.enabled = false;
-      if (cine) { this.input.enabled = true; this.restore.update(dt); this.input.enabled = false; } else C.heroInput(hdt);
+      if (cine) { this.input.enabled = true; if (this.director) this.director.update(dt); else this.restore.update(dt); this.input.enabled = false; } else C.heroInput(hdt);
       this.player.update(hdt);
       this.input.enabled = true;
       C.update(hdt, this.wdt);
+      this.riding.update(dt);
+      this.boss.update(this.wdt, dt);
       this.spawner.update(dt);
       this.town.update(dt, this.player.pos, this.player.yaw, this.camera, v => bark(this, v));
       this.quests.update(dt);
-      if (!cine) this.restore.update(dt);
+      if (!cine || this.director) this.restore.update(dt);
       this.critters.update(dt);
       this.updateHero(dt);
       this.hud.marker(this.quests.target(), this.camera);
       if (this.state === 'play') {
         this.cam.update(dt, this.input);
-        if (this.input.pressed('Escape') || (!this.input.locked && this.input.pressed('KeyP'))) { this.state = 'title'; this.input.wantLock = false; this.input.unlock(); this.showTitle(); }
+        if (wasPlay && (this.input.pressed('Escape') || (!this.input.locked && this.input.pressed('KeyP')))) { this.state = 'title'; this.input.wantLock = false; this.input.unlock(); this.showTitle(); }
       }
     }
     const cam = this.camera;
@@ -206,11 +224,20 @@ class App {
     const P = this.player, S = this.prog, I = this.input;
     // someone to talk to (or something to read) close by
     if (this.state === 'play') {
-      const free = !this.combat.act && P.mode !== 'ko' && P.ground;
-      const t = free ? this.town.talkTarget(P.pos, P.yaw) : null, sh = free && !t ? this.restore.near(P.pos) : null;
-      if (t) { this.hud.prompt(t.verb ? t.verb + ' <b>' + t.name + '</b>' : 'Talk to <b>' + t.name + '</b>'); if (I.pressed('KeyE')) this.dialogue.open(t); }
-      else if (sh) { const pr = this.restore.promptFor(sh); this.hud.prompt(pr.html, pr.act ? 'E' : null); if (pr.act && I.pressed('KeyE')) { if (pr.rest) this.restore.rest(sh); else this.restore.plant(sh); } }
-      else this.hud.prompt(null);
+      const R = this.riding;
+      if (P.ride) {
+        // on a steed: E climbs down (talk, plant and pick up on foot)
+        this.hud.prompt(null);
+        if (I.pressed('KeyE')) R.dismount();
+      } else {
+        const free = !this.combat.act && P.mode !== 'ko' && P.ground;
+        const t = free ? this.town.talkTarget(P.pos, P.yaw) : null, sh = free && !t ? this.restore.near(P.pos) : null, mt = free && !t && !sh && R.canMount();
+        if (t) { this.hud.prompt(t.verb ? t.verb + ' <b>' + t.name + '</b>' : 'Talk to <b>' + t.name + '</b>'); if (I.pressed('KeyE')) this.dialogue.open(t); }
+        else if (sh) { const pr = this.restore.promptFor(sh); this.hud.prompt(pr.html, pr.act ? 'E' : null); if (pr.act && I.pressed('KeyE')) { if (pr.rest) this.restore.rest(sh); else this.restore.plant(sh); } }
+        else if (mt) { this.hud.prompt('Ride <b>' + R.mount.name + '</b>'); if (I.pressed('KeyE')) R.mountUp(); }
+        else this.hud.prompt(null);
+        if (I.pressed('KeyH') && R.ready && P.mode !== 'ko') R.call();
+      }
     }
     if (this.state === 'play' && I.pressed('KeyR') && P.mode !== 'ko' && !this.combat.act) {
       if ((S.items.dew || 0) > 0 && P.hp < P.maxHp && !(P.healT > 0)) { S.items.dew--; P.healT = 0.9; P.healLeft = 45; this.bus.emit('drink'); this.fx.burst('heal', P.pos.x, P.pos.y + 0.8, P.pos.z, 18, 1.8, { up: 1 }); }
@@ -223,7 +250,7 @@ class App {
       if (this.koT > 1.5 && !this.koFade) { this.koFade = true; document.getElementById('fade').style.opacity = 1; }
       if (this.koT > 2.4) {
         const sp = this.prog.checkpoint || this.era.spawn;
-        this.combat.clear(); this.spawner.reset();
+        this.combat.clear(); this.spawner.reset(); this.boss.reset();
         P.place(sp.x, sp.z, sp.a ?? 0); P.hp = P.maxHp; P.st = P.maxSt; P.mode = 'ground'; P.iframes = 2;
         this.cam.snap(P.pos, P.yaw + Math.PI);
         this.koT = 0; this.koFade = false; document.getElementById('fade').style.opacity = 0;
@@ -276,7 +303,7 @@ class App {
   // the same, with heights above the ground
   lookG(px, pz, ph, tx, tz, th) { const T = this.era.T; this.look(px, T.height(px, pz) + ph, pz, tx, T.height(tx, tz) + th, tz); }
   setTime(h, freeze = true) { this.sky.time = h; this.sky.frozen = freeze; this.sky.apply(); }
-  play() { this.beginPlay(); }
+  play(intro = false) { this.noIntro = !intro; this.beginPlay(); }
   key(code, down) { if (down) { if (!this.input.down.has(code)) this.input.hit.add(code); this.input.down.add(code); } else { this.input.down.delete(code); this.input.up.add(code); } }
 }
 

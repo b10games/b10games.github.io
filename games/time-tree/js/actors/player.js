@@ -16,7 +16,7 @@ export class Player {
     this.maxHp = 100; this.hp = 100; this.maxSt = 100; this.st = 100; this.stWait = 0; this.tired = 0;
     this.coyote = 0; this.jumpBuf = 0; this.jumps = 0; this.dashT = 0; this.dashCd = 0; this.iframes = 0; this.airDash = true;
     this.inCombat = false; this.combatT = 0; this.sprinting = false; this.mounted = false; this.lock = 0; this.airT = 0;
-    this.rig = new BeanRig({ hero: true }).addTo(game.scene);
+    this.rig = new BeanRig({ hero: true }).addTo(game.scene); this.rig.root.rotation.order = 'YXZ';
     this.weaponId = 'sproutblade'; this.weapon = makeWeapon(this.weaponId); this.drawn = 0; this.drawWant = 0;
     this.rig.backSlot.add(this.weapon); this.weaponIn = 'back';
     this.trail = new Trail(game.scene, WEAPONS[this.weaponId].color);
@@ -24,9 +24,10 @@ export class Player {
     this.pose = null; this.action = null;          // set by the combat system
   }
   place(x, z, yaw = 0, y) {
+    if (this.ride) this.ride.dismount(true);
     const gy = y ?? this.groundHeight(x, z, 999);
     this.pos.set(x, gy, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.ground = true; this.mode = 'ground';
-    this.rig.root.position.copy(this.pos); this.rig.root.rotation.y = yaw;
+    this.rig.root.position.copy(this.pos); this.rig.root.rotation.set(0, yaw, 0); this.tiltX = this.tiltZ = 0;
   }
   // the highest thing to stand on under (x, z) that is not above 'top' (the ground, rock tops, shelves, roofs)
   groundHeight(x, z, top) {
@@ -65,10 +66,10 @@ export class Player {
     if (this.armorK) dmg = Math.max(1, Math.round(dmg * this.armorK));
     if (this.action && this.action.cancel && !this.action.superArmor) this.action.cancel();
     this.hp = Math.max(0, this.hp - dmg); this.iframes = 0.7; this.rig.flash = 0.3; this.rig.kick(-0.25);
-    if (from) { const dx = this.pos.x - from.x, dz = this.pos.z - from.z, l = Math.hypot(dx, dz) || 1; this.vel.x = dx / l * knock; this.vel.z = dz / l * knock; this.vel.y = Math.max(this.vel.y, 4); this.ground = false; }
+    if (from && !this.ride) { const dx = this.pos.x - from.x, dz = this.pos.z - from.z, l = Math.hypot(dx, dz) || 1; this.vel.x = dx / l * knock; this.vel.z = dz / l * knock; this.vel.y = Math.max(this.vel.y, 4); this.ground = false; }
     this.inCombat = true; this.combatT = 6;
     this.g.cam.shake(0.35); this.g.bus && this.g.bus.emit('hurt', { dmg, from });
-    if (this.hp <= 0) { this.mode = 'ko'; this.g.onKO && this.g.onKO(); }
+    if (this.hp <= 0) { if (this.ride) this.ride.thrown(); this.mode = 'ko'; this.forceMode = null; this.g.onKO && this.g.onKO(); }
     return true;
   }
   update(dt) {
@@ -88,6 +89,8 @@ export class Player {
     this.combatT = Math.max(0, this.combatT - dt); this.inCombat = this.combatT > 0;
     if (ctl && I.pressed('Space')) this.jumpBuf = 0.13;
     const busy = this.action && this.action.lockMove;
+    // on a steed's back: the steed moves, Sprig rides along
+    if (this.ride) { this.ride.drive(dt, ctl, wish, wl); return; }
     // ---------- water ----------
     const water = this.era.waterAt(p.x, p.z), gyHere = this.era.groundAt(p.x, p.z);
     const deep = water - gyHere > 1.05 && p.y < water - 0.55 && this.mode !== 'dash';
@@ -205,7 +208,7 @@ export class Player {
   finish(dt, wl) {
     const g = this.g, rig = this.rig, p = this.pos;
     rig.root.position.copy(p);
-    rig.root.rotation.y = this.yaw;
+    rig.root.rotation.set(this.tiltX || 0, this.yaw, this.tiltZ || 0);
     // the sword comes out for a fight and goes back after a while
     this.drawWant = (this.action || this.inCombat) ? 1 : 0;
     const where = this.drawWant ? 'hand' : 'back';
@@ -227,7 +230,7 @@ export class Player {
     rig.look.set(0, 0);
     this.cheerT = Math.max(0, (this.cheerT || 0) - dt);
     const cheer = this.cheerT > 0 && this.ground && this.speed < 0.6 && !this.action && this.mode === 'ground';
-    rig.update(dt, { speed: this.forceMode ? 0 : this.speed, ground: this.ground, vy: this.vel.y, mode: this.forceMode || (cheer ? 'cheer' : this.mode === 'air' ? 'air' : this.mode), turn: (this.turnRate || 0) * 0.15, pose: this.pose });
+    rig.update(dt, { speed: this.forceMode ? 0 : this.speed, ground: this.ground, vy: this.vel.y, mode: this.forceMode || (cheer ? 'cheer' : this.mode === 'air' ? 'air' : this.mode), turn: (this.turnRate || 0) * 0.15, pose: this.pose, ride: this.rideAnim });
     // the blade's trail
     const w = this.weapon; w.updateMatrixWorld(true);
     const tip = w.userData.tip.clone().applyMatrix4(w.matrixWorld), base = w.userData.base.clone().applyMatrix4(w.matrixWorld);

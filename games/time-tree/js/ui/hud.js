@@ -14,12 +14,14 @@ export class HUD {
       <div class="hud-tl"><div class="eraTag"><b id="hEra"></b><span id="hYear"></span></div><div class="region" id="hRegion"></div></div>
       <div class="hud-tr"><div class="amberBox seedBox hidden" id="hSeedBox" title="Timeseeds">${ICON.seed}<b id="hSeeds">0</b></div><div class="amberBox" id="hAmberBox">${ICON.amber}<b id="hAmber">0</b></div></div>
       <div class="hud-bl">
+        <div class="ridePanel hidden" id="hRide"><div class="rIcon">${ICON.stag}</div><div class="rInfo"><b id="hRideN">Glimmerhorn</b><div class="spBar"><i id="hSpirit"></i></div><span>Shift gallop · Space leap · LMB Antler Sweep · E climb down</span></div></div>
         <div class="hpRow"><div class="heart">${ICON.heart}</div><div class="hpBar"><i class="lag" id="hHpLag"></i><i class="fill" id="hHp"></i><span id="hHpT">100</span></div></div>
         <div class="stRow" id="hStRow"><div class="stBar"><i class="fill" id="hSt"></i></div></div>
       </div>
       <div class="hud-br">
         <div class="weaponTag"><div class="wIcon">${ICON.sword}</div><div><b id="hWeap">Sproutblade</b><span>LMB combo · hold RMB to charge</span></div></div>
         <div class="skills">
+          <div class="skill steed hidden" id="hH" title="Call your steed">${ICON.stag}<kbd>H</kbd></div>
           <div class="skill" id="hR">${ICON.drop}<span class="cnt" id="hRn">0</span><kbd>R</kbd></div>
           <div class="skill big" id="hQ">${ICON.roots}<i class="cd" id="hQcd"></i><span class="cdn" id="hQn"></span><kbd>Q</kbd></div>
         </div>
@@ -100,6 +102,13 @@ export class HUD {
     $('hQcd').style.background = cd > 0 ? `conic-gradient(rgba(8, 14, 30, .78) ${(cd * 360).toFixed(1)}deg, transparent 0)` : 'none';
     $('hQn').textContent = cd > 0 ? Math.ceil(C.cd.special) : '';
     $('hQ').classList.toggle('ready', cd <= 0); $('hQ').classList.toggle('locked', !g.prog.flags.bramble);
+    // the steed: the call button (H), and the riding panel with his Spirit while on his back
+    const Rd = g.riding;
+    if (Rd) {
+      const can = Rd.ready && !P.ride; if (can !== this.hShown) { this.hShown = can; $('hH').classList.toggle('hidden', !can); }
+      const on = !!P.ride; if (on !== this.rideShown) { this.rideShown = on; $('hRide').classList.toggle('hidden', !on); $('hStRow').classList.toggle('hidden', on); }
+      if (on && Rd.D) { $('hSpirit').style.width = (clamp(Rd.spirit / Rd.D.spirit, 0, 1) * 100).toFixed(1) + '%'; $('hSpirit').classList.toggle('tired', Rd.winded > 0); }
+    }
     $('hRn').textContent = S.items.dew || 0; $('hR').classList.toggle('empty', !(S.items.dew > 0));
     // edges of the screen
     this.hurt = Math.max(0, this.hurt - dt * 1.8);

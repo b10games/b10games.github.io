@@ -1,7 +1,7 @@
 // The big hand-made places of the Magic Forest: the Time Tree on Heartroot Hill, the Skyspire trees of
 // Whisperwood (shelf fungus spirals up their trunks), Root Shrines, the Antler Ring, the Hollow Stump,
 // the Ruins of Aldermoor with a floating stone above them, and the Gloom's dark whirl over Gloomfen.
-import { THREE, worldMat, glowMat, blobGeo, tubeGeo, merge, place, tint, col, TAU, U, GLSL_COMMON } from '../core/engine.js';
+import { THREE, worldMat, glowMat, blobGeo, tubeGeo, merge, place, tint, col, TAU, U, GLSL_COMMON, clamp } from '../core/engine.js';
 import { rng } from '../core/noise.js';
 
 const V3 = THREE.Vector3;
@@ -75,18 +75,47 @@ export function buildTimeTree(scene, cols, x, z, gy) {
     for (let k = 0; k < p.count; k++) { const kk = THREE.MathUtils.clamp((p.getY(k) - (ly - r)) / (2 * r), 0, 1); t.copy(B).lerp(A, Math.pow(kk, 0.75)); c.setXYZ(k, t.r, t.g, t.b); }
     (ill ? sick : isGold ? gold : parts).push(g);
   }
+  // where the Heart was: a great burl high on the trunk, facing the village, with a deep hollow in it. The
+  // bark there is found with rays first, so the burl sits snugly on the grooves (and well above the roots).
+  const HY = 58, FA = 0.16, F = new V3(Math.sin(FA), 0, Math.cos(FA)), UP = new V3(0, 1, 0), SIDE = new V3().crossVectors(F, UP);
+  const ht = (HY + 8) / 235, axis = new V3(Math.sin(ht * 2.2) * 9, HY, Math.cos(ht * 1.7) * 6 - 3);
+  let outer = 0;
+  { const tm = new THREE.Mesh(parts[0]), rc = new THREE.Raycaster(), back = F.clone().negate();
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+      rc.set(axis.clone().addScaledVector(SIDE, i * 2.5).addScaledVector(UP, j * 3.5).addScaledVector(F, 70), back);
+      const h = rc.intersectObject(tm)[0]; if (h) outer = Math.max(outer, h.point.clone().sub(axis).dot(F));
+    } }
+  if (!outer) outer = 31;
+  const P0 = axis.clone().addScaledVector(F, outer + 3.9);     // the mouth of the hollow
+  const bm = new THREE.Matrix4().makeBasis(SIDE, F, UP.clone().multiplyScalar(1.38)).setPosition(P0);
+  { // a lathe: from a skirt deep in the trunk, up over a thick lip, and down into a deep cup
+    const prof = [[14.5, -15], [13.2, -7], [11.6, -2], [9.8, 1.4], [8.2, 3.0], [7.0, 3.3], [6.0, 2.5], [5.5, 0.8], [5.0, -1.0], [4.0, -2.5], [2.5, -3.5], [0.01, -3.9]];
+    const g = new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r, h)), 44);
+    paint(g, BARK_A, BARK_B, 0.35, 7);
+    const p = g.attributes.position, c = g.attributes.color, t = new THREE.Color(), D = new THREE.Color('#0d0614'), LIP = new THREE.Color('#9a7656');
+    for (let k = 0; k < p.count; k++) {
+      const r = Math.hypot(p.getX(k), p.getZ(k)), h = p.getY(k);
+      t.setRGB(c.getX(k), c.getY(k), c.getZ(k));
+      if (r < 6.1) t.lerp(D, Math.pow(clamp((2.8 - h) / 6, 0, 1), 0.55));                  // darker deeper in the cup
+      else t.lerp(LIP, clamp(1 - Math.abs(h - 3.2) / 1.6, 0, 1) * 0.55);                   // the worn crest of the lip
+      c.setXYZ(k, t.r, t.g, t.b);
+    }
+    g.applyMatrix4(bm); parts.push(g);
+  }
   const bark = new THREE.Mesh(merge(parts), worldMat({ vc: true, wrap: 0.5, leaf: true }));
   bark.position.set(x, gy, z); bark.castShadow = true; bark.receiveShadow = true; scene.add(bark);
   const sickM = sick.length ? new THREE.Mesh(merge(sick), worldMat({ vc: true, wrap: 0.6, emissive: '#3a0f5a', ei: 0.6 })) : null;
   if (sickM) { sickM.position.set(x, gy, z); sickM.castShadow = true; scene.add(sickM); }
   const goldM = gold.length ? new THREE.Mesh(merge(gold), worldMat({ vc: true, wrap: 0.6, leaf: true, emissive: '#ffb020', ei: 0.35 })) : null;
   if (goldM) { goldM.position.set(x, gy, z); goldM.castShadow = true; scene.add(goldM); }
-  // where the Heart was: a hollow in the trunk, facing the village, glowing a sick violet now
-  const front = new V3(Math.sin(0.3) * 2, 30, 29);
-  const hollow = new THREE.Mesh(new THREE.CircleGeometry(9, 32), new THREE.MeshBasicMaterial({ color: 0x0b0414 }));
-  hollow.scale.set(0.8, 1.3, 1); hollow.position.set(x + front.x, gy + front.y, z + front.z + 1.2); scene.add(hollow);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(9, 1.1, 10, 40), glowMat('#b04dff', { k: 2.2 }));
-  rim.scale.set(0.8, 1.3, 1); rim.position.copy(hollow.position); rim.position.z += 0.4; scene.add(rim);
+  // the hollow's glow: a ring of light round the mouth and a soft light deep inside (violet while the Heart is gone)
+  const rg = new THREE.TorusGeometry(6.3, 0.42, 8, 56); rg.rotateX(-Math.PI / 2); rg.translate(0, 2.75, 0); rg.applyMatrix4(bm);
+  const rim = new THREE.Mesh(rg, glowMat('#b04dff', { k: 2.2 })); rim.position.set(x, gy, z); scene.add(rim);
+  const hg = new THREE.CircleGeometry(3.0, 40, 0, TAU), hp = hg.attributes.position, hc = new Float32Array(hp.count * 3);
+  for (let i = 0; i < hp.count; i++) { const v = Math.pow(clamp(1 - Math.hypot(hp.getX(i), hp.getY(i)) / 3.0, 0, 1), 2.6); hc[i * 3] = hc[i * 3 + 1] = hc[i * 3 + 2] = v; }
+  hg.setAttribute('color', new THREE.BufferAttribute(hc, 3));
+  hg.rotateX(-Math.PI / 2); hg.translate(0, -3.3, 0); hg.applyMatrix4(bm);
+  const hollow = new THREE.Mesh(hg, glowMat('#9a35ff', { k: 1.6, add: true, opacity: 0.9, vc: true })); hollow.position.set(x, gy, z); scene.add(hollow);
   // veins of light winding up the bark (violet while the Heart is gone)
   const veinMat = glowMat('#a34bff', { k: 1.15 });
   for (let v = 0; v < 6; v++) {
@@ -94,7 +123,8 @@ export function buildTimeTree(scene, cols, x, z, gy) {
     for (let k = 0; k <= 30; k++) { const t = k / 30, y = 4 + t * 150, tr = tp[Math.min(14, Math.round(t * 150 / 235 * 14))]; const a = a0 + t * 3.2, rr = tr[3] * 1.06 + 0.4; pts.push([tr[0] + Math.cos(a) * rr, y, tr[2] + Math.sin(a) * rr, 0.38]); }
     const m = new THREE.Mesh(tubeGeo(pts, 5), veinMat); m.position.set(x, gy, z); scene.add(m);
   }
-  return { bark, sick: sickM, gold: goldM, rim, veinMat, hollow, x, z, gy, heartPos: new V3(x + front.x, gy + front.y, z + front.z + 2) };
+  const mouth = P0.clone().add(new V3(x, gy, z));
+  return { bark, sick: sickM, gold: goldM, rim, veinMat, hollow, x, z, gy, face: FA, out: F.clone(), mouth, heartPos: mouth.clone().addScaledVector(F, -0.9) };
 }
 
 // ---------- a Skyspire tree of Whisperwood, with shelf fungus spiralling up the trunk ----------

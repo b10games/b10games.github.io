@@ -133,12 +133,12 @@ export class Combat {
   // the whole input side (called before the hero moves)
   heroInput(dt) {
     const g = this.g, P = g.player, I = g.input;
-    const ctl = g.state === 'play' && P.mode !== 'ko' && !P.lock && P.mode !== 'swim' && !g.talking;
+    const ctl = g.state === 'play' && P.mode !== 'ko' && !P.lock && P.mode !== 'swim' && !g.talking && !P.ride;
     this.cd.special = Math.max(0, this.cd.special - dt);
     this.comboT = Math.max(0, this.comboT - dt);
     if (ctl && I.mhit[0]) this.buffer = 0.25; else this.buffer = Math.max(0, this.buffer - dt);
     if (P.ground) this.airUsed = false;
-    if (P.mode === 'swim' || P.mode === 'ko') { if (this.act) this.end(); }
+    if (P.mode === 'swim' || P.mode === 'ko' || P.ride) { if (this.act) this.end(); }
     if (this.act) this.step(this.act, dt, ctl);
     if (!this.act && ctl && P.mode !== 'dash') {
       const above = P.pos.y - P.groundHeight(P.pos.x, P.pos.z, P.pos.y + 0.1);
@@ -263,7 +263,7 @@ export class Combat {
       if (d > reach + 0.6 || Math.abs(b.p.y - P.pos.y - 0.7) > 2) continue;
       if (arc < 360 && d > 0.8 && (dx * fx + dz * fz) / d < ca) continue;
       b.friendly = true; b.life = 3; b.m.material = this.orbFriend; b.halo.visible = false;
-      const t = b.owner && b.owner.alive ? b.owner.pos : null;
+      const t = b.owner && b.owner.alive ? (b.owner.aimAt || b.owner.pos) : null;
       if (t) b.v.set(t.x - b.p.x, t.y + 0.3 - b.p.y, t.z - b.p.z).setLength(20); else b.v.set(fx * 20, 2, fz * 20);
       this.hitstop = Math.max(this.hitstop, 0.07); g.cam.shake(0.12);
       g.fx.burst('spark', b.p.x, b.p.y, b.p.z, 16, 6, { col: [2, 3, 1.2] });
@@ -328,7 +328,7 @@ export class Combat {
         const want = _a.set(P.pos.x - b.p.x, P.pos.y + 0.7 - b.p.y, P.pos.z - b.p.z).setLength(7.5);
         b.v.lerp(want, 1 - Math.exp(-1.3 * dt)).setLength(7.5);
       } else {
-        const t = b.owner && b.owner.alive ? b.owner.pos : null;
+        const t = b.owner && b.owner.alive ? (b.owner.aimAt || b.owner.pos) : null;
         if (t) b.v.lerp(_a.set(t.x - b.p.x, t.y + 0.3 - b.p.y, t.z - b.p.z).setLength(20), 1 - Math.exp(-6 * dt)).setLength(20);
       }
       b.p.addScaledVector(b.v, dt); b.m.position.copy(b.p); b.m.scale.setScalar(1 + Math.sin(b.t * 18) * 0.1);
@@ -338,6 +338,7 @@ export class Combat {
       if (!pop && b.friendly) for (const e of this.enemies) if (e.alive && e.state !== 'dying' && b.p.distanceTo(_b.set(e.pos.x, e.pos.y + 0.4, e.pos.z)) < e.r + 0.5) {
         const dmg = 32; e.hit(dmg, _a.copy(b.v).setY(0).normalize(), { knock: 6, stagger: 30 }); this.num(b.p, String(dmg), 'crit'); g.bus.emit('hit', { crit: true, dmg }); pop = true; break;
       }
+      if (!pop && b.friendly && b.owner && b.owner.orbHit && b.owner.orbHit(b)) pop = true;
       if (pop) { b.dead = true; b.m.removeFromParent(); g.fx.burst(b.friendly ? 'magic' : 'gloom', b.p.x, b.p.y, b.p.z, 10, 3, { up: 0.3 }); g.bus.emit('pop'); }
     }
     this.orbs = this.orbs.filter(b => !b.dead);

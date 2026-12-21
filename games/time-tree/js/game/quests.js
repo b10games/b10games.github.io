@@ -32,7 +32,9 @@ export const QUESTS = {
     steps: [
       { id: 'rowan', text: 'Tell *Elder Rowan* about the glade', where: npc('rowan') },
       { id: 'ring', text: 'Find the *Antler Ring* beyond Whisperwood', where: at(-905, 255), check: g => near(g, -905, 255, 70) },
-      { id: 'boss', text: 'Free *Gloamhorn* from the Gloom', where: at(-905, 255), check: g => g.prog.flags.gloamhorn }
+      { id: 'boss', text: 'Free *Gloamhorn* from the Gloom', where: at(-905, 255), check: g => g.prog.flags.gloamhorn },
+      { id: 'seed', text: 'Pick up the *Timeseed* Glimmerhorn gave you', where: g => seedAt(g, 'seed-arena'), check: g => g.prog.opened['seed-arena'] || g.prog.healed.arena },
+      { id: 'shrine', text: g => g.restore && g.restore.sealed('arena') ? 'Drive the Gloom creatures away from the *Ring Road* to free its Root Shrine' : 'Plant the Timeseed in the *Root Shrine* by the Antler Ring', where: g => g.restore && g.restore.sealed('arena') ? nearestCamp(g, ['ring-road']) : shrineAt(g, 'arena'), check: g => g.prog.healed.arena }
     ], reward: { amber: 120, items: { dew: 2 } }, next: null },
   // ---------- jobs around the village ----------
   lanterns: { kind: 'side', title: 'Lantern Lights', giver: 'hazel', desc: 'Hazel needs fresh glowcaps for the Sleepy Acorn\'s lanterns before Lantern Night.',

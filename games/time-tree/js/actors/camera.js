@@ -32,9 +32,10 @@ export class CamRig {
     this.glide = damp(this.glide, P && P.mode === 'glide' ? 1 : 0, 3, dt);
     this.swim = damp(this.swim, P && P.mode === 'swim' ? 1 : 0, 3, dt);
     this.sprint = damp(this.sprint, P && (P.sprinting || P.mode === 'dash') ? 1 : 0, 4, dt);
-    const want = this.dist * (1 + this.combat * 0.45 + this.glide * 0.35 + this.swim * 0.1 + (P && P.mounted ? 0.6 : 0));
+    const B = g.combat && g.combat.boss; this.bossK = damp(this.bossK || 0, B && B.awake && B.state !== 'purify' ? 1 : 0, 1.5, dt);
+    const want = this.dist * (1 + this.combat * 0.45 + this.glide * 0.35 + this.swim * 0.1 + (P && P.mounted ? 0.75 : 0) + this.bossK * 0.32);
     const shoulder = this.shoulder * (1 - this.combat * 0.45 - this.glide * 0.5);
-    const height = 1.45 + this.combat * 0.35 + this.glide * 0.2;
+    const height = 1.45 + this.combat * 0.35 + this.glide * 0.2 + this.bossK * 0.8 + (P && P.mounted ? 0.7 : 0);
     // the point the camera turns around: the hero's head, followed softly (a little lag feels smooth)
     if (P) {
       const tx = P.pos.x, ty = P.pos.y + height, tz = P.pos.z;

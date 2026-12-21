@@ -183,3 +183,39 @@ kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); 
 #dlg .dch span { flex: 1; }
 #hud.talking .hud-br, #hud.talking .hud-bl, #hud.talking .track, #hud.talking .qMark, #hud.talking .prompt { opacity: 0; transition: opacity .3s; }
 #hud .hud-br, #hud .hud-bl, #hud .track { transition: opacity .3s; }
+
+/* ---------- words in a film, and big title cards ---------- */
+#caption { position: fixed; left: 50%; bottom: calc(9vh + 22px); transform: translate(-50%, 8px); width: min(880px, 86vw); text-align: center; z-index: 8; pointer-events: none;
+  font: 700 clamp(16px, 1.75vw, 23px)/1.45 var(--ui); color: #f6f1e4; text-shadow: 0 2px 12px rgba(0, 0, 0, .85), 0 0 2px rgba(0, 0, 0, .9); opacity: 0; transition: opacity .7s, transform .7s; }
+#caption.on { opacity: 1; transform: translate(-50%, 0); }
+#caption b { color: #ffd66b; }
+#caption.story { font: 600 clamp(17px, 1.9vw, 25px)/1.5 var(--title); letter-spacing: .03em; }
+#titlecard { position: fixed; left: 0; right: 0; top: 30vh; text-align: center; z-index: 21; pointer-events: none; opacity: 0; transition: opacity 1.1s; }
+#titlecard.on { opacity: 1; }
+#titlecard small { display: block; font: 800 clamp(11px, 1.1vw, 14px) var(--ui); letter-spacing: .5em; color: #e9b8ff; text-shadow: 0 2px 10px rgba(0, 0, 0, .8); margin-bottom: 8px; }
+#titlecard b { display: block; font: 900 clamp(40px, 6.6vw, 92px) var(--title); letter-spacing: .14em; color: #fff; text-shadow: 0 4px 26px rgba(80, 0, 120, .75), 0 0 2px rgba(0, 0, 0, .8);
+  transform: scale(1.08); transition: transform 3.6s cubic-bezier(.15, .8, .2, 1); }
+#titlecard.on b { transform: scale(1); }
+#titlecard span { display: block; margin-top: 6px; font: 700 clamp(14px, 1.7vw, 22px) var(--title); letter-spacing: .3em; color: #f0dcff; text-shadow: 0 2px 12px rgba(0, 0, 0, .8); }
+#titlecard b::after { content: ''; display: block; width: 40%; height: 2px; margin: 12px auto 0; background: linear-gradient(90deg, transparent, rgba(214, 120, 255, .95), transparent); }
+#titlecard.gold small { color: #ffe3a0; }
+#titlecard.gold b { text-shadow: 0 4px 26px rgba(160, 110, 0, .7), 0 0 2px rgba(0, 0, 0, .8); }
+#titlecard.gold b::after { background: linear-gradient(90deg, transparent, rgba(255, 214, 107, .95), transparent); }
+#titlecard.gold span { color: #fff2cc; }
+/* riding: the steed's panel (name, Spirit, keys) above the health bar, and the call button (H) */
+.ridePanel { display: flex; align-items: center; gap: 10px; margin: 0 0 12px 0; padding: 6px 14px 6px 6px; border-radius: 14px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); width: max-content; animation: fin .35s ease-out; }
+.ridePanel .rIcon { width: 42px; height: 42px; border-radius: 50%; padding: 5px; background: radial-gradient(circle at 50% 35%, rgba(130, 108, 54, .85), rgba(30, 22, 10, .88)); box-shadow: inset 0 0 0 2px rgba(255, 230, 160, .5), 0 0 14px rgba(255, 214, 120, .25); }
+.ridePanel .rIcon svg { width: 100%; height: 100%; display: block; }
+.ridePanel b { display: block; font: 900 14px var(--ui); color: #ffe6a0; letter-spacing: .04em; }
+.ridePanel span { display: block; font: 700 10px var(--ui); color: rgba(255, 255, 255, .62); letter-spacing: .04em; margin-top: 5px; }
+.spBar { width: 210px; height: 8px; margin-top: 4px; border-radius: 6px; background: rgba(10, 14, 30, .7); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); overflow: hidden; }
+.spBar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #fff3c4, #ffd36a, #ffb93a); box-shadow: 0 0 8px rgba(255, 210, 110, .7); transition: width .1s linear; }
+.spBar i.tired { background: linear-gradient(90deg, #ff9a6b, #ff6b4a); animation: lowhp .5s infinite; }
+.skill.steed { box-shadow: inset 0 0 0 2px rgba(255, 230, 160, .55), 0 0 14px rgba(255, 214, 120, .3), 0 6px 14px rgba(0, 0, 0, .4); }
+/* during a film: how to skip it */
+#skipHint { position: fixed; right: 26px; bottom: calc(9vh + 12px); z-index: 8; font: 800 12px var(--ui); color: rgba(255, 255, 255, .55); letter-spacing: .08em; opacity: 0; transition: opacity .5s; pointer-events: none; }
+#skipHint kbd { display: inline-block; min-width: 30px; padding: 2px 6px; margin-right: 6px; border-radius: 6px; background: rgba(255, 255, 255, .14); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .3); font: 900 11px var(--ui); color: #fff; text-align: center; }
+#bars.on.skip #skipHint { opacity: 1; }
+#skipHint kbd { position: static; transform: none; }
+/* in a film the whole HUD goes away */
+#hud.cine > * { opacity: 0 !important; transition: opacity .35s; }

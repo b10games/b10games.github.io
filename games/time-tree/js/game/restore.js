@@ -242,7 +242,8 @@ export class Restoration {
       if (sd.update(dt, hero)) continue;
       if (!sd.got && app.state === 'play' && Pl.mode !== 'ko') {
         const dx = hero.x - sd.pos.x, dz = hero.z - sd.pos.z, dy = hero.y - sd.pos.y;
-        if (dx * dx + dz * dz < 1.9 * 1.9 && dy > -1.2 && dy < 2.6) this.collect(sd);
+        const rr = Pl.ride ? 3.4 : 1.9, dyy = Pl.ride ? dy - 3.9 : dy;
+        if (dx * dx + dz * dz < rr * rr && dyy > -1.2 && dyy < 2.6) this.collect(sd);
       }
     }
     this.seeds = this.seeds.filter(sd => !sd.gone);

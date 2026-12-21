@@ -152,6 +152,12 @@ export class BeanRig {
     } else if (mode === 'dash') {
       leanX = 0.75;
       for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1; H[i].set(sd * 0.36, 0.5, -0.4); F[i].set(sd * 0.14, 0.12, -0.3); }
+    } else if (mode === 'ride') {
+      // astride a steed: legs over his back, hands in his mane, leaning in at a gallop and bouncing with his stride
+      const R = s.ride || {}, g = R.gallop || 0, j = Math.abs(Math.sin(t * (6 + g * 5))) * (0.02 + g * 0.06) * (1 - (R.air || 0));
+      leanX = 0.12 + g * 0.42 + (R.air || 0) * 0.25 - (R.swim || 0) * 0.1; bob = j;
+      for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1; F[i].set(sd * 0.36, 0.14, 0.06); H[i].set(sd * (0.2 + (R.air || 0) * 0.2), 0.48 + g * 0.04 + (R.air || 0) * 0.5, 0.42 - (R.air || 0) * 0.1); }
+      if (R.sweep) { H[1].set(0.45, 0.95, 0.2); }
     } else if (mode === 'ko') {
       for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1; H[i].set(sd * 0.5, 0.3, 0.1); F[i].set(sd * 0.16, 0.06, 0.1); }
     }

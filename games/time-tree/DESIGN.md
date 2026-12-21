@@ -1,0 +1,127 @@
+# Time Tree: The Stolen Heart (design notes)
+
+This file describes the game as it is planned. What is built so far is listed in [ROADMAP.md](ROADMAP.md).
+The original brief is in [SPEC.md](SPEC.md).
+
+## The story
+
+At the centre of all the ages grows the **Time Tree**. Its roots reach into every age, and in a hollow high on
+its trunk beats the **Heart of the Time Tree**, which holds the ages together.
+
+One night the **Dark King** takes the Heart. The Tree's light goes out, and the **Gloom** spreads through time:
+the Magic Forest wilts, the floating isles of the first days start to crumble, and the machines of the far future
+go wrong. The game stays colourful. The Gloom is violet and strange, not grey.
+
+The hero is **Sprig**, a young bean of Mossbrook. Elder Rowan, Keeper of the **Heartling** (a seedling of the Time
+Tree in the village square), wakes Sprig's Sproutblade and sends Sprig to heal the forest.
+
+### The big secret (revealed late)
+
+The Dark King is **Orin**, the first Keeper of the Tree, from Year 0. He saw that the ages would one day end, and
+he took the Heart to stop time before that could happen. He is sad, not cruel. The ending is about letting time
+move on: Sprig wins the Heart back and Orin gets the chance to let go.
+
+### Story beats
+
+1. **A Sprout in Mossbrook.** The Heartling turns violet. Sprig meets Rowan, Bramble and Juni.
+2. **Seeds in the Dark.** The Wilted Glade, the first Timeseed and the first Root Shrine healed.
+3. **The Blighted Guardian.** Gloamhorn, the great stag of Whisperwood, taken by the Gloom. Freed, he becomes
+   **Glimmerhorn**, Sprig's first steed.
+4. **The Green Door.** All Root Shrines near the Tree healed, the Tree opens a green portal: time travel.
+5. **Sky Isles, Year 0.** The first days. Lio of the sky villages and **Nimbus**, a young cloud dragon who bonds
+   with Sprig. Orin's past is seen for the first time.
+6. **Neon City, Year 12,000.** **Dr. Vesper Kade** and her robot **Byte**. The city's machines fail, the
+   Heartline is cut. Flying cars and the hoverboard.
+7. **Threads of time.** What is done in one age changes the others (a seed planted in Year 0 grows into a tree
+   that is a landmark in the forest; a relay fixed in the city lights the forest's old ruins).
+8. **The Dark King.** The last climb, the truth about Orin, the final battle, the Heart put back.
+
+## The three ages
+
+| Age | Year | Look | Restoration | Getting around |
+| --- | --- | --- | --- | --- |
+| Sky Isles | 0 | Floating islands, sky waterfalls, temples, crystal caves, storms | **Aria Crystals** set into **Windharps**: the islands stop drifting apart, storms calm, bridges of wind form | Gliding, wind currents, the dragon Nimbus |
+| Magic Forest | 1,024 | Giant trees, wide meadows, lakes, mountains, ruins, villages | **Timeseeds** planted in **Root Shrines**: the Gloom pulls back, colour, flowers and creatures return, paths open | On foot, gliding, climbing, steeds |
+| Neon City | 12,000 | Pink and cyan neon, rooftops, parks, labs, stations, the underground | **Viridian Cells** plugged into **Heartline Relays**: power and green light flow back into the city | Hoverboard, flying cars, trains |
+
+All three come from the Tree: the seeds are its fruit, the crystals are its sap from the first days, and the cells
+are a copy of its Heart that the city's scientists built.
+
+## The Magic Forest
+
+About 3.2 by 3.2 km, ringed by mountains. Regions: **Mossbrook** (the village), **Sunpetal Meadows**,
+**Heartroot Hill** with the Time Tree, **Whisperwood** (trees as tall as towers, with shelf fungus to climb),
+**Gloomfen**, **the Antler Ring**, **Lake Glimmer** with its island, **Silverfall Heights**, **Amber Fields**,
+**Thistledown Farms**, **the Ruins of Aldermoor**, **Highcrag Peaks**, **the Hollow Stump**,
+**the Wilted Glade** and **the Echo Caverns**.
+
+Nine Root Shrines lie in the Gloom. Each needs a Timeseed: some are hidden, some come from quests, one from the
+first boss.
+
+## People of Mossbrook
+
+- **Elder Rowan**, Keeper of the Heartling. Lives in a hollow tree.
+- **Juni**, scout of the old roads, waits at the west gate.
+- **Bramble**, the smith, who wakes the Sproutblade.
+- **Marigold**, the merchant (honey bread, Dew Tonics; buys Gloom Dust and other finds).
+- **Old Fennick**, the fisher. **Thistle**, the farmer. **Hazel**, keeper of the Sleepy Acorn inn.
+- **Oswin**, the miller. **Pip and Posy**, two children who run all over the village.
+
+The villagers have daily routines: they go to work, visit each other and go home at night.
+
+## Combat
+
+Melee comes first. The hero has a combo, a charged heavy attack, a dash that dodges, jump attacks and skills
+(the **Bramble Line** pulls and roots enemies). **Dew Tonic** heals. Enemies are knocked back and stagger, and
+hits freeze the action for a blink.
+
+Planned weapon families: blades, hammers, spears and staffs, elemental (fire, frost, storm, bloom, light) and plain
+ones, plus rare dark weapons from the Gloom.
+
+### Armor
+
+Rarities: Common, Uncommon, Rare, Epic, Legendary. Fusion:
+
+- 5 Common = 1 Uncommon
+- 4 Uncommon = 1 Rare
+- 3 Rare = 1 Epic
+- 2 Epic = 1 Legendary
+
+The fusion screen shows what you will get before you fuse, and warns before using armor you are wearing. Sets give
+bonuses, and pieces can resist the Gloom, fire, frost or storm.
+
+## Bosses
+
+1. **Gloamhorn, the Blighted Guardian** (Antler Ring): a giant stag in three phases. Freed, he becomes
+   **Glimmerhorn**.
+2. Planned: a corrupted giant beetle in the Echo Caverns, a storm roc in the Sky Isles, a rogue city guardian
+   machine in Neon City, and the **Dark King** at the end.
+
+## Steeds
+
+- **Glimmerhorn** (stag): fast, leaps, Antler Sweep, tramples small enemies, leaves a trail of flowers.
+- Planned: a giant beetle (rough ground and cliffs), an owl (flight), the cloud dragon **Nimbus**, and city rides
+  (hoverboard, flying cars).
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| W A S D | Move |
+| Mouse | Look around |
+| Space | Jump, double jump, hold to glide |
+| Shift | Dash, hold to sprint |
+| Left mouse | Attack combo |
+| Right mouse (hold) | Charged attack |
+| Q | Bramble Line |
+| E | Talk, read, plant, rest, ride, climb down |
+| R | Dew Tonic (heal) |
+| H | Call your steed |
+| Esc | Menu, or skip a film |
+
+## Code
+
+`index.html` loads `js/main.js` (three.js 0.170 from a CDN). Folders: `js/core` (renderer, post effects, input,
+noise), `js/world` (terrain, sky, water, plants, village, landmarks), `js/actors` (hero, camera, enemies,
+villagers, bosses, steeds), `js/game` (combat, quests, dialogue, story, restoration, films, save) and `js/ui`
+(HUD, icons).

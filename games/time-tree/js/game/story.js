@@ -15,7 +15,8 @@ export const NAMES = {
   hazel: { name: 'Hazel', title: 'Keeper of the Sleepy Acorn', color: '#ffb6cc' },
   oswin: { name: 'Oswin', title: 'Miller', color: '#f0e2c4' },
   pip: { name: 'Pip', color: '#8fe0ff' }, posy: { name: 'Posy', color: '#ffb6d6' },
-  board: { name: 'Notice Board', title: 'Mossbrook Square', color: '#e8c890' }
+  board: { name: 'Notice Board', title: 'Mossbrook Square', color: '#e8c890' },
+  glimmer: { name: 'Glimmerhorn', title: 'Spirit of Whisperwood', color: '#ffe6a0' }
 };
 
 // ---------- helpers for lines that do things ----------
@@ -129,6 +130,16 @@ export const LINES = {
   pip_0: { t: g => Q(g).state('seeds') === 'done' ? 'Did you really beat the Gloom? Was it scary? Did it have teeth? How many teeth?' : 'You\'re it! ...Wait, are you playing? You\'re not even playing. Posy, Sprig isn\'t playing!' },
   posy_0: { t: 'When I grow up I\'m going to have a Sproutblade too. A pink one. With sparkles.' },
   folk_0: { t: g => folkLine(g) },
+  // ---------- Glimmerhorn, freed ----------
+  glim_0: { t: '...Little sprout. Your blade is gentle. The Gloom could not hold me while you fought it so.', n: 'glim_1' },
+  glim_1: { t: 'For seven nights it whispered in my ears. It came from the *Time Tree*. From the hollow where the Heart used to beat.', n: 'glim_2' },
+  glim_2: { t: 'A tall shape walked out of that hollow with the Heart in its hands. Its crown was made of thorns, and it walked like a king.', c: [{ t: 'The Dark King?', n: 'glim_3' }, { t: 'Where did it go?', n: 'glim_3b' }] },
+  glim_3: { t: 'So the beanfolk call him. But he did not smell of darkness, little one. He smelled of old leaves and of sorrow. As if he had loved that Tree once.', n: 'glim_4' },
+  glim_3b: { t: 'Not anywhere. *Anywhen*. He stepped into the Tree\'s light and was gone, into another age. The Tree remembers every age, you see.', n: 'glim_4' },
+  glim_4: { t: 'Take this seed. It fell from my antlers when the Gloom left me. Plant it in the *Root Shrine* by the Ring and the fen will breathe again.', n: 'glim_5' },
+  glim_5: { t: 'And when you need to be swift, call for me. I carried the Keepers of old across this forest. I will carry you.', do: g => { g.prog.flags.glimbond = 1; }, n: 'glim_6' },
+  glim_6: { s: 'me', t: 'Thank you, Glimmerhorn. I\'ll bring the Heart back. I promise.' },
+  glim_idle: { t: g => g.prog.healed.arena ? 'The fen sings again. Listen... frogs! I had forgotten frogs.' : 'The seed, little sprout. The Root Shrine by the Ring is waiting for it.' },
   // ---------- things to read ----------
   board_0: { s: 'board', t: g => 'LANTERN NIGHT in three days! Lanterns by the Sleepy Acorn. *Lost:* one lucky lure, copper, one glass eye. Ask Fennick. *Wanted:* thornback hide. Bramble. *Seen the Gloom?* Tell Elder Rowan.' }
 };
@@ -144,7 +155,8 @@ export const TALK = {
   marigold: g => 'mari_0',
   fennick: g => { const q = Q(g); if (q.state('lure') === -1) return 'fen_0'; if (q.on('lure', 'back') || q.on('lure', 'find') && has(g, 'lure')) { if (q.on('lure', 'find')) q.advance('lure', 'find'); return 'fen_done'; } if (q.state('lure') !== 'done') return 'fen_wait'; return 'fen_idle'; },
   hazel: g => { const q = Q(g); if (q.state('lanterns') === -1) return 'hazel_0'; if (q.state('lanterns') !== 'done' && has(g, 'glowcap', 5)) { if (q.on('lanterns', 'find')) q.advance('lanterns', 'find'); return 'hazel_done'; } if (q.state('lanterns') !== 'done') return 'hazel_wait'; return 'hazel_idle'; },
-  oswin: g => 'oswin_0', thistle: g => 'thistle_0', pip: g => 'pip_0', posy: g => 'posy_0', board: g => 'board_0'
+  oswin: g => 'oswin_0', thistle: g => 'thistle_0', pip: g => 'pip_0', posy: g => 'posy_0', board: g => 'board_0',
+  glimmer: g => 'glim_idle'
 };
 for (const id of ['basil', 'clover', 'tansy', 'moss', 'peony']) TALK[id] = () => 'folk_0';
 

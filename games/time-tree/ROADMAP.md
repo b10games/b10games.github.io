@@ -1,0 +1,59 @@
+# Time Tree: roadmap
+
+What is built and what is still planned. Everything marked done can be played in the browser today.
+The design is in [DESIGN.md](DESIGN.md), the original brief in [SPEC.md](SPEC.md).
+
+**Where it stands:** Phase 1 (the foundation in the Magic Forest) is nearly done. The other two ages, time travel,
+armor, the map and sound are not built yet.
+
+## Phase 1: the foundation (Magic Forest)
+
+Done:
+- [x] three.js renderer with HDR light, bloom, sun rays, soft shadows and four quality levels (Low to Ultra)
+- [x] Sky with a full day and night (24 minutes), moving clouds, stars and a moon
+- [x] A 3.2 by 3.2 km world with 12 named regions, streamed terrain, river, lake, waterfall, grass and flowers
+- [x] The Time Tree (230 m tall) with the hollow where the Heart was; Skyspire trees, ruins, the Hollow Stump
+- [x] Sprig, the bean hero: walk, sprint, dash, jump, double jump, glide, swim, climb shelf fungus
+- [x] Over-the-shoulder camera that pulls back a little in a fight
+- [x] Melee combat: the Sproutblade combo, charged attack, dodge, Bramble Line, Dew Tonic, hit stop, knockback
+- [x] Four Gloom enemies (Gloomling, Thornback, Murkwisp, Gloomling Brute) in camps
+- [x] Mossbrook with 15 villagers who keep daily routines (10 of them with their own conversations), and a shop
+- [x] The Gloom in 9 zones, 9 Root Shrines, hidden Timeseeds, a planting film and a restoration wave that
+      brings back colour, flowers, clear water and creatures
+- [x] Quests: 3 main ("A Sprout in Mossbrook", "Seeds in the Dark", "The Blighted Guardian") and 3 side quests
+- [x] First boss: Gloamhorn, three phases, with films before and after
+- [x] First steed: Glimmerhorn (call with H, gallop, leap, Antler Sweep, trample, swim)
+- [x] Opening film: the Dark King takes the Heart
+- [x] Saving: automatic every 30 seconds and after every quest step
+
+Still to do in Phase 1:
+- [ ] Map screen (M) with regions, shrines, quests and found places
+- [ ] Quest log (J) and inventory (I) screens
+- [ ] Settings in the game (quality, mouse speed, volume)
+- [ ] Sound effects and music (one theme for each age, boss music)
+- [ ] Fast travel between healed Root Shrines
+
+## Phase 2: time travel
+
+- [ ] The green portal at the Time Tree
+- [ ] The time tunnel film, loading and the arrival title ("NEON CITY / YEAR 12,000")
+- [ ] Sky Isles (Year 0): floating islands, Windharps and Aria Crystals
+- [ ] Neon City (Year 12,000): streets and rooftops, Heartline Relays and Viridian Cells
+- [ ] Changes in one age that show up in the others
+
+## Phase 3: more to play
+
+- [ ] More regions, enemies and bosses (beetle, storm roc, city guardian, the Dark King)
+- [ ] More weapons (elemental and plain, rare dark ones)
+- [ ] Armor with five rarities and fusion (5 Common = 1 Uncommon, 4 Uncommon = 1 Rare, 3 Rare = 1 Epic,
+      2 Epic = 1 Legendary), sets and resistances
+- [ ] More steeds: beetle, owl, the cloud dragon Nimbus; hoverboard and flying cars in Neon City
+- [ ] Dungeons, puzzles, races, crafting and building
+- [ ] More villages, villagers and side quests in every age
+
+## Phase 4: polish
+
+- [ ] Graphics, animation, lighting and sound
+- [ ] Menus and the HUD
+- [ ] Speed on slower computers
+- [ ] More save slots

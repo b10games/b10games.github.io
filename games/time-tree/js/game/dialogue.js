@@ -34,6 +34,7 @@ export class Dialogue {
     let cp = spot(pref); if (!free(cp)) { const other = spot(-pref); if (free(other)) cp = other; else cp.set(P.x - ux * 1.8, P.y + 1.9, P.z - uz * 1.8); }
     this.camPos.copy(cp);
     this.camLook.set(P.x + ux * d * 0.6, P.y + 0.4, P.z + uz * d * 0.6);   // looking a little low puts both faces in the top half, above the text box
+    if (who.cam) { const [cp2, cl2] = who.cam(app); this.camPos.copy(cp2); this.camLook.copy(cl2); }
     const gy = app.era.groundAt(this.camPos.x, this.camPos.z) + 0.6; if (this.camPos.y < gy) this.camPos.y = gy;
     app.hud.root.classList.add('talking');
     this.camFrom = this.app.camera.position.clone(); this.camFromLook = this.app.camera.position.clone().add(this.app.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(8)); this.camK = 0;
