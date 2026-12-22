@@ -247,7 +247,8 @@ export class SkyEra {
         F('rookery', 'The Old Rookery', B.rookery.x, B.rookery.z, 'ruins'),
         F('roost', 'Nimbus\'s Roost', B.roost.x, B.roost.z, 'nest', { sub: 'The cloud dragons\' nest' }),
         F('hollows', 'Crystal Hollows', B.hollows.x, B.hollows.z, 'cave', { sub: 'Where the glass grows' }),
-        F('storm', 'Stormcrown', B.storm.x, B.storm.z, 'vortex', { sub: 'A storm that never ends' }),
+        F('storm', 'Stormcrown', B.storm.x + 30, B.storm.z + 40, 'vortex', { sub: () => this.storm.calm > 0.9 ? 'The sky over it is clear at last' : 'A storm that never ends' }),
+        F('nest', 'The Crown of Stormcrown', CROWN.x, CROWN.z, 'boss'),
         F('orchard', 'The Orchard', B.orchard.x, B.orchard.z, 'farm'),
         F('cascade', 'The Cascades', B.cascade.x, B.cascade.z, 'fall')
       ]

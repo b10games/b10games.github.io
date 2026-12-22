@@ -3,6 +3,7 @@
 // guardian's roar, wind, brooks, crickets and birds. A few versions of each are made, so nothing repeats
 // exactly. audio.js runs this file as a Worker, so cooking never makes the game stutter (node can run it too).
 import { armSounds, ARM_VERSIONS } from './kitchen_arms.js';
+import { rocSounds, ROC_VERSIONS } from './kitchen_roc.js';
 
 const TAU = Math.PI * 2;
 let SR = 32000;
@@ -597,11 +598,12 @@ Object.assign(S, {
     return loopify(norm(mix(d, [[mul(osc(d, midi(38)), sw(0.11, 0)), 0, 0.5], [mul(osc(d, midi(38) * 1.004), sw(0.17, 1)), 0, 0.35], [mul(osc(d, midi(45)), sw(0.13, 2)), 0, 0.42], [mul(osc(d, midi(50)), sw(0.21, 4)), 0, 0.34], [mul(osc(d, midi(54)), sw(0.09, 1.5)), 0, 0.2], [mul(osc(d, midi(62) * 1.002), sw(0.15, 3)), 0, 0.12],
       [mul(formant(saws(d, midi(50), r, 3, 0.006), [[500, 1], [900, 0.4]], 6), sw(0.1, 5)), 0, 0.3]]), 0.7), 1.5); }
 });
-// (the weapons' sounds have a file of their own)
-Object.assign(S, armSounds({ N, osc, saws, fm, noise, crackle, pluck, modes, lp, hp, bp, formant, mul, add, drive, buf, mix, bell, twinkle, whoosh, thump, arp, voice, midi, glide, pts, ad, ahd, swell, ahr }));
+// (the weapons' sounds and the storm bird's have files of their own)
+const TOOLS = { N, osc, saws, fm, noise, crackle, pluck, modes, lp, hp, bp, formant, mul, add, drive, buf, mix, bell, twinkle, whoosh, thump, arp, voice, midi, glide, pts, ad, ahd, swell, ahr };
+Object.assign(S, armSounds(TOOLS), rocSounds(TOOLS));
 const LOOPS = new Set(['boardHum', 'larkHum']);
 const VERSIONS = { stoneSing: 1, stoneTap: 2, veinPulse: 1, gemLight: 1, doorRumble: 1, doorThud: 1, doorOpen: 1, eyeOpen: 1, eyeWhisper: 1, eyeShut: 1, amb_hum: 1, acornGive: 1, oakGrow: 1, timeLapse: 1, threadTied: 1, oakReveal: 1, armorLegend: 1, armorEpic: 1, armorFused: 1, chestOpen: 1, gearStand: 1, fuseGo: 1, armorRare: 2, armorDrop: 2, gearShieldUp: 1, larkHum: 1, larkWake: 1, larkIn: 1, larkOut: 1, larkHonk: 1, larkCall: 1, larkArrive: 2, ringsDone: 1, boardHum: 1, boardBuild: 1, boardFloat: 1, boardCrouch: 1, boardOn: 2, boardOff: 2, boardBoost: 2, boardWinded: 1, aegisRumble: 1, aegisRise: 1, aegisEye: 1, hexWall: 1, lanceCharge: 2, lanceThrust: 2, shieldRush: 1, shieldBlock: 3, aegisShock: 1, hexThrow: 3, hexBurst: 3, beamCharge: 1, eyeBeam: 1, lanceSweep: 2, thrusters: 1, overload: 1, breach: 1, powerDown: 1, holo: 1, byteChirp: 4, byteScan: 1, memory: 1, lockOn: 2, laser: 3, mgrowl: 2, blink: 2, pixelBurst: 2, glitch: 3, servo: 2, robotDown: 2, clank: 4, alert: 2, cellStart: 1, cellSet: 1, relayRing: 2, relayOn: 1, cityLit: 1, i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
-Object.assign(VERSIONS, ARM_VERSIONS);
+Object.assign(VERSIONS, ARM_VERSIONS, ROC_VERSIONS);
 export const NAMES = Object.keys(S);
 export function cook(name, sr = 32000) {
   SR = sr;

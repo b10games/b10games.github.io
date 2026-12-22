@@ -1,4 +1,4 @@
-// Armour: four slots (head, chest, legs, feet), five rarities, eight sets from the three ages, and fusion.
+// Armour: four slots (head, chest, legs, feet), five rarities, nine sets from the three ages, and fusion.
 // A piece is { id, set, slot, rarity, lines: [[stat, value], ...], lock?, isNew? }. Its armour value comes from its
 // slot and rarity; its lines (bonus stats) are rolled when it is made, more and bigger the rarer it is, drawn
 // mostly from what its set is good at. Wearing two or four pieces of one set wakes the set's bonuses.
@@ -80,6 +80,12 @@ export const SETS = {
     pieces: { head: 'Sun Circlet', chest: 'Temple Robe', legs: 'Dawn Sash', feet: 'Sunstep Sandals' },
     stats: ['hp', 'st', 'storm'], two: { text: '+20 health', hp: 20 }, four: { text: 'Once a fight, a blow that would knock you out leaves you with 1 health', lastStand: 1 },
     look: { main: '#fff4dc', second: '#e8b84a', trim: '#ffd66b', glow: '#fff0a0', head: 'circlet', chest: 'robe', legs: 'sash', feet: 'sandals' }
+  },
+  halcyon: {
+    name: 'Halcyon', era: 'sky', boss: 'mournwing', desc: 'Feathers of the first kingfisher, blue and white and orange. The wind makes room for whoever wears them.',
+    pieces: { head: 'Kingfisher Crest', chest: 'Plume Mantle', legs: 'Tailfeather Sash', feet: 'Talon Boots' },
+    stats: ['st', 'atk', 'storm'], two: { text: '+8% attack and +10 stamina', atk: 8, st: 10 }, four: { text: 'Tap Shift while gliding: a wing beat throws you up and forward', beat: 1 },
+    look: { main: '#1f9fc9', second: '#ff9a3c', trim: '#ffffff', glow: '#8ff4ff', head: 'quills', chest: 'plumage', legs: 'tail', feet: 'talons' }
   },
   runner: {
     name: 'Neon Runner', era: 'city', desc: 'What the couriers of Lumen Row wear: padded, quick, and lit up like a sign.',

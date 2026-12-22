@@ -80,13 +80,14 @@ export class Roc {
   // the wall of wind, for the camera (it stays inside while it stands)
   get arena() { return this.nest.wallK > 0.3 ? (this._arena || (this._arena = { x: this.c.x, z: this.c.z, r: HERO_R + 1 })) : null; }
   // she has come down to her nest: the fifth harp sings, and she still weeps
-  get stirring() { const R = this.app.prog.healed; return !this.freed && !!(this.app.eras.sky && this.app.eras.sky.sys && this.app.eras.sky.sys.restore.healed('harpstorm')); }
+  get stirring() { return !this.freed && !!(this.app.eras.sky && this.app.eras.sky.sys && this.app.eras.sky.sys.restore.healed('harpstorm')); }
   get flying() { return this.alt > 3.2; }
 
   // ---------- where she is when nobody fights her ----------
   sync() {
     this.clearAttack(); this.nest.setWall(false, true); if (this.app.combat && this.app.combat.boss === this) this.app.combat.boss = null; this.awake = false; this.alive = true; this.fights = 0;
     if (this.freed) this.setFree(); else if (this.stirring) this.sleep(); else this.toStorm();
+    if (this.nest.kite) this.nest.kite.visible = !this.app.prog.flags.lioKite;   // (Lio's kite, until it goes home)
     this.ease(99, 1); this.place(0);
   }
   toStorm() { this.go('storm'); this.m.setPure(0); this.nest.setPure(0); this.nest.rainWant = 0; this.look(0); this.fa = 1; }
@@ -107,7 +108,7 @@ export class Roc {
   // ---------- waking ----------
   wake() {
     const app = this.app, P = app.player, F = app.prog.flags; this.fights++; this.hp = this.maxHp; this.phase = 1; this.poise = POISE; this.seat(); this.awake = true; this.lastEye = this.t; this.landed = this.t; app.combat.boss = this; P.vel.set(0, 0, 0);
-    app.bus.emit('bossWake', { id: this.id }); const Q = app.quests; if (Q && Q.state('roc') === -1 && !this.freed) Q.start('roc');
+    app.bus.emit('bossWake', { id: this.id }); const Q = app.quests; if (Q && !this.freed) { if (Q.state('roc') === -1) Q.start('roc'); if (Q.on('roc', 'cry')) Q.advance('roc', 'cry'); }
     const to = this.spotNear(P.pos, 12);
     if (this.fights > 1 || F.rocMet) {
       // she knows Sprig: no film, she rises with a scream and comes down
@@ -497,10 +498,13 @@ export class Roc {
     const u = this.up = (this.up || 0) + dt, sing = smooth(1.2, 2, u) * (1 - smooth(4.6, 5.2, u)); this.wings({ spread: u < 5 ? 1 : 0, lift: 0.42 + Math.sin(this.t * 1.6) * 0.05, twist: 0.1 }); Object.assign(w, { pitch: -0.42, crest: 0.9, mane: 0.5, fan: 0.8, neckP: -0.1 * sing, headP: -0.3 * sing, jaw: sing * (0.35 + 0.35 * Math.max(0, Math.sin(this.t * 9))), brow: 0, sleepy: 0.1 }); return 2.8;
   }
   freedNow() {
-    const app = this.app, S = app.prog; this.up = 0; this.pulled = false; this.m.setPure(1); this.nest.setPure(1); this.nest.setWall(false); this.nest.rainWant = 0; this.grief(false); this.look(1); S.flags.roc = 1; this.awake = false; this.go('free'); this.where = 'stand'; this.alt = 0; if (app.combat.boss === this) app.combat.boss = null;
+    const app = this.app, S = app.prog; this.up = 0; this.pulled = false; this.m.setPure(1); this.nest.setPure(1); this.nest.setWall(false); this.nest.rainWant = 0; this.grief(false); this.look(1); S.flags.roc = 1; S.flags.mournwing = 1; this.awake = false; this.go('free'); this.where = 'stand'; this.alt = 0; if (app.combat.boss === this) app.combat.boss = null;
     app.bus.emit('bossFreed', { id: this.id }); app.quests && app.quests.refresh && app.quests.refresh(); app.save(); setTimeout(() => { if (app.state === 'play' && this.state === 'free') app.dialogue.open(this.talker(), 'roc_0'); }, 400);
   }
+  // off she goes, up to her nest (when she has said what she had to say)
+  goHome() { if (this.state !== 'free' || this.where !== 'stand') return; this.where = 'home'; this.st = 0; this.alt0h = 0; this.from = this.pos.clone(); this.app.bus.emit('rocRise', { at: this.pos }); }
   // talking to her: on the floor where she was freed, or up at her nest
+  get canTalk() { return this.where === 'stand' || this.where === 'perch'; }
   get talkR() { return this.where === 'stand' ? 9 : 14; }
   talker() {
     const h = this.m.headWorld(new V()), T = { id: 'halcyon', name: 'Halcyon', pos: this.pos.clone().setY(this.gy + this.alt), talking: false, verb: 'Talk to',
@@ -511,7 +515,7 @@ export class Roc {
   freeIdle(dt) {
     const app = this.app, P = app.player, w = this.w, t = this.t, s = this.nest.seat, A = this.m.a, d = Math.hypot(P.pos.x - this.pos.x, P.pos.z - this.pos.z), toP = Math.atan2(P.pos.x - this.pos.x, P.pos.z - this.pos.z), talking = app.dialogue && app.dialogue.on && app.dialogue.who && app.dialogue.who.id === 'halcyon'; w.brow = 0; w.mane = 0.22; w.crest = 0.3;
     const look = () => { const o = wrapAngle(toP - this.yaw); if (d < 24 && Math.abs(o) < 1.5) { w.neckY = clamp(o * 0.5, -0.6, 0.6); w.headY = clamp(o * 0.5, -0.6, 0.6); w.headP = 0.22 * smooth(16, 6, d); w.headR = Math.sin(t * 0.7) * 0.14; } else { const g = Math.floor(t / 2.6); w.headY = Math.sin(g * 12.9) * 0.7; w.headR = Math.sin(g * 7.7) * 0.2; } }, sing = () => { this.songT = (this.songT ?? rand(6, 14)) - dt; if (this.songT <= 0) { this.songT = rand(16, 30); this.sings = 2.6; if (d < 120) app.bus.emit('rocSong', { at: this.pos }); } this.sings = Math.max(0, (this.sings || 0) - dt); if (this.sings > 0 && !talking) { w.headP = -0.3; w.jaw = 0.25 + 0.35 * Math.max(0, Math.sin(t * 9)); w.crest = 0.8; } };
-    if (this.where === 'stand') { look(); if (talking) { w.jaw = 0.12 + 0.12 * Math.max(0, Math.sin(t * 8)); this.stood = 0; } this.face(toP, 1.2, dt); this.bump(P); this.stood = (this.stood || 0) + dt; if (!talking && app.state === 'play' && (this.stood > 14 || d > 22) && !(app.quests && app.quests.state('roc') === 2 && d < 30)) { this.where = 'home'; this.st = 0; this.from = this.pos.clone(); app.bus.emit('rocRise', { at: this.pos }); } return 4; }
+    if (this.where === 'stand') { look(); if (talking) { w.jaw = 0.12 + 0.12 * Math.max(0, Math.sin(t * 8)); this.stood = 0; } this.face(toP, 1.2, dt); this.bump(P); this.stood = (this.stood || 0) + dt; if (!talking && app.state === 'play' && (this.stood > 14 || d > 22) && !(app.quests && app.quests.state('roc') === 2 && d < 30)) this.goHome(); return 4; }
     if (this.where === 'perch') {
       this.seat(); look(); sing(); w.pitch = -0.26; if (talking) w.jaw = 0.12 + 0.12 * Math.max(0, Math.sin(t * 8)); if (Math.sin(t * 0.23) > 0.96) { this.wings({ spread: 0.8, lift: 0.5 }); w.fan = 0.7; }   // (now and then she stretches)
       this.loopT -= dt; const Q = app.quests; if (this.loopT <= 0 && !talking && d > 60 && !(Q && Q.on && Q.on('roc'))) { this.where = 'loop'; this.st = 0; this.lp = { k: 0 }; this.from = this.pos.clone(); } return 3.4;

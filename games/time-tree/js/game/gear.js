@@ -12,7 +12,7 @@ import { dressBean, pieceGeometry } from '../actors/armor_look.js';
 
 const V = THREE.Vector3;
 // the boss pieces: what each boss gives the first time it is freed
-const BOSS_GIFT = { gloamhorn: { set: 'glimmer', slot: 'chest', rarity: 'epic' }, aegis: { set: 'guardian', slot: 'chest', rarity: 'epic' } };
+const BOSS_GIFT = { gloamhorn: { set: 'glimmer', slot: 'chest', rarity: 'epic' }, mournwing: { set: 'halcyon', slot: 'chest', rarity: 'epic' }, aegis: { set: 'guardian', slot: 'chest', rarity: 'epic' } };
 // what jobs and quests pay in armour (on top of their Amber and things)
 export const QUEST_ARMOR = {
   sprout: [{ set: 'wanderer', slot: 'legs', rarity: 'common' }],
@@ -106,7 +106,9 @@ export class Gear {
     const maxSt = 100 + t.st; P.maxSt = maxSt; P.st = Math.min(P.st, maxSt);
     P.dmgK = 1 + t.atk / 100; P.spdK = 1 + t.spd / 100;
     P.armorK = A.damageK(t, era);
-    P.glideK = B.glide ? 1 - Math.min(0.75, B.glide) : 1;
+    // (Halcyon's Plume: half the stamina, sinking slower; her set of four: a wing beat in mid-glide)
+    P.plume = !!S.flags.plume; P.wingBeat = !!B.beat;
+    P.glideK = (B.glide ? 1 - Math.min(0.75, B.glide) : 1) * (P.plume ? 0.5 : 1);
     P.extraJumps = B.jumps || 0;
     P.spinK = B.spin || 0;
     P.rideK = B.ride ? 1 - Math.min(0.75, B.ride) : 1;

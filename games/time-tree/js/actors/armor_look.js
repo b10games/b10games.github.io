@@ -1,5 +1,5 @@
 // How armour looks on the bean: each set has its own shape for each slot (a leaf hood, a thorn helm, an antler
-// crown, a feather cap, a thunder helm, a sun circlet, goggles, a hex helm; vests, plates, mantles, tunics, robes,
+// crown, a kingfisher's crest, a feather cap, a thunder helm, a sun circlet, goggles, a hex helm; vests, plates, mantles, tunics, robes,
 // jackets; belts, tassets, sashes, greaves; boots, spurs, hooves, winged boots, sandals, sneakers, grav boots), in
 // its own colours, and the rarer the piece the finer it is: Rare pieces carry gems, Epic pieces glowing lines,
 // Legendary pieces gold trim, bigger gems and a shimmer. Everything is built in the bean's own body space (feet at
@@ -74,6 +74,19 @@ const gem = (r = 0.03) => new THREE.OctahedronGeometry(r * 0.78, 0).scale(1, 1.3
 const stud = (r = 0.018) => new THREE.SphereGeometry(r, 8, 6);
 // the hood's and helms' rim: a little lower at the back than over the eyes
 const rim = (front, back) => (a) => lerp(front, back, (1 - Math.cos(a)) / 2);
+// a flat feather: L long, W wide, growing up (+y) from the origin, its face to +z, bent back as it goes
+function vane(L, W, c0, c1, bend = 0.25, n = 5) {
+  const pos = [], col = [], idx = [], a = new THREE.Color(c0), b = new THREE.Color(c1), c = new THREE.Color();
+  for (let i = 0; i <= n; i++) { const t = i / n, w = W * 0.5 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.14 + t * 0.86)), 0.7); for (const s of [-1, 0, 1]) { pos.push(s * w, t * L, -bend * L * t * t + (s ? 0 : W * 0.14)); c.copy(a).lerp(b, t); if (s) c.multiplyScalar(0.86); col.push(c.r, c.g, c.b); } }
+  for (let i = 0; i < n; i++) for (let s = 0; s < 2; s++) { const q = i * 3 + s; idx.push(q, q + 1, q + 3, q + 1, q + 4, q + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+// set it into the skin at height y and angle a: up (1) or down (-1) the body, turned by `roll`, standing out by `lean`
+function quill(g, y, a, off, up = 1, roll = 0, lean = 0.3) {
+  const p = surf(y, a, off), n = surf(y, a, off + 0.05).sub(p).normalize(), u = surf(Math.min(1.1, y + 0.02), a, off).sub(surf(y - 0.02, a, off)).normalize().multiplyScalar(up);
+  u.applyAxisAngle(n, roll); const d = u.clone().multiplyScalar(Math.cos(lean)).addScaledVector(n, Math.sin(lean)), f = n.clone().multiplyScalar(Math.cos(lean)).addScaledVector(u, -Math.sin(lean));
+  return g.applyMatrix4(new THREE.Matrix4().makeBasis(new V3().crossVectors(d, f), d, f).setPosition(p));
+}
 const TOP = 1.1;   // (a hole round the leaf sprout)
 const GOLD = '#ffd66b';
 
@@ -145,6 +158,18 @@ const HEAD = {
     for (const s of [-1, 1]) { const g = band({ y0: 0.74, y1: 0.86, a0: s * 1.25 - 0.3, a1: s * 1.25 + 0.3, out: 0.045, color: K.second, rows: 3, cols: 6 }); A(g); }
     if (K.r >= 2) for (const s of [-1, 1]) G(onSkin(gem(0.026 + K.r * 0.004), 0.95, s * 0.42, 0.05), K.gem);
   },
+  quills(K, A, G) {
+    // a cap of blue down with pale spots, a beak over the brow, orange cheeks, and a crest of long feathers swept back
+    A(band({ y0: rim(0.94, 0.74), y1: TOP, out: 0.03, color: K.main, color2: K.shade(K.main, 1.25), rows: 8 }));
+    A(ring(rim(0.94, 0.74), 0.034, 0.012, -Math.PI, Math.PI, 48), K.trimC);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) A(quill(vane(0.15 - i * 0.012, 0.075, i === 3 ? '#ffffff' : K.second, i === 3 ? '#dff2ff' : K.shade(K.second, 1.25), 0.1, 4), 0.845 - i * 0.033, s * 1.12, 0.034 + i * 0.002, 1, -s * (1.42 + i * 0.1), 0.08));
+    { const p = surf(0.93, 0, 0.012); for (const [y, h, c, w] of [[0.012, 0.21, '#24384e', 1], [-0.012, 0.18, K.second, 0.82]]) { const b = new THREE.ConeGeometry(0.052 * w, h, 7); b.scale(1, 1, 0.62); b.rotateX(Math.PI / 2 + 0.2); b.translate(p.x, p.y + y, p.z + h * 0.42); A(b, c); } for (const s of [-1, 1]) A(stud(0.007).translate(p.x + s * 0.018, p.y + 0.036, p.z + 0.05), '#0e1a28'); }
+    for (let i = 0; i < 12; i++) { const a = 0.7 + i * 0.44; A(stud(0.011).translate(...surf(0.99 + (i % 2) * 0.045, a, 0.034).toArray()), '#bff4ff'); }
+    const n = 5 + K.r, L = 0.23 + K.r * 0.022;
+    for (let i = 0; i < n; i++) { const k = i / (n - 1) - 0.5, a = Math.PI + k * 2.3, l = L * (1 - Math.abs(k) * 0.7); A(quill(vane(l, 0.085, K.main, K.shade(K.main, 1.5), 0.3), 1.0, a, 0.03, 1, k * 0.7, 0.62)); if (K.r >= 3) G(quill(new THREE.CylinderGeometry(0.004, 0.006, l * 0.8, 4).translate(0, l * 0.4, 0.014), 1.0, a, 0.03, 1, k * 0.7, 0.62), K.glow); }
+    for (let i = 0; i < 6; i++) { const k = i / 5 - 0.5; A(quill(vane(L * 0.55, 0.07, K.second, K.shade(K.second, 1.2), 0.3), 0.955, Math.PI + k * 1.9, 0.03, 1, k * 0.7, 1.0)); }
+    if (K.r >= 2) G(onSkin(gem(0.03 + K.r * 0.004), 0.975, 0, 0.045), K.gem);
+  },
   circlet(K, A, G) {
     A(ring(0.955, 0.015, 0.016 + K.r * 0.002, -Math.PI, Math.PI, 48), K.trimC);
     // the sun at the front: a disc and its rays
@@ -212,6 +237,17 @@ const CHEST = {
     if (K.r >= 2) G(onSkin(gem(0.028 + K.r * 0.004), 0.4, 0, 0.06), K.gem);
     if (K.r >= 4) G(ring(0.09, 0.12, 0.008, -Math.PI, Math.PI, 48), K.glow);
   },
+  plumage(K, A, G) {
+    // an orange breast under a collar of white feathers, and two small blue wings folded on the back
+    A(band({ y0: 0.17, y1: 0.46, out: 0.032, color: K.second, color2: K.shade(K.second, 1.15), rows: 6, cols: 36 }));
+    A(ring(0.17, 0.038, 0.013, -Math.PI, Math.PI, 40), K.trimC);
+    A(band({ y0: 0.435, y1: 0.5, out: 0.04, color: '#ffffff', rows: 2, cols: 40 }));
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 24; i++) { const a = (i + (r % 2) * 0.5) / 24 * TAU; A(quill(vane(0.088, 0.1, '#ffffff', r === 2 && K.r ? '#cfeeff' : '#eef6fb', 0.16, 4), 0.505 - r * 0.026, a, 0.05 - r * 0.004, -1, 0, 0.16)); }
+    const n = 5 + Math.min(3, K.r), L = 0.27 + K.r * 0.022;
+    for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const t = i / (n - 1), a = Math.PI - s * (0.3 + t * 0.36), l = L * (0.72 + 0.28 * Math.sin(Math.PI * (0.25 + t * 0.6))); A(quill(vane(l, 0.1, K.shade(K.main, 0.8 + t * 0.2), K.shade(K.main, 1.35), 0.12), 0.46 - t * 0.02, a, 0.075 + t * 0.01, -1, s * (0.12 + t * 0.62), 0.24 + t * 0.12)); if (K.r >= 3 && i % 2 === 0) G(quill(new THREE.CylinderGeometry(0.003, 0.005, l * 0.8, 4).translate(0, l * 0.42, 0.018), 0.46 - t * 0.02, a, 0.075 + t * 0.01, -1, s * (0.12 + t * 0.62), 0.24 + t * 0.12), K.glow); }
+    for (const s of [-1, 1]) for (let q = 0; q < 2; q++) for (let i = 0; i < 4 - q; i++) { const t = (i + q * 0.5) / 3; A(quill(vane(0.13, 0.09, K.shade(K.main, 1.15), q ? '#d9fbff' : K.shade(K.main, 1.6), 0.2, 4), 0.505 - q * 0.02, Math.PI - s * (0.24 + t * 0.44), 0.1 + q * 0.012, -1, s * (0.1 + t * 0.4), 0.26)); }
+    if (K.r >= 2) G(onSkin(gem(0.032 + K.r * 0.005), 0.4, 0, 0.09), K.gem);
+  },
   jacket(K, A, G) {
     A(band({ y0: 0.18, y1: 0.49, a0: 0.24, a1: TAU - 0.24, out: 0.035, color: K.main, color2: K.shade(K.main, 1.3), rows: 7, cols: 32 }));
     // neon piping down the front and round the hem, chevrons on the sides
@@ -251,6 +287,13 @@ const LEGS = {
     for (const k of [0, 1]) { const pts = []; for (let i = 0; i <= 6; i++) { const t = i / 6, p = surf(0.2 - t * 0.15, 1.3 + k * 0.22 + t * 0.15, 0.055 + t * 0.03); pts.push([p.x, p.y, p.z, 0.022]); } const g = tubeGeo(pts, 5); g.scale(1, 1, 1); A(tint(g, K.second)); if (K.r >= 3) G(tubeGeo(pts.map(p => [p[0], p[1], p[2], 0.006]), 4), K.glow); }
     if (K.r >= 2) G(onSkin(gem(0.024 + K.r * 0.004), 0.21, 0, 0.05), K.gem);
   },
+  tail(K, A, G) {
+    // a blue sash with short feathers all round it, and the long fan of a tail behind
+    A(band({ y0: 0.175, y1: 0.245, out: 0.036, color: K.main, rows: 3, cols: 40 })); A(ring(0.245, 0.04, 0.009, -Math.PI, Math.PI, 40), K.trimC);
+    for (let i = 0; i < 13; i++) { const a = (i / 13) * TAU + 0.24; A(quill(vane(0.125, 0.115, i % 2 ? K.second : K.shade(K.main, 0.9), i % 2 ? K.shade(K.second, 1.2) : K.shade(K.main, 1.3), 0.15, 4), 0.2, a, 0.045, -1, 0, 0.3)); }
+    const n = 5 + Math.min(2, K.r); for (let i = 0; i < n; i++) { const k = i / (n - 1) - 0.5, l = (0.26 + K.r * 0.02) * (1 - Math.abs(k) * 0.35); A(quill(vane(l, 0.095, K.main, K.shade(K.main, 1.5), 0.1), 0.215, Math.PI + k * 0.7, 0.05, -1, -k * 0.95, 0.85)); if (K.r >= 3) G(quill(new THREE.CylinderGeometry(0.003, 0.005, l * 0.8, 4).translate(0, l * 0.42, 0.018), 0.215, Math.PI + k * 0.7, 0.05, -1, -k * 0.95, 0.85), K.glow); }
+    if (K.r >= 2) G(onSkin(gem(0.024 + K.r * 0.004), 0.21, 0, 0.055), K.gem);
+  },
   greaves(K, A, G) {
     A(band({ y0: 0.075, y1: 0.24, out: 0.035, color: K.main, color2: K.shade(K.main, 0.85), rows: 5, cols: 40 }));
     A(ring(0.24, 0.045, 0.014, -Math.PI, Math.PI, 40), K.second);
@@ -277,6 +320,13 @@ const FEET = {
     bootShell(K, A, K.main); cuff(K, A, K.second); welt(K, A);
     for (const s of [-1, 1]) { const pts = []; for (let i = 0; i <= 6; i++) { const t = i / 6; pts.push([s * (0.12 + t * 0.06), 0.02 + t * 0.09, -0.04 - t * 0.12, 0.022 * Math.sin(Math.PI * Math.min(1, t + 0.1)) + 0.003]); } A(tint(tubeGeo(pts, 5), '#ffffff')); if (K.r >= 3) G(tubeGeo(pts.map(p => [p[0], p[1], p[2], 0.005]), 4), K.glow); }
     if (K.r >= 2) G(gem(0.022).translate(0, 0.064, 0.148), K.gem);
+  },
+  talons(K, A, G) {
+    // orange scales, a cuff of white down, three dark claws in front and one behind
+    bootShell(K, A, K.second, 1.09); welt(K, A, 1.09);
+    for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, f = vane(0.075, 0.07, '#ffffff', '#dff2ff', 0.1, 3); f.rotateX(0.5); f.rotateY(a); f.translate(Math.sin(a) * 0.062, 0.05, Math.cos(a) * 0.075 - 0.04); A(f); }
+    for (const [x, z, y] of [[-0.062, 0.165, 0.45], [0, 0.185, 0], [0.062, 0.165, -0.45], [0, -0.17, Math.PI]]) { const c = new THREE.ConeGeometry(0.021, 0.095, 6); c.rotateX(Math.PI / 2 + 0.35); c.rotateY(-y); c.translate(x, -0.025, z + (z > 0 ? 0.03 : -0.03)); (K.r >= 3 ? G : A)(c, K.r >= 3 ? K.glow : '#2a3548'); }
+    if (K.r >= 2) G(gem(0.022).translate(0, 0.064, 0.13), K.gem); if (K.r >= 3) G(SOLE_GLOW(), K.glow);
   },
   sandals(K, A, G) {
     const sole = new THREE.CylinderGeometry(0.14, 0.14, 0.025, 18); sole.scale(1, 1, 1.45); sole.translate(0, -0.07, 0); A(tint(sole, K.second));

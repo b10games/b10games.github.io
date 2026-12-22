@@ -89,7 +89,7 @@ export class Deliveries {
     const P = this.app.player, k = Math.min(dt, 0.033); if (!this.stack || k <= 0) return; const ax = clamp((P.vel.x - this.was.x) / k, -60, 60), az = clamp((P.vel.z - this.was.z) / k, -60, 60); this.was.copy(P.vel);
     const c = Math.cos(P.yaw), n = Math.sin(P.yaw), fx = ax * c - az * n, fz = ax * n + az * c;                       // (sideways and forwards, as Sprig sees it)
     this.vx += (-this.lx * 70 - this.vx * 4.2 - fx * 0.16) * k; this.vz += (-this.lz * 70 - this.vz * 4.2 - fz * 0.16) * k; this.lx = clamp(this.lx + this.vx * k, -0.3, 0.3); this.lz = clamp(this.lz + this.vz * k, -0.3, 0.3); this.lay();
-    if (Math.random() < dt * 9 && this.bowls.length) { const b = this.bowls[this.bowls.length - 1]; b.getWorldPosition(this._p); this.app.fx.one('mist', this._p.x + rand(-0.12, 0.12), this._p.y + 0.3, this._p.z + rand(-0.12, 0.12), 0, 0.7, 0, { scale: 0.22, a: 0.3, life: 0.9, col: [1, 0.96, 0.9] }); }
+    if (Math.random() < dt * 7 && this.bowls.length) { const b = this.bowls[this.bowls.length - 1]; b.getWorldPosition(this._p); this.app.fx.one('mist', this._p.x + rand(-0.12, 0.12), this._p.y + 0.3, this._p.z + rand(-0.12, 0.12), 0, 0.7, 0, { scale: 0.12, a: 0.28, life: 0.8, col: [1, 0.96, 0.9] }); }
   }
   lay() { let x = 0, z = 0; const t = this.t; (this.bowls || []).forEach((b, i) => { const u = (i + 1) * 0.62, sx = this.lx * u + Math.sin(t * 7 + i) * 0.006 * i, sz = this.lz * u + Math.cos(t * 6 + i) * 0.006 * i; b.position.set(x, i * STEP, z); b.rotation.set(sz * 0.9, i * 0.7, -sx * 0.9); x += sx * 0.5; z += sz * 0.5; }); }
 }
