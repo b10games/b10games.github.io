@@ -10,6 +10,7 @@ import { THREE, worldMat, glowMat, tubeGeo, merge, tint, clamp, lerp, smooth, da
 import { rng } from '../core/noise.js';
 import { leafGeo } from '../actors/bean.js';
 import { CAMPS } from '../world/forest_world.js';
+import { applyStrength } from './strength.js';
 
 const V3 = THREE.Vector3;
 export const ZONE_NAMES = {
@@ -185,11 +186,8 @@ export class Restoration {
     for (const k in (P.drops || {})) if (!P.opened[k]) { const [x, y, z] = P.drops[k]; this.seeds.push(new Seed(this, { id: k, hint: '' }, x, y, z)); }
     this.applyStrength();
   }
-  // more health for every woken shrine
-  applyStrength() {
-    const Pl = this.app.player; if (!Pl) return;
-    const max = 100 + this.count() * 10, was = Pl.maxHp; Pl.maxHp = max; if (max > was) Pl.hp += max - was; Pl.hp = Math.min(Pl.hp, max);
-  }
+  // more health for every woken shrine (and every harp singing and relay lit in the other ages)
+  applyStrength() { applyStrength(this.app); }
   // ---------- thorns and saplings ----------
   setThorns(S, on) {
     if (on && !S.thorns) {

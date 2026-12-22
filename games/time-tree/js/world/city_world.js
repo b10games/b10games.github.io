@@ -23,6 +23,7 @@ import { buildAncientTree, placeDoor, buildCanal, buildBay, buildStadium, buildS
 import { buildTraffic, buildLifts } from './city_life.js';
 import { buildCoast } from './city_coast.js';
 import { buildPlaza } from './city_plaza.js';
+import { buildRelays, RELAY_IDS } from './city_relays.js';
 
 const { P } = T;
 // patches of Gloom where the Heartline has gone dark: [x, z, radius, strength]
@@ -31,7 +32,7 @@ export const ZONES = {
   low: [-1150, -60, 340, 0.9],
   yards: [-760, -820, 280, 0.75],
   labs: [790, -650, 230, 0.7],
-  bay: [935, 585, 190, 0.55],
+  bay: [935, 585, 265, 0.55],          // (wide enough to take in the shore where the pier's boardwalk lands)
   station: [1400, 600, 170, 0.7],
   heights: [120, -1180, 230, 0.75],
   arena: [-905, 255, 120, 0.8],
@@ -101,6 +102,8 @@ export class CityEra {
     this.traffic = buildTraffic(scene);
     this.coast = buildCoast(scene, cols, W);
     this.lifts = buildLifts(scene, this.city.plan, [this.station.lift]);
+    // a Heartline Relay in every district (before the park is planted, so its trees keep away)
+    this.relays = buildRelays(this, ZONES);
     await frame();
     // Rootwood Park
     progress(0.52, 'Planting Rootwood Park');
@@ -172,7 +175,7 @@ export class CityEra {
     }
   }
   // how much of this age is healed (for the map's side panel)
-  healStat() { const n = ZONE_IDS.filter(id => this.isHealed(id)).length; return { label: 'Heartline relays lit', text: `${n} / ${ZONE_IDS.length}`, carry: 'Viridian Cells carried', n: this.app.prog.items.cell || 0 }; }
+  healStat() { const R = this.app.prog.relays || {}, n = RELAY_IDS.filter(id => R[id]).length; return { label: 'Heartline Relays lit', text: `${n} / ${RELAY_IDS.length}`, carry: 'Viridian Cells carried', n: this.app.prog.items.cell || 0 }; }
   fallNear() { return null; }
   // ---------- switching to this age ----------
   activate() {
@@ -205,6 +208,14 @@ export class CityEra {
   // (the city's region ids start with n- so they never mix with the forest's in the save)
   regionName(x, z) { return 'n-' + T.regionName(x, z); }
   regionTitle(id) { return T.REGION_NAMES[String(id).replace(/^n-/, '')] || ['', '']; }
+  // can a machine (or anyone) stand here: on the ground, not in a wall, a kiosk or a lamp post
+  isSafe(x, z) {
+    const gy = T.height(x, z);
+    if (T.waterAt(x, z) > gy - 0.3 || T.coastE(x, z) > 0.98) return false;
+    const L = this.cols.near(x, z, this._q || (this._q = []));
+    for (const c of L) if (!c.bridge && !c.shelf && c.y1 > gy + 0.3 && c.y0 < gy + 2 && this.cols.over(c, x, z, 0.8)) return false;
+    return true;
+  }
   // inside a building? (for the camera: it slides in front of walls)
   solidAt(x, y, z) {
     if (y < T.height(x, z)) return true;

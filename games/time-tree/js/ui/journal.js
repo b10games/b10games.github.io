@@ -33,6 +33,10 @@ const GLYPH = {
   shell: G('<path d="M16 5 C 25 5 28 14 24 21 C 20 27 9 27 6 20 C 4 14 9 9 15 11 C 20 13 19 19 15 19" fill="#ffe9a8" stroke="#8a6a26" stroke-width="1.6"/><path d="M16 15 L 17 13 L 18 15 L 20 15.5 L 18 16.5 L 17 18 L 16 16.5 L 14 15.5 Z" fill="#fff"/>'),
   stone: G('<ellipse cx="16" cy="17" rx="11" ry="9" fill="#a6e3c8" stroke="#3a7a5a" stroke-width="1.6"/><path d="M12 18 C 12 13 20 13 20 18 C 20 22 12 22 12 18 Z M13 13 L 14 10 L 16 12 L 18 10 L 19 13" fill="none" stroke="#3a7a5a" stroke-width="1.4"/>'),
   sword: ICON.sword,
+  chip: G('<rect x="7" y="7" width="18" height="18" rx="2" fill="#1f4a3a" stroke="#0a2018" stroke-width="1.6"/><rect x="12" y="12" width="8" height="8" fill="#3a3a48" stroke="#7dffb0" stroke-width="1.2"/><path d="M10 4 L 10 7 M16 4 L 16 7 M22 4 L 22 7 M10 25 L 10 28 M16 25 L 16 28 M22 25 L 22 28 M4 10 L 7 10 M4 16 L 7 16 M4 22 L 7 22 M25 10 L 28 10 M25 16 L 28 16 M25 22 L 28 22" stroke="#c8ccd8" stroke-width="1.6"/><path d="M9 20 L 12 17 M20 9 L 23 12" stroke="#b46bff" stroke-width="1.2"/>'),
+  scrap: G('<path d="M5 10 L 22 5 L 27 17 L 19 27 L 6 22 Z" fill="#c8ccd8" stroke="#4a4e5e" stroke-width="1.6"/><path d="M9 12 L 20 9 M10 18 L 22 15 M12 23 L 19 21" stroke="#8a90a8" stroke-width="1.3"/><circle cx="9" cy="12" r="1.2" fill="#4a4e5e"/><circle cx="22" cy="20" r="1.2" fill="#4a4e5e"/>'),
+  pixel: G('<path d="M16 4 L 27 10 L 27 22 L 16 28 L 5 22 L 5 10 Z" fill="#8ff0ff" fill-opacity=".55" stroke="#2a6aff" stroke-width="1.6"/><path d="M16 4 L 16 16 M5 10 L 16 16 L 27 10" stroke="#e0fbff" stroke-width="1.2"/><rect x="9" y="17" width="3" height="3" fill="#ff7ab8"/><rect x="20" y="13" width="3" height="3" fill="#fff"/>'),
+  cell: G('<rect x="11" y="6" width="10" height="20" rx="4" fill="#7dffb0" fill-opacity=".6" stroke="#1a6a44" stroke-width="1.6"/><rect x="10" y="3.5" width="12" height="4" rx="1.5" fill="#dfe4f0" stroke="#4a4e5e" stroke-width="1.2"/><rect x="10" y="24.5" width="12" height="4" rx="1.5" fill="#dfe4f0" stroke="#4a4e5e" stroke-width="1.2"/><path d="M16 10 L 14 16 L 18 16 L 16 22" stroke="#fff" stroke-width="1.6" fill="none"/>'),
   cloudbread: G('<path d="M6 20 C 3 20 3 14 7 14 C 7 9 13 8 15 11 C 17 7 24 8 24 13 C 29 13 29 20 25 20 Z" fill="#fff4dc" stroke="#9a7a4a" stroke-width="1.6"/><path d="M10 17 C 12 16 14 16 16 17 M18 15 C 20 14 22 14 23 15" stroke="#e8c48a" stroke-width="1.4" fill="none" stroke-linecap="round"/>'),
   wool: G('<circle cx="11" cy="18" r="6" fill="#c8d8ff" stroke="#4a5a8a" stroke-width="1.5"/><circle cx="20" cy="15" r="7" fill="#dde6ff" stroke="#4a5a8a" stroke-width="1.5"/><path d="M17 23 L 20 19 L 18 18 L 22 13" stroke="#ffe86a" stroke-width="1.8" fill="none" stroke-linejoin="round"/>'),
   feather: G('<path d="M24 4 C 14 8 8 16 7 26 C 15 24 23 16 24 4 Z" fill="#9fe0ff" stroke="#1a5a8a" stroke-width="1.6"/><path d="M7 27 L 21 9 M11 22 L 9 18 M14 18 L 12 13 M15 20 L 19 20 M18 15 L 22 15" stroke="#1a5a8a" stroke-width="1.2" fill="none" stroke-linecap="round"/>'),
@@ -161,7 +165,7 @@ export class Journal {
     if (this.legendDone !== E.id) {
       this.legendDone = E.id;
       const L = E.id === 'sky' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['harpOn', 'Singing harp (travel)'], ['harp', 'Silent Windharp'], ['camp', 'Gloom creatures'], ['pin', 'Your pin']]
-        : E.id === 'city' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['lift', 'Grav-lift (up to a roof)'], ['train', 'Maglev station'], ['lab', 'Kade Labs'], ['pin', 'Your pin']]
+        : E.id === 'city' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['relayOn', 'Lit relay (travel)'], ['relay', 'Dead Heartline Relay'], ['camp', 'Glitched machines'], ['lift', 'Grav-lift (up to a roof)'], ['pin', 'Your pin']]
         : [['hero', 'Sprig'], ['quest', 'Quest'], ['shrineHealed', 'Healed shrine (travel)'], ['shrine', 'Shrine in the Gloom'], ['camp', 'Gloom creatures'], ['steed', 'Glimmerhorn'], ['pin', 'Your pin']];
       $('jmLegend').innerHTML = L.map(([k, n]) => `<div><canvas data-g="${k}" width="44" height="44"></canvas><span>${n}</span></div>`).join('');
       $('jmLegend').querySelectorAll('canvas').forEach(c => { const x = c.getContext('2d'); const k = c.dataset.g; glyph(x, k === 'shrineHealed' ? 'shrine' : k, 22, 22, 13, { healed: k === 'shrineHealed', rot: 0 }); });
@@ -218,7 +222,8 @@ export class Journal {
     }
     for (const c of app.spawner.camps) {
       if (c.cleared || (S.cleared && S.cleared[c.id]) || (c.zone && E.isHealed(c.zone)) || !X.seen(c.x, c.z)) continue;
-      out.push({ kind: 'camp', x: c.x, z: c.z, r: 8, name: 'Gloom creatures', sub: 'A camp of ' + c.list.map(([k, n]) => n + ' ' + k + (n > 1 ? 's' : '')).join(', ') });
+      const KN = { drone: 'Glitch Drone', hound: 'Scrap Hound', holo: 'Holo-Wisp', sentinel: 'Sentinel' };
+      out.push({ kind: 'camp', x: c.x, z: c.z, r: 8, name: E.id === 'city' ? 'Glitched machines' : 'Gloom creatures', sub: (E.id === 'city' ? 'A pack of ' : 'A camp of ') + c.list.map(([k, n]) => n + ' ' + (KN[k] || k) + (n > 1 ? 's' : '')).join(', ') });
     }
     const tr = app.quests.tracked();
     for (const id of app.quests.active()) {
@@ -478,13 +483,14 @@ export function glyph(ctx, kind, x, y, s, o = {}) {
       break;
     }
     default: {
-      const P = { nest: ['#e8dcc8', '#5a3a2a'], portal: ['#c8ffd8', '#13582e'], harp: ['#eaf4ff', '#2a4a7a'], harpOn: ['#fff2b0', '#7a5410'], stump: ['#b0804e', '#3a2410'], ruins: ['#d4d0c4', '#4a463c'], fall: ['#bfeeff', '#1a5a8a'], isle: ['#f4dc96', '#6a5420'], farm: ['#ffe08a', '#7a5a10'], cave: ['#6a6070', '#1a141e'], vortex: ['#6a2aa8', '#1c0830'], lift: ['#b8ffe6', '#0c5a44'], train: ['#d8ecff', '#1a3a7a'], lab: ['#e8fff0', '#1c6a3a'], wheel: ['#ffd0f0', '#7a1a5a'] }[kind] || ['#eee', '#333'];
+      const P = { nest: ['#e8dcc8', '#5a3a2a'], portal: ['#c8ffd8', '#13582e'], harp: ['#eaf4ff', '#2a4a7a'], harpOn: ['#fff2b0', '#7a5410'], relay: ['#e4dcff', '#3a2a6a'], relayOn: ['#c8ffe0', '#0c6a3c'], stump: ['#b0804e', '#3a2410'], ruins: ['#d4d0c4', '#4a463c'], fall: ['#bfeeff', '#1a5a8a'], isle: ['#f4dc96', '#6a5420'], farm: ['#ffe08a', '#7a5a10'], cave: ['#6a6070', '#1a141e'], vortex: ['#6a2aa8', '#1c0830'], lift: ['#b8ffe6', '#0c5a44'], train: ['#d8ecff', '#1a3a7a'], lab: ['#e8fff0', '#1c6a3a'], wheel: ['#ffd0f0', '#7a1a5a'] }[kind] || ['#eee', '#333'];
       token(ctx, s, P[0], P[1]); ctx.shadowColor = 'transparent'; ctx.fillStyle = P[1]; ctx.strokeStyle = P[1]; ctx.lineWidth = Math.max(1.4, s * 0.15);
       if (kind === 'stump') { ctx.beginPath(); ctx.ellipse(0, 0, s * 0.42, s * 0.3, 0, 0, TAU); ctx.fill(); }
       else if (kind === 'ruins') { for (const dx of [-0.35, 0, 0.35]) ctx.fillRect(dx * s - s * 0.08, -s * 0.4, s * 0.16, s * 0.8); }
       else if (kind === 'fall') { ctx.beginPath(); ctx.moveTo(0, -s * 0.5); ctx.quadraticCurveTo(s * 0.45, s * 0.1, 0, s * 0.45); ctx.quadraticCurveTo(-s * 0.45, s * 0.1, 0, -s * 0.5); ctx.fill(); }
       else if (kind === 'portal') { ctx.beginPath(); ctx.moveTo(-s * 0.36, s * 0.45); ctx.lineTo(-s * 0.36, -s * 0.05); ctx.quadraticCurveTo(-s * 0.34, -s * 0.5, 0, -s * 0.62); ctx.quadraticCurveTo(s * 0.34, -s * 0.5, s * 0.36, -s * 0.05); ctx.lineTo(s * 0.36, s * 0.45); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, 0, s * 0.2, s * 0.36, 0, 0, TAU); ctx.fillStyle = '#3ddc78'; ctx.fill(); }
       else if (kind === 'harp' || kind === 'harpOn') { ctx.beginPath(); ctx.moveTo(-s * 0.3, s * 0.45); ctx.quadraticCurveTo(-s * 0.4, -s * 0.4, s * 0.1, -s * 0.5); ctx.quadraticCurveTo(s * 0.4, -s * 0.2, s * 0.3, s * 0.45); ctx.closePath(); ctx.stroke(); ctx.lineWidth = Math.max(0.8, s * 0.06); for (const dx of [-0.12, 0.02, 0.16]) { ctx.beginPath(); ctx.moveTo(dx * s, -s * 0.38); ctx.lineTo(dx * s, s * 0.42); ctx.stroke(); } }
+      else if (kind === 'relay' || kind === 'relayOn') { ctx.fillRect(-s * 0.07, -s * 0.42, s * 0.14, s * 0.84); ctx.fillRect(-s * 0.32, s * 0.36, s * 0.64, s * 0.12); ctx.lineWidth = Math.max(1, s * 0.1); for (const y of [-0.22, 0.02, 0.24]) { ctx.beginPath(); ctx.ellipse(0, y * s, s * 0.26, s * 0.08, 0, 0, TAU); ctx.stroke(); } ctx.beginPath(); ctx.arc(0, -s * 0.48, s * 0.13, 0, TAU); ctx.fillStyle = kind === 'relayOn' ? '#3dff8a' : '#a24bff'; ctx.fill(); }
       else if (kind === 'nest') { ctx.beginPath(); ctx.ellipse(0, s * 0.15, s * 0.5, s * 0.24, 0, 0, TAU); ctx.stroke(); for (const dx of [-0.16, 0.16]) { ctx.beginPath(); ctx.ellipse(dx * s, -s * 0.05, s * 0.15, s * 0.2, 0, 0, TAU); ctx.fillStyle = '#fff4dc'; ctx.fill(); ctx.stroke(); } }
       else if (kind === 'isle') { ctx.beginPath(); ctx.arc(0, -s * 0.1, s * 0.3, 0, TAU); ctx.fillStyle = '#3a9a4a'; ctx.fill(); }
       else if (kind === 'farm') { ctx.beginPath(); ctx.moveTo(0, s * 0.5); ctx.lineTo(0, -s * 0.5); for (let i = 0; i < 3; i++) { ctx.moveTo(0, -s * 0.3 + i * s * 0.25); ctx.lineTo(-s * 0.3, -s * 0.5 + i * s * 0.25); ctx.moveTo(0, -s * 0.3 + i * s * 0.25); ctx.lineTo(s * 0.3, -s * 0.5 + i * s * 0.25); } ctx.stroke(); }
@@ -493,7 +499,7 @@ export function glyph(ctx, kind, x, y, s, o = {}) {
       else if (kind === 'lab') { ctx.beginPath(); ctx.moveTo(-s * 0.12, -s * 0.5); ctx.lineTo(s * 0.12, -s * 0.5); ctx.lineTo(s * 0.12, -s * 0.1); ctx.lineTo(s * 0.4, s * 0.45); ctx.lineTo(-s * 0.4, s * 0.45); ctx.lineTo(-s * 0.12, -s * 0.1); ctx.closePath(); ctx.fill(); }
       else if (kind === 'wheel') { ctx.beginPath(); ctx.arc(0, -s * 0.05, s * 0.4, 0, TAU); ctx.stroke(); for (let q = 0; q < 4; q++) { const a = q / 4 * Math.PI; ctx.beginPath(); ctx.moveTo(Math.cos(a) * s * 0.4, -s * 0.05 + Math.sin(a) * s * 0.4); ctx.lineTo(-Math.cos(a) * s * 0.4, -s * 0.05 - Math.sin(a) * s * 0.4); ctx.stroke(); } }
       else if (kind === 'cave') { ctx.beginPath(); ctx.moveTo(-s * 0.45, s * 0.4); ctx.lineTo(-s * 0.45, 0); ctx.arc(0, 0, s * 0.45, Math.PI, 0); ctx.lineTo(s * 0.45, s * 0.4); ctx.closePath(); ctx.fill(); }
-      if (o.sealed && (kind === 'harp')) { ctx.fillStyle = '#7a3ac8'; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.3; ctx.beginPath(); ctx.moveTo(Math.cos(a - 0.18) * s * 0.92, Math.sin(a - 0.18) * s * 0.92); ctx.lineTo(Math.cos(a) * s * 1.42, Math.sin(a) * s * 1.42); ctx.lineTo(Math.cos(a + 0.18) * s * 0.92, Math.sin(a + 0.18) * s * 0.92); ctx.fill(); } }
+      if (o.sealed && (kind === 'harp' || kind === 'relay')) { ctx.fillStyle = '#7a3ac8'; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.3; ctx.beginPath(); ctx.moveTo(Math.cos(a - 0.18) * s * 0.92, Math.sin(a - 0.18) * s * 0.92); ctx.lineTo(Math.cos(a) * s * 1.42, Math.sin(a) * s * 1.42); ctx.lineTo(Math.cos(a + 0.18) * s * 0.92, Math.sin(a + 0.18) * s * 0.92); ctx.fill(); } }
       if (kind === 'vortex') { ctx.strokeStyle = '#e0b0ff'; ctx.beginPath(); for (let i = 0; i < 40; i++) { const a = i * 0.42, r = s * 0.06 + i * s * 0.012; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.stroke(); }
     }
   }

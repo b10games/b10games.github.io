@@ -18,6 +18,11 @@ export const ITEMS = {
   stormwool: { name: 'Stormwool', cat: 'materials', icon: 'wool', color: '#c8d8ff', desc: 'Soft grey wool from a Stormling\'s back. It crackles when you squeeze it. Mabbin the weaver of Aerie spins it into blankets.' },
   galefeather: { name: 'Gale Feather', cat: 'materials', icon: 'feather', color: '#9fe0ff', desc: 'A long blue feather from a Gale Harrier. It still pulls a little towards the wind. Corra makes kite tails from them.' },
   shardscale: { name: 'Shardscale', cat: 'materials', icon: 'scale', color: '#bff8ff', desc: 'A crystal scale shed by a Shardling. Light shines through it in every colour.' },
+  // what the city's machines leave behind
+  circuit: { name: 'Glitched Circuit', cat: 'neon', icon: 'chip', color: '#7dffb0', desc: 'A circuit board from a Glitch Drone. The Gloom has scrawled violet lines over its tracks, but the chips still work.' },
+  scrap: { name: 'Scrap Plating', cat: 'neon', icon: 'scrap', color: '#c8ccd8', desc: 'A bent plate of a Scrap Hound\'s armour. Light, and tougher than steel.' },
+  holoshard: { name: 'Holo Shard', cat: 'neon', icon: 'pixel', color: '#8ff0ff', desc: 'A cube of frozen light left when a Holo-Wisp burst. It shows a different picture from every side.' },
+  cell: { name: 'Viridian Cell', cat: 'neon', icon: 'cell', color: '#7dffb0', desc: 'A spark of the Time Tree\'s green light in a cell of glass, made at Kade Labs. Plug it into a dead Heartline Relay to bring a district\'s light back.' },
   // seeds and sky relics
   aria: { name: 'Aria Crystal', cat: 'sky', icon: 'crystal', color: '#8ff4ff', desc: 'A crystal that hums one long, clear note. Set it in a silent Windharp to make it sing again.' },
   timeseed: { name: 'Timeseed', cat: 'seeds', icon: 'seed', color: '#ffd66b', desc: 'A seed of the Time Tree, glowing gold. Plant it in a Root Shrine to drive the Gloom away.' },

@@ -9,7 +9,8 @@ import { clamp } from '../core/engine.js';
 const SR = 32000;
 // how loud each sound sits in the mix
 const MIX = {
-  carPass: 0.4,
+  carPass: 0.4, lockOn: 0.17, laser: 0.5, mgrowl: 0.2, blink: 0.16, pixelBurst: 0.52, glitch: 0.14, servo: 0.34, robotDown: 0.85, clank: 0.36, alert: 0.14,
+  cellStart: 0.5, cellSet: 0.6, relayRing: 0.42, relayOn: 0.72, cityLit: 0.44,
   swing: 0.4, swingHeavy: 0.52, hit: 0.7, crit: 0.78, poof: 0.46, step: 0.24, jump: 0.26, land: 0.3, landHard: 0.48, dash: 0.38, glide: 0.28,
   slam: 0.72, roots: 0.58, snap: 0.42, charge: 0.38, charged: 0.42, parry: 0.58, hurt: 0.52, drink: 0.48, pickup: 0.34, loot: 0.36,
   seedFound: 0.62, plant: 0.52, restore: 0.85, rune: 0.4, rest: 0.55, questStart: 0.55, questDone: 0.7, questStep: 0.4, discover: 0.5,
@@ -20,15 +21,15 @@ const MIX = {
   zap: 0.42, bolt: 0.85, screech: 0.5, curl: 0.4, roll: 0.5, clang: 0.5, fallAway: 0.5, gust: 0.6, harpPluck: 0.42, ariaStart: 0.6, ariaSet: 0.62, harpSing: 0.85, songOfIsles: 0.9
 };
 // how much forest echo each sound gets (more when it is far away)
-const WET = { restore: 0.5, choir: 0.55, seedFound: 0.45, roar: 0.4, crash: 0.35, gloomBurst: 0.5, kingDrone: 0.45, heartTaken: 0.5, rift: 0.45, questDone: 0.35,
+const WET = { relayOn: 0.45, cityLit: 0.55, relayRing: 0.4, cellSet: 0.35, cellStart: 0.35, robotDown: 0.3, laser: 0.2, restore: 0.5, choir: 0.55, seedFound: 0.45, roar: 0.4, crash: 0.35, gloomBurst: 0.5, kingDrone: 0.45, heartTaken: 0.5, rift: 0.45, questDone: 0.35,
   questStart: 0.3, bladeWake: 0.45, rest: 0.4, discover: 0.45, wake: 0.45, bird: 0.4, owl: 0.55, travel: 0.4, arrive: 0.4, portalWake: 0.5, timeRush: 0.3, timeArrive: 0.5, collapse: 0.35, slam: 0.25, growl: 0.3,
   victory: 0.35, harpPluck: 0.45, ariaStart: 0.45, ariaSet: 0.45, harpSing: 0.5, songOfIsles: 0.55, bolt: 0.45, screech: 0.3, gust: 0.25, fallAway: 0.35, rune: 0.4, sparkle: 0.35, whistle: 0.35, anvil: 0.3, step: 0.04, hoof: 0.08, blip: 0.05, click: 0, tab: 0, book: 0.05 };
 // how far (in semitones) each copy may drift, so repeats sound alive
-const JIT = { carPass: 2, zap: 1, screech: 1.2, clang: 0.8, curl: 1.2, roll: 0.6, fallAway: 1.5, hit: 1, step: 1.6, hoof: 1.2, swing: 0.8, swingHeavy: 0.5, land: 0.8, snap: 1.2, poof: 0.7, splash: 0.8, chitter: 1.8, snarl: 1.2, pop: 2, click: 0.6, bird: 1.5, crit: 0.4, jump: 0.8, dash: 0.6, tab: 1, snort: 1 };
+const JIT = { laser: 1, clank: 1.2, glitch: 2, blink: 1.5, alert: 0.5, mgrowl: 1, robotDown: 1, carPass: 2, zap: 1, screech: 1.2, clang: 0.8, curl: 1.2, roll: 0.6, fallAway: 1.5, hit: 1, step: 1.6, hoof: 1.2, swing: 0.8, swingHeavy: 0.5, land: 0.8, snap: 1.2, poof: 0.7, splash: 0.8, chitter: 1.8, snarl: 1.2, pop: 2, click: 0.6, bird: 1.5, crit: 0.4, jump: 0.8, dash: 0.6, tab: 1, snort: 1 };
 // at most this many copies at once (the oldest is cut short)
-const CAP = { step: 2, hoof: 3, hit: 4, blip: 1, pickup: 3, poof: 3, bird: 2, chitter: 2, swing: 2, rune: 3, loot: 2 };
+const CAP = { clank: 3, glitch: 2, laser: 2, alert: 2, step: 2, hoof: 3, hit: 4, blip: 1, pickup: 3, poof: 3, bird: 2, chitter: 2, swing: 2, rune: 3, loot: 2 };
 // big sounds make the music step back for a moment: [how low, for how long]
-const DUCK = { harpSing: [0.3, 4.2], songOfIsles: [0.2, 6.2], bolt: [0.6, 1.2], ariaSet: [0.6, 1.4], restore: [0.35, 3.2], gloomBurst: [0.3, 2.6], roar: [0.55, 1.6], crash: [0.6, 1.1], heartTaken: [0.45, 2], seedFound: [0.5, 2], questDone: [0.35, 2.4],
+const DUCK = { relayOn: [0.3, 4], cityLit: [0.2, 6.5], cellSet: [0.6, 1.2], harpSing: [0.3, 4.2], songOfIsles: [0.2, 6.2], bolt: [0.6, 1.2], ariaSet: [0.6, 1.4], restore: [0.35, 3.2], gloomBurst: [0.3, 2.6], roar: [0.55, 1.6], crash: [0.6, 1.1], heartTaken: [0.45, 2], seedFound: [0.5, 2], questDone: [0.35, 2.4],
   choir: [0.4, 3.4], kingDrone: [0.55, 3], collapse: [0.5, 1.6], questStart: [0.6, 1.4], discover: [0.6, 1.8], bladeWake: [0.5, 2], portalWake: [0.5, 2.6], timeRush: [0.3, 3], timeArrive: [0.45, 2.6] };
 // cook the sounds needed first, first
 const FIRST = ['click', 'tab', 'book', 'step', 'swing', 'hit', 'jump', 'land', 'i_harp', 'i_pad', 'i_flute', 'i_bass', 'i_bell', 'amb_wind', 'amb_leaves', 'bird', 'questStart', 'blip'];
@@ -195,7 +196,8 @@ export class AudioSys {
     const play = (n, o) => this.play(n, o);
     on('swing', e => { if (e.kind === 'spin') play('swingHeavy', { pitch: (e.power || 0) * -2 }); else if (e.kind === 'air' || e.kind === 'plunge') play(e.kind === 'plunge' ? 'swingHeavy' : 'swing'); });
     on('whoosh', e => play(e.kind === 'l3' ? 'swingHeavy' : 'swing', { pitch: e.kind === 'l2' ? 1.5 : 0 }));
-    on('hit', e => { play(e.crit ? 'crit' : 'hit', { vol: e.big ? 1.15 : 1 }); });
+    const ROBOT = { drone: 1, hound: 1, holo: 1, sentinel: 1 };
+    on('hit', e => { play(e.crit ? 'crit' : 'hit', { vol: e.big ? 1.15 : 1 }); if (ROBOT[e.kind]) play('clank', { vol: e.big ? 1.1 : 0.85 }); });
     on('kill', e => play('poof', { at: e.pos }));
     on('step', e => { if (!app.player.ride) play('step', { vol: e.sprint ? 1.3 : 1 }); });
     on('jump', () => play('jump')); on('land', e => play(e.hard ? 'landHard' : 'land')); on('dash', () => play('dash')); on('glide', () => play('glide'));
@@ -227,7 +229,7 @@ export class AudioSys {
     on('bossFreed', () => play('choir')); on('purify', () => play('sparkle')); on('crystalsBreak', () => { play('shatter', { at: boss(), pitch: 4 }); play('sparkle', { at: boss() }); });
     on('kingAppear', () => play('kingDrone')); on('heartTaken', () => play('heartTaken')); on('gloomBurst', () => play('gloomBurst')); on('rift', () => play('rift'));
     on('timeslip', () => play('timeslip')); on('bladeWake', () => play('bladeWake')); on('anvil', e => play('anvil', { at: { x: e.x, y: app.era.groundAt(e.x, e.z) + 1, z: e.z } }));
-    on('aggro', e => { if (e.pos) play('chitter', { at: e.pos }); }); on('pounce', e => { if (e.pos) play('snarl', { at: e.pos, pitch: 4, vol: 0.8 }); });
+    on('aggro', e => { if (e.pos) play(ROBOT[e.kind] ? 'alert' : 'chitter', { at: e.pos }); }); on('pounce', e => { if (e.pos) play(ROBOT[e.kind] ? 'servo' : 'snarl', { at: e.pos, pitch: 4, vol: 0.8 }); });
     on('stun', () => play('stun')); on('wake', () => play('wake'));
     on('travel', e => play(e.phase === 'arrive' ? 'arrive' : 'travel'));
     on('fall', () => play('bigSweep', { pitch: -4 })); on('portalWake', () => play('portalWake')); on('timeTravel', e => play(e.phase === 'arrive' ? 'timeArrive' : 'timeRush'));
@@ -243,6 +245,14 @@ export class AudioSys {
     on('ariaStart', () => play('ariaStart')); on('ariaSet', () => play('ariaSet')); on('harpSing', () => play('harpSing'));
     on('songOfIsles', () => play('songOfIsles', { delay: 0.4 })); on('shardsBreak', () => { play('shatter', { pitch: 3 }); play('sparkle', { delay: 0.2 }); });
     on('eat', () => play('drink', { pitch: -3 }));
+    // Neon City: the machines, the Viridian Cells and the relays
+    on('lockOn', e => play('lockOn', { at: at(e) })); on('laser', e => play('laser', { at: at(e) }));
+    on('growl', e => play(ROBOT[e.kind] ? 'mgrowl' : 'growl', { at: at(e) })); on('blink', e => play('blink', { at: at(e) }));
+    on('pixelBurst', e => play('pixelBurst', { at: at(e) })); on('glitch', e => play('glitch', { at: at(e) }));
+    on('servo', e => play('servo', { at: at(e) })); on('robotDown', e => play('robotDown', { at: at(e) }));
+    on('cellStart', () => play('cellStart')); on('cellSet', () => play('cellSet'));
+    on('relayRing', e => play('relayRing', { pitch: [0, 3, 7, 10, 12, 15][(e.i || 0) % 6] - 3 }));
+    on('relayOn', () => play('relayOn')); on('cityLit', () => play('cityLit', { delay: 0.4 }));
   }
 }
 

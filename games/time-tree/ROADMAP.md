@@ -5,8 +5,8 @@ The design is in [DESIGN.md](DESIGN.md), the original brief in [SPEC.md](SPEC.md
 
 **Where it stands:** Phase 1 (the foundation in the Magic Forest) is done. Phase 2 is well on the way: the Green
 Door at the Time Tree, the time tunnel and the Sky Isles (Year 0) can be played from start to end, with their
-people, creatures, Windharps and quests. Neon City (Year 12,000) is built and can be explored; its people,
-creatures, Heartline Relays, rides and boss come next.
+people, creatures, Windharps and quests. Neon City (Year 12,000) can be explored; its machines, Viridian Cells
+and Heartline Relays are in. Its people, quests, rides and boss come next.
 
 ## Phase 1: the foundation (Magic Forest)
 
@@ -81,9 +81,17 @@ Done:
       - The city's own music (synths and a drum machine: by day, at night, at the night market, in the Gloom)
         and sounds (the city's hum, flying cars going over)
 
+- [x] Neon City's machines: Glitch Drones (a targeting line, then a laser sweep), Scrap Hounds (a crouch, then a
+      pounce), Holo-Wisps (they blink beside you, then burst) and Sentinels (big fists, a ground slam), in 19 camps
+- [x] Viridian Cells and Heartline Relays: eight relays, one in each district, guarded and sealed by Gloom
+      crystals; eight cells to find (six hidden round the city, one from Vesper, one carried by a Sentinel).
+      Plugging one in is a film; the district heals, its Heartline turns green, and the relay is a place to rest
+      and travel to. New sounds for the machines and the relays.
+- [x] One health rule for all three ages: 100, plus 10 for each shrine, harp and relay
+
 Still to do:
-- [ ] Neon City's people (Dr. Vesper Kade, her robot Byte, the city folk), glitched robots, the Viridian Cells
-      and Heartline Relays that clear the Gloom, the quests, and the rogue guardian machine (boss)
+- [ ] Neon City's people (Dr. Vesper Kade, her robot Byte, the city folk) and quests
+- [ ] The rogue guardian machine (boss)
 - [ ] Hoverboard and flying cars you can ride
 - [ ] Changes in one age that show up in the others
 

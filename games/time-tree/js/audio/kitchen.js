@@ -335,6 +335,40 @@ const S = {
   },
   owl: (r) => { const d = 1.4, out = buf(d); for (const [at, len] of [[0, 0.28], [0.45, 0.5]]) add(out, mul(lp(osc(len + 0.1, t => 380 - t * 60, 'tri'), 900), ahr(0.06, len * 0.5, len * 0.4)), at, 0.35); return out; }
 };
+// ---------- Neon City's machines and relays ----------
+const crush = (x, q) => { for (let i = 0; i < x.length; i++) x[i] = Math.round(x[i] * q) / q; return x; };
+Object.assign(S, {
+  // a targeting lock: two quick beeps, then a tone that climbs
+  lockOn: (r) => { const d = 0.8, out = buf(d); [0, 0.1].forEach((at, i) => add(out, mul(osc(0.07, 1700 + i * 450, 'square'), ahr(0.003, 0.045, 0.02)), at, 0.24)); add(out, mul(osc(0.52, glide(2100, 3000, 0.45), 'square'), ahr(0.01, 0.42, 0.06)), 0.22, 0.16); return lp(out, 6000); },
+  // the beam sweeping the street: a falling buzz with a shimmer and a hiss
+  laser: (r) => { const d = 0.85; return mix(d, [[mul(lp(saws(d, glide(1500, 230, 0.6), r, 3, 0.02), 4200), ahr(0.004, 0.45, 0.28)), 0, 0.55], [mul(osc(d, t => 950 + 520 * Math.sin(TAU * 40 * t)), ahr(0.004, 0.4, 0.3)), 0, 0.32], [mul(hp(noise(d, r), 4200), ahr(0.003, 0.5, 0.2)), 0, 0.16]]); },
+  // a robot dog's growl: a low square buzz that stutters, with a servo whining over it
+  mgrowl: (r) => { const d = 0.75; return drive(mix(d, [[mul(lp(saws(d, glide(88, 60, 0.6), r, 3, 0.03, { type: 'square' }), 900), t => ahd(0.03, 0.3, 0.3)(t) * (0.5 + 0.5 * Math.abs(Math.sin(TAU * 27 * t)))), 0, 1], [mul(osc(d, glide(620, 940, 0.6), 'saw'), ahd(0.05, 0.25, 0.25)), 0, 0.1]]), 2); },
+  // a Holo-Wisp skipping through space: a crushed chirp
+  blink: (r) => { const d = 0.35, c = crush(mul(osc(d, glide(380, 2500, 0.12), 'square'), ahr(0.002, 0.08, 0.15)), 5); return mix(d, [[lp(c, 5200), 0, 0.5], [mul(hp(noise(d, r), 6000), ad(0.001, 0.05)), 0, 0.2]]); },
+  // its burst: noise held in ever longer steps, so it breaks into blocks of sound, over a thump
+  pixelBurst: (r) => { const d = 0.9, n = noise(d, r), out = buf(d); let hold = 0, k = 0; for (let i = 0; i < out.length; i++) { const t = i / SR; if (k-- <= 0) { hold = n[i]; k = Math.round(3 + t * 70); } out[i] = hold * Math.exp(-t * 5.5); } return mix(d, [[lp(out, 7000), 0, 0.7], [thump(d, 160, 48, 0.3), 0, 0.6], [mul(osc(d, glide(1300, 140, 0.5), 'square'), ad(0.002, 0.3)), 0, 0.12]]); },
+  // a stutter of little digital blips
+  glitch: (r) => { const d = 0.5, out = buf(d); for (let i = 0; i < 7; i++) add(out, mul(osc(0.05, 220 + r() * 3200, 'square'), ahr(0.001, 0.018 + r() * 0.02, 0.005)), i * 0.05 + r() * 0.03, 0.28); return lp(out, 6500); },
+  // a servo straining (the Sentinel raising its fists, a hound coiling to pounce)
+  servo: (r) => { const d = 0.9, P = pts([[0, 300], [0.35, 900], [0.6, 820], [0.9, 520]], true), env = ahr(0.03, 0.6, 0.25); return mix(d, [[mul(osc(d, P, 'saw'), env), 0, 0.22], [mul(bp(noise(d, r), pts([[0, 900], [0.4, 2600], [0.9, 1200]], true), 4), env), 0, 0.5], [mul(osc(d, 55, 'square'), ahr(0.05, 0.5, 0.3)), 0, 0.1]]); },
+  // a machine powering down: a whine falling away, sparks, and the clank of it hitting the street
+  robotDown: (r) => { const d = 1.6; return mix(d, [[mul(osc(1.3, glide(1300, 70, 1.1, 0.6), 'saw'), ahr(0.01, 0.8, 0.4)), 0, 0.2], [mul(bp(crackle(1.2, r, t => Math.max(10, 220 - t * 160), { len: 0.002 }), 3000, 0.8), ad(0.01, 0.8)), 0, 0.5], [modes(1.0, 420 + r() * 60, [[1, 0.6, 0.5], [2.6, 0.35, 0.3], [5.1, 0.2, 0.2]]), 0.55, 0.6], [thump(0.6, 110, 45, 0.3), 0.55, 0.7]]); },
+  // a blade striking metal
+  clank: (r) => mix(0.5, [[modes(0.5, 700 + r() * 300, [[1, 0.5, 0.25], [2.76, 0.35, 0.18], [5.4, 0.2, 0.1]]), 0, 0.8], [mul(hp(noise(0.5, r), 2500), ad(0.0005, 0.02)), 0, 0.6], [thump(0.3, 180, 90, 0.08), 0, 0.5]]),
+  // a machine has seen Sprig: a two-tone alarm
+  alert: (r) => { const d = 0.45, out = buf(d); [[0, 1500], [0.13, 2000]].forEach(([at, f]) => add(out, mul(osc(0.12, f, 'square'), ahr(0.004, 0.08, 0.03)), at, 0.2)); return lp(out, 5000); },
+  // a Viridian Cell held up: a hum that rises, sparkles round it
+  cellStart: (r) => { const d = 1.6; return mix(d, [[mul(saws(d, midi(57), r, 3, 0.01), t => swell(1.2, 0.5)(t) * 0.25), 0, 1], [twinkle(r, d, 8, 3000, 7000, 0.7), 0.3, 0.25], [mul(osc(d, glide(220, 440, 1.4)), swell(1.2, 0.4)), 0, 0.3]]); },
+  // the cell clicks into the socket and the charge runs up
+  cellSet: (r) => { const d = 1.4; return mix(d, [[modes(0.4, 2200, [[1, 0.5, 0.08], [2.4, 0.3, 0.05]]), 0, 0.6], [thump(0.4, 220, 90, 0.1), 0, 0.6], [mul(osc(1.2, glide(200, 1600, 0.9), 'saw'), swell(0.9, 0.25)), 0.05, 0.1], [mul(bp(noise(1.2, r), glide(600, 4000, 0.9), 2), swell(0.9, 0.25)), 0.05, 0.3]]); },
+  // a ring of the relay lighting: a bright synth note
+  relayRing: (r) => { const d = 1.2; return mix(d, [[mul(lp(saws(d, midi(69), r, 3, 0.008), pts([[0, 6000], [0.15, 2400], [1.2, 900]], true)), ad(0.004, 0.9)), 0, 0.6], [bell(d, midi(81), 0.8), 0, 0.25], [mul(hp(noise(0.2, r), 5000), ad(0.001, 0.04)), 0, 0.2]]); },
+  // the relay wakes: a rush of air up into a boom and a wide bright chord
+  relayOn: (r) => { const d = 4.2, ch = [45, 52, 57, 61, 64].map(m => [mul(saws(3, midi(m), r, 4, 0.012), ahr(0.02, 1.2, 1.6)), 1.15, 0.16]); return mix(d, [[whoosh(r, 1.4, [[0, 200], [1.2, 3000], [1.4, 1800]], 1.2, swell(1.2, 0.3)), 0, 0.6], [thump(2, 70, 32, 1.2), 1.15, 1], ...ch, [arp([69, 73, 76, 81, 85, 88], 0.07, 2.8, 1.4, 0.35), 1.2, 0.8], [twinkle(r, 2.6, 18, 2500, 8000, 1.2), 1.2, 0.3]]); },
+  // all eight lit: three chords climbing and a shower of bells
+  cityLit: (r) => { const d = 6.5, out = buf(d); [[45, 52, 57, 61, 64], [50, 57, 62, 66, 69], [52, 59, 64, 68, 71]].forEach((c, k) => c.forEach(m => add(out, mul(saws(2.6, midi(m), r, 3, 0.01), ahr(0.08, 1.4, 1.0)), k * 1.9, 0.11))); add(out, arp([81, 85, 88, 93, 97], 0.09, 3, 1.6, 0.35), 3.8, 0.8); add(out, thump(2, 60, 30, 1.4), 0, 0.8); return lp(out, 7000); }
+});
 // a flute: a pure tone with breath and a little vibrato that grows
 function flute(d, f, r) {
   const n = mul(bp(noise(d, r), f * 2, 3), 0.25);
@@ -342,7 +376,7 @@ function flute(d, f, r) {
   return mul(tone, ahr(0.07, Math.max(0.05, d - 0.4), 0.3));
 }
 // how many versions of each sound to make, and which are not made at the start (made on first use)
-const VERSIONS = { i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
+const VERSIONS = { lockOn: 2, laser: 3, mgrowl: 2, blink: 2, pixelBurst: 2, glitch: 3, servo: 2, robotDown: 2, clank: 4, alert: 2, cellStart: 1, cellSet: 1, relayRing: 2, relayOn: 1, cityLit: 1, i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
 export const NAMES = Object.keys(S);
 export function cook(name, sr = 32000) {
   SR = sr;

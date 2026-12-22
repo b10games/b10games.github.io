@@ -30,6 +30,7 @@ import { AudioSys } from './audio/audio.js';
 import { Tunnel } from './game/tunnel.js';
 import { noSystems } from './game/stubs.js';
 import { skySystems } from './game/sky_systems.js';
+import { citySystems } from './game/city_systems.js';
 import './game/city_story.js';
 import './game/sky_story.js';
 import { Cinema, titleCard } from './game/cinema.js';
@@ -424,7 +425,7 @@ class App {
     if (this.eras[id]) return Promise.resolve(this.eras[id]);
     if (this.building && this.building.id === id) return this.building.p;
     const e = AGE[id].make(this);
-    const p = e.build(progress).then(() => { e.sys = id === 'sky' ? skySystems(this, e) : noSystems(); this.eras[id] = e; this.building = null; return e; });
+    const p = e.build(progress).then(() => { e.sys = id === 'sky' ? skySystems(this, e) : id === 'city' ? citySystems(this, e) : noSystems(); this.eras[id] = e; this.building = null; return e; });
     this.building = { id, p };
     return p;
   }

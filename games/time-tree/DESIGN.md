@@ -124,8 +124,39 @@ The island ends at a sea wall. Past it: the Glass Sea and **the Shield**, a curt
 the sea that keeps the storms of Year 12,000 away (it is also the edge of the playable area). Far across the
 water stand the other shores of the city: scenery only, they can't be reached.
 
-Restoration (to come): **Viridian Cells** plugged into **Heartline Relays** send power and green light back
-along the Heartlines; the Gloom in each district fades and its machines wake up right.
+### The machines
+
+When the Heart was stolen, the Gloom got into the city's machines. Four kinds now roam the districts, in 19
+camps (eight round the dead relays, eight more out in the districts, and three gangs that wander and come back):
+
+- **Glitch Drone**: hovers out of reach, locks a pink targeting line on Sprig, then sweeps the street with a
+  laser beam. Move out of the line while it locks on.
+- **Scrap Hound**: a robot dog of rusty plating and piston legs. It crouches (a ring shows on the ground where it
+  will land), then pounces. Its jaw snaps.
+- **Holo-Wisp**: blinks from place to place and appears beside Sprig, then bursts into blocks of light. Strike
+  it when it appears.
+- **Sentinel**: a big security robot that raises both fists and slams the ground. Slow, heavy and tough.
+
+They drop **Glitched Circuits**, **Scrap Plating** and **Holo Shards**, which the people of Lumen Row buy.
+
+### Viridian Cells and Heartline Relays
+
+Dr. Vesper Kade caught the last of the Tree's light in glass before it died: the **Viridian Cells**. One cell in
+a **Heartline Relay** lights a whole district again. There are eight relays, one in each district (Kade Labs,
+Glimmer Bay, Rootwood Park, Silverfall Station, Skyline Heights, Amber Yards, the Lowlines, Antler Stadium), each
+guarded by machines and sealed by Gloom crystals until they are gone. There are eight cells: Vesper's own, six
+hidden round the city (on a rooftop, at the end of the pier, at the spring in the Heights, down in the Lowlines,
+on the station platform, in the park pond) and one carried by a Sentinel in Amber Yards.
+
+Plugging a cell in is a short film: the cell clicks into the socket, the rings of the relay light up one by one
+and a green beam shoots up into the sky. The district heals (its Gloom fades and its machines stop coming back),
+its Heartline turns green, and the relay becomes a place to rest and fast-travel to. With all eight lit, the
+whole city and Heartline Plaza light up.
+
+### Health in all three ages
+
+Every age's healing makes Sprig stronger, by the same rule: max health is 100, plus 10 for every Root Shrine
+healed in the Magic Forest, every Windharp singing in the Sky Isles and every Heartline Relay lit in Neon City.
 
 ## Combat
 

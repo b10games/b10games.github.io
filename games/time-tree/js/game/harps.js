@@ -12,6 +12,7 @@
 import { THREE, glowMat, worldMat, tubeGeo, merge, tint, clamp, lerp, smooth, damp, TAU, U } from '../core/engine.js';
 import { rng } from '../core/noise.js';
 import * as T from '../world/sky_terrain.js';
+import { applyStrength } from './strength.js';
 
 const V3 = THREE.Vector3;
 // each harp: its name, the patches of Gloom it heals, the island its wind bridge reaches, the camp guarding it
@@ -167,12 +168,8 @@ export class Harps {
     this.seeds = this.crystals;
     this.applyStrength();
   }
-  // health: +10 for every Root Shrine woken in the forest and every harp singing here
-  applyStrength() {
-    const Pl = this.app.player; if (!Pl) return;
-    const shrines = Object.keys(this.prog.healed || {}).filter(k => ['glade', 'hollow', 'whisper', 'arena', 'fen', 'tree', 'amber', 'lake', 'ruins'].includes(k)).length;
-    const max = 100 + (shrines + this.count()) * 10, was = Pl.maxHp; Pl.maxHp = max; if (max > was) Pl.hp += max - was; Pl.hp = Math.min(Pl.hp, max);
-  }
+  // health: +10 for every Root Shrine woken in the forest, every harp singing here and every relay lit in Neon City
+  applyStrength() { applyStrength(this.app); }
   stormTarget() { const others = HARP_IDS.filter(id => id !== 'harpstorm' && this.healed(id)).length; return this.healed('harpstorm') ? 1 : others >= 4 ? 0.5 : others * 0.06; }
   // ---------- the Gloom shards round a guarded harp ----------
   setShards(S, on) {
