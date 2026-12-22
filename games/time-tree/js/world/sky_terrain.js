@@ -304,6 +304,7 @@ export function draftAt(x, z) {
 }
 // ---------- flat places for buildings: [x, z, flat out to, blended out to] (the level: the ground in the middle) ----------
 export const FLATS = { portal: [40, 52, 10, 22], plaza: [500, 150, 20, 38], temple: [225, -635, 17, 28], roost: [-985, -905, 15, 26], rookery: [-1050, 130, 18, 30], orchard: [858, 400, 9, 18],
+  pool: [-580, -408, 10, 29],     // a dell in the Crystal Hollows, where a pool of night lies (world/rest_spots.js)
   cradle: [-500, 360, 9, 18] };   // the Cradle on Sunfield (the same spot as the forest's Firstday Oak: world/oak.js)
 for (const id in FLATS) {
   const [x, z, r, r2] = FLATS[id], I = islandOf(x, z); if (!I) continue;

@@ -97,7 +97,7 @@ const RUMOURS = {
     cinderbriar: 'There\'s a stump out in the *Amber Fields* that has been smouldering since my grandfather\'s day. Nobody has ever dared to pour water on it.',
     mossmother: 'Deep in *Whisperwood* there\'s a ring of mushrooms nobody picks. They say the stick in the middle is still *growing*.',
     harvestmoon: 'The scarecrow behind *Thistledown* has got hold of something. It shines when the moon is out. The crows don\'t mind it. They *bow*.',
-    tidebreaker: 'An anchor washed up on the south shore of *Lake Glimmer*. An anchor! It\'s a *lake!* Where would a ship come from?',
+    tidebreaker: 'An anchor washed up on the south-west shore of *Lake Glimmer*. An anchor! It\'s a *lake!* Where would a ship come from?',
     oldfaithful: 'Bramble has a second-best hammer leaning on the smithy wall. It\'s the grumpiest thing in there. After Bramble.',
     secondhand: 'My grandmother said there\'s a clock in the old tower in *Aldermoor*. When she was small you could hear it tick through the wall.',
     hush: 'My cousin swears there\'s a pool out in *Gloomfen* with stars in it. In the middle of the *day*. He won\'t go back.'

@@ -46,7 +46,8 @@ export function openSpot(era, zx, zz, R, room = 9) {
     if (d < R) cands.push([d, x, z]);
   }
   cands.sort((a, b) => a[0] - b[0]);
-  const okPlace = (x, z) => Math.hypot(x - P.plaza.x, z - P.plaza.z) > P.plaza.r + 40;
+  // (not in the plaza, and not on top of a sleeping weapon: world/rest_spots.js)
+  const rests = Object.values(era.rests || {}), okPlace = (x, z) => Math.hypot(x - P.plaza.x, z - P.plaza.z) > P.plaza.r + 40 && !rests.some(s => Math.hypot(x - s.x, z - s.z) < 46);
   for (const [, x, z] of cands) if (okPlace(x, z) && roomy(era, x, z, room)) return [x, z];
   for (const flat of [0.5, 1.5, 4]) for (let r = 0; r < R; r += 5) for (let i = 0, n = Math.max(1, Math.round(r / 4)); i < n; i++) {
     const a = i / n * TAU + r * 0.37, x = zx + Math.cos(a) * r, z = zz + Math.sin(a) * r;

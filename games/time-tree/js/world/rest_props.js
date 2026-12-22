@@ -10,7 +10,7 @@ const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7)
 
 // collects painted pieces (s: lit, g: glowing) and what to bump into
 export class Kit {
-  constructor(seed = 1) { this.s = []; this.g = []; this.cols = []; this.n = seed * 9.7; }
+  constructor(seed = 1) { this.s = []; this.g = []; this.m = []; this.cols = []; this.n = seed * 9.7; }
   r(a = 0, b = 1) { this.n += 1.37; return a + hash(this.n, this.n * 0.3, 1) * (b - a); }
   put(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) { this.s.push(tint(place(geo, x, y, z, rx, ry, rz, sx, sy, sz), color)); return this; }
   lit(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) { this.g.push(tint(place(geo, x, y, z, rx, ry, rz, sx, sy, sz), color)); return this; }
@@ -19,6 +19,13 @@ export class Kit {
   ball(r, c, x, y, z, sx = 1, sy = sx, sz = sx, n = 12) { return this.put(new THREE.SphereGeometry(r, n, Math.ceil(n * 0.7)), c, x, y, z, 0, 0, 0, sx, sy, sz); }
   // a lump: a ball knocked out of shape
   rock(r, c, x, y, z, sx = 1, sy = sx, sz = sx, k = 0.22) { return this.put(rough(new THREE.IcosahedronGeometry(r, 1), k * r, x + z), c, x, y, z, 0, this.r(0, 6), 0, sx, sy, sz); }
+  // a soft heap of sand or earth that runs out into the ground round it
+  mound(r, h, c, x, z, sx = 1, sz = 1) {
+    const N = 32, M = 10, P = [], I = [], g = new THREE.BufferGeometry();
+    for (let j = 0; j <= M; j++) for (let i = 0; i < N; i++) { const t = j / M, a = i / N * TAU, q = r * t * (1 + 0.13 * Math.sin(a * 2 + x * 3 + 1) + 0.07 * Math.sin(a * 5 + z * 7)); P.push(x + Math.cos(a) * q * sx, h * (1 - t * t) ** 1.5 * (1 + 0.14 * t * Math.sin(a * 3 + t * 5)) - 0.45 * t ** 5, z + Math.sin(a) * q * sz); }
+    for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N; I.push(a, b, a + N, b, b + N, a + N); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); this.m.push(tint(g, c)); return this;
+  }
   // a root, a rib, a pipe: a tube through points, thick at the start and thin at the end
   limb(pts, r0, r1, c, sides = 7, segs = 12, lit = false) {
     const cv = new THREE.CatmullRomCurve3(pts.map(p => new V(...p))), g = new THREE.TubeGeometry(cv, segs, 1, sides, false), P = g.attributes.position, q = new V();
@@ -35,11 +42,13 @@ export class Kit {
       for (let i = 0; i < P.count; i++) { const y = P.getY(i), k = 0.68 + 0.32 * clamp(y / 0.7, 0, 1) + (hash(Math.round(P.getX(i) * 9), Math.round(y * 9), Math.round(P.getZ(i) * 9)) - 0.5) * 0.1; C.setXYZ(i, C.getX(i) * k, C.getY(i) * k, C.getZ(i) * k); }
       const m = new THREE.Mesh(g, SOLID()); m.castShadow = m.receiveShadow = true; G.add(m);
     }
+    if (this.m.length) { const m = new THREE.Mesh(merge(this.m), EARTH()); m.receiveShadow = true; G.add(m); }
     let lamp = null; if (this.g.length) { lamp = new THREE.Mesh(merge(this.g), glowMat('#ffffff', { vc: true, k: o.k ?? 1.5 })); lamp.userData.k = o.k ?? 1.5; G.add(lamp); }
     return { group: G, lamp, cols: this.cols };
   }
 }
-let solid = null; const SOLID = () => solid || (solid = worldMat({ vc: true, wrap: 0.45, rim: 0.5 }));
+let solid = null, earth = null; const SOLID = () => solid || (solid = worldMat({ vc: true, wrap: 0.45, rim: 0.5 }));
+const EARTH = () => earth || (earth = worldMat({ vc: true, wrap: 0.25, rim: 0 }));   // (as dull as the ground it lies on)
 // (neighbouring corners move together, so nothing tears open)
 function rough(g, k, seed = 0) {
   const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.round(x * 50), b = Math.round(y * 50), c = Math.round(z * 50); P.setXYZ(i, x + (hash(a + seed, b, c) - 0.5) * k * 2, y + (hash(b, c + seed, a) - 0.5) * k * 2, z + (hash(c, a, b + seed) - 0.5) * k * 2); }
@@ -68,7 +77,7 @@ const KINDS = {
   },
   ring() {
     const K = new Kit(5), caps = ['#d84a62', '#e88a3e', '#8a5ae0', '#d84a62', '#4aa0d8'];
-    K.rock(1.25, '#6aa544', 0, 0.02, 0, 1, 0.4, 1, 0.14); for (let i = 0; i < 5; i++) K.rock(K.r(0.2, 0.34), '#8a8f86', K.r(-0.9, 0.9), 0.24, K.r(-0.9, 0.7), 1, 0.7, 1);
+    K.mound(1.8, 0.54, '#62a03c', 0, 0); for (let i = 0; i < 5; i++) K.rock(K.r(0.2, 0.34), '#8a8f86', K.r(-0.9, 0.9), 0.24, K.r(-0.9, 0.7), 1, 0.7, 1);
     for (let i = 0; i < 13; i++) {
       const a = PI / 2 + 0.62 + i / 12 * (TAU - 1.24), r = 2.55 + K.r(-0.16, 0.16), h = K.r(0.34, 1.15), s = 0.18 + h * 0.3, x = Math.cos(a) * r, z = Math.sin(a) * r, lean = K.r(-0.1, 0.1), c = caps[i % 5];
       K.limb([[x, -0.1, z], [x + lean, h * 0.5, z], [x + lean * 1.4, h, z + lean]], s * 0.34, s * 0.24, '#f4ead2', 8, 5);
@@ -110,7 +119,7 @@ const KINDS = {
   },
   shore() {
     const K = new Kit(9), old = '#9a8870', sand = '#ecd9a2';
-    K.rock(1.9, sand, 0, -0.12, 0, 1.1, 0.34, 1, 0.08); K.rock(1.2, sand, -1.6, -0.1, 0.9, 1.2, 0.26, 1, 0.08);
+    K.mound(2.7, 0.52, sand, 0, 0, 1.1, 1); K.mound(1.7, 0.3, sand, -1.6, 0.9, 1.2, 1);
     // the ship's ribs, some of her planks still on
     for (let i = 0; i < 4; i++) { const z = -1.5 + i * 0.95, h = [1.7, 2.5, 2.7, 1.5][i]; for (const s of [-1, 1]) { if (i === 3 && s > 0) continue; const hh = h * (s > 0 ? 0.86 : 1); K.limb([[s * 0.55, -0.3, z], [s * 1.75, 0.35, z], [s * 2.15, hh * 0.6, z + 0.05], [s * 1.95, hh, z + 0.1]], 0.15, 0.085, i % 2 ? old : '#8a7862', 7, 12); K.bump(s * 1.95, z, 0.18, hh, { noStand: true }); } }
     K.limb([[0, -0.1, -2.6], [0, 0.0, -1], [0, -0.05, 1.6]], 0.17, 0.15, '#7a6a55', 7, 8);

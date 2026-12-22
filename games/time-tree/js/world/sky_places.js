@@ -57,8 +57,8 @@ export function buildYoungTree(scene, cols, x, z) {
     (isGold ? gold : leaf).push(g); crown.push([x + lx, z + lz, r, isGold ? 1 : 0]);
   }
   const barkM = add(scene, merge(bark), worldMat({ vc: true, wrap: 0.5, corr: 'vert' }), x, gy, z);
-  const leafM = add(scene, merge(leaf), worldMat({ vc: true, wrap: 0.6, leaf: true, wind: 0.7, windH: 55, corr: 'vert' }), x, gy, z);
-  const goldM = add(scene, merge(gold), worldMat({ vc: true, wrap: 0.6, leaf: true, wind: 0.7, windH: 55, emissive: '#ffb020', ei: 0.4 }), x, gy, z);
+  const leafM = add(scene, merge(leaf), worldMat({ vc: true, wrap: 0.6, leaf: true, see: true, wind: 0.7, windH: 55, corr: 'vert' }), x, gy, z);
+  const goldM = add(scene, merge(gold), worldMat({ vc: true, wrap: 0.6, leaf: true, see: true, wind: 0.7, windH: 55, emissive: '#ffb020', ei: 0.4 }), x, gy, z);
   // veins of golden light winding up the stems: the Tree's light, still bright in the first days
   const veinMat = glowMat('#ffd76a', { k: 1.5 }), vg = [];
   for (const tp of stems) for (let v = 0; v < 2; v++) {

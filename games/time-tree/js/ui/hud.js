@@ -86,12 +86,14 @@ export class HUD {
     if (d < near) { el.classList.add('hidden'); return; }
     const y = t[2] ?? (this.g.era.groundAt(t[0], t[1]) + 2.5);
     const q = this._q || (this._q = new cam.position.constructor()); q.set(t[0], y, t[1]).project(cam);
-    const W = innerWidth, H = innerHeight; let x = q.x, yy = q.y;
-    if (q.z > 1) { x = -x; yy = -yy; }   // behind the camera
-    const edge = q.z > 1 || Math.abs(x) > 0.92 || Math.abs(yy) > 0.86;
-    if (edge) { const k = Math.max(Math.abs(x) / 0.92, Math.abs(yy) / 0.86, 1e-3); x /= k; yy /= k; if (q.z > 1) yy = -0.86; }
+    // (in pixels from the middle; when the place is out of view the marker waits at the edge, but never on top of the
+    // health bar and the skills at the bottom or the names at the top)
+    const W = innerWidth / 2, H = innerHeight / 2, back = q.z > 1, sx = Math.max(60, W - 50), top = Math.max(50, H - 96), bot = Math.max(50, H - 178); let x = q.x * W, y2 = -q.y * H;
+    if (back) { x = -x; y2 = -y2; }   // behind the camera
+    const k = Math.max(Math.abs(x) / sx, y2 < 0 ? -y2 / top : y2 / bot), edge = back || k > 1;
+    if (edge) { x /= k || 1; y2 /= k || 1; if (back) { x = clamp(x, -sx, sx); y2 = bot; } }
     el.classList.remove('hidden'); el.classList.toggle('edge', edge);
-    el.style.transform = `translate(${((x * 0.5 + 0.5) * W).toFixed(1)}px, ${((-yy * 0.5 + 0.5) * H).toFixed(1)}px) translate(-50%, -50%)`;
+    el.style.transform = `translate(${(x + W).toFixed(1)}px, ${(y2 + H).toFixed(1)}px) translate(-50%, -50%)`;
     el.lastChild.textContent = d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km';
   }
   boss(b) {

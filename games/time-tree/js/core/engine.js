@@ -119,7 +119,8 @@ const LAMBERT_PARS = THREE.ShaderChunk.lights_lambert_pars_fragment
 // o: { vc (vertex colours), color, wind (sway in metres at the top), windH (height of the top), corr ('inst' | 'vert'),
 //      shrink (size in the Gloom), leaf, wrap, emissive, ei, double, transparent, opacity, flat, terrain, glowCorr,
 //      crown (crowns shrink to their anchor in the Gloom: needs the 'anchor' attribute), glow (per-vertex glow: 'glow'
-//      attribute), fade ('near' | 'far': dithered hand-over between the detailed and the simple shape) }
+//      attribute), fade ('near' | 'far': dithered hand-over between the detailed and the simple shape),
+//      see (leaves dissolve right in front of the camera and where they would hide Sprig) }
 export function worldMat(o = {}) {
   const m = new THREE.MeshLambertMaterial({
     color: o.color ?? 0xffffff, vertexColors: !!o.vc, side: o.double ? THREE.DoubleSide : THREE.FrontSide,
@@ -128,7 +129,7 @@ export function worldMat(o = {}) {
     depthWrite: o.depthWrite ?? true
   });
   if (o.map) m.map = o.map;
-  const key = ['wind', 'windH', 'corr', 'shrink', 'leaf', 'wrap', 'terrain', 'grass', 'grassH', 'grassBend', 'glowCorr', 'water', 'crown', 'glow', 'fade', 'rim', 'bounce'].map(k => k + ':' + (o[k] ?? '')).join('|');
+  const key = ['wind', 'windH', 'corr', 'shrink', 'leaf', 'wrap', 'terrain', 'grass', 'grassH', 'grassBend', 'glowCorr', 'water', 'crown', 'glow', 'fade', 'rim', 'bounce', 'see'].map(k => k + ':' + (o[k] ?? '')).join('|');
   m.customProgramCacheKey = () => 'tt|' + key;
   m.onBeforeCompile = (sh) => patchWorld(sh, o);
   m.userData.tt = o;
@@ -195,6 +196,15 @@ export function patchWorld(sh, o) {
     const test = o.fade === 'near' ? 'float k = clamp((vDist - uLod.x + uLod.z) / (2. * uLod.z), 0., 1.); if (tt_hash(gl_FragCoord.xy) < k) discard;'
       : 'float k = clamp((vDist - uLod.x + uLod.z) / (2. * uLod.z), 0., 1.) * (1. - clamp((vDist - uLod.y * 0.86) / (uLod.y * 0.14), 0., 1.)); if (tt_hash(gl_FragCoord.xy) >= k) discard;';
     fs = fs.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ ' + test + ' }');
+  }
+  if (o.see) {
+    // (nobody plays with a face full of leaves: whatever is within arm's reach of the camera, or on the line from the
+    // camera to Sprig, dissolves in a fine, even pattern; its shadow stays)
+    fs = fs.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    { vec3 sp = vWP - cameraPosition, sl = uPlayer + vec3(0., 0.75, 0.) - cameraPosition; float sL = length(sl), sd = dot(sp, sl / sL);
+      float sk = 1. - smoothstep(1.1, 2.9, length(sp));
+      if (sL < 14. && sd > 0.) sk = max(sk, (1. - smoothstep(0.6, 1.2, length(sp - sl / sL * sd))) * smoothstep(1.2, 2.2, sL - sd));
+      if (sk * 1.02 > fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) + 0.01) discard; }`);
   }
   fs = fs.replace('#include <lights_lambert_pars_fragment>', LAMBERT_PARS);
   // (a blade's normals point straight up on purpose: they are not turned round when it is seen from behind,

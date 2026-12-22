@@ -29,7 +29,7 @@ class Dial {
   lay() {
     const K = this.K, u = this.up, lift = smooth(0, 0.3, u), tilt = smooth(0.42, 0.84, u), drop = smooth(0.86, 0.97, u) ** 2, y = lerp(lerp(0.13, 1.25, lift), 2.12, tilt) - drop * 0.4;
     K.H.p[0] = 0; K.H.p[1] = y; K.H.p[2] = 0; K.hold.position.set(0, y, 0); K.m.rotation.set(-PI / 2 - tilt * PI / 2, 0, 0); K.hold.rotation.set(0, -smooth(0.1, 0.8, u) * TAU - this.ang, 0);
-    K.R.arm.rotation.y = -this.n * TAU / 12; K.ctx.awake = smooth(0.86, 1, u); K.beam.visible = u >= 1 && !K.taken; K.beam.position.y = 2.2; K.mid.copy(K.world(0, y - tilt * 0.5, 0));
+    K.R.arm.rotation.y = -this.n * TAU / 12; K.ctx.awake = smooth(0.86, 1, u) * (this.lit ?? (K.taken ? 0 : 1)); K.beam.visible = u >= 1 && !K.taken; K.beam.position.y = 2.2; K.mid.copy(K.world(0, y - tilt * 0.5, 0));
   }
   update(dt, d) {
     const app = this.app, K = this.K; if (app.state === 'cine' && app.director && this.R.busy) return;
@@ -38,8 +38,10 @@ class Dial {
       const was = this.up; this.up = Math.min(1, this.up + dt / 2.7);
       if (was < 0.97 && this.up >= 0.97) { app.bus.emit('dialStand', { at: K.at }); app.cam.shake(0.3); app.fx.burst('gold', K.at.x, K.at.y + 0.2, K.at.z, 26, 3.4, { up: 1 }); for (const c of K.solid) c.off = false; app.hud.toast('The clock in the floor has begun to <b>tick</b>.', K.col); }
     }
+    // (without its hand the clock goes dark again)
+    this.lit = clamp((this.lit ?? (K.taken ? 0 : 1)) + (K.taken ? -dt / 4 : dt), 0, 1);
     // a step every second, a little too far and back again
-    if (this.up >= 1) { this.sec += dt; if (this.sec >= 1) { this.sec -= 1; this.to += TAU / 60; this.n++; if (d < 24 && app.state === 'play') app.bus.emit('dialTick', { at: K.mid, i: this.n }); } const e = clamp(this.sec * 6, 0, 1); this.ang = this.to - TAU / 60 * (1 - e) + Math.sin(e * PI) * 0.03; }
+    if (this.up >= 1 && !K.taken) { this.sec += dt; if (this.sec >= 1) { this.sec -= 1; this.to += TAU / 60; this.n++; if (d < 24 && app.state === 'play') app.bus.emit('dialTick', { at: K.mid, i: this.n }); } const e = clamp(this.sec * 6, 0, 1); this.ang = this.to - TAU / 60 * (1 - e) + Math.sin(e * PI) * 0.03; }
     this.lay();
   }
   near() { return !this.K.taken && this.K.d < 2.35 && (this.up === 0 || this.up >= 1); }

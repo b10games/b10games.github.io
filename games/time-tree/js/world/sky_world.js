@@ -12,6 +12,7 @@ import { rng, makeNoise } from '../core/noise.js';
 import * as T from './sky_terrain.js';
 import { skyRules, clearAt, clearGrass } from './sky_layout.js';
 import { placeRests } from './rest_spots.js';
+import { SKY_CAMPS } from './sky_camps.js';
 import { Islands, topGeo, undersideGeo } from './islands.js';
 import { Water } from './water.js';
 import { Flora } from './flora.js';
@@ -154,7 +155,7 @@ export class SkyEra {
     this.buildDrafts(fx);
     await frame();
     // where the sleeping weapons rest (before the plants, so they keep away)
-    this.rests = placeRests(this, 'sky', clearAt, clearGrass, [...HARPS.map(([id]) => [T.BYID[id].x, T.BYID[id].z, 30]), ...T.PONDS.map(([x, z, r]) => [x, z, r + 6])]);
+    this.rests = placeRests(this, 'sky', clearAt, clearGrass, [...HARPS.map(([id]) => [T.BYID[id].x, T.BYID[id].z, 30]), ...T.PONDS.map(([x, z, r]) => [x, z, r + 6]), ...SKY_CAMPS.map(c => [c.x, c.z, c.r + 20])]);
     // plants and grass
     progress(0.56, 'Planting the islands');
     this.flora = new Flora(scene, T, skyRules, cfg, { kinds: SKY_KINDS });

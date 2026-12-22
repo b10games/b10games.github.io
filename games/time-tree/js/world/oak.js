@@ -257,8 +257,8 @@ export class OakSite {
     const O = this.oakParts = buildOakParts(R, gyAt, { shelves: age === 'forest', door: this.door });
     const city = age === 'city', lit = (g, foot, high, warm = 1) => (city ? litFromBelow(g, foot, high, warm) : g);
     const barkM = new THREE.Mesh(lit(merge([...O.parts, ...O.capG]), 0.34, 0.2), worldMat({ vc: true, wrap: 0.5, glow: city, bounce: city ? 0 : 1.1 })); barkM.castShadow = barkM.receiveShadow = true;
-    const leafM = new THREE.Mesh(lit(merge(O.leafG), 0, 0.2), worldMat({ vc: true, wrap: 0.62, leaf: true, wind: 0.9, windH: 70, glow: city })); leafM.castShadow = true;
-    const goldM = new THREE.Mesh(lit(merge(O.goldG), 0, 0.2), worldMat(Object.assign({ vc: true, wrap: 0.62, leaf: true, wind: 0.9, windH: 70, glow: city }, city ? null : { emissive: '#ffb020', ei: 0.24 }))); goldM.castShadow = true;
+    const leafM = new THREE.Mesh(lit(merge(O.leafG), 0, 0.2), worldMat({ vc: true, wrap: 0.62, leaf: true, see: true, wind: 0.9, windH: 70, glow: city })); leafM.castShadow = true;
+    const goldM = new THREE.Mesh(lit(merge(O.goldG), 0, 0.2), worldMat(Object.assign({ vc: true, wrap: 0.62, leaf: true, see: true, wind: 0.9, windH: 70, glow: city }, city ? null : { emissive: '#ffb020', ei: 0.24 }))); goldM.castShadow = true;
     this.nutMat = glowMat('#ffd25a', { k: 1.7 });
     this.after.add(barkM, leafM, goldM, new THREE.Mesh(merge(O.nutG), this.nutMat));
     if (O.shelfG.length) { const sh = new THREE.Mesh(merge(O.shelfG), worldMat({ vc: true, wrap: 0.5, emissive: '#3a2010', ei: 0.4 })); sh.castShadow = sh.receiveShadow = true; this.after.add(sh); }

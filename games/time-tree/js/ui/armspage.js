@@ -39,7 +39,7 @@ export class ArmsPage {
     const S = this.S; this.open = true; if (!this.sel || !ARMS[this.sel]) this.sel = S.weapon;
     this.stage.attach($('wpC')); this.stage.dress(S); this.what = null; this.renderAll(); this.toStage();
   }
-  hide() { this.open = false; this.smith = null; this.stage.rest(); }
+  hide() { this.open = false; this.stage.rest(); }     // (who is improving weapons is forgotten when the journal closes)
   update(dt) {
     const I = this.app.input; for (let i = 0; i < W.SLOT_COUNT; i++) if (I.pressed('Digit' + (i + 1))) this.slot(i);
     if (W.owns(this.S, this.sel)) this.stage.draw(dt);

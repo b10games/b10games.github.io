@@ -12,6 +12,7 @@ import { makeNoise } from '../core/noise.js';
 import * as T from './city_terrain.js';
 import { cityRules, clearAt, keepClear } from './city_layout.js';
 import { placeRests, restWishes } from './rest_spots.js';
+import { buildRestLots } from './rest_lots.js';
 import { OAK } from './oak.js';
 import { TerrainLOD } from './terrainlod.js';
 import { Water } from './water.js';
@@ -112,6 +113,7 @@ export class CityEra {
     // a Heartline Relay in every district (before the park is planted, so its trees keep away)
     this.relays = buildRelays(this, ZONES);
     this.rests = placeRests(this, 'city', clearAt, null, Object.values(this.relays).map(R => [R.x, R.z, 40]));
+    this.lots = buildRestLots(this, scene, this.cols, this.rests);
     await frame();
     // Rootwood Park
     progress(0.52, 'Planting Rootwood Park');
@@ -266,6 +268,7 @@ export class CityEra {
     this.labs.update(t);
     if (Math.hypot(cam.position.x - this.row.x, cam.position.z - this.row.z) < 400) this.row.update(t, dt);
     if (Math.hypot(cam.position.x - P.plaza.x, cam.position.z - P.plaza.z) < 700) this.plaza.update(dt, t);
+    if (this.lots) this.lots.update(this.app.rests ? this.app.rests.t : t, dt, cam);
     this.portal.update(dt, this.app.fx, Math.hypot(focus.x - this.portal.x, focus.z - this.portal.z) < 120);
     // healing waves roll outwards, then their glow fades
     let changed = false;

@@ -89,7 +89,7 @@ export const ARMS = {
     desc: 'A walking stick that took root whenever its owner stopped for lunch. It has never quite stopped growing.',
     q: { name: 'Mother\'s Garden', text: 'A ring of great flowers springs up. Inside it Sprig heals and creatures wade as if through honey.', more: 'The flowers spit seeds at every creature near the garden.', cd: 14 },
     tempers: [['thirsty', 'long'], ['clear', 'sturdy']], mats: ['glowcap', 'stormwool', 'heartwood'],
-    rest: { era: 'forest', x: -1090, z: 830, hint: 'in the oldest fairy ring of Whisperwood', prop: 'ring' }
+    rest: { era: 'forest', x: -940, z: 740, hint: 'in the oldest fairy ring, deep in Whisperwood', prop: 'ring' }
   },
   harvestmoon: {
     name: 'Harvest Moon', family: 'scythe', element: 'light', rarity: 'epic', era: 'forest', dmg: 21, speed: 1, reach: 0.2,
@@ -103,7 +103,7 @@ export const ARMS = {
     desc: 'The anchor of a ship that never came home to Lake Glimmer. It still remembers the sea.',
     q: { name: 'High Tide', text: 'A wave as tall as a house rolls out ahead and carries the creatures away with it.', more: 'The wave turns and drags them all the way back to you.', cd: 12 },
     tempers: [['heavy', 'long'], ['sturdy', 'clear']], mats: ['wispglass', 'galefeather', 'heartwood'],
-    rest: { era: 'forest', x: 1010, z: 760, hint: 'stuck in the sand on the south shore of Lake Glimmer', prop: 'shore' }
+    rest: { era: 'forest', x: 716, z: 780, hint: 'stuck in the sand on the south-west shore of Lake Glimmer', prop: 'shore' }
   },
   galecaller: {
     name: 'Galecaller', family: 'staff', element: 'air', rarity: 'rare', era: 'sky', dmg: 12.5, speed: 1.12, reach: 0.1,
@@ -117,7 +117,7 @@ export const ARMS = {
     desc: 'Lightning struck the peak of Stormcrown, and liked it, and stayed. This is the shape it stayed in.',
     q: { name: 'Thunderstep', text: 'Sprig becomes the lightning, and leaps through up to five creatures one after another.', more: 'Up to nine, and the sky answers with a bolt on each of them.', cd: 11 },
     tempers: [['swift', 'keen'], ['deep', 'clear']], mats: ['stormwool', 'circuit', 'gloomheart'],
-    rest: { era: 'sky', isle: 'storm', a: -1.7, f: 0.45, hint: 'where lightning strikes twice, on Stormcrown', prop: 'spire' }
+    rest: { era: 'sky', isle: 'storm', a: 0.26, f: 0.26, hint: 'where lightning strikes twice, on Stormcrown', prop: 'spire' }
   },
   firstray: {
     name: 'First Ray', family: 'spear', element: 'light', rarity: 'epic', era: 'sky', dmg: 16, speed: 1, reach: 0.2,
@@ -131,7 +131,7 @@ export const ARMS = {
     desc: 'The bell of the Old Rookery. It cracked the day the birds left, and has been in a bad mood ever since.',
     q: { name: 'Toll the Hour', text: 'Three great strokes roll out from Sprig in rings you can see. Every creature they touch stands dazed.', more: 'Five strokes, and the last one brings the roof down.', cd: 13 },
     tempers: [['heavy', 'long'], ['deep', 'finisher']], mats: ['shardscale', 'scrap', 'gloomheart'],
-    rest: { era: 'sky', isle: 'rookery', a: 1.1, f: 0.5, hint: 'under the broken belfry of the Old Rookery', prop: 'belfry' }
+    rest: { era: 'sky', isle: 'rookery', a: 2.23, f: 0.59, hint: 'under the broken belfry of the Old Rookery', prop: 'belfry' }
   },
   neonfangs: {
     name: 'Neon Fangs', family: 'twin', element: 'storm', rarity: 'rare', era: 'city', dmg: 9.5, speed: 1.1, reach: 0,
@@ -171,7 +171,7 @@ export const ARMS = {
     desc: 'A piece of the night that learned to cut. It is very quiet, and very hungry, and it likes you.',
     q: { name: 'Silence', text: 'The world goes dim and still. For four seconds no creature near you can attack, and every blow you land is a critical one.', more: 'Six seconds, and creatures that fall in the silence give their health to you.', cd: 18 },
     tempers: [['keen', 'thirsty'], ['swift', 'deep']], mats: ['gloomheart', 'gravcoreshard', 'shardscale'], rest: { from: 'shards', prop: 'pool', hint: 'Three shards of night, one hidden in the darkest corner of every age',
-      pools: { forest: { x: -1040, z: 140 }, sky: { isle: 'hollows', a: 0.9, f: 0.55 }, city: { x: -1040, z: 140 } } }
+      pools: { forest: { x: -1040, z: 140 }, sky: { isle: 'hollows', a: -0.44, f: 0.47 }, city: { x: -1040, z: 140 } } }
   }
 };
 export const ARM_IDS = Object.keys(ARMS);

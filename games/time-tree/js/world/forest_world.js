@@ -131,7 +131,7 @@ export class ForestEra {
     progress(0.36, 'Planting the forest');
     await frame();
     // where the sleeping weapons rest (before the plants, so they keep away)
-    this.rests = placeRests(this, 'forest', clearAt, clearGrass, [...CAMPS.map(c => [c.x, c.z, c.r + 24]), ...Object.values(this.shrines).map(s => [s.x, s.z, 34]), [P.arena.x, P.arena.z, P.arena.r + 22], [P.keep.x, P.keep.z, 42]]);
+    this.rests = placeRests(this, 'forest', clearAt, clearGrass, [...CAMPS.map(c => [c.x, c.z, c.r + 24]), ...Object.values(this.shrines).map(s => [s.x, s.z, 34]), [P.arena.x, P.arena.z, P.arena.r + 22], [P.keep.x, P.keep.z, 42], [P.oak.x, P.oak.z, 84]]);
     // where glowcaps grow (picked with E: game/gather.js)
     this.glowcaps = placeGlowcaps(this, SPIRES, clearAt, clearGrass, [...CAMPS.map(c => [c.x, c.z, c.r + 8]), ...Object.values(this.shrines).map(s => [s.x, s.z, 13]), [P.arena.x, P.arena.z, P.arena.r + 6], [P.oak.x, P.oak.z, 30], [P.fen.x - 60, P.fen.z + 20, 60], ...Object.values(this.rests).map(r => [r.x, r.z, r.R + 5])]);
     // plants and grass
