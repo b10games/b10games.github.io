@@ -65,7 +65,7 @@ export class Combat {
     this.amberGeo = ag; this.amberMat = glowMat('#ffb43a', { k: 1.9 });
   }
   // ---------- the creatures taking turns ----------
-  canAttack(e) { if (this.tokens.has(e)) return true; let melee = 0, ranged = 0; for (const o of this.tokens) (o.kind === 'murkwisp' ? ranged++ : melee++); return e.kind === 'murkwisp' ? ranged < 2 : melee < (e.K.elite ? 3 : 2); }
+  canAttack(e) { if (this.tokens.has(e)) return true; let melee = 0, ranged = 0; for (const o of this.tokens) (o.K && o.K.ranged ? ranged++ : melee++); return e.K.ranged ? ranged < 2 : melee < (e.K.elite ? 3 : 2); }
   claim(e) { this.tokens.add(e); }
   release(e) { this.tokens.delete(e); }
   // ---------- the hero's moves ----------
@@ -285,7 +285,7 @@ export class Combat {
     g.fx.burst('spark', hp.x, hp.y, hp.z, crit ? 18 : 10, crit ? 7 : 5, { col: crit ? [3.2, 2.6, 1] : [2.2, 3.2, 1.4] });
     g.fx.burst('leaf', hp.x, hp.y, hp.z, crit ? 5 : 3, 3, { up: 0.6 });
     if (e.kind !== 'boss') g.fx.burst('gloom', hp.x, hp.y, hp.z, 3, 1.5, { up: 0.3 });
-    this.num(_t.copy(hp).setY(hp.y + 0.4), String(dmg), crit ? 'crit' : o.big ? 'big' : '');
+    this.num(_t.copy(hp).setY(hp.y + 0.4), String(e.lastDmg ?? dmg), crit ? 'crit' : o.big ? 'big' : '');
     g.bus.emit('hit', { crit, dmg, big: !!o.big, kind: e.kind });
   }
   impact(A) {

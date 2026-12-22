@@ -3,9 +3,9 @@
 What is built and what is still planned. Everything marked done can be played in the browser today.
 The design is in [DESIGN.md](DESIGN.md), the original brief in [SPEC.md](SPEC.md).
 
-**Where it stands:** Phase 1 (the foundation in the Magic Forest) is done. Phase 2 has started: the Green Door
-at the Time Tree, the time tunnel and the Sky Isles (Year 0) can be played and explored. The Sky Isles'
-restoration (Windharps), their people and enemies, and all of Neon City are still to come.
+**Where it stands:** Phase 1 (the foundation in the Magic Forest) is done. Phase 2 is well on the way: the Green
+Door at the Time Tree, the time tunnel and the Sky Isles (Year 0) can be played from start to end, with their
+people, creatures, Windharps and quests. Neon City (Year 12,000) comes next.
 
 ## Phase 1: the foundation (Magic Forest)
 
@@ -46,18 +46,25 @@ Done:
       while the new age is built, a white flash and the arrival title ("SKY ISLES / YEAR 0")
 - [x] A new main quest, "The Green Door" (Elder Rowan, a Timeseed by the roots, the shrine, the Door), and
       "Year Zero", the first quest in the Sky Isles
-- [x] Sky Isles (Year 0): 43 floating islands over a sea of clouds, about 3 by 3 km, in 12 regions (Heartspring
+- [x] Sky Isles (Year 0): 43 floating islands over a sea of clouds, about 3 by 3 km, in 16 named places (Heartspring
       with the young Time Tree, Aerie, Sunfield Isle, the Cascades, the Temple of First Light, the Crystal
-      Hollows, Stormcrown, the Orchard, the Old Rookery, Nimbus's Roost, the Sky Road and the Windharp isles).
-      Rivers that run off the edges, bridges, updrafts to glide on, a storm that never ends, crystal caves.
+      Hollows, Stormcrown, the Orchard, the Old Rookery, Nimbus's Roost, the Sky Road and the five Windharp
+      isles). Rivers that run off the edges, bridges, updrafts to glide on, a storm that never ends, crystal caves.
       Fall off an island and you come back where you last stood, with a little less health.
 - [x] Each age keeps its own map (with its own fog of war), its own sky and light, music and wind
 - [x] The game saves which age you are in and starts there again
+- [x] Sky Isles restoration: five Windharps and five Aria Crystals. A singing harp clears the Gloom from its
+      islands, grows a bridge of wind, frees the rising air and gives +10 max health. Four harps calm the storm,
+      and the fifth plays the Song of the Isles. Singing harps are fast-travel points on the map.
+- [x] Aerie and the Temple of First Light: 15 people with daily routines, a trader, Elder Wren, Lio, Sister Vela
+      and young Orin
+- [x] Three new creatures (Stormling, Gale Harrier, Shardling) in 15 camps. A creature knocked off an island
+      falls into the clouds.
+- [x] Five main quests and three side quests in the Sky Isles. New items (Cloud Bread, Storm Wool, Gale Feathers,
+      Shardscales, Aria Crystals), and food can now be eaten from the bag.
+- [x] Rising air you can circle up on, and new sounds: harp notes, lightning, screeches, the Song of the Isles
 
 Still to do:
-- [ ] Sky Isles restoration: Aria Crystals set into the five Windharps (the islands stop drifting, the storm
-      calms, wind bridges form)
-- [ ] People of the Sky Isles (Lio and the folk of Aerie, young Orin), enemies, quests and the dragon Nimbus
 - [ ] Neon City (Year 12,000): streets and rooftops, Heartline Relays and Viridian Cells
 - [ ] Changes in one age that show up in the others
 

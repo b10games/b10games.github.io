@@ -280,6 +280,8 @@ export function place(geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, 
 // merge geometries that share the same attributes (position, normal, color + extras)
 export function merge(list) {
   list = list.map(g => (g.index ? g.toNonIndexed() : g));
+  // (a piece with no colours of its own is white, so it doesn't take the colours away from all the others)
+  if (list.some(g => g.attributes.color)) for (const g of list) if (!g.attributes.color) { const n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); }
   const names = Object.keys(list[0].attributes).filter(k => k !== 'uv' && list.every(g => g.attributes[k]));
   let n = 0; for (const g of list) n += g.attributes.position.count;
   const r = new THREE.BufferGeometry();

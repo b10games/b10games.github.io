@@ -104,6 +104,8 @@ export function buildTemple(scene, cols, x, z) {
   const dome = new THREE.SphereGeometry(11.2, 40, 16, 0, TAU, 0, Math.PI / 2); dome.scale(1, 0.78, 1);
   gold.push(at(dome, 0, floor + 11.6, 0));
   gold.push(at(cyl(0.5, 1.4, 3.2, 12), 0, floor + 21.6, 0));
+  for (const r of [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]) cols.cyl(x, z, r, gy + floor + 10.3, gy + floor + 11.6 + 0.78 * Math.sqrt(11.2 * 11.2 - r * r) + 0.05);
+  cols.cyl(x, z, 1.4, gy + floor + 19.9, gy + floor + 23.2, { noStand: true });
   // the First Light: a crystal floating over the altar, and another over the dome
   stone.push(at(paint(cyl(1.8, 2.2, 2.2, 20), W, BL, 1, 2), 0, floor + 1.1, 0)); cols.cyl(x, z, 2.1, gy, gy + floor + 2.2);
   const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.5, 0), glowMat('#fff5d6', { k: 3.2 })); crystal.scale.set(1, 1.7, 1); crystal.position.set(x, gy + floor + 5.4, z); scene.add(crystal);
@@ -202,7 +204,8 @@ export function buildBridges(scene, cols) {
 const ROOFS = ['#3fb6c8', '#e2703e', '#5a8fe0', '#f0b13c', '#46b885', '#d65d82'];
 export function buildAerie(scene, cols, fx) {
   const I = T.BYID.aerie, cx = I.x, cz = I.z, R = rng(21), wall = [], roof = [], wood = [], cloth = [], glass = [], stoneP = [];
-  const houses = [], lamps = [], mills = [];
+  const houses = [], lamps = [], mills = [], stalls = [], millSpots = [];
+  let dock = null;
   const plazaY = gyAt(cx, cz);
   // the plaza: round paving and a wind-bell arch in the middle
   stoneP.push(at(paint(cyl(19, 19.5, 0.6, 48), '#e6dcc6', '#c8b896', 0.3, 3), 0, -0.2, 0));
@@ -244,6 +247,7 @@ export function buildAerie(scene, cols, fx) {
     wall.push(at(paint(cyl(2.4, 3.4, H, 16), '#f6eedc', '#e0d0b0', 0.6, a), lx, gy - plazaY + H / 2, lz));
     const rf = new THREE.ConeGeometry(2.9, 3.6, 16); at(rf, lx, gy - plazaY + H + 1.6, lz); roof.push(tint(rf, '#c8603a'));
     cols.cyl(x, z, 3.3, gy - 1, gy + H);
+    { const ry = Math.atan2(cx - x, cz - z); millSpots.push({ x: x + Math.sin(ry) * 4.8, z: z + Math.cos(ry) * 4.8, ry }); }
     const hub = new THREE.Group(); hub.position.set(x - cx, gy - plazaY + H - 1.2, z - cz); const face = Math.atan2(-(x - cx), -(z - cz)); hub.rotation.y = face;
     const sails = new THREE.Group(); sails.position.z = 3.2; hub.add(sails);
     const sg = [];
@@ -259,6 +263,8 @@ export function buildAerie(scene, cols, fx) {
     for (let s = 0; s < 5; s++) { const g = new THREE.BoxGeometry(0.72, 0.08, 1.9); g.rotateX(-0.25); g.translate(-1.44 + s * 0.72, 2.65, 0); g.rotateY(ry); g.translate(lx, 0, lz); cloth.push(tint(g, s % 2 ? '#fff4e0' : ROOFS[i])); }
     for (let k = 0; k < 4; k++) { const g = new THREE.SphereGeometry(0.16, 6, 5); g.translate(-1 + k * 0.6, 1.12, 0.1); g.rotateY(ry); g.translate(lx, 0, lz); cloth.push(tint(g, k % 2 ? '#ff5a4a' : '#ffd24a')); }
     cols.box(cx + lx, cz + lz, 1.7, 0.8, ry, plazaY - 1, plazaY + 1.05);
+    // (the seller stands behind the counter, a customer in front of it)
+    stalls.push({ x: cx + Math.cos(a) * 17.3, z: cz + Math.sin(a) * 17.3, ry, front: { x: cx + Math.cos(a) * 13.4, z: cz + Math.sin(a) * 13.4, ry: ry + Math.PI } });
   }
   // lantern posts along the rings, and strings of pennants across the plaza
   for (let i = 0; i < 14; i++) {
@@ -283,6 +289,7 @@ export function buildAerie(scene, cols, fx) {
     const deck = new THREE.BoxGeometry(5, 0.35, 16); deck.translate(0, 0, 6); deck.rotateY(ry); deck.translate(x0 - cx, gy - plazaY, z0 - cz); wood.push(deck);
     for (let k = 0; k < 6; k++) { const p = cyl(0.18, 0.18, 6, 6); p.translate(k % 2 ? 2.2 : -2.2, -2.8, Math.floor(k / 2) * 6); p.rotateY(ry); p.translate(x0 - cx, gy - plazaY, z0 - cz); wood.push(p); }
     cols.box(x0 + Math.cos(a) * 6, z0 + Math.sin(a) * 6, 2.5, 8, ry, gy - 1, gy + 0.17, { bridge: true });
+    dock = { x: x0, z: z0, a, gy, ry, tip: { x: x0 + Math.cos(a) * 11, z: z0 + Math.sin(a) * 11, ry } };
     for (let k = 0; k < 3; k++) {
       const kite = new THREE.Group(); scene.add(kite);
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.9, 0, -0.7, 0, 0, 0, -1.1, 0, 0, 0.9, 0, 0, -1.1, 0, 0.7, 0, 0], 3)); g.computeVertexNormals();
@@ -301,7 +308,7 @@ export function buildAerie(scene, cols, fx) {
   for (const M of mills) root.add(M.hub);
   // chimney smoke and fireflies by the lanterns at night
   if (fx) for (let i = 0; i < houses.length; i += 3) { const h = houses[i]; fx.emitter({ kind: 'smoke', x: h.x, y: gyAt(h.x, h.z) + 9, z: h.z, rate: 0.8, r: 0.2, speed: 0.5, up: 2, out: 0.25, range: 220, era: 'sky' }); }
-  return { x: cx, z: cz, gy: plazaY, houses, lamps, bell, update(t) {
+  return { x: cx, z: cz, gy: plazaY, houses, lamps, bell, stalls, dock, millSpots, update(t) {
     for (const M of mills) M.sails.rotation.z = t * M.sp;
     bell.rotation.z = Math.sin(t * 1.1) * 0.08;
     for (const K of kites) { const s = t * 0.5 + K.k * 2.1; K.g.position.set(K.x + Math.cos(K.a) * (10 + K.k * 6) + Math.sin(s) * 3, K.y + 14 + K.k * 5 + Math.sin(s * 1.7) * 2, K.z + Math.sin(K.a) * (10 + K.k * 6) + Math.cos(s * 0.8) * 3); K.g.rotation.set(Math.sin(s * 2) * 0.3, K.a + Math.PI / 2, Math.sin(s * 1.3) * 0.4); }

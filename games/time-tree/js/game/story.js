@@ -21,8 +21,8 @@ export const NAMES = {
 
 // ---------- helpers for lines that do things ----------
 const Q = g => g.quests;
-const has = (g, id, n = 1) => (g.prog.items[id] || 0) >= n;
-const take = (g, id, n = 1) => { g.prog.items[id] = Math.max(0, (g.prog.items[id] || 0) - n); };
+export const has = (g, id, n = 1) => (g.prog.items[id] || 0) >= n;
+export const take = (g, id, n = 1) => { g.prog.items[id] = Math.max(0, (g.prog.items[id] || 0) - n); };
 function buy(g, id, price) {
   if (g.prog.amber < price) { g.shopMsg = 'Oh, sweetpea, you\'re a little short on Amber. Come back after you\'ve poked a few Gloomlings.'; g.bus.emit('nope'); return; }
   g.prog.amber -= price; g.prog.items[id] = (g.prog.items[id] || 0) + 1; g.hud.item(id, 1); g.bus.emit('buy');
@@ -177,9 +177,15 @@ function folkLine(g) {
   return L[Math.floor(g.t / 7 + g.player.pos.x) % L.length | 0] || L[0];
 }
 
+// barks for people of other eras (sky_story.js adds them): id -> g => [lines]; '_' + era id for anyone else there
+export const MORE_BARKS = {};
+
 // a little something to say when Sprig walks past (or null)
 export function bark(g, v) {
   const q = Q(g), id = v.id, r = Math.random();
+  const more = MORE_BARKS[id] || (g.era && g.era.id !== 'forest' && r < 0.5 ? MORE_BARKS['_' + g.era.id] : null);
+  if (more) { const L = more(g); return L && L.length ? L[Math.floor(Math.random() * L.length)] : null; }
+  if (g.era && g.era.id !== 'forest') return null;
   const by = {
     rowan: q.on('sprout', 'rowan') ? ['Sprig! Come, I must talk to you.', 'Little sprout, over here.'] : ['Mind the Gloom, little sprout.'],
     juni: q.on('sprout', 'juni') ? ['Sprig! Over here, at the gate!'] : ['Race you to the bridge! ...Later.', 'Don\'t get eaten.'],

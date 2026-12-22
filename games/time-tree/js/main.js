@@ -28,6 +28,8 @@ import { Journal } from './ui/journal.js';
 import { AudioSys } from './audio/audio.js';
 import { Tunnel } from './game/tunnel.js';
 import { noSystems } from './game/stubs.js';
+import { skySystems } from './game/sky_systems.js';
+import './game/sky_story.js';
 import { Cinema, titleCard } from './game/cinema.js';
 
 // the three ages, in time order. The Green Door can take Sprig to any age it has opened.
@@ -174,7 +176,7 @@ class App {
       return;
     }
     // a new game: the first quest begins once the title has gone
-    if (this.quests.state('sprout') === -1) setTimeout(() => { if (this.quests.state('sprout') === -1) this.quests.start('sprout'); }, 2200);
+    if (this.quests.state('sprout') === -1 && this.era.id === 'forest') setTimeout(() => { if (this.quests.state('sprout') === -1 && this.era.id === 'forest') this.quests.start('sprout'); }, 2200);
     // (a game saved before the Green Door was found: its quest starts now)
     if (this.quests.state('guardian') === 'done' && this.quests.state('door') === -1) setTimeout(() => { if (this.quests.state('door') === -1) this.quests.start('door'); }, 2600);
     this.quests.refresh();
@@ -291,6 +293,8 @@ class App {
         if (I.pressed('KeyH') && R.ready && P.mode !== 'ko') R.call();
       }
     }
+    // (the first time a glide finds rising air: how to ride it)
+    if (this.state === 'play' && P.mode === 'glide' && P.lift > 2 && !S.flags.draftTip) { S.flags.draftTip = 1; this.hud.toast('Rising air! <b>Let go of the movement keys</b> and it carries you up. Steer to glide away.', '#bfe8ff'); }
     if (this.state === 'play' && I.pressed('KeyR') && P.mode !== 'ko' && !this.combat.act) {
       if ((S.items.dew || 0) > 0 && P.hp < P.maxHp && !(P.healT > 0)) { S.items.dew--; P.healT = 0.9; P.healLeft = 45; this.bus.emit('drink'); this.fx.burst('heal', P.pos.x, P.pos.y + 0.8, P.pos.z, 18, 1.8, { up: 1 }); }
       else this.hud.pop(document.getElementById('hR'), 'shake');
@@ -306,7 +310,7 @@ class App {
         P.place(sp.x, sp.z, sp.a ?? 0); P.hp = P.maxHp; P.st = P.maxSt; P.mode = 'ground'; P.iframes = 2;
         this.cam.snap(P.pos, P.yaw + Math.PI);
         this.koT = 0; this.koFade = false; document.getElementById('fade').style.opacity = 0;
-        this.hud.toast('Sprig woke up ' + (sp.name ? 'at the shrine in <b>' + sp.name + '</b>' : this.era.id === 'forest' ? 'in <b>Mossbrook</b>' : 'by <b>' + this.era.home + '</b>'), '#ffd66b'); this.bus.emit('wake');
+        this.hud.toast('Sprig woke up ' + (sp.harp ? 'by <b>' + sp.name.replace(/^The /, 'the ') + '</b>' : sp.name ? 'at the shrine in <b>' + sp.name + '</b>' : this.era.id === 'forest' ? 'in <b>Mossbrook</b>' : 'by <b>' + this.era.home + '</b>'), '#ffd66b'); this.bus.emit('wake');
       }
     }
     // the map uncovers what Sprig has seen
@@ -367,7 +371,7 @@ class App {
     const P = this.player;
     if (P.mode === 'ko') return 'Sprig is knocked out.';
     if (this.travelling) return 'Sprig is already on the way.';
-    if (this.boss && this.boss.awake) return 'Not now: Gloamhorn is fighting you!';
+    if (this.boss && this.boss.awake) return 'Not now: ' + (this.boss.title || 'Gloamhorn') + ' is fighting you!';
     const near = this.combat.enemies.some(e => e.alive && e.state !== 'dying' && (e.aggro || e.state === 'chase' || e.state === 'attack') && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 45);
     if (near) return 'Gloom creatures are after you. Get away from them first.';
     return null;
@@ -388,7 +392,7 @@ class App {
       if (!moved && t > 0.65) {
         moved = true;
         this.combat.clear(); P.place(x, z, a + Math.PI); P.st = P.maxSt;
-        this.prog.checkpoint = { x, z, a: a + Math.PI, name: R.name };
+        this.prog.checkpoint = { era: this.era.id, harp: this.era.id === 'sky' ? 1 : undefined, x, z, a: a + Math.PI, name: R.name };
         this.cam.snap(P.pos, P.yaw + Math.PI); this.camera.updateMatrixWorld();
         this.era.terrain.warm(this.camera, 40);
         this.explore.mark(x, z, 200);
@@ -403,7 +407,7 @@ class App {
       if (moved && t > 0.65 + wait + 0.55) {
         this.director = null; this.travelling = false; this.state = 'play'; this.hud.root.classList.remove('cine');
         setTimeout(() => { fade.style.background = ''; }, 700);
-        this.hud.toast(`Sprig travelled to <b>${R.name}</b>`, '#b6ff7a');
+        this.hud.toast(`Sprig travelled to <b>${R.name.replace(/^The /, 'the ')}</b>`, '#b6ff7a');
         this.regT = 0; this.save();
         if (rode) setTimeout(() => { if (this.state === 'play' && !P.ride) this.riding.call(); }, 500);
       }
@@ -416,7 +420,7 @@ class App {
     if (this.eras[id]) return Promise.resolve(this.eras[id]);
     if (this.building && this.building.id === id) return this.building.p;
     const e = AGE[id].make(this);
-    const p = e.build(progress).then(() => { e.sys = noSystems(); this.eras[id] = e; this.building = null; return e; });
+    const p = e.build(progress).then(() => { e.sys = id === 'sky' ? skySystems(this, e) : noSystems(); this.eras[id] = e; this.building = null; return e; });
     this.building = { id, p };
     return p;
   }
@@ -426,10 +430,13 @@ class App {
     const from = this.era; if (from === era) return;
     const P = this.player, sky = this.sky;
     if (P.ride) P.ride.dismount(true);
+    // (the creatures of the age left behind go home: their camps are not won)
+    if (this.spawner) this.spawner.reset();
     this.combat.clear(); this.combat.boss = null;
     for (const o of [sky.dome, sky.sun, sky.sun.target, sky.hemi, ...sky.clouds, this.fx.add.mesh, this.fx.norm.mesh, P.rig.root, P.rig.tailMesh, P.trail.mesh]) if (o) era.scene.add(o);
     this.scene = era.scene; this.era = era;
     Object.assign(this, era.sys);
+    if (era.sys.enter) era.sys.enter();
     this.fx.eraNow = era.id; this.fx.flush();
     sky.setEra(AGE[era.id].keys || KEYS_FOREST, era.sky || {});
     era.activate();

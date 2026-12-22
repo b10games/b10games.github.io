@@ -42,11 +42,11 @@ export const ISLANDS = [
   L('pearl', 690, 300, 30, 178, { amp: 1.5, look: 'orchard', region: 'skyroad' }),
   L('rookgate', -860, 175, 34, 196, { amp: 2, look: 'ruin', region: 'skyroad' }),
   // little islands for the windharps
-  L('harpdawn', 238, -175, 26, 196, { amp: 1, look: 'harp', region: 'harps' }),
-  L('harpsun', -360, 520, 26, 136, { amp: 1, look: 'harp', region: 'harps' }),
-  L('harpglass', -780, -150, 26, 100, { amp: 1, look: 'harp', region: 'harps' }),
-  L('harpstorm', 735, -310, 28, 228, { amp: 1, look: 'harp', region: 'harps' }),
-  L('harpgold', 760, 620, 26, 150, { amp: 1, look: 'harp', region: 'harps' })
+  L('harpdawn', 238, -175, 26, 196, { amp: 1, look: 'harp', region: 'harpdawn' }),
+  L('harpsun', -360, 520, 26, 136, { amp: 1, look: 'harp', region: 'harpsun' }),
+  L('harpglass', -780, -150, 26, 100, { amp: 1, look: 'harp', region: 'harpglass' }),
+  L('harpstorm', 735, -310, 28, 228, { amp: 1, look: 'harp', region: 'harpstorm' }),
+  L('harpgold', 760, 620, 26, 150, { amp: 1, look: 'harp', region: 'harpgold' })
 ];
 // stepping stones between two islands: [from, to, how many] (put evenly across the gap, at heights in between)
 const HOPS = [['cascade', 'cascade2'], ['sunfield', 'harpsun'], ['hollows', 'harpglass'], ['orchard', 'harpgold']];
@@ -185,6 +185,11 @@ export const REGION_NAMES = {
   roost: ['Nimbus\'s Roost', 'The cloud dragons\' nest'],
   skyroad: ['The Sky Road', 'Bridges, stones and open air'],
   harps: ['A Windharp', 'It sang before the storm came'],
+  harpdawn: ['The Dawn Harp', 'The first harp to wake each morning'],
+  harpsun: ['The Sun Harp', 'It played the noon over the meadows'],
+  harpglass: ['The Glass Harp', 'Strings grown in the Crystal Hollows'],
+  harpstorm: ['The Storm Harp', 'On the edge of the endless storm'],
+  harpgold: ['The Golden Harp', 'It sang the orchards ripe'],
   sky: ['Open Sky', 'Nothing below but clouds']
 };
 export function regionName(x, z) { const h = islandAt(x, z); return h ? h.I.region : 'sky'; }
@@ -279,13 +284,23 @@ export function waterAt(x, z) {
   return w;
 }
 // rising air at a point: how strongly it lifts (m/s), 0 outside the columns
+// (rising air the Gloom has choked sinks instead: 0 = clear, 1 = choked)
+export const DRAFT_GLOOM = UPDRAFTS.map(() => 0);
 export function liftAt(x, y, z) {
-  let k = 0;
-  for (const [ux, uz, r, top] of UPDRAFTS) {
+  let k = 0, down = 0;
+  for (let i = 0; i < UPDRAFTS.length; i++) {
+    const [ux, uz, r, top] = UPDRAFTS[i];
     const d = Math.hypot(x - ux, z - uz); if (d > r * 1.6) continue;
-    k = Math.max(k, (1 - smooth(r * 0.7, r * 1.6, d)) * (1 - smooth(top - 40, top, y)) * 14);
+    const f = (1 - smooth(r * 0.7, r * 1.6, d)) * (1 - smooth(top - 40, top, y)), g = DRAFT_GLOOM[i];
+    k = Math.max(k, f * 14 * (1 - g)); down = Math.max(down, f * g);
   }
-  return k;
+  return k - down * 9;
+}
+// the middle of the column of rising air at a point (or null): it holds a glider that lets go of the keys
+export function draftAt(x, z) {
+  let best = null, bd = 1e9;
+  for (let i = 0; i < UPDRAFTS.length; i++) { const [ux, uz, r] = UPDRAFTS[i], d = Math.hypot(x - ux, z - uz); if (d < r * 1.6 && d < bd && DRAFT_GLOOM[i] < 0.5) { bd = d; best = [ux, uz]; } }
+  return best;
 }
 // ---------- flat places for buildings: [x, z, flat out to, blended out to] (the level: the ground in the middle) ----------
 export const FLATS = { portal: [40, 52, 10, 22], plaza: [500, 150, 20, 38], temple: [225, -635, 17, 28], roost: [-985, -905, 15, 26], rookery: [-1050, 130, 18, 30], orchard: [858, 400, 9, 18] };

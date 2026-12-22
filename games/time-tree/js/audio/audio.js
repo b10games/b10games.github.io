@@ -15,18 +15,19 @@ const MIX = {
   blip: 0.12, click: 0.32, tab: 0.3, book: 0.42, buy: 0.42, nope: 0.38, splash: 0.48, hoof: 0.36, snort: 0.42, whistle: 0.42, sparkle: 0.42,
   saddle: 0.38, bigSweep: 0.6, windUp: 0.38, growl: 0.62, roar: 0.9, stampede: 0.68, crash: 0.9, thorns: 0.58, skid: 0.48, shatter: 0.62,
   collapse: 0.85, choir: 0.72, kingDrone: 0.8, heartTaken: 0.75, gloomBurst: 0.95, rift: 0.72, timeslip: 0.58, bladeWake: 0.62, anvil: 0.42,
-  chitter: 0.36, snarl: 0.46, stun: 0.38, wake: 0.5, travel: 0.58, arrive: 0.52, portalWake: 0.6, timeRush: 0.8, timeArrive: 0.75, victory: 0.52, pop: 0.28, whoosh: 0.38, bird: 0.2, owl: 0.28
+  chitter: 0.36, snarl: 0.46, stun: 0.38, wake: 0.5, travel: 0.58, arrive: 0.52, portalWake: 0.6, timeRush: 0.8, timeArrive: 0.75, victory: 0.52, pop: 0.28, whoosh: 0.38, bird: 0.2, owl: 0.28,
+  zap: 0.42, bolt: 0.85, screech: 0.5, curl: 0.4, roll: 0.5, clang: 0.5, fallAway: 0.5, gust: 0.6, harpPluck: 0.42, ariaStart: 0.6, ariaSet: 0.62, harpSing: 0.85, songOfIsles: 0.9
 };
 // how much forest echo each sound gets (more when it is far away)
 const WET = { restore: 0.5, choir: 0.55, seedFound: 0.45, roar: 0.4, crash: 0.35, gloomBurst: 0.5, kingDrone: 0.45, heartTaken: 0.5, rift: 0.45, questDone: 0.35,
   questStart: 0.3, bladeWake: 0.45, rest: 0.4, discover: 0.45, wake: 0.45, bird: 0.4, owl: 0.55, travel: 0.4, arrive: 0.4, portalWake: 0.5, timeRush: 0.3, timeArrive: 0.5, collapse: 0.35, slam: 0.25, growl: 0.3,
-  victory: 0.35, rune: 0.4, sparkle: 0.35, whistle: 0.35, anvil: 0.3, step: 0.04, hoof: 0.08, blip: 0.05, click: 0, tab: 0, book: 0.05 };
+  victory: 0.35, harpPluck: 0.45, ariaStart: 0.45, ariaSet: 0.45, harpSing: 0.5, songOfIsles: 0.55, bolt: 0.45, screech: 0.3, gust: 0.25, fallAway: 0.35, rune: 0.4, sparkle: 0.35, whistle: 0.35, anvil: 0.3, step: 0.04, hoof: 0.08, blip: 0.05, click: 0, tab: 0, book: 0.05 };
 // how far (in semitones) each copy may drift, so repeats sound alive
-const JIT = { hit: 1, step: 1.6, hoof: 1.2, swing: 0.8, swingHeavy: 0.5, land: 0.8, snap: 1.2, poof: 0.7, splash: 0.8, chitter: 1.8, snarl: 1.2, pop: 2, click: 0.6, bird: 1.5, crit: 0.4, jump: 0.8, dash: 0.6, tab: 1, snort: 1 };
+const JIT = { zap: 1, screech: 1.2, clang: 0.8, curl: 1.2, roll: 0.6, fallAway: 1.5, hit: 1, step: 1.6, hoof: 1.2, swing: 0.8, swingHeavy: 0.5, land: 0.8, snap: 1.2, poof: 0.7, splash: 0.8, chitter: 1.8, snarl: 1.2, pop: 2, click: 0.6, bird: 1.5, crit: 0.4, jump: 0.8, dash: 0.6, tab: 1, snort: 1 };
 // at most this many copies at once (the oldest is cut short)
 const CAP = { step: 2, hoof: 3, hit: 4, blip: 1, pickup: 3, poof: 3, bird: 2, chitter: 2, swing: 2, rune: 3, loot: 2 };
 // big sounds make the music step back for a moment: [how low, for how long]
-const DUCK = { restore: [0.35, 3.2], gloomBurst: [0.3, 2.6], roar: [0.55, 1.6], crash: [0.6, 1.1], heartTaken: [0.45, 2], seedFound: [0.5, 2], questDone: [0.35, 2.4],
+const DUCK = { harpSing: [0.3, 4.2], songOfIsles: [0.2, 6.2], bolt: [0.6, 1.2], ariaSet: [0.6, 1.4], restore: [0.35, 3.2], gloomBurst: [0.3, 2.6], roar: [0.55, 1.6], crash: [0.6, 1.1], heartTaken: [0.45, 2], seedFound: [0.5, 2], questDone: [0.35, 2.4],
   choir: [0.4, 3.4], kingDrone: [0.55, 3], collapse: [0.5, 1.6], questStart: [0.6, 1.4], discover: [0.6, 1.8], bladeWake: [0.5, 2], portalWake: [0.5, 2.6], timeRush: [0.3, 3], timeArrive: [0.45, 2.6] };
 // cook the sounds needed first, first
 const FIRST = ['click', 'tab', 'book', 'step', 'swing', 'hit', 'jump', 'land', 'i_harp', 'i_pad', 'i_flute', 'i_bass', 'i_bell', 'amb_wind', 'amb_leaves', 'bird', 'questStart', 'blip'];
@@ -194,7 +195,7 @@ export class AudioSys {
     on('loot', e => play('loot', { at: e.at || P(), vol: 0.8 }));
     on('seedFound', () => play('seedFound')); on('seedDrop', () => play('sparkle')); on('seedLand', () => play('pop', { pitch: -5 }));
     on('plantStart', () => play('plant')); on('seedPlant', () => play('rune', { pitch: -5 })); on('rune', e => play('rune', { pitch: (e.i || 0) * 2 }));
-    on('restore', () => play('restore')); on('thornsWither', () => play('thorns', { pitch: -7, vol: 0.6 }));
+    on('restore', e => { if (!e.harp) play('restore'); }); on('thornsWither', () => play('thorns', { pitch: -7, vol: 0.6 }));
     on('rest', () => play('rest'));
     on('questStart', () => play('questStart')); on('questDone', () => play('questDone')); on('questStep', () => play('questStep')); on('discover', () => play('discover'));
     on('blip', e => { const w = String(e.who || ''); let h = 0; for (let i = 0; i < w.length; i++) h = (h * 31 + w.charCodeAt(i)) | 0; play('blip', { v: Math.abs(h) % 5, pitch: (Math.abs(h >> 3) % 7) - 3 }); });
@@ -219,6 +220,17 @@ export class AudioSys {
     on('travel', e => play(e.phase === 'arrive' ? 'arrive' : 'travel'));
     on('fall', () => play('bigSweep', { pitch: -4 })); on('portalWake', () => play('portalWake')); on('timeTravel', e => play(e.phase === 'arrive' ? 'timeArrive' : 'timeRush'));
     on('campCleared', () => play('victory')); on('pop', () => play('pop')); on('thud', () => play('land'));
+    // the Sky Isles
+    const at = e => e.pos || (e.x !== undefined ? { x: e.x, y: app.era.groundAt(e.x, e.z) + 1, z: e.z } : P());
+    on('crackle', e => play('zap', { at: at(e) })); on('bolt', e => play('bolt', { at: at(e) }));
+    on('screech', e => play('screech', { at: at(e) })); on('crash', e => play('landHard', { at: at(e), vol: 1.3, pitch: -2 }));
+    on('curl', e => play('curl', { at: at(e) })); on('roll', e => play('roll', { at: at(e) })); on('clang', e => play('clang', { at: at(e) }));
+    on('enemyFell', e => play('fallAway', { at: at(e) })); on('gust', () => play('gust'));
+    // (the harp's strings, one by one, up a bright scale)
+    on('harpNote', e => play('harpPluck', { pitch: [0, 4, 7, 11, 12, 16, 19][(e.i || 0) % 7] - 5 }));
+    on('ariaStart', () => play('ariaStart')); on('ariaSet', () => play('ariaSet')); on('harpSing', () => play('harpSing'));
+    on('songOfIsles', () => play('songOfIsles', { delay: 0.4 })); on('shardsBreak', () => { play('shatter', { pitch: 3 }); play('sparkle', { delay: 0.2 }); });
+    on('eat', () => play('drink', { pitch: -3 }));
   }
 }
 

@@ -143,13 +143,23 @@ export class Player {
       let target = (this.sprinting ? SPRINT : (ctl && I.held('AltLeft') ? WALK : RUN)) * Math.min(1, wl);
       if (busy) target *= this.action.moveK ?? 0.15;
       if (this.mode === 'glide') {
-        // gliding: always going forward, steering towards the keys (or the camera)
-        const want = wl > 0.1 ? Math.atan2(wish.x, wish.z) : this.yaw;
-        const before = this.yaw; this.yaw = dampAngle(this.yaw, want, 2.6, dt); this.turnRate = wrapAngle(this.yaw - before) / Math.max(dt, 1e-4);
-        const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
-        v.x = damp(v.x, fx * GLIDE_SPEED, 2.2, dt); v.z = damp(v.z, fz * GLIDE_SPEED, 2.2, dt);
         // rising air (an updraft) lifts the leaf, and gliding in it hardly tires
         const lift = this.era.liftAt ? this.era.liftAt(p.x, p.y, p.z) : 0; this.lift = lift;
+        // in a column of rising air, with no key held, the air holds the leaf: Sprig circles up round its
+        // middle (a key steers out of it again)
+        const hold = lift > 2 && wl <= 0.1 && this.era.draftAt ? this.era.draftAt(p.x, p.z) : null;
+        if (hold) {
+          const dx = p.x - hold[0], dz = p.z - hold[1], d = Math.max(0.4, Math.hypot(dx, dz)), ox = dx / d, oz = dz / d;
+          const wx = -oz * 4.5 + ox * (3.2 - d) * 1.4, wz = ox * 4.5 + oz * (3.2 - d) * 1.4;
+          v.x = damp(v.x, wx, 2.6, dt); v.z = damp(v.z, wz, 2.6, dt);
+          const before = this.yaw; this.yaw = dampAngle(this.yaw, Math.atan2(v.x, v.z), 3, dt); this.turnRate = wrapAngle(this.yaw - before) / Math.max(dt, 1e-4);
+        } else {
+          // gliding: always going forward, steering towards the keys (or the camera)
+          const want = wl > 0.1 ? Math.atan2(wish.x, wish.z) : this.yaw;
+          const before = this.yaw; this.yaw = dampAngle(this.yaw, want, 2.6, dt); this.turnRate = wrapAngle(this.yaw - before) / Math.max(dt, 1e-4);
+          const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+          v.x = damp(v.x, fx * GLIDE_SPEED, 2.2, dt); v.z = damp(v.z, fz * GLIDE_SPEED, 2.2, dt);
+        }
         v.y = damp(v.y, -GLIDE_FALL + lift, lift > 0 ? 2.2 : 5, dt);
         if (!this.useSt(dt * (lift > 1 ? 0.6 : 3.5)) || !(ctl && I.held('Space'))) { this.mode = 'air'; this.rig.kick(0.12); }
       } else {

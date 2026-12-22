@@ -236,6 +236,47 @@ const S = {
   victory: (r) => { const d = 1.8, out = buf(d); [62, 66, 69, 74, 78].forEach((m, i) => add(out, mul(pluck(1.5, midi(m), r, { t60: 1.3 }), ad(0.002, 1.2)), i * 0.05, 0.35)); add(out, bell(d, midi(86), 1.2), 0.3, 0.3); return out; },
   pop: (r) => mix(0.12, [[mul(osc(0.12, glide(700, 220, 0.05)), ad(0.001, 0.05)), 0, 0.8], [mul(hp(noise(0.12, r), 2000), ad(0.0005, 0.01)), 0, 0.3]]),
   whoosh: (r) => whoosh(r, 0.4, [[0, 500], [0.15, 2000], [0.4, 600]], 1.2),
+  // ---------- the Sky Isles ----------
+  // a Stormling gathers its charge: a buzz and a crackle that rise
+  zap: (r) => { const d = 0.9, env = swell(0.7, 0.15); return mix(d, [[mul(bp(crackle(d, r, glide(150, 1400, 0.75), { len: 0.0015 }), 3400, 0.7), env), 0, 0.8], [mul(lp(saws(d, glide(90, 260, 0.75), r, 3, 0.04, { type: 'square' }), 1800), t => env(t) * (0.55 + 0.45 * Math.sin(TAU * 37 * t))), 0, 0.35]]); },
+  // lightning: a sharp crack, then thunder rolling away
+  bolt: (r) => { const d = 2.2; return drive(mix(d, [[mul(hp(noise(d, r), 1800), ad(0.0005, 0.06)), 0, 1], [mul(bp(crackle(d, r, 2600, { len: 0.001 }), 4200, 0.8), ad(0.001, 0.12)), 0, 0.8], [mul(lp(noise(d, r, 'brown'), pts([[0, 900], [1.8, 160]], true)), t => ad(0.01, 1.4)(t) * (0.7 + 0.3 * Math.sin(TAU * 3.1 * t))), 0.03, 1], [thump(d, 75, 30, 0.7), 0.02, 0.7]]), 1.5); },
+  // a Gale Harrier's cry as it dives
+  screech: (r) => { const d = 0.75, f = 1500 + r() * 300; return mix(d, [[formant(mul(osc(d, t => f * (1.15 - 0.35 * t) * (1 + 0.04 * Math.sin(TAU * 26 * t)), 'saw'), ahr(0.02, 0.3, 0.35)), [[2400, 1], [3600, 0.6], [5200, 0.3]], 4), 0, 0.9], [mul(hp(noise(d, r), 4000), ahr(0.02, 0.2, 0.3)), 0, 0.15]]); },
+  // a Shardling curls up: glass settling
+  curl: (r) => { const d = 0.6, out = buf(d); for (let i = 0; i < 6; i++) add(out, modes(0.4, 1800 + r() * 2200, [[1, 0.5, 0.12], [2.3, 0.3, 0.08]]), i * 0.035 + r() * 0.02, 0.25); add(out, mul(bp(noise(d, r), 2600, 1), ad(0.004, 0.2)), 0, 0.3); return out; },
+  // ...and rolls: a grinding, ringing rumble
+  roll: (r) => { const d = 1.1, env = ahd(0.05, 0.6, 0.3); return mix(d, [[mul(lp(noise(d, r, 'brown'), 500), env), 0, 1], [mul(bp(crackle(d, r, 180, { len: 0.004 }), 2400, 1.2), env), 0, 0.6], [mul(osc(d, 3100), t => env(t) * (0.5 + 0.5 * Math.sin(TAU * 9 * t))), 0, 0.06]]); },
+  // a blade bounces off a curled Shardling
+  clang: (r) => mix(0.9, [[modes(0.9, 1240 + r() * 120, [[1, 0.5, 0.6], [2.32, 0.4, 0.45], [4.25, 0.3, 0.3], [6.8, 0.2, 0.2]]), 0, 0.9], [mul(hp(noise(0.9, r), 3500), ad(0.0005, 0.03)), 0, 0.5]]),
+  // a creature knocked off an island: a cry that falls away
+  fallAway: (r) => { const d = 1.6; return mix(d, [[mul(formant(osc(d, glide(520, 120, 1.4), 'saw'), [[700, 1], [1200, 0.5]], 4), t => ahr(0.02, 0.5, 0.9)(t) * Math.max(0, 1 - t / 1.6)), 0, 0.5], [whoosh(r, d, [[0, 1800], [1.6, 400]], 1.2, ahd(0.05, 0.4, 0.9)), 0, 0.6]]); },
+  // a long gust of wind
+  gust: (r) => { const d = 2.6; return mix(d, [[whoosh(r, d, [[0, 300], [0.9, 1400], [2.6, 380]], 0.9, swell(0.9, 1.3)), 0, 1], [mul(lp(noise(d, r, 'pink'), 280), swell(0.9, 1.4)), 0, 0.7]]); },
+  // one string of a Windharp (played higher or lower for each string)
+  harpPluck: (r) => mul(add(pluck(2.6, midi(74), r, { t60: 2.2, bright: 0.65, tone: 0.65 }), mul(osc(2.6, midi(86)), ad(0.002, 0.8)), 0, 0.12), 1),
+  // the crystal rises into the harp: a hum that grows, glass that sings
+  ariaStart: (r) => { const d = 2.4, env = swell(2.1, 0.4, 1.6); return mix(d, [[mul(add(osc(d, midi(69)), osc(d, midi(76)), 0, 0.6), t => env(t) * (0.8 + 0.2 * Math.sin(TAU * 5.5 * t))), 0, 0.4], [mul(twinkle(r, d, 18, 3000, 7000, 2.1), env), 0, 0.25], [whoosh(r, d, [[0, 500], [2.2, 2600]], 1.6, env), 0, 0.3]]); },
+  // ...and clicks into place
+  ariaSet: (r) => { const d = 2.2; return mix(d, [[modes(d, 1320, [[1, 0.6, 1.4], [2.01, 0.35, 1.1], [3.02, 0.2, 0.7], [4.4, 0.15, 0.4]]), 0, 0.6], [arp([81, 88, 93], 0.05, d, 1.4, 0.35), 0, 1], [thump(d, 140, 60, 0.15), 0, 0.5], [twinkle(r, d, 16, 3200, 8000, 0.4), 0, 0.2]]); },
+  // a Windharp sings again: the wind runs up and down its strings, and the isles sing with it
+  harpSing: (r) => {
+    const d = 5, out = buf(d), up = [62, 66, 69, 73, 74, 78, 81, 85, 86, 90, 93];
+    up.forEach((m, i) => add(out, pluck(3, midi(m), r, { t60: 2.6, bright: 0.6, tone: 0.65 }), 0.1 + i * 0.07, 0.3));
+    up.slice().reverse().forEach((m, i) => add(out, pluck(2.4, midi(m - 12), r, { t60: 2, bright: 0.55 }), 1.0 + i * 0.06, 0.2));
+    for (const m of [62, 69, 74, 78]) add(out, mul(formant(saws(d, midi(m), r, 3, 0.008, { vib: 0.012, vd: 0.6 }), [[800, 1], [1150, 0.55], [2900, 0.25]], 5), swell(1.8, 2.8)), 0.4, 0.18);
+    add(out, whoosh(r, d, [[0, 400], [1.5, 1500], [5, 500]], 0.8, swell(1.6, 3)), 0, 0.35);
+    add(out, twinkle(r, d, 24, 2800, 7800, 3.5), 0.5, 0.1);
+    return out;
+  },
+  // all five harps at once: the Song of the Isles
+  songOfIsles: (r) => {
+    const d = 7, out = buf(d), melody = [[74, 0], [78, 0.5], [81, 1.0], [86, 1.6], [85, 2.4], [81, 2.9], [83, 3.4], [86, 4.2]];
+    for (const [m, at] of melody) { add(out, pluck(2.6, midi(m), r, { t60: 2.4, bright: 0.62 }), at, 0.35); add(out, bell(2.4, midi(m + 12), 1.6), at, 0.08); }
+    for (const [chord, at] of [[[50, 62, 66, 69], 0], [[47, 59, 62, 66], 1.6], [[43, 55, 62, 67], 3.2], [[45, 57, 61, 64, 69], 4.6]]) for (const m of chord) add(out, mul(formant(saws(2.8, midi(m), r, 3, 0.008, { vib: 0.01, vd: 0.5 }), [[800, 1], [1150, 0.5], [2900, 0.2]], 4), swell(0.7, 1.9)), at, 0.12);
+    add(out, twinkle(r, d, 30, 2800, 8000, 6), 0.3, 0.1);
+    return out;
+  },
   // ---------- instruments for the music (cooked at one note; the player shifts the pitch) ----------
   i_harp: (r, v) => { const m = [50, 62, 74][v]; return mul(add(pluck(3, midi(m), r, { t60: 2.6 - v * 0.5, bright: 0.55, tone: 0.6 }), mul(osc(3, midi(m) * 2), ad(0.002, 0.5)), 0, 0.05), ad(0.003, 2.6 - v * 0.5)); },
   i_lute: (r, v) => { const m = [50, 62, 74][v], f = midi(m); return mul(add(pluck(1.6, f, r, { t60: 1.1, bright: 0.75, tone: 0.9 }), pluck(1.6, f * 1.003, r, { t60: 1.1, bright: 0.75, tone: 0.9 }), 0, 0.7), ad(0.002, 1.1)); },
@@ -286,7 +327,7 @@ function flute(d, f, r) {
   return mul(tone, ahr(0.07, Math.max(0.05, d - 0.4), 0.3));
 }
 // how many versions of each sound to make, and which are not made at the start (made on first use)
-const VERSIONS = { i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
+const VERSIONS = { i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
 export const NAMES = Object.keys(S);
 export function cook(name, sr = 32000) {
   SR = sr;

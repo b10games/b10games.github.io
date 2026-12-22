@@ -69,11 +69,50 @@ first boss.
 
 The villagers have daily routines: they go to work, visit each other and go home at night.
 
+## The Sky Isles
+
+About 3 by 3 km of open sky: 43 floating islands over a sea of clouds, in 16 named places (Heartspring with the
+young Time Tree, Aerie, Sunfield Isle, the Cascades, the Temple of First Light, the Crystal Hollows, Stormcrown,
+the Orchard, the Old Rookery, Nimbus's Roost, the Sky Road and the five Windharp isles).
+
+Restoration: five **Windharps** stand on their own islands, silent since the Heart was stolen. Gloom crystals
+ring a harp until the creatures camped by it are driven off. Set an **Aria Crystal** in it (E) and it sings: the
+Gloom melts off its islands, a bridge of wind grows to the next island, the rising air the Gloom had choked
+carries Sprig up again, and every harp gives +10 max health. With four harps singing the storm over Stormcrown
+weakens enough to fly into its eye. The fifth harp plays the **Song of the Isles** and heals the Old Rookery.
+
+The five Aria Crystals: Lio's, the one on the Temple dome, one deep in the Crystal Hollows, one carried by the
+Brute of the Old Rookery and one in the eye of the storm.
+
+Creatures of the sky Gloom (in 15 camps):
+- **Stormling**: a little thundercloud. It marks the ground under Sprig with a ring of light, then strikes it
+  with lightning: step out of the ring.
+- **Gale Harrier**: circles overhead, screeches, then dives. A missed dive leaves it dizzy on the ground.
+- **Shardling**: has a crystal back. It curls up and rolls at Sprig; blows glance off while it is curled or
+  rolling, and rolling into a rock dazes it.
+- Any creature knocked off an island falls into the clouds.
+- They drop **Storm Wool**, **Gale Feathers** and **Shardscales**.
+
+## People of Aerie and the Temple
+
+- **Elder Wren**, Windkeeper of Aerie, who sends Sprig to the harps.
+- **Lio**, the kite-flyer, who found the first Aria Crystal.
+- **Tamsin**, the trader (Cloud Bread, Dew Tonics). **Bo**, the baker. **Corra**, the kite maker.
+  **Mabbin**, the weaver.
+- **Sister Vela**, Keeper of the First Light, and young **Orin**, her apprentice, in the Temple of First Light.
+- Hollis, Wick, Skye, Pell, Nim, Dot and Arlo live in Aerie too. Like the folk of Mossbrook, they all have a
+  daily routine and go home at night.
+
+Main quests: **Year Zero**, **The Silent Harps**, **The First Light**, **Songs in the Dark** and **The Eye of the
+Storm**. Side quests: **Tails for Kites** (Corra), **Warm Wool** (Mabbin) and **Windows of Light** (Vela).
+
 ## Combat
 
 Melee comes first. The hero has a combo, a charged heavy attack, a dash that dodges, jump attacks and skills
 (the **Bramble Line** pulls and roots enemies). **Dew Tonic** heals. Enemies are knocked back and stagger, and
 hits freeze the action for a blink.
+
+The Sky Isles have their own creatures (see above).
 
 Planned weapon families: blades, hammers, spears and staffs, elemental (fire, frost, storm, bloom, light) and plain
 ones, plus rare dark weapons from the Gloom.

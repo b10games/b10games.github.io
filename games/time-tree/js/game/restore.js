@@ -219,6 +219,7 @@ export class Restoration {
   // the last Gloom creatures of a place are gone: its shrine's thorns wither; in the glade they drop the
   // Timeseed they had been hoarding
   onCampCleared(c) {
+    if (this.app.era !== this.era) return;
     const P = this.prog; P.cleared = P.cleared || {}; const first = !P.cleared[c.id]; P.cleared[c.id] = 1;
     if (!first || !c.zone) return;
     const S = this.shrines[c.zone];

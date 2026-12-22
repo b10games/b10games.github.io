@@ -26,7 +26,7 @@ function thorns(n, r, h, y, seed, col = '#3a1a52') {
 export const KINDS = {
   gloomling: { name: 'Gloomling', hp: 34, dmg: 9, speed: 4.6, r: 0.55, sight: 17, reach: 1.6, poise: 10, xp: 6, amber: [2, 5], drops: [['gloomdust', 0.35]] },
   thornback: { name: 'Thornback', hp: 80, dmg: 15, speed: 4.2, r: 1.0, sight: 22, reach: 2.2, poise: 30, xp: 14, amber: [5, 10], drops: [['thornhide', 0.45]] },
-  murkwisp: { name: 'Murkwisp', hp: 42, dmg: 11, speed: 3.6, r: 0.5, sight: 26, reach: 14, poise: 14, xp: 10, amber: [4, 8], fly: 2.2, drops: [['wispglass', 0.4]] },
+  murkwisp: { name: 'Murkwisp', hp: 42, dmg: 11, speed: 3.6, r: 0.5, sight: 26, reach: 14, poise: 14, xp: 10, amber: [4, 8], fly: 2.2, ranged: 6, drops: [['wispglass', 0.4]] },
   brute: { name: 'Gloomling Brute', hp: 300, dmg: 20, speed: 3.4, r: 1.4, sight: 22, reach: 3.2, poise: 80, xp: 60, amber: [25, 40], elite: true, drops: [['gloomheart', 1], ['dew', 0.5]] }
 };
 
@@ -97,17 +97,20 @@ export class Enemy {
     this.pos = new V(x, game.era.groundAt(x, z), z); this.vel = new V(); this.yaw = Math.random() * TAU; this.home = new V(x, 0, z);
     this.state = 'idle'; this.t = 0; this.st = 0; this.alive = true; this.flash = 0; this.sq = 1; this.sqV = 0; this.aggro = false; this.dead = 0; this.lastHit = 0;
     this.root = new THREE.Group(); this.pivot = new THREE.Group(); this.root.add(this.pivot);
-    this.model = kind === 'thornback' ? buildThornback(this) : kind === 'murkwisp' ? buildWisp(this) : buildGloomling(this, kind === 'brute');
+    this.model = K.build ? K.build(this) : kind === 'thornback' ? buildThornback(this) : kind === 'murkwisp' ? buildWisp(this) : buildGloomling(this, kind === 'brute');
+    this.lastSafe = { x, y: this.pos.y, z }; this.lastG = this.pos.y;
     this.pivot.add(this.model);
     game.scene.add(this.root);
     this.wander = new V(x, 0, z); this.wanderT = 0; this.hitBy = new Set(); this.cool = 1 + Math.random();
     this.fly = K.fly || 0; this.bob = Math.random() * 10;
   }
   get dist() { const P = this.g.player.pos; return Math.hypot(P.x - this.pos.x, P.z - this.pos.z); }
-  remove() { this.root.removeFromParent(); this.alive = false; }
+  remove() { this.root.removeFromParent(); this.alive = false; if (this.K.cleanup) this.K.cleanup(this); }
   // hit by the hero. dmg, dir (push direction, flat), o: { stagger, launch, kind }
   hit(dmg, dir, o = {}) {
     if (!this.alive || this.state === 'dying') return false;
+    if (this.K.armor) dmg = Math.max(1, Math.round(this.K.armor(this, dmg)));
+    this.lastDmg = dmg;
     this.hp -= dmg; this.flash = 0.14; this.sqV -= 3 + Math.min(4, dmg * 0.08); this.aggro = true; this.lastHit = this.t;
     const push = (o.knock ?? 4) / (this.kind === 'brute' ? 4 : this.kind === 'thornback' ? 2 : 1);
     if (dir) { this.vel.x += dir.x * push; this.vel.z += dir.z * push; }
@@ -139,25 +142,28 @@ export class Enemy {
       }
       case 'chase': {
         face = Math.atan2(toP.x, toP.z);
-        const keep = this.kind === 'murkwisp' ? 9 : K.reach * 0.8 + (this.kind === 'thornback' ? 5 : 0);
+        const keep = K.keep ? K.keep(this, d) : this.kind === 'murkwisp' ? 9 : K.reach * 0.8 + (this.kind === 'thornback' ? 5 : 0);
         if (d > keep) { want.copy(toP); speed = K.speed; }
-        else if (this.kind === 'murkwisp' && d < 6) { want.copy(toP).multiplyScalar(-1); speed = K.speed; }
-        // circle a little so packs don't stack up
-        want.x += -toP.z * Math.sin(this.t * 0.7 + this.bob) * 0.35; want.z += toP.x * Math.sin(this.t * 0.7 + this.bob) * 0.35;
-        const canAttack = this.cool <= 0 && (this.kind === 'thornback' ? d < 16 && d > 4 : this.kind === 'murkwisp' ? d < K.reach : d < K.reach + 1.4);
-        if (canAttack && g.combat.canAttack(this)) { this.state = 'windup'; this.st = 0; g.combat.claim(this); this.aim = toP.clone(); }
+        else if (K.ranged && d < K.ranged) { want.copy(toP).multiplyScalar(-1); speed = K.speed; }
+        // circle a little so packs don't stack up (birds of prey circle a lot)
+        const cf = K.circle ?? 0.35;
+        want.x += -toP.z * Math.sin(this.t * 0.7 + this.bob) * cf; want.z += toP.x * Math.sin(this.t * 0.7 + this.bob) * cf;
+        if (K.circle && d <= keep) speed = Math.max(speed, K.speed * 0.6);
+        const canAttack = this.cool <= 0 && (K.canAttack ? K.canAttack(this, d) : this.kind === 'thornback' ? d < 16 && d > 4 : this.kind === 'murkwisp' ? d < K.reach : d < K.reach + 1.4);
+        if (canAttack && g.combat.canAttack(this)) { this.state = 'windup'; this.st = 0; g.combat.claim(this); this.aim = toP.clone(); if (K.startWindup) K.startWindup(this); }
         break;
       }
       case 'windup': {
         face = Math.atan2(toP.x, toP.z);
-        const wt = this.kind === 'thornback' ? 0.85 : this.kind === 'brute' ? 0.9 : this.kind === 'murkwisp' ? 0.6 : 0.5;
+        const wt = K.windup ?? (this.kind === 'thornback' ? 0.85 : this.kind === 'brute' ? 0.9 : this.kind === 'murkwisp' ? 0.6 : 0.5);
         if (this.kind === 'thornback' && this.st < wt - 0.2) this.aim.copy(toP);
+        if (K.onWindup && this.state === 'windup') K.onWindup(this, dt, toP, d);
         if (this.st >= wt) { this.state = 'attack'; this.st = 0; this.hitBy.clear(); this.did = false; this.startAttack(toP); }
         break;
       }
       case 'attack': this.doAttack(dt, toP, d); face = this.atkFace; break;
-      case 'recover': if (this.st > (this.kind === 'thornback' ? 0.9 : this.kind === 'brute' ? 1.0 : 0.7)) { this.state = 'chase'; this.st = 0; this.cool = 1.2 + Math.random() * 1.6; g.combat.release(this); } break;
-      case 'stunned': if (this.st > 2.2) { this.state = 'chase'; this.st = 0; this.cool = 1; g.combat.release(this); } break;
+      case 'recover': if (this.st > (K.recover ?? (this.kind === 'thornback' ? 0.9 : this.kind === 'brute' ? 1.0 : 0.7))) { this.state = 'chase'; this.st = 0; this.cool = 1.2 + Math.random() * 1.6; g.combat.release(this); } break;
+      case 'stunned': if (this.st > (this.dizzy ?? K.stunT ?? 2.2)) { this.state = 'chase'; this.st = 0; this.cool = 1; this.dizzy = undefined; g.combat.release(this); } break;
       case 'stagger': g.combat.release(this); if (this.st > 0.55) { this.state = 'chase'; this.st = 0; this.cool = Math.max(this.cool, 0.6); } break;
       case 'dying': {
         g.combat.release(this);
@@ -167,22 +173,38 @@ export class Enemy {
       }
     }
     // move
-    const ground = g.era.groundAt(this.pos.x, this.pos.z);
-    if (this.state !== 'attack' || this.kind === 'murkwisp') {
+    let ground = g.era.groundAt(this.pos.x, this.pos.z);
+    // (over the open sky a flyer keeps to the height of the last ground it passed over)
+    const killY = g.era.killY;
+    if (this.fly && killY !== undefined) { if (ground < killY) ground = this.lastG; else this.lastG = ground; }
+    if (this.state !== 'attack' || K.ranged) {
       const k = this.state === 'stagger' || this.state === 'stunned' ? 2 : 7;
       this.vel.x = damp(this.vel.x, want.x * speed, k, dt); this.vel.z = damp(this.vel.z, want.z * speed, k, dt);
     }
     if (this.fly) {
-      const hy = ground + this.fly + Math.sin(this.t * 2 + this.bob) * 0.3;
-      this.vel.y = damp(this.vel.y, (hy - this.pos.y) * 3, 4, dt);
+      if (!this.freeFly) {
+        const hy = K.hover ? K.hover(this, ground) : ground + this.fly + Math.sin(this.t * 2 + this.bob) * 0.3;
+        this.vel.y = damp(this.vel.y, (hy - this.pos.y) * 3, 4, dt);
+      }
     } else this.vel.y -= 28 * dt;
     const ox = this.pos.x, oz = this.pos.z;
     this.pos.addScaledVector(this.vel, dt);
+    // on an island: walkers stop at the edge, unless a blow sends them over it
+    if (!this.fly && killY !== undefined && this.state !== 'dying') {
+      const gN = g.era.groundAt(this.pos.x, this.pos.z), knocked = this.state === 'stagger' || this.t - this.lastHit < 0.5;
+      if (gN < this.pos.y - 3 && this.onGround && !knocked) {
+        this.pos.x = ox; this.pos.z = oz; this.vel.x *= -0.3; this.vel.z *= -0.3; this.wanderT = 0;
+        if (this.state === 'attack' && K.wall) K.wall(this);
+      }
+      if (this.onGround && gN > killY) { const L = this.lastSafe; L.x = ox; L.z = oz; L.y = this.pos.y; }
+      if (this.pos.y < this.lastSafe.y - 14) { this.fell(); return; }
+    }
     if (!this.fly) { const nx = this.pos.x, nz = this.pos.z, w = g.era.waterAt(nx, nz); if (w > g.era.groundAt(nx, nz) + 0.6) { this.pos.x = ox; this.pos.z = oz; this.vel.x *= -0.3; this.vel.z *= -0.3; this.wanderT = 0; } }
     if (!this.fly && this.pos.y <= ground) { if (this.vel.y < -6) this.sqV -= 2; this.pos.y = ground; this.vel.y = 0; this.onGround = true; } else this.onGround = this.fly ? true : this.pos.y <= ground + 0.05;
     // bump out of trees and stones (a charging boar gets stunned)
     const hitWall = this.pushOut();
-    if (hitWall && this.kind === 'thornback' && this.state === 'attack' && this.st > 0.15) { this.state = 'stunned'; this.st = 0; this.vel.multiplyScalar(-0.3); g.cam.shake(0.25); g.fx.burst('spark', this.pos.x, this.pos.y + 1, this.pos.z, 14, 5); g.bus && g.bus.emit('stun', this); }
+    if (hitWall && K.wall && this.state === 'attack' && this.st > 0.15) K.wall(this);
+    else if (hitWall && this.kind === 'thornback' && this.state === 'attack' && this.st > 0.15) { this.state = 'stunned'; this.st = 0; this.vel.multiplyScalar(-0.3); g.cam.shake(0.25); g.fx.burst('spark', this.pos.x, this.pos.y + 1, this.pos.z, 14, 5); g.bus && g.bus.emit('stun', this); }
     // keep a little apart from each other and from the hero
     for (const o of g.combat.enemies) { if (o === this || !o.alive) continue; const dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z, dd = Math.hypot(dx, dz), m = this.r + o.r; if (dd < m && dd > 1e-4) { this.pos.x += dx / dd * (m - dd) * 0.5; this.pos.z += dz / dd * (m - dd) * 0.5; } }
     if (d < this.r + 0.4 && d > 1e-4 && this.state !== 'dying') { this.pos.x -= toP.x * (this.r + 0.4 - d); this.pos.z -= toP.z * (this.r + 0.4 - d); }
@@ -191,6 +213,15 @@ export class Enemy {
     this.puff = (this.puff || Math.random()) - dt;
     if (this.puff <= 0 && this.state !== 'dying') { this.puff = this.kind === 'brute' ? 0.12 : 0.3; const s = this.kind === 'brute' ? 2.2 : this.kind === 'thornback' ? 1.6 : 1; g.fx.one('gloommote', this.pos.x + (Math.random() - 0.5) * s, this.pos.y + 0.4 * s + Math.random() * 0.6 * s, this.pos.z + (Math.random() - 0.5) * s, 0, 0.6, 0, { life: 1.4 }); }
     this.animate(dt);
+  }
+  // knocked off an island into the clouds: gone, and what it carried floats back up at the edge
+  fell() {
+    const g = this.g, L = this.lastSafe;
+    this.pos.set(L.x, L.y, L.z); this.hp = 0; this.state = 'dying'; this.st = 0;
+    g.combat.release(this); g.combat.onEnemyDown(this);
+    g.fx.burst('gloom', L.x, L.y + 0.5, L.z, 8, 2, { up: 0.6 }); g.fx.burst('heal', L.x, L.y + 0.5, L.z, 10, 1.6, { up: 1.4 });
+    g.bus && g.bus.emit('enemyFell', this);
+    this.remove();
   }
   pushOut() {
     const era = this.g.era, p = this.pos; let hit = false;
@@ -203,6 +234,7 @@ export class Enemy {
   startAttack(toP) {
     const g = this.g;
     this.atkFace = Math.atan2(this.aim.x, this.aim.z);
+    if (this.K.start) { this.K.start(this, toP); return; }   // (a creature with an attack of its own)
     if (this.kind === 'gloomling') { this.vel.set(this.aim.x * 9, 7, this.aim.z * 9); g.bus && g.bus.emit('pounce', this); }
     else if (this.kind === 'thornback') { this.vel.set(this.aim.x * 17, 0, this.aim.z * 17); g.bus && g.bus.emit('charge', this); }
     else if (this.kind === 'brute') { this.vel.set(this.aim.x * 4, 9, this.aim.z * 4); }
@@ -210,6 +242,7 @@ export class Enemy {
   }
   doAttack(dt, toP, d) {
     const g = this.g, P = g.player, K = this.K;
+    if (K.attack) { K.attack(this, dt, toP, d); return; }
     if (this.kind === 'gloomling') {
       if (!this.did && d < this.r + 0.7 && Math.abs(P.pos.y - this.pos.y) < 1.4) { this.did = true; P.hurt(K.dmg, this.pos); }
       if (this.st > 0.2 && this.onGround) { this.state = 'recover'; this.st = 0; }
@@ -239,6 +272,7 @@ export class Enemy {
     const k = 160, dd = 12; this.sqV += (-(this.sq - 1) * k - this.sqV * dd) * dt; this.sq += this.sqV * dt;
     let sq = clamp(this.sq, 0.55, 1.6), tilt = 0, lift = 0;
     const st = this.state, sp = Math.hypot(this.vel.x, this.vel.z);
+    if (this.K.anim) { const r = this.K.anim(this, dt); if (r) { sq *= r[0]; tilt = r[1]; lift = r[2]; } }
     if (this.kind === 'gloomling' || this.kind === 'brute') {
       // hops while moving, crouches and glows before a pounce
       if (st === 'windup') { sq *= 0.72 + Math.sin(this.st * 40) * 0.03; }
@@ -255,14 +289,14 @@ export class Enemy {
       const glow = st === 'windup' ? 1.4 + this.st * 3 : 1;
       this.core.scale.setScalar(glow);
     }
-    if (st === 'stagger') tilt = -0.35 * Math.max(0, 1 - this.st * 2);
+    if (st === 'stagger') tilt += -0.35 * Math.max(0, 1 - this.st * 2);
     if (st === 'dying') { sq = 1 + this.st * 1.5; this.root.scale.setScalar(Math.max(0.01, 1 - this.st / 0.45)); }
     this.pivot.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
     this.pivot.position.y = lift; this.pivot.rotation.x = tilt;
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
     // flashing white when hit, glowing eyes before an attack
     if (this.flash > 0) this.flash -= dt;
-    const em = this.bodyMat.emissive; if (this.flash > 0) em.setRGB(1.6, 1.4, 1.8); else em.set(this.kind === 'murkwisp' ? '#3c1070' : this.kind === 'thornback' ? '#2a0840' : '#3a0a5a').multiplyScalar(this.kind === 'thornback' ? 0.4 : 0.5);
+    const em = this.bodyMat.emissive; if (this.flash > 0) em.setRGB(1.6, 1.4, 1.8); else em.set(this.K.em || (this.kind === 'murkwisp' ? '#3c1070' : this.kind === 'thornback' ? '#2a0840' : '#3a0a5a')).multiplyScalar(this.kind === 'thornback' ? 0.4 : 0.5);
     const warn = st === 'windup' ? 1.6 + Math.sin(this.st * 30) * 0.4 : 1;
     for (const e of this.eyes) e.scale.set(warn, 0.6 * warn, 0.5);
   }
@@ -284,7 +318,7 @@ export class Spawner {
         c.on = true; c.alive = [];
         for (const [kind, n] of c.list) for (let i = 0; i < n; i++) {
           let x = c.x, z = c.z;
-          for (let k = 0; k < 8; k++) { const a = Math.random() * TAU, r = Math.random() * c.r, tx = c.x + Math.cos(a) * r, tz = c.z + Math.sin(a) * r; if (g.era.waterAt(tx, tz) < g.era.groundAt(tx, tz) + 0.2) { x = tx; z = tz; break; } }
+          for (let k = 0; k < 8; k++) { const a = Math.random() * TAU, r = Math.random() * c.r, tx = c.x + Math.cos(a) * r, tz = c.z + Math.sin(a) * r; if (g.era.waterAt(tx, tz) < g.era.groundAt(tx, tz) + 0.2 && (!g.era.isSafe || g.era.isSafe(tx, tz))) { x = tx; z = tz; break; } }
           const e = new Enemy(g, kind, x, z, c); c.alive.push(e); g.combat.enemies.push(e);
         }
       }

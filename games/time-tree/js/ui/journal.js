@@ -32,7 +32,12 @@ const GLYPH = {
   lure: G('<path d="M6 16 C 10 9 20 9 24 16 C 20 23 10 23 6 16 Z" fill="#ff8a5a" stroke="#8a3a16" stroke-width="1.6"/><path d="M24 16 L 29 12 L 29 20 Z" fill="#ff8a5a" stroke="#8a3a16" stroke-width="1.4"/><circle cx="11" cy="15" r="2" fill="#fff"/>'),
   shell: G('<path d="M16 5 C 25 5 28 14 24 21 C 20 27 9 27 6 20 C 4 14 9 9 15 11 C 20 13 19 19 15 19" fill="#ffe9a8" stroke="#8a6a26" stroke-width="1.6"/><path d="M16 15 L 17 13 L 18 15 L 20 15.5 L 18 16.5 L 17 18 L 16 16.5 L 14 15.5 Z" fill="#fff"/>'),
   stone: G('<ellipse cx="16" cy="17" rx="11" ry="9" fill="#a6e3c8" stroke="#3a7a5a" stroke-width="1.6"/><path d="M12 18 C 12 13 20 13 20 18 C 20 22 12 22 12 18 Z M13 13 L 14 10 L 16 12 L 18 10 L 19 13" fill="none" stroke="#3a7a5a" stroke-width="1.4"/>'),
-  sword: ICON.sword
+  sword: ICON.sword,
+  cloudbread: G('<path d="M6 20 C 3 20 3 14 7 14 C 7 9 13 8 15 11 C 17 7 24 8 24 13 C 29 13 29 20 25 20 Z" fill="#fff4dc" stroke="#9a7a4a" stroke-width="1.6"/><path d="M10 17 C 12 16 14 16 16 17 M18 15 C 20 14 22 14 23 15" stroke="#e8c48a" stroke-width="1.4" fill="none" stroke-linecap="round"/>'),
+  wool: G('<circle cx="11" cy="18" r="6" fill="#c8d8ff" stroke="#4a5a8a" stroke-width="1.5"/><circle cx="20" cy="15" r="7" fill="#dde6ff" stroke="#4a5a8a" stroke-width="1.5"/><path d="M17 23 L 20 19 L 18 18 L 22 13" stroke="#ffe86a" stroke-width="1.8" fill="none" stroke-linejoin="round"/>'),
+  feather: G('<path d="M24 4 C 14 8 8 16 7 26 C 15 24 23 16 24 4 Z" fill="#9fe0ff" stroke="#1a5a8a" stroke-width="1.6"/><path d="M7 27 L 21 9 M11 22 L 9 18 M14 18 L 12 13 M15 20 L 19 20 M18 15 L 22 15" stroke="#1a5a8a" stroke-width="1.2" fill="none" stroke-linecap="round"/>'),
+  scale: G('<path d="M16 4 C 24 9 26 16 22 24 C 19 28 13 28 10 24 C 6 16 8 9 16 4 Z" fill="#bff8ff" stroke="#2a7a9a" stroke-width="1.6"/><path d="M16 7 L 16 25 M11 14 L 21 14 M10 19 L 22 19" stroke="#fff" stroke-opacity=".7" stroke-width="1.2"/>'),
+  crystal: G('<path d="M16 3 L 23 12 L 20 28 L 12 28 L 9 12 Z" fill="#8ff4ff" stroke="#1a6a8a" stroke-width="1.6"/><path d="M16 3 L 16 28 M9 12 L 23 12" stroke="#fff" stroke-opacity=".6" stroke-width="1.2"/><path d="M26 6 L 27 4 L 28 6 L 30 7 L 28 8 L 27 10 L 26 8 L 24 7 Z" fill="#fff"/>')
 };
 
 export class Journal {
@@ -155,7 +160,7 @@ export class Journal {
     // (each age's own legend)
     if (this.legendDone !== E.id) {
       this.legendDone = E.id;
-      const L = E.id === 'sky' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['harp', 'Windharp'], ['pin', 'Your pin']]
+      const L = E.id === 'sky' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['harpOn', 'Singing harp (travel)'], ['harp', 'Silent Windharp'], ['camp', 'Gloom creatures'], ['pin', 'Your pin']]
         : [['hero', 'Sprig'], ['quest', 'Quest'], ['shrineHealed', 'Healed shrine (travel)'], ['shrine', 'Shrine in the Gloom'], ['camp', 'Gloom creatures'], ['steed', 'Glimmerhorn'], ['pin', 'Your pin']];
       $('jmLegend').innerHTML = L.map(([k, n]) => `<div><canvas data-g="${k}" width="44" height="44"></canvas><span>${n}</span></div>`).join('');
       $('jmLegend').querySelectorAll('canvas').forEach(c => { const x = c.getContext('2d'); const k = c.dataset.g; glyph(x, k === 'shrineHealed' ? 'shrine' : k, 22, 22, 13, { healed: k === 'shrineHealed', rot: 0 }); });
@@ -199,13 +204,14 @@ export class Journal {
     for (const p of this.info.places) {
       if (!p.always && !X.seen(p.x, p.z)) continue;
       let kind = p.icon, sub = (typeof p.sub === 'function' ? p.sub() : p.sub) || '';
-      if (p.icon === 'boss') { const freed = S.flags.gloamhorn; kind = freed ? 'bossFree' : 'boss'; sub = freed ? 'Glimmerhorn is free again' : 'Gloamhorn waits here'; }
+      if (p.icon === 'boss' && E.id === 'forest') { const freed = S.flags.gloamhorn; kind = freed ? 'bossFree' : 'boss'; sub = freed ? 'Glimmerhorn is free again' : 'Gloamhorn waits here'; }
       out.push({ kind, x: p.x, z: p.z, r: p.always ? 15 : 11, name: p.name, sub });
     }
     for (const id in E.shrines) {
       const s = E.shrines[id], healed = rs.healed(id);
       if (!healed && !X.seen(s.x, s.z)) continue;
       const sealed = !healed && rs.sealed(id);
+      if (rs.mapMark) { out.push(Object.assign({ healed, sealed, x: s.x, z: s.z, r: 11, id, travel: healed }, rs.mapMark(id, healed, sealed))); continue; }
       out.push({ kind: 'shrine', healed, sealed, x: s.x, z: s.z, r: 11, id, name: 'Root Shrine · ' + (ZONE_NAMES[id] || id),
         sub: healed ? 'Healed · click to travel here' : sealed ? 'Black thorns: drive the Gloom creatures away first' : 'Plant a Timeseed here to heal it', travel: healed });
     }
@@ -280,7 +286,7 @@ export class Journal {
   ask(h) {
     const el = $('jmAsk'), app = this.app, why = app.travelBlocked();
     el.innerHTML = why ? `<b>${esc(h.m.name.replace('Root Shrine · ', ''))}</b><span>${why}</span><div><button class="jBtn" data-a="no">OK</button></div>`
-      : `<b>Travel to ${esc(h.m.name.replace('Root Shrine · ', ''))}?</b><span>Sprig steps into the roots and comes out at the shrine.</span><div><button class="jBtn gold" data-a="go">Travel</button><button class="jBtn" data-a="no">Cancel</button></div>`;
+      : `<b>Travel to ${esc(h.m.name.replace('Root Shrine · ', ''))}?</b><span>${app.era.id === 'sky' ? 'Sprig rides the wind of the singing harps and lands beside this one.' : 'Sprig steps into the roots and comes out at the shrine.'}</span><div><button class="jBtn gold" data-a="go">Travel</button><button class="jBtn" data-a="no">Cancel</button></div>`;
     el.classList.remove('hidden'); el.style.left = clamp(h.x + 18, 10, this.W - 260) + 'px'; el.style.top = clamp(h.y - 30, 10, this.H - 130) + 'px';
     el.querySelectorAll('button').forEach(b => b.onclick = () => { this.hideAsk(); if (b.dataset.a === 'go') { this.close(); app.travel(h.m.id); } });
   }
@@ -340,7 +346,7 @@ export class Journal {
       <p class="aNote">No armor found yet.</p>`;
     // the bags
     const have = Object.keys(S.items).filter(k => S.items[k] > 0 && ITEMS[k]);
-    const cats = ['all', ...['consumables', 'materials', 'seeds', 'quest', 'collectibles'].filter(c => have.some(k => ITEMS[k].cat === c))];
+    const cats = ['all', ...['consumables', 'materials', 'seeds', 'sky', 'quest', 'collectibles'].filter(c => have.some(k => ITEMS[k].cat === c))];
     if (!cats.includes(this.bagCat)) this.bagCat = 'all';
     $('jbCats').innerHTML = cats.map(c => `<button class="bCat ${c === this.bagCat ? 'on' : ''}" data-c="${c}">${c === 'all' ? 'Everything' : CAT_NAMES[c]}</button>`).join('');
     $('jbCats').querySelectorAll('.bCat').forEach(b => b.onclick = () => { this.bagCat = b.dataset.c; app.bus.emit('uiClick'); this.renderBag(); });
@@ -351,8 +357,17 @@ export class Journal {
     $('jbGrid').innerHTML = cells.join('');
     $('jbGrid').querySelectorAll('.bItem[data-k]').forEach(b => b.onclick = () => { this.bagSel = b.dataset.k; app.bus.emit('uiClick'); this.renderBag(); });
     const I = this.bagSel && ITEMS[this.bagSel];
+    const P = app.player, canEat = I && I.heal && this.from !== 'title', full = P.hp >= P.maxHp && P.st >= P.maxSt;
     $('jbInfo').innerHTML = I ? `<div class="biPic" style="--c:${I.color}">${GLYPH[I.icon] || ''}</div><small>${CAT_NAMES[I.cat]}</small><h3>${esc(I.name)}</h3><p>${esc(I.desc)}</p><div class="biN">You have <b>${S.items[this.bagSel]}</b></div>`
-      : `<div class="biPic">${ICON.bag}</div><h3>Your bag</h3><p>Things you find, buy and win go here. Gloom creatures drop materials; Marigold buys them in Mossbrook.</p>`;
+      + (canEat ? `<button class="jBtn gold biEat" id="jbEat" ${full ? 'disabled' : ''}>${full ? 'Not hungry' : 'Eat one'}</button>` : '')
+      : `<div class="biPic">${ICON.bag}</div><h3>Your bag</h3><p>Things you find, buy and win go here. Gloom creatures drop materials; traders buy them in Mossbrook and Aerie.</p>`;
+    const eat = $('jbEat');
+    if (eat) eat.onclick = () => {
+      const k = this.bagSel; if (!(S.items[k] > 0) || full) return;
+      S.items[k]--; P.hp = Math.min(P.maxHp, P.hp + I.heal); P.st = P.maxSt;
+      app.bus.emit('eat', { id: k }); app.fx.burst('heal', P.pos.x, P.pos.y + 0.8, P.pos.z, 14, 1.6, { up: 1 });
+      this.renderBag();
+    };
   }
 
   // ---------- settings ----------
@@ -462,17 +477,19 @@ export function glyph(ctx, kind, x, y, s, o = {}) {
       break;
     }
     default: {
-      const P = { portal: ['#c8ffd8', '#13582e'], harp: ['#eaf4ff', '#2a4a7a'], harpOn: ['#fff2b0', '#7a5410'], stump: ['#b0804e', '#3a2410'], ruins: ['#d4d0c4', '#4a463c'], fall: ['#bfeeff', '#1a5a8a'], isle: ['#f4dc96', '#6a5420'], farm: ['#ffe08a', '#7a5a10'], cave: ['#6a6070', '#1a141e'], vortex: ['#6a2aa8', '#1c0830'] }[kind] || ['#eee', '#333'];
+      const P = { nest: ['#e8dcc8', '#5a3a2a'], portal: ['#c8ffd8', '#13582e'], harp: ['#eaf4ff', '#2a4a7a'], harpOn: ['#fff2b0', '#7a5410'], stump: ['#b0804e', '#3a2410'], ruins: ['#d4d0c4', '#4a463c'], fall: ['#bfeeff', '#1a5a8a'], isle: ['#f4dc96', '#6a5420'], farm: ['#ffe08a', '#7a5a10'], cave: ['#6a6070', '#1a141e'], vortex: ['#6a2aa8', '#1c0830'] }[kind] || ['#eee', '#333'];
       token(ctx, s, P[0], P[1]); ctx.shadowColor = 'transparent'; ctx.fillStyle = P[1]; ctx.strokeStyle = P[1]; ctx.lineWidth = Math.max(1.4, s * 0.15);
       if (kind === 'stump') { ctx.beginPath(); ctx.ellipse(0, 0, s * 0.42, s * 0.3, 0, 0, TAU); ctx.fill(); }
       else if (kind === 'ruins') { for (const dx of [-0.35, 0, 0.35]) ctx.fillRect(dx * s - s * 0.08, -s * 0.4, s * 0.16, s * 0.8); }
       else if (kind === 'fall') { ctx.beginPath(); ctx.moveTo(0, -s * 0.5); ctx.quadraticCurveTo(s * 0.45, s * 0.1, 0, s * 0.45); ctx.quadraticCurveTo(-s * 0.45, s * 0.1, 0, -s * 0.5); ctx.fill(); }
       else if (kind === 'portal') { ctx.beginPath(); ctx.moveTo(-s * 0.36, s * 0.45); ctx.lineTo(-s * 0.36, -s * 0.05); ctx.quadraticCurveTo(-s * 0.34, -s * 0.5, 0, -s * 0.62); ctx.quadraticCurveTo(s * 0.34, -s * 0.5, s * 0.36, -s * 0.05); ctx.lineTo(s * 0.36, s * 0.45); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, 0, s * 0.2, s * 0.36, 0, 0, TAU); ctx.fillStyle = '#3ddc78'; ctx.fill(); }
       else if (kind === 'harp' || kind === 'harpOn') { ctx.beginPath(); ctx.moveTo(-s * 0.3, s * 0.45); ctx.quadraticCurveTo(-s * 0.4, -s * 0.4, s * 0.1, -s * 0.5); ctx.quadraticCurveTo(s * 0.4, -s * 0.2, s * 0.3, s * 0.45); ctx.closePath(); ctx.stroke(); ctx.lineWidth = Math.max(0.8, s * 0.06); for (const dx of [-0.12, 0.02, 0.16]) { ctx.beginPath(); ctx.moveTo(dx * s, -s * 0.38); ctx.lineTo(dx * s, s * 0.42); ctx.stroke(); } }
+      else if (kind === 'nest') { ctx.beginPath(); ctx.ellipse(0, s * 0.15, s * 0.5, s * 0.24, 0, 0, TAU); ctx.stroke(); for (const dx of [-0.16, 0.16]) { ctx.beginPath(); ctx.ellipse(dx * s, -s * 0.05, s * 0.15, s * 0.2, 0, 0, TAU); ctx.fillStyle = '#fff4dc'; ctx.fill(); ctx.stroke(); } }
       else if (kind === 'isle') { ctx.beginPath(); ctx.arc(0, -s * 0.1, s * 0.3, 0, TAU); ctx.fillStyle = '#3a9a4a'; ctx.fill(); }
       else if (kind === 'farm') { ctx.beginPath(); ctx.moveTo(0, s * 0.5); ctx.lineTo(0, -s * 0.5); for (let i = 0; i < 3; i++) { ctx.moveTo(0, -s * 0.3 + i * s * 0.25); ctx.lineTo(-s * 0.3, -s * 0.5 + i * s * 0.25); ctx.moveTo(0, -s * 0.3 + i * s * 0.25); ctx.lineTo(s * 0.3, -s * 0.5 + i * s * 0.25); } ctx.stroke(); }
       else if (kind === 'cave') { ctx.beginPath(); ctx.moveTo(-s * 0.45, s * 0.4); ctx.lineTo(-s * 0.45, 0); ctx.arc(0, 0, s * 0.45, Math.PI, 0); ctx.lineTo(s * 0.45, s * 0.4); ctx.closePath(); ctx.fill(); }
-      else if (kind === 'vortex') { ctx.strokeStyle = '#e0b0ff'; ctx.beginPath(); for (let i = 0; i < 40; i++) { const a = i * 0.42, r = s * 0.06 + i * s * 0.012; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.stroke(); }
+      if (o.sealed && (kind === 'harp')) { ctx.fillStyle = '#7a3ac8'; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.3; ctx.beginPath(); ctx.moveTo(Math.cos(a - 0.18) * s * 0.92, Math.sin(a - 0.18) * s * 0.92); ctx.lineTo(Math.cos(a) * s * 1.42, Math.sin(a) * s * 1.42); ctx.lineTo(Math.cos(a + 0.18) * s * 0.92, Math.sin(a + 0.18) * s * 0.92); ctx.fill(); } }
+      if (kind === 'vortex') { ctx.strokeStyle = '#e0b0ff'; ctx.beginPath(); for (let i = 0; i < 40; i++) { const a = i * 0.42, r = s * 0.06 + i * s * 0.012; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.stroke(); }
     }
   }
   ctx.restore();

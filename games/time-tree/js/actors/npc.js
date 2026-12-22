@@ -55,6 +55,30 @@ function hat(kind, c = {}) {
     add(new THREE.TorusGeometry(0.33, 0.03, 6, 18), M(c.b || '#ff8aa8'), 0, -0.08, 0.02, 1.2);
   } else if (kind === 'flowers') {   // a crown of little flowers
     for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; add(new THREE.SphereGeometry(0.055, 7, 5), M(['#ff6b8a', '#ffd23a', '#ffffff', '#8fd0ff'][i % 4]), Math.cos(a) * 0.27, -0.06, Math.sin(a) * 0.27); }
+  } else if (kind === 'feather') {  // the sky folk: a round cap with a long feather swept back
+    const m = M(c.a || '#4fa8e8');
+    add(new THREE.SphereGeometry(0.33, 16, 8, 0, TAU, 0, Math.PI / 2), m, 0, -0.1, 0, 0, 0, 0, [1.03, 0.75, 1.03]);
+    add(new THREE.TorusGeometry(0.31, 0.03, 6, 20), M(c.b || '#ffffff'), 0, -0.07, 0, Math.PI / 2);
+    add(tubeGeo([[0.18, 0.02, -0.05, 0.05], [0.3, 0.22, -0.22, 0.06], [0.38, 0.38, -0.45, 0.04], [0.36, 0.48, -0.62, 0.01]], 6), M(c.f || '#ffd23a'));
+  } else if (kind === 'goggles') {  // a kite-flyer's goggles pushed up on the forehead
+    add(new THREE.TorusGeometry(0.36, 0.035, 6, 24), M(c.a || '#7a5638'), 0, -0.16, 0, Math.PI / 2 - 0.25);
+    for (const s of [-1, 1]) { add(new THREE.TorusGeometry(0.085, 0.028, 6, 14), M('#c89a3a'), s * 0.13, -0.08, 0.31, -0.25); add(new THREE.CircleGeometry(0.08, 14), glowMat(c.b || '#8fe8ff', { k: 1.1 }), s * 0.13, -0.08, 0.322, -0.25); }
+  } else if (kind === 'hood') {     // a soft pointed wind-hood
+    const m = M(c.a || '#8fc8f0', { double: true });
+    add(new THREE.SphereGeometry(0.41, 20, 12, 0, TAU, 0, Math.PI * 0.55), m, 0, -0.16, -0.04, 0, 0, 0, [1.06, 0.95, 1.05]);
+    add(tubeGeo([[0, 0.16, -0.12, 0.2], [0, 0.32, -0.28, 0.12], [0.02, 0.4, -0.5, 0.05], [0.06, 0.34, -0.66, 0.01]], 8), m);
+    add(new THREE.TorusGeometry(0.36, 0.03, 6, 22), M(c.b || '#ffd23a'), 0, -0.12, 0.02, 1.25);
+  } else if (kind === 'sprigcrown') {   // a crown of little living twigs, green leaves on every tip
+    const w = M('#8a6a44'), lf = M(c.a || '#7fd45a', { double: true, leaf: true });
+    for (let i = 0; i < 7; i++) {
+      const a = i / 7 * TAU, x = Math.cos(a) * 0.27, z = Math.sin(a) * 0.24, h = 0.16 + (i % 2) * 0.08;
+      add(tubeGeo([[x, -0.08, z, 0.025], [x * 1.05, -0.08 + h * 0.6, z * 1.05, 0.02], [x * 1.12, -0.08 + h, z * 1.12, 0.012]], 5), w);
+      const q = leafGeo(0.1, 0.05); q.rotateX(-0.5); q.rotateY(-a + Math.PI / 2); add(q, lf, x * 1.14, -0.06 + h, z * 1.14);
+    }
+    add(new THREE.TorusGeometry(0.27, 0.025, 6, 20), w, 0, -0.08, 0, Math.PI / 2, 0, 0, [1, 0.9, 1]);
+  } else if (kind === 'circlet') {  // a thin gold band with a sky crystal at the front
+    add(new THREE.TorusGeometry(0.33, 0.022, 6, 24), M('#ffcf5a', { emissive: '#ffb030', ei: 0.3 }), 0, -0.1, 0, Math.PI / 2 - 0.12);
+    add(new THREE.OctahedronGeometry(0.06, 0), glowMat(c.a || '#8ff6ff', { k: 2.2 }), 0, -0.04, 0.33, 0, 0, 0, [1, 1.5, 1]);
   } else if (kind === 'beanie') {
     const m = M(c.a || '#4f8ad8');
     add(new THREE.SphereGeometry(0.34, 16, 10, 0, TAU, 0, Math.PI / 2), m, 0, -0.12, 0, 0, 0, 0, [1.04, 0.9, 1.04]);
@@ -89,12 +113,30 @@ function tool(kind) {
     add(new THREE.SphereGeometry(0.24, 10, 8), M('#e8dcc0'), 0, 0.05, 0.1, 0, 0, 0).scale.set(1, 1.2, 0.8);
   } else if (kind === 'book') {
     add(new THREE.BoxGeometry(0.22, 0.04, 0.3), M('#6a3a6a'), 0, 0, 0.05);
+  } else if (kind === 'kite') {      // a kite-flyer's spool: a wooden handle and a reel of bright string
+    add(new THREE.CylinderGeometry(0.025, 0.025, 0.36, 6), wood, 0, 0.05, 0);
+    add(new THREE.CylinderGeometry(0.085, 0.085, 0.08, 12), M('#ffd23a'), 0, 0.22, 0, 0, 0, Math.PI / 2);
+    for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.11, 0.11, 0.015, 12), wood, s * 0.045, 0.22, 0, 0, 0, Math.PI / 2);
+  } else if (kind === 'lyre') {      // a small lyre of pale wood
+    for (const s of [-1, 1]) add(tubeGeo([[s * 0.05, 0, 0.06, 0.02], [s * 0.13, 0.12, 0.06, 0.018], [s * 0.1, 0.26, 0.06, 0.015], [s * 0.14, 0.32, 0.06, 0.012]], 5), M('#f2e6c8'));
+    add(new THREE.BoxGeometry(0.26, 0.025, 0.025), M('#f2e6c8'), 0, 0.27, 0.06);
+    for (let i = 0; i < 4; i++) add(new THREE.CylinderGeometry(0.004, 0.004, 0.24, 3), glowMat('#c8fbff', { k: 1.4 }), -0.045 + i * 0.03, 0.14, 0.06);
   } else if (kind === 'net') {       // a butterfly net (the children)
     add(new THREE.CylinderGeometry(0.015, 0.015, 0.9, 5), wood, 0, 0.35, 0);
     add(new THREE.TorusGeometry(0.13, 0.012, 5, 14), wood, 0, 0.9, 0, Math.PI / 2);
     add(new THREE.ConeGeometry(0.13, 0.22, 10, 1, true), M('#ffffff', { double: true, opacity: 0.6 }), 0, 0.79, 0, Math.PI);
   }
   return g;
+}
+
+// a kite: a diamond of cloth on two spars, with a tail of little bows
+function flyingKite(c1, c2) {
+  const g = new THREE.Group(), tri = (pts, c) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); q.computeVertexNormals(); const m = new THREE.Mesh(q, M(c, { double: true })); g.add(m); return m; };
+  tri([0, 0.9, 0, -0.65, 0.15, 0, 0, 0.15, 0.04, 0, 0.9, 0, 0, 0.15, 0.04, 0.65, 0.15, 0], c1);
+  tri([-0.65, 0.15, 0, 0, -1.0, 0, 0, 0.15, 0.04, 0, 0.15, 0.04, 0, -1.0, 0, 0.65, 0.15, 0], c2);
+  const spar = M('#7a5638'); for (const [w, h, y] of [[0.03, 1.9, -0.05], [1.3, 0.03, 0.15]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.03), spar); m.position.set(0, y, 0.03); g.add(m); }
+  for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 3), M(i % 2 ? c1 : c2)); b.rotation.z = Math.PI / 2; b.position.set(Math.sin(i * 1.3) * 0.12, -1.2 - i * 0.38, 0); g.add(b); }
+  g.scale.setScalar(1.3); return g;
 }
 
 // ---------- the people of Mossbrook ----------
@@ -198,6 +240,10 @@ export class Villager {
     if (L.brows) for (const s of [-1, 1]) { const br = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.03, 0.03), M(L.beard || '#4a2f1d')); br.position.set(s * 0.14, 0.9, 0.37); br.rotation.set(-0.2, s * 0.3, s * -0.15); rig.body.add(br); }
     if (L.apron) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.47, 0.5, 18, 1, true, -0.95, 1.9), M(L.apron, { double: true })); a.position.y = 0.36; rig.body.add(a); }
     if (L.tool) { this.tool = tool(L.tool); rig.handSlot.add(this.tool); }
+    if (L.tool === 'kite') {  // a kite of their own, flown on a long line from the spool
+      this.kite = flyingKite(L.kiteC || '#ff6b5a', L.kiteC2 || '#ffd23a');
+      this.kline = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(), new V3()]), new THREE.LineBasicMaterial({ color: '#fff8e8', transparent: true, opacity: 0.75 })); this.kline.frustumCulled = false;
+    }
     if (L.tool === 'rod') {   // the fishing line and the bobber
       this.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(), new V3()]), new THREE.LineBasicMaterial({ color: '#f4f4f4', transparent: true, opacity: 0.7 }));
       this.line.frustumCulled = false; this.bobber = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), M('#e8473f'));
@@ -279,7 +325,11 @@ export class Villager {
     // keep out of walls, posts and each other
     const cs = town.cols.near(p.x, p.z, this._n || (this._n = []));
     for (const c of cs) { if (c === this.col || c.npc && c.npc.inside) continue; const y = p.y; const push = town.cols.push(c, p.x, p.z, c.npc ? 0.4 : 0.38, y + 0.2, y + 1.4); if (push) { p.x += push[0] * (c.npc ? 0.5 : 1); p.z += push[1] * (c.npc ? 0.5 : 1); } }
-    p.y = damp(p.y, town.ground(p.x, p.z), 14, dt);
+    // (never off the edge of an island in the sky: back to the last good ground)
+    let gy = town.ground(p.x, p.z);
+    if (gy < -100 && this.lastX !== undefined) { p.x = this.lastX; p.z = this.lastZ; gy = town.ground(p.x, p.z); }
+    else if (gy >= -100) { this.lastX = p.x; this.lastZ = p.z; }
+    p.y = damp(p.y, gy, 14, dt);
     // turn to look at Sprig when close, otherwise to what they are doing
     const hx = hero.x - p.x, hz = hero.z - p.z, hd = Math.hypot(hx, hz);
     const busy = sp > 0.1 || this.act === 'play';
@@ -318,6 +368,26 @@ export class Villager {
       pose = { h0: new V3(-0.46, 0.6, 0.18), h1: new V3(0.38, 0.45, 0.05), lean: -0.18 };
     } else if (!busy && a === 'chat') {
       const g = Math.sin(t * 2.1 + this.i * 2); pose = g > 0.4 ? { h0: new V3(-0.38, 0.62 + g * 0.15, 0.25), h1: new V3(0.42, 0.42, 0.05) } : null;
+    } else if (!busy && a === 'kite') {   // flying a kite: the spool up high, the other hand on the line, a tug now and then
+      const tug = Math.pow(Math.max(0, Math.sin(t * 1.7 + this.i)), 6);
+      pose = { h0: new V3(-0.2, 0.98 + tug * 0.16, 0.42), h1: new V3(0.1, 1.08 + tug * 0.1, 0.46), lean: -0.18 - tug * 0.12 };
+    } else if (!busy && a === 'lyre') {   // playing the lyre: held at the chest, the other hand strumming
+      pose = { h0: new V3(-0.12, 0.56, 0.36), h1: new V3(0.06 + Math.sin(t * 7) * 0.05, 0.62, 0.4), lean: 0.04 };
+      if (this.tool) this.tool.rotation.set(-0.25, 0, 0.35);
+    } else if (!busy && a === 'read') {   // reading (or writing) in a book
+      pose = { h0: new V3(-0.12, 0.6, 0.42), h1: new V3(0.13, 0.6 + Math.sin(t * 3) * 0.02, 0.42), lean: 0.12 };
+      if (this.tool) this.tool.rotation.set(-0.9, 0, 0);
+    }
+    // a kite up on its line
+    if (this.kite) {
+      const flying = a === 'kite' && !busy && this.shown;
+      if (flying !== !!this.kiteOn) { this.kiteOn = flying; if (flying) { town.scene.add(this.kite); town.scene.add(this.kline); } else { this.kite.removeFromParent(); this.kline.removeFromParent(); } }
+      if (flying) {
+        const tip = new V3(0, 0.22, 0).applyMatrix4(this.tool.matrixWorld), fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), s = t * 0.55 + this.i * 2;
+        const k = this.kite.position.set(p.x + fx * 15 + fz * Math.cos(s) * 2.6, p.y + 10 + Math.sin(s * 1.7) * 1.4, p.z + fz * 15 - fx * Math.cos(s) * 2.6);
+        this.kite.rotation.set(-0.45 + Math.sin(s * 2.1) * 0.1, this.yaw + Math.PI, Math.sin(s * 1.3) * 0.4);
+        const pa = this.kline.geometry.attributes.position; pa.setXYZ(0, tip.x, tip.y, tip.z); pa.setXYZ(1, k.x, k.y - 0.2, k.z); pa.needsUpdate = true;
+      }
     }
     // a fishing line out to the water
     if (this.line) {
@@ -341,21 +411,26 @@ export class Villager {
 
 // ---------- everyone together ----------
 export class Town {
-  constructor(app, village) {
-    this.app = app; this.scene = app.scene; this.village = village; this.plan = village.plan; this.cols = app.era.cols; this.waterY = village.waterY || 22;
-    this.spots = village.spots; this.nav = new Nav(village.plan, village.spots);
-    this.people = CAST.map((d, i) => new Villager(this, d, i));
+  constructor(app, village, era = app.era) {
+    this.app = app; this.era = era; this.scene = era.scene; this.village = village; this.plan = village.plan; this.cols = era.cols; this.waterY = village.waterY || 22;
+    this.spots = village.spots; this.nav = village.nav || new Nav(village.plan, village.spots);
+    this.people = (village.cast || CAST).map((d, i) => new Villager(this, d, i));
     for (const v of this.people) v.rig.addTo(this.scene);
     this.bubbles = document.getElementById('bubbles');
     this.hour = -1;
     // things that are read rather than talked to
     const b = village.spots.board;
-    this.things = [{ id: 'board', name: 'Notice Board', verb: 'Read the', pos: new V3(b.x, this.app.era.groundAt(b.x, b.z) + 0.5, b.z), at: new V3(b.x, 0, b.z), talkable: true }];
+    this.things = b ? [{ id: 'board', name: 'Notice Board', verb: 'Read the', pos: new V3(b.x, era.groundAt(b.x, b.z) + 0.5, b.z), at: new V3(b.x, 0, b.z), talkable: true }] : [];
     for (const ev of ['questStart', 'questStep', 'questDone']) app.bus.on(ev, () => { for (const v of this.people) { v.planKey = null; v.plan(this.hour < 0 ? 12 : this.hour, false); } });
   }
   ground(x, z) {
-    let h = this.app.era.groundAt(x, z);
-    for (const c of this.cols.near(x, z, this._g || (this._g = []))) if (!c.noStand && !c.npc && c.y1 > h - 0.5 && c.y1 < h + 2.2 && this.cols.over(c, x, z, -0.05)) h = Math.max(h, c.y1);
+    let h = this.era.groundAt(x, z);
+    // (steps one on top of another: climb them in any order they come)
+    const near = this.cols.near(x, z, this._g || (this._g = []));
+    for (let pass = 0, up = true; up && pass < 4; pass++) {
+      up = false;
+      for (const c of near) if (!c.noStand && !c.npc && c.y1 > h + 0.01 && c.y1 < h + 2.2 && this.cols.over(c, x, z, -0.05)) { h = c.y1; up = true; }
+    }
     return h;
   }
   // a villager's own front door
@@ -375,7 +450,7 @@ export class Town {
   }
   // somewhere to go on an errand: the market, the notice board, the well, a neighbour's door, the bakery…
   errand(v) {
-    const S = this.spots, list = [S.shopFront, S.board, S.well, S.innDoor, this.homeOf(v), S.anvil, S.shopFront];
+    const S = this.spots, list = this.village.errands ? this.village.errands.map(k => k === 'home' ? this.homeOf(v) : S[k]) : [S.shopFront, S.board, S.well, S.innDoor, this.homeOf(v), S.anvil, S.shopFront];
     const pick = list[Math.floor(Math.random() * list.length)] || S.square, a = Math.random() * TAU;
     return { x: pick.x + Math.cos(a) * 1.6, z: pick.z + Math.sin(a) * 1.6, ry: pick.ry };
   }
@@ -405,7 +480,7 @@ export class Town {
   }
   update(dt, hero, heroYaw, cam, barks) {
     const hour = this.app.sky.time % 24;
-    const first = this.hour < 0, far = Math.hypot(hero.x - this.plan.CX, hero.z - this.plan.CZ) > 260;
+    const first = this.hour < 0, far = Math.hypot(hero.x - this.plan.CX, hero.z - this.plan.CZ) > (this.village.farR || 260);
     // (while Sprig is far away everyone simply is where they should be)
     if (first || Math.floor(hour * 4) !== Math.floor(this.hour * 4)) { for (const v of this.people) v.plan(hour, first || far && !v.shown); }
     this.hour = hour;

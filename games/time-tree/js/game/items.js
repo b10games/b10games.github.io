@@ -5,7 +5,7 @@ export const CAT_NAMES = { weapons: 'Weapons', armor: 'Armor', materials: 'Mater
 export const ITEMS = {
   // things to use
   dew: { name: 'Dew Tonic', cat: 'consumables', icon: 'drop', color: '#7fe3ff', desc: 'Morning dew from the Sunpetal Meadows, bottled with a sprig of mint. Heals 45 health (R).' },
-  honeybread: { name: 'Honey Bread', cat: 'consumables', icon: 'bread', color: '#ffc861', desc: 'Still warm from Mossbrook\'s oven. Heals 25 health and fills your stamina.' },
+  honeybread: { name: 'Honey Bread', cat: 'consumables', icon: 'bread', color: '#ffc861', heal: 25, desc: 'Still warm from Mossbrook\'s oven. Heals 25 health and fills your stamina.' },
   // what creatures leave behind (for crafting and the smith)
   gloomdust: { name: 'Gloom Dust', cat: 'materials', icon: 'dust', color: '#b98bff', desc: 'What is left of a Gloomling: dark dust that glitters like a night sky. Bramble the smith can temper it.' },
   thornhide: { name: 'Thornback Hide', cat: 'materials', icon: 'hide', color: '#c9a06a', desc: 'A tough hide grown through with thorns. Good for armour that bites back.' },
@@ -13,7 +13,13 @@ export const ITEMS = {
   gloomheart: { name: 'Gloom Heart', cat: 'materials', icon: 'heart', color: '#ff6bd5', desc: 'A dark ember that still beats faintly. Found inside a Gloomling Brute.' },
   glowcap: { name: 'Glowcap', cat: 'materials', icon: 'shroom', color: '#8ff0ff', desc: 'A mushroom that glows soft blue. Grows in the damp shade of Whisperwood.' },
   heartwood: { name: 'Heartwood', cat: 'materials', icon: 'wood', color: '#e0a060', desc: 'Golden wood from a fallen branch of the Time Tree. Warm to the touch.' },
-  // seeds
+  cloudbread: { name: 'Cloudbread', cat: 'consumables', icon: 'cloudbread', color: '#fff4dc', heal: 30, desc: 'Bo\'s bread from Aerie, so light it tries to float off the plate. Heals 30 health and fills your stamina.' },
+  // the sky's materials
+  stormwool: { name: 'Stormwool', cat: 'materials', icon: 'wool', color: '#c8d8ff', desc: 'Soft grey wool from a Stormling\'s back. It crackles when you squeeze it. Mabbin the weaver of Aerie spins it into blankets.' },
+  galefeather: { name: 'Gale Feather', cat: 'materials', icon: 'feather', color: '#9fe0ff', desc: 'A long blue feather from a Gale Harrier. It still pulls a little towards the wind. Corra makes kite tails from them.' },
+  shardscale: { name: 'Shardscale', cat: 'materials', icon: 'scale', color: '#bff8ff', desc: 'A crystal scale shed by a Shardling. Light shines through it in every colour.' },
+  // seeds and sky relics
+  aria: { name: 'Aria Crystal', cat: 'sky', icon: 'crystal', color: '#8ff4ff', desc: 'A crystal that hums one long, clear note. Set it in a silent Windharp to make it sing again.' },
   timeseed: { name: 'Timeseed', cat: 'seeds', icon: 'seed', color: '#ffd66b', desc: 'A seed of the Time Tree, glowing gold. Plant it in a Root Shrine to drive the Gloom away.' },
   // story
   lantern: { name: 'Festival Lantern', cat: 'quest', icon: 'lantern', color: '#ffb05a', desc: 'A paper lantern for the Lantern Lights. Pip and Posy lost a few around the meadows.' },

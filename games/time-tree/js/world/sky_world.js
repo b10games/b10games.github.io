@@ -21,11 +21,16 @@ import { cloudCluster } from './sky.js';
 import { buildPortal } from './portal.js';
 import { buildYoungTree, buildTemple, buildWindharp, buildBridges, buildAerie, buildRookery, buildRoost, buildHollows, buildStorm, buildOrchard, buildCloudRays } from './sky_places.js';
 
-// patches of Gloom in the first days: the storm, the crystal caves, the ruins
+// patches of Gloom in the first days: the storm, the crystal caves, the ruins, and round each silent windharp
 export const ZONES = {
   storm: [940, -480, 215, 1],
   hollows: [-640, -380, 150, 0.7],
-  rookery: [-1050, 130, 125, 0.65]
+  rookery: [-1050, 130, 125, 0.65],
+  dawn: [238, -175, 60, 0.75],
+  sun: [-360, 520, 70, 0.7],
+  glass: [-780, -150, 60, 0.75],
+  gale: [735, -310, 65, 0.8],
+  gold: [760, 620, 65, 0.7]
 };
 const ZONE_IDS = Object.keys(ZONES);
 // the young Time Tree on Heartspring's hill, the Green Door at its foot (facing out over the Sky Road)
@@ -51,15 +56,15 @@ void main(){
 }`;
 // rising air: a faint spiral of light going up
 const DRAFT_VS = `varying vec2 vUv; varying vec3 vWP; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const DRAFT_FS = `uniform float uH; varying vec2 vUv; varying vec3 vWP;
+const DRAFT_FS = `uniform float uH; uniform float uGloom; varying vec2 vUv; varying vec3 vWP;
 ${GLSL_COMMON}
 void main(){
-  float s = fract(vUv.x * 3. + vUv.y * uH * 0.05 - uTime * 0.35);
+  float s = fract(vUv.x * 3. + vUv.y * uH * 0.05 - uTime * 0.35 * (1. - uGloom * 1.6));
   float band = smoothstep(0.0, 0.08, s) * smoothstep(0.22, 0.08, s);
   float fade = smoothstep(0., 0.12, vUv.y) * smoothstep(1., 0.6, vUv.y);
   // (faint from afar, clearer close by: a hint of where the air rises)
   float near = 0.35 + 0.65 * smoothstep(650., 120., length(cameraPosition - vWP));
-  gl_FragColor = vec4(vec3(0.85, 1., 0.95) * 1.3, band * fade * 0.16 * near);
+  gl_FragColor = vec4(mix(vec3(0.85, 1., 0.95) * 1.3, vec3(0.62, 0.22, 1.0), uGloom), band * fade * (0.16 + uGloom * 0.14) * near);
 }`;
 
 export class SkyEra {
@@ -180,11 +185,17 @@ export class SkyEra {
     for (const [x, z, r, top] of T.UPDRAFTS) {
       const bottom = Math.max(T.height(x, z), top - 260) - 6, h = top - bottom;
       const g = new THREE.CylinderGeometry(r * 0.8, r, h, 24, 1, true); g.translate(0, h / 2, 0);
-      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: DRAFT_VS, fragmentShader: DRAFT_FS, uniforms: Object.assign({ uH: { value: h } }, U), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending }));
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: DRAFT_VS, fragmentShader: DRAFT_FS, uniforms: Object.assign({ uH: { value: h }, uGloom: { value: 0 } }, U), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending }));
       m.position.set(x, bottom, z); m.renderOrder = 5; this.scene.add(m);
-      fx.emitter({ kind: 'mote', x, y: bottom + 4, z, rate: 9, r: r * 0.7, speed: 3, up: 3.5, out: 0.15, dy: h * 0.6, range: 420 });
-      this.drafts.push({ x, z, r, top, bottom, m });
+      const em = fx.emitter({ kind: 'mote', x, y: bottom + 4, z, rate: 9, r: r * 0.7, speed: 3, up: 3.5, out: 0.15, dy: h * 0.6, range: 420 });
+      this.drafts.push({ x, z, r, top, bottom, m, em });
     }
+  }
+  // the Gloom choking (1) or freeing (0) a column of rising air
+  setDraftGloom(i, k) {
+    T.DRAFT_GLOOM[i] = k; const D = this.drafts && this.drafts[i]; if (!D) return;
+    D.m.material.uniforms.uGloom.value = k;
+    D.em.kind = k > 0.5 ? 'gloommote' : 'mote'; D.em.up = k > 0.5 ? -1.2 : 3.5; D.em.rate = k > 0.5 ? 5 : 9;
   }
   // ---------- what the map needs ----------
   async bakeMap() {
@@ -221,12 +232,11 @@ export class SkyEra {
         F('village', 'Aerie', B.aerie.x, B.aerie.z, 'village', { sub: 'The village above the clouds' }),
         F('temple', 'Temple of First Light', B.temple.x, B.temple.z, 'ruins'),
         F('rookery', 'The Old Rookery', B.rookery.x, B.rookery.z, 'ruins'),
-        F('roost', 'Nimbus\'s Roost', B.roost.x, B.roost.z, 'boss', { sub: 'The cloud dragons\' nest' }),
-        F('hollows', 'Crystal Hollows', B.hollows.x, B.hollows.z, 'cave', { sub: 'Sealed for now' }),
+        F('roost', 'Nimbus\'s Roost', B.roost.x, B.roost.z, 'nest', { sub: 'The cloud dragons\' nest' }),
+        F('hollows', 'Crystal Hollows', B.hollows.x, B.hollows.z, 'cave', { sub: 'Where the glass grows' }),
         F('storm', 'Stormcrown', B.storm.x, B.storm.z, 'vortex', { sub: 'A storm that never ends' }),
         F('orchard', 'The Orchard', B.orchard.x, B.orchard.z, 'farm'),
-        F('cascade', 'The Cascades', B.cascade.x, B.cascade.z, 'fall'),
-        ...HARPS.map(([id]) => F(id, 'Windharp', B[id].x, B[id].z, 'harp', { sub: () => this.harps[id] && this.harps[id].singing ? 'Singing again' : 'Silent: its crystal is gone' }))
+        F('cascade', 'The Cascades', B.cascade.x, B.cascade.z, 'fall')
       ]
     };
   }
@@ -300,6 +310,7 @@ export class SkyEra {
   camFloor(x, y, z) { const h = T.islandAt(x, z); if (!h) return -1e9; return y > T.bottomOf(h.I, h.u) - 0.5 ? T.topOf(h.I, x, z, h.u) : -1e9; }
   solidAt(x, y, z) { const h = T.islandAt(x, z); if (!h) return false; return y < T.topOf(h.I, x, z, h.u) && y > T.bottomOf(h.I, h.u); }
   liftAt(x, y, z) { return T.liftAt(x, y, z); }
+  draftAt(x, z) { return T.draftAt(x, z); }
   // ground Sprig can safely be put back on after a fall (not too near an edge)
   isSafe(x, z) { const h = T.islandAt(x, z); return !!h && h.u < 0.86; }
   // what drifts in the air here
