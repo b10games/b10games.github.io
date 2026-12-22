@@ -210,8 +210,34 @@ Rarities: Common, Uncommon, Rare, Epic, Legendary. Fusion:
 - 3 Rare = 1 Epic
 - 2 Epic = 1 Legendary
 
-The fusion screen shows what you will get before you fuse, and warns before using armor you are wearing. Sets give
-bonuses, and pieces can resist the Gloom, fire, frost or storm.
+Each piece has a slot (head, chest, legs, feet), a set and a rarity. Its armour grows with the rarity (x1, x1.45,
+x2, x2.7, x3.6), and so does the number of extra lines it rolls (none on a Common, four on a Legendary): health,
+stamina, attack, speed, and resistance to each age's own harm (Gloom in the forest, Storm in the isles, Glitch in
+the city). Higher rarities also look finer on the bean: plain cloth on a Common, the set's trim on an Uncommon,
+gems on a Rare, glowing seams on an Epic, gold on a Legendary.
+
+Eight sets, each with a 2-piece and a 4-piece bonus and its own look:
+
+| Set | Age | 2 pieces | 4 pieces |
+|---|---|---|---|
+| Wanderer | forest | +20 stamina | heal out of a fight |
+| Thornguard | forest | +10% attack | thorns: a third of each blow hits back |
+| Glimmerhorn (Gloamhorn's gift) | forest | +8% speed | every hit heals a little |
+| Windwalker | sky | gliding costs half | a third jump in the air |
+| Stormguard | sky | +15% storm resistance | the charged spin hits half again as hard |
+| First Light | sky | +20 health | once a fight, a knock-out blow leaves 1 health |
+| Runner | city | +10% speed | boosting on the board, the car and the steed costs half |
+| Guardian (AEGIS's gift) | city | +15% glitch resistance | a shield of hard light blocks one blow every 20 seconds |
+
+Where armour comes from: creatures sometimes leave a piece behind (a beam of light in its rarity's colour marks it;
+big creatures more often and better), each boss gives an Epic piece of its own set when freed (and its set can drop
+afterwards), jobs and quests pay pieces, beating Vesper's time over the Sky Rings pays an Epic, and 32 old chests are
+hidden in the three ages (12 in the forest, 10 in the isles, 10 in the city; the Armor page has a riddle for each).
+
+The Armor page (G, or from the Bag) shows the bean in what it wears, the four slots, the totals and set bonuses,
+every piece with a comparison against the worn one, and fusion: pick the base piece, add the others of the same
+rarity (or fill with spares), and the result is shown exactly before it is made. Locked pieces never go in, and worn
+pieces only after a clear red warning and a second click.
 
 ## Bosses
 

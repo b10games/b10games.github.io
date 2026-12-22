@@ -70,11 +70,15 @@ export class Player {
     if (this.mode === 'dash' && this.iframes > 0 && this.g.combat) { this.g.combat.timeSlip(from); return false; }
     if (this.iframes > 0 || this.mode === 'ko' || this.g.god) return false;
     if (this.armorK) dmg = Math.max(1, Math.round(dmg * this.armorK));
+    // (Guardian armour: a shield of hard light takes the whole blow)
+    const G = this.g.gear; if (G && G.beforeHurt(dmg) === 0) { this.iframes = 0.5; return false; }
     if (this.action && this.action.cancel && !this.action.superArmor) this.action.cancel();
     this.hp = Math.max(0, this.hp - dmg); this.iframes = 0.7; this.rig.flash = 0.3; this.rig.kick(-0.25);
     if (from && !this.ride) { const dx = this.pos.x - from.x, dz = this.pos.z - from.z, l = Math.hypot(dx, dz) || 1; this.vel.x = dx / l * knock; this.vel.z = dz / l * knock; this.vel.y = Math.max(this.vel.y, 4); this.ground = false; }
     this.inCombat = true; this.combatT = 6;
     this.g.cam.shake(0.35); this.g.bus && this.g.bus.emit('hurt', { dmg, from });
+    if (G) G.afterHurt(dmg, from);
+    if (this.hp <= 0 && G && G.lastStand()) this.hp = 1;
     if (this.hp <= 0) { if (this.ride) this.ride.thrown(); this.mode = 'ko'; this.forceMode = null; this.g.onKO && this.g.onKO(); }
     return true;
   }
@@ -140,7 +144,7 @@ export class Player {
       // ---------- running ----------
       this.sprinting = ctl && I.held('ShiftLeft') && wl > 0.1 && this.ground && !busy && this.tired <= 0 && this.st > 0 && this.mode === 'ground';
       if (this.sprinting) this.useSt(dt * 13);
-      let target = (this.sprinting ? SPRINT : (ctl && I.held('AltLeft') ? WALK : RUN)) * Math.min(1, wl);
+      let target = (this.sprinting ? SPRINT : (ctl && I.held('AltLeft') ? WALK : RUN)) * Math.min(1, wl) * (this.spdK || 1);
       if (busy) target *= this.action.moveK ?? 0.15;
       if (this.mode === 'glide') {
         // rising air (an updraft) lifts the leaf, and gliding in it hardly tires
@@ -161,7 +165,7 @@ export class Player {
           v.x = damp(v.x, fx * GLIDE_SPEED, 2.2, dt); v.z = damp(v.z, fz * GLIDE_SPEED, 2.2, dt);
         }
         v.y = damp(v.y, -GLIDE_FALL + lift, lift > 0 ? 2.2 : 5, dt);
-        if (!this.useSt(dt * (lift > 1 ? 0.6 : 3.5)) || !(ctl && I.held('Space'))) { this.mode = 'air'; this.rig.kick(0.12); }
+        if (!this.useSt(dt * (lift > 1 ? 0.6 : 3.5) * (this.glideK || 1)) || !(ctl && I.held('Space'))) { this.mode = 'air'; this.rig.kick(0.12); }
       } else {
         const accel = this.ground ? (target > this.speed ? 15 : 18) : 3.2;
         v.x = damp(v.x, wish.x * target, accel, dt); v.z = damp(v.z, wish.z * target, accel, dt);
@@ -182,10 +186,10 @@ export class Player {
         if (this.coyote > 0 && this.jumps === 0) {
           this.jumpBuf = 0; v.y = JUMP; this.ground = false; this.coyote = 0; this.jumps = 1; this.mode = 'air';
           this.rig.kick(0.35); g.fx && g.fx.burst('dust', p.x, p.y + 0.1, p.z, 6, 1.6, { up: 0 }); g.bus && g.bus.emit('jump');
-        } else if (!this.ground && this.jumps < 2 && this.mode !== 'glide') {
-          this.jumpBuf = 0; v.y = JUMP2; this.jumps = 2; this.rig.flip = 1; this.rig.kick(0.3); this.mode = 'air';
+        } else if (!this.ground && this.jumps < 2 + (this.extraJumps || 0) && this.mode !== 'glide') {
+          this.jumpBuf = 0; v.y = JUMP2; this.jumps = Math.max(2, this.jumps + 1); this.rig.flip = 1; this.rig.kick(0.3); this.mode = 'air';
           g.fx && g.fx.ring('magic', p.x, p.y + 0.2, p.z, 0.5, 12, 2.5, { vy: -0.5 }); g.bus && g.bus.emit('jump2');
-        } else if (!this.ground && this.jumps >= 2 && this.mode === 'air' && this.st > 5 && this.tired <= 0) {
+        } else if (!this.ground && this.jumps >= 2 + (this.extraJumps || 0) && this.mode === 'air' && this.st > 5 && this.tired <= 0) {
           this.jumpBuf = 0; this.mode = 'glide'; v.y = Math.max(v.y, -3); this.rig.kick(0.2); g.bus && g.bus.emit('glide');
         }
       }

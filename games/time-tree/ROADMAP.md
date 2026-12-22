@@ -114,8 +114,10 @@ Still to do:
 
 - [ ] More regions, enemies and bosses (beetle, storm roc, the Dark King)
 - [ ] More weapons (elemental and plain, rare dark ones)
-- [ ] Armor with five rarities and fusion (5 Common = 1 Uncommon, 4 Uncommon = 1 Rare, 3 Rare = 1 Epic,
-      2 Epic = 1 Legendary), sets and resistances
+- [x] Armor with five rarities and fusion (5 Common = 1 Uncommon, 4 Uncommon = 1 Rare, 3 Rare = 1 Epic,
+      2 Epic = 1 Legendary): eight sets with 2- and 4-piece bonuses and their own looks on the bean, resistance to
+      each age's harm, drops from creatures, boss pieces, quest rewards, 32 hidden chests, the Armor page (G) with
+      the turning bean, comparisons and the fusion bench, and sounds for all of it
 - [ ] More steeds: beetle, owl, the cloud dragon Nimbus
 - [ ] Dungeons, puzzles, races, crafting and building
 - [ ] More villages, villagers and side quests in every age

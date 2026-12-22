@@ -484,8 +484,59 @@ Object.assign(S, {
     add(out, twinkle(r, 2.0, 24, 2500, 9000, 1.2), 0.3, 0.35);
     return out; }
 });
+// armour: finding it (a chime that grows grander with its rarity), wearing it, locking it, fusing it, chests,
+// and the sets' own moments (the shield of hard light, the last stand, thorns)
+Object.assign(S, {
+  armorGet: (r) => mix(1.3, [[arp([74, 81], 0.07, 1.3, 0.8, 0.6), 0, 0.6], [mul(hp(noise(0.25, r), 2500), ad(0.004, 0.1)), 0, 0.22], [modes(0.6, 700 + r() * 120, [[1, 0.5, 0.3], [2.41, 0.3, 0.2], [3.93, 0.2, 0.12]]), 0.03, 0.32]]),
+  armorRare: (r) => mix(1.8, [[arp([74, 78, 81, 86], 0.07, 1.8, 1.0, 0.5), 0, 0.7], [twinkle(r, 1.3, 14, 3000, 9000, 0.5), 0.15, 0.32], [modes(0.7, 760, [[1, 0.5, 0.35], [2.41, 0.3, 0.22], [3.93, 0.2, 0.14]]), 0, 0.28]]),
+  armorEpic: (r) => { const d = 2.4, out = buf(d);
+    add(out, arp([69, 74, 78, 81, 86], 0.08, 2.2, 1.3, 0.5), 0, 0.7);
+    for (const [m, g] of [[62, 0.07], [69, 0.05], [74, 0.04]]) add(out, mul(saws(2.0, midi(m), r, 5, 0.009), swell(0.35, 1.3)), 0.08, g);
+    add(out, twinkle(r, 1.8, 22, 2500, 9000, 1.0), 0.2, 0.32); add(out, thump(0.6, 130, 55, 0.35), 0, 0.35);
+    return out; },
+  armorLegend: (r) => { const d = 3.4, out = buf(d);
+    add(out, thump(0.9, 110, 40, 0.6), 0, 0.5); add(out, whoosh(r, 1.0, [[0, 300], [1.0, 7000]], 2), 0, 0.3);
+    [62, 66, 69, 74, 78, 81, 86, 90].forEach((m, i) => add(out, bell(2.6, midi(m), 2.0), 0.05 + i * 0.07, 0.3));
+    for (const [m, g] of [[50, 0.06], [62, 0.07], [66, 0.05], [69, 0.05], [74, 0.04]]) add(out, mul(saws(3.0, midi(m), r, 6, 0.008), swell(0.6, 2.0)), 0.1, g);
+    add(out, twinkle(r, 2.8, 40, 2500, 10000, 2.0), 0.3, 0.38);
+    return out; },
+  armorDrop: (r) => mix(1.8, [[whoosh(r, 0.8, [[0, 400], [0.8, 5000]], 2), 0, 0.4], [thump(0.5, 170, 60, 0.3), 0.22, 0.5], [bell(1.4, midi(81), 1.2), 0.25, 0.38], [twinkle(r, 1.3, 12, 3000, 9000, 0.7), 0.22, 0.3]]),
+  armorOn: (r) => mix(0.6, [[mul(bp(noise(0.3, r), 1700, 1.1), ad(0.01, 0.14)), 0, 0.5], [modes(0.4, 1150 + r() * 200, [[1, 0.5, 0.12], [2.7, 0.3, 0.08]]), 0.11, 0.42], [modes(0.3, 1500 + r() * 200, [[1, 0.4, 0.06], [2.2, 0.2, 0.04]]), 0.19, 0.3]]),
+  armorOff: (r) => mix(0.6, [[modes(0.3, 1100 + r() * 150, [[1, 0.45, 0.08], [2.5, 0.25, 0.05]]), 0, 0.4], [mul(bp(noise(0.35, r), glide(2200, 900, 0.3), 1.0), ad(0.02, 0.18)), 0.06, 0.5]]),
+  armorLock: (r) => mix(0.4, [[modes(0.25, 2300, [[1, 0.6, 0.035], [1.52, 0.3, 0.025]]), 0, 0.6], [modes(0.25, 1600, [[1, 0.5, 0.04]]), 0.06, 0.5], [thump(0.15, 220, 120, 0.06), 0.06, 0.25]]),
+  fuseIn: (r) => mix(0.9, [[bell(0.8, midi(83 + Math.floor(r() * 3)), 0.6, 2.0, 1.2), 0, 0.5], [modes(0.4, 1800 + r() * 300, [[1, 0.4, 0.1], [2.1, 0.2, 0.06]]), 0, 0.3]]),
+  fuseOut: (r) => mix(0.6, [[bell(0.6, midi(74), 0.4, 2.0, 0.8), 0, 0.4], [whoosh(r, 0.35, [[0, 3000], [0.35, 600]], 1.6), 0, 0.4]]),
+  fuseGo: (r) => { const d = 1.9, out = buf(d);
+    add(out, whoosh(r, 1.2, [[0, 250], [1.0, 5000], [1.2, 9000]], 2.5, ahd(1.0, 0.05, 0.25)), 0, 0.6);
+    add(out, mul(osc(1.15, glide(110, 660, 1.05), 'saw'), t => Math.min(1, t / 1.05) * (t < 1.05 ? 1 : Math.exp(-(t - 1.05) * 40))), 0, 0.07);
+    add(out, mul(osc(1.15, glide(220, 1320, 1.05), 'tri'), t => Math.min(1, t / 1.05) * (t < 1.05 ? 1 : Math.exp(-(t - 1.05) * 40))), 0, 0.08);
+    add(out, twinkle(r, 1.0, 16, 2000, 8000, 0.9), 0.1, 0.22);
+    return out; },
+  armorFused: (r) => { const d = 3.0, out = buf(d);
+    add(out, modes(1.6, 420, [[1, 0.6, 1.2], [2.76, 0.4, 0.8], [5.4, 0.3, 0.5], [8.9, 0.2, 0.3]]), 0, 0.5);
+    add(out, thump(0.7, 120, 45, 0.4), 0, 0.6); add(out, mul(hp(noise(0.3, r), 3000), ad(0.001, 0.08)), 0, 0.3);
+    [74, 78, 81, 86, 90].forEach((m, i) => add(out, bell(2.2, midi(m), 1.7), 0.08 + i * 0.06, 0.3));
+    for (const [m, g] of [[62, 0.06], [69, 0.05], [78, 0.04]]) add(out, mul(saws(2.4, midi(m), r, 5, 0.008), swell(0.4, 1.6)), 0.15, g);
+    add(out, twinkle(r, 2.4, 30, 2500, 10000, 1.6), 0.15, 0.35);
+    return out; },
+  chestOpen: (r) => { const d = 2.4, out = buf(d);
+    add(out, modes(0.25, 1500, [[1, 0.5, 0.04], [2.3, 0.3, 0.03]]), 0, 0.5);
+    add(out, mul(bp(noise(0.55, r, 'brown'), glide(260, 760, 0.5), 7), ahd(0.06, 0.28, 0.2)), 0.05, 0.9);
+    add(out, thump(0.4, 150, 70, 0.22), 0.38, 0.4);
+    add(out, arp([74, 78, 81, 85, 86, 90], 0.055, 1.8, 1.1, 0.45), 0.42, 0.6);
+    add(out, twinkle(r, 1.6, 24, 2500, 9500, 1.0), 0.42, 0.35);
+    return out; },
+  gearShield: (r) => mix(1.0, [[bell(0.9, midi(93), 0.6, 1.41, 2), 0, 0.45], [modes(0.7, 2300, [[1, 0.4, 0.3], [1.73, 0.3, 0.25], [2.9, 0.2, 0.2]]), 0, 0.4], [mul(hp(noise(0.3, r), 4000), ad(0.002, 0.08)), 0, 0.3], [thump(0.3, 200, 90, 0.15), 0, 0.3]]),
+  gearShieldUp: (r) => mix(1.1, [[mul(osc(0.9, glide(300, 600, 0.6), 'tri'), swell(0.55, 0.35)), 0, 0.22], [bell(0.8, midi(81), 0.7), 0.5, 0.3], [twinkle(r, 0.6, 8, 3000, 8000, 0.4), 0.45, 0.2]]),
+  gearStand: (r) => { const d = 2.4, out = buf(d);
+    add(out, thump(0.8, 100, 40, 0.5), 0, 0.55); add(out, whoosh(r, 0.8, [[0, 500], [0.8, 4000]], 2), 0, 0.3);
+    [62, 69, 74, 78].forEach((m, i) => add(out, bell(2.0, midi(m), 1.6), 0.05 + i * 0.05, 0.32));
+    for (const [m, g] of [[62, 0.06], [66, 0.05], [69, 0.05]]) add(out, mul(saws(2.0, midi(m), r, 5, 0.008), swell(0.3, 1.4)), 0.05, g);
+    return out; },
+  gearThorns: (r) => mix(0.45, [[mul(hp(noise(0.2, r), 3000), ad(0.001, 0.05)), 0, 0.5], [modes(0.35, 900 + r() * 200, [[1, 0.5, 0.06], [2.3, 0.3, 0.04], [3.7, 0.2, 0.03]]), 0, 0.42], [thump(0.15, 260, 120, 0.06), 0, 0.3]])
+});
 const LOOPS = new Set(['boardHum', 'larkHum']);
-const VERSIONS = { larkHum: 1, larkWake: 1, larkIn: 1, larkOut: 1, larkHonk: 1, larkCall: 1, larkArrive: 2, ringsDone: 1, boardHum: 1, boardBuild: 1, boardFloat: 1, boardCrouch: 1, boardOn: 2, boardOff: 2, boardBoost: 2, boardWinded: 1, aegisRumble: 1, aegisRise: 1, aegisEye: 1, hexWall: 1, lanceCharge: 2, lanceThrust: 2, shieldRush: 1, shieldBlock: 3, aegisShock: 1, hexThrow: 3, hexBurst: 3, beamCharge: 1, eyeBeam: 1, lanceSweep: 2, thrusters: 1, overload: 1, breach: 1, powerDown: 1, holo: 1, byteChirp: 4, byteScan: 1, memory: 1, lockOn: 2, laser: 3, mgrowl: 2, blink: 2, pixelBurst: 2, glitch: 3, servo: 2, robotDown: 2, clank: 4, alert: 2, cellStart: 1, cellSet: 1, relayRing: 2, relayOn: 1, cityLit: 1, i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
+const VERSIONS = { armorLegend: 1, armorEpic: 1, armorFused: 1, chestOpen: 1, gearStand: 1, fuseGo: 1, armorRare: 2, armorDrop: 2, gearShieldUp: 1, larkHum: 1, larkWake: 1, larkIn: 1, larkOut: 1, larkHonk: 1, larkCall: 1, larkArrive: 2, ringsDone: 1, boardHum: 1, boardBuild: 1, boardFloat: 1, boardCrouch: 1, boardOn: 2, boardOff: 2, boardBoost: 2, boardWinded: 1, aegisRumble: 1, aegisRise: 1, aegisEye: 1, hexWall: 1, lanceCharge: 2, lanceThrust: 2, shieldRush: 1, shieldBlock: 3, aegisShock: 1, hexThrow: 3, hexBurst: 3, beamCharge: 1, eyeBeam: 1, lanceSweep: 2, thrusters: 1, overload: 1, breach: 1, powerDown: 1, holo: 1, byteChirp: 4, byteScan: 1, memory: 1, lockOn: 2, laser: 3, mgrowl: 2, blink: 2, pixelBurst: 2, glitch: 3, servo: 2, robotDown: 2, clank: 4, alert: 2, cellStart: 1, cellSet: 1, relayRing: 2, relayOn: 1, cityLit: 1, i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
 export const NAMES = Object.keys(S);
 export function cook(name, sr = 32000) {
   SR = sr;

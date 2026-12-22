@@ -189,7 +189,7 @@ export class Riding {
         yaw = Math.atan2(wish.x, wish.z);
         const gallop = I.held('ShiftLeft') && this.winded <= 0 && this.spirit > 0 && !this.swimming;
         want = (gallop ? D.gallop : I.held('AltLeft') ? D.walk : D.trot) * Math.min(1, wl);
-        if (gallop) { this.spirit = Math.max(0, this.spirit - D.gallopCost * dt); this.spiritWait = 0.8; if (this.spirit <= 0) { this.winded = 1.6; app.bus.emit('steedWinded'); } }
+        if (gallop) { this.spirit = Math.max(0, this.spirit - D.gallopCost * (app.player.rideK || 1) * dt); this.spiritWait = 0.8; if (this.spirit <= 0) { this.winded = 1.6; app.bus.emit('steedWinded'); } }
         this.galloping = gallop;
       } else this.galloping = false;
       if (I.pressed('Space')) jump = true;

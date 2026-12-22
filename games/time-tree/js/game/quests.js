@@ -105,6 +105,7 @@ export class Quests {
     if (R.amber) g.prog.amber += R.amber;
     for (const k in R.items || {}) g.prog.items[k] = (g.prog.items[k] || 0) + R.items[k];
     const bits = []; if (R.amber) bits.push(R.amber + ' Amber'); for (const k in R.items || {}) bits.push(R.items[k] + '× ' + (ITEMS[k] ? ITEMS[k].name : k));
+    for (const w of (g.gear ? g.gear.questReward(id) : [])) bits.push(w);
     g.hud.questBanner(Q.kind === 'main' ? 'QUEST COMPLETE' : 'JOB DONE', Q.title, bits.join(' · '));
     g.bus.emit('questDone', { id });
     if (g.prog.track === id) g.prog.track = null;

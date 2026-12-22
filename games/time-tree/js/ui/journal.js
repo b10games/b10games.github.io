@@ -12,10 +12,13 @@ import { QUESTS, fmt } from '../game/quests.js';
 import { NAMES } from '../game/story.js';
 import { ZONE_NAMES } from '../game/restore.js';
 import { buildMapArt, gloomLayer, fogLayer } from './mapart.js';
+import { Armory } from './armory.js';
+import * as AR from '../game/armor.js';
+import { slotGlyph } from '../game/gear.js';
 
 const $ = id => document.getElementById(id);
-const TABS = [['map', 'Map', 'M'], ['quests', 'Quests', 'J'], ['bag', 'Bag', 'I'], ['settings', 'Settings', '']];
-const KEYTAB = { KeyM: 'map', KeyJ: 'quests', KeyI: 'bag' };
+const TABS = [['map', 'Map', 'M'], ['quests', 'Quests', 'J'], ['bag', 'Bag', 'I'], ['armor', 'Armor', 'G'], ['settings', 'Settings', '']];
+const KEYTAB = { KeyM: 'map', KeyJ: 'quests', KeyI: 'bag', KeyG: 'armor' };
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // little pictures for things in the bag
@@ -73,6 +76,7 @@ export class Journal {
           </section>
           <section class="jPage" id="jp-quests"><div class="qList" id="jqList"></div><div class="qDetail" id="jqDetail"></div></section>
           <section class="jPage" id="jp-bag"><div class="bagSide" id="jbSide"></div><div class="bagMain"><div class="bagCats" id="jbCats"></div><div class="bagGrid" id="jbGrid"></div></div><div class="bagInfo" id="jbInfo"></div></section>
+          <section class="jPage" id="jp-armor"></section>
           <section class="jPage" id="jp-settings"><div class="setCol" id="jsCol"></div><div class="keysCol" id="jsKeys"></div></section>
         </div>
       </div>`;
@@ -85,6 +89,7 @@ export class Journal {
     this.mapEvents();
     $('jmCentre').onclick = () => { const P = app.player.pos; this.view.cx = P.x; this.view.cz = P.z; this.dirty = true; };
     this.qSel = null; this.bagCat = 'all'; this.bagSel = null;
+    this.armory = new Armory(app, $('jp-armor'));
   }
 
   // ---------- open, close, pages ----------
@@ -102,7 +107,7 @@ export class Journal {
   }
   close() {
     if (!this.isOpen) return;
-    const app = this.app; this.isOpen = false;
+    const app = this.app; this.isOpen = false; if (this.tab === 'armor') this.armory.hide();
     this.el.classList.remove('on'); this.el.classList.add('hidden'); this.hideAsk();
     app.bus.emit('journal', { open: false });
     if (app.hud) app.hud.root.classList.remove('cine');
@@ -110,6 +115,7 @@ export class Journal {
     app.state = 'play'; app.input.wantLock = true; app.input.lock();
   }
   setTab(tab) {
+    if (this.tab === 'armor' && tab !== 'armor') this.armory.hide();
     this.tab = tab;
     this.el.querySelectorAll('.jTab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     this.el.querySelectorAll('.jPage').forEach(p => p.classList.toggle('on', p.id === 'jp-' + tab));
@@ -117,12 +123,15 @@ export class Journal {
     if (tab === 'map') { this.mapInfo(); this.dirty = true; this.ensureArt(); }
     if (tab === 'quests') this.renderQuests();
     if (tab === 'bag') this.renderBag();
+    if (tab === 'armor') this.armory.render();
     if (tab === 'settings') this.renderSettings();
   }
   // every frame while open (keys; the map's moving bits)
   update(dt) {
     const I = this.app.input;
-    if (I.pressed('Escape')) { this.close(); return; }
+    // (Escape first leaves fusion, then closes the book)
+    if (I.pressed('Escape')) { if (this.tab === 'armor' && this.armory.mode === 'fuse') { this.armory.endFuse(); return; } this.close(); return; }
+    if (this.tab === 'armor') this.armory.update(dt);
     for (const k in KEYTAB) if (I.pressed(k)) { if (this.tab === KEYTAB[k]) this.close(); else this.setTab(KEYTAB[k]); return; }
     if (I.pressed('Tab')) { const i = TABS.findIndex(t => t[0] === this.tab); this.setTab(TABS[(i + 1) % TABS.length][0]); return; }
     if (this.tab === 'map') {
@@ -237,6 +246,8 @@ export class Journal {
     if (S.pin) out.push({ kind: 'pin', x: S.pin[0], z: S.pin[1], r: 10, name: 'Your pin', sub: 'Right-click it to take it away' });
     const m = app.riding && app.riding.mount;
     if (app.riding && app.riding.mapMarks) for (const k of app.riding.mapMarks()) out.push(k);
+    if (app.chests) for (const k of app.chests.mapMarks()) out.push(k);
+    if (app.gear) for (const k of app.gear.mapMarks()) out.push(k);
     if (m && !m.noMap && !app.player.ride) out.push({ kind: 'steed', x: m.pos.x, z: m.pos.z, r: 10, name: 'Glimmerhorn', sub: 'Press H to call him' });
     out.push({ kind: 'hero', x: app.player.pos.x, z: app.player.pos.z, r: 12, rot: Math.PI - app.player.yaw, name: 'Sprig', sub: app.player.ride ? (app.player.ride.icon === 'car' ? 'Flying the Lark' : app.player.ride.icon === 'board' ? 'Riding Sparrow' : 'Riding Glimmerhorn') : 'You are here' });
     return out;
@@ -329,6 +340,7 @@ export class Journal {
       return '';
     }).join('') + (!q.done && q.step < QD.steps.length - 1 ? '<li class="later">…</li>' : '');
     const R = QD.reward || {}, rw = []; if (R.amber) rw.push(`${R.amber} Amber`); for (const k in R.items || {}) rw.push(`${R.items[k]}× ${ITEMS[k] ? ITEMS[k].name : k}`);
+    if (app.gear) for (const a of app.gear.questArmor(id)) rw.push(`<span style="color:${a.color}">${a.rarity[0].toUpperCase() + a.rarity.slice(1)} ${esc(a.name)}</span>`);
     const w = !q.done && QD.steps[q.step] && QD.steps[q.step].where ? QD.steps[q.step].where(app) : null;
     D.innerHTML = `<small class="qKind">${QD.kind === 'main' ? 'Main quest' : 'Job' + (giver ? ' for ' + esc(giver.name) : '')}</small>
       <h3>${esc(QD.title)}</h3><p class="qDesc">${fmt(QD.desc || '')}</p>
@@ -348,12 +360,15 @@ export class Journal {
     // the hero's gear
     const W = { sproutblade: { name: 'Sproutblade', desc: 'A wooden blade with a living sprout in its hilt. Bramble woke it with a spark of the Heartling. Three quick cuts, a charged spin (hold the right button), and the Bramble Line (Q) that roots Gloom creatures to the spot.', stats: [['Damage', '14 to 34'], ['Element', 'Bloom'], ['Charged', 'Spin, 46']] } };
     const wp = W[S.weapon] || { name: S.weapon, desc: '', stats: [] };
-    const slot = (k, n) => `<div class="aSlot"><i></i><span>${n}</span><small>${S.equip && S.equip[k] ? esc(S.equip[k]) : 'Empty'}</small></div>`;
+    const WN = AR.worn(S), slot = (k, n) => { const p = WN[k]; return p ? `<div class="aSlot on" style="--c:${AR.RARITY[p.rarity].color}"><i>${slotGlyph(k)}</i><span>${n}</span><small>${esc(AR.pieceName(p))}</small></div>` : `<div class="aSlot"><i>${slotGlyph(k)}</i><span>${n}</span><small>Empty</small></div>`; };
+    const nA = (S.armor || []).length, AT = AR.totals(S);
     $('jbSide').innerHTML = `
       <div class="money"><div>${ICON.amber}<b>${S.amber}</b><span>Amber</span></div><div>${ICON.seed}<b>${S.items.timeseed || 0}</b><span>Timeseeds</span></div></div>
       <h4>Weapon</h4><div class="wCard"><div class="wPic">${ICON.sword}</div><div><b>${esc(wp.name)}</b><span>${wp.stats.map(([a, b]) => `${a} <em>${b}</em>`).join(' · ')}</span></div></div>
       <h4>Armor</h4><div class="aSlots">${slot('head', 'Head')}${slot('chest', 'Chest')}${slot('legs', 'Legs')}${slot('feet', 'Feet')}</div>
-      <p class="aNote">No armor found yet.</p>`;
+      <p class="aNote">${nA ? `${nA} piece${nA > 1 ? 's' : ''} carried · armour <b>${AT.armor}</b>` : 'No armour found yet. Creatures sometimes leave a piece behind, and old chests hide better ones.'}</p>
+      <button class="jBtn bagArmorBtn" id="jbArmor">Armor and fusion <kbd>G</kbd></button>`;
+    $('jbArmor').onclick = () => { app.bus.emit('uiClick'); this.setTab('armor'); };
     // the bags
     const have = Object.keys(S.items).filter(k => S.items[k] > 0 && ITEMS[k]);
     const cats = ['all', ...['consumables', 'materials', 'seeds', 'sky', 'quest', 'collectibles'].filter(c => have.some(k => ITEMS[k].cat === c))];
@@ -405,7 +420,7 @@ export class Journal {
     $('jsVol').onchange = () => app.bus.emit('uiClick');
     $('jsMus').oninput = (e) => { st.music = +e.target.value; $('jsMusV').textContent = Math.round(st.music * 100) + '%'; app.applySettings(); };
     $('jsSave').onclick = () => { app.save(); $('jsSaved').textContent = 'Saved.'; app.bus.emit('uiClick'); };
-    const K = [['W A S D', 'Walk'], ['Mouse', 'Look around'], ['Space', 'Jump · again in the air to jump twice · hold to glide'], ['Shift', 'Dash · hold to sprint'], ['Left button', 'Attack (keep clicking for a combo)'], ['Right button', 'Hold for a charged spin'], ['Q', 'Bramble Line: roots Gloom creatures'], ['R', 'Drink a Dew Tonic'], ['E', 'Talk · read · plant · rest · ride · climb down'], ['H', 'Call Glimmerhorn'], ['B', 'Ask Byte for a hint (in Neon City, once Byte goes with you)'], ['M', 'Map'], ['J', 'Quests'], ['I', 'Bag'], ['Esc', 'Menu · skip a film · close this book']];
+    const K = [['W A S D', 'Walk'], ['Mouse', 'Look around'], ['Space', 'Jump · again in the air to jump twice · hold to glide'], ['Shift', 'Dash · hold to sprint'], ['Left button', 'Attack (keep clicking for a combo)'], ['Right button', 'Hold for a charged spin'], ['Q', 'Bramble Line: roots Gloom creatures'], ['R', 'Drink a Dew Tonic'], ['E', 'Talk · read · plant · rest · ride · climb down'], ['H', 'Call Glimmerhorn (Sparrow in Neon City)'], ['B', 'Ask Byte for a hint (in Neon City, once Byte goes with you)'], ['C', 'Call the Lark (in Neon City, once it flies again)'], ['M', 'Map'], ['J', 'Quests'], ['I', 'Bag'], ['G', 'Armor: wear, compare and fuse'], ['Esc', 'Menu · skip a film · close this book']];
     $('jsKeys').innerHTML = `<h4>Keys</h4><table>${K.map(([k, d]) => `<tr><td><kbd>${k}</kbd></td><td>${d}</td></tr>`).join('')}</table>`;
   }
 }
@@ -478,6 +493,18 @@ export function glyph(ctx, kind, x, y, s, o = {}) {
       break;
     }
     case 'steed': token(ctx, s, '#fff4d6', '#6a4010'); ctx.shadowColor = 'transparent'; antlers(ctx, s, '#8a5a1a'); break;
+    case 'chest': {
+      token(ctx, s, '#ffe6a0', '#6a4010'); ctx.shadowColor = 'transparent'; ctx.fillStyle = '#6a4010';
+      ctx.beginPath(); ctx.roundRect(-s * 0.46, -s * 0.08, s * 0.92, s * 0.5, s * 0.08); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-s * 0.46, -s * 0.12); ctx.quadraticCurveTo(0, -s * 0.66, s * 0.46, -s * 0.12); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd66b'; ctx.fillRect(-s * 0.08, -s * 0.2, s * 0.16, s * 0.26);
+      break;
+    }
+    case 'armor': {
+      const c = o.color || '#ffffff'; token(ctx, s, '#141a2a', c); ctx.shadowColor = 'transparent'; ctx.fillStyle = c;
+      ctx.beginPath(); ctx.moveTo(0, -s * 0.56); ctx.lineTo(s * 0.44, -s * 0.34); ctx.lineTo(s * 0.38, s * 0.16); ctx.quadraticCurveTo(0, s * 0.64, -s * 0.38, s * 0.16); ctx.lineTo(-s * 0.44, -s * 0.34); ctx.closePath(); ctx.fill();
+      break;
+    }
     case 'camp': {
       ctx.beginPath();
       for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, r = i % 2 ? s * 0.5 : s; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }

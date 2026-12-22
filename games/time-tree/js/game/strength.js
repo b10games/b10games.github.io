@@ -9,7 +9,7 @@ export function strengthOf(prog) {
 }
 export function applyStrength(app) {
   const Pl = app.player; if (!Pl || !app.prog) return;
-  const max = strengthOf(app.prog), was = Pl.maxHp; Pl.maxHp = max;
+  const max = strengthOf(app.prog) + (app.gear ? app.gear.hpBonus() : 0), was = Pl.maxHp; Pl.maxHp = max;
   if (max > was) Pl.hp += max - was;
   Pl.hp = Math.min(Pl.hp, max);
 }

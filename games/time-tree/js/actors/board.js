@@ -217,7 +217,7 @@ export class BoardRiding {
     // the gravity charge
     if (boost) {
       if (!this.boosting) { app.bus.emit('boardBoost'); app.fx.ring('star', this.pos.x, this.pos.y + 0.1, this.pos.z, 0.6, 22, 7, { col: [1.2, 2.8, 3.2] }); app.cam.shake(0.08); }
-      this.meter = Math.max(0, this.meter - D.boostCost * dt); this.wait = 0.8;
+      this.meter = Math.max(0, this.meter - D.boostCost * (app.player.rideK || 1) * dt); this.wait = 0.8;
       if (this.meter <= 0) { this.winded = 1.4; app.bus.emit('boardWinded'); }
     }
     if (this.floating) { this.meter = Math.max(0, this.meter - D.floatCost * dt); this.wait = 0.8; if (this.meter <= 0) this.winded = 1.4; }

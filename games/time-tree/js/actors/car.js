@@ -384,7 +384,7 @@ export class Lark {
     }
     if (boost) {
       if (!this.boosting) { app.bus.emit('larkBoost'); app.cam.shake(0.1); }
-      this.meter = Math.max(0, this.meter - D.boostCost * dt); this.wait = 0.9;
+      this.meter = Math.max(0, this.meter - D.boostCost * (app.player.rideK || 1) * dt); this.wait = 0.9;
       if (this.meter <= 0) { this.winded = 1.6; app.bus.emit('boardWinded'); }
     }
     this.boosting = boost; this.boostK = damp(this.boostK, boost ? 1 : 0, boost ? 5 : 2.5, dt);
