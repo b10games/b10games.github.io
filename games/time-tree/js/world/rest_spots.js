@@ -5,7 +5,11 @@ import { ARMS, ARM_IDS } from '../game/arms.js';
 import { TAU } from '../core/engine.js';
 
 export const RING = 13.5;   // how wide the ring of a trial is where there is room
-export const restWishes = (era) => ARM_IDS.filter(id => ARMS[id].rest && ARMS[id].rest.era === era).map(id => Object.assign({ id }, ARMS[id].rest));
+export const restWishes = (era) => {
+  const L = ARM_IDS.filter(id => ARMS[id].rest && ARMS[id].rest.era === era).map(id => Object.assign({ id }, ARMS[id].rest)), pool = ARMS.hush.rest.pools[era];
+  if (pool) L.push(Object.assign({ id: 'hush', prop: 'pool' }, pool));   // (Hush lies in three pieces, one in each age)
+  return L;
+};
 
 // E: an age being built (its ground, water and colliders are ready); avoid: [x, z, radius] of places to keep away from
 export function placeRests(E, era, clearAt, clearGrass, avoid = []) {

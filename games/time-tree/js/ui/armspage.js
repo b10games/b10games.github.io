@@ -95,7 +95,7 @@ export class ArmsPage {
     $('wpEl').innerHTML = own ? `<p style="--e:${E.color}"><b>${E.name}</b>${esc(E.text)}</p><p style="--e:#c9d6e6"><b>${F.name}</b>${esc(F.text)}</p>` : '';
     if (!own) {
       I.innerHTML = `<small class="arRar" style="color:${rc}">${cap(A.rarity)} · ${ERA[A.era]}</small><h3>Not found yet</h3><div class="wpRiddle"><i>?</i><p>${esc(riddle(id))}</p></div>
-        <p class="arHint">${A.rest && A.rest.prop ? 'It will not come along with just anybody. Something still watches over it.' : 'Keep your eyes open, and talk to people.'}</p>`;
+        <p class="arHint">${A.rest && (A.rest.era || A.rest.pools) ? 'It will not come along with just anybody. Something still watches over it.' : 'Keep your eyes open, and talk to people.'}</p>`;
       return;
     }
     const lv = W.levelOf(S, id), T = W.tempersOf(S, id), st = W.armStats(S, id), B = W.armBars(S, id), cost = W.upgradeCost(S, id), sm = this.smith && SMITHS[this.smith];

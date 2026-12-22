@@ -9,6 +9,7 @@ export function placeGlowcaps(E, spires, clearAt, clearGrass, avoid = []) {
   const T = E.T, P = T.P, R = rng(40917), out = [], near = [];
   const road = (x, z) => { let d = 99; for (const r of T.ROADS) { const n = r.near(x, z); if (n) d = Math.min(d, n.d); } return d; };
   const add = (x, z, apart) => {
+    if (Math.hypot(x - P.glade.x, z - P.glade.z) < P.glade.r + 6) return false;   // (the wood begins behind the glade)
     if (out.some(s => Math.hypot(s.x - x, s.z - z) < apart) || avoid.some(a => Math.hypot(x - a[0], z - a[1]) < a[2]) || road(x, z) < 5) return false;
     const y = E.groundAt(x, z); if (E.waterAt(x, z) > y - 0.3) return false;
     for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; if (Math.abs(E.groundAt(x + Math.cos(a), z + Math.sin(a)) - y) > 0.42) return false; }

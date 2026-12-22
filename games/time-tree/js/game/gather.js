@@ -14,7 +14,7 @@ export const PICK = {
   heartwood: { item: 'heartwood', n: [1, 1], back: 1440, prompt: 'Pick up the <b>golden branch</b>', sound: 'pickWood', col: [2.3, 1.5, 0.45], halo: '#ffc85a', size: 3.8, y: 0.4 }
 };
 // where new branches fall: round the Time Tree in every age [angle, distance]
-const TREE_SPOTS = { forest: { r: 40, a: [0.5, 1.7, 3.0, 4.3, 5.5] }, sky: { r: 20, a: [0.6, 2.7, 4.8] }, city: { r: 60, a: [0.9, 3.0, 5.1] } };
+const TREE_SPOTS = { forest: { r: 40, a: [0.5, 1.7, 3.0, 4.3, 5.5] }, sky: { r: 20, a: [0.6, 2.7, 4.8] }, city: { r: 74, a: [0.9, 3.0, 5.1] } };
 
 // ---------- the looks ----------
 const G = (geo, color, glow) => tint(geo, color, { glow });
@@ -72,7 +72,7 @@ export class Gather {
     // a branch beside every healed place…
     const healed = id === 'forest' ? k => this.S.healed[k] : id === 'sky' ? k => this.S.harps && this.S.harps[k] : k => this.S.relays && this.S.relays[k];
     const places = id === 'forest' ? E.shrines : id === 'sky' ? E.harps : E.relays; let n = 0;
-    const put = (key, x, z, o) => { const s = this.app.chests.spot(E, { x, z }); if (s) L.push(Object.assign({ id: 'hw-' + key, kind: 'heartwood', x: s.x, y: s.y, z: s.z, ry: (n * 2.4) % TAU, s: 1, grow: -1 }, o)); n++; };
+    const put = (key, x, z, o) => { const s = this.app.chests.spot(E, { x, z, top: E.groundAt(x, z) + 1.2 }); if (s) L.push(Object.assign({ id: 'hw-' + key, kind: 'heartwood', x: s.x, y: s.y, z: s.z, ry: (n * 2.4) % TAU, s: 1, grow: -1 }, o)); n++; };
     for (const k in places || {}) { const s = places[k], a = 0.9 + n * 1.9; put(id + '-' + k, s.x + Math.cos(a) * 5.6, s.z + Math.sin(a) * 5.6, { once: true, when: () => !!healed(k) }); }
     // …and where they fall from the Time Tree itself (in the Magic Forest once its roots are healed)
     const W = TREE_SPOTS[id], tr = E.tree; if (W && tr) W.a.forEach((a, i) => put(id + '-tree' + i, tr.x + Math.cos(a) * W.r, tr.z + Math.sin(a) * W.r, { when: id === 'forest' ? () => !!this.S.healed.tree : null }));

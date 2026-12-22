@@ -162,15 +162,16 @@ export const ARMS = {
   },
   secondhand: {
     name: 'The Second Hand', family: 'great', element: 'time', rarity: 'legendary', era: 'forest', dmg: 24, speed: 1.05, reach: 0.35,
-    desc: 'The longest hand of the Keepers\' clock. It still ticks. Nobody has ever found the clock.',
+    desc: 'The long hand of the Keepers\' clock. It stopped on the day they shut their door, and waited. It has not missed a second since.',
     q: { name: 'Rewind', text: 'For five seconds a clock face remembers every blow you land. Then its hand springs back, and more than half of them land again.', more: 'All of them land again, and Sprig\'s health goes back to what it was if that was more.', cd: 16 },
-    tempers: [['heavy', 'swift'], ['deep', 'clear']], mats: ['heartwood', 'holoshard', 'shardscale'], rest: { from: 'vault', hint: 'Behind a door that opens for two other ages' }
+    tempers: [['heavy', 'swift'], ['deep', 'clear']], mats: ['heartwood', 'holoshard', 'shardscale'], rest: { from: 'vault', prop: 'dial', hint: 'Behind a door that opens for two other ages' }
   },
   hush: {
     name: 'Hush', family: 'scythe', element: 'dark', rarity: 'legendary', era: 'forest', dmg: 23, speed: 1.08, reach: 0.3,
     desc: 'A piece of the night that learned to cut. It is very quiet, and very hungry, and it likes you.',
     q: { name: 'Silence', text: 'The world goes dim and still. For four seconds no creature near you can attack, and every blow you land is a critical one.', more: 'Six seconds, and creatures that fall in the silence give their health to you.', cd: 18 },
-    tempers: [['keen', 'thirsty'], ['swift', 'deep']], mats: ['gloomheart', 'gravcoreshard', 'shardscale'], rest: { from: 'shards', hint: 'Three shards of night, one hidden in the darkest corner of every age' }
+    tempers: [['keen', 'thirsty'], ['swift', 'deep']], mats: ['gloomheart', 'gravcoreshard', 'shardscale'], rest: { from: 'shards', prop: 'pool', hint: 'Three shards of night, one hidden in the darkest corner of every age',
+      pools: { forest: { x: -1040, z: 140 }, sky: { isle: 'hollows', a: 0.9, f: 0.55 }, city: { x: -1040, z: 140 } } }
   }
 };
 export const ARM_IDS = Object.keys(ARMS);

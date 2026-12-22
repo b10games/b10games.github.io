@@ -28,6 +28,8 @@ import { Gear } from './game/gear.js';
 import { Chests } from './game/chests.js';
 import { Gather, Carriers } from './game/gather.js';
 import { Rests } from './game/rests.js';
+import { Deliveries } from './game/deliveries.js';
+import { hookArmsTalk } from './game/arms_story.js';
 import { Threads } from './game/threads.js';
 import { playOpening } from './game/opening.js';
 import { Explore } from './game/explore.js';
@@ -116,7 +118,7 @@ class App {
     this.restore = new Restoration(this);
     this.boss = new Gloamhorn(this, this.era.ring);
     this.riding = new Riding(this);
-    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.rests = new Rests(this); this.gather = new Gather(this); this.carriers = new Carriers(this);
+    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.rests = new Rests(this); this.gather = new Gather(this); this.carriers = new Carriers(this); this.deliveries = new Deliveries(this); hookArmsTalk();
     this.eras.forest.sys = { town: this.town, spawner: this.spawner, critters: this.critters, restore: this.restore, boss: this.boss, riding: this.riding };
     this.journal = new Journal(this);
     this.tunnel = new Tunnel(this);
@@ -149,7 +151,7 @@ class App {
       add('Continue', 'main', () => this.beginPlay());
       const nb = add('New Game', '', () => {
         if (!nb.dataset.sure) { nb.dataset.sure = 1; nb.textContent = 'Start over? Click again'; return; }
-        this.rests.cancel(); this.gather.settle(false); wipeState(); this.prog = newState(); this.switchEra(this.eras.forest);
+        this.rests.cancel(); this.deliveries.stop(); this.gather.settle(false); wipeState(); this.prog = newState(); this.switchEra(this.eras.forest);
         for (const id in this.explores) this.explores[id].load('');
         this.spawner.reset(); for (const c of this.spawner.camps) { c.cleared = false; c.timer = 0; }
         this.critters.clear(); this.restore.sync(false); this.boss.sync(); this.syncDoor(); this.loadArms(); this.gear.reset(); this.threads.busy = false; this.threads.syncAll(); for (const id in this.chests.byEra) this.chests.sync(id); for (const id in this.rests.byEra) this.rests.sync(id); this.placeHero(); this.sky.time = 9.5; this.beginPlay();
@@ -253,7 +255,7 @@ class App {
       this.quests.update(dt);
       if (!cine || this.director) this.restore.update(dt);
       this.critters.update(dt);
-      this.gear.update(dt); this.chests.update(dt); this.threads.update(dt); this.rests.update(dt, this.wdt); this.gather.update(dt); this.carriers.update(dt);
+      this.gear.update(dt); this.chests.update(dt); this.threads.update(dt); this.rests.update(dt, this.wdt); this.gather.update(dt); this.carriers.update(dt); this.deliveries.update(dt);
       this.updateHero(dt);
       this.hud.marker(this.quests.target(), this.camera);
       if (this.state === 'play') {
@@ -302,20 +304,20 @@ class App {
         const t = free ? this.town.talkTarget(P.pos, P.yaw) : null, sh = free && !t ? this.restore.near(P.pos) : null, ch = free && !t && !sh ? this.chests.near(P) : null, th = free && !t && !sh && !ch ? this.threads.near(P) : null, rs = free && !t && !sh && !ch && !th ? this.rests.near(P) : null, ga = free && !t && !sh && !ch && !th && !rs ? this.gather.near(P) : null, mt = free && !t && !sh && !ch && !th && !rs && !ga && !this.rests.on && R.canMount();
         const door = free && !t && !sh && !ch && !th && !rs && !ga && !mt ? this.nearDoor() : null;
         if (door) {
-          if (door.want) { this.hud.prompt('Step through the <b>Green Door</b>'); if (I.pressed('KeyE')) this.openAges(); }
+          if (door.want) { this.hud.prompt('Step through the <b>Green Door</b>'); if (I.pressed('KeyE') && !this.deliveries.noRide()) this.openAges(); }
           else this.hud.prompt('The <b>Green Door</b> is asleep · heal the roots of the Time Tree', null);
         }
-        else if (t) { this.hud.prompt(t.verb ? t.verb + ' <b>' + t.name + '</b>' : 'Talk to <b>' + t.name + '</b>'); if (I.pressed('KeyE')) this.dialogue.open(t); }
+        else if (t) { this.hud.prompt(this.deliveries.promptFor(t) || (t.verb ? t.verb + ' <b>' + t.name + '</b>' : 'Talk to <b>' + t.name + '</b>')); if (I.pressed('KeyE')) this.dialogue.open(t); }
         else if (sh) { const pr = this.restore.promptFor(sh); this.hud.prompt(pr.html, pr.act ? 'E' : null); if (pr.act && I.pressed('KeyE')) { if (pr.rest) this.restore.rest(sh); else this.restore.plant(sh); } }
         else if (ch) { this.hud.prompt(this.chests.promptFor(ch)); if (I.pressed('KeyE')) this.chests.open(ch); }
         else if (th) { this.hud.prompt(this.threads.promptFor(th)); if (I.pressed('KeyE')) this.threads.use(th); }
-        else if (rs) { this.hud.prompt(this.rests.promptFor(rs)); if (I.pressed('KeyE')) this.rests.start(rs); }
+        else if (rs) { this.hud.prompt(this.rests.promptFor(rs)); if (I.pressed('KeyE')) this.rests.use(rs); }
         else if (ga) { this.hud.prompt(this.gather.promptFor(ga)); if (I.pressed('KeyE')) this.gather.use(ga); }
-        else if (mt) { this.hud.prompt((R.mount.verb || 'Ride') + ' <b>' + R.mount.name + '</b>'); if (I.pressed('KeyE')) R.mountUp(); }
+        else if (mt) { this.hud.prompt((R.mount.verb || 'Ride') + ' <b>' + R.mount.name + '</b>'); if (I.pressed('KeyE') && !this.deliveries.noRide()) R.mountUp(); }
         else this.hud.prompt(null);
-        if (I.pressed('KeyH') && R.ready && P.mode !== 'ko' && !this.rests.on) R.call();
+        if (I.pressed('KeyH') && R.ready && P.mode !== 'ko' && !this.rests.on && !this.deliveries.noRide()) R.call();
         // C: call the Lark (in Neon City, once it is awake)
-        if (I.pressed('KeyC') && R.callCar && P.mode !== 'ko' && !this.rests.on) R.callCar();
+        if (I.pressed('KeyC') && R.callCar && P.mode !== 'ko' && !this.rests.on && !this.deliveries.noRide()) R.callCar();
         // B: ask Byte (when it goes along with Sprig in Neon City)
         const B = this.town.byte; if (I.pressed('KeyB') && free && B && B.mode === 'follow' && !this.dialogue.on) this.dialogue.open(B);
       }
@@ -401,6 +403,7 @@ class App {
     if (P.mode === 'ko') return 'Sprig is knocked out.';
     if (this.travelling) return 'Sprig is already on the way.';
     if (this.rests.on) return 'The sleeping weapon will not let go. Win its trial first.';
+    if (this.deliveries.on) return 'Not now! There are three bowls of stew on your head.';
     if (this.boss && this.boss.awake) return 'Not now: ' + (this.boss.title || 'Gloamhorn') + ' is fighting you!';
     const near = this.combat.enemies.some(e => e.alive && e.state !== 'dying' && (e.aggro || e.state === 'chase' || e.state === 'attack') && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 45);
     if (near) return 'Gloom creatures are after you. Get away from them first.';

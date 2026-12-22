@@ -32,6 +32,10 @@ const DISC_FS = {
   // a ring that runs outwards at its own pace (w: how far it has come), with a softer wake behind it
   front: `uniform vec3 col; uniform float a, u, t, w; varying vec2 vP; void main(){ float r = length(vP), an = atan(vP.x, vP.y), e = r - w; if (r > 1.) discard;
     float k = exp(-pow(e / .02, 2.)) * 1.3 + smoothstep(-.17, 0., e) * step(e, 0.) * .34 * (.55 + .45 * sin(an * 30. + r * 26.)); if (k * a < .01) discard; gl_FragColor = vec4(mix(col, vec3(1.), exp(-pow(e / .009, 2.)) * .5) * k * a, a * (exp(-pow((e + .02) / .03, 2.)) * .35)); }`,
+  // the ground under a blade of shadow that goes round (w: where it is, in turns; s: which way; n: how many; g: risen)
+  sweep: `uniform vec3 col; uniform float a, u, t, w, s, n, g; varying vec2 vP; void main(){ float r = length(vP); if (r > 1. || r < .04) discard; float an = atan(vP.x, vP.y) / 6.2831853, d = fract((an - w) * s * n) / n, b = 1. / n - d;
+    float edge = exp(-pow(min(d, b) * 6.2831853 * r / .012, 2.)), ahead = smoothstep(.13, 0., d) * (.16 + .5 * smoothstep(.55, 1., sin(d * 190. - t * 11.))), behind = smoothstep(.21, 0., b) * g, m = smoothstep(.04, .13, r) * smoothstep(1., .965, r);
+    gl_FragColor = vec4((col * (edge * 1.4 + ahead * .5) + vec3(.03, 0., .08) * behind) * m * a, max(behind * .74, edge * .8) * m * a); }`,
   // a crack in the ground glowing from inside (earth, a hammer's blow)
   crack: `uniform vec3 col; uniform float a, u, t, w; varying vec2 vP; float h(float n){ return fract(sin(n * 127.1) * 43758.5); } void main(){ float r = length(vP), an = atan(vP.x, vP.y) / 6.2831853 + 0.5; float n = 11., i = floor(an * n), f = fract(an * n) - 0.5;
     f += (h(i + floor(r * 9.) * 7.3 + w) - 0.5) * 0.35 * smoothstep(0., 0.3, r); float len = (0.55 + h(i * 3.1 + w) * 0.45) * u; float k = smoothstep(0.07 * (1. - r / max(len, 0.01)), 0.0, abs(f) * r) * step(r, len) + exp(-pow(r / 0.16, 2.)) * 0.8; if (k * a < 0.02) discard; gl_FragColor = vec4(col * k * a, k * a); }`
@@ -42,9 +46,9 @@ class Disc {
     const n = NA * NR + 1, pol = new Float32Array(n * 2), idx = []; this.p = new Float32Array(n * 3);
     for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const k = 1 + i * NA + j, a = j / NA * TAU, r = (i + 1) / NR; pol[k * 2] = Math.sin(a) * r; pol[k * 2 + 1] = Math.cos(a) * r; const j2 = (j + 1) % NA; if (!i) idx.push(0, 1 + j, 1 + j2); else { const q = k - NA, q2 = 1 + (i - 1) * NA + j2, k2 = 1 + i * NA + j2; idx.push(q, k, q2, q2, k, k2); } }
     this.pol = pol; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('pol', new THREE.BufferAttribute(pol, 2)); g.setIndex(idx);
-    this.uni = { col: { value: rgb(color).multiplyScalar(o.k ?? 1.8) }, a: { value: 1 }, u: { value: 0 }, t: { value: 0 }, w: { value: o.w ?? 0.05 } };
+    this.uni = { col: { value: rgb(color).multiplyScalar(o.k ?? 1.8) }, a: { value: 1 }, u: { value: 0 }, t: { value: 0 }, w: { value: o.w ?? 0.05 }, s: { value: 1 }, n: { value: 1 }, g: { value: 0 } };
     this.mat = new THREE.ShaderMaterial({ uniforms: this.uni, vertexShader: DISC_VS, fragmentShader: DISC_FS[kind], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    if (kind === 'warn' || kind === 'front') { const m = this.mat; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendEquation = THREE.AddEquation; }
+    if (kind === 'warn' || kind === 'front' || kind === 'sweep') { const m = this.mat; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendEquation = THREE.AddEquation; }
     this.m = new THREE.Mesh(g, this.mat); this.m.frustumCulled = false; this.m.renderOrder = 4; this.x = 1e9;
   }
   // lie down on the ground here (y: the height to keep near; where the ground falls away it stays level)
@@ -155,6 +159,21 @@ export class SpellFX {
     // (the ground's height at any place on the sheet, from the sheet's own points)
     const at = (a, r) => { const q = r / R * D.NR, i = Math.min(D.NR - 1, Math.max(0, Math.floor(q - 1e-6))), f = q - i, u = ((a / TAU) % 1 + 1) % 1 * D.NA, j = Math.floor(u) % D.NA, j2 = (j + 1) % D.NA, w = u - Math.floor(u), P = D.p, h = (ii, jj) => P[(ii < 0 ? 0 : 1 + ii * D.NA + jj) * 3 + 1]; return lerp(lerp(h(i - 1, j), h(i - 1, j2), w), lerp(h(i, j), h(i, j2), w), f); };
     L.set = (r) => { D.uni.w.value = r / R; const hh = h * Math.min(1, r / 1.5); for (let i = 0; i <= N; i++) { const a = i / N * TAU, X = Math.sin(a) * r, Z = Math.cos(a) * r, y0 = at(a, Math.min(r, R * 0.999)), k = i * 6; p[k] = p[k + 3] = X; p[k + 2] = p[k + 5] = Z; p[k + 1] = y0 - 0.1; p[k + 4] = y0 + hh * (0.86 + 0.14 * Math.sin(i * 1.7 + r * 3)); } g.attributes.position.needsUpdate = true; }; L.set(0.1); return L;
+  }
+  // a blade of shadow standing on the ground from the middle out to the rim (n: how many, evenly apart), low enough to jump.
+  // set(angle, risen 0..1, dir); fade()
+  sweep(x, y, z, R, color, n = 1, h = 0.62) {
+    const L = this.circle('sweep', R, color, { k: 1.9, nr: 9 }), D = L.D, N = 22, S = [[-0.24, 0], [0, 1], [0.24, 0]], p = new Float32Array(n * (N + 1) * 9), v = [], q = [], id = [], g = new THREE.BufferGeometry(); L.at(x, y, z); D.uni.n.value = n;
+    for (let b = 0; b < n; b++) for (let i = 0; i <= N; i++) { const k = (b * (N + 1) + i) * 3; v.push(0, 1, 0); q.push(i / N, i / N, i / N); if (i < N) id.push(k, k + 1, k + 3, k + 3, k + 1, k + 4, k + 1, k + 2, k + 4, k + 4, k + 2, k + 5); }
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('v', new THREE.Float32BufferAttribute(v, 1)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 1)); g.setIndex(id);
+    const mat = new THREE.ShaderMaterial({ uniforms: { col: { value: rgb(color).multiplyScalar(1.8) }, a: D.uni.a, t: D.uni.t }, vertexShader: 'attribute float v, q; varying float vV, vQ; void main(){ vV = v; vQ = q; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'uniform vec3 col; uniform float a, t; varying float vV, vQ; void main(){ float f = .5 + .5 * sin(vQ * 58. - t * 8. + sin(vV * 7. + t * 3.) * 1.5), e = smoothstep(0., .05, vQ) * smoothstep(1., .97, vQ); float k = smoothstep(.62, 1., vV) * 1.15 + pow(f, 4.) * .3 * vV + (1. - vV) * .1; gl_FragColor = vec4((col * k + vec3(.02, 0., .05)) * a * e, (.86 - .3 * vV * f) * a * e); }',
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, toneMapped: false });
+    const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 5; D.m.add(m); const free = L.free; L.free = () => { g.dispose(); mat.dispose(); free(); };
+    const E = this.app.era, y0 = y; L.set = (ang, k, dir = 1) => {
+      D.uni.w.value = ang / TAU; D.uni.s.value = dir; D.uni.g.value = k;
+      for (let b = 0; b < n; b++) { const a = ang + b * TAU / n, c = Math.cos(a), s = Math.sin(a); for (let i = 0; i <= N; i++) { const r = lerp(0.6, R * 0.99, i / N), X = s * r, Z = c * r, o = (b * (N + 1) + i) * 9; let G = E.groundAt(x + X, z + Z); const w = E.waterAt(x + X, z + Z); if (w > G) G = w; if (Math.abs(G - y0) > 0.35 * r + 1) G = y0; G -= y0;
+        S.forEach(([sd, up], j) => { p[o + j * 3] = X + c * sd; p[o + j * 3 + 2] = Z - s * sd; p[o + j * 3 + 1] = G - 0.08 + up * h * k * (0.9 + 0.1 * Math.sin(i * 1.9 + D.uni.t.value * 7)); }); } } g.attributes.position.needsUpdate = true; }; L.set(0, 0); return L;
   }
   // ---------- lightning from a to b ----------
   bolt(a, b, o = {}) {

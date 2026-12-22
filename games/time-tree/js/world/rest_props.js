@@ -9,7 +9,7 @@ const V = THREE.Vector3, PI = Math.PI;
 const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 
 // collects painted pieces (s: lit, g: glowing) and what to bump into
-class Kit {
+export class Kit {
   constructor(seed = 1) { this.s = []; this.g = []; this.cols = []; this.n = seed * 9.7; }
   r(a = 0, b = 1) { this.n += 1.37; return a + hash(this.n, this.n * 0.3, 1) * (b - a); }
   put(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) { this.s.push(tint(place(geo, x, y, z, rx, ry, rz, sx, sy, sz), color)); return this; }
@@ -45,7 +45,7 @@ function rough(g, k, seed = 0) {
   const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.round(x * 50), b = Math.round(y * 50), c = Math.round(z * 50); P.setXYZ(i, x + (hash(a + seed, b, c) - 0.5) * k * 2, y + (hash(b, c + seed, a) - 0.5) * k * 2, z + (hash(c, a, b + seed) - 0.5) * k * 2); }
   g.computeVertexNormals(); return g;
 }
-const pulse = (R, k) => { if (R.lamp) R.lamp.material.color.setScalar(R.lamp.userData.k * k); };
+export const pulse = (R, k) => { if (R.lamp) R.lamp.material.color.setScalar(R.lamp.userData.k * k); };
 // where the grip is when the blade (len long) has its point at `tip` and leans like `r`
 const stuck = (tip, len, r) => { const d = new V(0, len, 0).applyEuler(new THREE.Euler(...r)); return [tip[0] - d.x, tip[1] - d.y, tip[2] - d.z]; };
 

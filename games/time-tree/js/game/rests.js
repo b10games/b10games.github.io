@@ -3,19 +3,21 @@
 // takes hold of one is tested: a ring of light closes, creatures come in two waves, and in the second the weapon joins
 // in itself (fire from the ground, lightning, rings of sound to jump over, gusts of wind...). Its blows hurt the
 // creatures too. Win, and Sprig lifts it out in a little film of its own; lose, and Sprig wakes just outside, ready
-// to try again. Where they stand: world/rest_spots.js. How they look: world/rest_props.js.
+// to try again. Where they stand: world/rest_spots.js. How they look: world/rest_props.js. (Two keep rules of their
+// own: the hand of the clock and the shards of night, game/rest_gifts.js. Two more are bought or given: gift().)
 import { THREE, clamp, lerp, smooth, TAU } from '../core/engine.js';
 import { buildRest } from '../world/rest_props.js';
 import { makeWeapon } from '../actors/weapons.js';
 import { Enemy } from '../actors/enemies.js';
 import { ARMS, ELEMENTS, FAMILIES, RARITY_COLOR, owns, giveArm } from './arms.js';
+import { GIFTS } from './rest_gifts.js';
 import { Cinema, titleCard } from './cinema.js';
 
 const V = THREE.Vector3, $ = (id) => document.getElementById(id), rand = (a, b) => a + Math.random() * (b - a);
 
 // call: what Sprig sees before knowing its name; waves: the creatures; own: what the weapon does in the second wave
 //   strike: marked spots on the ground where something hits after `warn` seconds   pulse: a ring that runs outwards (jump!)
-//   gust: wind that pushes everybody one way
+//   gust: wind that pushes everybody one way   sweep: a low blade of shadow going round like a clock's hand (jump!)
 export const TRIALS = {
   cinderbriar: { call: 'the smouldering sword', title: 'Trial by Fire', waves: [[['gloomling', 4]], [['thornback', 1], ['gloomling', 3]]], own: { kind: 'strike', look: 'fire', every: 2.6, n: 2, r: 1.8, warn: 1.15, dmg: 14 }, tip: 'The ground glows before the fire comes up. <b>Move!</b>' },
   mossmother: { call: 'the living staff', title: 'Trial of Spores', waves: [[['gloomling', 3], ['murkwisp', 1]], [['thornback', 1], ['murkwisp', 2], ['gloomling', 1]]], own: { kind: 'pulse', look: 'spore', every: 4.8, speed: 5.5, dmg: 12 }, tip: 'Rings of spores run out from the staff. <b>Jump over them!</b>' },
@@ -29,7 +31,7 @@ export const TRIALS = {
   frostline: { call: 'the frozen blade', title: 'Trial of Frost', waves: [[['hound', 2]], [['sentinel', 1], ['drone', 2]]], own: { kind: 'strike', look: 'ice', every: 2.4, n: 3, r: 1.5, warn: 1.2, dmg: 13 }, tip: 'Frost spreads before the ice comes up. <b>Step off it!</b>' },
   bassline: { call: 'the humming gloves', title: 'Trial of the Beat', waves: [[['hound', 2], ['drone', 1]], [['sentinel', 1], ['drone', 3]]], own: { kind: 'pulse', look: 'beat', every: 2.4, speed: 9, dmg: 10 }, tip: 'A ring on every fourth beat. <b>Jump in time!</b>' }
 };
-const LOOK = { fire: '#ff8a3c', spore: '#a8ff6a', moon: '#ffeab8', tide: '#6fd8ff', wind: '#d6fff4', bolt: '#ffe14a', ray: '#ffd870', toll: '#ffcf6a', neon: '#5ae8ff', ice: '#a8ecff', beat: '#ff8ad8' };
+const LOOK = { fire: '#ff8a3c', spore: '#a8ff6a', moon: '#ffeab8', tide: '#6fd8ff', wind: '#d6fff4', bolt: '#ffe14a', ray: '#ffd870', toll: '#ffcf6a', neon: '#5ae8ff', ice: '#a8ecff', beat: '#ff8ad8', night: '#9a5cff' };
 
 // the thread of light over a sleeping weapon: two strands turning round each other
 let HELIX = null;
@@ -50,6 +52,10 @@ const WALL_FS = `uniform vec3 col; uniform float a, t, hit, ha; varying vec2 vU;
   float k = pow(1. - v, 2.4) * .62 * (.45 + .8 * pow(s * q, 1.4)) + exp(-pow(v / .028, 2.)) * 1.5; float r = fract(v * 3. - t * .22 + sin(vA * 9.) * .07); k += exp(-pow((r - .5) / .05, 2.)) * .24 * (1. - v);
   float d = abs(mod(vA - ha + 3.14159, 6.28318) - 3.14159); k += hit * exp(-d * d * 12.) * (1. - v) * 1.7; gl_FragColor = vec4(col * k * a, 1.); }`;
 
+// hands and weapon while Sprig holds something new up in the air, and the card that names it
+const holdPose = () => ({ h0: new V(), h1: new V(), twist: 0, lean: 0, bob: 0, snap: false, trail: 0, wq: new THREE.Quaternion(), wq2: new THREE.Quaternion(), tan: new V(0, 0, 1), tan2: new V(0, 0, 1) });
+function armCard(id) { const D = ARMS[id], E = ELEMENTS[D.element], cap = (t) => t[0].toUpperCase() + t.slice(1), kind = (D.element === 'none' ? '' : E.name + ' ') + ((FAMILIES[D.family] && FAMILIES[D.family].name) || D.family); titleCard(cap(D.rarity) + '  ·  ' + cap(kind.toLowerCase()), D.name, D.desc || '', 3600, 'arm'); $('titlecard').style.setProperty('--tc', E.color); }
+
 export class Rests {
   constructor(app) {
     this.app = app; this.byEra = {}; this.t = 0; this.trial = null; this.busy = false;
@@ -60,24 +66,25 @@ export class Rests {
 
   // ---------- setting them up ----------
   build(id) {
-    if (!this.byEra[id]) { const E = this.app.eras[id]; if (!E || !E.rests) return; this.byEra[id] = Object.keys(E.rests).filter(w => TRIALS[w]).map(w => this.make(E, w, E.rests[w])); }
+    if (!this.byEra[id]) { const E = this.app.eras[id]; if (!E || !E.rests) return; if (E.keep) E.rests.secondhand = E.keep.handAt; this.byEra[id] = Object.keys(E.rests).filter(w => TRIALS[w] || GIFTS[w]).map(w => this.make(E, w, E.rests[w])); }
     this.sync(id);
   }
   make(E, w, s) {
-    const D = ARMS[w], R = buildRest(D.rest.prop), g = R.group, c = Math.cos(s.face), n = Math.sin(s.face), H = R.hold;
+    const D = ARMS[w], Own = GIFTS[w], R = Own ? Own.scene(E) : buildRest(D.rest.prop), solid = [], g = R.group, c = Math.cos(s.face), n = Math.sin(s.face), H = R.hold;
     g.position.set(s.x, s.y, s.z); g.rotation.y = s.face; E.scene.add(g);
     // from the scene's own space to the world's
     const world = (x, y, z) => new V(s.x + x * c + z * n, s.y + y, s.z - x * n + z * c);
-    for (const q of R.cols) { const p = world(q.x, 0, q.z), o = { rest: w }; if (q.noStand) o.noStand = true; if (q.r) E.cols.cyl(p.x, p.z, q.r, s.y + q.y0, s.y + q.y1, o); else E.cols.box(p.x, p.z, q.hw, q.hd, q.rot - s.face, s.y + q.y0, s.y + q.y1, o); }
+    for (const q of R.cols) { const p = world(q.x, 0, q.z), o = { rest: w }; if (q.noStand) o.noStand = true; solid.push(q.r ? E.cols.cyl(p.x, p.z, q.r, s.y + q.y0, s.y + q.y1, o) : E.cols.box(p.x, p.z, q.hw, q.hd, q.rot - s.face, s.y + q.y0, s.y + q.y1, o)); }
     // the weapon where it sleeps (it can float, sway from its hook or jump to the beat)
-    const col = ELEMENTS[D.element].color, m = makeWeapon(w), hold = new THREE.Group(), pair = m.userData.pair && H.pair ? new THREE.Group() : null;
+    const col = ELEMENTS[D.element].color, m = Own && Own.token ? Own.token() : makeWeapon(w), hold = new THREE.Group(), pair = m.userData.pair && H.pair ? new THREE.Group() : null;
     hold.position.set(...H.p); m.rotation.set(...H.r); hold.add(m); g.add(hold); if (pair) { pair.position.set(...H.pair.p); m.userData.pair.rotation.set(...H.pair.r); pair.add(m.userData.pair); g.add(pair); }
     const mat = threadMat(col), beam = new THREE.Mesh(helix(), mat); beam.position.set(0, Math.min(R.top, H.p[1] + 0.6), 0); beam.frustumCulled = false; beam.renderOrder = 4; g.add(beam);
-    const at = new V(s.x, s.y, s.z), K = { w, D, R, s, g, m, hold, pair, H, beam, mat, col, at, world, taken: false, hum: 1, mid: world(H.p[0], H.p[1], H.p[2]) };
+    const at = new V(s.x, s.y, s.z), K = { w, D, R, s, g, m, solid, era: E.id, flag: 'rest_' + w + (w === 'hush' ? '_' + E.id : ''), hold, pair, H, beam, mat, col, at, world, taken: false, hum: 1, mid: world(H.p[0], H.p[1], H.p[2]) };
     K.ctx = { fx: this.app.fx, sfx: this.app.combat && this.app.combat.sfx, at, near: 0, trial: false, taken: false, world, zap: () => { if (this.app.state === 'play') this.app.bus.emit('zap', { at }); }, beat: () => { if (this.app.state === 'play') this.app.bus.emit('restBeat', { at }); } };
+    if (Own) K.gift = new Own(this, K);
     return K;
   }
-  sync(id) { for (const K of this.byEra[id] || []) { K.taken = owns(this.S, K.w); K.hold.visible = !K.taken; if (K.pair) K.pair.visible = !K.taken; K.beam.visible = !K.taken; K.ctx.taken = K.taken; } }
+  sync(id) { for (const K of this.byEra[id] || []) { K.taken = K.gift ? K.gift.taken : owns(this.S, K.w); K.hold.visible = !K.taken; if (K.pair) K.pair.visible = !K.taken; K.beam.visible = !K.taken; K.ctx.taken = K.taken; if (K.gift) K.gift.sync(); } }
 
   // ---------- every frame ----------
   update(dt, wdt = dt) {
@@ -88,10 +95,10 @@ export class Rests {
       if (K.beam.visible) { const w = 1 + Math.max(0, dc - 30) / 38; K.beam.scale.set(w, 1, w); K.beam.rotation.y = -this.t * 0.7; K.mat.uniforms.t.value = this.t; K.mat.uniforms.k.value = (0.12 + 0.88 * smooth(7, 42, dc)) * (this.trial ? 0 : 1); }
       if (dc > 140) continue;
       K.ctx.near = d < 70 ? 1 : 0; K.ctx.trial = !!this.trial && this.trial.K === K && !this.trial.done; K.R.tick(dt, this.t, K.ctx);
-      if (K.taken) continue;
-      this.sleep(K, dt, d);
-      if (app.state !== 'play' || this.trial) continue;
-      if (d < 58 && !F['rest_' + K.w]) { F['rest_' + K.w] = 1; app.hud.toast('Something hums close by. <b>A weapon sleeps here.</b> (It is on your map now.)', K.col); }
+      if (K.taken) { if (K.gift) K.gift.update(dt, d); continue; }
+      this.sleep(K, dt, d); if (K.gift) K.gift.update(dt, d);
+      if (app.state !== 'play' || this.trial || (K.gift && K.gift.quiet)) continue;
+      if (d < 58 && !F[K.flag]) { F[K.flag] = 1; app.hud.toast('Something hums close by. <b>A weapon sleeps here.</b> (It is on your map now.)', K.col); }
       K.hum -= dt; if (K.hum <= 0) { K.hum = 4.4 + Math.random() * 1.8; if (d < 46) app.bus.emit('armHum', { at: K.mid, id: K.w }); }
     }
     if (this.trial) this.run(dt, wdt);
@@ -106,27 +113,28 @@ export class Rests {
   }
 
   // ---------- taking hold of one ----------
-  near(P) { if (this.trial || this.busy || P.ride) return null; for (const K of this.list()) if (!K.taken && K.d < 3.1 && Math.abs(P.pos.y - K.s.y) < 2.2) return K; return null; }
-  promptFor(K) { return 'Take hold of <b>' + TRIALS[K.w].call + '</b>'; }
+  near(P) { if (this.trial || this.busy || P.ride) return null; for (const K of this.list()) if ((K.gift ? K.gift.near(P) : !K.taken && K.d < 3.1) && Math.abs(P.pos.y - K.s.y) < 2.2) return K; return null; }
+  promptFor(K) { return K.gift ? K.gift.prompt() : 'Take hold of <b>' + TRIALS[K.w].call + '</b>'; }
+  use(K) { if (!(K.gift && K.gift.use())) this.start(K); }
   get on() { return !!this.trial && !this.trial.done; }
   start(K) {
-    const app = this.app, P = app.player, s = K.s, T = TRIALS[K.w];
+    const app = this.app, P = app.player, s = K.s, T = K.gift ? K.gift.trial : TRIALS[K.w];
     P.yaw = Math.atan2(s.x - P.pos.x, s.z - P.pos.z);
     // the curtain, laid along the ground
     const N = 96, R = s.R, h = 3.4, p = [], uv = [], an = [], I = [], E = app.era;
     for (let i = 0; i <= N; i++) { const a = i / N * TAU, x = Math.cos(a) * R, z = Math.sin(a) * R; let y = E.groundAt(s.x + x, s.z + z); const w = E.waterAt(s.x + x, s.z + z); if (w > y) y = w; if (y < s.y - 4) y = s.y - 1; y -= s.y; p.push(x, y, z, x, y + h, z); uv.push(0, 0, 0, 1); an.push(a, a); if (i < N) { const q = i * 2; I.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('ang', new THREE.Float32BufferAttribute(an, 1)); g.setIndex(I);
     const mat = add(WALL_VS, WALL_FS, { col: { value: new THREE.Color(K.col).multiplyScalar(1.5) }, a: { value: 0 }, t: { value: 0 }, hit: { value: 0 }, ha: { value: 0 } }), wall = new THREE.Mesh(g, mat); wall.position.set(s.x, s.y, s.z); wall.frustumCulled = false; wall.renderOrder = 5; app.scene.add(wall);
-    this.trial = { K, T, t: 0, i: -1, next: 1.7, foes: [], coming: [], total: 1, R, wall, U: mat.uniforms, a: 0, hz: 0, marks: [], rings: [], gust: null, done: null };
+    this.trial = { K, T, t: 0, i: -1, next: 1.7, foes: [], coming: [], total: 1, R, wall, U: mat.uniforms, a: 0, hz: 0, marks: [], rings: [], gust: null, sweep: null, done: null };
     app.combat.sfx.ring(s.x, s.y + 0.1, s.z, { r: R, color: K.col, life: 0.9, k: 2.2, width: 1.1 }); app.fx.burst('magic', s.x, s.y + 1.2, s.z, 26, 6, { up: 1.4 }); app.cam.shake(0.45);
     app.bus.emit('trialStart', { id: K.w, at: K.mid }); app.hud.prompt(null); app.banner(T.title, ARMS[K.w].rarity[0].toUpperCase() + ARMS[K.w].rarity.slice(1) + ' weapon', 2300);
-    if (!this.S.flags.trialTip) { this.S.flags.trialTip = 1; app.hud.toast('It will not let go: <b>it wants to know who is holding it.</b> Beat every creature inside the ring.', K.col); }
+    if (T.first) app.hud.toast(T.first, K.col); else if (!this.S.flags.trialTip) { this.S.flags.trialTip = 1; app.hud.toast('It will not let go: <b>it wants to know who is holding it.</b> Beat every creature inside the ring.', K.col); }
   }
 
   // ---------- the trial ----------
   run(dt, wdt) {
     const T = this.trial, K = T.K, s = K.s, app = this.app, P = app.player, C = app.combat; T.t += dt;
-    T.a = T.done ? Math.max(0, T.a - dt * 1.3) : Math.min(1, T.a + dt * 1.8); T.U.a.value = T.a; T.U.t.value = T.t; T.U.hit.value = Math.max(0, T.U.hit.value - dt * 3);
+    T.a = T.done ? Math.max(0, T.a - dt * 1.3) : Math.min(1, T.a + dt * 1.8); T.U.a.value = T.a; T.U.t.value = T.t; T.U.hit.value = Math.max(0, T.U.hit.value - dt * 3); if (T.T.own.look === 'night') C.vig('hush', 0.5 * T.a);
     if (T.done) { T.end += dt; if (T.done === 'won' && !T.filmed && T.end > 1.25 && P.ground && !C.act && app.state === 'play' && P.mode !== 'ko') { T.filmed = true; this.tidy(); this.film(K); } else if (T.done !== 'won' && T.a <= 0) this.tidy(); return; }
     if (P.mode === 'ko') { this.lose(); return; }
     // nobody leaves the ring
@@ -164,7 +172,7 @@ export class Rests {
   // ---------- what the weapon itself does (from the second wave on) ----------
   own(dt) {
     const T = this.trial, O = T.T.own, s = T.K.s, app = this.app, P = app.player, C = app.combat, E = app.era;
-    if (T.gust) { this.blow(dt); return; }
+    if (T.gust) { this.blow(dt); return; } if (T.sweep) { this.goRound(dt); return; }
     T.hz -= dt; if (T.hz > 0) return; T.hz = O.every;
     if (O.kind === 'strike') for (let i = 0; i < O.n; i++) {
       // the first where Sprig is going, the others anywhere in the ring
@@ -172,6 +180,10 @@ export class Rests {
       const y = E.groundAt(x, z), D = C.sfx.circle('warn', O.r, LOOK[O.look], { k: 1.7 }); D.at(x, y, z); T.marks.push({ x, y, z, D, t: -i * 0.13, O }); app.bus.emit('trialWarn', { at: new V(x, y, z), look: O.look });
     }
     else if (O.kind === 'pulse') { T.rings.push({ D: C.sfx.wavefront(s.x, s.y, s.z, T.R, LOOK[O.look]), r: 0.6, O, hit: false, foes: new Set() }); app.bus.emit('trialPulse', { look: O.look, at: T.K.mid }); if (O.look !== 'beat') app.cam.shake(0.12); }
+    else if (O.kind === 'sweep') {
+      // (it starts on the far side from Sprig; in the last wave there are two of them)
+      const n = T.i >= T.T.waves.length - 1 && T.i > 1 ? 2 : 1, a = Math.atan2(P.pos.x - s.x, P.pos.z - s.z) + (n > 1 ? TAU / 4 : TAU / 2), dir = (T.turn = -(T.turn || -1)); T.sweep = { D: C.sfx.sweep(s.x, s.y, s.z, T.R, LOOK[O.look], n), n, a, dir, t: 0, gone: 0, me: [], foes: new Map() }; app.bus.emit('trialSweep', { at: T.K.mid });
+    }
     else { const a = Math.random() * TAU; T.gust = { x: Math.cos(a), z: Math.sin(a), t: 0 }; app.bus.emit('trialGust', { at: T.K.mid }); }
   }
   // marked spots: fill up, then hit whoever stands there
@@ -207,6 +219,24 @@ export class Rests {
     }
     T.rings = T.rings.filter(W => !W.gone);
   }
+  // a blade of shadow: it rises, and goes round. It hits whoever it passes with their feet on the ground
+  goRound(dt) {
+    const T = this.trial, W = T.sweep, O = T.T.own, app = this.app, P = app.player, s = T.K.s; W.t += dt; const u = W.t - O.warn, all = O.turns * TAU;
+    if (u < 0) { W.D.set(W.a, smooth(0, O.warn, W.t), W.dir); return; }
+    const da = O.speed * dt * smooth(-0.1, 0.5, u) * (T.i > 1 ? 1.12 : 1); W.a += W.dir * da; W.gone += da; W.D.set(W.a, 1 - smooth(all - 0.35, all, W.gone), W.dir); app.cam.shake(0.02);
+    // how far ahead of each blade somebody is; when that changes sign, it has gone by
+    const ahead = (x, z, i) => { const d = (Math.atan2(x - s.x, z - s.z) - W.a - i * TAU / W.n) * W.dir; return Math.atan2(Math.sin(d), Math.cos(d)); };
+    const by = (was, now) => was !== undefined && was * now <= 0 && Math.abs(was) < 1 && Math.abs(now) < 1;
+    for (let i = 0; i < W.n; i++) {
+      const a = W.a + i * TAU / W.n, px = Math.cos(a) * W.dir, pz = -Math.sin(a) * W.dir, now = ahead(P.pos.x, P.pos.z, i), was = W.me[i]; W.me[i] = now;     // (px, pz: the way it is going)
+      if (by(was, now)) {
+        const air = P.pos.y - app.era.groundAt(P.pos.x, P.pos.z), r = Math.hypot(P.pos.x - s.x, P.pos.z - s.z); app.bus.emit('sweepPass', { at: P.pos });
+        if (air < 0.55 && r > 0.8 && r < T.R && P.mode !== 'ko') P.hurt(O.dmg, new V(P.pos.x - px, P.pos.y, P.pos.z - pz), 7);
+      }
+      for (const e of T.foes) if (e.alive && !e.fly && e.state !== 'dying') { let L = W.foes.get(e); if (!L) W.foes.set(e, L = []); const n1 = ahead(e.pos.x, e.pos.z, i), n0 = L[i]; L[i] = n1; if (by(n0, n1)) this.sting(e, O.dmg * 1.1, e.pos.x - px, e.pos.z - pz); }
+    }
+    if (W.gone >= all) { W.D.fade(); T.sweep = null; T.hz = O.rest; }
+  }
   // wind: leaves show the way first, then it blows
   blow(dt) {
     const T = this.trial, G = T.gust, O = T.T.own, app = this.app, P = app.player, s = T.K.s; G.t += dt; const on = G.t > O.warn, k = on ? Math.sin(clamp((G.t - O.warn) / O.hold, 0, 1) * Math.PI) : 0;
@@ -216,7 +246,7 @@ export class Rests {
   }
 
   // ---------- how it ends ----------
-  finish(how) { const T = this.trial; T.done = how; T.end = 0; for (const M of T.marks) M.D.fade(); for (const W of T.rings) W.D.fade(); T.marks = []; T.rings = []; T.gust = null; this.app.hud.boss(null); }
+  finish(how) { const T = this.trial; T.done = how; T.end = 0; for (const M of T.marks) M.D.fade(); for (const W of T.rings) W.D.fade(); if (T.sweep) T.sweep.D.fade(); T.marks = []; T.rings = []; T.gust = T.sweep = null; this.app.hud.boss(null); }
   win() {
     const app = this.app, s = this.trial.K.s; this.finish('won'); app.bus.emit('trialWin', { id: this.trial.K.w }); app.cam.shake(0.25);
     app.combat.sfx.ring(s.x, s.y + 0.1, s.z, { r: this.trial.R, color: this.trial.K.col, life: 1.1, k: 2.2, width: 1.4 }); app.fx.burst('heal', app.player.pos.x, app.player.pos.y + 0.8, app.player.pos.z, 24, 2, { up: 1.2 }); const P = app.player; P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.35);
@@ -228,52 +258,78 @@ export class Rests {
     app.koSpot = { x: p.x, z: p.z, a: Math.atan2(K.s.x - p.x, K.s.z - p.z), text: 'The weapon let go. <b>Catch your breath and try again.</b>' };
   }
   // take the ring away
-  tidy() { const T = this.trial; if (!T) return; T.wall.removeFromParent(); T.wall.geometry.dispose(); T.wall.material.dispose(); this.trial = null; this.app.hud.boss(null); }
+  tidy() { const T = this.trial; if (!T) return; T.wall.removeFromParent(); T.wall.geometry.dispose(); T.wall.material.dispose(); if (T.T.own.look === 'night') this.app.combat.vig('hush', 0); this.trial = null; this.app.hud.boss(null); }
   cancel() { const T = this.trial; if (T) { if (!T.done) this.finish('off'); for (const e of T.foes) if (e.alive) e.remove(); this.tidy(); } this.busy = false; this.app.koSpot = null; }
 
   // ---------- Sprig lifts it out ----------
   film(K) {
-    const app = this.app, S = this.S, P = app.player, D = K.D, R = K.R, st = R.stand, w = K.world, yIn = R.base || 0, FT = 2.05, E = ELEMENTS[D.element], fists = !!K.pair && D.family === 'fists';
+    const app = this.app, S = this.S, P = app.player, D = K.D, R = K.R, st = R.stand, w = K.world, FT = K.gift ? 3.1 : 2.05, E = ELEMENTS[D.element], away = K.w === 'hush';
     this.busy = true; const p = w(st[0], 0, st[1]), toIt = Math.atan2(K.mid.x - p.x, K.mid.z - p.z), out = K.s.face, was = S.weapon; P.place(p.x, p.z, toIt); P.rig.root.rotation.set(0, toIt, 0);
     const y = P.pos.y - K.s.y, head = y + 1.05, c = new THREE.Color(E.color), pop = [c.r * 2.4, c.g * 2.4, c.b * 2.4], seen = K.mid.clone(), pull = { h0: new V(), h1: new V(), lean: 0, twist: 0, bob: 0 };
-    const hold = { h0: new V(), h1: new V(), twist: 0, lean: 0, bob: 0, snap: false, trail: 0, wq: new THREE.Quaternion(), wq2: new THREE.Quaternion(), tan: new V(0, 0, 1), tan2: new V(0, 0, 1) }; let took = false;
+    const hold = holdPose(); let took = false;
     const take = () => {
-      if (took) return; took = true; K.hold.visible = false; if (K.pair) K.pair.visible = false; giveArm(S, K.w); K.taken = K.ctx.taken = true; K.beam.visible = false;
+      if (took) return; took = true; K.hold.visible = false; if (K.pair) K.pair.visible = false; giveArm(S, K.w); K.taken = K.ctx.taken = true; K.beam.visible = false; if (K.gift && K.gift.pulled) K.gift.pulled(); for (const c of K.w === 'secondhand' ? K.solid : []) c.off = true;
       P.setWeapon(K.w, true); P.wield.put('hand'); P.wield.flourish(0.7); app.bus.emit('armLift', { id: K.w }); app.bus.emit('armGet', { id: K.w });
       app.combat.sfx.ring(p.x, P.pos.y + 0.1, p.z, { r: 7, color: E.color, life: 0.8, k: 2.4, width: 0.9 }); app.fx.burst('magic', K.mid.x, K.mid.y, K.mid.z, 40, 6, { up: 1.2, col: pop }); app.fx.burst('star', K.mid.x, K.mid.y, K.mid.z, 14, 4, { up: 1, col: pop }); app.combat.sfx.flash(K.mid.x, K.mid.y, K.mid.z, E.color, 5, 0.3);
     };
-    const cap = (t) => t[0].toUpperCase() + t.slice(1), kind = (D.element === 'none' ? '' : E.name + ' ') + ((FAMILIES[D.family] && FAMILIES[D.family].name) || D.family);
     new Cinema(app, {
       skipAfter: 0.8, mood: 'film',
       shots: [
         { dur: FT, from: [w(st[0] + 2.7, y + 1.5, st[1] + 2.9), w(st[0] * 0.5, y + 1.0, st[1] * 0.4)], to: [w(st[0] + 2.1, y + 1.25, st[1] + 2.3), w(st[0] * 0.5, y + 1.05, st[1] * 0.4)] },
         { dur: 4.7, cam: (k) => { const e = 1 - Math.pow(1 - k, 2), a = lerp(0.62, -0.42, e), d = lerp(3.1, 4.3, e); return [w(st[0] + Math.sin(a) * d, y + lerp(0.55, 1.15, e), st[1] + Math.cos(a) * d), w(st[0], y + lerp(1.35, 1.2, e), st[1])]; } }
       ],
-      events: [{ at: FT, fn: take, must: true }, { at: FT + 0.75, fn: () => { titleCard(cap(D.rarity) + '  ·  ' + cap(kind.toLowerCase()), D.name, D.desc || '', 3600, 'arm'); $('titlecard').style.setProperty('--tc', E.color); } }],
+      events: [{ at: FT, fn: take, must: true }, { at: FT + 0.75, fn: () => armCard(K.w) }],
       update: (dt, t) => {
         P.vel.set(0, 0, 0); this.sleepFilm(K, t, FT);
-        if (t < FT) {
+        if (t < FT && away) {
+          // (the three shards come to Sprig by themselves: only hold out both hands)
+          const k = smooth(0.2, 1.1, t), sh = smooth(1.6, FT, t) * Math.sin(t * 40) * 0.012; P.yaw = toIt; P.combatT = 0; pull.h0.set(-0.2 + sh, lerp(0.7, 0.88, k), lerp(0.2, 0.5, k)); pull.h1.set(0.2 + sh, lerp(0.7, 0.88, k), lerp(0.2, 0.5, k)); pull.lean = 0.1 * k; P.pose = pull;
+        } else if (t < FT) {
           // both hands on it, and pull (it gives a little at a time)
           const k = smooth(0.25, 0.7, t), q = smooth(0.7, FT, t), sh = q * Math.sin(t * 46) * 0.018; P.yaw = toIt; P.combatT = 0; pull.h0.set(-0.13 + sh, lerp(0.72, 0.92 + q * 0.12, k), lerp(0.2, 0.5, k)); pull.h1.set(0.13 + sh, lerp(0.72, 0.84 + q * 0.12, k), lerp(0.2, 0.5, k)); pull.lean = 0.16 * k - 0.42 * q; pull.bob = -0.07 * q; P.pose = pull; if (Math.random() < dt * 22 * q) app.fx.one('magic', K.mid.x + rand(-0.4, 0.4), K.mid.y + rand(-0.6, 0.4), K.mid.z + rand(-0.4, 0.4), 0, 1.4, 0, { col: pop });
         } else {
           // round to the front, and up with it
-          const u = t - FT, k = smooth(0, 0.42, u), r = smooth(0.12, 0.62, u); P.yaw = toIt + Math.atan2(Math.sin(out - toIt), Math.cos(out - toIt)) * k; P.combatT = 2; P.inCombat = true;
-          const tw = lerp(-60, fists ? -16 : -12, r), up = lerp(10, 80, r) + Math.sin(u * 2.2) * 1.5; P.wield.pose(hold, [0, tw, up, 1.05, 0, 0, 0.72, 0.5, fists || D.family === 'twin' ? -tw : 62, fists || D.family === 'twin' ? up : -34, fists || D.family === 'twin' ? 1.05 : 0.9, 0, -0.1 * r, 0.03 + Math.max(0, Math.sin(u * 9) * 0.1 * (1 - smooth(0.5, 0.9, u)))], null); P.pose = hold; P.forceMode = null;
-          if (Math.random() < dt * 26) app.fx.one('magic', P.pos.x + rand(-0.7, 0.7), P.pos.y + rand(0.2, 2.2), P.pos.z + rand(-0.7, 0.7), 0, 1.1, 0, { col: pop, life: 1.2 });
+          this.raise(K.w, hold, t - FT, toIt, out, dt, pop);
         }
         P.rig.root.rotation.set(0, P.yaw, 0);
       },
-      onEnd: () => {
-        P.pose = null; P.forceMode = null; this.busy = false; titleCard(null); const slot = S.slots.indexOf(K.w);
-        if (slot >= 0) { S.weapon = K.w; app.combat.equip(K.w); } else app.combat.equip(was); P.combatT = 1.5;
-        app.hud.toast(slot >= 0 ? '<b>' + D.name + '</b> is on key <b>' + (slot + 1) + '</b>. Press <b>T</b> to see everything it can do.' : '<b>' + D.name + '</b> is yours, but keys 1–3 are full. Press <b>T</b> to choose which three to carry.', RARITY_COLOR[D.rarity] || K.col);
-        if (app.quests) app.quests.refresh(); if (app.save) app.save();
-      }
+      onEnd: () => this.keep(K.w, was)
     }).start();
   }
+  // round to the front, and up with it (u: seconds since Sprig got it)
+  raise(id, hold, u, toIt, out, dt, pop) {
+    const P = this.app.player, D = ARMS[id], two = D.family === 'twin' || D.family === 'fists', k = smooth(0, 0.42, u), r = smooth(0.12, 0.62, u); P.yaw = toIt + Math.atan2(Math.sin(out - toIt), Math.cos(out - toIt)) * k; P.combatT = 2; P.inCombat = true;
+    const tw = lerp(-60, D.family === 'fists' ? -16 : -12, r), up = lerp(10, 80, r) + Math.sin(u * 2.2) * 1.5; P.wield.pose(hold, [0, tw, up, 1.05, 0, 0, 0.72, 0.5, two ? -tw : 62, two ? up : -34, two ? 1.05 : 0.9, 0, -0.1 * r, 0.03 + Math.max(0, Math.sin(u * 9) * 0.1 * (1 - smooth(0.5, 0.9, u)))], null); P.pose = hold; P.forceMode = null;
+    if (Math.random() < dt * 26) this.app.fx.one('magic', P.pos.x + rand(-0.7, 0.7), P.pos.y + rand(0.2, 2.2), P.pos.z + rand(-0.7, 0.7), 0, 1.1, 0, { col: pop, life: 1.2 });
+  }
+  // the film is over: into a free key (or not), and saved
+  keep(id, was) {
+    const app = this.app, S = this.S, P = app.player, D = ARMS[id], slot = S.slots.indexOf(id); P.pose = null; P.forceMode = null; this.busy = false; titleCard(null);
+    if (slot >= 0) { S.weapon = id; app.combat.equip(id); } else app.combat.equip(was); P.combatT = 1.5;
+    app.hud.toast(slot >= 0 ? '<b>' + D.name + '</b> is on key <b>' + (slot + 1) + '</b>. Press <b>T</b> to see everything it can do.' : '<b>' + D.name + '</b> is yours, but keys 1–3 are full. Press <b>T</b> to choose which three to carry.', RARITY_COLOR[D.rarity]);
+    if (app.quests) app.quests.refresh(); if (app.save) app.save();
+  }
+  // a weapon somebody sold or gave: Sprig turns to where there is room, and lifts it up
+  gift(id) {
+    const app = this.app, S = this.S, P = app.player, D = ARMS[id]; if (!D || owns(S, id) || this.busy) return; const was = S.weapon, E = app.era, c0 = new THREE.Color(ELEMENTS[D.element].color), pop = [c0.r * 2.4, c0.g * 2.4, c0.b * 2.4], hold = holdPose(), p = P.pos.clone(), near = [];
+    // (sixteen ways to look, and how far the camera can stand back in each)
+    const room = (a) => { let m = 9; for (const o of [-0.45, 0, 0.6]) { let d = 1.2; for (; d < 4.8; d += 0.4) { const x = p.x + Math.sin(a + o) * d, z = p.z + Math.cos(a + o) * d, y = p.y + 0.9; if (E.groundAt(x, z) > p.y + 0.8 || E.cols.near(x, z, near).some(c => c.y1 > y && c.y0 < y + 1.1 && E.cols.push(c, x, z, 0.35, y, y + 1.1)) || (app.town && app.town.people || []).some(v => v.pos && Math.hypot(v.pos.x - x, v.pos.z - z) < 0.8)) break; } m = Math.min(m, d); } return m; };
+    let out = P.yaw, best = -1; for (let i = 0; i < 16; i++) { const a = P.yaw + i / 16 * TAU, v = room(a) - Math.abs(i > 8 ? i - 16 : i) * 0.03; if (v > best) { best = v; out = a; } } const far = clamp(best - 0.3, 2.2, 4.3), c = Math.cos(out), n = Math.sin(out), w = (x, y, z) => new V(p.x + x * c + z * n, p.y + y, p.z - x * n + z * c), yaw = P.yaw;
+    this.busy = true; let got = false; const take = () => { if (got) return; got = true; giveArm(S, id); P.setWeapon(id, true); P.wield.put('hand'); P.wield.flourish(0.7); app.bus.emit('armLift', { id }); app.bus.emit('armGet', { id }); app.combat.sfx.ring(p.x, p.y + 0.1, p.z, { r: 5, color: ELEMENTS[D.element].color, life: 0.8, k: 2.2, width: 0.8 }); app.fx.burst('star', p.x, p.y + 1.3, p.z, 16, 4, { up: 1, col: pop }); };
+    new Cinema(app, {
+      skipAfter: 0.8, mood: 'film', shots: [{ dur: 4.9, blendIn: 0.5, cam: (k) => { const e = 1 - Math.pow(1 - k, 2), a = lerp(0.55, -0.4, e), d = lerp(far * 0.76, far, e); return [w(Math.sin(a) * d, lerp(0.7, 1.2, e), Math.cos(a) * d), w(0, lerp(1.3, 1.2, e), 0)]; } }],
+      events: [{ at: 0.1, fn: take, must: true }, { at: 0.85, fn: () => armCard(id) }],
+      update: (dt, t) => { P.vel.set(0, 0, 0); if (t >= 0.1) this.raise(id, hold, t - 0.1, yaw, out, dt, pop); P.rig.root.rotation.set(0, P.yaw, 0); },
+      onEnd: () => this.keep(id, was)
+    }).start();
+  }
+  // sit down (or lie down, in one of Hazel's beds) until it is dark
+  dusk(bed) {
+    const app = this.app, f = $('fade'); f.style.opacity = 1; app.bus.emit('waitDark'); setTimeout(() => { if (app.sky.time % 24 > 4.5 && app.sky.time % 24 < 21) app.sky.time = 21.2; const P = app.player; P.hp = Math.min(P.maxHp, P.hp + P.maxHp * (bed ? 1 : 0.5)); P.st = P.maxSt; f.style.opacity = 0; }, 1000);
+  }
   // (in the film it comes loose bit by bit)
-  sleepFilm(K, t, FT) { if (K.taken) return; const q = smooth(0.7, FT, t); K.hold.position.y = K.H.p[1] + q * 0.22; K.hold.position.x = K.H.p[0] + Math.sin(t * 50) * 0.015 * q; if (K.pair) K.pair.position.y = K.H.pair.p[1] + q * 0.22; if (K.m.userData.tick) K.m.userData.tick(1 / 60, this.t, true); }
+  sleepFilm(K, t, FT) { if (K.taken) return; if (K.gift) { K.gift.pull(t, FT); if (K.m.userData.tick) K.m.userData.tick(1 / 60, this.t, true); return; } const q = smooth(0.7, FT, t); K.hold.position.y = K.H.p[1] + q * 0.22; K.hold.position.x = K.H.p[0] + Math.sin(t * 50) * 0.015 * q; if (K.pair) K.pair.position.y = K.H.pair.p[1] + q * 0.22; if (K.m.userData.tick) K.m.userData.tick(1 / 60, this.t, true); }
 
   // ---------- the map ----------
-  mapMarks() { const F = this.S.flags; return this.list().filter(K => F['rest_' + K.w]).map(K => ({ kind: K.taken ? 'armOff' : 'arm', x: K.s.x, z: K.s.z, r: 10, color: K.col, name: K.taken ? 'Where ' + K.D.name + ' slept' : 'A sleeping weapon', sub: K.taken ? 'Empty now' : TRIALS[K.w].title })); }
+  mapMarks() { const F = this.S.flags; return this.list().filter(K => F[K.flag] || (K.w === 'hush' && F['pool_' + K.era])).map(K => ({ kind: K.taken ? 'armOff' : 'arm', x: K.s.x, z: K.s.z, r: 10, color: K.col, name: K.w === 'hush' ? 'A pool of black water' : K.taken ? 'Where ' + K.D.name + ' slept' : 'A sleeping weapon', sub: K.taken ? 'Empty now' : K.gift ? K.gift.mark : TRIALS[K.w].title })); }
 }

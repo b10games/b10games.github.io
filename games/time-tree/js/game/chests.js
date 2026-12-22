@@ -133,7 +133,7 @@ export class Chests {
     // the Acorn Loft: on the platform, against the trunk, facing out
     if (c.oak) { const L = E.oak && E.oak.loft; if (!L) return null; const ox = Math.cos(L.a), oz = Math.sin(L.a); return { x: L.x - ox * 2.2, y: L.y, z: L.z - oz * 2.2, face: Math.atan2(ox, oz) }; }
     if (c.keep) return E.keep ? Object.assign({}, E.keep.chestAt) : null;
-    let x0 = c.x, z0 = c.z, top = 9999, want = null;
+    let x0 = c.x, z0 = c.z, top = c.top ?? 9999, want = null;
     if (c.isle) { const I = E.T.ISLANDS.find(I => I.id === c.isle); if (!I) return null; x0 = I.x + Math.cos(c.a) * I.r * c.f; z0 = I.z + Math.sin(c.a) * I.r * c.f; }
     if (c.lift !== undefined) {
       const L = E.lifts && E.lifts.lifts ? E.lifts.lifts.filter(L => !E.station || L !== E.station.lift)[c.lift] : null; if (!L) return null;

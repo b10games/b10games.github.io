@@ -40,6 +40,7 @@ export const GLYPH = {
   stone: G('<ellipse cx="16" cy="17" rx="11" ry="9" fill="#a6e3c8" stroke="#3a7a5a" stroke-width="1.6"/><path d="M12 18 C 12 13 20 13 20 18 C 20 22 12 22 12 18 Z M13 13 L 14 10 L 16 12 L 18 10 L 19 13" fill="none" stroke="#3a7a5a" stroke-width="1.4"/>'),
   sword: ICON.sword,
   acorn: G('<ellipse cx="16" cy="19.5" rx="7.5" ry="9" fill="#f0b84a" stroke="#7a4a18" stroke-width="1.6"/><path d="M7 15 C 7 8.5 25 8.5 25 15 Z" fill="#8a5a2c" stroke="#4a2a10" stroke-width="1.6"/><path d="M10 12.5 L 22 12.5" stroke="#c9945a" stroke-width="1"/><path d="M16 8.5 L 17.5 4" stroke="#4a2a10" stroke-width="1.8" stroke-linecap="round"/><path d="M12.2 19.5 C 12.2 17 13.8 15.8 15.2 15.8" stroke="#fff6c8" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".85"/>'),
+  nightshard: G('<path d="M17 2.5 L 22.5 11 L 19.5 29 L 14 29.5 L 9.5 13 Z" fill="#160a2c" stroke="#9a5cff" stroke-width="1.7" stroke-linejoin="round"/><path d="M17 2.5 L 15.5 14 L 14 29.5 M15.5 14 L 22.5 11 M15.5 14 L 9.5 13" stroke="#6a3ad0" stroke-width="1.1" fill="none"/><circle cx="18.6" cy="17" r="1" fill="#fff"/><circle cx="13" cy="18.5" r=".8" fill="#d8b8ff"/><circle cx="17.2" cy="23.5" r=".7" fill="#fff"/><circle cx="18.8" cy="9" r=".7" fill="#d8b8ff"/>'),
   ribbon: G('<path d="M14.5 14 L 7.5 27 L 12 25.5 L 15 29.5 L 18.5 15.5 Z" fill="#4a90e8" stroke="#1c4a8a" stroke-width="1.5" stroke-linejoin="round"/><path d="M17.5 14 L 25.5 25 L 21 25 L 19 28.5 L 15.5 15.5 Z" fill="#5aa2ff" stroke="#1c4a8a" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 12 C 11 4 3 6 4 11.5 C 4.6 16 11 16.5 16 12 Z M16 12 C 21 4 29 6 28 11.5 C 27.4 16 21 16.5 16 12 Z" fill="#6fb4ff" stroke="#1c4a8a" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="16" cy="12.4" rx="3" ry="3.2" fill="#9accff" stroke="#1c4a8a" stroke-width="1.5"/>'),
   chip: G('<rect x="7" y="7" width="18" height="18" rx="2" fill="#1f4a3a" stroke="#0a2018" stroke-width="1.6"/><rect x="12" y="12" width="8" height="8" fill="#3a3a48" stroke="#7dffb0" stroke-width="1.2"/><path d="M10 4 L 10 7 M16 4 L 16 7 M22 4 L 22 7 M10 25 L 10 28 M16 25 L 16 28 M22 25 L 22 28 M4 10 L 7 10 M4 16 L 7 16 M4 22 L 7 22 M25 10 L 28 10 M25 16 L 28 16 M25 22 L 28 22" stroke="#c8ccd8" stroke-width="1.6"/><path d="M9 20 L 12 17 M20 9 L 23 12" stroke="#b46bff" stroke-width="1.2"/>'),
   scrap: G('<path d="M5 10 L 22 5 L 27 17 L 19 27 L 6 22 Z" fill="#c8ccd8" stroke="#4a4e5e" stroke-width="1.6"/><path d="M9 12 L 20 9 M10 18 L 22 15 M12 23 L 19 21" stroke="#8a90a8" stroke-width="1.3"/><circle cx="9" cy="12" r="1.2" fill="#4a4e5e"/><circle cx="22" cy="20" r="1.2" fill="#4a4e5e"/>'),
@@ -113,7 +114,7 @@ export class Journal {
   }
   close() {
     if (!this.isOpen) return;
-    const app = this.app; this.isOpen = false; if (this.tab === 'armor') this.armory.hide(); if (this.tab === 'arms') this.arms.hide();
+    const app = this.app; this.isOpen = false; if (this.tab === 'armor') this.armory.hide(); if (this.tab === 'arms') this.arms.hide(); this.arms.smith = null;
     this.el.classList.remove('on'); this.el.classList.add('hidden'); this.hideAsk();
     app.bus.emit('journal', { open: false });
     if (app.hud) app.hud.root.classList.remove('cine');
