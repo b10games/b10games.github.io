@@ -4,6 +4,7 @@
 //                old parchment. Scroll to zoom, drag to move, right-click to drop a pin.
 //   Quests (J)   the main story and the villagers' jobs, with their steps; pick which one to follow.
 //   Bag (I)      the weapon, armour slots, and everything carried, sorted into bags.
+//   Steeds (Y)   who carries Sprig, what they can do, and Nimbus's coats (steedspage.js).
 //   Settings     graphics, mouse, sound, and the keys.
 import { THREE, QUALITY, clamp, TAU } from '../core/engine.js';
 import { ICON } from './icons.js';
@@ -14,14 +15,15 @@ import { ZONE_NAMES } from '../game/restore.js';
 import { buildMapArt, gloomLayer, fogLayer } from './mapart.js';
 import { Armory } from './armory.js';
 import { ArmsPage } from './armspage.js';
+import { SteedsPage } from './steedspage.js';
 import { armPic } from './photo.js';
 import { ARMS, ELEMENTS, levelOf } from '../game/arms.js';
 import * as AR from '../game/armor.js';
 import { slotGlyph } from '../game/gear.js';
 
 const $ = id => document.getElementById(id);
-const TABS = [['map', 'Map', 'M'], ['quests', 'Quests', 'J'], ['bag', 'Bag', 'I'], ['arms', 'Weapons', 'T'], ['armor', 'Armor', 'G'], ['settings', 'Settings', '']];
-const KEYTAB = { KeyM: 'map', KeyJ: 'quests', KeyI: 'bag', KeyT: 'arms', KeyG: 'armor' };
+const TABS = [['map', 'Map', 'M'], ['quests', 'Quests', 'J'], ['bag', 'Bag', 'I'], ['arms', 'Weapons', 'T'], ['armor', 'Armor', 'G'], ['steeds', 'Steeds', 'Y'], ['settings', 'Settings', '']];
+const KEYTAB = { KeyM: 'map', KeyJ: 'quests', KeyI: 'bag', KeyT: 'arms', KeyG: 'armor', KeyY: 'steeds' };
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // little pictures for things in the bag
@@ -87,6 +89,7 @@ export class Journal {
           <section class="jPage" id="jp-bag"><div class="bagSide" id="jbSide"></div><div class="bagMain"><div class="bagCats" id="jbCats"></div><div class="bagGrid" id="jbGrid"></div></div><div class="bagInfo" id="jbInfo"></div></section>
           <section class="jPage" id="jp-arms"></section>
           <section class="jPage" id="jp-armor"></section>
+          <section class="jPage" id="jp-steeds"></section>
           <section class="jPage" id="jp-settings"><div class="setCol" id="jsCol"></div><div class="keysCol" id="jsKeys"></div></section>
         </div>
       </div>`;
@@ -99,7 +102,7 @@ export class Journal {
     this.mapEvents();
     $('jmCentre').onclick = () => { const P = app.player.pos; this.view.cx = P.x; this.view.cz = P.z; this.dirty = true; };
     this.qSel = null; this.bagCat = 'all'; this.bagSel = null;
-    this.armory = new Armory(app, $('jp-armor')); this.arms = new ArmsPage(app, $('jp-arms'), GLYPH);
+    this.armory = new Armory(app, $('jp-armor')); this.arms = new ArmsPage(app, $('jp-arms'), GLYPH); this.steeds = new SteedsPage(app, $('jp-steeds'));
   }
 
   // ---------- open, close, pages ----------
@@ -117,7 +120,7 @@ export class Journal {
   }
   close() {
     if (!this.isOpen) return;
-    const app = this.app; this.isOpen = false; if (this.tab === 'armor') this.armory.hide(); if (this.tab === 'arms') this.arms.hide(); this.arms.smith = null;
+    const app = this.app; this.isOpen = false; if (this.tab === 'armor') this.armory.hide(); if (this.tab === 'arms') this.arms.hide(); if (this.tab === 'steeds') this.steeds.hide(); this.arms.smith = null;
     this.el.classList.remove('on'); this.el.classList.add('hidden'); this.hideAsk();
     app.bus.emit('journal', { open: false });
     if (app.hud) app.hud.root.classList.remove('cine');
@@ -127,6 +130,7 @@ export class Journal {
   setTab(tab) {
     if (this.tab === 'armor' && tab !== 'armor') this.armory.hide();
     if (this.tab === 'arms' && tab !== 'arms') this.arms.hide();
+    if (this.tab === 'steeds' && tab !== 'steeds') this.steeds.hide();
     this.tab = tab;
     this.el.querySelectorAll('.jTab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     this.el.querySelectorAll('.jPage').forEach(p => p.classList.toggle('on', p.id === 'jp-' + tab));
@@ -136,6 +140,7 @@ export class Journal {
     if (tab === 'bag') this.renderBag();
     if (tab === 'arms') this.arms.render();
     if (tab === 'armor') this.armory.render();
+    if (tab === 'steeds') this.steeds.render();
     if (tab === 'settings') this.renderSettings();
   }
   // every frame while open (keys; the map's moving bits)
@@ -145,6 +150,7 @@ export class Journal {
     if (I.pressed('Escape')) { if (this.tab === 'armor' && this.armory.mode === 'fuse') { this.armory.endFuse(); return; } this.close(); return; }
     if (this.tab === 'armor') this.armory.update(dt);
     if (this.tab === 'arms') this.arms.update(dt);
+    if (this.tab === 'steeds') this.steeds.update(dt);
     for (const k in KEYTAB) if (I.pressed(k)) { if (this.tab === KEYTAB[k]) this.close(); else this.setTab(KEYTAB[k]); return; }
     if (I.pressed('Tab')) { const i = TABS.findIndex(t => t[0] === this.tab); this.setTab(TABS[(i + 1) % TABS.length][0]); return; }
     if (this.tab === 'map') {
@@ -442,7 +448,7 @@ export class Journal {
     $('jsVol').onchange = () => app.bus.emit('uiClick');
     $('jsMus').oninput = (e) => { st.music = +e.target.value; $('jsMusV').textContent = Math.round(st.music * 100) + '%'; app.applySettings(); };
     $('jsSave').onclick = () => { app.save(); $('jsSaved').textContent = 'Saved.'; app.bus.emit('uiClick'); };
-    const K = [['W A S D', 'Walk'], ['Mouse', 'Look around'], ['Space', 'Jump · again in the air to jump twice · hold to glide'], ['Shift', 'Dash · hold to sprint'], ['Left button', 'Attack (keep clicking for a combo)'], ['Right button', 'Hold for a charged blow (each kind of weapon has its own)'], ['Q', 'The special move of the weapon in your hand'], ['1 2 3', 'Change weapon (the mouse wheel does it too)'], ['T', 'Weapons: look at them, see their moves, pick what is in reach'], ['R', 'Drink a Dew Tonic'], ['E', 'Talk · read · plant · rest · ride · climb down'], ['H', 'Call Glimmerhorn (Sparrow in Neon City)'], ['B', 'Ask Byte for a hint (in Neon City, once Byte goes with you)'], ['C', 'Call the Lark (in Neon City, once it flies again)'], ['M', 'Map'], ['J', 'Quests'], ['I', 'Bag'], ['G', 'Armor: wear, compare and fuse'], ['Esc', 'Menu · skip a film · close this book']];
+    const K = [['W A S D', 'Walk'], ['Mouse', 'Look around'], ['Space', 'Jump · again in the air to jump twice · hold to glide'], ['Shift', 'Dash · hold to sprint'], ['Left button', 'Attack (keep clicking for a combo)'], ['Right button', 'Hold for a charged blow (each kind of weapon has its own)'], ['Q', 'The special move of the weapon in your hand'], ['1 2 3', 'Change weapon (the mouse wheel does it too)'], ['T', 'Weapons: look at them, see their moves, pick what is in reach'], ['R', 'Drink a Dew Tonic'], ['E', 'Talk · read · plant · rest · ride · climb down'], ['H', 'Call Glimmerhorn (Nimbus in the Sky Isles, Sparrow in Neon City)'], ['B', 'Ask Byte for a hint (in Neon City, once Byte goes with you)'], ['C', 'Call the Lark (in Neon City, once it flies again)'], ['M', 'Map'], ['J', 'Quests'], ['I', 'Bag'], ['G', 'Armor: wear, compare and fuse'], ['Y', 'Steeds: who carries you, and what they can do'], ['Esc', 'Menu · skip a film · close this book']];
     $('jsKeys').innerHTML = `<h4>Keys</h4><table>${K.map(([k, d]) => `<tr><td><kbd>${k}</kbd></td><td>${d}</td></tr>`).join('')}</table>`;
   }
 }

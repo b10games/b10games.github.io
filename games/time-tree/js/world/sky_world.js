@@ -44,18 +44,20 @@ const TREE = { x: -10, z: -40 }, DOOR = { x: T.FLATS.portal[0], z: T.FLATS.porta
 export const HARPS = [['harpdawn', 'heart'], ['harpsun', 'sunfield'], ['harpglass', 'hollows'], ['harpstorm', 'storm'], ['harpgold', 'orchard']];
 
 // ---------- the sea of clouds far below ----------
-const SEA_VS = `varying vec3 vWP; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const SEA_FS = `uniform vec3 cLit; uniform vec3 cShade; varying vec3 vWP;
+export const SEA_VS = `varying vec3 vWP; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+export const SEA_FS = `uniform vec3 cLit; uniform vec3 cShade; varying vec3 vWP;
 ${GLSL_COMMON}
-float fb(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++){ v += a * tt_noise(p); p = p * 2.03 + 1.7; a *= .5; } return v; }
+// heaps of cloud: round tops, sharp creases between them (the small ones melt away far off)
+float heaps(vec2 p, float near){ float v = 0., a = .54; for (int i = 0; i < 4; i++){ v += a * abs(tt_noise(p) * 2. - 1.) * (i > 1 ? near : 1.); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= .5; } return v; }
 void main(){
-  vec2 p = vWP.xz * 0.0022 + uTime * vec2(0.0016, 0.0005);
-  float n = fb(p), e = 0.012;
-  vec3 N = normalize(vec3(-(fb(p + vec2(e, 0.)) - n) * 34., 1., -(fb(p + vec2(0., e)) - n) * 34.));
-  float lit = clamp(dot(N, uSunDir) * 0.55 + 0.5, 0., 1.);
-  float billow = smoothstep(0.25, 0.85, n);
-  vec3 c = mix(cShade * 0.92, cLit, lit * (0.55 + 0.45 * billow));
-  c += uSunCol * pow(max(dot(normalize(cameraPosition - vWP), reflect(-uSunDir, N)), 0.), 12.) * 0.08;
+  float dist = length(cameraPosition - vWP), near = smoothstep(3200., 500., dist);
+  vec2 p = vWP.xz * 0.0034 + uTime * vec2(0.0021, 0.0007);
+  float h = heaps(p, near), e = 0.016, S = 9.;
+  vec3 N = normalize(vec3(-(heaps(p + vec2(e, 0.), near) - h) * S, 1., -(heaps(p + vec2(0., e), near) - h) * S));
+  float lit = smoothstep(-0.25, 0.95, dot(N, uSunDir)), top = smoothstep(0.04, 0.5, h), wide = tt_noise(p * 0.21 + 9.);
+  vec3 lo = cShade * mix(vec3(0.66, 0.74, 0.9), vec3(0.84, 0.88, 1.), wide), hi = cLit * 0.8;
+  vec3 c = mix(lo, hi, lit * (0.25 + 0.75 * top));
+  c += uSunCol * pow(max(dot(normalize(cameraPosition - vWP), reflect(-uSunDir, N)), 0.), 12.) * 0.05;
   c = tt_fog(c, vWP);
   gl_FragColor = vec4(c, 1.);
 }`;

@@ -729,3 +729,40 @@ kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); 
 .wpRiddle { display: flex; gap: 14px; align-items: center; margin: 16px 0; padding: 16px; border-radius: 14px; background: rgba(120, 160, 230, .1); box-shadow: inset 0 0 0 1px rgba(150, 190, 255, .25); } .wpRiddle i { font: 900 40px var(--title); font-style: normal; color: #a9c8ff; opacity: 1; } .wpRiddle p { margin: 0; font: 700 15px/1.5 var(--ui); }
 @media (max-width: 1180px) { #jp-arms.on { grid-template-columns: 300px 1fr 300px; } .wpGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .wpShow { flex-wrap: wrap; } }
 @media (max-width: 980px) { #jp-arms.on { grid-template-columns: 1fr; grid-template-rows: auto auto auto; overflow: auto; } .wpSide, .wpInfo, .wpGrid { overflow: visible; } }
+
+/* ---------- steeds: the Steeds page ---------- */
+#jp-steeds.on { grid-template-columns: 246px 1fr 350px; }
+.sdList { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; }
+.sdItem { display: grid; grid-template-columns: 58px 1fr; align-items: center; gap: 12px; padding: 9px 12px; border: 0; border-radius: 14px; text-align: left; cursor: pointer; color: #eaf2fb; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); transition: background .15s, transform .15s; }
+.sdItem:hover { background: rgba(255, 255, 255, .1); transform: translateX(2px); }
+.sdItem.sel { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, transparent), rgba(255, 255, 255, .05)); box-shadow: inset 0 0 0 2px var(--c); }
+.sdPic { width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 50% 38%, rgba(120, 170, 230, .5), rgba(20, 34, 66, .9)); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 60%, transparent); }
+.sdPic svg { width: 42px; height: 42px; }
+.sdItem b { display: block; font: 900 16px var(--title); letter-spacing: .02em; } .sdItem small { font: 700 12px var(--ui); color: rgba(222, 234, 248, .68); }
+.sdItem.hid .sdPic svg { filter: brightness(0); opacity: .75; } .sdItem.hid b { color: rgba(255, 255, 255, .6); }
+.sdMain { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: auto; }
+.sdStage { height: auto; flex: 1 1 320px; min-height: 230px; }
+.wpStage.sdStage[data-era=sky] { background: linear-gradient(180deg, #3d8ade, #bfe4ff 48%, #f6fbff 55%, #dcebf8 62%, #a9c3e0); }
+.wpStage.sdStage.air[data-era=sky] { background: linear-gradient(180deg, #2f7ed8, #8ecbf6 55%, #e8f5ff); }
+.wpStage.sdStage.air[data-era=city] { background: linear-gradient(180deg, #120828, #4a1c6a 45%, #c84fb0 78%, #ff8ac4); }
+.sdStage.hid { background: radial-gradient(circle at 50% 45%, #33507f, #0a1226 74%) !important; }
+.sdStage.hid canvas { filter: brightness(0) drop-shadow(0 0 16px rgba(160, 200, 255, .6)); }
+.sdHid { position: absolute; inset: 0; display: none; place-items: center; pointer-events: none; } .sdHid.on { display: grid; }
+.sdHid b { font: 900 74px var(--title); color: rgba(255, 255, 255, .85); text-shadow: 0 0 22px rgba(120, 180, 255, .85); }
+.sdRow { display: flex; gap: 10px; }
+.sdCoat { flex: 1 1 0; min-width: 0; padding: 8px 4px 7px; border: 0; border-radius: 13px; cursor: pointer; color: #eaf2fb; background: rgba(255, 255, 255, .05); }
+.sdCoat i { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 auto 5px; border-radius: 50%; color: rgba(255, 255, 255, .85); background: conic-gradient(from 210deg, var(--a), var(--b) 34%, var(--c) 62%, var(--d) 82%, var(--a)); box-shadow: inset 0 0 0 3px var(--m), 0 3px 10px rgba(0, 0, 0, .35); }
+.sdCoat i svg { width: 18px; height: 18px; } .sdCoat.lock i { background: #26324e; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .16); }
+.sdCoat b { display: block; font: 800 12px var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sdCoat.lock b { opacity: .55; }
+.sdCoat:hover { background: rgba(255, 255, 255, .11); } .sdCoat.sel { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); } .sdCoat.on { background: rgba(255, 214, 107, .13); box-shadow: inset 0 0 0 2px var(--gold); }
+.sdHow { margin: 9px 2px 0; font: 700 13px/1.5 var(--ui); color: #cfdcea; } .sdHow b { color: var(--gold); margin-right: 5px; }
+.sdInfo { overflow: auto; min-height: 0; }
+.sdCall { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; margin: 10px 0; padding: 11px 14px; border-radius: 13px; background: color-mix(in srgb, var(--c) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 38%, transparent); }
+#journal .sdCall kbd { min-width: 34px; margin: 0; padding: 7px 9px; text-align: center; font-size: 15px; } .sdCall p { margin: 0 !important; } .sdCall small { display: block; margin-top: 2px; font: 700 11.5px/1.4 var(--ui); color: rgba(222, 234, 248, .66); }
+#sdCallNow { width: 100%; margin-bottom: 4px; }
+.sdBars .wpB { grid-template-columns: 78px 1fr 100px; } .sdBars .wpB em { font: 800 11.5px var(--ui); color: #cfdcea; text-align: right; font-style: normal; white-space: nowrap; }
+.sdKeys { width: 100%; border-spacing: 0 5px; } .sdKeys td { font: 700 12.5px/1.4 var(--ui); color: #d6e2ee; vertical-align: top; } .sdKeys td:first-child { width: 1%; white-space: nowrap; padding-right: 8px; } #journal .sdKeys kbd { margin: 0; }
+.sdFacts { list-style: none; margin: 0; padding: 0; } .sdFacts li { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, .07); font: 700 13px var(--ui); } .sdFacts b { color: var(--gold); }
+.sdStage .wpFlash.on { animation: sdFl .75s ease-out; } @keyframes sdFl { 0% { opacity: 0; } 12% { opacity: .75; } 100% { opacity: 0; } }
+@media (max-width: 1240px) { .jTab, .jClose { padding: 12px 14px 13px; letter-spacing: .08em; } #jp-steeds.on { grid-template-columns: 200px 1fr 300px; } }
+@media (max-width: 980px) { #jp-steeds.on { grid-template-columns: 1fr; grid-template-rows: auto auto auto; overflow: auto; } .sdList, .sdMain, .sdInfo { overflow: visible; } .sdStage { flex-basis: 300px; } }

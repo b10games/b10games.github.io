@@ -271,6 +271,7 @@ class App {
         else if (free && I.pressed('KeyI')) this.journal.open('bag');
         else if (free && I.pressed('KeyG')) this.journal.open('armor');
         else if (free && I.pressed('KeyT')) this.journal.open('arms');
+        else if (free && I.pressed('KeyY')) this.journal.open('steeds');
       }
     }
     const cam = this.camera;

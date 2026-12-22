@@ -70,12 +70,12 @@ export function undersideGeo(I) {
       else {
         t = (k - 1) / (K - 1);
         const ledge = 1 + 0.07 * Math.sin(t * 24 + NS(ca * 2 + I.n1, sa * 2) * 3) * (1 - t) + 0.11 * NS(ca * 2.4 + I.n1, sa * 2.4 + t * 3.5) + 0.05 * NR(ca * 6 + t * 9, sa * 6);
-        r = rim * 1.02 * Math.pow(1 - t, 0.72) * ledge;
+        r = Math.max(rim * 1.02 * Math.pow(1 - t, 0.72) * ledge, I.D * 0.012);
         y = I.y - 3 - I.D * Math.pow(t, 1.15) + NR(ca * 3 + t * 5, sa * 3) * I.D * 0.03;
       }
       const ox = tx * t * t, oz = tz * t * t;
       // (a cloud island: a smooth bowl of shade, inside the heaps of the Hall of Winds: hidden_isles.js)
-      if (cloud) { r = rim * 0.97 * Math.pow(1 - t, 0.62); y = I.y - 3 - I.D * 0.6 * Math.pow(t, 1.15); }
+      if (cloud) { r = Math.max(1, rim * 0.97 * Math.pow(1 - t, 0.62)); y = I.y - 3 - I.D * 0.6 * Math.pow(t, 1.15); }
       pos.push(I.x + ox + ca * r, y, I.z + oz + sa * r);
       // colour: moss and earth at the top, bands of stone, darker towards the tip
       if (cloud) c.set('#ffffff').lerp(CLOUDY, clamp(t * 1.3, 0, 1));
@@ -101,7 +101,10 @@ export function undersideGeo(I) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3)); g.setIndex(idx);
   g.computeVertexNormals();
   // make sure the outside faces out
-  { const n = g.attributes.normal; if (n.getX(W + 0) < 0) { for (let i = 0; i < idx.length; i += 3) { const t2 = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t2; } g.setIndex(idx); g.computeVertexNormals(); } }
+  // (asked of the whole rock: one corner by a notch in the rim may well look inwards)
+  { const n = g.attributes.normal; let out = 0; for (let k = 2; k < K; k++) for (let m = 0; m < M; m++) { const i = k * W + m, a = m / M * TAU; out += n.getX(i) * Math.cos(a) + n.getZ(i) * Math.sin(a); } if (out < 0) { for (let i = 0; i < idx.length; i += 3) { const t2 = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t2; } g.setIndex(idx); g.computeVertexNormals(); } }
+  // (a corner without a direction would come out as a black dot with a big white glow round it)
+  { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) if (!(Math.abs(n.getX(i)) + Math.abs(n.getY(i)) + Math.abs(n.getZ(i)) > 0.5)) n.setXYZ(i, 0, -1, 0); }
   const parts = [g.toNonIndexed()];
   // the lip: turf that hangs over the edge and earth under it. (Fine enough to follow every notch in the rim: the
   // rock's own rings are coarse, and there were gaps to see the sky through between them and the grass.)

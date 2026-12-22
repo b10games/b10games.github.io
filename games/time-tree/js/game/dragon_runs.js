@@ -23,9 +23,9 @@ export const RUN_IDS = Object.keys(RUNS);
 // a wreath: puffs of cloud, a thread of light wound round them, and small feathers that point the way
 function wreath(r, seed) {
   let q = seed; const R = () => (q = (q * 16807) % 2147483647) / 2147483647, puffs = [], N = Math.round(r * 2.6), light = [];
-  for (let k = 0; k < N; k++) { const a = (k + R() * 0.5) / N * TAU, d = r + 1.0 + (R() - 0.5) * 0.7, g = blobGeo(0.85 + R() * 0.65, seed + k, 1, 0.3, 0.9); g.translate(Math.cos(a) * d, Math.sin(a) * d, (R() - 0.5) * 0.9); puffs.push(tint(g, ['#ffffff', '#dfeaff', '#ffe6f2'][k % 3])); }
-  light.push(new THREE.TorusGeometry(r, 0.13, 6, 72).toNonIndexed()); { const P = []; for (let i = 0; i <= 150; i++) { const u = i / 150 * TAU, w = u * 8; P.push([Math.cos(u) * (r + 1 + Math.cos(w) * 1.3), Math.sin(u) * (r + 1 + Math.cos(w) * 1.3), Math.sin(w) * 1.3, 0.055]); } light.push(tubeGeo(P, 4)); }
-  for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.3, g = new THREE.ConeGeometry(0.3, 1.5, 4); g.scale(1, 1, 0.3); g.rotateX(Math.PI / 2); g.rotateZ(a); g.translate(Math.cos(a) * (r - 0.8), Math.sin(a) * (r - 0.8), 0); light.push(g.toNonIndexed()); }
+  for (let k = 0; k < N; k++) { const a = (k + R() * 0.5) / N * TAU, d = r + 1.0 + (R() - 0.5) * 0.7, g = blobGeo(0.85 + R() * 0.65, seed + k, 1, 0.3, 0.9); g.translate(Math.cos(a) * d, Math.sin(a) * d, (R() - 0.5) * 0.9); puffs.push(tint(g, ['#ff9cc4', '#ffc58c', '#b79cff'][k % 3])); }
+  light.push(new THREE.TorusGeometry(r, 0.2, 6, 72).toNonIndexed()); { const P = []; for (let i = 0; i <= 150; i++) { const u = i / 150 * TAU, w = u * 8; P.push([Math.cos(u) * (r + 1 + Math.cos(w) * 1.3), Math.sin(u) * (r + 1 + Math.cos(w) * 1.3), Math.sin(w) * 1.3, 0.1]); } light.push(tubeGeo(P, 4)); }
+  for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.3, g = new THREE.ConeGeometry(0.42, 1.9, 4); g.scale(1, 1, 0.3); g.rotateX(Math.PI / 2); g.rotateZ(a); g.translate(Math.cos(a) * (r - 0.8), Math.sin(a) * (r - 0.8), 0); light.push(g.toNonIndexed()); }
   for (const g of light) for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); return [merge(puffs), merge(light)];
 }
 
@@ -48,7 +48,7 @@ export class DragonRuns {
   point(r, s, out) { const i = clamp(s, 0, r.m - 0.001), k = Math.floor(i); return out.lerpVectors(r.way[k], r.way[Math.min(r.m, k + 1)], i - k); }
   dir(r, s, out) { const i = Math.floor(clamp(s, 1, r.m - 2)); return out.subVectors(r.way[i + 1], r.way[i - 1]).normalize(); }
   build() {
-    this.ready = true; const G = {}, cloud = worldMat({ vc: true, wrap: 0.95, rim: 0.5, emissive: '#cfe0ff', ei: 0.08 }); this.mats = { next: glowMat(GOLD, { k: 1.7 }), after: glowMat('#bfe9ff', { k: 1.15 }), far: glowMat('#bfe9ff', { k: 0.7 }), hit: glowMat('#d8ffb0', { k: 2.4 }) };
+    this.ready = true; const G = {}, cloud = worldMat({ vc: true, wrap: 0.95, rim: 0.5, emissive: '#cfe0ff', ei: 0.08 }); this.mats = { next: glowMat('#ff9a1c', { k: 1.5, nofog: true }), after: glowMat('#2fb2ff', { k: 1.05, nofog: true }), far: glowMat('#7f8cf4', { k: 0.8 }), hit: glowMat('#a8ff70', { k: 2.2 }) };
     this.list.forEach((r, n) => { const [a, b] = G[r.r] || (G[r.r] = wreath(r.r, 31 + n * 7)); r.rings = r.P.map((p, i) => { const g = new THREE.Group(), w = new THREE.Mesh(a, cloud), l = new THREE.Mesh(b, this.mats.far), d = this.dir(r, r.at[i], new V()); g.position.copy(p); g.up.set(0, 1, 0); g.lookAt(_a.copy(p).add(d)); g.add(w, l); g.visible = false; this.era.scene.add(g); return { p, d, g, l, w, hit: 0 }; }); });
     // leaves on the wind
     const leaf = new THREE.OctahedronGeometry(1, 0); leaf.scale(0.09, 0.035, 0.62); this.leaves = new THREE.InstancedMesh(leaf, glowMat('#ffffff', { k: 1.25 }), LEAVES); this.leaves.frustumCulled = false; this.leaves.visible = false; this.era.scene.add(this.leaves);
@@ -107,13 +107,13 @@ export class DragonRuns {
   // ---------- Halcyon ----------
   bird() { const b = this.era.sys && this.era.sys.boss; return b && b.where && b.state === 'free' && b.where !== 'stand' ? b : null; }
   call(r) {
-    const b = this.bird(); this.rs = -4; this.rv = 30; if (!b) return; const p = this.point(r, 0, new V()), d = this.dir(r, 2, new V());
+    const b = this.bird(); this.rs = -4; this.rv = 34; if (!b) return; const p = this.point(r, 0, new V()), d = this.dir(r, 2, new V());
     if (Math.hypot(b.pos.x - p.x, b.pos.z - p.z) > 240) { b.pos.x = p.x - d.x * 80 + d.z * 16; b.pos.z = p.z - d.z * 80 - d.x * 16; b.alt = p.y - b.gy + 14; b.yaw = Math.atan2(d.x, d.z); } b.where = 'race'; b.st = 0; b.alt0h = 0; b.race = { p: p.clone(), yaw: b.yaw, pit: 0, fast: 0 }; this.app.bus.emit('rocRise', { at: b.pos }); this.rival(0, r);
   }
   // she is quick, but not unkind: she waits a little for somebody far behind, and is never quite beaten early
   rival(dt, r) {
-    const b = this.era.sys.boss, gap = this.rs - this.s, end = this.rs > r.m - 220; let v = 37.5; if (gap > 26) v = lerp(37.5, 30, smooth(26, 90, gap)); else if (gap < -14) v = lerp(37.5, end ? 41 : 43, smooth(-14, -60, gap)); if (this.time < 1.5) v = 30; this.rv = damp(this.rv, v, 1.4, dt); this.rs = Math.min(r.m, this.rs + this.rv * dt); if (!b || !b.race) return;
-    const Q = b.race, s = this.rs; this.point(r, s, Q.p); const d = this.dir(r, s, _a), d2 = this.dir(r, s + 26, _b); Q.yaw = Math.atan2(d.x, d.z); Q.pit = -Math.asin(clamp(d2.y, -1, 1)); Q.fast = this.rv > 39 ? 1 : 0; Q.p.x += d.z * 7.5; Q.p.z -= d.x * 7.5; Q.p.y += 2.5 + Math.sin(this.t * 1.3);
+    const b = this.era.sys.boss, gap = this.rs - this.s, end = this.rs > r.m - 220; let v = 44; if (gap > 26) v = lerp(44, 33, smooth(26, 90, gap)); else if (gap < -14) v = lerp(44, end ? 49 : 56, smooth(-14, -80, gap)); if (this.time < 1.5) v = 34; this.rv = damp(this.rv, v, 1.4, dt); this.rs = Math.min(r.m, this.rs + this.rv * dt); if (!b || !b.race) return;
+    const Q = b.race, s = this.rs; this.point(r, s, Q.p); const d = this.dir(r, s, _a), d2 = this.dir(r, s + 26, _b); Q.yaw = Math.atan2(d.x, d.z); Q.pit = -Math.asin(clamp(d2.y, -1, 1)); Q.fast = this.rv > 45 ? 1 : 0; Q.p.x += d.z * 7.5; Q.p.z -= d.x * 7.5; Q.p.y += 2.5 + Math.sin(this.t * 1.3);
     const place = this.s >= this.rs ? 1 : 2; if (place !== this.place && this.time > 2) { this.place = place; this.app.bus.emit(place === 1 ? 'runLead' : 'runBehind'); }
   }
   letGo() { const b = this.era.sys && this.era.sys.boss; if (!b || b.where !== 'race') return; const s = b.nest.seat; b.where = 'home'; b.st = 0; b.from = b.pos.clone(); b.alt0h = Math.max(0.01, b.alt); b.homeT = clamp(Math.hypot(b.pos.x - s.x, b.pos.z - s.z) / 40, 3.6, 16); b.race = null; }

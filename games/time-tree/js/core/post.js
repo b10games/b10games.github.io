@@ -12,6 +12,7 @@ void main(){
   vec3 c = texture2D(tSrc, vUv + vec2(-px.x, -px.y)).rgb + texture2D(tSrc, vUv + vec2(px.x, -px.y)).rgb + texture2D(tSrc, vUv + vec2(-px.x, px.y)).rgb + texture2D(tSrc, vUv + vec2(px.x, px.y)).rgb;
   c *= 0.25;
   float m = max(c.r, max(c.g, c.b));
+  if (!(m >= 0. && m < 1e5)) { gl_FragColor = vec4(0., 0., 0., 1.); return; }     // (a broken pixel must not light up everything round it)
   float k = clamp(m - thr + 0.5, 0., 1.); k = k * k * 0.5;
   float w = max(k, m - thr) / max(m, 1e-4);
   gl_FragColor = vec4(min(c * w, vec3(60.)), 1.);
