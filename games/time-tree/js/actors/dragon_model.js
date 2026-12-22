@@ -15,7 +15,11 @@ export const COATS = {
   dawn: { name: 'Dawn', sub: 'The colours Nimbus hatched in', back: '#5db4f2', side: '#e6f1ff', belly: '#ffe6cf', mark: '#9d8cf5', w0: '#ffb7cf', w1: '#66c4ff', w2: '#a58bff', mane: '#ffffff', shade: '#a9c4f2', horn: '#ffd88a', glow: '#8ff0ff' },
   dusk: { name: 'Dusk', sub: 'The sky just after the sun has gone', back: '#7a4fc8', side: '#f0c4e4', belly: '#ffe0c4', mark: '#ff7fb0', w0: '#ff9a6a', w1: '#c04fd0', w2: '#4a3fb8', mane: '#ffe9f4', shade: '#c79be6', horn: '#ffe7b0', glow: '#ffb0e0' },
   storm: { name: 'Storm', sub: 'A thunderhead with the sun behind it', back: '#26386f', side: '#8fa6d6', belly: '#dfe8ff', mark: '#ffd34f', w0: '#5a7fd0', w1: '#22306a', w2: '#ffd34f', mane: '#c9d6f2', shade: '#5d6fa8', horn: '#fff2c0', glow: '#ffe27a' },
-  aurora: { name: 'Aurora', sub: 'The green lights over the end of the world', back: '#16958c', side: '#c4f5e4', belly: '#f4ffe0', mark: '#7dff9a', w0: '#9effc0', w1: '#1fb0b8', w2: '#8a6bff', mane: '#eafff6', shade: '#8fd8d0', horn: '#d9fff0', glow: '#8dffb4' }
+  aurora: { name: 'Aurora', sub: 'The green lights over the end of the world', back: '#16958c', side: '#c4f5e4', belly: '#f4ffe0', mark: '#7dff9a', w0: '#9effc0', w1: '#1fb0b8', w2: '#8a6bff', mane: '#eafff6', shade: '#8fd8d0', horn: '#d9fff0', glow: '#8dffb4' },
+  sunrise: { name: 'First Morning', sub: 'Seven sunrises in one dragon', back: '#ff8a58', side: '#fff0da', belly: '#fff7e8', mark: '#ff5f8c', w0: '#ffd24a', w1: '#ff7a70', w2: '#c46cff', mane: '#fffaf2', shade: '#f2ba9a', horn: '#fff0b4', glow: '#ffd27a' },
+  // the two hatchlings' own colours (baby: not for Nimbus)
+  cirra: { baby: true, name: 'Cirra', back: '#ff9ac4', side: '#fff0f6', belly: '#ffeed6', mark: '#ffcf78', w0: '#ffdca6', w1: '#ff9ed2', w2: '#c79cff', mane: '#fffafc', shade: '#f0b6d4', horn: '#ffe2a2', glow: '#ffc4e8' },
+  tuft: { baby: true, name: 'Tuft', back: '#54ccb0', side: '#ecfff6', belly: '#fff4d2', mark: '#ffe27a', w0: '#dcffc4', w1: '#6adfce', w2: '#7db4ff', mane: '#ffffff', shade: '#a6dbd0', horn: '#ffe9aa', glow: '#a8ffda' }
 };
 
 // ---------- the skin: colours by zone (belly .. back), a mark, a tone, and little scales ----------

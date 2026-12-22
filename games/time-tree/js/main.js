@@ -32,6 +32,7 @@ import { Deliveries } from './game/deliveries.js';
 import { hookArmsTalk } from './game/arms_story.js';
 import { hookRocTalk } from './game/roc_story.js';
 import { hookNimbusTalk } from './game/nimbus_story.js';
+import { hookPearlTalk } from './game/pearl_story.js';
 import { Threads } from './game/threads.js';
 import { playOpening } from './game/opening.js';
 import { Explore } from './game/explore.js';
@@ -120,7 +121,7 @@ class App {
     this.restore = new Restoration(this);
     this.boss = new Gloamhorn(this, this.era.ring);
     this.riding = new Riding(this);
-    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.rests = new Rests(this); this.gather = new Gather(this); this.carriers = new Carriers(this); this.deliveries = new Deliveries(this); hookArmsTalk(); hookRocTalk(); hookNimbusTalk();
+    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.rests = new Rests(this); this.gather = new Gather(this); this.carriers = new Carriers(this); this.deliveries = new Deliveries(this); hookArmsTalk(); hookRocTalk(); hookNimbusTalk(); hookPearlTalk();
     this.eras.forest.sys = { town: this.town, spawner: this.spawner, critters: this.critters, restore: this.restore, boss: this.boss, riding: this.riding };
     this.journal = new Journal(this);
     this.tunnel = new Tunnel(this);

@@ -12,6 +12,7 @@ import { Roc } from '../actors/roc.js';
 import { DragonRiding } from '../actors/dragon.js';
 import './roc_story.js';
 import './nimbus_story.js';
+import './pearl_story.js';
 
 Object.assign(KINDS, SKY_ENEMIES);
 
@@ -26,12 +27,13 @@ class BirdTalk {
   talkTarget(P) { const B = this.bird(); if (!B) return null; const d = Math.hypot(P.x - B.pos.x, P.z - B.pos.z); return d < B.talkR && Math.abs(P.y - B.gy) < 5 ? B.talker() : null; }
 }
 
-// Nimbus, before it is a steed: sing with it, play with it (E close to it)
+// Nimbus, before it is a steed: sing with it, play with it (E close to it). Afterwards: the nest, its eggs, the two
+// hatchlings, and what can be read in the places that only wings can reach
 class DragonTalk {
   constructor(app) { this.app = app; this.people = []; }
   update() {}
   find() { return null; }
-  talkTarget(P) { const R = this.app.riding, t = R && R.tale; return t && this.app.era === t.era && !this.app.player.ride ? t.talker(P) : null; }
+  talkTarget(P) { const R = this.app.riding, t = R && R.tale; return t && this.app.era === t.era && !this.app.player.ride ? t.talker(P) || R.pearls.talker(P) : null; }
 }
 
 export function skySystems(app, era) {

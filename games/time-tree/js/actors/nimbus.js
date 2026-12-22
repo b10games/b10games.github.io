@@ -79,7 +79,7 @@ export class Puffs {
 
 export class Nimbus {
   constructor(app, era, o = {}) {
-    this.app = app; this.era = era; this.m = new DragonModel({ coat: o.coat || 'dawn' }); era.scene.add(this.m.root);
+    this.app = app; this.era = era; this.m = new DragonModel({ coat: o.coat || 'dawn', baby: !!o.baby }); era.scene.add(this.m.root);
     this.pos = new V(); this.yaw = 0; this.vel = new V(); this.spd = 0; this.yawRate = 0; this.air = false; this.t = rand(0, 9);
     this.base = { ...this.m.a, shine: 0.1 }; this.k = { ...this.base }; this.s = { ...this.base }; this.x = {};
     this.g = null; this.gT = 4; this.idleT = 0; this.side = 1; this.look = null; this.lookK = 1; this.friend = false;

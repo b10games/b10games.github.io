@@ -30,6 +30,7 @@ export const ITEMS = {
   // seeds and sky relics
   aria: { name: 'Aria Crystal', cat: 'sky', icon: 'crystal', color: '#8ff4ff', desc: 'A crystal that hums one long, clear note. Set it in a silent Windharp to make it sing again.' },
   plume: { name: 'Halcyon\'s Plume', cat: 'sky', icon: 'plume', color: '#7fe6ff', desc: 'A long blue feather of the first kingfisher, warm as a held hand. Every wind knows it: with it you sink slower, gliding costs half the stamina, and rising air lifts you higher.' },
+  sunpearl: { name: 'Sunpearl', cat: 'sky', icon: 'sun', color: '#ffc46a', desc: 'As warm as new bread, and it never cools. Inside it the sun is just coming up, over and over again. Two dragon eggs on the Roost have waited two hundred years for this.' },
   timeseed: { name: 'Timeseed', cat: 'seeds', icon: 'seed', color: '#ffd66b', desc: 'A seed of the Time Tree, glowing gold. Plant it in a Root Shrine to drive the Gloom away.' },
   // story
   lantern: { name: 'Festival Lantern', cat: 'quest', icon: 'lantern', color: '#ffb05a', desc: 'A paper lantern for the Lantern Lights. Pip and Posy lost a few around the meadows.' },

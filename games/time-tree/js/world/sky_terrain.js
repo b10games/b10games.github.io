@@ -223,7 +223,7 @@ const LOOKS = {
   cascade: ['#62cf7a', '#a6ea8a', '#3aa46a'], temple: ['#a9d96a', '#e8f0a0', '#78b85a'], crystal: ['#6fbf8a', '#9fe0c0', '#3f8f78'],
   storm: ['#7a8f7a', '#a8b090', '#4e6a5e'], orchard: ['#93d65a', '#d8ec7a', '#5fae48'], ruin: ['#9fbf68', '#cdd890', '#6e9a52'],
   roost: ['#b6d8a0', '#eef6e0', '#88b48a'], harp: ['#8fdc74', '#d0f094', '#5cb85e'], stone: ['#9aa08e', '#c0c4b0', '#7a7f72'],
-  night: ['#4aa58e', '#86dcc0', '#2f6f80'], cloud: ['#f6f8ff', '#ffffff', '#dfe6fa']
+  night: ['#4aa58e', '#86dcc0', '#2f6f80'], cloud: ['#cdd3f0', '#ece6f6', '#a9b6e6']
 };
 for (const k in LOOKS) LOOKS[k] = LOOKS[k].map(lin);
 const DIRT = lin('#a07a52'), DIRT2 = lin('#7e5c40'), ROCK = lin('#b8a58e'), ROCK2 = lin('#8f8278'), PATH = lin('#d8bf8a'), SAND = lin('#efe0b0');

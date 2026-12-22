@@ -22,6 +22,7 @@ import { Colliders } from './colliders.js';
 import { buildStormnest, CROWN } from './stormnest.js';
 import { cloudCluster } from './sky.js';
 import { buildRoost, NEST } from './roost_nest.js';
+import { buildHidden, DOCK } from './hidden_isles.js';
 import { buildPortal } from './portal.js';
 import { buildYoungTree, buildTemple, buildWindharp, buildBridges, buildAerie, buildRookery, buildHollows, buildStorm, buildOrchard, buildCloudRays } from './sky_places.js';
 
@@ -157,6 +158,7 @@ export class SkyEra {
     this.bridges = buildBridges(scene, cols);
     this.rookery = buildRookery(scene, cols);
     this.roost = buildRoost(scene, cols);
+    this.hidden = buildHidden(scene, cols, fx, app);
     this.hollows = buildHollows(scene, cols);
     this.storm = buildStorm(scene, this.cloudGeo, app.sky.cloudMat);
     this.stormnest = buildStormnest(scene, cols, cfg);
@@ -242,7 +244,7 @@ export class SkyEra {
       plants: (cb, tick) => this.mapPlants(cb, tick), houses: this.village.houses,
       crowns: [{ big: true, list: this.tree.crown }],
       regions: [['heart', 0, 120], ['aerie', 500, 260], ['sunfield', -570, 380], ['cascade', -40, 470], ['temple', 225, -560], ['hollows', -640, -270],
-        ['storm', 940, -330], ['orchard', 845, 540], ['rookery', -1050, 230], ['roost', -985, -820]],
+        ['storm', 940, -330], ['orchard', 845, 540], ['rookery', -1050, 230], ['roost', -985, -820], ['dragonrest', -330, -1085], ['moonwell', 1290, 205], ['cloudhall', -330, -555]],
       places: [
         F('tree', 'The young Time Tree', TREE.x, TREE.z, 'tree', { always: true, sub: 'Its Heart still beats here' }),
         F('portal', 'The Green Door', DOOR.x, DOOR.z, 'portal', { always: true, sub: 'Back to other ages' }),
@@ -250,6 +252,11 @@ export class SkyEra {
         F('temple', 'Temple of First Light', B.temple.x, B.temple.z, 'ruins'),
         F('rookery', 'The Old Rookery', B.rookery.x, B.rookery.z, 'ruins'),
         F('roost', 'Nimbus\'s Roost', B.roost.x, B.roost.z, 'nest', { sub: 'The cloud dragons\' nest' }),
+        // (places for wings only: Dragonrest, the Moonwell, the Hall of Winds, and the forgotten dock under the village)
+        F('dragonrest', 'Dragonrest', B.dragonrest.x, B.dragonrest.z, 'bones', { sub: 'Nine ribs, as high as houses' }),
+        F('moonwell', 'The Moonwell', B.moonwell.x, B.moonwell.z, 'moon', { sub: () => this.app.prog.flags.moonOut ? 'Where a piece of the night used to sleep' : 'It is always night here' }),
+        F('cloudhall', 'The Hall of Winds', B.cloudhall.x, B.cloudhall.z, 'bell', { sub: 'High above the clouds. Seven beds, all of them empty' }),
+        F('dock', 'The Old Dock', DOCK.x, DOCK.z, 'lamp', { always: true, r: 11, when: () => !!this.app.prog.found.isle_dock, sub: 'Under Aerie, on the shady side' }),
         F('hollows', 'Crystal Hollows', B.hollows.x, B.hollows.z, 'cave', { sub: 'Where the glass grows' }),
         F('storm', 'Stormcrown', B.storm.x + 30, B.storm.z + 40, 'vortex', { sub: () => this.storm.calm > 0.9 ? 'The sky over it is clear at last' : 'A storm that never ends' }),
         F('nest', 'The Crown of Stormcrown', CROWN.x, CROWN.z, 'boss'),
@@ -360,7 +367,7 @@ export class SkyEra {
     this.sea.position.x = cam.position.x; this.sea.position.z = cam.position.z;
     this.tree.update(t); this.temple.update(t); this.village.update(t); this.life.update(t); this.storm.update(t, dt, cam, this.app.fx); this.stormnest.update(t, dt, cam);
     for (const id in this.harps) this.harps[id].update(t);
-    this.portal.update(dt, this.app.fx, Math.hypot(focus.x - this.portal.x, focus.z - this.portal.z) < 120);
+    this.portal.update(dt, this.app.fx, Math.hypot(focus.x - this.portal.x, focus.z - this.portal.z) < 120); this.hidden.update(t, dt, cam);
     // healing waves roll outwards, then their glow fades
     let changed = false;
     for (const id in this.healed) {
