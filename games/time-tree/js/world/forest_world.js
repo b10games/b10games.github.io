@@ -9,6 +9,7 @@
 import { THREE, U, worldMat, NCORR, clamp, smooth } from '../core/engine.js';
 import * as T from './forest_terrain.js';
 import { rules, clearAt, clearGrass } from './forest_layout.js';
+import { placeRests } from './rest_spots.js';
 import { TerrainLOD } from './terrainlod.js';
 import { Water } from './water.js';
 import { Flora } from './flora.js';
@@ -129,8 +130,10 @@ export class ForestEra {
     this.fall = W.fall(T.FALL.x + 0.5, T.FALL.z, top + 0.3, LAKE_Y - 0.5, 15, -Math.PI / 2, this.app.fx);
     progress(0.36, 'Planting the forest');
     await frame();
+    // where the sleeping weapons rest (before the plants, so they keep away)
+    this.rests = placeRests(this, 'forest', clearAt, clearGrass, [...CAMPS.map(c => [c.x, c.z, c.r + 24]), ...Object.values(this.shrines).map(s => [s.x, s.z, 34]), [P.arena.x, P.arena.z, P.arena.r + 22], [P.keep.x, P.keep.z, 42], [P.oak.x, P.oak.z, 84]]);
     // where glowcaps grow (picked with E: game/gather.js)
-    this.glowcaps = placeGlowcaps(this, SPIRES, clearAt, clearGrass, [...CAMPS.map(c => [c.x, c.z, c.r + 8]), ...Object.values(this.shrines).map(s => [s.x, s.z, 13]), [P.arena.x, P.arena.z, P.arena.r + 6], [P.oak.x, P.oak.z, 30], [P.fen.x - 60, P.fen.z + 20, 60]]);
+    this.glowcaps = placeGlowcaps(this, SPIRES, clearAt, clearGrass, [...CAMPS.map(c => [c.x, c.z, c.r + 8]), ...Object.values(this.shrines).map(s => [s.x, s.z, 13]), [P.arena.x, P.arena.z, P.arena.r + 6], [P.oak.x, P.oak.z, 30], [P.fen.x - 60, P.fen.z + 20, 60], ...Object.values(this.rests).map(r => [r.x, r.z, r.R + 5])]);
     // plants and grass
     this.flora = new Flora(scene, T, rules, cfg, { kinds: FOREST_KINDS });
     const sp = new THREE.Vector3(this.spawn.x, 0, this.spawn.z);

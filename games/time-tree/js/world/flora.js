@@ -19,7 +19,7 @@ export class Flora {
       const K = KINDS[k];
       const mk = (far) => {
         const geo = K.make({ far });
-        const mat = worldMat({ vc: true, wind: K.wind || 0, windH: K.H, corr: 'inst', crown: true, leaf: !!K.leaf, glow: !!K.glow, fade: K.nofar ? (K.small ? null : 'near') : (far ? 'far' : 'near'), double: !!K.double, wrap: K.rock ? 0.25 : 0.45 });
+        const mat = worldMat({ vc: true, wind: K.wind || 0, windH: K.H, corr: 'inst', crown: true, leaf: !!K.leaf, glow: !!K.glow, fade: K.nofar ? (K.small ? null : 'near') : (far ? 'far' : 'near'), double: !!K.double, wrap: K.rock ? 0.25 : 0.45, see: !far && !!K.leaf });
         const cap = far ? 9000 : (K.small ? 6000 : 3000);
         const im = new THREE.InstancedMesh(geo, mat, cap);
         im.count = 0; im.frustumCulled = false; im.castShadow = !far && !!K.shadow; im.receiveShadow = !K.small || !!K.flower;

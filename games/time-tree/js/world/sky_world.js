@@ -11,6 +11,8 @@ import { THREE, U, NCORR, clamp, smooth, TAU, GLSL_COMMON, blobGeo, merge, tint,
 import { rng, makeNoise } from '../core/noise.js';
 import * as T from './sky_terrain.js';
 import { skyRules, clearAt, clearGrass } from './sky_layout.js';
+import { placeRests } from './rest_spots.js';
+import { SKY_CAMPS } from './sky_camps.js';
 import { Islands, topGeo, undersideGeo } from './islands.js';
 import { Water } from './water.js';
 import { Flora } from './flora.js';
@@ -104,7 +106,12 @@ export class SkyEra {
     for (let i = 0; i < 160 && puffs.length < 90; i++) { const x = (R() - 0.5) * 5200, z = (R() - 0.5) * 5200; puffs.push([x, -8 + R() * 30, z, 90 + R() * 170]); }
     for (let i = 0; i < 300 && puffs.length < 130; i++) { const x = (R() - 0.5) * 3400, z = (R() - 0.5) * 3400, y = 60 + R() * 220; if (!nearIsle(x, z, 70)) puffs.push([x, y, z, 26 + R() * 40]); }
     const cim = new THREE.InstancedMesh(this.cloudGeo, app.sky.cloudMat, puffs.length); cim.frustumCulled = false;
-    { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(); puffs.forEach(([x, y, z, sc], i) => { q.setFromAxisAngle(v.set(0, 1, 0), R() * TAU); m.compose(v.set(x, y, z), q, s.set(sc, sc * 0.55, sc)); cim.setMatrixAt(i, m); }); }
+    // (no cloud may swallow an island: one that would rise up through its grass shrinks until it stays below it)
+    const cp = this.cloudGeo.attributes.position, fit = (x, y, z, s, a) => {
+      const c = Math.cos(a), n = Math.sin(a), rises = () => T.ISLANDS.some(I => { if (Math.hypot(x - I.x, z - I.z) > I.rmax + 6 + s * 2) return false; for (let k = 0; k < cp.count; k += 5) { const X = cp.getX(k) * s, Z = cp.getZ(k) * s; if (cp.getY(k) * s * 0.55 + y > I.y - 12 && Math.hypot(x + X * c + Z * n - I.x, z - X * n + Z * c - I.z) < I.rmax + 6) return true; } return false; });
+      for (let i = 0; i < 16 && rises(); i++) s *= 0.84; return s;
+    };
+    { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(); puffs.forEach(([x, y, z, sc], i) => { const a = R() * TAU; sc = fit(x, y, z, sc, a); q.setFromAxisAngle(v.set(0, 1, 0), a); m.compose(v.set(x, y, z), q, s.set(sc, sc * 0.55, sc)); cim.setMatrixAt(i, m); }); }
     scene.add(cim); this.puffs = cim;
     await frame();
     // islands far away on every side (scenery: too far to reach)
@@ -152,6 +159,8 @@ export class SkyEra {
     this.life = buildCloudRays(scene);
     this.buildDrafts(fx);
     await frame();
+    // where the sleeping weapons rest (before the plants, so they keep away)
+    this.rests = placeRests(this, 'sky', clearAt, clearGrass, [...HARPS.map(([id]) => [T.BYID[id].x, T.BYID[id].z, 30]), ...T.PONDS.map(([x, z, r]) => [x, z, r + 6]), ...SKY_CAMPS.map(c => [c.x, c.z, c.r + 20])]);
     // plants and grass
     progress(0.56, 'Planting the islands');
     this.flora = new Flora(scene, T, skyRules, cfg, { kinds: SKY_KINDS });

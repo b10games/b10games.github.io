@@ -93,7 +93,7 @@ export function buildCity(root, cols) {
   }
   const tg = new THREE.CylinderGeometry(0.15, 0.22, 2.8, 6); tg.translate(0, 1.4, 0); tint(tg, '#6c4c3a');
   meshes.push(...chunked(root, tg, worldMat({ vc: true, wrap: 0.4 }), trunks, { cast: true, maxD: 800 }));
-  meshes.push(...chunked(root, treeCrownGeo(), worldMat({ vc: true, leaf: true, wind: 0.22, windH: 5.5, corr: 'inst', wrap: 0.65 }), crownsT, { cast: true, maxD: 800 }));
+  meshes.push(...chunked(root, treeCrownGeo(), worldMat({ vc: true, leaf: true, see: true, wind: 0.22, windH: 5.5, corr: 'inst', wrap: 0.65 }), crownsT, { cast: true, maxD: 800 }));
   meshes.push(...chunked(root, box, plain, planters, { receive: true, maxD: 700 }));
   let blinkT = 0;
   return {

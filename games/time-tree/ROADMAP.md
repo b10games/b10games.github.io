@@ -129,7 +129,15 @@ Done:
 ## Phase 3: more to play
 
 - [ ] More regions, enemies and bosses (beetle, storm roc, the Dark King)
-- [ ] More weapons (elemental and plain, rare dark ones)
+- [x] Sixteen weapons in nine kinds (sword, greatblade, hammer, staff, scythe, spear, twin blades, gauntlets, chain
+      bell), each with its own model, combo, charged blow, air blows, sounds and special move. Fourteen have an
+      element (fire, ice, storm, nature, air, water, earth, light, sound, time, dark), two are plain, and two are
+      Legendary: the Second Hand (time) and Hush (dark)
+- [x] Eleven weapons sleep in resting places in the three ages and are won in a trial each: a ring closes, two waves
+      of creatures come, and the weapon joins in itself; the others are bought, given, or hidden behind the threads
+      of time
+- [x] Three quick slots (1, 2, 3 or the mouse wheel), a Weapons page (T) with a stage where Sprig tries the blows,
+      and five levels at three smiths, with tempers to choose between and a bigger special move at level 3
 - [x] Armor with five rarities and fusion (5 Common = 1 Uncommon, 4 Uncommon = 1 Rare, 3 Rare = 1 Epic,
       2 Epic = 1 Legendary): eight sets with 2- and 4-piece bonuses and their own looks on the bean, resistance to
       each age's harm, drops from creatures, boss pieces, quest rewards, 34 hidden chests, the Armor page (G) with

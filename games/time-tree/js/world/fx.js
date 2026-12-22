@@ -60,6 +60,8 @@ const KIND = {
 const LEAF_COLS = [[0.35, 0.62, 0.18], [0.5, 0.7, 0.2], [0.85, 0.55, 0.12], [0.9, 0.35, 0.1], [0.75, 0.68, 0.2]];
 const PETAL_COLS = [[1.0, 0.72, 0.84], [1, 0.9, 0.95], [1, 0.82, 0.6]];
 
+// a colour for a particle: [r, g, b] in light, or a word like '#d8f4ff'
+const WORDS = new Map(), rgb = (c) => { if (typeof c !== 'string') return c; let v = WORDS.get(c); if (!v) WORDS.set(c, v = new THREE.Color(c).toArray()); return v; };
 class Pool {
   constructor(scene, add, cap) {
     this.cap = cap; this.n = 0;
@@ -84,7 +86,7 @@ class Pool {
     this.v[i * 3] = vx; this.v[i * 3 + 1] = vy; this.v[i * 3 + 2] = vz;
     this.age[i] = 0; this.life[i] = o.life ?? (K.life[0] + Math.random() * (K.life[1] - K.life[0]));
     const sk = o.scale ?? 1; this.s0[i] = K.size[0] * sk; this.s1[i] = K.size[1] * sk;
-    const col = o.col || K.col, ck = o.k ?? 1;
+    const col = o.col ? rgb(o.col) : K.col, ck = o.k ?? 1;
     this.c[i * 4] = col[0] * ck; this.c[i * 4 + 1] = col[1] * ck; this.c[i * 4 + 2] = col[2] * ck; this.a0[i] = (o.a ?? K.a);
     this.rot[i] = Math.random() * TAU; this.spin[i] = (K.spin || 0) * (Math.random() - 0.5) * 2;
     this.grav[i] = o.grav ?? K.grav; this.drag[i] = K.drag; this.sway[i] = K.sway || 0; this.blink[i] = K.blink || 0; this.fin[i] = K.fadeIn;

@@ -102,7 +102,7 @@ export function buildPlaza(scene, cols, tree, door) {
   if (caps.length) scene.add(new THREE.Mesh(merge(caps), tree.heartline.mat));
   const tg = new THREE.CylinderGeometry(0.2, 0.3, 3.2, 7); tg.translate(0, 1.6, 0); tint(tg, '#6c4c3a');
   chunked(scene, tg, worldMat({ vc: true, wrap: 0.4 }), plantT, { cast: true, one: true });
-  chunked(scene, treeCrownGeo(), worldMat({ vc: true, leaf: true, wind: 0.22, windH: 5.5, corr: 'inst', wrap: 0.65 }), plantC, { cast: true, one: true });
+  chunked(scene, treeCrownGeo(), worldMat({ vc: true, leaf: true, see: true, wind: 0.22, windH: 5.5, corr: 'inst', wrap: 0.65 }), plantC, { cast: true, one: true });
   return {
     fountains, benches, kiosks, trees: plantT.length,
     update(dt, time) { for (let i = 0; i < jets.length; i++) jets[i].scale.y = 3.2 + 1.4 * Math.sin(time * 1.7 + i * 2.1) + 0.4 * Math.sin(time * 5.3 + i); }

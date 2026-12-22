@@ -303,7 +303,7 @@ function buildSentinel(e) {
 }
 const sentinel = {
   name: 'Sentinel', hp: 170, dmg: 22, speed: 2.4, r: 1.2, sight: 22, reach: 3.2, poise: 60, xp: 40, amber: [14, 24],
-  em: '#3a0a5a', robot: true, drops: [['circuit', 0.6], ['scrap', 0.6]],
+  em: '#3a0a5a', robot: true, drops: [['circuit', 0.6], ['scrap', 0.6], ['gravcoreshard', 0.4]],
   build: buildSentinel,
   keep: () => 2.6,
   canAttack: (e, d) => d < 4.6,

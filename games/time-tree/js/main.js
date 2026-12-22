@@ -14,6 +14,7 @@ import { CamRig } from './actors/camera.js';
 import { Spawner } from './actors/enemies.js';
 import { Combat } from './game/combat.js';
 import { newState, loadState, saveState, hasSave, wipeState } from './game/state.js';
+import { fixArms } from './game/arms.js';
 import { HUD } from './ui/hud.js';
 import { Town } from './actors/npc.js';
 import { Dialogue } from './game/dialogue.js';
@@ -26,6 +27,9 @@ import { Riding } from './actors/riding.js';
 import { Gear } from './game/gear.js';
 import { Chests } from './game/chests.js';
 import { Gather, Carriers } from './game/gather.js';
+import { Rests } from './game/rests.js';
+import { Deliveries } from './game/deliveries.js';
+import { hookArmsTalk } from './game/arms_story.js';
 import { Threads } from './game/threads.js';
 import { playOpening } from './game/opening.js';
 import { Explore } from './game/explore.js';
@@ -114,14 +118,14 @@ class App {
     this.restore = new Restoration(this);
     this.boss = new Gloamhorn(this, this.era.ring);
     this.riding = new Riding(this);
-    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.gather = new Gather(this); this.carriers = new Carriers(this);
+    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.rests = new Rests(this); this.gather = new Gather(this); this.carriers = new Carriers(this); this.deliveries = new Deliveries(this); hookArmsTalk();
     this.eras.forest.sys = { town: this.town, spawner: this.spawner, critters: this.critters, restore: this.restore, boss: this.boss, riding: this.riding };
     this.journal = new Journal(this);
     this.tunnel = new Tunnel(this);
     this.syncDoor();
     if (startEra !== 'forest') this.switchEra(await this.buildEra(startEra, (p, m) => progress(part + p * (1 - part), m)));
     // what Sprig wears (before Sprig is placed: it changes the health), and the chests of the age it starts in
-    this.gear.load(); this.threads.build(this.era.id); this.chests.build(this.era.id); this.gather.build(this.era.id);
+    this.loadArms(); this.gear.load(); this.threads.build(this.era.id); this.chests.build(this.era.id); this.rests.build(this.era.id); this.gather.build(this.era.id);
     this.applySettings();
     // the pointer let go during play (Esc, or another window): stop and show the menu
     this.input.onLock = (on) => { if (!on && this.state === 'play' && this.input.wantLock && this.ready) this.pauseMenu(); };
@@ -147,10 +151,10 @@ class App {
       add('Continue', 'main', () => this.beginPlay());
       const nb = add('New Game', '', () => {
         if (!nb.dataset.sure) { nb.dataset.sure = 1; nb.textContent = 'Start over? Click again'; return; }
-        this.gather.settle(false); wipeState(); this.prog = newState(); this.switchEra(this.eras.forest);
+        this.rests.cancel(); this.deliveries.stop(); this.gather.settle(false); wipeState(); this.prog = newState(); this.switchEra(this.eras.forest);
         for (const id in this.explores) this.explores[id].load('');
         this.spawner.reset(); for (const c of this.spawner.camps) { c.cleared = false; c.timer = 0; }
-        this.critters.clear(); this.restore.sync(false); this.boss.sync(); this.syncDoor(); this.gear.reset(); this.threads.busy = false; this.threads.syncAll(); for (const id in this.chests.byEra) this.chests.sync(id); this.placeHero(); this.sky.time = 9.5; this.beginPlay();
+        this.critters.clear(); this.restore.sync(false); this.boss.sync(); this.syncDoor(); this.loadArms(); this.gear.reset(); this.threads.busy = false; this.threads.syncAll(); for (const id in this.chests.byEra) this.chests.sync(id); for (const id in this.rests.byEra) this.rests.sync(id); this.placeHero(); this.sky.time = 9.5; this.beginPlay();
       });
     } else add('Play', 'main', () => this.beginPlay());
     if (hasSave() && this.prog.flags.intro) add('Watch the Opening', '', () => { $('title').classList.add('hidden'); this.hud.show(true); this.state = 'play'; this.input.wantLock = true; this.input.lock(); const keep = this.player.pos.clone(), yaw = this.player.yaw, tm = this.sky.time; playOpening(this, () => { this.player.place(keep.x, keep.z, yaw); this.setTime(tm, false); this.cam.snap(this.player.pos, yaw + Math.PI); }); });
@@ -159,6 +163,8 @@ class App {
     if (this.dev) add('Free camera', '', () => this.beginFly());
   }
   pauseMenu() { this.state = 'title'; this.input.wantLock = false; this.input.unlock(); this.showTitle(); }
+  // the weapons in the save (older saves only know the Sproutblade), and the one in hand
+  loadArms() { fixArms(this.prog); this.combat.cds = {}; this.player.setWeapon(this.prog.weapon, true); }
   // where the hero stands at the start: the saved place, or Sprig's doorstep
   placeHero() {
     const S = this.prog, sp = this.era.spawn, P = this.player;
@@ -249,7 +255,7 @@ class App {
       this.quests.update(dt);
       if (!cine || this.director) this.restore.update(dt);
       this.critters.update(dt);
-      this.gear.update(dt); this.chests.update(dt); this.threads.update(dt); this.gather.update(dt); this.carriers.update(dt);
+      this.gear.update(dt); this.chests.update(dt); this.threads.update(dt); this.rests.update(dt, this.wdt); this.gather.update(dt); this.carriers.update(dt); this.deliveries.update(dt);
       this.updateHero(dt);
       this.hud.marker(this.quests.target(), this.camera);
       if (this.state === 'play') {
@@ -260,6 +266,7 @@ class App {
         else if (free && I.pressed('KeyJ')) this.journal.open('quests');
         else if (free && I.pressed('KeyI')) this.journal.open('bag');
         else if (free && I.pressed('KeyG')) this.journal.open('armor');
+        else if (free && I.pressed('KeyT')) this.journal.open('arms');
       }
     }
     const cam = this.camera;
@@ -267,6 +274,7 @@ class App {
     const inPlay = this.state === 'play' || this.state === 'talk' || this.state === 'cine' || (this.state === 'menu' && this.journal.from !== 'title');
     const focus = inPlay ? this.player.pos : cam.position;
     if (inPlay) U.uPlayer.value.copy(this.player.pos); else U.uPlayer.value.set(0, -999, 0);
+    U.uSee.value = this.state === 'play' ? 1 : 0;
     this.sky.update(this.state === 'menu' ? 0 : dt, cam, focus);   // (time stands still while the journal is open)
     this.era.update(dt, cam, focus);
     // drifting things around the camera (the player later)
@@ -294,22 +302,23 @@ class App {
         if (I.pressed('KeyE') || (I.pressed('KeyH') && P.ride.offH)) P.ride.dismount();
       } else {
         const free = !this.combat.act && P.mode !== 'ko' && P.ground;
-        const t = free ? this.town.talkTarget(P.pos, P.yaw) : null, sh = free && !t ? this.restore.near(P.pos) : null, ch = free && !t && !sh ? this.chests.near(P) : null, th = free && !t && !sh && !ch ? this.threads.near(P) : null, ga = free && !t && !sh && !ch && !th ? this.gather.near(P) : null, mt = free && !t && !sh && !ch && !th && !ga && R.canMount();
-        const door = free && !t && !sh && !ch && !th && !ga && !mt ? this.nearDoor() : null;
+        const t = free ? this.town.talkTarget(P.pos, P.yaw) : null, sh = free && !t ? this.restore.near(P.pos) : null, ch = free && !t && !sh ? this.chests.near(P) : null, th = free && !t && !sh && !ch ? this.threads.near(P) : null, rs = free && !t && !sh && !ch && !th ? this.rests.near(P) : null, ga = free && !t && !sh && !ch && !th && !rs ? this.gather.near(P) : null, mt = free && !t && !sh && !ch && !th && !rs && !ga && !this.rests.on && R.canMount();
+        const door = free && !t && !sh && !ch && !th && !rs && !ga && !mt ? this.nearDoor() : null;
         if (door) {
-          if (door.want) { this.hud.prompt('Step through the <b>Green Door</b>'); if (I.pressed('KeyE')) this.openAges(); }
+          if (door.want) { this.hud.prompt('Step through the <b>Green Door</b>'); if (I.pressed('KeyE') && !this.deliveries.noRide()) this.openAges(); }
           else this.hud.prompt('The <b>Green Door</b> is asleep · heal the roots of the Time Tree', null);
         }
-        else if (t) { this.hud.prompt(t.verb ? t.verb + ' <b>' + t.name + '</b>' : 'Talk to <b>' + t.name + '</b>'); if (I.pressed('KeyE')) this.dialogue.open(t); }
+        else if (t) { this.hud.prompt(this.deliveries.promptFor(t) || (t.verb ? t.verb + ' <b>' + t.name + '</b>' : 'Talk to <b>' + t.name + '</b>')); if (I.pressed('KeyE')) this.dialogue.open(t); }
         else if (sh) { const pr = this.restore.promptFor(sh); this.hud.prompt(pr.html, pr.act ? 'E' : null); if (pr.act && I.pressed('KeyE')) { if (pr.rest) this.restore.rest(sh); else this.restore.plant(sh); } }
         else if (ch) { this.hud.prompt(this.chests.promptFor(ch)); if (I.pressed('KeyE')) this.chests.open(ch); }
         else if (th) { this.hud.prompt(this.threads.promptFor(th)); if (I.pressed('KeyE')) this.threads.use(th); }
+        else if (rs) { this.hud.prompt(this.rests.promptFor(rs)); if (I.pressed('KeyE')) this.rests.use(rs); }
         else if (ga) { this.hud.prompt(this.gather.promptFor(ga)); if (I.pressed('KeyE')) this.gather.use(ga); }
-        else if (mt) { this.hud.prompt((R.mount.verb || 'Ride') + ' <b>' + R.mount.name + '</b>'); if (I.pressed('KeyE')) R.mountUp(); }
+        else if (mt) { this.hud.prompt((R.mount.verb || 'Ride') + ' <b>' + R.mount.name + '</b>'); if (I.pressed('KeyE') && !this.deliveries.noRide()) R.mountUp(); }
         else this.hud.prompt(null);
-        if (I.pressed('KeyH') && R.ready && P.mode !== 'ko') R.call();
+        if (I.pressed('KeyH') && R.ready && P.mode !== 'ko' && !this.rests.on && !this.deliveries.noRide()) R.call();
         // C: call the Lark (in Neon City, once it is awake)
-        if (I.pressed('KeyC') && R.callCar && P.mode !== 'ko') R.callCar();
+        if (I.pressed('KeyC') && R.callCar && P.mode !== 'ko' && !this.rests.on && !this.deliveries.noRide()) R.callCar();
         // B: ask Byte (when it goes along with Sprig in Neon City)
         const B = this.town.byte; if (I.pressed('KeyB') && free && B && B.mode === 'follow' && !this.dialogue.on) this.dialogue.open(B);
       }
@@ -326,12 +335,13 @@ class App {
       this.koT = (this.koT || 0) + dt;
       if (this.koT > 1.5 && !this.koFade) { this.koFade = true; document.getElementById('fade').style.opacity = 1; }
       if (this.koT > 2.4) {
-        const cp = this.prog.checkpoint, sp = cp && (cp.era || 'forest') === this.era.id ? cp : this.era.spawn;
+        // (whoever loses a weapon's trial wakes up beside it)
+        const cp = this.prog.checkpoint, ks = this.koSpot, sp = ks || (cp && (cp.era || 'forest') === this.era.id ? cp : this.era.spawn); this.koSpot = null;
         this.combat.clear(); this.spawner.reset(); this.boss.reset();
         P.place(sp.x, sp.z, sp.a ?? 0); P.hp = P.maxHp; P.st = P.maxSt; P.mode = 'ground'; P.iframes = 2;
         this.cam.snap(P.pos, P.yaw + Math.PI);
         this.koT = 0; this.koFade = false; document.getElementById('fade').style.opacity = 0;
-        this.hud.toast('Sprig woke up ' + (sp.harp ? 'by <b>' + sp.name.replace(/^The /, 'the ') + '</b>' : sp.name ? 'at the shrine in <b>' + sp.name + '</b>' : this.era.id === 'forest' ? 'in <b>Mossbrook</b>' : 'by <b>' + this.era.home + '</b>'), '#ffd66b'); this.bus.emit('wake');
+        if (ks) this.hud.toast(ks.text, '#ffd66b'); else this.hud.toast('Sprig woke up ' + (sp.harp ? 'by <b>' + sp.name.replace(/^The /, 'the ') + '</b>' : sp.name ? 'at the shrine in <b>' + sp.name + '</b>' : this.era.id === 'forest' ? 'in <b>Mossbrook</b>' : 'by <b>' + this.era.home + '</b>'), '#ffd66b'); this.bus.emit('wake');
       }
     }
     // the map uncovers what Sprig has seen
@@ -393,6 +403,8 @@ class App {
     const P = this.player;
     if (P.mode === 'ko') return 'Sprig is knocked out.';
     if (this.travelling) return 'Sprig is already on the way.';
+    if (this.rests.on) return 'The sleeping weapon will not let go. Win its trial first.';
+    if (this.deliveries.on) return 'Not now! There are three bowls of stew on your head.';
     if (this.boss && this.boss.awake) return 'Not now: ' + (this.boss.title || 'Gloamhorn') + ' is fighting you!';
     const near = this.combat.enemies.some(e => e.alive && e.state !== 'dying' && (e.aggro || e.state === 'chase' || e.state === 'attack') && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 45);
     if (near) return 'Gloom creatures are after you. Get away from them first.';
@@ -455,7 +467,7 @@ class App {
     // (the creatures of the age left behind go home: their camps are not won)
     if (this.spawner) this.spawner.reset();
     this.combat.clear(); this.combat.boss = null;
-    for (const o of [sky.dome, sky.sun, sky.sun.target, sky.hemi, ...sky.clouds, this.fx.add.mesh, this.fx.norm.mesh, P.rig.root, P.rig.tailMesh, P.trail.mesh]) if (o) era.scene.add(o);
+    for (const o of [sky.dome, sky.sun, sky.sun.target, sky.hemi, ...sky.clouds, this.fx.add.mesh, this.fx.norm.mesh, P.rig.root, P.rig.tailMesh, ...P.wield.trails.map(t => t.mesh)]) if (o) era.scene.add(o);
     this.scene = era.scene; this.era = era;
     Object.assign(this, era.sys);
     if (era.sys.enter) era.sys.enter();

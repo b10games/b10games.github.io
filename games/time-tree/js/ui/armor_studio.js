@@ -3,18 +3,13 @@
 // It has its own small renderer, so the world behind the journal is left alone.
 import { THREE } from '../core/engine.js';
 import { BeanRig } from '../actors/bean.js';
-import { makeWeapon } from '../actors/weapons.js';
+import { Wield } from '../actors/wield.js';
 import { dressBean } from '../actors/armor_look.js';
 import { RARITY } from '../game/armor.js';
+import { snapshot, lights } from './photo.js';
 
 // how each slot is seen in its picture: from how far round to the side, and from how high
 const ANGLE = { head: [0.55, 0.3], chest: [0.55, 0.03], legs: [0.6, 0.2], feet: [0.75, 0.42] };
-
-function lights(scene, k = 1) {
-  scene.add(new THREE.HemisphereLight('#cfe6ff', '#5a4a6a', 1.15 * k));
-  const key = new THREE.DirectionalLight('#fff4e0', 1.6 * k); key.position.set(2, 3, 3); scene.add(key);
-  const rim = new THREE.DirectionalLight('#9fd8ff', 1.1 * k); rim.position.set(-2.5, 2, -3); scene.add(rim);
-}
 
 export class ArmorStudio {
   constructor() { this.thumbs = new Map(); this.yaw = 0.5; this.spin = 0; this.cheerT = 0; this.t = 0; }
@@ -27,7 +22,7 @@ export class ArmorStudio {
     const S = this.scene = new THREE.Scene(); lights(S);
     this.cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
     this.rig = new BeanRig({ hero: true }); S.add(this.rig.root); S.add(this.rig.tailMesh);
-    try { const w = makeWeapon('sproutblade'); this.rig.backSlot.add(w); } catch (e) { /* (no sword is fine) */ }
+    this.arm(this.armId || 'sproutblade');
     // a soft pool of light to stand in, in the colour of the best piece worn
     this.pool = new THREE.Mesh(new THREE.CircleGeometry(0.85, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.16, depthWrite: false }));
     this.pool.rotation.x = -Math.PI / 2; this.pool.position.y = 0.005; S.add(this.pool);
@@ -46,6 +41,11 @@ export class ArmorStudio {
     const c = best >= 0 ? RARITY[['common', 'uncommon', 'rare', 'epic', 'legendary'][best]].color : '#9fd8ff';
     this.pool.material.color.set(c); this.ring.material.color.set(c);
   }
+  // the weapon in hand hangs on the back here
+  arm(id) {
+    this.armId = id; if (!this.rig) return; if (!this.wield) this.wield = new Wield(this.rig, null);
+    try { this.wield.set(id); this.wield.put('back'); } catch (e) { /* (nothing on the back is fine) */ }
+  }
   cheer() { this.cheerT = 1.1; }
   draw(dt) {
     if (!this.r) return;
@@ -57,6 +57,7 @@ export class ArmorStudio {
     const R = this.rig; R.root.rotation.y = this.yaw;
     this.cheerT -= dt;
     R.update(dt, { speed: 0, ground: true, vy: 0, mode: this.cheerT > 0 ? 'cheer' : 'ground', turn: 0 });
+    const wm = this.wield && this.wield.main; if (wm && wm.userData.tick) wm.userData.tick(dt, this.t, false);
     this.ring.scale.setScalar(1 + Math.sin(this.t * 2.2) * 0.03);
     const cam = this.cam; cam.aspect = w / h; cam.fov = 30; cam.updateProjectionMatrix();
     cam.position.set(0, 1.02, 3.9); cam.lookAt(0, 0.66, 0);
@@ -66,10 +67,7 @@ export class ArmorStudio {
   thumb(p) {
     const key = p.set + '|' + p.slot + '|' + p.rarity;
     if (this.thumbs.has(key)) return this.thumbs.get(key);
-    if (!this.tr) {
-      const c = document.createElement('canvas'); c.width = c.height = 160;
-      this.tr = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true });
-      this.tr.outputColorSpace = THREE.SRGBColorSpace; this.tr.setClearColor(0x000000, 0); this.tr.setSize(160, 160, false);
+    if (!this.ts) {
       this.ts = new THREE.Scene(); lights(this.ts, 1.05);
       this.tc = new THREE.PerspectiveCamera(30, 1, 0.05, 20);
       // a see-through stand-in bean with no face: each piece shows whole, as it sits when worn
@@ -91,8 +89,7 @@ export class ArmorStudio {
     const [a, el] = ANGLE[p.slot] || ANGLE.chest, sz = B.getSize(this.v), c = B.getCenter(this.c);
     const span = Math.max(sz.x, sz.y, sz.z), d = span * 0.5 / Math.tan(THREE.MathUtils.degToRad(this.tc.fov / 2)) * 1.12 + span * 0.5;
     this.tc.position.set(c.x + Math.sin(a) * Math.cos(el) * d, c.y + Math.sin(el) * d, c.z + Math.cos(a) * Math.cos(el) * d); this.tc.lookAt(c);
-    this.tr.render(this.ts, this.tc);
-    const url = this.tr.domElement.toDataURL('image/png');
+    const url = snapshot(this.ts, this.tc, 160);
     this.thumbs.set(key, url);
     return url;
   }

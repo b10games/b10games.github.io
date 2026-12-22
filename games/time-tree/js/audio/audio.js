@@ -5,6 +5,7 @@
 // creatures attack, a big piece for the guardian, something dark near the Gloom and in the opening film. The
 // land has its own sounds too: wind, leaves, brooks and the waterfall, birds by day, crickets and owls at night.
 import { clamp } from '../core/engine.js';
+import { ARM_MIX, ARM_WET, ARM_JIT, ARM_CAP, ARM_DUCK, hookArms } from './arms_audio.js';
 
 const SR = 32000;
 // how loud each sound sits in the mix
@@ -39,6 +40,7 @@ const CAP = { hexThrow: 3, hexBurst: 4, shieldBlock: 2, eyeBeam: 1, clank: 3, gl
 // big sounds make the music step back for a moment: [how low, for how long]
 const DUCK = { relayOn: [0.3, 4], cityLit: [0.2, 6.5], cellSet: [0.6, 1.2], harpSing: [0.3, 4.2], songOfIsles: [0.2, 6.2], bolt: [0.6, 1.2], ariaSet: [0.6, 1.4], restore: [0.35, 3.2], gloomBurst: [0.3, 2.6], roar: [0.55, 1.6], crash: [0.6, 1.1], heartTaken: [0.45, 2], seedFound: [0.5, 2], questDone: [0.35, 2.4],
   choir: [0.4, 3.4], kingDrone: [0.55, 3], collapse: [0.5, 1.6], questStart: [0.6, 1.4], discover: [0.6, 1.8], bladeWake: [0.5, 2], portalWake: [0.5, 2.6], timeRush: [0.3, 3], timeArrive: [0.45, 2.6] };
+Object.assign(MIX, ARM_MIX); Object.assign(WET, ARM_WET); Object.assign(JIT, ARM_JIT); Object.assign(CAP, ARM_CAP); Object.assign(DUCK, ARM_DUCK);
 // cook the sounds needed first, first
 const FIRST = ['click', 'tab', 'book', 'step', 'swing', 'hit', 'jump', 'land', 'i_harp', 'i_pad', 'i_flute', 'i_bass', 'i_bell', 'amb_wind', 'amb_leaves', 'bird', 'questStart', 'blip'];
 
@@ -134,11 +136,11 @@ export class AudioSys {
     Object.assign(this.comp, {}); this.comp.threshold.value = -14; this.comp.knee.value = 10; this.comp.ratio.value = 3; this.comp.attack.value = 0.004; this.comp.release.value = 0.2;
     this.out.connect(this.comp).connect(ctx.destination);
     this.sfx = G(); this.sfx.connect(this.out);
-    this.mus = G(); this.duckG = G(); this.mus.connect(this.duckG).connect(this.out);
-    this.amb = G(); this.amb.connect(this.out);
+    this.mus = G(); this.duckG = G(); this.stillM = G(); this.mus.connect(this.duckG).connect(this.stillM).connect(this.out);
+    this.amb = G(); this.stillA = G(); this.amb.connect(this.stillA).connect(this.out);
     this.verb = ctx.createConvolver(); this.verb.buffer = this.makeIR(2.8); this.verbIn = G(0.9); this.verbOut = G(0.55);
     this.verbIn.connect(this.verb).connect(this.verbOut).connect(this.out);
-    this.musVerb = G(0.3); this.mus.connect(this.musVerb).connect(this.verbIn);
+    this.musVerb = G(0.3); this.stillM.connect(this.musVerb).connect(this.verbIn);
     // each sound's echo goes through its bus's volume too (so at volume 0 there is no echo either)
     this.sfxSend = G(); this.sfxSend.connect(this.verbIn); this.ambSend = G(); this.ambSend.connect(this.verbIn);
     for (const n in this.raw) this.makeBufs(n);
@@ -158,6 +160,7 @@ export class AudioSys {
   makeBufs(name) {
     const ctx = this.ctx; if (!ctx) return;
     this.bufs[name] = this.raw[name].map(a => { const b = ctx.createBuffer(1, a.length, SR); b.copyToChannel(a, 0); return b; });
+    delete this.raw[name];   // (the player has its own copy now)
     if (name.startsWith('amb_') && this.ambience) this.ambience.ready(name);
   }
   setVolumes(sfx, music) {
@@ -195,6 +198,8 @@ export class AudioSys {
     const g = this.duckG.gain, t = this.ctx.currentTime;
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(level, t + 0.08); g.setTargetAtTime(1, t + time, 0.6);
   }
+  // the music and the land go quiet (level 0..1) and come back
+  still(level, tau = 0.4) { if (!this.ctx) return; const t = this.ctx.currentTime; for (const g of [this.stillM.gain, this.stillA.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(level, t, tau); } }
   update(dt) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     this.music && this.music.update(dt); this.ambience && this.app.ready && this.ambience.update(dt);
@@ -206,15 +211,13 @@ export class AudioSys {
     const app = this.app, on = (ev, fn) => bus.on(ev, (e) => { if (this.ctx) fn(e || {}); });
     const P = () => app.player.pos, steed = () => (app.riding && app.riding.mount ? app.riding.mount.pos : P()), boss = () => (app.boss ? app.boss.pos : P());
     const play = (n, o) => this.play(n, o);
-    on('swing', e => { if (e.kind === 'spin') play('swingHeavy', { pitch: (e.power || 0) * -2 }); else if (e.kind === 'air' || e.kind === 'plunge') play(e.kind === 'plunge' ? 'swingHeavy' : 'swing'); });
-    on('whoosh', e => play(e.kind === 'l3' ? 'swingHeavy' : 'swing', { pitch: e.kind === 'l2' ? 1.5 : 0 }));
     const ROBOT = { drone: 1, hound: 1, holo: 1, sentinel: 1 };
-    on('hit', e => { play(e.crit ? 'crit' : 'hit', { vol: e.big ? 1.15 : 1 }); if (ROBOT[e.kind]) play('clank', { vol: e.big ? 1.1 : 0.85 }); });
+    hookArms(this, on);   // (every weapon: swings, blows, special moves, finding and improving them)
     on('kill', e => play('poof', { at: e.pos }));
     on('step', e => { if (!app.player.ride) play('step', { vol: e.sprint ? 1.3 : 1 }); });
     on('jump', () => play('jump')); on('land', e => play(e.hard ? 'landHard' : 'land')); on('dash', () => play('dash')); on('glide', () => play('glide'));
-    on('slam', e => { if (e.hero) play('slam'); else if (e.boss) play('crash', { at: boss() }); else if (e.pos) play('slam', { at: e.pos, vol: 0.6, pitch: 3 }); });
-    on('special', () => play('roots')); on('root', e => play('snap', { pitch: (e.i || 0) * 1.5 }));
+    on('slam', e => { if (e.hero) return; if (e.boss) play('crash', { at: boss() }); else if (e.pos) play('slam', { at: e.pos, vol: 0.6, pitch: 3 }); });
+    on('root', e => play('snap', { pitch: (e.i || 0) * 1.5 }));
     on('charge', e => { if (e.pos) play('snarl', { at: e.pos, pitch: -2 }); });
     on('charged', () => play('charged')); on('parry', () => play('parry')); on('hurt', () => play('hurt'));
     on('drink', () => play('drink')); on('amber', e => { if (e.n) play('pickup'); }); on('orb', () => play('pickup', { vol: 0.7, pitch: 5 }));
@@ -242,7 +245,7 @@ export class AudioSys {
     on('chestOpen', e => play('chestOpen', { at: e.at }));
     on('gearShield', () => play('gearShield')); on('gearShieldUp', () => play('gearShieldUp')); on('gearStand', () => play('gearStand')); on('gearThorns', () => play('gearThorns'));
     on('uiClick', () => play('click')); on('uiTab', () => play('tab')); on('journal', e => play(e.open ? 'book' : 'tab'));
-    on('buy', () => play('buy')); on('nope', () => play('nope')); on('notReady', () => play('nope', { vol: 0.7 }));
+    on('buy', () => play('buy')); on('nope', () => play('nope'));
     on('splash', () => play('splash'));
     on('steedStep', e => play('hoof', { at: steed(), vol: e.gallop ? 1.1 : 0.7 })); on('trample', () => play('hoof', { at: steed(), vol: 1.4, pitch: -4 }));
     on('steedLeap', () => { play('whoosh', { at: steed() }); play('snort', { at: steed(), vol: 0.6 }); }); on('steedLand', e => play(e.hard ? 'landHard' : 'hoof', { at: steed(), pitch: -3 }));

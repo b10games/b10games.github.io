@@ -55,6 +55,7 @@ export const U = {
   uCorr: { value: Array.from({ length: NCORR }, () => new THREE.Vector4(0, 0, 0, 0)) },
   uHeal: { value: Array.from({ length: NCORR }, () => new THREE.Vector4(0, 0, 0, 0)) },
   uPlayer: { value: new THREE.Vector3(0, -999, 0) },
+  uSee: { value: 0 },          // 1 while somebody is playing (then leaves in front of the camera dissolve), 0 in films
   uWind: { value: 1 },
   uNight: { value: 0 },
   uLod: { value: new THREE.Vector4(140, 1350, 18, 0) }   // near, far, blend band, unused
@@ -63,7 +64,7 @@ export const U = {
 // GLSL shared by world shaders: noise, the Gloom, the healing waves and the haze
 export const GLSL_COMMON = /* glsl */`
 uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uFogCol; uniform vec3 uFogSun; uniform vec4 uFog;
-uniform vec4 uCorr[${NCORR}]; uniform vec4 uHeal[${NCORR}]; uniform vec3 uPlayer; uniform float uWind; uniform float uNight; uniform vec4 uLod;
+uniform vec4 uCorr[${NCORR}]; uniform vec4 uHeal[${NCORR}]; uniform vec3 uPlayer; uniform float uSee; uniform float uWind; uniform float uNight; uniform vec4 uLod;
 float tt_hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float tt_noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
   return mix(mix(tt_hash(i), tt_hash(i + vec2(1., 0.)), u.x), mix(tt_hash(i + vec2(0., 1.)), tt_hash(i + vec2(1., 1.)), u.x), u.y); }
@@ -119,7 +120,8 @@ const LAMBERT_PARS = THREE.ShaderChunk.lights_lambert_pars_fragment
 // o: { vc (vertex colours), color, wind (sway in metres at the top), windH (height of the top), corr ('inst' | 'vert'),
 //      shrink (size in the Gloom), leaf, wrap, emissive, ei, double, transparent, opacity, flat, terrain, glowCorr,
 //      crown (crowns shrink to their anchor in the Gloom: needs the 'anchor' attribute), glow (per-vertex glow: 'glow'
-//      attribute), fade ('near' | 'far': dithered hand-over between the detailed and the simple shape) }
+//      attribute), fade ('near' | 'far': dithered hand-over between the detailed and the simple shape),
+//      see (leaves dissolve right in front of the camera and where they would hide Sprig) }
 export function worldMat(o = {}) {
   const m = new THREE.MeshLambertMaterial({
     color: o.color ?? 0xffffff, vertexColors: !!o.vc, side: o.double ? THREE.DoubleSide : THREE.FrontSide,
@@ -128,7 +130,7 @@ export function worldMat(o = {}) {
     depthWrite: o.depthWrite ?? true
   });
   if (o.map) m.map = o.map;
-  const key = ['wind', 'windH', 'corr', 'shrink', 'leaf', 'wrap', 'terrain', 'grass', 'grassH', 'grassBend', 'glowCorr', 'water', 'crown', 'glow', 'fade', 'rim', 'bounce'].map(k => k + ':' + (o[k] ?? '')).join('|');
+  const key = ['wind', 'windH', 'corr', 'shrink', 'leaf', 'wrap', 'terrain', 'grass', 'grassH', 'grassBend', 'glowCorr', 'water', 'crown', 'glow', 'fade', 'rim', 'bounce', 'see'].map(k => k + ':' + (o[k] ?? '')).join('|');
   m.customProgramCacheKey = () => 'tt|' + key;
   m.onBeforeCompile = (sh) => patchWorld(sh, o);
   m.userData.tt = o;
@@ -195,6 +197,15 @@ export function patchWorld(sh, o) {
     const test = o.fade === 'near' ? 'float k = clamp((vDist - uLod.x + uLod.z) / (2. * uLod.z), 0., 1.); if (tt_hash(gl_FragCoord.xy) < k) discard;'
       : 'float k = clamp((vDist - uLod.x + uLod.z) / (2. * uLod.z), 0., 1.) * (1. - clamp((vDist - uLod.y * 0.86) / (uLod.y * 0.14), 0., 1.)); if (tt_hash(gl_FragCoord.xy) >= k) discard;';
     fs = fs.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ ' + test + ' }');
+  }
+  if (o.see) {
+    // (nobody plays with a face full of leaves: whatever is within a few steps of the camera, or on the line from the
+    // camera to Sprig, dissolves in a fine, even pattern; its shadow stays)
+    fs = fs.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    { vec3 sp = vWP - cameraPosition, sl = uPlayer + vec3(0., 0.75, 0.) - cameraPosition; float sL = length(sl), sd = dot(sp, sl / sL);
+      float sk = 1. - smoothstep(2.3, 4.4, length(sp));
+      if (sL < 14. && sd > 0.) sk = max(sk, (1. - smoothstep(0.9, 1.8, length(sp - sl / sL * sd))) * smoothstep(1.0, 1.9, sL - sd));
+      if (sk * uSee * 1.02 > fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) + 0.01) discard; }`);
   }
   fs = fs.replace('#include <lights_lambert_pars_fragment>', LAMBERT_PARS);
   // (a blade's normals point straight up on purpose: they are not turned round when it is seen from behind,

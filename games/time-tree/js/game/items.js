@@ -21,6 +21,7 @@ export const ITEMS = {
   // what the city's machines leave behind
   larkkey: { name: 'Lark Key', cat: 'neon', icon: 'key', color: '#e8c060', desc: 'Vesper\'s key to the Lark, her old flying car: a little brass lark on a ring. It goes in the car\'s nose, on its pad by the yard of Kade Labs.' },
   gravcore: { name: 'Gravity Core', cat: 'neon', icon: 'cell', color: '#8ff0ff', desc: 'AEGIS\'s spare gravity core: a heavy sphere of cyan light that hums and tugs at the air round it. It is what keeps the guardian floating. Rook the mechanic could make something wonderful with it.' },
+  gravcoreshard: { name: 'Gravcore Shard', cat: 'neon', icon: 'cell', color: '#6fd8ff', desc: 'A splinter of the core that lets a Sentinel stand up. It is much heavier than it looks, but only sideways. Rook and Bramble both know what to do with it.' },
   circuit: { name: 'Glitched Circuit', cat: 'neon', icon: 'chip', color: '#7dffb0', desc: 'A circuit board from a Glitch Drone. The Gloom has scrawled violet lines over its tracks, but the chips still work.' },
   scrap: { name: 'Scrap Plating', cat: 'neon', icon: 'scrap', color: '#c8ccd8', desc: 'A bent plate of a Scrap Hound\'s armour. Light, and tougher than steel.' },
   holoshard: { name: 'Holo Shard', cat: 'neon', icon: 'pixel', color: '#8ff0ff', desc: 'A cube of frozen light left when a Holo-Wisp burst. It shows a different picture from every side.' },

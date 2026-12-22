@@ -196,6 +196,7 @@ export class KeepersSite {
     this.dir = new V3(DX, 0, DZ);                                                     // (out through the door)
     this.doorAt = new V3(X + DX * (R0 + 2.2), gy, Z + DZ * (R0 + 2.2)); this.doorPos = new V3(X + DX * (R0 + 0.1), gy + 2.2, Z + DZ * (R0 + 0.1));
     this.chestAt = { x: X, y: gy + DAIS, z: Z, face: Math.atan2(DX, DZ) };
+    this.handAt = { x: X - DX * 5.3, y: gy + FLOOR, z: Z - DZ * 5.3, face: Math.atan2(DX, DZ), R: 0 };     // (the clock in the floor: world/gift_props.js)
     this.light(() => false); this.setOpen(false);
   }
   // which stones hum and which veins glow: lit(id) for every harp and relay

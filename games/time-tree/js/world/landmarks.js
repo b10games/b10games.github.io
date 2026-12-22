@@ -169,7 +169,7 @@ export function buildSkyspire(scene, cols, x, z, gy, H, seed, shelvesTo) {
     crown.push(g); }
   const trunkM = new THREE.Mesh(merge(parts), worldMat({ vc: true, wrap: 0.45 })); trunkM.position.set(x, gy, z); trunkM.castShadow = trunkM.receiveShadow = true; scene.add(trunkM);
   const shelfM = new THREE.Mesh(merge(sm), worldMat({ vc: true, wrap: 0.5, emissive: '#3a2010', ei: 0.4 })); shelfM.position.set(x, gy, z); shelfM.castShadow = shelfM.receiveShadow = true; scene.add(shelfM);
-  const crownM = new THREE.Mesh(merge(crown), worldMat({ vc: true, wrap: 0.6, leaf: true, wind: 1.2, windH: H + 20 })); crownM.position.set(x, gy, z); crownM.castShadow = true; scene.add(crownM);
+  const crownM = new THREE.Mesh(merge(crown), worldMat({ vc: true, wrap: 0.6, leaf: true, see: true, wind: 1.2, windH: H + 20 })); crownM.position.set(x, gy, z); crownM.castShadow = true; scene.add(crownM);
   return { top: new V3(x + Math.cos(a) * (r0 * 0.55 + 6), gy + topY + 0.6, z + Math.sin(a) * (r0 * 0.55 + 6)), crown: mapCrown };
 }
 

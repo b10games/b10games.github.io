@@ -3,7 +3,8 @@
 // bumping softly off trunks and walls. Stamina pays for sprinting, dashing and gliding.
 import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, TAU } from '../core/engine.js';
 import { BeanRig } from './bean.js';
-import { makeWeapon, Trail, WEAPONS, bladeDir, bladeQuat } from './weapons.js';
+import { WEAPONS } from './weapons.js';
+import { Wield } from './wield.js';
 
 const V = THREE.Vector3;
 const RUN = 6.6, SPRINT = 10.2, WALK = 2.6, GRAV = 28, JUMP = 10.4, JUMP2 = 9.2, GLIDE_FALL = 2.4, GLIDE_SPEED = 9.5, SWIM = 3.6, SWIM_FAST = 5.6;
@@ -17,14 +18,22 @@ export class Player {
     this.coyote = 0; this.jumpBuf = 0; this.jumps = 0; this.dashT = 0; this.dashCd = 0; this.iframes = 0; this.airDash = true;
     this.inCombat = false; this.combatT = 0; this.sprinting = false; this.mounted = false; this.lock = 0; this.airT = 0;
     this.rig = new BeanRig({ hero: true }).addTo(game.scene); this.rig.root.rotation.order = 'YXZ';
-    this.weaponId = 'sproutblade'; this.weapon = makeWeapon(this.weaponId); this.drawn = 0; this.drawWant = 0;
-    this.rig.backSlot.add(this.weapon); this.weaponIn = 'back';
-    this.trail = new Trail(game.scene, WEAPONS[this.weaponId].color);
+    // the weapon in hand (or on the back), and how it is held
+    this.wield = new Wield(this.rig, game.scene); this.weaponId = 'sproutblade'; this.wield.set(this.weaponId, WEAPONS[this.weaponId].color); this.wield.put('back'); this.weaponIn = 'back'; this.drawWant = 0;
+    this.sinceDash = 9; this.armGuard = 1; this.armRun = 1;
     this._c = []; this._f = []; this.stepT = 0; this.lastGround = 0; this.splashT = 0;
     this.pose = null; this.action = null;          // set by the combat system
   }
   // (the age being played: it changes when Sprig travels through time)
   get era() { return this.g.era; }
+  get weapon() { return this.wield.main; }
+  // take another weapon in hand (quiet: when a game is loaded, without drawing it)
+  setWeapon(id, quiet) {
+    if (!WEAPONS[id]) id = 'sproutblade'; const g = this.g, p = this.pos; this.weaponId = id; this.wield.set(id, WEAPONS[id].color); if (g.combat) g.combat.refresh();
+    if (quiet) return;
+    this.wield.flourish(0.36); this.combatT = Math.max(this.combatT, 2.6); this.inCombat = true; this.rig.kick(0.12);
+    const c = new THREE.Color(WEAPONS[id].color).multiplyScalar(2.4); g.fx && g.fx.burst('magic', p.x - Math.cos(this.yaw) * 0.45, p.y + 0.75, p.z + Math.sin(this.yaw) * 0.45, 16, 2.2, { col: [c.r, c.g, c.b], scale: 0.8 });
+  }
   place(x, z, yaw = 0, y) {
     if (this.ride) this.ride.dismount(true);
     const gy = y ?? this.groundHeight(x, z, 999);
@@ -69,7 +78,7 @@ export class Player {
   hurt(dmg, from, knock = 6) {
     if (this.mode === 'dash' && this.iframes > 0 && this.g.combat) { this.g.combat.timeSlip(from); return false; }
     if (this.iframes > 0 || this.mode === 'ko' || this.g.god) return false;
-    if (this.armorK) dmg = Math.max(1, Math.round(dmg * this.armorK));
+    if (this.armorK || this.armGuard !== 1) dmg = Math.max(1, Math.round(dmg * (this.armorK || 1) * this.armGuard));
     // (Guardian armour: a shield of hard light takes the whole blow)
     const G = this.g.gear; if (G && G.beforeHurt(dmg) === 0) { this.iframes = 0.5; return false; }
     if (this.action && this.action.cancel && !this.action.superArmor) this.action.cancel();
@@ -96,9 +105,9 @@ export class Player {
     this.iframes = Math.max(0, this.iframes - dt); this.dashCd = Math.max(0, this.dashCd - dt); this.jumpBuf = Math.max(0, this.jumpBuf - dt);
     this.tired = Math.max(0, this.tired - dt); this.stWait = Math.max(0, this.stWait - dt);
     if (this.stWait <= 0 && this.tired <= 0) this.st = Math.min(this.maxSt, this.st + dt * (this.ground ? 34 : 14));
-    this.combatT = Math.max(0, this.combatT - dt); this.inCombat = this.combatT > 0;
+    this.combatT = Math.max(0, this.combatT - dt); this.inCombat = this.combatT > 0; this.sinceDash = this.mode === 'dash' ? 0 : this.sinceDash + dt;
     if (ctl && I.pressed('Space')) this.jumpBuf = 0.13;
-    const busy = this.action && this.action.lockMove;
+    let busy = this.action && this.action.lockMove;
     // on a steed's back: the steed moves, Sprig rides along
     if (this.ride) { this.ride.drive(dt, ctl, wish, wl); return; }
     // ---------- water ----------
@@ -126,12 +135,13 @@ export class Player {
     }
     // ---------- dash ----------
     const shiftHit = ctl && I.pressed('ShiftLeft');
-    if (shiftHit && this.dashCd <= 0 && !busy && this.mode !== 'glide' && (this.ground || this.airDash) && this.tired <= 0 && this.useSt(18)) {
+    // (a swing can be left early with a dodge, except in the moment it strikes)
+    if (shiftHit && this.dashCd <= 0 && (!busy || this.action.canDodge) && this.mode !== 'glide' && (this.ground || this.airDash) && this.tired <= 0 && this.useSt(18)) {
       const dir = wl > 0.1 ? wish.clone().normalize() : new V(Math.sin(this.yaw), 0, Math.cos(this.yaw));
       this.dashDir = dir; this.dashT = 0.2; this.dashCd = 0.42; this.iframes = Math.max(this.iframes, 0.28); this.mode = 'dash'; this.yaw = Math.atan2(dir.x, dir.z);
       if (!this.ground) this.airDash = false;
       this.rig.kick(0.25); g.fx && g.fx.burst('dust', p.x, p.y + 0.2, p.z, 8, 2.5, { up: 0.2 }); g.bus && g.bus.emit('dash');
-      if (this.action && this.action.cancel) this.action.cancel();
+      if (this.action && this.action.cancel) this.action.cancel(); busy = false;
     }
     if (this.mode === 'dash') {
       this.dashT -= dt;
@@ -144,7 +154,7 @@ export class Player {
       // ---------- running ----------
       this.sprinting = ctl && I.held('ShiftLeft') && wl > 0.1 && this.ground && !busy && this.tired <= 0 && this.st > 0 && this.mode === 'ground';
       if (this.sprinting) this.useSt(dt * 13);
-      let target = (this.sprinting ? SPRINT : (ctl && I.held('AltLeft') ? WALK : RUN)) * Math.min(1, wl) * (this.spdK || 1);
+      let target = (this.sprinting ? SPRINT : (ctl && I.held('AltLeft') ? WALK : RUN)) * Math.min(1, wl) * (this.spdK || 1) * this.armRun;
       if (busy) target *= this.action.moveK ?? 0.15;
       if (this.mode === 'glide') {
         // rising air (an updraft) lifts the leaf, and gliding in it hardly tires
@@ -262,34 +272,22 @@ export class Player {
     const g = this.g, rig = this.rig, p = this.pos;
     rig.root.position.copy(p);
     rig.root.rotation.set(this.tiltX || 0, this.yaw, this.tiltZ || 0);
-    // the sword comes out for a fight and goes back after a while
-    this.drawWant = (this.action || this.inCombat) ? 1 : 0;
+    // the weapon comes out for a fight and goes back after a while (and both hands are needed for gliding and swimming)
+    const hands = this.mode !== 'glide' && this.mode !== 'swim' && !this.ride, W = this.wield;
+    this.drawWant = (this.action || this.inCombat) && hands ? 1 : 0;
     const where = this.drawWant ? 'hand' : 'back';
     if (where !== this.weaponIn && (where === 'hand' || !this.action)) {
-      this.weaponIn = where;
-      (where === 'hand' ? rig.handSlot : rig.backSlot).add(this.weapon);
-      if (where === 'hand') this.weapon.rotation.set(0, 0, 0), this.weapon.position.set(0, 0, 0); else this.weapon.rotation.set(0, 0, 0), this.weapon.position.set(0, 0, 0);
-      g.fx && g.fx.burst('magic', p.x, p.y + 0.8, p.z, 6, 1.2, { scale: 0.7 });
+      this.weaponIn = where; W.put(where); if (where === 'hand' && !this.action && W.fl <= 0) W.flourish(0.3);
+      g.fx && g.fx.burst('magic', p.x, p.y + 0.8, p.z, 6, 1.2, { scale: 0.7 }); g.bus && g.bus.emit(where === 'hand' ? 'draw' : 'sheathe', { id: this.weaponId });
     }
-    if (this.weaponIn === 'hand') {
-      const q = this.pose && this.pose.wq;
-      if (q) this.weapon.quaternion.slerp(q, 1 - Math.exp(-(this.pose.snap ? 45 : 18) * dt));
-      else {
-        const run = clamp(this.speed / 8, 0, 1), air = this.ground ? 0 : 1;
-        const d = bladeDir(lerp(-25, -150, run), lerp(-45, -20, run) + air * 30, this._bd || (this._bd = new V()));
-        this.weapon.quaternion.slerp(bladeQuat(d, new V(0, 0, 1), this._bq || (this._bq = new THREE.Quaternion())), 1 - Math.exp(-12 * dt));
-      }
-    }
+    W.hold(dt, { pose: this.pose, speed: this.speed, ground: this.ground, fight: this.inCombat });
     rig.look.set(0, 0);
     this.cheerT = Math.max(0, (this.cheerT || 0) - dt);
     const cheer = this.cheerT > 0 && this.ground && this.speed < 0.6 && !this.action && this.mode === 'ground';
     rig.update(dt, { speed: this.forceMode ? 0 : this.speed, ground: this.ground, vy: this.vel.y, mode: this.forceMode || (cheer ? 'cheer' : this.mode === 'air' ? 'air' : this.mode), turn: (this.turnRate || 0) * 0.15, pose: this.pose, ride: this.rideAnim });
-    // the blade's trail
-    const w = this.weapon; w.updateMatrixWorld(true);
-    const tip = w.userData.tip.clone().applyMatrix4(w.matrixWorld), base = w.userData.base.clone().applyMatrix4(w.matrixWorld);
-    this.trail.on = !!(this.pose && this.pose.trail);
-    this.trail.push(base, tip, dt);
-    this.tipW = tip; this.baseW = base;
+    // where the blade is now, and its trail
+    W.after(dt, this.pose ? (this.pose.trail === true ? 3 : this.pose.trail || 0) : 0, this.action && this.action.swinging);
+    this.tipW = W.tip; this.baseW = W.base;
     // footsteps
     if (this.ground && this.mode === 'ground' && this.speed > 1) {
       this.stepT -= dt * this.speed * 0.32;

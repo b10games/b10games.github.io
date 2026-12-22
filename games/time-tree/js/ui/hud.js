@@ -1,9 +1,12 @@
-// The heads-up display: health and stamina (bottom left), the Bramble Line and Dew Tonics (bottom right),
+// The heads-up display: health and stamina (bottom left), the weapons, the special move and Dew Tonics (bottom right),
 // the era, year and region (top left), Amber (top right), the quest being followed, little messages
 // ("+1 Gloom Dust"), the button prompt for talking and picking things up, the boss's health bar, a red
 // edge when hurt and a green shimmer during a Time Slip. It stays small and out of the way.
 import { clamp, damp } from '../core/engine.js';
 import { ICON } from './icons.js';
+import { QICON } from './qicons.js';
+import { armPic } from './photo.js';
+import { ARMS, ELEMENTS } from '../game/arms.js';
 import { ITEMS } from '../game/items.js';
 
 const $ = id => document.getElementById(id);
@@ -12,20 +15,20 @@ export class HUD {
     this.g = game; this.root = $('hud');
     this.root.innerHTML = `
       <div class="hud-tl"><div class="eraTag"><b id="hEra"></b><span id="hYear"></span></div><div class="region" id="hRegion"></div></div>
-      <div class="hud-tr"><div class="amberBox seedBox hidden" id="hSeedBox" title="Timeseeds">${ICON.seed}<b id="hSeeds">0</b></div><div class="amberBox" id="hAmberBox">${ICON.amber}<b id="hAmber">0</b></div><div class="keyHints"><span><kbd>M</kbd>Map</span><span><kbd>J</kbd>Quests</span><span><kbd>I</kbd>Bag</span></div></div>
+      <div class="hud-tr"><div class="amberBox seedBox hidden" id="hSeedBox" title="Timeseeds">${ICON.seed}<b id="hSeeds">0</b></div><div class="amberBox" id="hAmberBox">${ICON.amber}<b id="hAmber">0</b></div><div class="keyHints"><span><kbd>M</kbd>Map</span><span><kbd>J</kbd>Quests</span><span><kbd>I</kbd>Bag</span><span><kbd>T</kbd>Weapons</span></div></div>
       <div class="hud-bl">
         <div class="ridePanel hidden" id="hRide"><div class="rIcon" id="hRideI">${ICON.stag}</div><div class="rInfo"><b id="hRideN">Glimmerhorn</b><div class="spBar"><i id="hSpirit"></i></div><span id="hRideH">Shift gallop · Space leap · LMB Antler Sweep · E climb down</span></div></div>
         <div class="hpRow"><div class="heart">${ICON.heart}</div><div class="hpBar"><i class="lag" id="hHpLag"></i><i class="fill" id="hHp"></i><span id="hHpT">100</span></div></div>
         <div class="stRow" id="hStRow"><div class="stBar"><i class="fill" id="hSt"></i></div></div>
       </div>
       <div class="hud-br">
-        <div class="weaponTag"><div class="wIcon">${ICON.sword}</div><div><b id="hWeap">Sproutblade</b><span>LMB combo · hold RMB to charge</span></div></div>
+        <div class="weaponTag" id="hArms"><div class="wTxt"><b id="hWeap"></b><span>LMB combo · hold RMB to charge</span></div><div class="wSlots" id="hSlots"></div></div>
         <div class="skills">
           <div class="skill byte hidden" id="hB" title="Ask Byte">${ICON.byte}<kbd>B</kbd></div>
           <div class="skill steed hidden" id="hH" title="Call your steed">${ICON.stag}<kbd>H</kbd></div>
           <div class="skill car hidden" id="hC" title="Call the Lark">${ICON.car}<kbd>C</kbd></div>
           <div class="skill" id="hR">${ICON.drop}<span class="cnt" id="hRn">0</span><kbd>R</kbd></div>
-          <div class="skill big" id="hQ">${ICON.roots}<i class="cd" id="hQcd"></i><span class="cdn" id="hQn"></span><kbd>Q</kbd></div>
+          <div class="skill big" id="hQ"><span class="qi" id="hQi">${ICON.roots}</span><i class="cd" id="hQcd"></i><span class="cdn" id="hQn"></span><kbd>Q</kbd></div>
         </div>
       </div>
       <div class="track hidden" id="hTrack"><div class="tTitle" id="hTrackT"></div><div class="tStep" id="hTrackS"></div></div>
@@ -41,9 +44,17 @@ export class HUD {
     const bus = game.bus;
     bus.on('hurt', () => { this.hurt = 1; });
     bus.on('amber', ({ n }) => { this.pop($('hAmberBox')); });
-    bus.on('notReady', () => this.pop($('hQ'), 'shake'));
+    bus.on('notReady', (e) => this.pop($(e && e.kind === 'slot' ? 'hSlots' : 'hQ'), 'shake'));
+    bus.on('weaponSwitch', () => { this.arms(); this.pop($('hArms')); });
   }
   show(on) { this.root.classList.toggle('hidden', !on); }
+  // the three weapons in reach, the one in hand, and its special move
+  arms() {
+    const S = this.g.prog, id = S.weapon, A = ARMS[id] || ARMS.sproutblade, sig = (S.slots || []).join() + '|' + id; if (sig === this.armSig) return; this.armSig = sig;
+    $('hWeap').textContent = A.name; $('hWeap').style.color = ELEMENTS[A.element].color; $('hQi').innerHTML = QICON[id] || ICON.roots; $('hQ').title = A.q.name; $('hQ').style.setProperty('--e', ELEMENTS[A.element].color);
+    const L = S.slots || [id], many = L.filter(Boolean).length > 1;
+    $('hSlots').innerHTML = L.map((w, i) => w ? `<div class="wSlot ${w === id ? 'on' : ''}" style="--e:${ELEMENTS[ARMS[w].element].color}"><img src="${armPic(w)}" alt="">${many ? `<kbd>${i + 1}</kbd>` : ''}</div>` : many ? '<div class="wSlot none"></div>' : '').join('');
+  }
   pop(el, cls = 'pop') { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
   toast(html, color) {
     const box = $('hToasts'), el = document.createElement('div'); el.className = 'toast'; el.innerHTML = html; if (color) el.style.setProperty('--c', color);
@@ -88,7 +99,7 @@ export class HUD {
   boss(b) {
     const el = $('hBoss');
     if (!b) { el.classList.add('hidden'); return; }
-    el.classList.remove('hidden'); $('hBossN').textContent = b.name; $('hBossT').textContent = b.title || '';
+    el.classList.remove('hidden'); if (this.bossCol !== (b.color || '')) { this.bossCol = b.color || ''; el.style.setProperty('--bc', this.bossCol || '#a54bea'); el.classList.toggle('own', !!this.bossCol); } $('hBossN').textContent = b.name; $('hBossT').textContent = b.title || '';
     const f = clamp(b.hp / b.maxHp, 0, 1); this.bossLag = Math.max(f, damp(this.bossLag, f, 2, 1 / 60));
     $('hBossHp').style.width = (f * 100).toFixed(2) + '%'; $('hBossLag').style.width = (this.bossLag * 100).toFixed(2) + '%';
   }
@@ -105,11 +116,11 @@ export class HUD {
     $('hSt').style.width = (s * 100).toFixed(2) + '%'; $('hStRow').style.opacity = Math.min(1, this.stShow * 2).toFixed(2); $('hSt').classList.toggle('tired', P.tired > 0);
     // Amber counts up
     if (this.amberShown !== S.amber) { this.amberShown += Math.sign(S.amber - this.amberShown) * Math.max(1, Math.ceil(Math.abs(S.amber - this.amberShown) * dt * 8)); if (Math.abs(this.amberShown - S.amber) < 1) this.amberShown = S.amber; $('hAmber').textContent = Math.round(this.amberShown); }
-    // Bramble Line cooldown, Dew Tonics
-    const C = g.combat, cd = C.cd.special / C.specialMax;
+    // the weapons, the special move's waiting time, Dew Tonics
+    this.arms(); const C = g.combat, cd = C.cd.special / C.specialMax;
     $('hQcd').style.background = cd > 0 ? `conic-gradient(rgba(8, 14, 30, .78) ${(cd * 360).toFixed(1)}deg, transparent 0)` : 'none';
     $('hQn').textContent = cd > 0 ? Math.ceil(C.cd.special) : '';
-    $('hQ').classList.toggle('ready', cd <= 0); $('hQ').classList.toggle('locked', !g.prog.flags.bramble);
+    $('hQ').classList.toggle('ready', cd <= 0); $('hQ').classList.toggle('locked', C.locked);
     // the steed: the call button (H), and the riding panel with his Spirit while on his back
     const Rd = g.riding;
     if (Rd) {

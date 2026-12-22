@@ -247,14 +247,67 @@ healed in the Magic Forest, every Windharp singing in the Sky Isles and every He
 
 ## Combat
 
-Melee comes first. The hero has a combo, a charged heavy attack, a dash that dodges, jump attacks and skills
-(the **Bramble Line** pulls and roots enemies). **Dew Tonic** heals. Enemies are knocked back and stagger, and
+Melee comes first. Every weapon has a combo, a charged blow (hold the right button), a blow in the air, a falling blow
+and a special move on Q. Shift is a dash that dodges, **Dew Tonic** heals. Enemies are knocked back and stagger, and
 hits freeze the action for a blink.
 
-The Sky Isles have their own creatures (see above).
+### Weapons
 
-Planned weapon families: blades, hammers, spears and staffs, elemental (fire, frost, storm, bloom, light) and plain
-ones, plus rare dark weapons from the Gloom.
+Sixteen of them, in nine kinds. Each kind moves in its own way (`game/movesets.js`: the poses, the timing, how far and
+how wide each blow reaches), each weapon has its own model, trail, sounds and special move, and most have an element.
+
+| Weapon | Kind | Element | Rarity | Special move (Q) | Where |
+|---|---|---|---|---|---|
+| Sproutblade | sword | nature | Rare | Bramble Line | Sprig has it from the start |
+| Old Faithful | hammer | none | Uncommon | Anvil Song | Bramble sells it |
+| Cinderbriar | sword | fire | Rare | Wildfire Waltz | a smouldering stump, Amber Fields |
+| Mossmother | staff | nature | Rare | Mother's Garden | a fairy ring in Whisperwood |
+| Harvest Moon | scythe | light | Epic | Moonrise | the scarecrow behind Thistledown |
+| Tidebreaker | greatblade | water | Rare | High Tide | the shore of Lake Glimmer |
+| Tansy's Skillet | hammer | none | Common | Pancake Flip | Tansy's gift for the stew run |
+| Galecaller | staff | air | Rare | Little Cyclone | the islet of Windstep |
+| Skysplitter | sword | storm | Epic | Thunderstep | Stormcrown |
+| First Ray | spear | light | Epic | Daybreak | Nimbus's Roost |
+| Old Toll | chain bell | sound | Rare | Toll the Hour | the Old Rookery |
+| Neon Fangs | twin blades | storm | Rare | Afterimages | the back lanes by Lumen Row |
+| Frostline | sword | ice | Epic | Absolute Zero | a cold store in the Lowlines |
+| Bassline | gauntlets | earth | Rare | Drop the Bass | a stage by Glimmer Bay |
+| The Second Hand | greatblade | time | Legendary | Rewind | the hall behind the Keepers' Door |
+| Hush | scythe | dark | Legendary | Silence | three shards of night, one in each age |
+
+**Elements** (`game/elements.js`): fire sets creatures alight; ice chills, and the fourth chill freezes solid (the next
+blow shatters it); every third hit of storm leaps on to others close by; every fourth hit of nature makes a flower
+spring up that gives a little health back; air throws them further, and they take harm when they come down; water soaks
+them (a quarter more from everything, and lightning jumps twice as far); earth cracks their guard, up to a third more
+damage; light marks them, and the third mark bursts; sound has a beat, and a blow struck in time with it lands half as
+hard again; time lets every blow happen twice; dark drinks a little health, and grows with every creature it takes. The
+two weapons without an element hit a fifth harder and are critical more often.
+
+**Resting places** (`game/rests.js`, `world/rest_props.js`): eleven weapons sleep somewhere in the three ages, each in a
+little scene of its own under a double thread of light that can be seen from afar. Take hold of the weapon (E) and its
+**trial** begins: a ring closes and two waves of creatures come. In the second the weapon joins in itself, each in its
+own way (fire out of the ground, lightning, rings of sound or spores to jump over, gusts that push everybody one way), and
+what it does hurts the creatures too. Losing costs nothing but the try. Win, and Sprig lifts it out in a short film.
+
+Two are found in other ways. **The Second Hand** is the long hand of the clock in the floor of the Keepers' hall, which
+starts to tick only once the eye in the last painting has opened. **Hush** is broken in three. In every age a pool of
+black water shows stars in the middle of the day, and at night a shard rises out of it. The first two can simply be
+lifted; the third fights back (the *Trial of Silence*: a blade of shadow sweeps round the ring, and has to be jumped).
+
+In Neon City a block is a hundred metres wide, so the four places there are dressed as places of their own
+(`world/rest_lots.js`): the back lanes of the night market with containers to climb, a cold store with silos, an open-air
+dance floor whose tiles light up on the beat, and a forgotten square where the lamps bend down towards the pool.
+
+**People and weapons.** Three smiths improve weapons: Bramble in Mossbrook, Corra in Aerie and Rook in Neon City. Hazel's
+stew run (three hot bowls on Sprig's head, no riding, no travelling) earns Tansy's Skillet.
+
+**Levels.** A weapon goes from level 1 to 5 for Amber and materials, some of which grow in another age. Level 2 and level
+4 let you pick one of two **tempers** (Keen Edge, Swift, Thirsty, Long Reach ...), level 3 makes the special move a bigger
+one (Bramble Line becomes Bramble Grove), and at level 5 the weapon awakens: it glows, and the last blow of its combo
+lets its element burst. A temper can be changed later for a little Amber.
+
+Three weapons sit in the quick slots (1, 2, 3 or the mouse wheel). The **Weapons page** (T) shows them all: the ones you
+have on a stage where Sprig tries the blows, the others as shadows with a riddle about where they are.
 
 ### Armor
 
@@ -343,7 +396,8 @@ pieces only after a clear red warning and a second click.
 | Shift | Dash, hold to sprint |
 | Left mouse | Attack combo |
 | Right mouse (hold) | Charged attack |
-| Q | Bramble Line |
+| Q | The weapon's special move |
+| 1 2 3, mouse wheel | Change weapon |
 | E | Talk, read, plant, rest, ride, climb down |
 | R | Dew Tonic (heal) |
 | H | Call your steed |

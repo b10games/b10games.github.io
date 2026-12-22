@@ -7,7 +7,7 @@ export function newState() {
     v: 1, created: Date.now(), playTime: 0,
     era: 'forest', pos: null, yaw: 0, time: 9.5,
     hp: 100, maxHp: 100, level: 1, xp: 0,
-    amber: 0, items: { dew: 3 }, weapons: ['sproutblade'], weapon: 'sproutblade', armor: [], equip: { head: null, chest: null, legs: null, feet: null },
+    amber: 0, items: { dew: 3 }, weapons: ['sproutblade'], weapon: 'sproutblade', arms: {}, slots: ['sproutblade', null, null], armor: [], equip: { head: null, chest: null, legs: null, feet: null },
     healed: {}, cleared: {}, drops: {}, checkpoint: null, quests: {}, track: null, flags: {}, found: {}, talked: {}, opened: {},
     seen: '', pin: null
   };

@@ -40,7 +40,7 @@ export class Armory {
   render() {
     this.open = true;
     this.studio.attach($('arC'));
-    this.studio.dress(A.worn(this.S));
+    this.studio.dress(A.worn(this.S)); this.studio.arm(this.S.weapon);
     this.renderWorn(); this.renderStats(); this.renderGrid(); this.renderInfo(); this.renderChests();
     $('arFuseBtn').innerHTML = this.mode === 'fuse' ? 'Done fusing' : '<b>Fusion</b>';
     $('arFuseBtn').classList.toggle('on', this.mode === 'fuse');
