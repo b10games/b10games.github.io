@@ -12,6 +12,7 @@ import './city_story.js';   // (the first city quest, 'neon', leads on to these)
 import { NAMES, LINES, TALK, MORE_BARKS, has, take } from './story.js';
 import { QUESTS } from './quests.js';
 import { RELAY_IDS } from '../world/city_relays.js';
+import { RINGS, VESPER_BEST, fmtTime } from './skyrings.js';
 
 const Q = g => g.quests;
 const near = (g, x, z, r) => Math.hypot(g.player.pos.x - x, g.player.pos.z - z) < r;
@@ -127,13 +128,21 @@ Object.assign(LINES, {
   ves_b4: { t: `Talk to him when you want a hint. And Sprig... thank you. Whatever you are, whenever you're from.`, do: g => Q(g).advance('cells', 'back') },
   ves_h0: { t: `All eight! The whole city is humming with the Tree's light again. Listen... you can hear it in the walls.`, n: 'ves_h1' },
   ves_h1: { t: `But something's wrong at *Antler Stadium*. The city's old guardian machine, *AEGIS*, has been asleep under the field for a hundred years. When the last relay lit, it woke.`, n: 'ves_h2' },
-  ves_h2: { t: `And its eyes are violet, Sprig. The same violet as the dark. Whatever took the Heart... I think it left something of itself inside AEGIS. Be careful.`, do: g => { g.prog.flags.aegisAwake = 1; Q(g).advance('heartlines', 'vesper'); } },
+  ves_h2: { t: `And its eyes are violet, Sprig. The same violet as the dark. Whatever took the Heart... I think it left something of itself inside AEGIS. Be careful.`, n: 'ves_l0', do: g => { g.prog.flags.aegisAwake = 1; Q(g).advance('heartlines', 'vesper'); if (Q(g).state('lark') === -1) Q(g).start('lark'); } },
   ves_a0: { t: `You fought AEGIS? And you're in one piece? Byte, check Sprig for dents. ...No dents. Marvellous.`, n: 'ves_a1' },
   ves_a1: { s: 'me', t: `The Gloom is gone from it. And it showed me something: the Dark King, a hundred years ago, stepping out of the Time Tree.`, n: 'ves_a2' },
   ves_a2: { t: `Out of the Tree? Then he isn't only in your time, Sprig. He walks through time the way you do. Through the Tree's own doors.`, n: 'ves_a3' },
   ves_a3: { t: `"If time stops, nothing ever has to end." ...That isn't what a villain says. That's what someone says when they're frightened.`, n: 'ves_a4' },
   ves_a4: { t: `And he looked up at the sky, you said? Then whatever he's afraid of began a very long time ago. Somewhere above the clouds. Year zero, maybe. The very first days.`, n: 'ves_a5' },
   ves_a5: { t: `Go and find out, Sprig. And take care of that gravity core. Rook will cry when he sees it. Happy crying.`, do: g => { Q(g).advance('aegis', 'vesper'); if (Q(g).state('board') === -1 && !g.prog.flags.hoverboard) Q(g).start('board'); } },
+  // the Lark, her old flying car
+  ves_l0: { t: g => `${Q(g).state('aegis') === 'done' ? 'Oh! Sprig, one more thing.' : 'One more thing, before the stadium.'} See the pad out by the yard? The car on it is mine. *The Lark*. Fastest thing in the sky, once.`, n: 'ves_l1' },
+  ves_l1: { t: `She ran on the Heartlines. When the light died she dropped onto her pad like a sleepy pigeon, and she hasn't stirred since.`, n: 'ves_l2' },
+  ves_l2: { t: `But with the grid back... she might just wake. Here, her key. Put it in her nose and Byte will do the rest. He likes doing the rest.`, n: 'ves_l3', do: g => { g.prog.flags.larkKey = 1; g.prog.items.larkkey = Math.max(1, g.prog.items.larkkey || 0); } },
+  ves_l3: { s: 'byte', t: `*Bzzt-bip!* (BYTE'S SCREEN: ZAP READY.)`, n: 'ves_l4' },
+  ves_l4: { t: `If she flies, take her out over *Glimmer Bay*. My old test course is still out there: six *Sky Rings*. My best is thirty-four seconds, and I built her, so I'm allowed to be good.`, do: g => { if (Q(g).on('lark', 'talk')) Q(g).advance('lark', 'talk'); } },
+  ves_r0: { t: g => { const b = g.prog.ringBest || 0; return b && b < VESPER_BEST ? `You flew my rings in *${fmtTime(b)}*? That's faster than me! Byte, are you recording this? ...Of course you are.` : `You flew my rings! *${fmtTime(b)}*. My best is still thirty-four seconds. Not that I'm counting. I'm counting.`; }, n: 'ves_r1' },
+  ves_r1: { t: `She's yours now, Sprig. Press *C* anywhere in the city and she'll come down to you. She always comes. She's a good girl.`, do: g => { if (Q(g).on('lark', 'back')) Q(g).advance('lark', 'back'); } },
   ves_idle: { t: g => { const n = lit(g); return n >= 8 ? [`The grid is at a hundred percent. I keep checking. It's still a hundred. I might cry.`, `Byte sends me little reports. Mostly about pigeons.`][Math.floor(g.t / 9) % 2] : [`The Heartline Grid is at ${Math.round(n / 8 * 100)}%. Every relay you light, the screen gets greener.`, `A Viridian Cell hums at a very particular note. B-flat, I think. Byte can hear it through walls.`, `Did you know the Tree here is eleven thousand years older than yours? Its bark is silver now. Still the same Tree, though.`][Math.floor(g.t / 9) % 3]; } },
   // ---------- Byte ----------
   byte_0: { t: `*Bip?* (BYTE'S SCREEN: WHO ARE YOU?) *Bwip-bwip.* (BYTE'S SCREEN: YOU SMELL LIKE TREES.)` },
@@ -251,7 +260,7 @@ function cityFolkLine(g) {
 
 // where a conversation starts
 Object.assign(TALK, {
-  vesper: g => { const q = Q(g); if (q.state('cells') === -1 && q.state('neon') === 'done') q.start('cells'); if (q.on('aegis', 'vesper')) return 'ves_a0';
+  vesper: g => { const q = Q(g); if (q.state('cells') === -1 && q.state('neon') === 'done') q.start('cells'); if (q.on('aegis', 'vesper')) return 'ves_a0'; if (q.on('lark', 'talk')) return 'ves_l0'; if (q.on('lark', 'back')) return 'ves_r0';
     if (q.on('cells', 'vesper')) return 'ves_0'; if (q.on('cells', 'drones') || q.on('cells', 'plug')) return 'ves_w'; if (q.on('cells', 'back')) return 'ves_b0';
     if (q.on('heartlines', 'vesper')) return 'ves_h0'; return 'ves_idle'; },
   byte: g => g.prog.flags.byteJoined ? 'byte_h' : 'byte_0',
@@ -321,6 +330,13 @@ Object.assign(QUESTS, {
       { id: 'core', text: 'Bring the *Gravity Core* to *Rook* on Lumen Row', where: npc('rook'), check: g => !!g.prog.flags.hoverboard },
       { id: 'ride', text: 'Ride *Sparrow* (*H*) and do a Gravity Leap: hold *Space*, then let go', check: g => !!g.prog.flags.boardLeapt }
     ], reward: { amber: 150, items: { noodles: 2 } } },
+  lark: { kind: 'side', era: 'city', title: 'The Lark Flies Again', giver: 'vesper', desc: 'Vesper\'s old flying car has sat cold on its pad by Kade Labs since the light went out. With the Heartlines lit again, it might just wake up.',
+    steps: [
+      { id: 'talk', text: 'Talk to *Vesper* at Kade Labs: she has something to show you', where: npc('vesper'), check: g => !!g.prog.flags.larkKey },
+      { id: 'pad', text: 'Wake *the Lark* on its pad by the yard of Kade Labs', where: g => g.riding && g.riding.lark ? [g.riding.lark.pos.x, g.riding.lark.pos.z, g.riding.lark.pos.y + 2] : null, check: g => !!g.prog.flags.lark },
+      { id: 'rings', text: 'Fly *the Lark* through the six *Sky Rings* over Glimmer Bay', where: g => { const K = g.riding && g.riding.rings, r = K && K.rings[K.running ? K.next : 0]; return r ? [r.c.x, r.c.z, r.c.y] : [RINGS[0][0], RINGS[0][2], RINGS[0][1]]; }, check: g => !!g.prog.flags.ringsDone },
+      { id: 'back', text: 'Tell *Vesper* how the Lark flies', where: npc('vesper') }
+    ], reward: { amber: 200, items: { noodles: 2, dew: 1 } } },
   zippy: { kind: 'side', era: 'city', title: 'Zippy Flew Off', giver: 'pixel', desc: 'Pixel\'s racing drone went wobbly and violet and flew up onto a roof near Lumen Row.',
     steps: [
       { id: 'find', text: 'Take a grav-lift up and find *Zippy* on a roof near the market', where: thingAt('zippy'), check: g => !!g.prog.flags.zippyFound },

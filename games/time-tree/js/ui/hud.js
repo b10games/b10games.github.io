@@ -23,6 +23,7 @@ export class HUD {
         <div class="skills">
           <div class="skill byte hidden" id="hB" title="Ask Byte">${ICON.byte}<kbd>B</kbd></div>
           <div class="skill steed hidden" id="hH" title="Call your steed">${ICON.stag}<kbd>H</kbd></div>
+          <div class="skill car hidden" id="hC" title="Call the Lark">${ICON.car}<kbd>C</kbd></div>
           <div class="skill" id="hR">${ICON.drop}<span class="cnt" id="hRn">0</span><kbd>R</kbd></div>
           <div class="skill big" id="hQ">${ICON.roots}<i class="cd" id="hQcd"></i><span class="cdn" id="hQn"></span><kbd>Q</kbd></div>
         </div>
@@ -111,12 +112,13 @@ export class HUD {
     const Rd = g.riding;
     if (Rd) {
       const can = Rd.ready && !P.ride; if (can !== this.hShown) { this.hShown = can; $('hH').classList.toggle('hidden', !can); }
+      const cc = !!Rd.carReady && !P.ride; if (cc !== this.cShown) { this.cShown = cc; $('hC').classList.toggle('hidden', !cc); }
       const on = !!P.ride; if (on !== this.rideShown) { this.rideShown = on; $('hRide').classList.toggle('hidden', !on); $('hStRow').classList.toggle('hidden', on); }
       // (H: the stag, or Sparrow the hoverboard in Neon City; the panel shows whatever Sprig rides now)
       const ic = Rd.icon || 'stag';
       if (ic !== this.hIcon) { this.hIcon = ic; $('hH').innerHTML = (ICON[ic] || ICON.stag) + '<kbd>H</kbd>'; $('hH').title = ic === 'stag' ? 'Call your steed' : 'Ride ' + (Rd.name || ''); $('hH').classList.toggle('board', ic === 'board'); }
       const Ri = P.ride || Rd, pi = Ri.icon || 'stag';
-      if (on && pi !== this.pIcon) { this.pIcon = pi; $('hRideI').innerHTML = ICON[pi] || ICON.stag; $('hRide').classList.toggle('board', pi === 'board'); }
+      if (on && pi !== this.pIcon) { this.pIcon = pi; $('hRideI').innerHTML = ICON[pi] || ICON.stag; $('hRide').classList.toggle('board', pi === 'board'); $('hRide').classList.toggle('car', pi === 'car'); }
       if (on) { const nm = Ri.name || 'Glimmerhorn'; if (nm !== this.rideN) { this.rideN = nm; $('hRideN').textContent = nm; $('hRideH').textContent = Ri.help || 'Shift gallop · Space leap · LMB Antler Sweep · E climb down'; } }
       if (on && (Ri.bar !== undefined || Ri.D)) { const b = Ri.bar !== undefined ? Ri.bar : Ri.spirit / Ri.D.spirit; $('hSpirit').style.width = (clamp(b, 0, 1) * 100).toFixed(1) + '%'; $('hSpirit').classList.toggle('tired', Ri.tired !== undefined ? Ri.tired : Ri.winded > 0); }
     }

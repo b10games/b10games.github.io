@@ -293,9 +293,11 @@ class App {
         }
         else if (t) { this.hud.prompt(t.verb ? t.verb + ' <b>' + t.name + '</b>' : 'Talk to <b>' + t.name + '</b>'); if (I.pressed('KeyE')) this.dialogue.open(t); }
         else if (sh) { const pr = this.restore.promptFor(sh); this.hud.prompt(pr.html, pr.act ? 'E' : null); if (pr.act && I.pressed('KeyE')) { if (pr.rest) this.restore.rest(sh); else this.restore.plant(sh); } }
-        else if (mt) { this.hud.prompt('Ride <b>' + R.mount.name + '</b>'); if (I.pressed('KeyE')) R.mountUp(); }
+        else if (mt) { this.hud.prompt((R.mount.verb || 'Ride') + ' <b>' + R.mount.name + '</b>'); if (I.pressed('KeyE')) R.mountUp(); }
         else this.hud.prompt(null);
         if (I.pressed('KeyH') && R.ready && P.mode !== 'ko') R.call();
+        // C: call the Lark (in Neon City, once it is awake)
+        if (I.pressed('KeyC') && R.callCar && P.mode !== 'ko') R.callCar();
         // B: ask Byte (when it goes along with Sprig in Neon City)
         const B = this.town.byte; if (I.pressed('KeyB') && free && B && B.mode === 'follow' && !this.dialogue.on) this.dialogue.open(B);
       }
@@ -386,7 +388,7 @@ class App {
   travel(id) {
     const R = this.restore.shrines[id];
     if (!R || !this.restore.healed(id) || this.travelBlocked()) return false;
-    const s = R.s, sp = this.era.spawn, P = this.player, fade = $('fade'), rode = !!P.ride;
+    const s = R.s, sp = this.era.spawn, P = this.player, fade = $('fade'), rode = P.ride ? (P.ride.icon === 'car' ? 'car' : 'ride') : null;
     // land on the shrine's Mossbrook side, facing it
     const a = Math.atan2(sp.x - s.x, sp.z - s.z), x = s.x + Math.sin(a) * 7.5, z = s.z + Math.cos(a) * 7.5;
     this.travelling = true; this.state = 'cine'; this.hud.root.classList.add('cine');
@@ -416,7 +418,7 @@ class App {
         setTimeout(() => { fade.style.background = ''; }, 700);
         this.hud.toast(`Sprig travelled to <b>${R.name.replace(/^The /, 'the ')}</b>`, '#b6ff7a');
         this.regT = 0; this.save();
-        if (rode) setTimeout(() => { if (this.state === 'play' && !P.ride) this.riding.call(); }, 500);
+        if (rode) setTimeout(() => { if (this.state === 'play' && !P.ride) { if (rode === 'car' && this.riding.callCar) this.riding.callCar(true); else this.riding.call(); } }, 500);
       }
     } };
     return true;

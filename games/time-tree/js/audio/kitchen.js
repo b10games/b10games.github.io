@@ -448,8 +448,44 @@ Object.assign(S, {
     add(out, twinkle(r, 1.6, 18, 2500, 8000, 1.2), 2.2, 0.35);
     return out; }
 });
-const LOOPS = new Set(['boardHum']);
-const VERSIONS = { boardHum: 1, boardBuild: 1, boardFloat: 1, boardCrouch: 1, boardOn: 2, boardOff: 2, boardBoost: 2, boardWinded: 1, aegisRumble: 1, aegisRise: 1, aegisEye: 1, hexWall: 1, lanceCharge: 2, lanceThrust: 2, shieldRush: 1, shieldBlock: 3, aegisShock: 1, hexThrow: 3, hexBurst: 3, beamCharge: 1, eyeBeam: 1, lanceSweep: 2, thrusters: 1, overload: 1, breach: 1, powerDown: 1, holo: 1, byteChirp: 4, byteScan: 1, memory: 1, lockOn: 2, laser: 3, mgrowl: 2, blink: 2, pixelBurst: 2, glitch: 3, servo: 2, robotDown: 2, clank: 4, alert: 2, cellStart: 1, cellSet: 1, relayRing: 2, relayOn: 1, cityLit: 1, i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
+// the Lark, Vesper's flying car: an engine hum that loops (its pitch follows the speed), and its moves
+Object.assign(S, {
+  larkHum: (r) => { const d = 2.5, w = t => 0.85 + 0.15 * Math.sin(TAU * 0.5 * t);
+    return loopify(norm(mix(d, [[mul(osc(d, 92), w), 0, 0.5], [mul(osc(d, 138), w), 0, 0.18], [mul(osc(d, 552), t => 0.5 + 0.5 * Math.sin(TAU * 2 * t)), 0, 0.05], [mul(lp(saws(d, 184, r, 3, 0.004), 700), 0.5), 0, 0.2], [mul(bp(noise(d, r, 'pink'), 900, 0.7), t => 0.7 + 0.3 * Math.sin(TAU * 1 * t)), 0, 0.3]]), 0.7), 0.5); },
+  // the film on the pad: the key, Byte's zap, the lights stuttering and catching, the power and the rings
+  // spinning up, a chime, and the lift
+  larkWake: (r) => { const d = 6.6, out = buf(d);
+    add(out, mul(hp(noise(0.05, r), 3000), ad(0.001, 0.03)), 0.5, 0.5); add(out, modes(0.3, 2400, [[1, 0.3, 0.1], [2.3, 0.2, 0.06]]), 0.55, 0.3);
+    add(out, mul(bp(crackle(0.5, r, 900, { len: 0.003 }), 3500, 1), ad(0.005, 0.35)), 2.0, 0.7); add(out, mul(saws(0.3, glide(2400, 600, 0.25), r, 2, 0.02), ad(0.002, 0.2)), 2.0, 0.25);
+    add(out, mul(bp(crackle(0.3, r, 700, { len: 0.003 }), 3000, 1), ad(0.005, 0.25)), 2.7, 0.45);
+    add(out, mul(lp(saws(2.0, 100, r, 2, 0.01), 1400), t => (Math.sin((t + 2.0) * 47) > 0.1 ? 1 : 0.12) * Math.min(1, t / 1.6 + 0.2) * (t < 1.8 ? 1 : Math.max(0, 1 - (t - 1.8) * 5))), 2.0, 0.18);
+    add(out, mul(lp(saws(2.6, glide(55, 220, 2.2), r, 3, 0.01), 1600), swell(2.2, 0.6)), 2.6, 0.3);
+    add(out, mul(bp(noise(3.0, r, 'pink'), glide(300, 2600, 2.0), 2), swell(2.0, 1.0)), 2.6, 0.35);
+    [72, 76, 79, 84].forEach((m, i) => add(out, bell(1.6, midi(m), 1.3), 4.0 + i * 0.07, 0.2));
+    add(out, twinkle(r, 1.6, 16, 2500, 8000, 1.0), 4.0, 0.3);
+    add(out, whoosh(r, 1.8, [[0, 200], [0.9, 1400], [1.8, 600]], 1.2), 4.2, 0.4);
+    add(out, thump(0.4, 110, 50, 0.3), 4.0, 0.45);
+    return out; },
+  larkIn: (r) => mix(1.1, [[mul(saws(0.35, glide(500, 900, 0.3), r, 2, 0.01), ahd(0.02, 0.2, 0.1)), 0, 0.12], [mul(bp(noise(0.35, r), 1800, 2), ahd(0.02, 0.2, 0.1)), 0, 0.2], [thump(0.25, 160, 70, 0.15), 0.32, 0.5], [bell(0.8, midi(76), 0.7), 0.4, 0.2], [bell(0.8, midi(79), 0.7), 0.5, 0.2], [bell(0.6, midi(84), 0.8), 0.6, 0.22]]),
+  larkOut: (r) => mix(0.9, [[mul(saws(0.35, glide(900, 480, 0.3), r, 2, 0.01), ahd(0.02, 0.2, 0.1)), 0, 0.12], [mul(bp(noise(0.35, r), 1500, 2), ahd(0.02, 0.2, 0.1)), 0, 0.2], [bell(0.6, midi(79), 0.6), 0.25, 0.18], [bell(0.54, midi(72), 0.7), 0.36, 0.18]]),
+  larkBoost: (r) => mix(1.3, [[whoosh(r, 1.2, [[0, 150], [0.3, 2800], [1.2, 700]], 1.0), 0, 0.85], [mul(lp(saws(1.1, glide(90, 300, 0.4), r, 4, 0.015), 2000), ad(0.03, 0.8)), 0, 0.35], [thump(0.35, 80, 40, 0.3), 0, 0.5], [twinkle(r, 0.8, 6, 3000, 8000, 0.4), 0.05, 0.2]]),
+  // its horn: a cheerful toot-toot, the notes chirping up into place like a bird's
+  larkHonk: (r) => { const hn = (f, len) => mul(add(osc(len, glide(f * 0.94, f, 0.04), 'square'), osc(len, glide(f * 1.41, f * 1.5, 0.04)), 0, 0.5), ahd(0.005, len - 0.08, 0.06));
+    return mix(0.6, [[lp(hn(midi(76), 0.16), 2600), 0, 0.32], [lp(hn(midi(81), 0.22), 2600), 0.17, 0.32], [mul(osc(0.12, glide(2600, 3600, 0.1)), ad(0.005, 0.08)), 0.17, 0.08]]); },
+  larkLand: (r) => mix(0.6, [[thump(0.4, 120, 45, 0.3), 0, 0.8], [mul(bp(noise(0.4, r, 'pink'), 700, 1), ad(0.005, 0.25)), 0, 0.4], [modes(0.4, 700 + r() * 100, [[1, 0.3, 0.15], [2.6, 0.2, 0.08]]), 0, 0.15]]),
+  larkBonk: (r) => mix(0.8, [[modes(0.8, 300 + r() * 60, [[1, 0.7, 0.4], [2.3, 0.5, 0.25], [3.9, 0.3, 0.15], [5.6, 0.2, 0.1]]), 0, 0.7], [thump(0.4, 120, 45, 0.25), 0, 0.8], [mul(hp(noise(0.3, r), 1800), ad(0.001, 0.06)), 0, 0.4]]),
+  larkCall: (r) => mix(1.6, [[bell(1.0, midi(84), 0.8), 0, 0.2], [bell(1.0, midi(88), 0.8), 0.09, 0.18], [whoosh(r, 1.5, [[0, 300], [0.8, 1800], [1.5, 500]], 1.0, swell(0.9, 0.5)), 0.1, 0.5]]),
+  larkArrive: (r) => mix(1.0, [[whoosh(r, 0.8, [[0, 1600], [0.5, 500], [0.8, 300]], 1.0, ahd(0.05, 0.2, 0.4)), 0, 0.55], [thump(0.35, 130, 55, 0.25), 0.25, 0.5], [twinkle(r, 0.7, 8, 2500, 7000, 0.4), 0.25, 0.25]]),
+  // Vesper's Sky Rings: a bright chime through each (pitched up ring by ring), a fanfare at the end
+  ringPass: (r) => mix(1.2, [[bell(1.1, midi(84), 1.0), 0, 0.35], [bell(1.1, midi(91), 0.9), 0.04, 0.2], [twinkle(r, 0.9, 10, 3000, 9000, 0.4), 0, 0.3], [whoosh(r, 0.5, [[0, 2000], [0.5, 6000]], 2), 0, 0.2]]),
+  ringsDone: (r) => { const d = 2.6, out = buf(d);
+    [72, 76, 79, 84].forEach((m, i) => add(out, bell(1.8, midi(m), 1.5), i * 0.12, 0.25));
+    for (const [m, g] of [[60, 0.06], [67, 0.05], [76, 0.04]]) add(out, mul(saws(2.0, midi(m), r, 5, 0.008), swell(0.5, 1.4)), 0.4, g);
+    add(out, twinkle(r, 2.0, 24, 2500, 9000, 1.2), 0.3, 0.35);
+    return out; }
+});
+const LOOPS = new Set(['boardHum', 'larkHum']);
+const VERSIONS = { larkHum: 1, larkWake: 1, larkIn: 1, larkOut: 1, larkHonk: 1, larkCall: 1, larkArrive: 2, ringsDone: 1, boardHum: 1, boardBuild: 1, boardFloat: 1, boardCrouch: 1, boardOn: 2, boardOff: 2, boardBoost: 2, boardWinded: 1, aegisRumble: 1, aegisRise: 1, aegisEye: 1, hexWall: 1, lanceCharge: 2, lanceThrust: 2, shieldRush: 1, shieldBlock: 3, aegisShock: 1, hexThrow: 3, hexBurst: 3, beamCharge: 1, eyeBeam: 1, lanceSweep: 2, thrusters: 1, overload: 1, breach: 1, powerDown: 1, holo: 1, byteChirp: 4, byteScan: 1, memory: 1, lockOn: 2, laser: 3, mgrowl: 2, blink: 2, pixelBurst: 2, glitch: 3, servo: 2, robotDown: 2, clank: 4, alert: 2, cellStart: 1, cellSet: 1, relayRing: 2, relayOn: 1, cityLit: 1, i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
 export const NAMES = Object.keys(S);
 export function cook(name, sr = 32000) {
   SR = sr;

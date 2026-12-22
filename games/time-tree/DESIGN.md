@@ -181,7 +181,9 @@ Shards** (Old Sable reads the future in holo shards, and sees a boy with a book 
 beat the three machine gangs), and **What Lies Beneath** (Professor Marrow: touch three old stones from the age of
 the forest still standing in the city, the Old Well, the Old Mill and the Old Bridge; they show what the place
 once was, and the professor finds a child's drawing in an old book: "Sprig, who woke the Tree"). Once AEGIS
-is free: **Small Things Fly Best** (bring its gravity core to Rook, who builds Sparrow, the hoverboard).
+is free: **Small Things Fly Best** (bring its gravity core to Rook, who builds Sparrow, the hoverboard). Once
+the whole city is lit: **The Lark Flies Again** (Vesper gives Sprig the key to her old flying car; wake it on its
+pad, fly it through her six Sky Rings over Glimmer Bay, and tell her the time: beat her 34 seconds and she pays).
 
 ### Health in all three ages
 
@@ -240,7 +242,15 @@ bonuses, and pieces can resist the Gloom, fire, frost or storm.
   spins the board right round (knocking machines away), and riding fast rams them aside. It skims over the
   canals and the bay, climbs kerbs and steps, bumps off walls, and hums higher the faster it goes. E or H steps
   off. It stays folded while a guardian is awake.
-- Planned: a giant beetle (rough ground and cliffs), an owl (flight), the cloud dragon **Nimbus**, and flying cars.
+- **The Lark** (Vesper's flying car, Neon City only): a pearl-and-plum capsule with a glass bubble, swept fins,
+  pink neon and four spinning hover rings. It ran on the Heartlines and fell asleep on its pad when the light
+  went out; Vesper's key and a zap from Byte wake it (a short film). E gets in and out (low, it settles and Sprig
+  steps down; high, Sprig jumps and it waits in the air), C on foot calls it down out of the sky. W/A/S/D fly
+  where the camera looks (the nose follows, tight when slow and wide when fast), Space climbs, C sinks, Shift
+  boosts (the pink bar), left click toots its horn. It holds its height, banks and tips with its moves, bumps
+  off towers, rests on roofs, skims water, backs out of a guardian's fight, and hums higher the faster it goes.
+  Vesper's **Sky Rings**: six hoops of light over the bay, a timed run with the best time kept.
+- Planned: a giant beetle (rough ground and cliffs), an owl (flight) and the cloud dragon **Nimbus**.
 
 ## Controls
 

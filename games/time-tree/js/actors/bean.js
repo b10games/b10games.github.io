@@ -168,6 +168,15 @@ export class BeanRig {
       const sw = Math.sin(t * 2.2) * 0.04 * (1 - bo);
       for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1; H[i].set(sd * (0.6 - bo * 0.26 - fl * 0.22), 0.58 + (i ? -sw : sw) - bo * 0.12 + air * 0.22 + fl * 0.62 - cr * 0.1, (i ? 0.12 : -0.06) - bo * 0.24); }
       if (R.spin) { H[0].set(-0.74, 0.86, 0); H[1].set(0.74, 0.86, 0); }
+    } else if (mode === 'drive') {
+      // in the Lark's seat: sitting up, feet forward, both hands on the yoke and turning it into a turn; pressed
+      // back a little when it boosts, a hand up to the horn, arms up for the hop in
+      const R = s.ride || {}, st = R.steer || 0, bo = R.boost || 0;
+      leanX = -0.08 - bo * 0.14; rollZ = -st * 0.1; bob = 0;
+      F[0].set(-0.17, 0.14, 0.3); F[1].set(0.17, 0.14, 0.3);
+      for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1, a = st * 0.9; H[i].set(sd * 0.17 * Math.cos(a), 0.6 + sd * 0.17 * Math.sin(a), 0.5); }
+      if (R.honk) H[1].set(0.1, 0.86, 0.52);
+      if (R.hop) { H[0].set(-0.5, 0.95, 0.05); H[1].set(0.5, 0.95, 0.05); }
     } else if (mode === 'ko') {
       for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1; H[i].set(sd * 0.5, 0.3, 0.1); F[i].set(sd * 0.16, 0.06, 0.1); }
     }

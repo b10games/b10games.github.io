@@ -9,6 +9,8 @@ import { clamp } from '../core/engine.js';
 const SR = 32000;
 // how loud each sound sits in the mix
 const MIX = {
+  larkWake: 0.75, larkIn: 0.5, larkOut: 0.45, larkBoost: 0.55, larkHonk: 0.5, larkLand: 0.5, larkBonk: 0.6, larkCall: 0.5, larkArrive: 0.5,
+  ringPass: 0.55, ringsDone: 0.7,
   boardOn: 0.5, boardOff: 0.42, boardCrouch: 0.3, boardHop: 0.4, boardLeap: 0.55, boardLand: 0.5, boardBoost: 0.55, boardWinded: 0.35, boardSpin: 0.5,
   boardSkid: 0.38, boardBonk: 0.6, boardFloat: 0.34, boardBuild: 0.7,
   carPass: 0.4, byteChirp: 0.18, byteScan: 0.2, memory: 0.6, lockOn: 0.17, laser: 0.5, mgrowl: 0.2, blink: 0.16, pixelBurst: 0.52, glitch: 0.14, servo: 0.34, robotDown: 0.85, clank: 0.36, alert: 0.14,
@@ -235,6 +237,13 @@ export class AudioSys {
     on('boardBoost', () => play('boardBoost')); on('boardWinded', () => play('boardWinded')); on('boardSpin', () => play('boardSpin'));
     on('boardSkid', () => play('boardSkid')); on('boardBonk', e => play('boardBonk', { vol: 0.6 + (e.hard || 0) * 0.6 })); on('boardFloat', () => play('boardFloat'));
     on('boardBuild', () => play('boardBuild')); on('newRide', () => play('sparkle'));
+    // the Lark, Vesper's flying car, and her Sky Rings
+    on('larkWake', () => play('larkWake')); on('larkIn', () => play('larkIn')); on('larkOut', () => play('larkOut'));
+    on('larkBoost', () => play('larkBoost')); on('larkHonk', () => play('larkHonk'));
+    on('larkLand', e => play('larkLand', { vol: 0.4 + (e.hard || 0) * 0.8 })); on('larkBonk', e => play('larkBonk', { vol: 0.6 + (e.hard || 0) * 0.6 }));
+    on('larkCall', () => play('larkCall')); on('larkArrive', () => play('larkArrive'));
+    on('ringPass', e => play('ringPass', { pitch: Math.min(12, (e.i || 0) * 2) })); on('ringFail', () => play('nope', { vol: 0.6 }));
+    on('ringsDone', e => { play('ringsDone'); if (e.beat) play('choir', { delay: 0.6, vol: 0.6 }); });
     on('antlerSweepWind', () => play('windUp')); on('antlerSweep', () => play('bigSweep'));
     on('bossStir', () => play('growl', { at: boss() })); on('bossWake', e => { if (!e || e.id !== 'aegis') play('roar', { at: boss() }); }); on('bossRoar', e => play('roar', { at: boss(), pitch: (e.phase || 1) > 2 ? -2 : 0 }));
     on('bossWind', () => play('growl', { at: boss(), vol: 0.6, pitch: 2 })); on('bossCharge', () => play('stampede', { at: boss() })); on('bossCrash', () => play('crash', { at: boss() }));

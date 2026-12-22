@@ -33,9 +33,9 @@ export class CamRig {
     this.swim = damp(this.swim, P && P.mode === 'swim' ? 1 : 0, 3, dt);
     this.sprint = damp(this.sprint, P && (P.sprinting || P.mode === 'dash') ? 1 : 0, 4, dt);
     const B = g.combat && g.combat.boss; this.bossK = damp(this.bossK || 0, B && B.awake && B.state !== 'purify' ? 1 : 0, 1.5, dt);
-    const want = this.dist * (1 + this.combat * 0.45 + this.glide * 0.35 + this.swim * 0.1 + (P && P.mounted ? 0.75 : 0) + this.bossK * 0.32 + (P && P.boardK ? P.boardK * 0.4 : 0));
+    const want = this.dist * (1 + this.combat * 0.45 + this.glide * 0.35 + this.swim * 0.1 + (P && P.mounted ? 0.75 : 0) + this.bossK * 0.32 + (P && P.boardK ? P.boardK * 0.4 : 0) + (P && P.carK ? P.carK * 1.15 : 0));
     const shoulder = this.shoulder * (1 - this.combat * 0.45 - this.glide * 0.5);
-    const height = 1.45 + this.combat * 0.35 + this.glide * 0.2 + this.bossK * 0.8 + (P && P.mounted ? 0.7 : 0) + (P && P.forceMode === 'board' ? 0.12 + (P.boardK || 0) * 0.25 : 0);
+    const height = 1.45 + this.combat * 0.35 + this.glide * 0.2 + this.bossK * 0.8 + (P && P.mounted ? 0.7 : 0) + (P && P.forceMode === 'board' ? 0.12 + (P.boardK || 0) * 0.25 : 0) + (P && P.forceMode === 'drive' ? (P.carK || 0) * 0.85 : 0);
     // the point the camera turns around: the hero's head, followed softly (a little lag feels smooth)
     if (P) {
       const tx = P.pos.x, ty = P.pos.y + height, tz = P.pos.z;

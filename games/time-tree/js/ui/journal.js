@@ -37,6 +37,7 @@ const GLYPH = {
   scrap: G('<path d="M5 10 L 22 5 L 27 17 L 19 27 L 6 22 Z" fill="#c8ccd8" stroke="#4a4e5e" stroke-width="1.6"/><path d="M9 12 L 20 9 M10 18 L 22 15 M12 23 L 19 21" stroke="#8a90a8" stroke-width="1.3"/><circle cx="9" cy="12" r="1.2" fill="#4a4e5e"/><circle cx="22" cy="20" r="1.2" fill="#4a4e5e"/>'),
   pixel: G('<path d="M16 4 L 27 10 L 27 22 L 16 28 L 5 22 L 5 10 Z" fill="#8ff0ff" fill-opacity=".55" stroke="#2a6aff" stroke-width="1.6"/><path d="M16 4 L 16 16 M5 10 L 16 16 L 27 10" stroke="#e0fbff" stroke-width="1.2"/><rect x="9" y="17" width="3" height="3" fill="#ff7ab8"/><rect x="20" y="13" width="3" height="3" fill="#fff"/>'),
   cell: G('<rect x="11" y="6" width="10" height="20" rx="4" fill="#7dffb0" fill-opacity=".6" stroke="#1a6a44" stroke-width="1.6"/><rect x="10" y="3.5" width="12" height="4" rx="1.5" fill="#dfe4f0" stroke="#4a4e5e" stroke-width="1.2"/><rect x="10" y="24.5" width="12" height="4" rx="1.5" fill="#dfe4f0" stroke="#4a4e5e" stroke-width="1.2"/><path d="M16 10 L 14 16 L 18 16 L 16 22" stroke="#fff" stroke-width="1.6" fill="none"/>'),
+  key: G('<circle cx="10" cy="16" r="6" fill="none" stroke="#e8c060" stroke-width="2.6"/><path d="M15.5 16 L 28 16 M 23 16 L 23 21 M 27 16 L 27 20" stroke="#e8c060" stroke-width="2.6" stroke-linecap="round"/><path d="M7 13.5 C 8.5 12.2 10.5 12.4 11.4 13.6" stroke="#fff6c8" stroke-width="1.2" fill="none"/>'),
   noodles: G('<path d="M5 15 L 27 15 C 27 22 22 27 16 27 C 10 27 5 22 5 15 Z" fill="#fff4f0" stroke="#7a3a5a" stroke-width="1.6"/><path d="M5.5 15.5 L 26.5 15.5" stroke="#ff6aa0" stroke-width="2.4"/><path d="M9 15 C 10 11 12 15 13 11 C 14 15 16 11 17 15 C 18 11 20 15 21 11" fill="none" stroke="#ffc84a" stroke-width="1.7"/><path d="M19 3 L 14 13.5 M24 4 L 17.5 13.5" stroke="#8a5a34" stroke-width="1.7" stroke-linecap="round"/>'),
   cloudbread: G('<path d="M6 20 C 3 20 3 14 7 14 C 7 9 13 8 15 11 C 17 7 24 8 24 13 C 29 13 29 20 25 20 Z" fill="#fff4dc" stroke="#9a7a4a" stroke-width="1.6"/><path d="M10 17 C 12 16 14 16 16 17 M18 15 C 20 14 22 14 23 15" stroke="#e8c48a" stroke-width="1.4" fill="none" stroke-linecap="round"/>'),
   wool: G('<circle cx="11" cy="18" r="6" fill="#c8d8ff" stroke="#4a5a8a" stroke-width="1.5"/><circle cx="20" cy="15" r="7" fill="#dde6ff" stroke="#4a5a8a" stroke-width="1.5"/><path d="M17 23 L 20 19 L 18 18 L 22 13" stroke="#ffe86a" stroke-width="1.8" fill="none" stroke-linejoin="round"/>'),
@@ -166,7 +167,7 @@ export class Journal {
     if (this.legendDone !== E.id) {
       this.legendDone = E.id;
       const L = E.id === 'sky' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['harpOn', 'Singing harp (travel)'], ['harp', 'Silent Windharp'], ['camp', 'Gloom creatures'], ['pin', 'Your pin']]
-        : E.id === 'city' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['relayOn', 'Lit relay (travel)'], ['relay', 'Dead Heartline Relay'], ['camp', 'Glitched machines'], ['lift', 'Grav-lift (up to a roof)'], ['pin', 'Your pin']]
+        : E.id === 'city' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['relayOn', 'Lit relay (travel)'], ['relay', 'Dead Heartline Relay'], ['camp', 'Glitched machines'], ['lift', 'Grav-lift (up to a roof)'], ['car', 'The Lark'], ['rings', 'Sky Rings'], ['pin', 'Your pin']]
         : [['hero', 'Sprig'], ['quest', 'Quest'], ['shrineHealed', 'Healed shrine (travel)'], ['shrine', 'Shrine in the Gloom'], ['camp', 'Gloom creatures'], ['steed', 'Glimmerhorn'], ['pin', 'Your pin']];
       $('jmLegend').innerHTML = L.map(([k, n]) => `<div><canvas data-g="${k}" width="44" height="44"></canvas><span>${n}</span></div>`).join('');
       $('jmLegend').querySelectorAll('canvas').forEach(c => { const x = c.getContext('2d'); const k = c.dataset.g; glyph(x, k === 'shrineHealed' ? 'shrine' : k, 22, 22, 13, { healed: k === 'shrineHealed', rot: 0 }); });
@@ -207,6 +208,7 @@ export class Journal {
   // everything that has a marker on the map right now
   markers() {
     const app = this.app, E = app.era, S = app.prog, X = app.explore, rs = app.restore, out = [];
+    this.useEra(); if (!this.info) { this.info = E.mapInfo(); this.info.getColors = () => E.mapColors; }
     for (const p of this.info.places) {
       if (!p.always && !X.seen(p.x, p.z)) continue;
       let kind = p.icon, sub = (typeof p.sub === 'function' ? p.sub() : p.sub) || '';
@@ -234,8 +236,9 @@ export class Journal {
     }
     if (S.pin) out.push({ kind: 'pin', x: S.pin[0], z: S.pin[1], r: 10, name: 'Your pin', sub: 'Right-click it to take it away' });
     const m = app.riding && app.riding.mount;
-    if (m && !app.player.ride) out.push({ kind: 'steed', x: m.pos.x, z: m.pos.z, r: 10, name: 'Glimmerhorn', sub: 'Press H to call him' });
-    out.push({ kind: 'hero', x: app.player.pos.x, z: app.player.pos.z, r: 12, rot: Math.PI - app.player.yaw, name: 'Sprig', sub: app.player.ride ? 'Riding Glimmerhorn' : 'You are here' });
+    if (app.riding && app.riding.mapMarks) for (const k of app.riding.mapMarks()) out.push(k);
+    if (m && !m.noMap && !app.player.ride) out.push({ kind: 'steed', x: m.pos.x, z: m.pos.z, r: 10, name: 'Glimmerhorn', sub: 'Press H to call him' });
+    out.push({ kind: 'hero', x: app.player.pos.x, z: app.player.pos.z, r: 12, rot: Math.PI - app.player.yaw, name: 'Sprig', sub: app.player.ride ? (app.player.ride.icon === 'car' ? 'Flying the Lark' : app.player.ride.icon === 'board' ? 'Riding Sparrow' : 'Riding Glimmerhorn') : 'You are here' });
     return out;
   }
   drawMap() {
@@ -462,6 +465,18 @@ export function glyph(ctx, kind, x, y, s, o = {}) {
     }
     case 'boss': token(ctx, s, '#7a2a6a', '#240818'); ctx.shadowColor = 'transparent'; antlers(ctx, s, '#f0d8ff'); break;
     case 'bossFree': token(ctx, s, '#ffe6a0', '#6a4010'); ctx.shadowColor = 'transparent'; antlers(ctx, s, '#8a5a1a'); break;
+    case 'car': {
+      token(ctx, s, '#2a1838', '#ff5fd2'); ctx.shadowColor = 'transparent';
+      ctx.beginPath(); ctx.ellipse(0, s * 0.14, s * 0.64, s * 0.26, 0, 0, TAU); ctx.fillStyle = '#f6f1ff'; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -0.02 * s, s * 0.3, s * 0.26, 0, Math.PI, TAU); ctx.fillStyle = '#9ff6ff'; ctx.fill();
+      ctx.fillStyle = '#7ff4ff'; for (const k of [-1, 1]) { ctx.beginPath(); ctx.ellipse(k * s * 0.36, s * 0.48, s * 0.17, s * 0.07, 0, 0, TAU); ctx.fill(); }
+      break;
+    }
+    case 'rings': {
+      token(ctx, s, '#1c1030', '#ffd66b'); ctx.shadowColor = 'transparent';
+      ctx.lineWidth = Math.max(1.6, s * 0.2); ctx.strokeStyle = '#ffd66b'; ctx.beginPath(); ctx.ellipse(0, 0, s * 0.34, s * 0.56, 0, 0, TAU); ctx.stroke();
+      break;
+    }
     case 'steed': token(ctx, s, '#fff4d6', '#6a4010'); ctx.shadowColor = 'transparent'; antlers(ctx, s, '#8a5a1a'); break;
     case 'camp': {
       ctx.beginPath();

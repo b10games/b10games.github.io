@@ -1,14 +1,15 @@
 // Everything that lives and happens in Neon City: the glitched machines (city_enemies.js) in camps round the
 // dead Heartline Relays and out in the dark districts, the Viridian Cells and the relays themselves
 // (relays.js), the people of the city (city_people.js, city_talk.js), AEGIS the guardian machine (aegis.js)
-// and Sparrow, the hoverboard Rook builds round AEGIS's gravity core (board.js).
+// and the rides (city_rides.js): Sparrow, the hoverboard Rook builds round AEGIS's gravity core (board.js), and
+// the Lark, Vesper's flying car, with her Sky Rings over Glimmer Bay (car.js, skyrings.js).
 import { KINDS, Spawner } from '../actors/enemies.js';
 import { CITY_ENEMIES } from '../actors/city_enemies.js';
 import { Relays, RELAY_CAMPS } from './relays.js';
 import { RELAY_IDS, RELAY_INFO, openSpot } from '../world/city_relays.js';
 import { NoCritters } from './stubs.js';
 import { Aegis } from '../actors/aegis.js';
-import { BoardRiding } from '../actors/board.js';
+import { CityRides } from './city_rides.js';
 import { cityPeople } from './city_people.js';
 import './city_talk.js';
 
@@ -59,7 +60,7 @@ export function citySystems(app, era) {
   const relays = new Relays(app, era);
   era.shrines = {}; for (const id of RELAY_IDS) era.shrines[id] = relays.shrines[id].s;
   const sys = {
-    town: cityPeople(app, era), spawner, critters: new NoCritters(), restore: relays, boss: new Aegis(app, era), riding: new BoardRiding(app, era),
+    town: cityPeople(app, era), spawner, critters: new NoCritters(), restore: relays, boss: new Aegis(app, era), riding: new CityRides(app, era),
     // every time Sprig arrives: the relays and cells as the save says; a new game empties the camps
     enter() {
       if (sys.prog !== app.prog) { if (sys.prog) for (const c of spawner.camps) { c.cleared = false; c.timer = 0; } sys.prog = app.prog; }
@@ -68,6 +69,9 @@ export function citySystems(app, era) {
       const q = app.quests; if (q && q.state('neon') === 'done' && q.state('cells') === -1) q.start('cells');
       // (AEGIS freed, its core still in the bag: Rook is waiting)
       if (q && q.state('aegis') === 'done' && q.state('board') === -1 && !app.prog.flags.hoverboard) q.start('board');
+      // (the whole city lit: Vesper has a car to show Sprig)
+      if (q && q.state('heartlines') === 'done' && q.state('lark') === -1) q.start('lark');
+      sys.riding.sync();
     }
   };
   sys.prog = app.prog;

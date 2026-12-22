@@ -19,6 +19,7 @@ export const ITEMS = {
   galefeather: { name: 'Gale Feather', cat: 'materials', icon: 'feather', color: '#9fe0ff', desc: 'A long blue feather from a Gale Harrier. It still pulls a little towards the wind. Corra makes kite tails from them.' },
   shardscale: { name: 'Shardscale', cat: 'materials', icon: 'scale', color: '#bff8ff', desc: 'A crystal scale shed by a Shardling. Light shines through it in every colour.' },
   // what the city's machines leave behind
+  larkkey: { name: 'Lark Key', cat: 'neon', icon: 'key', color: '#e8c060', desc: 'Vesper\'s key to the Lark, her old flying car: a little brass lark on a ring. It goes in the car\'s nose, on its pad by the yard of Kade Labs.' },
   gravcore: { name: 'Gravity Core', cat: 'neon', icon: 'cell', color: '#8ff0ff', desc: 'AEGIS\'s spare gravity core: a heavy sphere of cyan light that hums and tugs at the air round it. It is what keeps the guardian floating. Rook the mechanic could make something wonderful with it.' },
   circuit: { name: 'Glitched Circuit', cat: 'neon', icon: 'chip', color: '#7dffb0', desc: 'A circuit board from a Glitch Drone. The Gloom has scrawled violet lines over its tracks, but the chips still work.' },
   scrap: { name: 'Scrap Plating', cat: 'neon', icon: 'scrap', color: '#c8ccd8', desc: 'A bent plate of a Scrap Hound\'s armour. Light, and tougher than steel.' },
