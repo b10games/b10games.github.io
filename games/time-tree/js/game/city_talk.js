@@ -64,7 +64,8 @@ Object.assign(NAMES, {
   quill: { name: 'Quill', title: 'Street Musician', color: '#ffc8a8' }, basil: { name: 'Basil', color: '#e0e8d0' }, nova: { name: 'Nova', color: '#ffc0d8' }, juniper: { name: 'Juniper', color: '#c8ffd0' },
   cf1: { name: 'Zia', color: '#ffd0e0' }, cf2: { name: 'Bram', color: '#c8d8ff' }, cf3: { name: 'Lumi', color: '#fff0c0' }, cf4: { name: 'Odo', color: '#d8ffd0' },
   'stone-well': { name: 'Old Well Stone', color: '#c8f0c8' }, 'stone-mill': { name: 'Old Mill Stone', color: '#c8f0c8' }, 'stone-bridge': { name: 'Old Bridge Stone', color: '#c8f0c8' },
-  zippy: { name: 'Zippy', color: '#ffc87a' }
+  zippy: { name: 'Zippy', color: '#ffc87a' },
+  aegis: { name: 'AEGIS', title: 'Guardian of Neon City', color: '#8ff0ff' }
 });
 
 // ---------- the noodle bar ----------
@@ -126,6 +127,12 @@ Object.assign(LINES, {
   ves_h0: { t: `All eight! The whole city is humming with the Tree's light again. Listen... you can hear it in the walls.`, n: 'ves_h1' },
   ves_h1: { t: `But something's wrong at *Antler Stadium*. The city's old guardian machine, *AEGIS*, has been asleep under the field for a hundred years. When the last relay lit, it woke.`, n: 'ves_h2' },
   ves_h2: { t: `And its eyes are violet, Sprig. The same violet as the dark. Whatever took the Heart... I think it left something of itself inside AEGIS. Be careful.`, do: g => { g.prog.flags.aegisAwake = 1; Q(g).advance('heartlines', 'vesper'); } },
+  ves_a0: { t: `You fought AEGIS? And you're in one piece? Byte, check Sprig for dents. ...No dents. Marvellous.`, n: 'ves_a1' },
+  ves_a1: { s: 'me', t: `The Gloom is gone from it. And it showed me something: the Dark King, a hundred years ago, stepping out of the Time Tree.`, n: 'ves_a2' },
+  ves_a2: { t: `Out of the Tree? Then he isn't only in your time, Sprig. He walks through time the way you do. Through the Tree's own doors.`, n: 'ves_a3' },
+  ves_a3: { t: `"If time stops, nothing ever has to end." ...That isn't what a villain says. That's what someone says when they're frightened.`, n: 'ves_a4' },
+  ves_a4: { t: `And he looked up at the sky, you said? Then whatever he's afraid of began a very long time ago. Somewhere above the clouds. Year zero, maybe. The very first days.`, n: 'ves_a5' },
+  ves_a5: { t: `Go and find out, Sprig. And take care of that gravity core. Rook will cry when he sees it. Happy crying.`, do: g => Q(g).advance('aegis', 'vesper') },
   ves_idle: { t: g => { const n = lit(g); return n >= 8 ? [`The grid is at a hundred percent. I keep checking. It's still a hundred. I might cry.`, `Byte sends me little reports. Mostly about pigeons.`][Math.floor(g.t / 9) % 2] : [`The Heartline Grid is at ${Math.round(n / 8 * 100)}%. Every relay you light, the screen gets greener.`, `A Viridian Cell hums at a very particular note. B-flat, I think. Byte can hear it through walls.`, `Did you know the Tree here is eleven thousand years older than yours? Its bark is silver now. Still the same Tree, though.`][Math.floor(g.t / 9) % 3]; } },
   // ---------- Byte ----------
   byte_0: { t: `*Bip?* (BYTE'S SCREEN: WHO ARE YOU?) *Bwip-bwip.* (BYTE'S SCREEN: YOU SMELL LIKE TREES.)` },
@@ -200,6 +207,21 @@ Object.assign(LINES, {
   st_bridge: { t: `Footsteps on old boards, and the brook running underneath. *...the little bridge, where Old Fennick sits with his rod and says shh...*`, do: g => { g.prog.flags['stone-bridge'] = 1; g.bus.emit('memory'); } },
   st_plain: { t: `An old, old stone, worn smooth by eleven thousand years of rain. A leaf is carved on it.` },
   st_again: { t: `The stone is quiet now. It has told you what it remembers.` },
+  // ---------- AEGIS ----------
+  aegis_0: { s: 'aegis', t: `...SYSTEMS... CLEAR. The violet is gone. I can see my city again. All of it. Green.`, n: 'aegis_1' },
+  aegis_1: { s: 'aegis', t: `You are the small green one who walked onto my field. I struck at you. I am sorry. The Gloom was in my core, and it wanted only one thing: to keep everyone out.`, n: 'aegis_2' },
+  aegis_2: { s: 'aegis', t: `For a hundred years I slept under this field. Not because my makers wished it. Because *he* did. My eye recorded him. Look.`, n: 'aegis_3', do: g => g.boss && g.boss.memory && g.boss.memory(true) },
+  aegis_3: { s: 'aegis', t: `He stepped out of the Time Tree itself, through a door of green light. A crown of thorns. A black book. In his hands, something that beat like a heart.`, n: 'aegis_4' },
+  aegis_4: { s: 'aegis', t: `I raised my shield and asked his name. He did not answer me. He spoke to the Tree instead. I kept his words:`, n: 'aegis_5' },
+  aegis_5: { s: 'aegis', t: `*"Forgive me. I will keep you safe. If time stops, nothing ever has to end."*`, n: 'aegis_6' },
+  aegis_6: { s: 'aegis', t: `Then he opened his book and read one word, and I slept. Before my eye closed, he looked up. Not at my city. At the sky. As if something were waiting for him above the clouds.`,
+    c: [{ t: 'The Dark King...', n: 'aegis_7a' }, { t: 'Orin?', n: 'aegis_7b', if: g => !!g.prog.flags.sableVision || !!g.prog.flags.metOrin }] },
+  aegis_7a: { s: 'aegis', t: `That is what your people call him? It suits his crown. It does not suit his voice. His voice was... sad.`, n: 'aegis_8' },
+  aegis_7b: { s: 'aegis', t: `A name. My records have no Orin. But you said it the way one says the name of a friend. Be careful, small one.`, n: 'aegis_8' },
+  aegis_8: { s: 'aegis', t: `My makers built me to keep this city safe. I failed them once. I will not fail again. Take this: my spare *gravity core*. It is what keeps me floating.`, n: 'aegis_9',
+    do: g => { g.boss && g.boss.memory && g.boss.memory(false); if (!g.prog.flags.gravcore) { g.prog.flags.gravcore = 1; g.prog.items.gravcore = (g.prog.items.gravcore || 0) + 1; g.hud.item('gravcore', 1); g.bus.emit('pickup'); } } },
+  aegis_9: { s: 'aegis', t: `A mechanic could make something wonderful with it. Go well, Keeper. While I stand, no machine will trouble this field again.`, do: g => { g.prog.flags.aegisMemory = 1; Q(g).advance('aegis', 'listen'); } },
+  aegis_idle: { s: 'aegis', t: g => { const L = [`All districts: green. All machines: calm. I check every hour. I like checking.`, `The children play on my field again. They climb on my skirt. I allow it.`, g.prog.flags.hoverboard ? `Your board is a good use for my core. Rook is a good mechanic. He talks to the bolts.` : `My core is in good hands with you. A mechanic could make it fly. Small things fly best.`]; return L[Math.floor((g.t || 0) / 9) % L.length]; } },
   // ---------- Zippy ----------
   zip_0: { t: `A little orange racing drone, its pink rotors bent. Its eye blinks when you pick it up. *Bzz?*`, do: g => { g.prog.flags.zippyFound = 1; Q(g).advance('zippy', 'find'); g.bus.emit('pickup'); } },
   // ---------- everyone else ----------
@@ -220,7 +242,7 @@ function cityFolkLine(g) {
 
 // where a conversation starts
 Object.assign(TALK, {
-  vesper: g => { const q = Q(g); if (q.state('cells') === -1 && q.state('neon') === 'done') q.start('cells');
+  vesper: g => { const q = Q(g); if (q.state('cells') === -1 && q.state('neon') === 'done') q.start('cells'); if (q.on('aegis', 'vesper')) return 'ves_a0';
     if (q.on('cells', 'vesper')) return 'ves_0'; if (q.on('cells', 'drones') || q.on('cells', 'plug')) return 'ves_w'; if (q.on('cells', 'back')) return 'ves_b0';
     if (q.on('heartlines', 'vesper')) return 'ves_h0'; return 'ves_idle'; },
   byte: g => g.prog.flags.byteJoined ? 'byte_h' : 'byte_0',
@@ -236,6 +258,7 @@ Object.assign(TALK, {
   'stone-mill': g => g.prog.flags['stone-mill'] ? 'st_again' : Q(g).state('beneath') === -1 ? 'st_plain' : 'st_mill',
   'stone-bridge': g => g.prog.flags['stone-bridge'] ? 'st_again' : Q(g).state('beneath') === -1 ? 'st_plain' : 'st_bridge',
   zippy: () => 'zip_0',
+  aegis: g => g.prog.flags.aegisMemory ? 'aegis_idle' : 'aegis_0',
   quill: () => 'quill_0', basil: () => 'basil_0', nova: () => 'nova_0', juniper: () => 'juniper_0'
 });
 for (const id of ['cf1', 'cf2', 'cf3', 'cf4']) TALK[id] = () => 'cityfolk_0';
@@ -270,7 +293,13 @@ Object.assign(QUESTS, {
       { id: 'four', text: g => `Find Viridian Cells and light four *Heartline Relays* (${Math.min(4, lit(g))}/4)`, where: nextLight, check: g => lit(g) >= 4 },
       { id: 'all', text: g => `Light all eight *Heartline Relays* (${lit(g)}/8)`, where: nextLight, check: g => lit(g) >= 8 },
       { id: 'vesper', text: 'Tell *Vesper* the whole city is lit', where: npc('vesper') }
-    ], reward: { amber: 200, items: { noodles: 3, dew: 2 } }, next: null },
+    ], reward: { amber: 200, items: { noodles: 3, dew: 2 } }, next: 'aegis' },
+  aegis: { kind: 'main', era: 'city', title: 'The Guardian of Neon City', desc: 'AEGIS, the city\'s old guardian machine, woke under the field of Antler Stadium when the last relay was lit. Its eye burns violet: the Gloom is inside it.',
+    steps: [
+      { id: 'free', text: 'Free *AEGIS* from the Gloom in *Antler Stadium*', where: g => g.era.stadium ? [g.era.stadium.x, g.era.stadium.z, 30] : null, check: g => !!g.prog.flags.aegis },
+      { id: 'listen', text: 'Talk to *AEGIS*', where: g => g.boss && g.boss.pos && g.prog.flags.aegis ? [g.boss.pos.x, g.boss.pos.z, 9.5] : null, check: g => !!g.prog.flags.aegisMemory },
+      { id: 'vesper', text: 'Tell *Vesper* what AEGIS saw', where: npc('vesper') }
+    ], reward: { amber: 300, items: { dew: 3, noodles: 2 } }, next: null },
   // ---------- jobs ----------
   parts: { kind: 'side', era: 'city', title: 'Spare Parts', giver: 'rook', desc: 'Rook the mechanic will build Sprig something fast, if Sprig brings him Scrap Plating from the Scrap Hounds.',
     steps: [

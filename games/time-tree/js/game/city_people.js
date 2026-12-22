@@ -132,6 +132,19 @@ function plazaTown(app, era) {
 }
 
 // ---------- Byte: one robot, answering like a little town of its own ----------
+// AEGIS, once freed, stands on the field of Antler Stadium: Sprig can talk to it
+class AegisTalk {
+  constructor(app) { this.app = app; this.people = []; }
+  update() {}
+  boss() { const B = this.app.boss; return B && B.kind === 'boss' && B.name === 'AEGIS' && B.state === 'free' ? B : null; }
+  find(id) { const B = id === 'aegis' && this.boss(); return B ? B.talker() : null; }
+  // (P: where the hero stands) close to its skirt, on the field
+  talkTarget(P) {
+    const B = this.boss(); if (!B) return null;
+    const d = Math.hypot(P.x - B.pos.x, P.z - B.pos.z);
+    return d < 5.2 && Math.abs(P.y - B.gy) < 3 ? B.talker() : null;
+  }
+}
 class ByteCrew {
   constructor(app, era, labs) {
     this.app = app; this.byte = new Byte(app, era); this.people = [this.byte]; this.labs = labs;
@@ -209,7 +222,7 @@ class CityThings {
 export function cityPeople(app, era) {
   const row = lumenTown(app, era), labs = labsTown(app, era), plaza = plazaTown(app, era);
   const crew = new ByteCrew(app, era, labs), things = new CityThings(app, era);
-  const g = new TownGroup([row, labs, plaza, crew, things]);
+  const g = new TownGroup([row, labs, plaza, crew, things, new AegisTalk(app)]);
   g.byte = crew.byte; g.things = things;
   return g;
 }

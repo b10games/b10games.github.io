@@ -174,7 +174,8 @@ and the sellers stay open late while everyone else goes home.
 
 Main quests: **The Viridian Cells** (Vesper gives Sprig the first cell; clear the drones at Kade Labs and plug
 it into the relay there; Byte joins) and **Light the Heartlines** (light four relays, then all eight; with the
-whole city lit, AEGIS, the city's guardian machine, wakes up). Side quests: **Spare Parts** (Rook needs scrap
+whole city lit, AEGIS, the city's guardian machine, wakes up) and **The Guardian of Neon City** (free AEGIS in
+Antler Stadium, hear what its eye recorded, tell Vesper). Side quests: **Spare Parts** (Rook needs scrap
 plating for a hoverboard), **Pixel's Drone** (Zippy is stuck on a rooftop: take a grav-lift up), **A Fortune for
 Shards** (Old Sable reads the future in holo shards, and sees a boy with a book long ago), **The Patrol** (Dex:
 beat the three machine gangs), and **What Lies Beneath** (Professor Marrow: touch three old stones from the age of
@@ -213,8 +214,19 @@ bonuses, and pieces can resist the Gloom, fire, frost or storm.
 
 1. **Gloamhorn, the Blighted Guardian** (Antler Ring): a giant stag in three phases. Freed, he becomes
    **Glimmerhorn**.
-2. Planned: a corrupted giant beetle in the Echo Caverns, a storm roc in the Sky Isles, a rogue city guardian
-   machine in Neon City, and the **Dark King** at the end.
+2. **AEGIS, the Gloom in the Machine** (Antler Stadium, Neon City): the city's guardian machine, eight metres of
+   white and gold on a hover skirt, with a lance of light, a shield of seven hexagons of hard light and a crown of
+   antlers made in memory of the forest's stag. It wakes once all eight relays are lit, and walls of hard light
+   close round the field. Three phases: **Guardian Protocol** (its shield turns blows from in front, so get round
+   it; the lance thrust leaves it open; bait its shield rush into the lit relay in the middle of the field and
+   the Tree's light shocks it), **Overload** (the shield breaks into a turning fence of hexagons that throws Sprig
+   back: slip in through a gap; an eye beam to jump over, a low lance sweep, Glitch Drones) and **Gloom Core**
+   (its chest opens: strike the core from the front; it flies up on its thrusters and slams down in shockwaves).
+   Freed, its lights turn cyan. It shows Sprig the last thing its eye recorded, the Dark King stepping out of the
+   Time Tree a hundred years ago ("If time stops, nothing ever has to end"), and gives Sprig its spare
+   **Gravity Core**.
+3. Planned: a corrupted giant beetle in the Echo Caverns, a storm roc in the Sky Isles, and the **Dark King** at
+   the end.
 
 ## Steeds
 

@@ -6,7 +6,7 @@ The design is in [DESIGN.md](DESIGN.md), the original brief in [SPEC.md](SPEC.md
 **Where it stands:** Phase 1 (the foundation in the Magic Forest) is done. Phase 2 is well on the way: the Green
 Door at the Time Tree, the time tunnel and the Sky Isles (Year 0) can be played from start to end, with their
 people, creatures, Windharps and quests. Neon City (Year 12,000) can be explored; its machines, Viridian Cells,
-Heartline Relays, people and quests are in. Its rides and its boss come next.
+Heartline Relays, people, quests and its boss are in. Its rides come next.
 
 ## Phase 1: the foundation (Magic Forest)
 
@@ -96,14 +96,16 @@ Done:
 - [x] Neon City's quests: The Viridian Cells and Light the Heartlines (main), Spare Parts, Pixel's Drone, A Fortune
       for Shards, The Patrol and What Lies Beneath (side), with three memory stones from the forest's age
 
+- [x] AEGIS, the guardian machine of Neon City (boss): three phases in Antler Stadium behind walls of hard light,
+      its films, its memory of the Dark King, and the main quest The Guardian of Neon City
+
 Still to do:
-- [ ] The rogue guardian machine (boss)
 - [ ] Hoverboard and flying cars you can ride
 - [ ] Changes in one age that show up in the others
 
 ## Phase 3: more to play
 
-- [ ] More regions, enemies and bosses (beetle, storm roc, city guardian, the Dark King)
+- [ ] More regions, enemies and bosses (beetle, storm roc, the Dark King)
 - [ ] More weapons (elemental and plain, rare dark ones)
 - [ ] Armor with five rarities and fusion (5 Common = 1 Uncommon, 4 Uncommon = 1 Rare, 3 Rare = 1 Epic,
       2 Epic = 1 Legendary), sets and resistances

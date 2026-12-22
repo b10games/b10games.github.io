@@ -80,6 +80,9 @@ export class CamRig {
       const s = rayCircle(p.x, p.z, -d.x, -d.z, c.x, c.z, c.r + 0.2);
       if (s !== null && s < best) { const y = p.y - d.y * s; if (y > c.y0 && y < c.y1) best = s; }
     }
+    // a boss fight behind walls (of light): the camera stays inside them
+    const B = g.combat && g.combat.boss, A = B && B.awake && B.arena;
+    if (A) { const s = rayExit(p.x, p.z, -d.x, -d.z, A.x, A.z, A.r); if (s !== null) best = Math.min(best, Math.max(0.8, s - 0.4)); }
     const fl = era.flora ? era.flora.collidersNear(p.x, p.z, this._fl || (this._fl = [])) : [];
     for (let q = 0; q < fl.length; q += 5) {
       if (fl[q + 2] < 0.5) continue;
@@ -88,6 +91,14 @@ export class CamRig {
     }
     return best;
   }
+}
+// where a ray from inside a circle leaves it (same units as rayCircle), or null when it starts outside
+function rayExit(x, z, dx, dz, cx, cz, r) {
+  const l = Math.hypot(dx, dz); if (l < 1e-5) return null;
+  const ux = dx / l, uz = dz / l, ox = x - cx, oz = z - cz;
+  const b = ox * ux + oz * uz, c = ox * ox + oz * oz - r * r;
+  if (c > 0) return null;
+  return (-b + Math.sqrt(Math.max(0, b * b - c))) / l;
 }
 // where a ray (from x,z going dx,dz, not normalised in y) first meets a circle, or null
 function rayCircle(x, z, dx, dz, cx, cz, r) {

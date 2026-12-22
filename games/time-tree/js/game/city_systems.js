@@ -6,7 +6,8 @@ import { KINDS, Spawner } from '../actors/enemies.js';
 import { CITY_ENEMIES } from '../actors/city_enemies.js';
 import { Relays, RELAY_CAMPS } from './relays.js';
 import { RELAY_IDS, RELAY_INFO, openSpot } from '../world/city_relays.js';
-import { NoCritters, NoBoss } from './stubs.js';
+import { NoCritters } from './stubs.js';
+import { Aegis } from '../actors/aegis.js';
 import { cityPeople } from './city_people.js';
 import './city_talk.js';
 
@@ -66,7 +67,7 @@ export function citySystems(app, era) {
   const relays = new Relays(app, era);
   era.shrines = {}; for (const id of RELAY_IDS) era.shrines[id] = relays.shrines[id].s;
   const sys = {
-    town: cityPeople(app, era), spawner, critters: new NoCritters(), restore: relays, boss: new NoBoss(), riding: new CityRiding(app),
+    town: cityPeople(app, era), spawner, critters: new NoCritters(), restore: relays, boss: new Aegis(app, era), riding: new CityRiding(app),
     // every time Sprig arrives: the relays and cells as the save says; a new game empties the camps
     enter() {
       if (sys.prog !== app.prog) { if (sys.prog) for (const c of spawner.camps) { c.cleared = false; c.timer = 0; } sys.prog = app.prog; }

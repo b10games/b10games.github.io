@@ -377,6 +377,46 @@ Object.assign(S, {
   // an old stone remembering: a warm chord swelling up, a shimmer, one clear bell
   memory: (r) => { const d = 3.4; return mix(d, [...[60, 64, 67, 71].map(m => [mul(osc(d, midi(m), 'sine', { vib: 0.004, vr: 4.5, vd: 0.3 }), swell(1.1, 1.6)), 0, 0.16]), [twinkle(r, 2.2, 10, 2500, 6000, 0.6), 0.6, 0.22], [bell(2, midi(84), 1.2), 1.05, 0.2], [mul(lp(noise(d, r, 'pink'), 900), swell(1.0, 1.0)), 0, 0.12]]); }
 });
+// AEGIS, the guardian machine: hydraulics, hard light, a lance of light, an eye that burns
+Object.assign(S, {
+  // something huge stirring under the field: a deep rumble and a groan of metal
+  aegisRumble: (r) => { const d = 2.8; return mix(d, [[mul(lp(noise(d, r, 'brown'), 160), swell(1.6, 1.0)), 0, 1.2], [mul(lp(saws(d, glide(41, 33, 2.4), r, 3, 0.02), 260), swell(1.4, 1.0)), 0, 0.5], [mul(bp(saws(1.2, glide(180, 130, 1.0), r, 2, 0.03), 400, 3), ahr(0.3, 0.4, 0.5)), 0.9, 0.25]]); },
+  // it rises: a hiss of hydraulics and a servo climbing, then it locks into place
+  aegisRise: (r) => { const d = 3.4; return mix(d, [[whoosh(r, 3.2, [[0, 250], [2.4, 2600], [3.2, 900]], 1.0, swell(2.4, 0.6)), 0, 0.7], [mul(lp(saws(3.2, glide(110, 440, 2.6), r, 3, 0.015), 1800), swell(2.4, 0.5)), 0, 0.3], [mul(hp(noise(1.2, r), 3500), ahr(0.05, 0.6, 0.5)), 0.2, 0.25], [thump(1.2, 90, 40, 0.8), 2.5, 0.9], [modes(0.6, 640, [[1, 0.5, 0.3], [2.7, 0.3, 0.2]]), 2.5, 0.35]]); },
+  // its eye opens: a synth swelling open, a glassy ping
+  aegisEye: (r) => { const d = 2.2; return mix(d, [[mul(lp(saws(d, glide(55, 110, 0.5), r, 4, 0.02), pts([[0, 200], [0.4, 3000], [2.2, 400]], true)), ahr(0.02, 0.5, 1.4)), 0, 0.55], [bell(1.8, midi(86), 1.4), 0.05, 0.3], [mul(osc(d, midi(74), 'sine', { vib: 0.01, vr: 6 }), ahr(0.1, 0.6, 1.2)), 0, 0.2]]); },
+  // the walls of hard light rise round the field: a glassy chord climbing, a shimmer
+  hexWall: (r) => { const d = 3.2, out = buf(d); [50, 57, 62, 65, 69].forEach((m, i) => add(out, mul(saws(d, t => midi(m) * (1 + 0.004 * Math.sin(TAU * 0.5 * t + i)), r, 3, 0.01), swell(1.4, 1.4)), i * 0.12, 0.1)); add(out, twinkle(r, 2.6, 26, 2400, 8000, 1.6), 0.2, 0.35); add(out, whoosh(r, 2.0, [[0, 200], [1.6, 4000]], 1.3, swell(1.5, 0.3)), 0, 0.4); return lp(out, 7500); },
+  // the lance drawn back: a whine charging up
+  lanceCharge: (r) => { const d = 0.9; return mix(d, [[mul(osc(d, glide(400, 1800, 0.8), 'saw'), swell(0.75, 0.1)), 0, 0.12], [mul(bp(noise(d, r), glide(800, 5000, 0.8), 4), swell(0.75, 0.1)), 0, 0.4]]); },
+  // the lance thrust: a stab of light, a boom
+  lanceThrust: (r) => { const d = 0.8; return mix(d, [[whoosh(r, 0.5, [[0, 3000], [0.1, 6000], [0.5, 800]], 1.2, ahd(0.005, 0.05, 0.3)), 0, 0.8], [mul(lp(saws(0.6, glide(900, 120, 0.4), r, 3, 0.03), 3500), ad(0.003, 0.35)), 0, 0.4], [thump(0.5, 140, 50, 0.25), 0, 0.6]]); },
+  // the shield rush: the hover jet roaring, the shield's hard light buzzing
+  shieldRush: (r) => { const d = 1.6; return mix(d, [[mul(bp(noise(d, r, 'pink'), glide(300, 1400, 1.2), 1.5), ahr(0.05, 0.9, 0.6)), 0, 0.8], [mul(lp(saws(d, glide(70, 110, 1.0), r, 4, 0.03, { type: 'square' }), 700), ahr(0.05, 0.9, 0.6)), 0, 0.35], [mul(osc(d, t => 220 + 30 * Math.sin(TAU * 31 * t), 'tri'), ahr(0.05, 0.9, 0.5)), 0, 0.12]]); },
+  // a blow turned by the shield: a glassy clang and a buzz of hard light
+  shieldBlock: (r) => mix(0.9, [[modes(0.9, 1500 + r() * 150, [[1, 0.5, 0.5], [2.41, 0.35, 0.35], [3.9, 0.25, 0.25], [5.8, 0.15, 0.15]]), 0, 0.6], [mul(osc(0.4, glide(2400, 1200, 0.3), 'square'), ad(0.002, 0.12)), 0, 0.08], [mul(hp(noise(0.3, r), 3000), ad(0.0005, 0.03)), 0, 0.5], [thump(0.3, 220, 100, 0.08), 0, 0.4]]),
+  // it rushed into the relay: the Tree's light crackles through it
+  aegisShock: (r) => { const d = 2.4; return drive(mix(d, [[mul(bp(crackle(d, r, t => Math.max(30, 900 - t * 380), { len: 0.003 }), 2400, 0.7), ad(0.005, 1.6)), 0, 0.9], [mul(lp(saws(d, glide(60, 45, 1.5), r, 3, 0.04, { type: 'square' }), 900), t => ad(0.01, 1.4)(t) * (0.6 + 0.4 * Math.sin(TAU * 13 * t))), 0, 0.5], [thump(1, 120, 40, 0.6), 0, 1], ...[57, 64, 69].map(m => [mul(saws(1.4, midi(m), r, 3, 0.01), ad(0.01, 1.0)), 0, 0.08])]), 1.6); },
+  // a hexagon thrown: a quick blip climbing
+  hexThrow: (r) => { const d = 0.45; return mix(d, [[mul(osc(d, glide(600, 1900, 0.2), 'square'), ahr(0.002, 0.08, 0.2)), 0, 0.12], [mul(bp(noise(d, r), glide(1500, 4500, 0.3), 3), ad(0.005, 0.25)), 0, 0.4]]); },
+  // where it lands: a crisp pop of light
+  hexBurst: (r) => { const d = 0.7; return mix(d, [[thump(0.4, 260, 60, 0.18), 0, 0.8], [mul(hp(noise(d, r), 2000), ad(0.001, 0.2)), 0, 0.5], [crush(mul(osc(0.4, glide(1800, 300, 0.25), 'square'), ad(0.002, 0.2)), 6), 0, 0.15], [twinkle(r, 0.6, 5, 3000, 7000, 0.2), 0, 0.2]]); },
+  // the eye charging, and its beam: a buzzing bar of light
+  beamCharge: (r) => { const d = 1.3; return mix(d, [[mul(osc(d, glide(200, 1400, 1.2), 'sine', { vib: 0.02, vr: 18 }), swell(1.15, 0.1)), 0, 0.3], [mul(bp(noise(d, r), glide(500, 3500, 1.2), 5), swell(1.15, 0.1)), 0, 0.35]]); },
+  eyeBeam: (r) => { const d = 2.6, env = ahr(0.05, 2.0, 0.5); return mix(d, [[mul(lp(saws(d, t => 220 + 8 * Math.sin(TAU * 7 * t), r, 4, 0.02), 2600), env), 0, 0.35], [mul(osc(d, t => 880 + 60 * Math.sin(TAU * 23 * t), 'tri'), env), 0, 0.12], [mul(bp(noise(d, r), 3200, 2), env), 0, 0.35], [mul(lp(osc(d, 55, 'square'), 300), env), 0, 0.25]]); },
+  // the low sweep of the lance all round
+  lanceSweep: (r) => { const d = 1.0; return mix(d, [[whoosh(r, 0.9, [[0, 400], [0.3, 2800], [0.9, 500]], 1.3, ahd(0.05, 0.25, 0.4)), 0, 1], [mul(lp(saws(0.9, glide(300, 90, 0.7), r, 3, 0.03), 2000), ahd(0.03, 0.3, 0.4)), 0, 0.35]]); },
+  // up on its thrusters
+  thrusters: (r) => { const d = 2.0; return mix(d, [[mul(bp(noise(d, r, 'pink'), glide(200, 900, 1.0), 0.9), ahr(0.15, 1.0, 0.8)), 0, 1], [mul(lp(noise(d, r, 'brown'), 300), ahr(0.1, 1.0, 0.8)), 0, 0.9], [mul(osc(d, glide(90, 180, 1.0), 'saw'), ahr(0.1, 1.0, 0.7)), 0, 0.08]]); },
+  // overload: an alarm, a power surge climbing, a boom
+  overload: (r) => { const d = 2.6, out = buf(d); for (let i = 0; i < 3; i++) add(out, mul(osc(0.32, glide(700, 1400, 0.3), 'square'), ahr(0.01, 0.22, 0.06)), i * 0.4, 0.14); add(out, mul(lp(saws(d, glide(60, 240, 1.8), r, 4, 0.03), pts([[0, 300], [1.8, 4000], [2.6, 800]], true)), swell(1.8, 0.5)), 0, 0.45); add(out, mul(bp(crackle(d, r, t => 40 + t * 300, { len: 0.002 }), 3000, 0.8), swell(1.6, 0.6)), 0, 0.6); add(out, thump(1, 100, 40, 0.7), 1.8, 0.9); return out; },
+  // the chest opens on the Gloom: a hiss, a clunk, a low dark drone and a voice in it
+  breach: (r) => { const d = 2.8; return mix(d, [[mul(hp(noise(1.2, r), 2500), ahr(0.02, 0.4, 0.7)), 0, 0.5], [mul(osc(1.2, glide(500, 300, 0.9), 'saw'), ahr(0.05, 0.6, 0.4)), 0, 0.12], [modes(0.8, 520, [[1, 0.5, 0.4], [2.6, 0.3, 0.25]]), 0.55, 0.4], [mul(lp(saws(d, midi(38), r, 4, 0.03), 500), swell(1.4, 1.2)), 0.3, 0.45], [mul(formant(saws(d, midi(50), r, 3, 0.02), [[400, 1], [900, 0.5]], 4), swell(1.6, 1.0)), 0.6, 0.25]]); },
+  // beaten: a long power-down, sparks, the clunk of it settling on the field
+  powerDown: (r) => { const d = 3.0; return mix(d, [[mul(osc(2.6, glide(900, 40, 2.4, 0.6), 'saw'), ahr(0.02, 1.6, 0.8)), 0, 0.2], [mul(lp(saws(2.6, glide(110, 30, 2.4), r, 4, 0.03), 600), ahr(0.02, 1.6, 0.8)), 0, 0.5], [mul(bp(crackle(2.4, r, t => Math.max(10, 300 - t * 120), { len: 0.002 }), 2600, 0.8), ad(0.01, 1.8)), 0, 0.5], [thump(1.2, 80, 30, 0.9), 1.1, 1]]); },
+  // a hologram fizzing into the air
+  holo: (r) => { const d = 2.4, out = buf(d); add(out, mul(osc(d, t => midi(81) * (1 + 0.003 * Math.sin(TAU * 9 * t)), 'sine'), ahr(0.4, 1.2, 0.8)), 0, 0.15); add(out, crush(mul(bp(noise(d, r), 4000, 2), ahr(0.3, 1.2, 0.8)), 12), 0, 0.25); add(out, twinkle(r, 2, 14, 3000, 8000, 1.2), 0, 0.3); add(out, mul(osc(d, glide(300, 1200, 0.6), 'tri'), ahr(0.02, 0.3, 0.3)), 0, 0.1); return out; }
+});
 // a flute: a pure tone with breath and a little vibrato that grows
 function flute(d, f, r) {
   const n = mul(bp(noise(d, r), f * 2, 3), 0.25);
@@ -384,7 +424,7 @@ function flute(d, f, r) {
   return mul(tone, ahr(0.07, Math.max(0.05, d - 0.4), 0.3));
 }
 // how many versions of each sound to make, and which are not made at the start (made on first use)
-const VERSIONS = { byteChirp: 4, byteScan: 1, memory: 1, lockOn: 2, laser: 3, mgrowl: 2, blink: 2, pixelBurst: 2, glitch: 3, servo: 2, robotDown: 2, clank: 4, alert: 2, cellStart: 1, cellSet: 1, relayRing: 2, relayOn: 1, cityLit: 1, i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
+const VERSIONS = { aegisRumble: 1, aegisRise: 1, aegisEye: 1, hexWall: 1, lanceCharge: 2, lanceThrust: 2, shieldRush: 1, shieldBlock: 3, aegisShock: 1, hexThrow: 3, hexBurst: 3, beamCharge: 1, eyeBeam: 1, lanceSweep: 2, thrusters: 1, overload: 1, breach: 1, powerDown: 1, holo: 1, byteChirp: 4, byteScan: 1, memory: 1, lockOn: 2, laser: 3, mgrowl: 2, blink: 2, pixelBurst: 2, glitch: 3, servo: 2, robotDown: 2, clank: 4, alert: 2, cellStart: 1, cellSet: 1, relayRing: 2, relayOn: 1, cityLit: 1, i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
 export const NAMES = Object.keys(S);
 export function cook(name, sr = 32000) {
   SR = sr;
