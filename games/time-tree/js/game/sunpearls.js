@@ -34,7 +34,7 @@ export const PLACES = {
 };
 export const IDS = Object.keys(PLACES);
 // where they lie in the nest, round the two eggs (from the middle of the nest)
-const SLOTS = [[-5.6, 1.7], [2.9, -4.6], [-4.9, -1.5], [-1.2, -5.4], [-1.5, -1.5], [-4.0, 3.4], [4.2, -3.2]];
+const SLOTS = [[-5.35, 1.63], [2.85, -4.34], [-1.45, -1.59], [-3.75, 2.88], [3.75, -2.67], [-6.7, -0.6], [1.5, -6.1]];
 const RIB_NOTES = [-10, -8, -5, -3, 0, 2, 4, 7, 9];
 
 export class Sunpearls {
@@ -77,7 +77,7 @@ export class Sunpearls {
   eggs() {
     const n = this.laid, w = clamp(n / NEED, 0, 1), hatched = !!this.F.hatched; this.nest.eggs.forEach((e, i) => {
       const open = hatched; if (open !== e.open) { e.open = open; e.m.geometry.dispose(); e.m.geometry = eggGeo(e.s, open); if (e.col) { if (i) e.col.off = open; else e.col.y1 = this.nest.gy + (open ? 2.2 : 4) * e.s; if (i && !this.shell) this.shell = this.era.cols.cyl(e.x + OUT[0] * 2.5, e.z + OUT[1] * 2.5, 1.45, this.nest.gy - 1, this.nest.gy + 2.4); if (i) this.shell.off = !open; } e.g.rotation.set(0, i * 2, 0); e.g.position.set(e.x, e.y + 0.05, e.z); }
-      if (open && i === 1) { const th = Math.PI / 2 + 0.06; e.g.quaternion.setFromAxisAngle(_a.set(OUT[1], 0, -OUT[0]), th).multiply(_q.setFromAxisAngle(_b.set(0, 1, 0), 2)); e.g.position.set(e.x + OUT[0] * 2.7, e.y + 1.5 * e.s, e.z + OUT[1] * 2.7).sub(_a.set(0, 1.75 * e.s, 0).applyQuaternion(e.g.quaternion)); } e.warm = open ? 0.1 : 0.25 + w * 0.42; e.m.material.emissive.set('#5ac8ff').lerp(_col.set('#ff9a5a'), w); if (open) e.m.material.emissiveIntensity = 0.22; });
+      if (open && i === 1) { const th = Math.PI / 2 + 0.06; e.g.quaternion.setFromAxisAngle(_a.set(OUT[1], 0, -OUT[0]), th).multiply(_q.setFromAxisAngle(_b.set(0, 1, 0), 2)); e.g.position.set(e.x + OUT[0] * 2.7, e.y + 1.5 * e.s, e.z + OUT[1] * 2.7).sub(_a.set(0, 1.75 * e.s, 0).applyQuaternion(e.g.quaternion)); } e.warm = open ? 0.1 : 0.25 + w * 0.42; e.m.material.emissive.set('#5ac8ff').lerp(_col.set('#ff9a5a'), w); if (open) e.m.material.emissiveIntensity = 0.1; });
   }
   // ---------- Cirra and Tuft ----------
   family() {
@@ -86,7 +86,7 @@ export class Sunpearls {
   }
   noFamily() { for (const k of this.kids) { k.m.root.removeFromParent(); k.puffs.m.removeFromParent(); for (const r of k.trails) r.m.removeFromParent(); } this.kids = null; }
   familyTick(dt) {
-    const K = this.kids; if (!K) return; const app = this.app, P = app.player, n = this.n, d = Math.hypot(app.camera.position.x - NEST.x, app.camera.position.z - NEST.z), on = d < 210; for (const k of K) if (k.m.root.visible !== on) { k.m.root.visible = on; k.puffs.m.visible = false; } if (!on) return;
+    const K = this.kids; if (!K) return; const app = this.app, P = app.player, n = this.n, d = Math.hypot(app.camera.position.x - NEST.x, app.camera.position.z - NEST.z), on = d < 210; for (const k of K) if (k.m.root.visible !== (on && !k.hid)) { k.m.root.visible = on && !k.hid; k.puffs.m.visible = false; } if (!on) return;
     const up = P.pos.y > this.nest.gy - 12, home = !n.air && !n.path && !this.R.on && Math.hypot(n.pos.x - NEST.x, n.pos.z - NEST.z) < 34, sprig = P.ground && !P.ride && up && P.mode !== 'ko' && Math.hypot(P.pos.x - NEST.x, P.pos.z - NEST.z) < 60, night = app.sky ? app.sky.night : 0;
     for (const k of K) { k.F.sprig = sprig; k.F.big = home ? n : null; k.F.night = night; if (!this.filming) this.along(k, dt); k.update(Math.min(dt, 0.1)); }
   }
@@ -106,6 +106,7 @@ export class Sunpearls {
     // calm air, some time after coming home: an egg knocks
     if (!f.pearls) { const calm = f.nimFly && !app.combat.enemies.some(e => e.alive && e.aggro) && !this.R.busy() && P.mode !== 'ko' && (P.ride === this.R || (P.ground && !P.ride)) && !app.combat.act; this.wakeT = calm ? this.wakeT + dt : 0; if (this.wakeT > 9) this.wakeFilm(); }
     else if (app.quests.state('warmth') === -1 && !f.hatched) app.quests.start('warmth');
+    if (this.hitAt && this.t >= this.hitAt) { this.hitAt = 0; this.glassHit(1); }
     this.ribs(dt); this.nights(dt); this.bells(dt); this.arrive(); if (f.pearls) { this.sense(dt); this.take(); }
     this.last.copy(this.body()); this.hasLast = this.R.on; this.mornT = Math.max(0, (this.mornT || 0) - dt); if (f.hatched && this.laid === 7 && !f.morning && !app.director && !this.mornT) morningFilm(this);
   }
@@ -206,7 +207,7 @@ export class Sunpearls {
   }
 
   // ---------- 7. the crystal that swallowed a star ----------
-  swing() { const P = this.app.player; if (this.app.era !== this.era || !this.F.pearls || this.F.glassOpen || P.ride) return; const q = this.H.glass.pearl; if (Math.hypot(P.pos.x - q.x, P.pos.z - q.z) < 4.4 && Math.abs(P.pos.y + 0.8 - q.y) < 3.6) setTimeout(() => this.glassHit(1), 170); }
+  swing() { const P = this.app.player; if (this.app.era !== this.era || !this.F.pearls || this.F.glassOpen || P.ride) return; const q = this.H.glass.pearl; if (Math.hypot(P.pos.x - q.x, P.pos.z - q.z) < 4.4 && Math.abs(P.pos.y + 0.8 - q.y) < 3.6) this.hitAt = this.t + 0.17; }
   glassHit(k) {
     const H = this.H.glass, app = this.app, q = H.pearl; if (this.F.glassOpen || this.t - (this.gT ?? -9) < 0.2) return; this.gT = this.t; H.cracks = Math.min(4, H.cracks + k); H.hitT = 1; app.cam.shake(0.08); app.fx.burst('spark', q.x, q.y, q.z, 14, 6, { col: [1.4, 2.6, 3.2] });
     if (H.cracks < 4) { app.bus.emit('glassHit', { n: H.cracks, at: q }); return; } H.set(true); app.bus.emit('glassBreak', { at: q }); app.cam.shake(0.2); for (let i = 0; i < 3; i++) app.fx.burst('spark', q.x, q.y, q.z, 26, 6 + i * 4, { col: [1.4, 2.8, 3.4] }); app.fx.burst('gold', q.x, q.y, q.z, 24, 4, { up: 1 }); this.flag('glassOpen'); this.say('The crystal lets go of its star.', '#9fe8ff');
@@ -241,7 +242,7 @@ export class Sunpearls {
   // what E does up here: lay the pearls, listen to an egg, tickle somebody, or read what is written (sky_systems.js asks)
   talker(P) {
     const f = this.F, H = this.H, near = (p, r, y = 3) => Math.hypot(P.x - p.x, P.z - p.z) < r && Math.abs(P.y - p.y) < y, v = (x, y, z) => new V(x, y, z); if (this.filming) return null;
-    if (f.pearls && this.bag && near(this.mid, 9.4, 4)) { const n = this.bag; return { id: 'nest', name: n > 1 ? 'the ' + n + ' Sunpearls' : 'the Sunpearl', verb: 'Lay down', pos: v(this.mid.x, this.nest.gy + 1.2, this.mid.z), use: () => this.lay() }; }
+    if (f.pearls && this.bag && near(v(NEST.x, this.nest.gy + 1, NEST.z), 11.8, 4)) { const n = this.bag; return { id: 'nest', name: n > 1 ? 'the ' + n + ' Sunpearls' : 'the Sunpearl', verb: 'Lay down', pos: v(this.mid.x, this.nest.gy + 1.2, this.mid.z), use: () => this.lay() }; }
     if (this.kids && !this.air.length) for (const k of this.kids) if (!k.air && k.mode !== 'tickled' && k.m.root.visible && near(k.pos, 1.9)) return { id: k.id, name: k.name, verb: k.mode === 'sleep' ? 'Stroke' : 'Tickle', pos: v(k.pos.x, k.pos.y + 1.6, k.pos.z), use: () => { this.app.player.yaw = Math.atan2(k.pos.x - P.x, k.pos.z - P.z); if (k.mode === 'sleep') { k.voice('purr'); for (let i = 0; i < 4; i++) this.app.fx.one('heal', k.pos.x + rand(-0.4, 0.4), k.pos.y + 0.7, k.pos.z + rand(-0.4, 0.4), 0, 1, 0, { life: 1.2, col: [3, 1.4, 2] }); } else { k.tickle(); this.app.player.cheerT = 0.8; } } };
     if (f.nimbus && !f.hatched) for (const e of this.nest.eggs) if (near(e, 3.0 * e.s, 4)) return { id: 'egg', name: 'the egg', verb: 'Listen to', pos: v(e.x, e.y + 2, e.z), use: () => this.listen(e) };
     // things to read

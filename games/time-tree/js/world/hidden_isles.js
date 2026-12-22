@@ -117,7 +117,7 @@ function buildDragonrest(scene, cols) {
     jw(tubeGeo([[s * 2.6, 0.5, -0.6, 0.8], [s * 2.5, -1.2, 2.4, 0.85], [s * 2.1, -1.6, 6, 0.7], [s * 1.2, -1.6, 9.6, 0.6], [0, -1.5, 11.6, 0.55]], 8), 3);
   }
   { const g = blobGeo(1, 9, 2, 0.1); g.scale(2.1, 0.4, 5); jw(at(g, 0, -1.75, 6), 4); }
-  const mat = worldMat({ vc: true, wrap: 0.5, rim: 0.7, emissive: '#6fb8d8', ei: 0.0 }), dark = glowMat('#14101a');
+  const mat = worldMat({ vc: true, see: true, wrap: 0.5, rim: 0.7, emissive: '#6fb8d8', ei: 0.0 }), dark = glowMat('#14101a');
   S.mesh('bone', mat); S.mesh('skull', mat, true, H); S.mesh('dark', dark, false, H); S.mesh('jaw', mat, true, J);
   const eyeMat = glowMat('#9ff2ff', { k: 0 }), eyes = new THREE.Mesh(merge([1, -1].map(s => at(new THREE.SphereGeometry(0.42, 10, 8), s * 2.9, 3.35, 3.9))), eyeMat); eyes.visible = false; H.add(eyes);
   S.cyl(...sk3(1.5), 3.4, -1, 7.4); S.cyl(...sk3(6.4), 2.3, -1, 5.6); { const p = S.w(0, 0, 0, _v); clearAt(p.x, p.z, 50, false); for (const [lx, lz] of [[10, 33], [24, 52], [-26, -48], [-48, -58], [40, 6], [-40, 6], [0, 46], [0, -46]]) { const q = S.w(lx, 0, lz, new V()); clearAt(q.x, q.z, 16, false); } }
@@ -295,8 +295,8 @@ function buildNeedle(scene, cols) {
   for (let i = 0; i < 9; i++) { const a = R() * TAU, y = 12 + R() * (H - 20), h = 2 + R() * 4; shard(0.4 + R() * 0.4, h, Math.sin(a) * 2.9, y, Math.cos(a) * 2.9, Math.cos(a) * 0.9, -Math.sin(a) * 0.9, C[i % 3]); } for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + 0.2; if (i === 0) continue; shard(0.26 + R() * 0.2, 0.7 + R() * 1.1, Math.sin(a) * 2.7, H - 0.1, Math.cos(a) * 2.7, Math.cos(a) * 0.35, -Math.sin(a) * 0.35, C[i % 3]); }
   S.mesh('glass', worldMat({ vc: true, wrap: 0.5, rim: 1.5, emissive: '#3f9ae0', ei: 0.28 })); S.mesh('core', glowMat('#8fe8ff', { k: 0.8, add: true, opacity: 0.22 }), false);
   // the crystal that grew round the pearl
-  const shell = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0).scale(1, 1.6, 1), glowMat('#6fd0ff', { k: 0.7, add: true, opacity: 0.3, double: true })), edge = new THREE.LineSegments(new THREE.EdgesGeometry(shell.geometry), new THREE.LineBasicMaterial({ color: '#e8fcff', fog: false })); const G = new THREE.Group(); G.position.set(0, H + 1.9, 0); G.add(shell, edge); S.g.add(G); clearAt(NEEDLE.x, NEEDLE.z, 11, true); clearGrass(NEEDLE.x, NEEDLE.z, 6);
-  return { S, mid: S.w(0, H, 0), top: gy + H, pearl: S.w(0, H + 1.9, 0), cracks: 0, shell: G, set(open) { G.visible = !open; }, hitT: 0, update(t, dt) { this.hitT = Math.max(0, this.hitT - dt * 4); G.rotation.y = t * 0.5; G.scale.setScalar(1 + this.hitT * 0.18); shell.material.opacity = 0.3 - this.cracks * 0.06 + this.hitT * 0.5; } };
+  const shell = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0).scale(1, 1.6, 1), worldMat({ color: '#3f9fe6', wrap: 0.6, rim: 1.1, emissive: '#2f8ae0', ei: 0.35, flat: true, transparent: true, opacity: 0.46, double: true, depthWrite: false })), edge = new THREE.LineSegments(new THREE.EdgesGeometry(shell.geometry), new THREE.LineBasicMaterial({ color: '#e8fcff', fog: false })), wall = S.cyl(0, 0, 0.95, H - 0.5, H + 4); const G = new THREE.Group(); G.position.set(0, H + 1.9, 0); G.add(shell, edge); S.g.add(G); clearAt(NEEDLE.x, NEEDLE.z, 11, true); clearGrass(NEEDLE.x, NEEDLE.z, 6);
+  return { S, mid: S.w(0, H, 0), top: gy + H, pearl: S.w(0, H + 1.9, 0), cracks: 0, shell: G, set(open) { G.visible = !open; if (wall) wall.off = open; }, hitT: 0, update(t, dt) { this.hitT = Math.max(0, this.hitT - dt * 4); G.rotation.y = t * 0.5; G.scale.setScalar(1 + this.hitT * 0.18); shell.material.opacity = 0.46 - this.cracks * 0.07 + this.hitT * 0.35; } };
 }
 
 export function buildHidden(scene, cols, fx, app) {

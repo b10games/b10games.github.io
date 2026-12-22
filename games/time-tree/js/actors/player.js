@@ -299,7 +299,7 @@ export class Player {
     // footsteps
     if (this.ground && this.mode === 'ground' && this.speed > 1) {
       this.stepT -= dt * this.speed * 0.32;
-      if (this.stepT <= 0) { this.stepT = 1; g.bus && g.bus.emit('step', { sprint: this.sprinting }); if (this.sprinting && g.fx) g.fx.burst('dust', p.x, p.y + 0.05, p.z, 2, 0.8, { up: 0.3, scale: 0.6 }); }
+      if (this.stepT <= 0) { this.stepT = 1; if (!this.ride) g.bus && g.bus.emit('step', { sprint: this.sprinting }); if (this.sprinting && g.fx && !this.ride) g.fx.burst('dust', p.x, p.y + 0.05, p.z, 2, 0.8, { up: 0.3, scale: 0.6 }); }
     }
   }
 }
