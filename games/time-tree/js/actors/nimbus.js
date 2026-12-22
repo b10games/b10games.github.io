@@ -3,7 +3,7 @@
 // it gets dark), sets its four feet on sloping ground, and flies by itself along curves: up from the ground, in
 // from the sky, round and down to land. Riding it is in dragon.js, meeting it in game/nimbus_story.js; both use
 // the same few words: pose targets (k), gestures, look, walkTo, fly and land.
-import { THREE, clamp, lerp, damp, smooth, wrapAngle, rand, TAU } from '../core/engine.js';
+import { THREE, clamp, lerp, damp, smooth, wrapAngle, rand, TAU, blobGeo, worldMat } from '../core/engine.js';
 import { DragonModel, STAND } from './dragon_model.js';
 
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), _d = new V(), _o = new V();
@@ -36,7 +36,7 @@ export const GESTURES = Object.keys(GEST);
 
 // a ribbon of light that hangs in the air behind a wing tip and fades
 class Ribbon {
-  constructor(scene, color, n = 24) {
+  constructor(scene, color, n = 46) {
     this.n = n; this.P = []; for (let i = 0; i < n; i++) this.P.push({ p: new V(), k: 0 });
     const g = this.g = new THREE.BufferGeometry(); this.pos = new Float32Array(n * 6); this.col = new Float32Array(n * 6);
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
@@ -48,13 +48,32 @@ class Ribbon {
   push(dt, p, k, w = 0.12) {
     this.live = Math.max(this.live - dt, k > 0.02 ? 1.2 : 0); if (this.live <= 0) { this.m.visible = false; this.on = false; return; }
     const P = this.P; if (!this.on) { for (const q of P) { q.p.copy(p); q.k = 0; } this.on = true; }
-    this.t += dt; if (this.t > 0.028) { this.t = 0; const L = P.pop(); L.p.copy(p); L.k = k; P.unshift(L); } else { P[0].p.copy(p); P[0].k = k; }
+    this.t += dt; if (this.t > 0.012) { this.t = 0; const L = P.pop(); L.p.copy(p); L.k = k; P.unshift(L); } else { P[0].p.copy(p); P[0].k = k; }
     for (let i = 0; i < this.n; i++) {
       const q = P[i], u = i / (this.n - 1), f = q.k * (1 - u) * (1 - u) * (i ? 1 : 0.4), h = w * (1 - u * 0.7) * 0.5, o = i * 6;
       this.pos[o] = q.p.x; this.pos[o + 1] = q.p.y + h; this.pos[o + 2] = q.p.z; this.pos[o + 3] = q.p.x; this.pos[o + 4] = q.p.y - h; this.pos[o + 5] = q.p.z;
       for (let j = 0; j < 2; j++) { this.col[o + j * 3] = this.c.r * f; this.col[o + j * 3 + 1] = this.c.g * f; this.col[o + j * 3 + 2] = this.c.b * f; }
     }
     this.g.attributes.position.needsUpdate = true; this.g.attributes.color.needsUpdate = true; this.m.visible = true;
+  }
+}
+
+// Balls of cloud: blown from its mouth, thrown up when it lands, left hanging where it sneezed. Each one swells up,
+// drifts, slows down and melts away.
+export class Puffs {
+  constructor(scene, n = 72) {
+    this.m = new THREE.InstancedMesh(blobGeo(1, 5, 3, 0.3, 0.92), worldMat({ color: '#ffffff', rim: 0.5, emissive: '#b8d4ee', ei: 0.34, wrap: 0.8, wind: false }), n); this.m.frustumCulled = false; this.m.castShadow = false; this.m.count = 0; this.m.visible = false; scene.add(this.m);
+    this.n = n; this.L = []; this.o = new THREE.Object3D();
+  }
+  // o: {r0 (size at first), r1 (at its biggest), life, drag, up, vx, vy, vz}
+  add(x, y, z, o) { if (this.L.length >= this.n) this.L.shift(); this.L.push({ x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, r0: o.r0 ?? 0.1, r1: o.r1 ?? 0.6, life: o.life ?? 0.9, drag: o.drag ?? 2.2, up: o.up || 0, t: 0, a: rand(0, TAU), b: rand(0, TAU), w: rand(-1.5, 1.5) }); }
+  // a ring of cloud thrown outwards along the ground
+  ring(x, y, z, r, n, v, size = 0.8) { for (let i = 0; i < n; i++) { const a = i / n * TAU + rand(-0.2, 0.2), k = rand(0.7, 1.2); this.add(x + Math.sin(a) * r, y + rand(0, 0.3), z + Math.cos(a) * r, { vx: Math.sin(a) * v * k, vz: Math.cos(a) * v * k, vy: rand(0.4, 1.6), r0: 0.2, r1: size * k, life: rand(0.7, 1.2), drag: 3 }); } }
+  update(dt) {
+    const L = this.L; if (!L.length) { if (this.m.visible) { this.m.visible = false; this.m.count = 0; } return; } let k = 0; const o = this.o;
+    for (let i = L.length - 1; i >= 0; i--) if ((L[i].t += dt) >= L[i].life) L.splice(i, 1);
+    for (const q of L) { const d = Math.exp(-q.drag * dt), u = q.t / q.life, s = (q.r0 + (q.r1 - q.r0) * (1 - Math.pow(1 - Math.min(1, u * 1.6), 2.4))) * (u > 0.55 ? 1 - Math.pow((u - 0.55) / 0.45, 1.6) : 1); q.vx *= d; q.vy = q.vy * d + q.up * dt; q.vz *= d; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.a += q.w * dt; o.position.set(q.x, q.y, q.z); o.rotation.set(q.a, q.b, 0); o.scale.setScalar(Math.max(0.001, s)); o.updateMatrix(); this.m.setMatrixAt(k++, o.matrix); }
+    this.m.count = k; this.m.visible = k > 0; this.m.instanceMatrix.needsUpdate = true;
   }
 }
 
@@ -65,7 +84,7 @@ export class Nimbus {
     this.base = { ...this.m.a, shine: 0.1 }; this.k = { ...this.base }; this.s = { ...this.base }; this.x = {};
     this.g = null; this.gT = 4; this.idleT = 0; this.side = 1; this.look = null; this.lookK = 1; this.friend = false;
     this.state = 'idle'; this.path = null; this.walk = null; this.cyc = 1.5; this.gliding = false; this.mood = 'stand'; this.brain = null; this.steer = false;
-    this._c = []; this._f = []; this.trails = [new Ribbon(era.scene, '#7fb4e0'), new Ribbon(era.scene, '#b48fc8')]; this.skimT = 0; this.stepsWas = 0; this.beatsWas = 0; this.landT = 0; this.slope = 0; this.lean = 0;
+    this._c = []; this._f = []; this.trails = [new Ribbon(era.scene, '#7fb4e0'), new Ribbon(era.scene, '#b48fc8')]; this.puffs = new Puffs(era.scene); this.skimT = 0; this.stepsWas = 0; this.beatsWas = 0; this.landT = 0; this.slope = 0; this.lean = 0;
   }
   // put it somewhere at once
   place(x, y, z, yaw = this.yaw) { this.pos.set(x, y, z); this.yaw = yaw; this.vel.set(0, 0, 0); this.spd = 0; this.path = null; this.walk = null; this.yawRate = 0; this.sync(); }
@@ -79,7 +98,8 @@ export class Nimbus {
   puffAt(side, up) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw), z = rand(-1.6, 2.4); this.app.fx.one('mist', this.pos.x + c * side + s * z, this.pos.y + STAND + up, this.pos.z - s * side + c * z, c * side * 2, rand(0.4, 1.8), -s * side * 2, { life: 1.1, scale: 0.4 }); }
   sneeze() {
     const p = this.m.mouth(_a), f = this.m.lookDir(_b), fx = this.app.fx; this.voice('sneeze');
-    for (let i = 0; i < 26; i++) fx.one('mist', p.x + f.x * i * 0.05, p.y, p.z + f.z * i * 0.05, f.x * rand(4, 15) + rand(-2, 2), f.y * 8 + rand(-1, 2), f.z * rand(4, 15) + rand(-2, 2), { life: rand(0.9, 1.8), scale: rand(0.35, 0.8) });
+    for (let i = 0; i < 16; i++) this.puffs.add(p.x, p.y, p.z, { vx: f.x * rand(3, 15) + rand(-1.6, 1.6), vy: f.y * 8 + rand(-1, 1.6), vz: f.z * rand(3, 15) + rand(-1.6, 1.6), r0: 0.12, r1: rand(0.3, 0.85), life: rand(0.9, 1.9), drag: 2.6, up: 0.5 });
+    for (let i = 0; i < 10; i++) fx.one('mist', p.x + f.x * i * 0.1, p.y, p.z + f.z * i * 0.1, f.x * rand(4, 15) + rand(-2, 2), f.y * 8 + rand(-1, 2), f.z * rand(4, 15) + rand(-2, 2), { life: rand(0.9, 1.8), scale: rand(0.35, 0.8) });
     fx.burst('star', p.x, p.y, p.z, 10, 4, { col: [1.4, 2.4, 3] });
   }
   note() { const p = this.m.mouth(_a); this.app.fx.one('magic', p.x, p.y + 0.2, p.z, rand(-0.8, 0.8), rand(1, 2), rand(-0.8, 0.8), { col: [1.4, 2.6, 3.2], life: 1.6, scale: 1.2 }); }
@@ -109,7 +129,7 @@ export class Nimbus {
     else { this.cyc -= dt; if (this.cyc <= 0) { this.gliding = !this.gliding; this.cyc = this.gliding ? rand(2.4, 4.6) : rand(1.7, 2.6); } flap = this.gliding ? 0.03 : 0.8; }
     if (up < 0 && flare < 0.1 && hover < 0.5) flap = Math.min(flap, 0.1);
     k.flap = flap; k.rate = flare > 0.1 ? 8.2 : hover > 0.4 ? 6.2 : sprint ? 8.6 : climb > 0.18 || up > 0 ? 7.4 : 5.6;
-    k.air = 1; k.reach = flare; k.spreadL = k.spreadR = 1 - dive * 0.24; k.sweepL = k.sweepR = dive * 0.9 + (sprint ? 0.16 : 0);
+    k.air = 1; k.reach = flare; k.spreadL = k.spreadR = 1 - dive * 0.42; k.sweepL = k.sweepR = dive * 1.05 + (sprint ? 0.16 : 0);
     const li = 0.1 + (1 - flap) * 0.08 + flare * 0.16; k.liftL = li - clamp(yawRate * 0.1, -0.16, 0.16); k.liftR = li + clamp(yawRate * 0.1, -0.16, 0.16); k.curlL = k.curlR = 0.22 * (1 - dive); k.twistL = k.twistR = flare * 0.35;
     k.pitch = -pit * 0.86 - hover * 0.3 - flare * 0.42; k.roll = clamp(-yawRate * (0.22 + sp * 0.5), -1.05, 1.05); k.turn = clamp(yawRate, -1.3, 1.3); k.wind = clamp(spd / 26, 0.14, 1.3); k.bob = 0.5;
     k.neckS = lerp(0.75, 0.14, clamp(sp, 0, 1)); k.neckP = hover * 0.12; k.ears = -0.25 - sp * 0.5; k.tailY = -yawRate * 0.7; k.tailP = -hover * 1.1 - flare * 1.4; k.headR = -k.roll * 0.32; k.smile = Math.max(joy, dive * 0.9); k.jaw = Math.max(dive > 0.55 ? 0.4 : 0, joy * 0.3); k.shine = this.friend ? 0.4 + sp * 0.3 : 0.15;
@@ -138,7 +158,7 @@ export class Nimbus {
   // ribbons from the wing tips when it is fast or banks hard; clouds where it skims water or the sea of clouds
   effects(dt, k = null) {
     const v = this.vel.length(), q = k ?? (this.air ? clamp((v - 27) / 26, 0, 1) * 0.5 + clamp(Math.abs(this.yawRate) - 0.6, 0, 0.7) * 0.55 * clamp(v / 24, 0, 1) : 0);
-    for (let i = 0; i < 2; i++) this.trails[i].push(dt, this.m.tipWorld(i, _a), q);
+    this.puffs.update(dt); for (let i = 0; i < 2; i++) this.trails[i].push(dt, this.m.tipWorld(i, _a), q);
     if (!this.air) return; this.skimT -= dt; if (this.skimT > 0 || v < 9) return; this.skimT = 0.045;
     const g = this.floor(this.pos.x, this.pos.z), w = Math.max(this.era.waterAt ? this.era.waterAt(this.pos.x, this.pos.z) : -1e9, g > VOID ? -1e9 : this.era.seaY ?? -1e9), over = Math.max(w, g), h = this.pos.y - over; if (h > 4.5 || over < VOID) return;
     const fx = this.app.fx, wet = w >= g && w > VOID, sea = g <= VOID, S = Math.sin(this.yaw), C = Math.cos(this.yaw), kind = sea ? 'mist' : wet ? 'splash' : 'dust';
@@ -215,10 +235,10 @@ export class Nimbus {
   // feet on the ground: it sinks at the knees, dust and little clouds puff out
   touch(hard = 0.3) {
     this.air = false; this.landT = 1; this.dip = -0.35 - hard * 0.55; const g = this.floor(this.pos.x, this.pos.z), fx = this.app.fx; if (g > VOID) this.pos.y = g; this.vel.y = 0;
-    fx.ring('dust', this.pos.x, this.pos.y + 0.15, this.pos.z, 1.6, 20, 6 + hard * 5, { vy: 0.6 }); for (let i = 0; i < 8; i++) this.puffAt(rand(-1.6, 1.6), -1.6); this.app.bus.emit('dragonLand', { hard, at: this.pos });
+    fx.ring('dust', this.pos.x, this.pos.y + 0.15, this.pos.z, 1.6, 20, 6 + hard * 5, { vy: 0.6 }); this.puffs.ring(this.pos.x, this.pos.y + 0.2, this.pos.z, 1.8, 11 + Math.round(hard * 9), 7 + hard * 7, 0.55 + hard * 0.5); this.app.bus.emit('dragonLand', { hard, at: this.pos });
   }
   // off the ground with a push of the legs and one great beat
-  leap() { this.air = true; this.app.fx.ring('dust', this.pos.x, this.pos.y + 0.15, this.pos.z, 1.6, 22, 9, { vy: 0.8 }); for (let i = 0; i < 6; i++) this.puffAt(rand(-1.6, 1.6), -1.4); this.m.ph = Math.PI * 0.5; this.app.bus.emit('dragonLeap', { at: this.pos }); }
+  leap() { this.air = true; this.app.fx.ring('dust', this.pos.x, this.pos.y + 0.15, this.pos.z, 1.6, 22, 9, { vy: 0.8 }); this.puffs.ring(this.pos.x, this.pos.y + 0.2, this.pos.z, 1.6, 12, 8, 0.6); this.m.ph = Math.PI * 0.5; this.app.bus.emit('dragonLeap', { at: this.pos }); }
   // ---------- by itself: nothing to do ----------
   idle(dt) {
     const app = this.app, P = app.player, d = Math.hypot(P.pos.x - this.pos.x, P.pos.z - this.pos.z), night = app.sky ? app.sky.night : 0; this.idleT += dt; this.happy = damp(this.happy || 0, d < 9 && this.friend ? 0.5 : 0, 2, dt);

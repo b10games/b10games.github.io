@@ -33,7 +33,7 @@ export const ISLANDS = [
   L('storm', 940, -480, 150, 250, { amp: 14, look: 'storm', region: 'storm', depth: 0.95 }),
   L('orchard', 845, 430, 122, 160, { amp: 5, look: 'orchard', region: 'orchard' }),
   L('rookery', -1050, 130, 112, 232, { amp: 8, look: 'ruin', region: 'rookery', depth: 1 }),
-  L('roost', -985, -905, 82, 372, { amp: 6, peak: [40, 0.55, 0, 0], look: 'roost', region: 'roost', depth: 1.3 }),
+  L('roost', -985, -905, 88, 372, { amp: 5, peak: [24, 0.8, 6, 10], look: 'roost', region: 'roost', depth: 1.3 }),
   // islets on the way between the big islands (rope bridges and gliding stops)
   L('waystone', 285, 70, 36, 168, { amp: 1.5, look: 'meadow', region: 'skyroad' }),
   L('hearthrock', -282, 128, 32, 141, { amp: 1.5, look: 'meadow', region: 'skyroad' }),
@@ -46,7 +46,11 @@ export const ISLANDS = [
   L('harpsun', -360, 520, 26, 136, { amp: 1, look: 'harp', region: 'harpsun' }),
   L('harpglass', -780, -150, 26, 100, { amp: 1, look: 'harp', region: 'harpglass' }),
   L('harpstorm', 735, -310, 28, 228, { amp: 1, look: 'harp', region: 'harpstorm' }),
-  L('harpgold', 760, 620, 26, 150, { amp: 1, look: 'harp', region: 'harpgold' })
+  L('harpgold', 760, 620, 26, 150, { amp: 1, look: 'harp', region: 'harpgold' }),
+  // the Wind Stair: islets from the Crystal Hollows up to the Highest Roost, each with a column of rising air
+  L('stair1', -778, -566, 13, 150, { amp: 0.8, look: 'roost', region: 'windstair', depth: 1.5 }),
+  L('stair2', -826, -684, 12, 214, { amp: 0.8, look: 'roost', region: 'windstair', depth: 1.5 }),
+  L('stair3', -918, -752, 13, 282, { amp: 0.8, look: 'roost', region: 'windstair', depth: 1.5 })
 ];
 // stepping stones between two islands: [from, to, how many] (put evenly across the gap, at heights in between)
 const HOPS = [['cascade', 'cascade2'], ['sunfield', 'harpsun'], ['hollows', 'harpglass'], ['orchard', 'harpgold']];
@@ -66,8 +70,11 @@ export const UPDRAFTS = [
   [-760, 420, 10, 330],     // Sunfield's west edge -> the Old Rookery
   [400, 300, 10, 320],      // Aerie's south side
   [630, 40, 11, 380],       // Aerie's north edge (towards the storm; the storm winds stop you until it calms)
-  [150, 470, 9, 230]        // the low cascade, back up
+  [150, 470, 9, 230],       // the low cascade, back up
+  // the Wind Stair (it only carries somebody the winds know: the one with Halcyon's Plume)
+  [-722, -506, 10, 196], [-792, -598, 9, 262], [-846, -708, 9, 332], [-934, -783, 10, 446]
 ];
+export const STAIR = [9, 10, 11, 12];
 // ponds on the islands: [x, z, radius, water height (worked out below from the ground around it)]
 export const PONDS = [[-30, 40, 26, 0], [-20, 318, 14, 0], [-600, 300, 30, 0], [845, 450, 16, 0]];
 // little streams that run from a pond (or a spring) to an island's edge and pour off it into the sky
@@ -183,6 +190,7 @@ export const REGION_NAMES = {
   orchard: ['The Orchard', 'Sky-apples and honeybees'],
   rookery: ['The Old Rookery', 'Ruins older than time'],
   roost: ['Nimbus\'s Roost', 'The cloud dragons\' nest'],
+  windstair: ['The Wind Stair', 'Every wind here belongs to a young dragon'],
   skyroad: ['The Sky Road', 'Bridges, stones and open air'],
   harps: ['A Windharp', 'It sang before the storm came'],
   harpdawn: ['The Dawn Harp', 'The first harp to wake each morning'],
@@ -286,12 +294,13 @@ export function waterAt(x, z) {
 // rising air at a point: how strongly it lifts (m/s), 0 outside the columns
 // (rising air the Gloom has choked sinks instead: 0 = clear, 1 = choked)
 export const DRAFT_GLOOM = UPDRAFTS.map(() => 0);
+export const DRAFT_ON = UPDRAFTS.map((u, i) => STAIR.includes(i) ? 0 : 1);      // (0: this column does not blow)
 export function liftAt(x, y, z) {
   let k = 0, down = 0;
   for (let i = 0; i < UPDRAFTS.length; i++) {
     const [ux, uz, r, top] = UPDRAFTS[i];
     const d = Math.hypot(x - ux, z - uz); if (d > r * 1.6) continue;
-    const f = (1 - smooth(r * 0.7, r * 1.6, d)) * (1 - smooth(top - 40, top, y)), g = DRAFT_GLOOM[i];
+    const f = (1 - smooth(r * 0.7, r * 1.6, d)) * (1 - smooth(top - 40, top, y)) * DRAFT_ON[i], g = DRAFT_GLOOM[i];
     k = Math.max(k, f * 14 * (1 - g)); down = Math.max(down, f * g);
   }
   return k - down * 9;
@@ -299,11 +308,11 @@ export function liftAt(x, y, z) {
 // the middle of the column of rising air at a point (or null): it holds a glider that lets go of the keys
 export function draftAt(x, z) {
   let best = null, bd = 1e9;
-  for (let i = 0; i < UPDRAFTS.length; i++) { const [ux, uz, r] = UPDRAFTS[i], d = Math.hypot(x - ux, z - uz); if (d < r * 1.6 && d < bd && DRAFT_GLOOM[i] < 0.5) { bd = d; best = [ux, uz]; } }
+  for (let i = 0; i < UPDRAFTS.length; i++) { const [ux, uz, r] = UPDRAFTS[i], d = Math.hypot(x - ux, z - uz); if (d < r * 1.6 && d < bd && DRAFT_GLOOM[i] < 0.5 && DRAFT_ON[i] > 0.5) { bd = d; best = [ux, uz]; } }
   return best;
 }
 // ---------- flat places for buildings: [x, z, flat out to, blended out to, how much higher or lower, or the one it is level with] (the level: the ground in the middle) ----------
-export const FLATS = { portal: [40, 52, 10, 22], plaza: [500, 150, 20, 38], temple: [225, -635, 17, 28], roost: [-985, -905, 15, 26], rookery: [-1050, 130, 18, 30], orchard: [858, 400, 9, 18],
+export const FLATS = { portal: [40, 52, 10, 22], plaza: [500, 150, 20, 38], temple: [225, -635, 17, 28], roost: [-976, -890, 29, 44], rookery: [-1050, 130, 18, 30], orchard: [858, 400, 9, 18],
   pool: [-580, -408, 10, 29],     // a dell in the Crystal Hollows, where a pool of night lies (world/rest_spots.js)
   crown: [880, -530, 37, 56, -4.5],   // the floor inside the crown of Stormcrown (world/stormnest.js), a little sunk
   eyrie: [845, -559.1, 12, 21, 'crown'],   // and the nest at its edge, level with it

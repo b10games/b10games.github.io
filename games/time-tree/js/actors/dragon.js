@@ -11,6 +11,7 @@
 import { THREE, clamp, lerp, damp, smooth, wrapAngle, rand, TAU } from '../core/engine.js';
 import { Nimbus, NIMBUS, VOID } from './nimbus.js';
 import { STAND } from './dragon_model.js';
+import { NimbusTale } from '../game/nimbus_story.js';
 
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), _d = new V(), _f = new V(), _q = new THREE.Quaternion(), UP = new V(0, 1, 0);
 export const FLY = {
@@ -20,25 +21,42 @@ export const FLY = {
 const HELP_AIR = 'Look up and down to climb and dive · Space up · C down · Shift fast · Q roll · LMB cloud breath · E jump off';
 const HELP_GROUND = 'Space take off · Shift run · E climb down';
 
+// Thin white lines of wind that hang in the air and rush past the camera, more of them the faster it flies.
+class Streaks {
+  constructor(scene, n = 34) {
+    const g = new THREE.CylinderGeometry(0.012, 0.012, 1, 3, 1, true); g.rotateX(Math.PI / 2); this.k = 0;
+    this.m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: '#dff0ff', transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), n); this.m.frustumCulled = false; this.m.visible = false; this.m.renderOrder = 6; scene.add(this.m);
+    this.n = n; this.L = []; for (let i = 0; i < n; i++) this.L.push({ p: new V(), t: 1, life: 1, len: 1, q: new THREE.Quaternion() }); this.o = new THREE.Object3D();
+  }
+  update(dt, cam, vel, k) {
+    this.k = damp(this.k, k, 4, dt); const K = this.k, v = vel.length(); if (K < 0.02 || v < 5) { this.m.visible = false; return; } const d = _d.copy(vel).multiplyScalar(1 / v), o = this.o; this.m.visible = true; let c = 0;
+    for (const s of this.L) { s.t += dt; if (s.t >= s.life) { if (Math.random() > K * 0.5) continue; const a = rand(0, TAU), r = rand(3, 15), f = rand(20, 62); s.t = 0; s.life = rand(0.5, 1); s.len = rand(1.5, 5) * (0.5 + K); _a.set(Math.sin(a) * r, Math.cos(a) * r, 0).applyQuaternion(cam.quaternion); s.p.copy(cam.position).addScaledVector(d, f).add(_a); s.q.setFromUnitVectors(_b.set(0, 0, 1), d); } o.position.copy(s.p); o.quaternion.copy(s.q); const e = Math.sin(s.t / s.life * Math.PI) * K; o.scale.set(e * 1.6, e * 1.6, s.len); o.updateMatrix(); this.m.setMatrixAt(c++, o.matrix); }
+    this.m.count = c; this.m.instanceMatrix.needsUpdate = true;
+  }
+}
+
 export class DragonRiding {
   constructor(app, era) {
     this.app = app; this.era = era; const n = this.n = new Nimbus(app, era, { coat: app.prog.coat });
     this.on = false; this.icon = 'dragon'; this.name = 'Nimbus'; this.breath = FLY.breath; this.wait = 0; this.winded = 0; this.t = 0;
     this.pit = 0; this.spd = 0; this.vUp = 0; this.push = 0; this.sideV = 0; this.take = 0; this.hop = null; this.rollT = -1; this.rollS = 1; this.puffT = -1; this.puffCd = 0; this.still = 0; this.airT = 0; this.bonkT = -9; this.farT = 0; this.joyT = 0; this.joy = 0;
+    this.wind = new Streaks(era.scene);
     this.targets = [];                           // (things in the story that its breath can hit: {pos, r, hit(dir)})
     n.over = (k, x, dt) => this.overlay(k, x, dt);
     n.m.root.visible = false;
+    this.auto = null;                            // (a film flies it: called instead of the rider's keys, see nimbus_story.js)
+    this.tale = new NimbusTale(app, era, this);  // how Sprig finds it, and everything they have done together
   }
   // ---------- who can be ridden ----------
   get has() { return !!this.app.prog.flags.nimbus; }
   get ready() { return this.has || !!this.app.prog.flags.glimbond; }
-  get mount() { const n = this.n; n.name = this.atHead() ? 'Nimbus' : 'Nimbus'; n.verb = this.atHead() ? 'Stroke' : 'Ride'; n.noMap = true; return this.has ? n : null; }
+  get mount() { const n = this.n; n.name = 'Nimbus'; n.verb = this.atHead() ? 'Stroke' : 'Ride'; n.noMap = true; return this.has ? n : null; }
   get bar() { return this.breath / FLY.breath; }
   get tired() { return this.winded > 0; }
   get help() { return this.n.air ? HELP_AIR : HELP_GROUND; }
   busy() { const B = this.app.combat.boss; return !!(B && B.awake && B.state !== 'free'); }
   // in front of its nose: stroke it; along its side: climb on
-  atHead() { const P = this.app.player, h = this.n.m.headWorld(_a); return Math.hypot(P.pos.x - h.x, P.pos.z - h.z) < 2.5; }
+  atHead() { if (this.n.mood === 'sleep' || this.n.mood === 'lie') return false; const P = this.app.player, h = this.n.m.headWorld(_a); return Math.hypot(P.pos.x - h.x, P.pos.z - h.z) < 2.5; }
   canMount() {
     const n = this.n, P = this.app.player; if (!this.has || this.on || this.busy() || n.air || n.path || P.mode === 'ko' || P.mode === 'swim' || this.app.combat.act || this.petT > 0) return false;
     const c = Math.cos(n.yaw), s = Math.sin(n.yaw), dx = P.pos.x - n.pos.x, dz = P.pos.z - n.pos.z, lx = c * dx - s * dz, lz = s * dx + c * dz;
@@ -135,10 +153,12 @@ export class DragonRiding {
   }
   // ---------- every frame, ridden or not ----------
   update(dt) {
+    this.tale.update(dt);
     const app = this.app, P = app.player, n = this.n; this.t += dt; this.wait = Math.max(0, this.wait - dt); this.winded = Math.max(0, this.winded - dt); this.puffCd = Math.max(0, this.puffCd - dt); if (this.wait <= 0) this.breath = Math.min(FLY.breath, this.breath + FLY.regen * dt);
     P.flyK = damp(P.flyK || 0, this.on ? 1 : 0, this.on ? 2.2 : 3.5, dt); if (!this.on && P.flyK < 0.001) P.flyK = 0;
     if (this.petT > 0) { this.petT -= dt; const h = n.m.headWorld(_a); if (Math.random() < dt * 5) app.fx.one('heal', h.x + rand(-0.6, 0.6), h.y + 0.6, h.z + rand(-0.6, 0.6), 0, 1.1, 0, { life: 1.2, col: [3, 1.3, 1.9] }); if (this.petT <= 0 || P.speed > 1.5 || app.combat.act) this.petEnd(); }
     if (this.on) { if (P.mode === 'ko') this.dismount(true); else if (this.busy()) this.dismount(); }
+    if (!this.on && this.wind.m.visible) this.wind.update(dt, app.camera, n.vel, 0);
     if (this.on || !n.m.root.visible) return;                  // (ridden: drive() moves it, from the hero's update)
     if (this.busy() && !n.brain && !n.path) { const A = app.combat.boss.arena; if (A && Math.hypot(n.pos.x - A.x, n.pos.z - A.z) < A.r + 14) { if (!n.air) n.leap(); this.escort(); } }
     // (far away and nobody looking: no need to move every hair)
@@ -148,10 +168,12 @@ export class DragonRiding {
   petEnd() { this.petT = 0; const P = this.app.player; if (P.forceMode === 'pet') P.forceMode = null; }
   // ---------- ridden (from the hero's update) ----------
   drive(dt, ctl, wish, wl) {
-    const n = this.n; if (this.hop && (this.hop.t += dt) >= this.hop.dur) this.hop = null; if (this.hop) { ctl = false; wl = 0; }
+    const n = this.n; if (this.auto) { if (this.hop && (this.hop.t += dt) >= this.hop.dur) this.hop = null; this.auto(dt); n.finish(dt); n.effects(dt); this.wind.update(dt, this.app.camera, n.vel, n.air ? smooth(24, 52, n.vel.length()) : 0); this.seat(dt); return; }
+    if (this.hop && (this.hop.t += dt) >= this.hop.dur) this.hop = null; if (this.hop) { ctl = false; wl = 0; }
     if (n.air) this.fly(dt, ctl, wish, wl); else this.walk(dt, ctl, wish, wl);
     this.puff(dt, ctl); n.finish(dt); n.effects(dt);
-    if (this.burst > 0) { this.burst -= dt; const f = n.fwd; for (let i = 0; i < 3; i++) this.app.fx.one('mist', n.pos.x + rand(-3, 3), n.pos.y + rand(0, 3), n.pos.z + rand(-3, 3), -f.x * 6 + rand(-3, 3), rand(-6, 1), -f.z * 6 + rand(-3, 3), { life: 1.6, scale: 0.9 }); }
+    this.wind.update(dt, this.app.camera, n.vel, n.air ? smooth(24, 52, this.spd) : 0);
+    if (this.burst > 0) { this.burst -= dt; const f = n.fwd; for (let i = 0; i < 2; i++) n.puffs.add(n.pos.x + rand(-3, 3), n.pos.y + rand(0, 3), n.pos.z + rand(-3, 3), { vx: -f.x * 6 + rand(-4, 4), vy: rand(-8, 1), vz: -f.z * 6 + rand(-4, 4), r1: rand(0.8, 1.9), life: rand(0.9, 1.7) }); }
     this.seat(dt);
   }
   walk(dt, ctl, wish, wl) {
@@ -211,13 +233,13 @@ export class DragonRiding {
     const n = this.n, v = n.vel, vn = v.dot(o); if (vn >= 0) return; v.addScaledVector(o, -vn); const hz = Math.hypot(v.x, v.z), loss = clamp(-vn / Math.max(8, this.spd), 0, 1);
     if (Math.abs(o.y) < 0.75 && hz > 1.5) n.yaw = wrapAngle(n.yaw + wrapAngle(Math.atan2(v.x, v.z) - n.yaw) * Math.min(1, dt * 8)); if (o.y < -0.5) { this.pit = Math.min(this.pit, 0); this.vUp = Math.min(this.vUp, 0); } if (o.y > 0.5) this.pit = Math.max(this.pit, 0);
     this.spd *= 1 - loss * (o.y > 0.5 ? 0.1 : 0.6); this.sideV *= 0.5;
-    if (vn < -13 && this.t - this.bonkT > 0.6) { this.bonkT = this.t; const app = this.app, h = clamp(-vn / 45, 0, 1), P = app.player; for (let i = 0; i < 16; i++) app.fx.one('mist', n.pos.x - o.x * 2 + rand(-1, 1), n.pos.y + STAND + rand(-1, 1), n.pos.z - o.z * 2 + rand(-1, 1), o.x * rand(2, 9) + rand(-3, 3), o.y * 6 + rand(-2, 4), o.z * rand(2, 9) + rand(-3, 3), { life: 1.2, scale: 0.6 }); app.cam.shake(0.2 + h * 0.35); app.bus.emit('dragonBonk', { hard: h, at: n.pos }); P.rig.kick(-0.3); n.gesture('start'); }
+    if (vn < -13 && this.t - this.bonkT > 0.6) { this.bonkT = this.t; const app = this.app, h = clamp(-vn / 45, 0, 1), P = app.player; for (let i = 0; i < 14; i++) n.puffs.add(n.pos.x - o.x * 2 + rand(-1, 1), n.pos.y + STAND + rand(-1, 1), n.pos.z - o.z * 2 + rand(-1, 1), { vx: o.x * rand(2, 10) + rand(-4, 4), vy: o.y * 6 + rand(-2, 5), vz: o.z * rand(2, 10) + rand(-4, 4), r1: rand(0.4, 1.0), life: rand(0.7, 1.3) }); app.cam.shake(0.2 + h * 0.35); app.bus.emit('dragonBonk', { hard: h, at: n.pos }); P.rig.kick(-0.3); n.gesture('start'); }
   }
   // ---------- a burst of cloud ----------
   puff(dt, ctl) {
-    const app = this.app, n = this.n, cam = app.cam; if (ctl && app.input.mhit[0] && this.puffCd <= 0 && this.puffT < 0) { this.puffT = 0; this.puffCd = FLY.puffCd; this.puffed = false; app.bus.emit('dragonBreath', { at: n.pos }); }
+    const app = this.app, n = this.n, cam = app.cam; if (ctl && app.input.mhit[0] && this.puffCd <= 0 && this.puffT < 0) { this.puffT = 0; this.puffCd = FLY.puffCd; this.puffed = false; this.mark = this.seek(); app.bus.emit('dragonBreath', { at: n.pos }); }
     if (this.puffT < 0) return; this.puffT += dt; const t = this.puffT, m = n.m.mouth(_a), d = this.aim(_b); if (t > 0.72) { this.puffT = -1; return; }
-    if (t > 0.1 && t < 0.46) for (let i = 0; i < 4; i++) { const w = 5.5; app.fx.one(i === 3 ? 'star' : 'mist', m.x, m.y, m.z, d.x * 44 + rand(-w, w) + n.vel.x, d.y * 44 + rand(-w, w) + n.vel.y * 0.6, d.z * 44 + rand(-w, w) + n.vel.z, i === 3 ? { life: 0.7, col: [1.3, 2.4, 3.2] } : { life: rand(0.5, 0.9), scale: rand(0.5, 1) }); }
+    if (t > 0.12 && t < 0.42) { this.puffN = (this.puffN || 0) + dt * 62; for (; this.puffN > 1; this.puffN--) { const w = 3.4, v = rand(46, 66); n.puffs.add(m.x + d.x * 0.6, m.y + d.y * 0.6, m.z + d.z * 0.6, { vx: d.x * v + rand(-w, w) + n.vel.x, vy: d.y * v + rand(-w, w) + n.vel.y * 0.7, vz: d.z * v + rand(-w, w) + n.vel.z, r0: 0.25, r1: rand(0.9, 2.1), life: rand(0.5, 0.95), drag: 2.0, up: 1.5 }); if (Math.random() < 0.6) app.fx.one('star', m.x, m.y, m.z, d.x * 40 + rand(-6, 6) + n.vel.x, d.y * 40 + rand(-6, 6), d.z * 40 + rand(-6, 6) + n.vel.z, { life: 0.7, col: [1.3, 2.4, 3.2] }); } }
     if (t > 0.2 && !this.puffed) {
       this.puffed = true; let hits = 0; const C = app.combat, reach = (q, r) => { const x = q.x - m.x, y = q.y - m.y, z = q.z - m.z, l = Math.hypot(x, y, z), f = x * d.x + y * d.y + z * d.z; if (f < -1 || l > FLY.puffR + r) return false; return Math.sqrt(Math.max(0, l * l - f * f)) < 2.2 + f * 0.2 + r; };
       for (const e of C.enemies) { if (!e.alive || e.state === 'dying' || !reach(_c.set(e.pos.x, e.pos.y + (e.top || 2) * 0.5, e.pos.z), e.r || 0.6)) continue; this.hitFoe(e, FLY.puffDmg, d.x, d.z); hits++; }
@@ -225,7 +247,15 @@ export class DragonRiding {
     }
   }
   // where the breath goes: where the camera looks, as far as its neck turns
-  aim(out) { const n = this.n; this.app.cam.dir(out); out.y += 0.06; const f = n.fwd, y = wrapAngle(Math.atan2(out.x, out.z) - n.yaw); if (Math.abs(y) > 1.5) out.set(f.x, -0.12, f.z); return out.normalize(); }
+  aim(out) {
+    const n = this.n, q = this.mark, f = n.fwd; if (q && this.puffT >= 0) { n.m.mouth(_f); const e = q.e; if (q.T) out.copy(q.T.pos).sub(_f); else out.set(e.pos.x, e.pos.y + (e.top || 2) * 0.5, e.pos.z).sub(_f); if (Math.abs(wrapAngle(Math.atan2(out.x, out.z) - n.yaw)) < 1.7) return out.normalize(); }
+    this.app.cam.dir(out); out.y += 0.06; const y = wrapAngle(Math.atan2(out.x, out.z) - n.yaw); if (Math.abs(y) > 1.5) out.set(f.x, -0.12, f.z); return out.normalize();
+  }
+  // the nearest thing to the middle of the picture that the breath can reach
+  seek() {
+    const n = this.n, m = n.m.mouth(_f), c = this.app.cam.dir(_c); let best = null, bs = 0.8; const look = (x, y, z, o) => { const l = Math.hypot(x - m.x, y - m.y, z - m.z); if (l > FLY.puffR - 2) return; const k = ((x - m.x) * c.x + (y - m.y) * c.y + (z - m.z) * c.z) / (l || 1) - l * 0.002; if (k > bs) { bs = k; best = o; } };
+    for (const e of this.app.combat.enemies) if (e.alive && e.state !== 'dying') look(e.pos.x, e.pos.y + (e.top || 2) * 0.5, e.pos.z, { e }); for (const T of this.targets) look(T.pos.x, T.pos.y, T.pos.z, { T }); return best;
+  }
   hitFoe(e, dmg, dx, dz) {
     const app = this.app, C = app.combat, l = Math.hypot(dx, dz) || 1, dir = _c.set(dx / l, 0, dz / l); dmg = Math.max(1, Math.round(dmg * (app.player.dmgK || 1) * rand(0.92, 1.08))); if (!e.hit(dmg, dir, { knock: 15, launch: 8, stagger: 1, element: 'air' })) return;
     const x = e.pos.x, y = e.pos.y + (e.top || 2) * 0.5, z = e.pos.z; app.fx.burst('mist', x, y, z, 6, 4, { scale: 0.5 }); app.fx.burst('star', x, y, z, 8, 6, { col: [1.6, 2.6, 3.2] }); if (C.num) C.num(_d.set(x, y + 0.5, z), String(dmg), 'big'); app.bus.emit('hit', { dmg, big: true, kind: e.kind, steed: true });
@@ -247,7 +277,7 @@ export class DragonRiding {
   mapMarks() { const n = this.n; return this.has && !this.on ? [{ kind: 'dragon', x: n.pos.x, z: n.pos.z, r: 11, name: 'Nimbus', sub: 'Press H to call it' }] : []; }
   // each time Sprig arrives in the Sky Isles (and at a new game)
   enter() {
-    if (this.on) return; const S = this.app.prog, n = this.n; n.friend = this.has; n.m.coat(S.coat || 'dawn'); this.c = null; if (this.petT > 0) this.petEnd();
+    this.tale.enter(); if (this.on) return; const S = this.app.prog, n = this.n; n.friend = this.has; n.m.coat(S.coat || 'dawn'); this.c = null; if (this.petT > 0) this.petEnd();
     if (this.has) { n.m.root.visible = true; n.brain = null; n.path = null; n.air = false; n.state = 'idle'; const s = S.nimbus; if (s) n.place(s.x, s.y, s.z, s.yaw || 0); else if (this.home) n.place(this.home.x, this.home.y, this.home.z, this.home.yaw || 0); n.idleT = 20; const g = n.floor(n.pos.x, n.pos.z, n.pos.y + 2); if (g > VOID) n.pos.y = g; n.finish(0.016); }
   }
 }

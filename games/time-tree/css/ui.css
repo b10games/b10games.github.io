@@ -214,6 +214,7 @@ kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); 
 #titlecard.gold small { color: #ffe3a0; }
 #titlecard.gold b { text-shadow: 0 4px 26px rgba(160, 110, 0, .7), 0 0 2px rgba(0, 0, 0, .8); }
 #titlecard.gold b::after { background: linear-gradient(90deg, transparent, rgba(255, 214, 107, .95), transparent); }
+#titlecard.low { top: auto; bottom: 14vh; } #titlecard.low b { font-size: clamp(34px, 5vw, 72px); }
 #titlecard.thread small { color: #ffe9a0; }
 #titlecard.thread b { text-shadow: 0 4px 26px rgba(150, 105, 10, .75), 0 0 2px rgba(0, 0, 0, .8); }
 #titlecard.thread b::after { background: linear-gradient(90deg, transparent, rgba(255, 226, 140, .95), transparent); }
@@ -252,6 +253,22 @@ kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); 
 .ringsHud.hidden { display: none; }
 .skill.steed { box-shadow: inset 0 0 0 2px rgba(255, 230, 160, .55), 0 0 14px rgba(255, 214, 120, .3), 0 6px 14px rgba(0, 0, 0, .4); }
 /* during a film: how to skip it */
+/* Nimbus's song: four keys, four colours, and how far along they are */
+#songUI { position: fixed; left: 50%; bottom: 16px; transform: translate(-50%, 18px); display: flex; flex-direction: column; align-items: center; gap: 12px; z-index: 8; pointer-events: none; opacity: 0; transition: opacity .35s, transform .45s cubic-bezier(.2, .9, .3, 1.2); }
+#songUI.on { opacity: 1; transform: translate(-50%, 0); }
+#songUI .sSay { min-height: 24px; font: 800 19px var(--ui); color: #fff; letter-spacing: .02em; text-shadow: 0 2px 10px rgba(0, 0, 0, .7), 0 0 2px rgba(0, 0, 0, .8); }
+#songUI .sRow { display: flex; gap: 14px; padding: 12px 16px; border-radius: 48px; background: rgba(12, 14, 34, .34); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .08); transition: box-shadow .25s; }
+#songUI .sRow.mine { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5), 0 0 26px rgba(140, 220, 255, .35); }
+#songUI .sKey { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: rgba(12, 14, 34, .66); box-shadow: inset 0 0 0 3px var(--k), 0 6px 16px rgba(0, 0, 0, .35); transition: transform .14s, background .14s, box-shadow .14s; }
+#songUI .sKey kbd { all: unset; font: 900 22px var(--ui); color: var(--k); transition: color .14s; }
+#songUI .sKey.on { background: var(--k); transform: translateY(-9px) scale(1.16); box-shadow: 0 0 30px var(--k), inset 0 0 0 3px #fff; }
+#songUI .sKey.on kbd { color: #10162b; }
+#songUI .sKey.bad { animation: sBad .34s; opacity: .55; }
+@keyframes sBad { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-7px); } 60% { transform: translateX(6px); } }
+#songUI .sDots { display: flex; align-items: center; gap: 7px; height: 14px; }
+#songUI .sDots b { width: 12px; height: 12px; border-radius: 4px; transform: rotate(45deg); background: rgba(255, 255, 255, .22); box-shadow: 0 1px 5px rgba(0, 0, 0, .5); } #songUI .sDots b.on { background: #ffd66b; }
+#songUI .sDots span { width: 16px; } #songUI .sDots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, .26); box-shadow: 0 1px 5px rgba(0, 0, 0, .5); } #songUI .sDots i.on { background: #9ff4ff; }
+#songUI .sEsc { font: 700 11px var(--ui); color: rgba(255, 255, 255, .55); letter-spacing: .06em; }
 #skipHint { position: fixed; right: 26px; bottom: calc(9vh + 12px); z-index: 8; font: 800 12px var(--ui); color: rgba(255, 255, 255, .55); letter-spacing: .08em; opacity: 0; transition: opacity .5s; pointer-events: none; }
 #skipHint kbd { display: inline-block; min-width: 30px; padding: 2px 6px; margin-right: 6px; border-radius: 6px; background: rgba(255, 255, 255, .14); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .3); font: 900 11px var(--ui); color: #fff; text-align: center; }
 #bars.on.skip #skipHint { opacity: 1; }

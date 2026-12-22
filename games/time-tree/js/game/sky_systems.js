@@ -11,6 +11,7 @@ import { NoCritters } from './stubs.js';
 import { Roc } from '../actors/roc.js';
 import { DragonRiding } from '../actors/dragon.js';
 import './roc_story.js';
+import './nimbus_story.js';
 
 Object.assign(KINDS, SKY_ENEMIES);
 
@@ -25,11 +26,19 @@ class BirdTalk {
   talkTarget(P) { const B = this.bird(); if (!B) return null; const d = Math.hypot(P.x - B.pos.x, P.z - B.pos.z); return d < B.talkR && Math.abs(P.y - B.gy) < 5 ? B.talker() : null; }
 }
 
+// Nimbus, before it is a steed: sing with it, play with it (E close to it)
+class DragonTalk {
+  constructor(app) { this.app = app; this.people = []; }
+  update() {}
+  find() { return null; }
+  talkTarget(P) { const R = this.app.riding, t = R && R.tale; return t && this.app.era === t.era && !this.app.player.ride ? t.talker(P) : null; }
+}
+
 export function skySystems(app, era) {
   const spawner = new Spawner(app, SKY_CAMPS);
   const harps = new Harps(app, era);
   era.shrines = {}; for (const id of HARP_IDS) era.shrines[id] = harps.shrines[id].s;
-  const town = new TownGroup([aerieTown(app, era), templeTown(app, era), new BirdTalk(app)]);
+  const town = new TownGroup([aerieTown(app, era), templeTown(app, era), new BirdTalk(app), new DragonTalk(app)]);
   const sys = {
     town, spawner, critters: new NoCritters(), restore: harps, boss: new Roc(app, era), riding: new DragonRiding(app, era),
     // every time Sprig arrives: the harps, crystals and bridges as the save says; a new game empties the camps

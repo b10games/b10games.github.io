@@ -21,8 +21,9 @@ import { Grass } from './grass.js';
 import { Colliders } from './colliders.js';
 import { buildStormnest, CROWN } from './stormnest.js';
 import { cloudCluster } from './sky.js';
+import { buildRoost, NEST } from './roost_nest.js';
 import { buildPortal } from './portal.js';
-import { buildYoungTree, buildTemple, buildWindharp, buildBridges, buildAerie, buildRookery, buildRoost, buildHollows, buildStorm, buildOrchard, buildCloudRays } from './sky_places.js';
+import { buildYoungTree, buildTemple, buildWindharp, buildBridges, buildAerie, buildRookery, buildHollows, buildStorm, buildOrchard, buildCloudRays } from './sky_places.js';
 
 // patches of Gloom in the first days: the storm, the crystal caves, the ruins, and round each silent windharp
 export const ZONES = {
@@ -89,7 +90,8 @@ export class SkyEra {
     clearAt(DOOR.x, DOOR.z, 12, true); clearGrass(DOOR.x, DOOR.z, 8.5);
     { const [x, z] = T.FLATS.plaza; clearAt(x, z, 118, false); clearAt(x, z, 22, true); }
     { const [x, z] = T.FLATS.temple; clearAt(x, z, 24, true); clearGrass(x, z, 16.5); }
-    { const [x, z] = T.FLATS.roost; clearAt(x, z, 17, true); clearGrass(x, z, 14); }
+    // (the broad top of the Roost stays open grass, for a dragon to play on; the nest itself is all cloud wool)
+    { const [x, z] = T.FLATS.roost; clearAt(x, z, 42, true); clearGrass(NEST.x, NEST.z, 14.6); }
     { const [x, z] = T.FLATS.rookery; clearAt(x, z, 32, false); }
     { const [x, z] = T.FLATS.orchard; clearAt(x, z, 8, true); clearAt(x + 13, z - 6, 8, true); }
     for (const [id] of HARPS) { const I = T.BYID[id]; clearAt(I.x, I.z, 7, true); clearGrass(I.x, I.z, 4); }
@@ -201,9 +203,11 @@ export class SkyEra {
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: DRAFT_VS, fragmentShader: DRAFT_FS, uniforms: Object.assign({ uH: { value: h }, uGloom: { value: 0 } }, U), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending }));
       m.position.set(x, bottom, z); m.renderOrder = 5; this.scene.add(m);
       const em = fx.emitter({ kind: 'mote', x, y: bottom + 4, z, rate: 9, r: r * 0.7, speed: 3, up: 3.5, out: 0.15, dy: h * 0.6, range: 420 });
-      this.drafts.push({ x, z, r, top, bottom, m, em });
+      const D = { x, z, r, top, bottom, m, em }; this.drafts.push(D); if (!T.DRAFT_ON[this.drafts.length - 1]) { m.visible = false; em.rate = 0; }
     }
   }
+  // a column that wakes (or falls asleep): the Wind Stair up to the Roost
+  setDraftOn(i, on) { T.DRAFT_ON[i] = on ? 1 : 0; const D = this.drafts && this.drafts[i]; if (!D) return; D.m.visible = !!on; D.em.rate = on ? 9 : 0; }
   // the Gloom choking (1) or freeing (0) a column of rising air
   setDraftGloom(i, k) {
     T.DRAFT_GLOOM[i] = k; const D = this.drafts && this.drafts[i]; if (!D) return;
