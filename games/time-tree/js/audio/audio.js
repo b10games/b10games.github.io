@@ -9,6 +9,7 @@ import { clamp } from '../core/engine.js';
 const SR = 32000;
 // how loud each sound sits in the mix
 const MIX = {
+  carPass: 0.4,
   swing: 0.4, swingHeavy: 0.52, hit: 0.7, crit: 0.78, poof: 0.46, step: 0.24, jump: 0.26, land: 0.3, landHard: 0.48, dash: 0.38, glide: 0.28,
   slam: 0.72, roots: 0.58, snap: 0.42, charge: 0.38, charged: 0.42, parry: 0.58, hurt: 0.52, drink: 0.48, pickup: 0.34, loot: 0.36,
   seedFound: 0.62, plant: 0.52, restore: 0.85, rune: 0.4, rest: 0.55, questStart: 0.55, questDone: 0.7, questStep: 0.4, discover: 0.5,
@@ -23,7 +24,7 @@ const WET = { restore: 0.5, choir: 0.55, seedFound: 0.45, roar: 0.4, crash: 0.35
   questStart: 0.3, bladeWake: 0.45, rest: 0.4, discover: 0.45, wake: 0.45, bird: 0.4, owl: 0.55, travel: 0.4, arrive: 0.4, portalWake: 0.5, timeRush: 0.3, timeArrive: 0.5, collapse: 0.35, slam: 0.25, growl: 0.3,
   victory: 0.35, harpPluck: 0.45, ariaStart: 0.45, ariaSet: 0.45, harpSing: 0.5, songOfIsles: 0.55, bolt: 0.45, screech: 0.3, gust: 0.25, fallAway: 0.35, rune: 0.4, sparkle: 0.35, whistle: 0.35, anvil: 0.3, step: 0.04, hoof: 0.08, blip: 0.05, click: 0, tab: 0, book: 0.05 };
 // how far (in semitones) each copy may drift, so repeats sound alive
-const JIT = { zap: 1, screech: 1.2, clang: 0.8, curl: 1.2, roll: 0.6, fallAway: 1.5, hit: 1, step: 1.6, hoof: 1.2, swing: 0.8, swingHeavy: 0.5, land: 0.8, snap: 1.2, poof: 0.7, splash: 0.8, chitter: 1.8, snarl: 1.2, pop: 2, click: 0.6, bird: 1.5, crit: 0.4, jump: 0.8, dash: 0.6, tab: 1, snort: 1 };
+const JIT = { carPass: 2, zap: 1, screech: 1.2, clang: 0.8, curl: 1.2, roll: 0.6, fallAway: 1.5, hit: 1, step: 1.6, hoof: 1.2, swing: 0.8, swingHeavy: 0.5, land: 0.8, snap: 1.2, poof: 0.7, splash: 0.8, chitter: 1.8, snarl: 1.2, pop: 2, click: 0.6, bird: 1.5, crit: 0.4, jump: 0.8, dash: 0.6, tab: 1, snort: 1 };
 // at most this many copies at once (the oldest is cut short)
 const CAP = { step: 2, hoof: 3, hit: 4, blip: 1, pickup: 3, poof: 3, bird: 2, chitter: 2, swing: 2, rune: 3, loot: 2 };
 // big sounds make the music step back for a moment: [how low, for how long]
@@ -39,7 +40,8 @@ const chord = (s) => { const m = s.match(/^([A-G][b#]?)(m?)$/); return { r: ROOT
 const PROG = {
   title: ['D', 'Bm', 'G', 'A'], day: ['D', 'E', 'Bm', 'G'], night: ['Bm', 'G', 'D', 'A'], village: ['D', 'G', 'A', 'D'],
   gloom: ['Dm', 'Bb', 'Dm', 'A'], combat: ['Dm', 'Bb', 'C', 'A'], boss: ['Dm', 'Bb', 'Gm', 'A'], dark: ['Dm', 'Eb', 'Dm', 'A'], film: ['D', 'Bm', 'G', 'A'],
-  sky: ['G', 'A', 'D', 'Bm'], skynight: ['Bm', 'G', 'D', 'A'], aerie: ['D', 'A', 'G', 'D'], tunnel: ['D', 'G', 'E', 'A']
+  sky: ['G', 'A', 'D', 'Bm'], skynight: ['Bm', 'G', 'D', 'A'], aerie: ['D', 'A', 'G', 'D'], tunnel: ['D', 'G', 'E', 'A'],
+  city: ['Bm', 'G', 'D', 'A'], citynight: ['Dm', 'Bb', 'F', 'C'], market: ['G', 'A', 'F#m', 'Bm'], citygloom: ['Dm', 'Eb', 'Dm', 'A']
 };
 const D_MAJ = [0, 2, 4, 6, 7, 9, 11], D_MIN = [0, 2, 3, 5, 7, 8, 10];
 const D_PENTA = [0, 2, 4, 7, 9, 12, 14];   // (the Sky Isles: open, airy, nothing that clashes)
@@ -61,9 +63,14 @@ const MOODS = {
   skynight: { bpm: 64, scale: D_PENTA, mix: { pad: 0.55, bell: 0.65, harp: 0.3, choir: 0.2, bass: 0.3 }, harp: [0, _, _, _, _, _, 3, _, _, _, _, _, 5, _, _, _] },
   aerie:   { bpm: 92, scale: D_PENTA, mix: { lute: 0.65, flute: 0.6, bell: 0.3, frame: 0.3, shaker: 0.22, bass: 0.45, pad: 0.25 } },
   // the time tunnel: a rush of arpeggios and voices
-  tunnel:  { bpm: 100, scale: D_MAJ, mix: { pad: 0.75, harp: 0.6, choir: 0.4, bell: 0.45, strings: 0.35, bass: 0.4, cymbal: 0.3 }, harp: [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 5, 4, 3] }
+  tunnel:  { bpm: 100, scale: D_MAJ, mix: { pad: 0.75, harp: 0.6, choir: 0.4, bell: 0.45, strings: 0.35, bass: 0.4, cymbal: 0.3 }, harp: [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 5, 4, 3] },
+  // Neon City: synths and a drum machine (by day bright arpeggios, at night a slower tune, the night market dances)
+  city:    { bpm: 100, scale: D_MAJ, mix: { pad: 0.4, arp: 0.6, sub: 0.55, dkick: 0.5, clap: 0.32, hat: 0.3, bell: 0.12 }, arp: [0, 1, 2, 3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 2, 3] },
+  citynight: { bpm: 88, scale: D_MIN, mix: { pad: 0.55, arp: 0.38, sub: 0.5, dkick: 0.4, clap: 0.24, hat: 0.22, lead: 0.4 }, arp: [0, _, 2, _, 1, _, 3, _, 0, _, 2, _, 4, _, 3, _] },
+  market:  { bpm: 108, scale: D_MAJ, mix: { arp: 0.52, sub: 0.6, dkick: 0.6, clap: 0.42, hat: 0.4, lead: 0.36, pad: 0.25 }, arp: [0, 2, 1, 3, 2, 4, 3, 1, 0, 2, 1, 3, 4, 3, 2, 1] },
+  citygloom: { bpm: 70, scale: D_MIN, mix: { pad: 0.55, sub: 0.45, bell: 0.25, choir: 0.2, arp: 0.18 }, arp: [0, _, _, _, _, _, 1, _, _, _, _, _, 2, _, _, _] }
 };
-const PARTS = ['pad', 'harp', 'flute', 'bell', 'bass', 'lute', 'frame', 'shaker', 'kick', 'taiko', 'strings', 'brass', 'choir', 'cymbal'];
+const PARTS = ['pad', 'harp', 'flute', 'bell', 'bass', 'lute', 'frame', 'shaker', 'kick', 'taiko', 'strings', 'brass', 'choir', 'cymbal', 'arp', 'lead', 'sub', 'dkick', 'clap', 'hat'];
 // rhythms (16 steps a bar)
 const RHY = {
   bass: { day: [[0, 'r', 8], [8, 'f', 8]], title: [[0, 'r', 16]], night: [[0, 'r', 16]], village: [[0, 'r', 4], [6, 'f', 2], [8, 'r', 4], [12, 'o', 4]], gloom: [[0, 'r', 16]],
@@ -71,6 +78,11 @@ const RHY = {
     sky: [[0, 'r', 8], [8, 'f', 8]], skynight: [[0, 'r', 16]], aerie: [[0, 'r', 4], [6, 'f', 2], [8, 'r', 4], [12, 'o', 4]], tunnel: [[0, 'r', 8], [8, 'f', 8]] },
   frame: { village: [[0, 0.8], [6, 0.5], [8, 0.7], [14, 0.4]], aerie: [[0, 0.7], [8, 0.6], [12, 0.35]], combat: [[0, 1], [3, 0.6], [6, 0.7], [8, 0.9], [11, 0.6], [14, 0.7]], boss: [[0, 1], [2, 0.5], [4, 0.7], [6, 0.5], [8, 0.9], [10, 0.5], [12, 0.7], [14, 0.6]] },
   kick: { combat: [[0, 1], [8, 0.8]], boss: [[0, 1], [6, 0.6], [8, 0.9], [14, 0.5]] },
+  sub: { city: [[0, 'r', 2], [2, 'r', 2], [4, 'o', 2], [6, 'r', 2], [8, 'r', 2], [10, 'r', 2], [12, 'o', 2], [14, 'f', 2]], citynight: [[0, 'r', 6], [6, 'r', 2], [8, 'r', 6], [14, 'f', 2]],
+    market: [[0, 'r', 2], [2, 'o', 2], [4, 'r', 2], [6, 'o', 2], [8, 'r', 2], [10, 'o', 2], [12, 'f', 2], [14, 'o', 2]], citygloom: [[0, 'r', 16]] },
+  dkick: { city: [[0, 1], [8, 0.85]], citynight: [[0, 1], [10, 0.6]], market: [[0, 1], [4, 0.85], [8, 1], [12, 0.85]] },
+  clap: { city: [[4, 0.8], [12, 0.8]], citynight: [[12, 0.8]], market: [[4, 0.8], [12, 0.8]] },
+  hat: { city: [2, 6, 10, 14], citynight: [2, 6, 10, 14], market: [0, 2, 4, 6, 8, 10, 12, 14] },
   taiko: { boss: [[0, 1], [3, 0.55], [8, 0.85], [11, 0.55]], dark: [[0, 0.8]] },
   shaker: { village: [0, 2, 4, 6, 8, 10, 12, 14], aerie: [2, 6, 10, 14], combat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
   strings: { tunnel: [0, 0, 1, 0, 2, 0, 1, 0, 3, 0, 2, 0, 1, 0, 2, 0], combat: [0, 0, 2, 0, 3, 0, 2, 0, 0, 0, 2, 0, 3, 2, 1, 0], boss: [0, 0, 3, 0, 0, 2, 0, 3, 0, 0, 3, 0, 4, 3, 2, 1] }
@@ -83,7 +95,7 @@ const TUNES = [
   [[2, 2], [4, 2], [6, 2], [8, 8], [18, 2], [20, 2], [22, 2], [24, 8]]
 ];
 const midiRate = (m, base) => Math.pow(2, (m - base) / 12);
-const BASES = { i_harp: [50, 62, 74], i_lute: [50, 62, 74], i_bass: [38, 50], i_flute: [62, 74, 86], i_pad: [50, 62], i_choir: [57, 69], i_bell: [74, 86], i_strings: [38, 50], i_brass: [50, 62] };
+const BASES = { i_arp: [62, 74], i_lead: [62, 74, 86], i_sub: [38, 50], i_harp: [50, 62, 74], i_lute: [50, 62, 74], i_bass: [38, 50], i_flute: [62, 74, 86], i_pad: [50, 62], i_choir: [57, 69], i_bell: [74, 86], i_strings: [38, 50], i_brass: [50, 62] };
 function rng(seed) { let s = (seed | 0) || 0x2545f491; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
 
 export class AudioSys {
@@ -256,9 +268,10 @@ class Music {
     const P = app.player.pos;
     const fight = app.combat && app.combat.enemies.some(e => e.alive && e.aggro && e.state !== 'dying' && Math.hypot(e.pos.x - P.x, e.pos.z - P.z) < 45);
     if (fight) this.combatT = 6; if (this.combatT > 0) return 'combat';
-    const gloom = app.era.corrAt(P.x, P.z); if (gloom > 0.45) return 'gloom';
+    const E = app.era, sky = E.id === 'sky', city = E.id === 'city', v = E.musicVillage || (E.T && E.T.P ? E.T.P.village : null);
+    const gloom = E.corrAt(P.x, P.z); if (gloom > (city ? 0.6 : 0.45)) return city ? 'citygloom' : 'gloom';
     const night = app.sky.night || 0;
-    const E = app.era, sky = E.id === 'sky', v = E.musicVillage || (E.T && E.T.P ? E.T.P.village : null);
+    if (city) return v && Math.hypot(P.x - v.x, P.z - v.z) < 170 ? 'market' : night > 0.55 ? 'citynight' : 'city';
     if (v && Math.hypot(P.x - v.x, P.z - v.z) < 150 && night < 0.5) return sky ? 'aerie' : 'village';
     return night > 0.55 ? (sky ? 'skynight' : 'night') : (sky ? 'sky' : 'day');
   }
@@ -315,6 +328,9 @@ class Music {
     }
     // bass
     const BR = RHY.bass[mood]; if (BR && on('bass')) for (const [st, kind, len] of BR) if (st === s) { const r = 38 + ((C.r % 12) + 12) % 12, m = kind === 'f' ? r + 7 : kind === 'o' ? r + 12 : r; this.note('i_bass', m > 49 ? m - 12 : m, t, sp * len, 0.6, 'bass'); }
+    // the synth bass and arpeggios (Neon City)
+    const SB = RHY.sub[mood]; if (SB && on('sub')) for (const [st, kind, len] of SB) if (st === s) { const r = 38 + ((C.r % 12) + 12) % 12, m = kind === 'f' ? r + 7 : kind === 'o' ? r + 12 : r; this.note('i_sub', m > 49 ? m - 12 : m, t, sp * len * 0.9, 0.55, 'sub'); }
+    if (M.arp && on('arp')) { const i = M.arp[s]; if (i !== null && i !== undefined) { const T = tones(50, 62, 86); this.note('i_arp', T[Math.min(T.length - 1, i + 1)], t, sp * 1.7, 0.34, 'arp'); } }
     // harp
     if (M.harp && on('harp')) { const i = M.harp[s]; if (i !== null && i !== undefined) { const T = tones(50, 57, 81); const m = T[Math.min(T.length - 1, i + 1)]; this.note('i_harp', m, t, 0, 0.42, 'harp'); } }
     // lute strums (village)
@@ -322,19 +338,21 @@ class Music {
     // bells (night, gloom)
     if (on('bell')) { const R = rng(bar * 31 + s * 7 + 3); if ((s === 0 || s === 6 || s === 10) && R() < (mood === 'night' ? 0.7 : 0.4)) { const T = tones(50, 74, 88); this.note('i_bell', T[Math.floor(R() * T.length)], t, 0, 0.3, 'bell'); } }
     // the flute's tune: two bars on, two bars off
-    if (on('flute') && bar % 4 < 2) {
+    const lead = on('lead');
+    if ((on('flute') || lead) && bar % 4 < 2) {
       const tune = TUNES[Math.floor(bar / 4) % TUNES.length], at = (bar % 2) * 16 + s;
       for (const [st, len] of tune) if (st === at) {
         const R = rng(Math.floor(bar / 4) * 97 + st), strong = st % 8 === 0, Cn = st + len > 16 && bar % 2 === 0 ? C : C;
         let m;
         if (strong || R() < 0.5) { const T = tones(50, 69, 86); m = T[Math.floor(R() * T.length)]; }
         else { const sc = M.scale, deg = Math.floor(R() * 7); m = 74 + sc[deg] + (R() < 0.3 ? 12 : 0); }
-        this.lastFlute = m; this.note('i_flute', m, t, sp * len * 0.95, 0.32, 'flute');
+        this.lastFlute = m; this.note(lead ? 'i_lead' : 'i_flute', m, t, sp * len * 0.95, lead ? 0.26 : 0.32, lead ? 'lead' : 'flute');
       }
     }
     // drums
-    for (const [inst, part] of [['i_frame', 'frame'], ['i_kick', 'kick'], ['i_taiko', 'taiko']]) { const R = RHY[part] && RHY[part][mood]; if (R && on(part)) for (const [st, v] of R) if (st === s && (part !== 'taiko' || mood !== 'dark' || bar % 2 === 0)) this.hit(inst, t, v * 0.7, part); }
+    for (const [inst, part] of [['i_frame', 'frame'], ['i_kick', 'kick'], ['i_taiko', 'taiko'], ['i_dkick', 'dkick'], ['i_clap', 'clap']]) { const R = RHY[part] && RHY[part][mood]; if (R && on(part)) for (const [st, v] of R) if (st === s && (part !== 'taiko' || mood !== 'dark' || bar % 2 === 0)) this.hit(inst, t, v * 0.7, part); }
     const SH = RHY.shaker[mood]; if (SH && on('shaker') && SH.includes(s)) this.hit('i_shaker', t, s % 4 === 2 ? 0.5 : 0.3, 'shaker');
+    const HT = RHY.hat[mood]; if (HT && on('hat') && HT.includes(s)) this.hit('i_hat', t, s % 4 === 2 ? 0.55 : 0.32, 'hat');
     // the strings' running figure (fights)
     const ST = RHY.strings[mood]; if (ST && on('strings')) { const T = tones(38, 38, 57); const m = T[Math.min(T.length - 1, ST[s])]; this.note('i_strings', m, t, 0, s % 4 === 0 ? 0.42 : 0.3, 'strings'); }
   }
@@ -344,7 +362,8 @@ class Music {
 class Ambience {
   constructor(A) {
     this.A = A; this.ctx = A.ctx; this.loops = {}; this.t = 0; this.birdT = 2; this.owlT = 10;
-    for (const n of ['amb_wind', 'amb_leaves', 'amb_water', 'amb_fall', 'amb_crickets', 'amb_gloom']) if (A.bufs[n]) this.ready(n);
+    this.carT = 3;
+    for (const n of ['amb_wind', 'amb_leaves', 'amb_water', 'amb_fall', 'amb_crickets', 'amb_gloom', 'amb_city']) if (A.bufs[n]) this.ready(n);
   }
   ready(name) {
     if (this.loops[name]) return;
@@ -374,15 +393,21 @@ class Ambience {
       const pan = (wx || wz) ? this.panOf(P.x + wx, P.z + wz) : 0;
       this.level('amb_water', k * clamp(wN / 6, 0, 1) * 0.5, pan);
       this.level('amb_fall', k * clamp(1 - fd / 260, 0, 1) * 0.8, F ? this.panOf(F.x, F.z) : 0);
-      this.level('amb_crickets', k * night * (1 - (env.gloom || 0)) * 0.13);
+      const city = E.id === 'city';
+      this.level('amb_crickets', k * night * (1 - (env.gloom || 0)) * 0.13 * (city ? clamp((env.leaves || 0) * 2, 0, 1) : 1));
+      this.level('amb_city', city ? k * (0.32 + alt * 0.12) * (1 - (env.leaves || 0) * 0.8) : 0);
+      this.city = city;
       this.level('amb_gloom', k * clamp((env.gloom || 0) * 1.3, 0, 1) * 0.55);
       this.night = night; this.leaves = env.leaves || 0; this.gloom = env.gloom || 0; this.k = k;
     }
     // birds by day, the odd owl at night (somewhere around, not too close)
     if (this.birdT <= 0) {
       this.birdT = 1.5 + Math.random() * 4.5;
-      if ((this.night || 0) < 0.4 && (this.gloom || 0) < 0.3) { const a = Math.random() * Math.PI * 2, r = 18 + Math.random() * 40; A.play('bird', { at: { x: P.x + Math.cos(a) * r, y: Math.max(E.T.height(P.x, P.z), P.y - 6) + 8 + Math.random() * 10, z: P.z + Math.sin(a) * r }, vol: (this.k || 1) * (0.6 + (this.leaves || 0) * 0.6), bus: A.amb }); }
+      if ((this.night || 0) < 0.4 && (this.gloom || 0) < 0.3 && (!this.city || (this.leaves || 0) > 0.2)) { const a = Math.random() * Math.PI * 2, r = 18 + Math.random() * 40; A.play('bird', { at: { x: P.x + Math.cos(a) * r, y: Math.max(E.T.height(P.x, P.z), P.y - 6) + 8 + Math.random() * 10, z: P.z + Math.sin(a) * r }, vol: (this.k || 1) * (0.6 + (this.leaves || 0) * 0.6), bus: A.amb }); }
     }
+    // flying cars going over (Neon City)
+    this.carT -= dt;
+    if (this.carT <= 0) { this.carT = 2.5 + Math.random() * 5; if (this.city && !title) { const a = Math.random() * Math.PI * 2, r = 30 + Math.random() * 50; A.play('carPass', { at: { x: P.x + Math.cos(a) * r, y: P.y + 30 + Math.random() * 30, z: P.z + Math.sin(a) * r }, vol: (this.k || 1) * 0.9, bus: A.amb }); } }
     if (this.owlT <= 0) { this.owlT = 14 + Math.random() * 20; if ((this.night || 0) > 0.6 && (this.leaves || 0) > 0.25) { const a = Math.random() * Math.PI * 2; A.play('owl', { at: { x: P.x + Math.cos(a) * 45, y: E.T.height(P.x, P.z) + 12, z: P.z + Math.sin(a) * 45 }, bus: A.amb }); } }
   }
   panOf(x, z) { return this.A.space({ x, y: this.A.app.camera.position.y, z }).pan; }

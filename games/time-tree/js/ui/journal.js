@@ -161,6 +161,7 @@ export class Journal {
     if (this.legendDone !== E.id) {
       this.legendDone = E.id;
       const L = E.id === 'sky' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['harpOn', 'Singing harp (travel)'], ['harp', 'Silent Windharp'], ['camp', 'Gloom creatures'], ['pin', 'Your pin']]
+        : E.id === 'city' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['lift', 'Grav-lift (up to a roof)'], ['train', 'Maglev station'], ['lab', 'Kade Labs'], ['pin', 'Your pin']]
         : [['hero', 'Sprig'], ['quest', 'Quest'], ['shrineHealed', 'Healed shrine (travel)'], ['shrine', 'Shrine in the Gloom'], ['camp', 'Gloom creatures'], ['steed', 'Glimmerhorn'], ['pin', 'Your pin']];
       $('jmLegend').innerHTML = L.map(([k, n]) => `<div><canvas data-g="${k}" width="44" height="44"></canvas><span>${n}</span></div>`).join('');
       $('jmLegend').querySelectorAll('canvas').forEach(c => { const x = c.getContext('2d'); const k = c.dataset.g; glyph(x, k === 'shrineHealed' ? 'shrine' : k, 22, 22, 13, { healed: k === 'shrineHealed', rot: 0 }); });
@@ -477,7 +478,7 @@ export function glyph(ctx, kind, x, y, s, o = {}) {
       break;
     }
     default: {
-      const P = { nest: ['#e8dcc8', '#5a3a2a'], portal: ['#c8ffd8', '#13582e'], harp: ['#eaf4ff', '#2a4a7a'], harpOn: ['#fff2b0', '#7a5410'], stump: ['#b0804e', '#3a2410'], ruins: ['#d4d0c4', '#4a463c'], fall: ['#bfeeff', '#1a5a8a'], isle: ['#f4dc96', '#6a5420'], farm: ['#ffe08a', '#7a5a10'], cave: ['#6a6070', '#1a141e'], vortex: ['#6a2aa8', '#1c0830'] }[kind] || ['#eee', '#333'];
+      const P = { nest: ['#e8dcc8', '#5a3a2a'], portal: ['#c8ffd8', '#13582e'], harp: ['#eaf4ff', '#2a4a7a'], harpOn: ['#fff2b0', '#7a5410'], stump: ['#b0804e', '#3a2410'], ruins: ['#d4d0c4', '#4a463c'], fall: ['#bfeeff', '#1a5a8a'], isle: ['#f4dc96', '#6a5420'], farm: ['#ffe08a', '#7a5a10'], cave: ['#6a6070', '#1a141e'], vortex: ['#6a2aa8', '#1c0830'], lift: ['#b8ffe6', '#0c5a44'], train: ['#d8ecff', '#1a3a7a'], lab: ['#e8fff0', '#1c6a3a'], wheel: ['#ffd0f0', '#7a1a5a'] }[kind] || ['#eee', '#333'];
       token(ctx, s, P[0], P[1]); ctx.shadowColor = 'transparent'; ctx.fillStyle = P[1]; ctx.strokeStyle = P[1]; ctx.lineWidth = Math.max(1.4, s * 0.15);
       if (kind === 'stump') { ctx.beginPath(); ctx.ellipse(0, 0, s * 0.42, s * 0.3, 0, 0, TAU); ctx.fill(); }
       else if (kind === 'ruins') { for (const dx of [-0.35, 0, 0.35]) ctx.fillRect(dx * s - s * 0.08, -s * 0.4, s * 0.16, s * 0.8); }
@@ -487,6 +488,10 @@ export function glyph(ctx, kind, x, y, s, o = {}) {
       else if (kind === 'nest') { ctx.beginPath(); ctx.ellipse(0, s * 0.15, s * 0.5, s * 0.24, 0, 0, TAU); ctx.stroke(); for (const dx of [-0.16, 0.16]) { ctx.beginPath(); ctx.ellipse(dx * s, -s * 0.05, s * 0.15, s * 0.2, 0, 0, TAU); ctx.fillStyle = '#fff4dc'; ctx.fill(); ctx.stroke(); } }
       else if (kind === 'isle') { ctx.beginPath(); ctx.arc(0, -s * 0.1, s * 0.3, 0, TAU); ctx.fillStyle = '#3a9a4a'; ctx.fill(); }
       else if (kind === 'farm') { ctx.beginPath(); ctx.moveTo(0, s * 0.5); ctx.lineTo(0, -s * 0.5); for (let i = 0; i < 3; i++) { ctx.moveTo(0, -s * 0.3 + i * s * 0.25); ctx.lineTo(-s * 0.3, -s * 0.5 + i * s * 0.25); ctx.moveTo(0, -s * 0.3 + i * s * 0.25); ctx.lineTo(s * 0.3, -s * 0.5 + i * s * 0.25); } ctx.stroke(); }
+      else if (kind === 'lift') { ctx.beginPath(); ctx.moveTo(0, -s * 0.55); ctx.lineTo(s * 0.34, -s * 0.12); ctx.lineTo(-s * 0.34, -s * 0.12); ctx.closePath(); ctx.fill(); ctx.fillRect(-s * 0.12, -s * 0.14, s * 0.24, s * 0.62); }
+      else if (kind === 'train') { ctx.beginPath(); ctx.roundRect(-s * 0.36, -s * 0.45, s * 0.72, s * 0.7, s * 0.18); ctx.fill(); ctx.fillStyle = '#d8ecff'; ctx.fillRect(-s * 0.24, -s * 0.32, s * 0.48, s * 0.24); ctx.fillStyle = P[1]; ctx.beginPath(); ctx.moveTo(-s * 0.3, s * 0.5); ctx.lineTo(-s * 0.15, s * 0.28); ctx.moveTo(s * 0.3, s * 0.5); ctx.lineTo(s * 0.15, s * 0.28); ctx.stroke(); }
+      else if (kind === 'lab') { ctx.beginPath(); ctx.moveTo(-s * 0.12, -s * 0.5); ctx.lineTo(s * 0.12, -s * 0.5); ctx.lineTo(s * 0.12, -s * 0.1); ctx.lineTo(s * 0.4, s * 0.45); ctx.lineTo(-s * 0.4, s * 0.45); ctx.lineTo(-s * 0.12, -s * 0.1); ctx.closePath(); ctx.fill(); }
+      else if (kind === 'wheel') { ctx.beginPath(); ctx.arc(0, -s * 0.05, s * 0.4, 0, TAU); ctx.stroke(); for (let q = 0; q < 4; q++) { const a = q / 4 * Math.PI; ctx.beginPath(); ctx.moveTo(Math.cos(a) * s * 0.4, -s * 0.05 + Math.sin(a) * s * 0.4); ctx.lineTo(-Math.cos(a) * s * 0.4, -s * 0.05 - Math.sin(a) * s * 0.4); ctx.stroke(); } }
       else if (kind === 'cave') { ctx.beginPath(); ctx.moveTo(-s * 0.45, s * 0.4); ctx.lineTo(-s * 0.45, 0); ctx.arc(0, 0, s * 0.45, Math.PI, 0); ctx.lineTo(s * 0.45, s * 0.4); ctx.closePath(); ctx.fill(); }
       if (o.sealed && (kind === 'harp')) { ctx.fillStyle = '#7a3ac8'; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.3; ctx.beginPath(); ctx.moveTo(Math.cos(a - 0.18) * s * 0.92, Math.sin(a - 0.18) * s * 0.92); ctx.lineTo(Math.cos(a) * s * 1.42, Math.sin(a) * s * 1.42); ctx.lineTo(Math.cos(a + 0.18) * s * 0.92, Math.sin(a + 0.18) * s * 0.92); ctx.fill(); } }
       if (kind === 'vortex') { ctx.strokeStyle = '#e0b0ff'; ctx.beginPath(); for (let i = 0; i < 40; i++) { const a = i * 0.42, r = s * 0.06 + i * s * 0.012; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.stroke(); }

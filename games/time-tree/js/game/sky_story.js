@@ -235,7 +235,7 @@ Object.assign(QUESTS, {
       { id: 'storm', text: 'Fly into the eye of the storm over *Stormcrown* and take the last *Aria Crystal*', where: g => crystalAt('aria-storm')(g) || [940, -470], check: g => !!(g.prog.opened && g.prog.opened['aria-storm']) },
       { id: 'song', text: 'Make all five Windharps sing', where: silentHarp, check: g => singing(g) >= 5 },
       { id: 'wren', text: 'Tell *Elder Wren* the isles are singing again', where: npc('wren') }
-    ], reward: { amber: 150, items: { dew: 3 } } },
+    ], reward: { amber: 150, items: { dew: 3 } }, next: 'future' },
   // ---------- jobs ----------
   kites: { kind: 'side', era: 'sky', title: 'Tails for Kites', giver: 'corra', desc: 'Corra the kite maker needs Gale Feathers for her kites\' tails.',
     steps: [

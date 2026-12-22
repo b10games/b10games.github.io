@@ -99,8 +99,23 @@ export async function buildMapArt(info, onProgress) {
   c.setLineDash([5, 5]); c.lineWidth = 2.6; c.strokeStyle = 'rgba(255, 238, 196, 0.9)';
   for (const road of info.roads) { c.beginPath(); road.pts.forEach((p, i) => { if (i) c.lineTo(X(p[0]), X(p[1])); else c.moveTo(X(p[0]), X(p[1])); }); c.stroke(); }
   c.setLineDash([]);
+  // a city's blocks: the shadow of each building (longer for a taller one), its roof, the tower standing on
+  // it, and a thin line of its neon
+  const blocks = (info.houses || []).filter(h => h.kind === 'block');
+  if (blocks.length) {
+    c.fillStyle = 'rgba(14, 8, 34, 0.42)';
+    for (const h of blocks) { const o = clamp(h.h * 0.05, 0.8, 16) * k; c.fillRect(X(h.x - h.hx) + o * 0.7, X(h.z - h.hz) + o, h.hx * 2 * k, h.hz * 2 * k); }
+    for (const h of blocks) {
+      const x = X(h.x - h.hx), y = X(h.z - h.hz), w = h.hx * 2 * k, d = h.hz * 2 * k;
+      c.fillStyle = shade(h.col, 0.78); c.fillRect(x, y, w, d);
+      if (h.thx < h.hx - 0.5 || h.thz < h.hz - 0.5) { c.fillStyle = shade(h.col, 1.08); c.fillRect(X(h.tx - h.thx), X(h.tz - h.thz), h.thx * 2 * k, h.thz * 2 * k); }
+      else { c.fillStyle = shade(h.col, 1.0); c.fillRect(x + 1, y + 1, Math.max(0, w - 2), Math.max(0, d - 2)); }
+      if (h.neon) { c.strokeStyle = h.neon; c.globalAlpha = 0.75; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, d - 1); c.globalAlpha = 1; }
+    }
+  }
   // the houses of Mossbrook: little roofs
   for (const h of info.houses || []) {
+    if (h.kind === 'block') continue;
     c.save(); c.translate(X(h.x), X(h.z)); c.rotate(-h.ry);
     c.shadowColor = 'rgba(0, 0, 0, .35)'; c.shadowBlur = 2; c.shadowOffsetX = 1; c.shadowOffsetY = 1.4;
     if (h.kind === 'gable') {

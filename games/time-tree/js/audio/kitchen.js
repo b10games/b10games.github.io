@@ -293,6 +293,21 @@ const S = {
   i_shaker: (r) => mul(hp(noise(0.12, r), 5200), ahd(0.012, 0.012, 0.04)),
   i_rim: (r) => mix(0.1, [[modes(0.1, 1700, [[1, 0.5, 0.03], [2.5, 0.3, 0.02]]), 0, 1], [mul(hp(noise(0.1, r), 3000), ad(0.0005, 0.008)), 0, 0.4]]),
   i_cymbal: (r) => mul(hp(noise(2.2, r), 5500), swell(1.6, 0.4, 3)),
+  // ---------- Neon City's synths and drum machine ----------
+  // a bright pluck for the arpeggios: two detuned saws through a filter that closes fast
+  i_arp: (r, v) => { const m = [62, 74][v]; return mul(lp(saws(0.7, midi(m), r, 2, 0.007), pts([[0, 4200], [0.08, 1600], [0.5, 500]], true), 1.4), ad(0.002, 0.45)); },
+  // a soft lead with a slow vibrato (the night tunes)
+  i_lead: (r, v) => { const m = [62, 74, 86][v], f = midi(m); return mul(lp(add(osc(2.2, f, 'square', { vib: 0.008, vr: 5, vd: 0.35 }), osc(2.2, f * 1.004, 'saw', { vib: 0.008, vr: 5, vd: 0.35 }), 0, 0.6), 2600, 0.9), ahr(0.025, 1.7, 0.4)); },
+  // a round synth bass
+  i_sub: (r, v) => { const m = [38, 50][v], f = midi(m); return mul(add(lp(saws(1.0, f, r, 2, 0.004), pts([[0, 1400], [0.2, 420]], true), 1.2), osc(1.0, f), 0, 0.6), ad(0.004, 0.6)); },
+  i_hat: (r) => mul(hp(noise(0.09, r), 7400), ad(0.0008, 0.045)),
+  i_clap: (r) => { const out = buf(0.4); for (const at of [0, 0.011, 0.023]) add(out, mul(bp(noise(0.06, r), 1500, 1.1), ad(0.0005, 0.018)), at, 0.8); add(out, mul(bp(noise(0.4, r), 1300, 0.9), ad(0.002, 0.16)), 0.03, 0.5); return out; },
+  i_dkick: (r) => mix(0.5, [[thump(0.5, 150, 44, 0.28), 0, 1], [mul(hp(noise(0.5, r), 2400), ad(0.0005, 0.006)), 0, 0.35]]),
+  // a flying car going by overhead
+  carPass: (r) => { const d = 2.2, sw = pts([[0, 380], [1.0, 1500], [2.2, 300]], true); return mix(d, [[mul(bp(noise(d, r, 'pink'), sw, 1.6), ahr(0.9, 0.15, 1.1)), 0, 1], [mul(lp(osc(d, pts([[0, 210], [1.0, 236], [2.2, 180]], true), 'saw'), 700), ahr(0.9, 0.15, 1.1)), 0, 0.22]]); },
+  // the city's hum: far traffic, the deep thrum of the towers, the hiss of the air lanes
+  amb_city: (r) => { const d = 9.5, g = t => 0.6 + 0.25 * Math.sin(TAU * 0.13 * t) + 0.15 * Math.sin(TAU * 0.31 * t + 2);
+    return loopify(norm(mix(d, [[mul(lp(noise(d, r, 'pink'), t => 300 + 160 * g(t)), g), 0, 1], [mul(bp(noise(d, r, 'pink'), 1100, 1.4), t => 0.3 + 0.2 * g(t)), 0, 0.3], [mul(osc(d, 55, 'sine'), t => 0.5 + 0.2 * Math.sin(TAU * 0.07 * t)), 0, 0.12], [mul(osc(d, 110.4, 'sine'), 0.4), 0, 0.04]]), 0.7), 1.5); },
   // ---------- the sounds of the land (loops) and birds ----------
   amb_wind: (r) => { const d = 9.5, n = noise(d, r, 'pink'), g = t => 0.55 + 0.25 * Math.sin(TAU * 0.11 * t) + 0.2 * Math.sin(TAU * 0.27 * t + 1); return loopify(norm(add(mul(lp(n, t => 420 + 260 * g(t)), g), mul(bp(noise(d, r, 'pink'), t => 900 + 500 * g(t), 2), g), 0, 0.25), 0.7), 1.5); },
   // leaves: no hiss, but many tiny leaf ticks (more of them in a gust) over a soft breath of air
@@ -327,7 +342,7 @@ function flute(d, f, r) {
   return mul(tone, ahr(0.07, Math.max(0.05, d - 0.4), 0.3));
 }
 // how many versions of each sound to make, and which are not made at the start (made on first use)
-const VERSIONS = { i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
+const VERSIONS = { i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
 export const NAMES = Object.keys(S);
 export function cook(name, sr = 32000) {
   SR = sr;

@@ -1,7 +1,8 @@
 // Background worker: works out a piece of ground (heights, colours, how rocky) so building the world as
 // you walk never makes the game stutter. It also bakes the big height picture used for the map and water.
 import * as forest from './forest_terrain.js';
-const ERAS = { forest };
+import * as city from './city_terrain.js';
+const ERAS = { forest, city };
 onmessage = (e) => {
   const d = e.data, T = ERAS[d.era] || forest;
   if (d.kind === 'bake') {           // a square grid of heights (for the map, the water and the minimap)

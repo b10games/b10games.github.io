@@ -57,6 +57,7 @@ void main(){
   c += vec3(0.55, 1., 0.42) * tt_rim(p) * 1.4;
   c = tt_fog(c, vWP);
   float a = smoothstep(-0.05, 0.35, depth);
+  if (a < 0.004) discard;   // (over dry ground: nothing, not even depth)
   gl_FragColor = vec4(c, a);
 }`;
 
@@ -93,7 +94,7 @@ export class Water {
   }
   // a flat sheet of still water
   sheet(x, z, w, d, y, o = {}) {
-    const g = new THREE.PlaneGeometry(w, d, Math.ceil(w / 40), Math.ceil(d / 40)); g.rotateX(-Math.PI / 2);
+    const g = new THREE.PlaneGeometry(w, d, o.seg || Math.ceil(w / 40), o.seg || Math.ceil(d / 40)); g.rotateX(-Math.PI / 2);
     g.setAttribute('flow', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     const m = new THREE.Mesh(g, this.mat(Object.assign({ level: y }, o))); m.position.set(x, y, z); m.renderOrder = 2;
     this.scene.add(m); this.meshes.push(m); return m;

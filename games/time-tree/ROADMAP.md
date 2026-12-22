@@ -5,7 +5,8 @@ The design is in [DESIGN.md](DESIGN.md), the original brief in [SPEC.md](SPEC.md
 
 **Where it stands:** Phase 1 (the foundation in the Magic Forest) is done. Phase 2 is well on the way: the Green
 Door at the Time Tree, the time tunnel and the Sky Isles (Year 0) can be played from start to end, with their
-people, creatures, Windharps and quests. Neon City (Year 12,000) comes next.
+people, creatures, Windharps and quests. Neon City (Year 12,000) is built and can be explored; its people,
+creatures, Heartline Relays, rides and boss come next.
 
 ## Phase 1: the foundation (Magic Forest)
 
@@ -64,8 +65,26 @@ Done:
       Shardscales, Aria Crystals), and food can now be eaten from the bag.
 - [x] Rising air you can circle up on, and new sounds: harp notes, lightning, screeches, the Song of the Isles
 
+- [x] Neon City (Year 12,000), the city as a place: an island city of about 3.2 by 3.2 km that you reach through
+      the Green Door once the Sky Isles are done ("A Light from Far Ahead", then "Year 12,000").
+      - About 1,500 buildings (glass towers, office blocks, neon blocks, warehouses, old brick, labs and spires
+        up to about 340 m), drawn by the graphics card: thousands of windows, rooms that light up at night,
+        neon along the rooflines, signs and screens on the walls, things on the roofs
+      - Streets, avenues, crossings, sidewalks and puddles that catch the neon; about 3,700 street lamps
+      - 11 named places: Heartline Plaza with the ancient Time Tree, Downtown, Lumen Row (the night market),
+        Glimmer Bay with Arcade Pier and its Ferris wheel, Rootwood Park, the Lowlines (the old fen, sunk below
+        the streets), Antler Stadium, Amber Yards, Kade Labs, Silverfall Station and Skyline Heights
+      - A canal with bridges, a maglev line on pillars, about 250 flying cars in air lanes, 14 grav-lifts that
+        carry you up to the rooftops
+      - The island ends at a sea wall; past it lie the Glass Sea, the Shield (a curtain of light in the sea that
+        is the edge of where you can go) and the far shores of the city (towers you can see but not reach)
+      - The city's own music (synths and a drum machine: by day, at night, at the night market, in the Gloom)
+        and sounds (the city's hum, flying cars going over)
+
 Still to do:
-- [ ] Neon City (Year 12,000): streets and rooftops, Heartline Relays and Viridian Cells
+- [ ] Neon City's people (Dr. Vesper Kade, her robot Byte, the city folk), glitched robots, the Viridian Cells
+      and Heartline Relays that clear the Gloom, the quests, and the rogue guardian machine (boss)
+- [ ] Hoverboard and flying cars you can ride
 - [ ] Changes in one age that show up in the others
 
 ## Phase 3: more to play
@@ -74,7 +93,7 @@ Still to do:
 - [ ] More weapons (elemental and plain, rare dark ones)
 - [ ] Armor with five rarities and fusion (5 Common = 1 Uncommon, 4 Uncommon = 1 Rare, 3 Rare = 1 Epic,
       2 Epic = 1 Legendary), sets and resistances
-- [ ] More steeds: beetle, owl, the cloud dragon Nimbus; hoverboard and flying cars in Neon City
+- [ ] More steeds: beetle, owl, the cloud dragon Nimbus
 - [ ] Dungeons, puzzles, races, crafting and building
 - [ ] More villages, villagers and side quests in every age
 

@@ -36,6 +36,22 @@ export const KEYS_SKY = [
   Object.assign({}, N0, { h: 24 })
 ];
 
+// Neon City in the far future: clear blue days over the towers, pink and magenta sunsets, and nights of deep
+// violet with the city's own glow on the horizon (it lights the clouds from below)
+const C0 = { h: 0, zen: L('#0c0828'), hor: L('#3c1c5e'), sunHaze: L('#4c2a6c'), sun: L('#a4acff'), sunK: 0.34, sky: L('#4c3c9c'), gnd: L('#3c2254'), hemiK: 0.72, cLit: L('#6c4c9c'), cShade: L('#2c1c4c') };
+export const KEYS_CITY = [
+  C0,
+  { h: 4.8,  zen: L('#140e3c'), hor: L('#4c2c70'), sunHaze: L('#8c4c8c'), sun: L('#a4acff'), sunK: 0.3,  sky: L('#4c4098'), gnd: L('#3c2654'), hemiK: 0.68, cLit: L('#6c4e98'), cShade: L('#2c2050') },
+  { h: 6,    zen: L('#4c56b2'), hor: L('#ff9cb2'), sunHaze: L('#ffb2a2'), sun: L('#ffb28c'), sunK: 1.3,  sky: L('#a2aae2'), gnd: L('#c2a2ba'), hemiK: 0.95, cLit: L('#ffcaca'), cShade: L('#9c8aca') },
+  { h: 8,    zen: L('#2a7aee'), hor: L('#b6d6ff'), sunHaze: L('#ffe6d2'), sun: L('#fff4e6'), sunK: 2.45, sky: L('#aacef8'), gnd: L('#a0a6b8'), hemiK: 1.25, cLit: L('#ffffff', 1.12), cShade: L('#b2bee6') },
+  { h: 12.5, zen: L('#1e6ee8'), hor: L('#bedeff'), sunHaze: L('#fff4e2'), sun: L('#fffaf4'), sunK: 2.7,  sky: L('#aad2fa'), gnd: L('#a4a8ba'), hemiK: 1.3,  cLit: L('#ffffff', 1.18), cShade: L('#b8c8ee') },
+  { h: 16.5, zen: L('#2a6ce0'), hor: L('#cadaf8'), sunHaze: L('#ffdac2'), sun: L('#ffecce'), sunK: 2.5,  sky: L('#aac6f0'), gnd: L('#aca4b2'), hemiK: 1.2,  cLit: L('#fff4ee', 1.1), cShade: L('#b0b4de') },
+  { h: 18.6, zen: L('#3c4caa'), hor: L('#ff8cb6'), sunHaze: L('#ff7c9c'), sun: L('#ff8c6c'), sunK: 1.6,  sky: L('#9c8cd2'), gnd: L('#b27c9a'), hemiK: 0.95, cLit: L('#ffaac2'), cShade: L('#8c6cb2') },
+  { h: 19.8, zen: L('#201c66'), hor: L('#b24c9c'), sunHaze: L('#e2528c'), sun: L('#ff5c7c'), sunK: 0.5,  sky: L('#6c4cac'), gnd: L('#6c3c7c'), hemiK: 0.78, cLit: L('#b26cb0'), cShade: L('#4c2e7a') },
+  { h: 21,   zen: L('#0c0a32'), hor: L('#4c2068'), sunHaze: L('#5c2c7c'), sun: L('#a4acff'), sunK: 0.34, sky: L('#4c3c9c'), gnd: L('#3c2254'), hemiK: 0.72, cLit: L('#6c4c9c'), cShade: L('#2c1c4c') },
+  Object.assign({}, C0, { h: 24 })
+];
+
 const SKY_VS = `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }`;
 const SKY_FS = `uniform vec3 zen; uniform vec3 hor; uniform vec3 gnd; uniform vec3 sunHaze; uniform vec3 sunC; uniform vec3 sunD; uniform vec3 moonD; uniform float night; uniform float time; uniform float sunVis;
 varying vec3 vDir;

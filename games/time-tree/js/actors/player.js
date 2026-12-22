@@ -192,6 +192,17 @@ export class Player {
       // falling for a while with Space held opens the leaf too
       if (!this.ground && this.mode === 'air' && ctl && I.held('Space') && v.y < -4 && this.airT > 0.35 && this.st > 5 && this.tired <= 0) { this.mode = 'glide'; this.rig.kick(0.2); }
     }
+    // ---------- a grav-lift's column of light: carried up, then floated out over the roof ----------
+    const carry = this.era.carryAt && this.mode !== 'swim' ? this.era.carryAt(p.x, p.y, p.z) : null;
+    if (carry) {
+      if (!this.carried) { this.carried = true; this.rig.kick(0.2); g.bus && g.bus.emit('liftUp'); }
+      if (this.mode === 'glide' || this.mode === 'ground' || this.mode === 'dash') this.mode = 'air';
+      v.y = damp(v.y + GRAV * dt, carry.vy, 6, dt);
+      const steer = wl > 0.1 ? 2.2 : 0;
+      v.x = damp(v.x, carry.push[0] + wish.x * steer, 3, dt); v.z = damp(v.z, carry.push[1] + wish.z * steer, 3, dt);
+      this.ground = false; this.jumps = 1; this.airT = 0; this.coyote = 0;
+      if (g.fx && Math.random() < dt * 24) g.fx.one('magic', p.x + (Math.random() - 0.5) * 1.6, p.y - 0.5, p.z + (Math.random() - 0.5) * 1.6, 0, 6, 0, { col: [0.8, 3, 2.2], life: 0.8 });
+    } else if (this.carried) { this.carried = false; g.bus && g.bus.emit('liftOut'); }
     // ---------- move ----------
     const oldY = p.y;
     p.addScaledVector(v, dt);

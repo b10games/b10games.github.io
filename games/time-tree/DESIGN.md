@@ -106,6 +106,27 @@ Creatures of the sky Gloom (in 15 camps):
 Main quests: **Year Zero**, **The Silent Harps**, **The First Light**, **Songs in the Dark** and **The Eye of the
 Storm**. Side quests: **Tails for Kites** (Corra), **Warm Wool** (Mabbin) and **Windows of Light** (Vela).
 
+## Neon City
+
+An island city of about 3.2 by 3.2 km, 11,000 years after the Magic Forest. The ancient Time Tree still stands
+in **Heartline Plaza**, its bark gone silver, ringed by a metal collar with six **Heartlines** running out across
+the plaza to the city's relays (dark and violet now: the Heart is gone). Round the Tree: blossom trees in
+planters, benches, fountains, kiosks.
+
+Places: **Downtown** (the tallest glass towers), **Lumen Row** (the night market, strings of lights), **Glimmer
+Bay** (a harbour with **Arcade Pier** and its Ferris wheel), **Rootwood Park** (the last of the giant trees, a
+pond), **the Lowlines** (the old Gloomfen, sunk eight metres below the streets), **Antler Stadium** (hover
+races), **Amber Yards** (cranes and scrap), **Kade Labs** (where the Viridian Cells are made), **Silverfall
+Station** (the maglev), **Skyline Heights** (towers above the clouds). A canal runs from a spring in the Heights
+to the bay. Flying cars keep to air lanes over the avenues; grav-lifts on tall buildings carry you to the roofs.
+
+The island ends at a sea wall. Past it: the Glass Sea and **the Shield**, a curtain of faint light standing in
+the sea that keeps the storms of Year 12,000 away (it is also the edge of the playable area). Far across the
+water stand the other shores of the city: scenery only, they can't be reached.
+
+Restoration (to come): **Viridian Cells** plugged into **Heartline Relays** send power and green light back
+along the Heartlines; the Gloom in each district fades and its machines wake up right.
+
 ## Combat
 
 Melee comes first. The hero has a combo, a charged heavy attack, a dash that dodges, jump attacks and skills
@@ -161,6 +182,7 @@ bonuses, and pieces can resist the Gloom, fire, frost or storm.
 ## Code
 
 `index.html` loads `js/main.js` (three.js 0.170 from a CDN). Folders: `js/core` (renderer, post effects, input,
-noise), `js/world` (terrain, sky, water, plants, village, landmarks), `js/actors` (hero, camera, enemies,
+noise), `js/world` (terrain, sky, water, plants, village, landmarks; each age has its own files: `forest_*`,
+`sky_*`, `city_*`), `js/actors` (hero, camera, enemies,
 villagers, bosses, steeds), `js/game` (combat, quests, dialogue, story, restoration, films, save) and `js/ui`
 (HUD, icons).

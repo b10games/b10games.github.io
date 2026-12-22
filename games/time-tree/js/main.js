@@ -4,10 +4,11 @@
 import { THREE, QUALITY, defaultQuality, createRenderer, U, clamp, damp, lerp, smooth, dampAngle, bus } from './core/engine.js';
 import { Post } from './core/post.js';
 import { Input } from './core/input.js';
-import { Sky, KEYS_FOREST, KEYS_SKY } from './world/sky.js';
+import { Sky, KEYS_FOREST, KEYS_SKY, KEYS_CITY } from './world/sky.js';
 import { FX } from './world/fx.js';
 import { ForestEra, CAMPS } from './world/forest_world.js';
 import { SkyEra } from './world/sky_world.js';
+import { CityEra } from './world/city_world.js';
 import { Player } from './actors/player.js';
 import { CamRig } from './actors/camera.js';
 import { Spawner } from './actors/enemies.js';
@@ -29,6 +30,7 @@ import { AudioSys } from './audio/audio.js';
 import { Tunnel } from './game/tunnel.js';
 import { noSystems } from './game/stubs.js';
 import { skySystems } from './game/sky_systems.js';
+import './game/city_story.js';
 import './game/sky_story.js';
 import { Cinema, titleCard } from './game/cinema.js';
 
@@ -36,7 +38,7 @@ import { Cinema, titleCard } from './game/cinema.js';
 const AGES = [
   { id: 'sky', name: 'SKY ISLES', year: 0, yearText: 'YEAR 0', sub: 'The first days: islands above the clouds', color: '#8fdcff', make: (app) => new SkyEra(app), keys: KEYS_SKY },
   { id: 'forest', name: 'MAGIC FOREST', year: 1024, yearText: 'YEAR 1,024', sub: 'Mossbrook, Whisperwood and the Time Tree', color: '#8dff7a', keys: KEYS_FOREST },
-  { id: 'city', name: 'NEON CITY', year: 12000, yearText: 'YEAR 12,000', sub: 'The far future', color: '#ff6ad5' }
+  { id: 'city', name: 'NEON CITY', year: 12000, yearText: 'YEAR 12,000', sub: 'The far future: towers, neon and an ancient Tree', color: '#ff6ad5', make: (app) => new CityEra(app), keys: KEYS_CITY }
 ];
 const AGE = Object.fromEntries(AGES.map(a => [a.id, a]));
 
@@ -179,6 +181,8 @@ class App {
     if (this.quests.state('sprout') === -1 && this.era.id === 'forest') setTimeout(() => { if (this.quests.state('sprout') === -1 && this.era.id === 'forest') this.quests.start('sprout'); }, 2200);
     // (a game saved before the Green Door was found: its quest starts now)
     if (this.quests.state('guardian') === 'done' && this.quests.state('door') === -1) setTimeout(() => { if (this.quests.state('door') === -1) this.quests.start('door'); }, 2600);
+    // (and one saved after the isles sang, before the way to the far future opened)
+    if (this.quests.state('eye') === 'done' && this.quests.state('future') === -1) setTimeout(() => { if (this.quests.state('future') === -1) this.quests.start('future'); }, 2600);
     this.quests.refresh();
     this.cam.snap(this.player.pos, this.player.yaw + Math.PI);
     this.input.wantLock = true; this.input.lock();
@@ -447,7 +451,7 @@ class App {
     this.quests.refresh();
     this.bus.emit('era', { id: era.id });
   }
-  ageOpen(id) { return id === 'forest' || (id === 'sky' && !!this.prog.flags.doorOpen); }
+  ageOpen(id) { const F = this.prog.flags; return id === 'forest' || (id === 'sky' && !!F.doorOpen) || (id === 'city' && (!!F.cityOpen || this.quests.state('future') !== -1)); }
   // the forest's Green Door sleeps until the roots of the Time Tree are healed
   syncDoor() {
     const open = !!(this.prog.healed && this.prog.healed.tree);
@@ -569,7 +573,7 @@ class App {
           P.vel.set(f2.x * 1.5, 5.5, f2.z * 1.5); P.ground = false; P.mode = 'air';
           this.fx.burst('magic', D2.centre.x + f2.x, D2.centre.y - 2, D2.centre.z + f2.z, 40, 4, { up: 1 }); this.fx.burst('gold', P.pos.x, P.pos.y + 1, P.pos.z, 24, 2.6, { up: 1.2 });
           this.bus.emit('timeTravel', { phase: 'arrive', to: E.id });
-          titleCard(A1.yearText, A1.name, E.id === 'sky' ? 'The first days' : 'Home again', 4400, 'era ' + E.id);
+          titleCard(A1.yearText, A1.name, E.id === 'sky' ? 'The first days' : E.id === 'city' ? 'The far future' : 'Home again', 4400, 'era ' + E.id);
         }
         return;
       }
@@ -591,6 +595,7 @@ class App {
     P.rig.root.visible = true; P.rig.tailMesh.visible = true;
     this.cam.snap(P.pos, this.cam.yaw);
     if (toId === 'sky' && !this.prog.flags.skyVisited) { this.prog.flags.skyVisited = 1; this.quests.advance('door', 'step'); }
+    if (toId === 'city' && !this.prog.flags.cityVisited) { this.prog.flags.cityVisited = 1; this.quests.advance('future', 'step'); }
     this.regT = 0; this.save();
     this.input.wantLock = true; this.input.lock();
   }
