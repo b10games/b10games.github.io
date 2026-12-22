@@ -535,8 +535,27 @@ Object.assign(S, {
     return out; },
   gearThorns: (r) => mix(0.45, [[mul(hp(noise(0.2, r), 3000), ad(0.001, 0.05)), 0, 0.5], [modes(0.35, 900 + r() * 200, [[1, 0.5, 0.06], [2.3, 0.3, 0.04], [3.7, 0.2, 0.03]]), 0, 0.42], [thump(0.15, 260, 120, 0.06), 0, 0.3]])
 });
+// Threads of Time: Orin's acorn
+Object.assign(S, {
+  acornGive: (r) => mix(1.3, [[bell(1.2, midi(81), 1.1), 0, 0.4], [bell(1.1, midi(88), 1.0), 0.09, 0.3], [bell(1.0, midi(93), 0.9), 0.18, 0.2], [twinkle(r, 1.3, 8, 2500, 6500, 1.0), 0.05, 0.14]]),
+  oakGrow: (r) => { const d = 3, out = buf(d);
+    add(out, mul(bp(noise(d, r, 'brown'), glide(220, 1500, 1.3), 2), swell(0.9, 1.6)), 0, 0.5);
+    [57, 62, 66, 69, 74, 78, 81].forEach((m, i) => add(out, mul(pluck(2.2, midi(m), r, { t60: 1.9, bright: 0.5 }), ad(0.002, 2)), 0.22 + i * 0.085, 0.3));
+    add(out, thump(d, 82, 40, 0.5), 0.18, 0.42); add(out, twinkle(r, d, 20, 2500, 7200, 2), 0.5, 0.13);
+    return out; },
+  timeLapse: (r) => mix(3.2, [[mul(bp(noise(3.2, r), glide(380, 2800, 2.8), 2.4), swell(1.3, 1.7)), 0, 0.5], [mul(osc(3.2, glide(110, 440, 3)), swell(1.5, 1.5)), 0, 0.16], [twinkle(r, 3.2, 22, 3000, 8000, 2.6), 0.4, 0.12]]),
+  threadTied: (r) => { const d = 3.8, out = buf(d);
+    [[74, 0], [81, 0.13], [86, 0.26], [90, 0.39]].forEach(([m, at]) => add(out, bell(2.8, midi(m), 1.7), at, 0.26));
+    for (const m of [50, 57, 62, 66]) add(out, mul(lp(saws(d, midi(m), r, 3, 0.006), 1600), swell(0.6, 2.8)), 0, 0.13);
+    add(out, twinkle(r, d, 14, 2600, 7200, 2.4), 0.3, 0.1);
+    return out; },
+  oakReveal: (r) => { const d = 5.4, out = buf(d);
+    for (const m of [50, 57, 62, 66, 69]) add(out, mul(formant(saws(d, midi(m), r, 3, 0.008, { vib: 0.01, vd: 0.6 }), [[800, 1], [1150, 0.55], [2900, 0.25]], 5), swell(1.8, 3.4)), 0, 0.2);
+    add(out, arp([74, 78, 81, 86, 90, 93], 0.16, d, 2.4, 0.26), 1.0); add(out, thump(d, 55, 30, 1.2), 0.9, 0.45); add(out, twinkle(r, d, 24, 2500, 7500, 3.4), 1.2, 0.1);
+    return out; }
+});
 const LOOPS = new Set(['boardHum', 'larkHum']);
-const VERSIONS = { armorLegend: 1, armorEpic: 1, armorFused: 1, chestOpen: 1, gearStand: 1, fuseGo: 1, armorRare: 2, armorDrop: 2, gearShieldUp: 1, larkHum: 1, larkWake: 1, larkIn: 1, larkOut: 1, larkHonk: 1, larkCall: 1, larkArrive: 2, ringsDone: 1, boardHum: 1, boardBuild: 1, boardFloat: 1, boardCrouch: 1, boardOn: 2, boardOff: 2, boardBoost: 2, boardWinded: 1, aegisRumble: 1, aegisRise: 1, aegisEye: 1, hexWall: 1, lanceCharge: 2, lanceThrust: 2, shieldRush: 1, shieldBlock: 3, aegisShock: 1, hexThrow: 3, hexBurst: 3, beamCharge: 1, eyeBeam: 1, lanceSweep: 2, thrusters: 1, overload: 1, breach: 1, powerDown: 1, holo: 1, byteChirp: 4, byteScan: 1, memory: 1, lockOn: 2, laser: 3, mgrowl: 2, blink: 2, pixelBurst: 2, glitch: 3, servo: 2, robotDown: 2, clank: 4, alert: 2, cellStart: 1, cellSet: 1, relayRing: 2, relayOn: 1, cityLit: 1, i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
+const VERSIONS = { acornGive: 1, oakGrow: 1, timeLapse: 1, threadTied: 1, oakReveal: 1, armorLegend: 1, armorEpic: 1, armorFused: 1, chestOpen: 1, gearStand: 1, fuseGo: 1, armorRare: 2, armorDrop: 2, gearShieldUp: 1, larkHum: 1, larkWake: 1, larkIn: 1, larkOut: 1, larkHonk: 1, larkCall: 1, larkArrive: 2, ringsDone: 1, boardHum: 1, boardBuild: 1, boardFloat: 1, boardCrouch: 1, boardOn: 2, boardOff: 2, boardBoost: 2, boardWinded: 1, aegisRumble: 1, aegisRise: 1, aegisEye: 1, hexWall: 1, lanceCharge: 2, lanceThrust: 2, shieldRush: 1, shieldBlock: 3, aegisShock: 1, hexThrow: 3, hexBurst: 3, beamCharge: 1, eyeBeam: 1, lanceSweep: 2, thrusters: 1, overload: 1, breach: 1, powerDown: 1, holo: 1, byteChirp: 4, byteScan: 1, memory: 1, lockOn: 2, laser: 3, mgrowl: 2, blink: 2, pixelBurst: 2, glitch: 3, servo: 2, robotDown: 2, clank: 4, alert: 2, cellStart: 1, cellSet: 1, relayRing: 2, relayOn: 1, cityLit: 1, i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
 export const NAMES = Object.keys(S);
 export function cook(name, sr = 32000) {
   SR = sr;

@@ -85,7 +85,7 @@ export class Quests {
     if (this.S[id]) return;
     this.S[id] = { step: 0, done: false, t: Date.now() };
     const Q = QUESTS[id];
-    this.app.hud.questBanner(Q.kind === 'main' ? 'NEW QUEST' : 'NEW JOB', Q.title);
+    this.app.hud.questBanner(Q.kind === 'main' ? 'NEW QUEST' : Q.kind === 'thread' ? 'A THREAD OF TIME' : 'NEW JOB', Q.title);
     this.app.bus.emit('questStart', { id });
     if (Q.kind === 'main' || !this.app.prog.track || this.state(this.app.prog.track) === 'done') this.app.prog.track = id;
     this.refresh();
@@ -106,7 +106,7 @@ export class Quests {
     for (const k in R.items || {}) g.prog.items[k] = (g.prog.items[k] || 0) + R.items[k];
     const bits = []; if (R.amber) bits.push(R.amber + ' Amber'); for (const k in R.items || {}) bits.push(R.items[k] + '× ' + (ITEMS[k] ? ITEMS[k].name : k));
     for (const w of (g.gear ? g.gear.questReward(id) : [])) bits.push(w);
-    g.hud.questBanner(Q.kind === 'main' ? 'QUEST COMPLETE' : 'JOB DONE', Q.title, bits.join(' · '));
+    g.hud.questBanner(Q.kind === 'main' ? 'QUEST COMPLETE' : Q.kind === 'thread' ? 'THE THREAD IS TIED' : 'JOB DONE', Q.title, bits.join(' · '));
     g.bus.emit('questDone', { id });
     if (g.prog.track === id) g.prog.track = null;
     if (Q.next) setTimeout(() => this.start(Q.next), 2600);
@@ -116,7 +116,7 @@ export class Quests {
     const q = this.S[id], Q = QUESTS[id]; if (!q || q.done) return '';
     const st = Q.steps[q.step], t = typeof st.text === 'function' ? st.text(this.app) : st.text, e = eraOf(Q, st);
     // a step in another age: say where (the marker points to the way back, the Green Door)
-    return e !== 'any' && e !== this.here() ? t + ' (in the *' + ERA_NAMES[e] + '*)' : t;
+    return e !== 'any' && e !== this.here() && !t.includes(ERA_NAMES[e]) ? t + (e === 'city' ? ' (in *' : ' (in the *') + ERA_NAMES[e] + '*)' : t;
   }
   here() { return this.app.era ? this.app.era.id : 'forest'; }
   away(id) { const q = this.S[id], Q = QUESTS[id], st = q && !q.done && Q.steps[q.step]; if (!st) return false; const e = eraOf(Q, st); return e !== 'any' && e !== this.here(); }

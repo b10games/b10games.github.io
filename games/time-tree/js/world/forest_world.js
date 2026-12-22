@@ -75,6 +75,7 @@ export class ForestEra {
     const scene = this.scene, cfg = this.cfg, cols = this.cols;
     // places that keep plants away (before anything is planted)
     for (const [x, z, , ] of SPIRES) clearAt(x, z, 22, true);
+    clearAt(P.oak.x, P.oak.z, 66, false); clearAt(P.oak.x, P.oak.z, 34, true); clearGrass(P.oak.x, P.oak.z, 8);   // the Firstday Oak: no trees under its crown, no bushes in its roots (world/oak.js)
     progress(0.02, 'Raising the hills');
     this.terrainMat = worldMat({ vc: true, terrain: true, corr: 'frag', wrap: 0.3 });
     this.terrain = new TerrainLOD(scene, this.terrainMat, T, 'forest', { leaf: 64, split: 1.9, workers: 3, maxNodes: 640 });
@@ -200,7 +201,7 @@ export class ForestEra {
       // what stands on the land: every tree and stone (worked out a few cells at a time), the houses, the
       // crowns of the Time Tree and the Skyspires
       plants: (cb, tick) => this.mapPlants(cb, tick), houses: this.village.houses,
-      crowns: [{ big: true, list: this.tree.crown }, ...this.spires.map(s => ({ list: s.crown }))],
+      crowns: [{ big: true, list: this.tree.crown }, ...this.spires.map(s => ({ list: s.crown })), ...(this.oak && this.oak.planted ? [{ big: true, list: this.oak.crown }] : [])],
       // names written across the land (shown once the region has been found)
       regions: [['meadow', 520, 140], ['hill', -40, 160], ['whisper', -640, 600], ['fen', -1120, -60], ['amber', -800, -840], ['ruins', 780, -560],
         ['lake', 860, 760], ['mesa', 1400, 520], ['peaks', 120, -1420], ['glade', -215, 790]],

@@ -49,6 +49,12 @@ export class CamRig {
     const target = Math.max(0.8, Math.min(want, hit - 0.35));
     this.curDist = instant ? target : (target < this.curDist ? damp(this.curDist, target, 25, dt) : damp(this.curDist, target, 3.5, dt));
     const pos = base.addScaledVector(d, -this.curDist);
+    // never inside a great trunk (its bark stands out past what one bumps into): slide out to its side
+    for (const c of g.era.cols.near(pos.x, pos.z, this._nearC || (this._nearC = []))) {
+      if (!c.camR || pos.y < c.y0 || pos.y > c.y1) continue;
+      const dx = pos.x - c.x, dz = pos.z - c.z, l = Math.hypot(dx, dz); if (l >= c.camR || l < 1e-4) continue;
+      pos.x = c.x + dx / l * c.camR; pos.z = c.z + dz / l * c.camR;
+    }
     // never under the ground or water's surface
     // (over floating islands: only the island the camera is above; under one it may look up freely)
     const E = g.era, gy = (E.camFloor ? E.camFloor(pos.x, pos.y, pos.z) : E.groundAt(pos.x, pos.z)) + 0.35; if (pos.y < gy) pos.y = gy;
@@ -77,7 +83,8 @@ export class CamRig {
     const list = era.cols.near(p.x - d.x * want * 0.5, p.z - d.z * want * 0.5, this._near || (this._near = []));
     for (const c of list) {
       if (c.kind !== 'cyl' || c.noCam) continue;
-      const s = rayCircle(p.x, p.z, -d.x, -d.z, c.x, c.z, c.r + 0.2);
+      let s = c.camR ? rayCircle(p.x, p.z, -d.x, -d.z, c.x, c.z, c.camR) : null;
+      if (s === null) s = rayCircle(p.x, p.z, -d.x, -d.z, c.x, c.z, c.r + 0.2);
       if (s !== null && s < best) { const y = p.y - d.y * s; if (y > c.y0 && y < c.y1) best = s; }
     }
     // a boss fight behind walls (of light): the camera stays inside them

@@ -11,6 +11,7 @@ import { THREE, U, NCORR, clamp, smooth } from '../core/engine.js';
 import { makeNoise } from '../core/noise.js';
 import * as T from './city_terrain.js';
 import { cityRules, clearAt, keepClear } from './city_layout.js';
+import { OAK } from './oak.js';
 import { TerrainLOD } from './terrainlod.js';
 import { Water } from './water.js';
 import { Flora } from './flora.js';
@@ -60,6 +61,7 @@ export class CityEra {
     keepClear(1410, P.station.z, 96); keepClear(P.arena.x, P.arena.z, 100);
     keepClear(P.subway.x, P.subway.z, 22); keepClear(P.spring.x, P.spring.z, 34);
     clearAt(P.arena.x, P.arena.z, 92, false);
+    keepClear(OAK.x, OAK.z, 50); clearAt(OAK.x, OAK.z, 66, false); clearAt(OAK.x, OAK.z, 34, true);   // the Firstday Oak in Rootwood Park (world/oak.js)
     progress(0.02, 'Laying the streets');
     this.terrainMat = cityGroundMat();
     this.terrain = new TerrainLOD(scene, this.terrainMat, T, 'city', { leaf: 64, split: 1.9, workers: 3, maxNodes: 640 });
@@ -148,7 +150,7 @@ export class CityEra {
       water: (x, z) => T.waterAt(x, z), gloom: (x, z) => this.corrAt(x, z),
       rivers: [[T.CANAL, () => ({ w: (T.CANAL_W + 2) * 2 })]], roads: [],
       plants: (cb, tick) => this.mapPlants(cb, tick), houses: this.city.houses,
-      crowns: [{ big: true, list: this.tree.crown }],
+      crowns: [{ big: true, list: this.tree.crown }, ...(this.oak && this.oak.planted ? [{ big: true, list: this.oak.crown }] : [])],
       regions: [['plaza', P.plaza.x, P.plaza.z + 200], ['downtown', 260, -300], ['market', P.market.x, P.market.z + 60], ['bay', P.bay.x, P.bay.z + 160], ['park', P.park.x, P.park.z + 40],
         ['low', P.low.x, P.low.z], ['yards', P.yards.x, P.yards.z], ['labs', P.labs.x, P.labs.z + 120], ['station', P.station.x, P.station.z + 140], ['heights', 300, -1320], ['arena', P.arena.x, P.arena.z - 90]].map(([id, x, z]) => ['n-' + id, x, z]),
       places: [

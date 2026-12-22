@@ -54,7 +54,7 @@ export class HUD {
   setEra(era) { $('hEra').textContent = era.name; $('hYear').textContent = era.year; }
   setRegion(name) { const el = $('hRegion'); if (el.textContent !== name) { el.textContent = name; this.pop(el, 'fadein'); } }
   setTrack(title, step, kind) {
-    const t = $('hTrack'); if (!title) { t.classList.add('hidden'); return; } t.classList.remove('hidden'); t.classList.toggle('side', kind === 'side');
+    const t = $('hTrack'); if (!title) { t.classList.add('hidden'); return; } t.classList.remove('hidden'); t.classList.toggle('side', kind === 'side'); t.classList.toggle('thread', kind === 'thread');
     if ($('hTrackT').textContent !== title || $('hTrackS').innerHTML !== step) { $('hTrackT').textContent = title; $('hTrackS').innerHTML = step; this.pop(t, 'fadein'); }
   }
   // the button to press for something close by ("E  Talk to Marigold")
@@ -65,7 +65,7 @@ export class HUD {
     this.qbUntil = performance.now() + 4200;
     const rb = $('banner'); if (rb && rb.classList.contains('on') && this.g._bannerNow) { rb.classList.remove('on'); this.g.banner(...this.g._bannerNow); }
     const el = $('hQB'); el.querySelector('small').textContent = kind; el.querySelector('b').textContent = title; el.querySelector('span').textContent = sub;
-    el.classList.toggle('done', /COMPLETE|DONE/.test(kind)); this.pop(el, 'show'); this.g.bus.emit(/COMPLETE|DONE/.test(kind) ? 'questFanfare' : 'questChime');
+    const fin = /COMPLETE|DONE|TIED/.test(kind); el.classList.toggle('done', fin); el.classList.toggle('thread', /THREAD/.test(kind)); this.pop(el, 'show'); this.g.bus.emit(fin ? 'questFanfare' : 'questChime');
   }
   // the marker over where the quest wants you to go (and the pin dropped on the map)
   marker(t, cam) { this.mark($('hMark'), t, cam); this.mark($('hPin'), this.g.prog.pin, cam, 12); }

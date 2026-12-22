@@ -4,6 +4,9 @@
 // grimy blocks of the Lowlines. Also the street lamps along the sidewalks, the trees in the park and the spots
 // kept clear for places. The same city every time (all from seeded random numbers).
 import * as T from './city_terrain.js';
+import { P as FP } from './forest_terrain.js';
+// no grass inside the Firstday Oak's trunk (it grows where the forest's oak stood: world/oak.js)
+const inOak = (x, z) => (x - FP.oak.x) * (x - FP.oak.x) + (z - FP.oak.z) * (z - FP.oak.z) < 64;
 import { rng, hash2, smooth, makeNoise } from '../core/noise.js';
 
 const NB = makeNoise(4201);
@@ -202,5 +205,5 @@ export const cityRules = {
     return null;
   },
   grass(x, z, g) { return g.grass; },
-  grassBlocked(x, z) { return T.parkK(x, z) < 0.7 || T.parkPath(x, z) > 0.4 || T.waterAt(x, z) > -1e3; }
+  grassBlocked(x, z) { return T.parkK(x, z) < 0.7 || T.parkPath(x, z) > 0.4 || T.waterAt(x, z) > -1e3 || inOak(x, z); }
 };

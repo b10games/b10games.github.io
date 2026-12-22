@@ -25,6 +25,7 @@ import { Gloamhorn } from './actors/gloamhorn.js';
 import { Riding } from './actors/riding.js';
 import { Gear } from './game/gear.js';
 import { Chests } from './game/chests.js';
+import { Threads } from './game/threads.js';
 import { playOpening } from './game/opening.js';
 import { Explore } from './game/explore.js';
 import { Journal } from './ui/journal.js';
@@ -112,14 +113,14 @@ class App {
     this.restore = new Restoration(this);
     this.boss = new Gloamhorn(this, this.era.ring);
     this.riding = new Riding(this);
-    this.gear = new Gear(this); this.chests = new Chests(this);
+    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this);
     this.eras.forest.sys = { town: this.town, spawner: this.spawner, critters: this.critters, restore: this.restore, boss: this.boss, riding: this.riding };
     this.journal = new Journal(this);
     this.tunnel = new Tunnel(this);
     this.syncDoor();
     if (startEra !== 'forest') this.switchEra(await this.buildEra(startEra, (p, m) => progress(part + p * (1 - part), m)));
     // what Sprig wears (before Sprig is placed: it changes the health), and the chests of the age it starts in
-    this.gear.load(); this.chests.build(this.era.id);
+    this.gear.load(); this.threads.build(this.era.id); this.chests.build(this.era.id);
     this.applySettings();
     // the pointer let go during play (Esc, or another window): stop and show the menu
     this.input.onLock = (on) => { if (!on && this.state === 'play' && this.input.wantLock && this.ready) this.pauseMenu(); };
@@ -148,7 +149,7 @@ class App {
         wipeState(); this.prog = newState(); this.switchEra(this.eras.forest);
         for (const id in this.explores) this.explores[id].load('');
         this.spawner.reset(); for (const c of this.spawner.camps) { c.cleared = false; c.timer = 0; }
-        this.critters.clear(); this.restore.sync(false); this.boss.sync(); this.syncDoor(); this.gear.reset(); for (const id in this.chests.byEra) this.chests.sync(id); this.placeHero(); this.sky.time = 9.5; this.beginPlay();
+        this.critters.clear(); this.restore.sync(false); this.boss.sync(); this.syncDoor(); this.gear.reset(); this.threads.busy = false; this.threads.syncAll(); for (const id in this.chests.byEra) this.chests.sync(id); this.placeHero(); this.sky.time = 9.5; this.beginPlay();
       });
     } else add('Play', 'main', () => this.beginPlay());
     if (hasSave() && this.prog.flags.intro) add('Watch the Opening', '', () => { $('title').classList.add('hidden'); this.hud.show(true); this.state = 'play'; this.input.wantLock = true; this.input.lock(); const keep = this.player.pos.clone(), yaw = this.player.yaw, tm = this.sky.time; playOpening(this, () => { this.player.place(keep.x, keep.z, yaw); this.setTime(tm, false); this.cam.snap(this.player.pos, yaw + Math.PI); }); });
@@ -247,7 +248,7 @@ class App {
       this.quests.update(dt);
       if (!cine || this.director) this.restore.update(dt);
       this.critters.update(dt);
-      this.gear.update(dt); this.chests.update(dt);
+      this.gear.update(dt); this.chests.update(dt); this.threads.update(dt);
       this.updateHero(dt);
       this.hud.marker(this.quests.target(), this.camera);
       if (this.state === 'play') {
@@ -292,8 +293,8 @@ class App {
         if (I.pressed('KeyE') || (I.pressed('KeyH') && P.ride.offH)) P.ride.dismount();
       } else {
         const free = !this.combat.act && P.mode !== 'ko' && P.ground;
-        const t = free ? this.town.talkTarget(P.pos, P.yaw) : null, sh = free && !t ? this.restore.near(P.pos) : null, ch = free && !t && !sh ? this.chests.near(P) : null, mt = free && !t && !sh && !ch && R.canMount();
-        const door = free && !t && !sh && !ch && !mt ? this.nearDoor() : null;
+        const t = free ? this.town.talkTarget(P.pos, P.yaw) : null, sh = free && !t ? this.restore.near(P.pos) : null, ch = free && !t && !sh ? this.chests.near(P) : null, th = free && !t && !sh && !ch ? this.threads.near(P) : null, mt = free && !t && !sh && !ch && !th && R.canMount();
+        const door = free && !t && !sh && !ch && !th && !mt ? this.nearDoor() : null;
         if (door) {
           if (door.want) { this.hud.prompt('Step through the <b>Green Door</b>'); if (I.pressed('KeyE')) this.openAges(); }
           else this.hud.prompt('The <b>Green Door</b> is asleep · heal the roots of the Time Tree', null);
@@ -301,6 +302,7 @@ class App {
         else if (t) { this.hud.prompt(t.verb ? t.verb + ' <b>' + t.name + '</b>' : 'Talk to <b>' + t.name + '</b>'); if (I.pressed('KeyE')) this.dialogue.open(t); }
         else if (sh) { const pr = this.restore.promptFor(sh); this.hud.prompt(pr.html, pr.act ? 'E' : null); if (pr.act && I.pressed('KeyE')) { if (pr.rest) this.restore.rest(sh); else this.restore.plant(sh); } }
         else if (ch) { this.hud.prompt(this.chests.promptFor(ch)); if (I.pressed('KeyE')) this.chests.open(ch); }
+        else if (th) { this.hud.prompt(this.threads.promptFor(th)); if (I.pressed('KeyE')) this.threads.use(th); }
         else if (mt) { this.hud.prompt((R.mount.verb || 'Ride') + ' <b>' + R.mount.name + '</b>'); if (I.pressed('KeyE')) R.mountUp(); }
         else this.hud.prompt(null);
         if (I.pressed('KeyH') && R.ready && P.mode !== 'ko') R.call();

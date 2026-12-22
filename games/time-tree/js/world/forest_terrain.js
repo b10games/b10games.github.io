@@ -32,7 +32,8 @@ export const P = {
   farms: { x: -620, z: -640, r: 90 },           // Thistledown Farms
   ruins: { x: 780, z: -640, r: 270 },           // Ruins of Aldermoor
   peaks: { z: -900 },                           // Highcrag Peaks start here and rise to the north
-  caves: { x: 240, z: -1060, r: 30 }            // Echo Caverns' mouth
+  caves: { x: 240, z: -1060, r: 30 },           // Echo Caverns' mouth
+  oak: { x: -500, z: 360 }                      // the Firstday Oak, grown from Orin's acorn (world/oak.js)
 };
 
 // ---------- rivers and roads ----------
@@ -197,6 +198,7 @@ function baseHeight(x, z) {
   h = flatten(h, x, z, P.glade.x, P.glade.z, 38, 90, null);
   h = flatten(h, x, z, P.arena.x, P.arena.z, P.arena.r + 6, P.arena.r + 40, FEN_Y + 4.5);
   h = flatten(h, x, z, P.farms.x, P.farms.z, 70, 130, null);
+  h = flatten(h, x, z, P.oak.x, P.oak.z, 30, 80, null);
   // Silverthread River: a wide gentle valley, banks a little above the water, and the channel itself
   const rv = RIVER.near(x, z);
   if (rv) {

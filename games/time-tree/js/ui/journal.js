@@ -36,6 +36,7 @@ const GLYPH = {
   shell: G('<path d="M16 5 C 25 5 28 14 24 21 C 20 27 9 27 6 20 C 4 14 9 9 15 11 C 20 13 19 19 15 19" fill="#ffe9a8" stroke="#8a6a26" stroke-width="1.6"/><path d="M16 15 L 17 13 L 18 15 L 20 15.5 L 18 16.5 L 17 18 L 16 16.5 L 14 15.5 Z" fill="#fff"/>'),
   stone: G('<ellipse cx="16" cy="17" rx="11" ry="9" fill="#a6e3c8" stroke="#3a7a5a" stroke-width="1.6"/><path d="M12 18 C 12 13 20 13 20 18 C 20 22 12 22 12 18 Z M13 13 L 14 10 L 16 12 L 18 10 L 19 13" fill="none" stroke="#3a7a5a" stroke-width="1.4"/>'),
   sword: ICON.sword,
+  acorn: G('<ellipse cx="16" cy="19.5" rx="7.5" ry="9" fill="#f0b84a" stroke="#7a4a18" stroke-width="1.6"/><path d="M7 15 C 7 8.5 25 8.5 25 15 Z" fill="#8a5a2c" stroke="#4a2a10" stroke-width="1.6"/><path d="M10 12.5 L 22 12.5" stroke="#c9945a" stroke-width="1"/><path d="M16 8.5 L 17.5 4" stroke="#4a2a10" stroke-width="1.8" stroke-linecap="round"/><path d="M12.2 19.5 C 12.2 17 13.8 15.8 15.2 15.8" stroke="#fff6c8" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".85"/>'),
   chip: G('<rect x="7" y="7" width="18" height="18" rx="2" fill="#1f4a3a" stroke="#0a2018" stroke-width="1.6"/><rect x="12" y="12" width="8" height="8" fill="#3a3a48" stroke="#7dffb0" stroke-width="1.2"/><path d="M10 4 L 10 7 M16 4 L 16 7 M22 4 L 22 7 M10 25 L 10 28 M16 25 L 16 28 M22 25 L 22 28 M4 10 L 7 10 M4 16 L 7 16 M4 22 L 7 22 M25 10 L 28 10 M25 16 L 28 16 M25 22 L 28 22" stroke="#c8ccd8" stroke-width="1.6"/><path d="M9 20 L 12 17 M20 9 L 23 12" stroke="#b46bff" stroke-width="1.2"/>'),
   scrap: G('<path d="M5 10 L 22 5 L 27 17 L 19 27 L 6 22 Z" fill="#c8ccd8" stroke="#4a4e5e" stroke-width="1.6"/><path d="M9 12 L 20 9 M10 18 L 22 15 M12 23 L 19 21" stroke="#8a90a8" stroke-width="1.3"/><circle cx="9" cy="12" r="1.2" fill="#4a4e5e"/><circle cx="22" cy="20" r="1.2" fill="#4a4e5e"/>'),
   pixel: G('<path d="M16 4 L 27 10 L 27 22 L 16 28 L 5 22 L 5 10 Z" fill="#8ff0ff" fill-opacity=".55" stroke="#2a6aff" stroke-width="1.6"/><path d="M16 4 L 16 16 M5 10 L 16 16 L 27 10" stroke="#e0fbff" stroke-width="1.2"/><rect x="9" y="17" width="3" height="3" fill="#ff7ab8"/><rect x="20" y="13" width="3" height="3" fill="#fff"/>'),
@@ -150,6 +151,11 @@ export class Journal {
     this.eraId = id; this.fogVer = -1; this.gloom = null; this.dirty = true;
     $('jmBusy').classList.toggle('hidden', !!this.art);
   }
+  // an age's map is painted again the next time it is opened (something big on it has changed)
+  forget(id) {
+    if (this.maps) delete this.maps[id];
+    if (this.eraId === id) { this.info = null; this.artP = null; this.art = null; this.eraId = null; }
+  }
   ensureArt() {
     this.useEra();
     if (this.artP) return;
@@ -171,7 +177,7 @@ export class Journal {
     const st = E.healStat ? E.healStat() : { label: 'Root Shrines healed', text: `${rs.count()} / ${Object.keys(ZONE_NAMES).length}`, carry: 'Timeseeds carried', n: S.items.timeseed || 0 };
     $('jmShrL').textContent = st.label; $('jmShr').textContent = st.text; $('jmSeedsL').textContent = st.carry; $('jmSeeds').textContent = st.n;
     const id = app.quests.tracked();
-    $('jmQuest').innerHTML = id ? `<small>${QUESTS[id].kind === 'main' ? 'Following' : 'Job'}</small><b>${esc(QUESTS[id].title)}</b><span>${fmt(app.quests.stepText(id))}</span>` : '<small>No quest followed</small>';
+    $('jmQuest').innerHTML = id ? `<small>${QUESTS[id].kind === 'main' ? 'Following' : QUESTS[id].kind === 'thread' ? 'A thread of time' : 'Job'}</small><b>${esc(QUESTS[id].title)}</b><span>${fmt(app.quests.stepText(id))}</span>` : '<small>No quest followed</small>';
     // (each age's own legend)
     if (this.legendDone !== E.id) {
       this.legendDone = E.id;
@@ -247,6 +253,7 @@ export class Journal {
     const m = app.riding && app.riding.mount;
     if (app.riding && app.riding.mapMarks) for (const k of app.riding.mapMarks()) out.push(k);
     if (app.chests) for (const k of app.chests.mapMarks()) out.push(k);
+    if (app.threads) for (const k of app.threads.mapMarks()) out.push(k);
     if (app.gear) for (const k of app.gear.mapMarks()) out.push(k);
     if (m && !m.noMap && !app.player.ride) out.push({ kind: 'steed', x: m.pos.x, z: m.pos.z, r: 10, name: 'Glimmerhorn', sub: 'Press H to call him' });
     out.push({ kind: 'hero', x: app.player.pos.x, z: app.player.pos.z, r: 12, rot: Math.PI - app.player.yaw, name: 'Sprig', sub: app.player.ride ? (app.player.ride.icon === 'car' ? 'Flying the Lark' : app.player.ride.icon === 'board' ? 'Riding Sparrow' : 'Riding Glimmerhorn') : 'You are here' });
@@ -285,7 +292,7 @@ export class Journal {
       if (m.kind === 'hero') { ctx.beginPath(); ctx.arc(sx, sy, m.r * 1.8 * pz, 0, TAU); ctx.fillStyle = 'rgba(255, 214, 107, .25)'; ctx.fill(); }
       if (m.kind === 'quest' && m.tracked) { ctx.beginPath(); ctx.arc(sx, sy, m.r * 1.7 * pz, 0, TAU); ctx.strokeStyle = 'rgba(255, 214, 107, .7)'; ctx.lineWidth = 2; ctx.stroke(); }
       glyph(ctx, m.kind, sx, sy, m.r, m);
-      if (m.kind === 'village' || m.kind === 'tree') label(ctx, m.name, sx, sy + m.r + 11, 12, '#fff6dc', true);
+      if (m.kind === 'village' || m.kind === 'tree' || m.kind === 'oak') label(ctx, m.name, sx, sy + m.r + 11, 12, '#fff6dc', true);
       this.hits.push({ m, x: sx, y: sy, r: m.r + 4 });
     }
     // a soft dark edge
@@ -325,11 +332,11 @@ export class Journal {
   renderQuests() {
     const app = this.app, S = app.prog.quests, Q = app.quests, tr = Q.tracked();
     const ids = Object.keys(S).filter(id => QUESTS[id]);
-    const main = ids.filter(id => !S[id].done && QUESTS[id].kind === 'main'), side = ids.filter(id => !S[id].done && QUESTS[id].kind !== 'main'), done = ids.filter(id => S[id].done);
-    if (!this.qSel || !S[this.qSel]) this.qSel = tr || main[0] || side[0] || done[0] || null;
+    const main = ids.filter(id => !S[id].done && QUESTS[id].kind === 'main'), thread = ids.filter(id => !S[id].done && QUESTS[id].kind === 'thread'), side = ids.filter(id => !S[id].done && QUESTS[id].kind !== 'main' && QUESTS[id].kind !== 'thread'), done = ids.filter(id => S[id].done);
+    if (!this.qSel || !S[this.qSel]) this.qSel = tr || main[0] || thread[0] || side[0] || done[0] || null;
     const item = (id) => `<button class="qItem ${id === this.qSel ? 'on' : ''} ${S[id].done ? 'done' : ''} ${QUESTS[id].kind}" data-q="${id}">${id === tr ? '<i class="qPin"></i>' : ''}<b>${esc(QUESTS[id].title)}</b><span>${S[id].done ? 'Finished' : fmt(Q.stepText(id))}</span></button>`;
     const sec = (name, list) => list.length ? `<h4>${name}</h4>` + list.map(item).join('') : '';
-    $('jqList').innerHTML = (sec('Main story', main) + sec('Jobs', side) + sec('Finished', done)) || '<p class="empty">No quests yet. Talk to the people of Mossbrook.</p>';
+    $('jqList').innerHTML = (sec('Main story', main) + sec('Threads of Time', thread) + sec('Jobs', side) + sec('Finished', done)) || '<p class="empty">No quests yet. Talk to the people of Mossbrook.</p>';
     $('jqList').querySelectorAll('.qItem').forEach(b => b.onclick = () => { this.qSel = b.dataset.q; app.bus.emit('uiClick'); this.renderQuests(); });
     const id = this.qSel, D = $('jqDetail');
     if (!id) { D.innerHTML = ''; return; }
@@ -342,7 +349,7 @@ export class Journal {
     const R = QD.reward || {}, rw = []; if (R.amber) rw.push(`${R.amber} Amber`); for (const k in R.items || {}) rw.push(`${R.items[k]}× ${ITEMS[k] ? ITEMS[k].name : k}`);
     if (app.gear) for (const a of app.gear.questArmor(id)) rw.push(`<span style="color:${a.color}">${a.rarity[0].toUpperCase() + a.rarity.slice(1)} ${esc(a.name)}</span>`);
     const w = !q.done && QD.steps[q.step] && QD.steps[q.step].where ? QD.steps[q.step].where(app) : null;
-    D.innerHTML = `<small class="qKind">${QD.kind === 'main' ? 'Main quest' : 'Job' + (giver ? ' for ' + esc(giver.name) : '')}</small>
+    D.innerHTML = `<small class="qKind ${QD.kind}">${QD.kind === 'main' ? 'Main quest' : QD.kind === 'thread' ? 'A thread of time' + (giver ? ' · from ' + esc(giver.name) : '') : 'Job' + (giver ? ' for ' + esc(giver.name) : '')}</small>
       <h3>${esc(QD.title)}</h3><p class="qDesc">${fmt(QD.desc || '')}</p>
       <ul class="qSteps">${steps}</ul>
       ${rw.length ? `<div class="qReward"><small>Reward</small>${rw.join(' · ')}</div>` : ''}
@@ -526,9 +533,11 @@ export function glyph(ctx, kind, x, y, s, o = {}) {
       break;
     }
     default: {
-      const P = { nest: ['#e8dcc8', '#5a3a2a'], portal: ['#c8ffd8', '#13582e'], harp: ['#eaf4ff', '#2a4a7a'], harpOn: ['#fff2b0', '#7a5410'], relay: ['#e4dcff', '#3a2a6a'], relayOn: ['#c8ffe0', '#0c6a3c'], stump: ['#b0804e', '#3a2410'], ruins: ['#d4d0c4', '#4a463c'], fall: ['#bfeeff', '#1a5a8a'], isle: ['#f4dc96', '#6a5420'], farm: ['#ffe08a', '#7a5a10'], cave: ['#6a6070', '#1a141e'], vortex: ['#6a2aa8', '#1c0830'], lift: ['#b8ffe6', '#0c5a44'], train: ['#d8ecff', '#1a3a7a'], lab: ['#e8fff0', '#1c6a3a'], wheel: ['#ffd0f0', '#7a1a5a'] }[kind] || ['#eee', '#333'];
+      const P = { nest: ['#e8dcc8', '#5a3a2a'], portal: ['#c8ffd8', '#13582e'], harp: ['#eaf4ff', '#2a4a7a'], harpOn: ['#fff2b0', '#7a5410'], relay: ['#e4dcff', '#3a2a6a'], relayOn: ['#c8ffe0', '#0c6a3c'], stump: ['#b0804e', '#3a2410'], oak: ['#fff0b0', '#2f6a1e'], cradle: ['#efe6cf', '#6a5a30'], ruins: ['#d4d0c4', '#4a463c'], fall: ['#bfeeff', '#1a5a8a'], isle: ['#f4dc96', '#6a5420'], farm: ['#ffe08a', '#7a5a10'], cave: ['#6a6070', '#1a141e'], vortex: ['#6a2aa8', '#1c0830'], lift: ['#b8ffe6', '#0c5a44'], train: ['#d8ecff', '#1a3a7a'], lab: ['#e8fff0', '#1c6a3a'], wheel: ['#ffd0f0', '#7a1a5a'] }[kind] || ['#eee', '#333'];
       token(ctx, s, P[0], P[1]); ctx.shadowColor = 'transparent'; ctx.fillStyle = P[1]; ctx.strokeStyle = P[1]; ctx.lineWidth = Math.max(1.4, s * 0.15);
       if (kind === 'stump') { ctx.beginPath(); ctx.ellipse(0, 0, s * 0.42, s * 0.3, 0, 0, TAU); ctx.fill(); }
+      else if (kind === 'oak') { ctx.fillRect(-s * 0.09, -s * 0.05, s * 0.18, s * 0.52); ctx.beginPath(); ctx.ellipse(0, -s * 0.2, s * 0.46, s * 0.34, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffd25a'; for (const [dx, dy] of [[-0.2, -0.14], [0.22, -0.26], [0.04, 0.0]]) { ctx.beginPath(); ctx.arc(dx * s, dy * s, s * 0.085, 0, TAU); ctx.fill(); } }
+      else if (kind === 'cradle') { for (let q = 0; q < 7; q++) { const a = q / 7 * TAU - Math.PI / 2; ctx.beginPath(); ctx.ellipse(Math.cos(a) * s * 0.36, Math.sin(a) * s * 0.36, s * 0.085, s * 0.13, a + Math.PI / 2, 0, TAU); ctx.fill(); } }
       else if (kind === 'ruins') { for (const dx of [-0.35, 0, 0.35]) ctx.fillRect(dx * s - s * 0.08, -s * 0.4, s * 0.16, s * 0.8); }
       else if (kind === 'fall') { ctx.beginPath(); ctx.moveTo(0, -s * 0.5); ctx.quadraticCurveTo(s * 0.45, s * 0.1, 0, s * 0.45); ctx.quadraticCurveTo(-s * 0.45, s * 0.1, 0, -s * 0.5); ctx.fill(); }
       else if (kind === 'portal') { ctx.beginPath(); ctx.moveTo(-s * 0.36, s * 0.45); ctx.lineTo(-s * 0.36, -s * 0.05); ctx.quadraticCurveTo(-s * 0.34, -s * 0.5, 0, -s * 0.62); ctx.quadraticCurveTo(s * 0.34, -s * 0.5, s * 0.36, -s * 0.05); ctx.lineTo(s * 0.36, s * 0.45); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, 0, s * 0.2, s * 0.36, 0, 0, TAU); ctx.fillStyle = '#3ddc78'; ctx.fill(); }

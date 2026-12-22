@@ -24,7 +24,9 @@ export const CHESTS = {
     { id: 'f-whisper', hint: 'among the oldest trees of Whisperwood', x: -820, z: 690, rarity: 'rare' },
     { id: 'f-amber', hint: 'where the Amber Fields meet the mountains', x: -1020, z: -1060, rarity: 'rare' },
     { id: 'f-ring', hint: 'behind the standing stones of the Antler Ring', x: -962, z: 312, rarity: 'uncommon' },
-    { id: 'f-farm', hint: 'in Thistledown\'s old orchard', x: -560, z: -700, rarity: 'uncommon' }
+    { id: 'f-farm', hint: 'in Thistledown\'s old orchard', x: -560, z: -700, rarity: 'uncommon' },
+    // up in the Firstday Oak (only there once Orin's acorn has been planted in Year 0: game/threads.js)
+    { id: 'f-oak', hint: 'in the Acorn Loft, high in the oldest oak of Whisperwood', oak: true, rarity: 'epic' }
   ],
   sky: [
     { id: 's-roost', hint: 'on the Highest Roost, nearest the stars', isle: 'roost', a: 2.2, f: 0.55, rarity: 'epic' },
@@ -111,17 +113,22 @@ export class Chests {
       // the light inside (seen when it is open)
       const inner = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.12, D - 0.1), glowMat(STYLE[id].inner, { k: 1.4 })); inner.rotation.x = -Math.PI / 2; inner.position.y = H - 0.02; g.add(inner);
       E.scene.add(g);
-      E.cols.box(s.x, s.z, W / 2 + 0.05, D / 2 + 0.05, -s.face, s.y - 0.2, s.y + H + LR * 0.9, { chest: c.id });
-      list.push({ c, s, g, hinge, inner, gl, open: 0, glintT: Math.random() * 6 });
+      const col = E.cols.box(s.x, s.z, W / 2 + 0.05, D / 2 + 0.05, -s.face, s.y - 0.2, s.y + H + LR * 0.9, { chest: c.id });
+      list.push({ c, s, g, hinge, inner, gl, col, open: 0, glintT: Math.random() * 6 });
     }
     this.byEra[id] = list;
     this.sync(id);
   }
   sync(id) {
-    for (const K of this.byEra[id] || []) { const o = !!(this.S.opened && this.S.opened['chest-' + K.c.id]); K.open = o ? 1 : 0; K.hinge.rotation.x = o ? -1.95 : 0; K.inner.visible = o; K.gl.visible = !o; }
+    for (const K of this.byEra[id] || []) {
+      // the oak's chest is only there once the oak has grown
+      if (K.c.oak) { const on = !!this.app.prog.flags.oakPlanted; K.hidden = !on; K.g.visible = on; if (K.col) K.col.off = !on; }
+      const o = !!(this.S.opened && this.S.opened['chest-' + K.c.id]); K.open = o ? 1 : 0; K.hinge.rotation.x = o ? -1.95 : 0; K.inner.visible = o; K.gl.visible = !o; }
   }
   // where a chest stands: a flat, dry spot near the one asked for, clear of walls, trees and rocks
   spot(E, c) {
+    // the Acorn Loft: on the platform, against the trunk, facing out
+    if (c.oak) { const L = E.oak && E.oak.loft; if (!L) return null; const ox = Math.cos(L.a), oz = Math.sin(L.a); return { x: L.x - ox * 2.2, y: L.y, z: L.z - oz * 2.2, face: Math.atan2(ox, oz) }; }
     let x0 = c.x, z0 = c.z, top = 9999, want = null;
     if (c.isle) { const I = E.T.ISLANDS.find(I => I.id === c.isle); if (!I) return null; x0 = I.x + Math.cos(c.a) * I.r * c.f; z0 = I.z + Math.sin(c.a) * I.r * c.f; }
     if (c.lift !== undefined) {
@@ -155,7 +162,7 @@ export class Chests {
     if (this.opening) return null;
     let best = null, bd = 2.4;
     for (const K of this.list()) {
-      if (K.open) continue;
+      if (K.open || K.hidden) continue;
       const d = Math.hypot(P.pos.x - K.s.x, P.pos.z - K.s.z); if (d < bd && Math.abs(P.pos.y - K.s.y) < 1.6) { bd = d; best = K; }
     }
     return best;
@@ -176,7 +183,7 @@ export class Chests {
     const app = this.app, P = app.player;
     // the chests not yet found glint now and then (more often up close)
     for (const K of this.list()) {
-      if (K.open) continue;
+      if (K.open || K.hidden) continue;
       const d = Math.hypot(P.pos.x - K.s.x, P.pos.z - K.s.z); if (d > 90) continue;
       K.glintT -= dt * (d < 25 ? 2 : 1);
       if (K.glintT <= 0) { K.glintT = 2.5 + Math.random() * 3; const f = new V(Math.sin(K.s.face), 0, Math.cos(K.s.face)); app.fx.burst('magic', K.s.x + f.x * 0.4, K.s.y + H + 0.1, K.s.z + f.z * 0.4, 3, 0.6, { up: 0.6 }); }

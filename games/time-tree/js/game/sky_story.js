@@ -6,6 +6,7 @@
 import { NAMES, LINES, TALK, MORE_BARKS, has, take } from './story.js';
 import { QUESTS } from './quests.js';
 import { HARP_IDS } from './harps.js';
+import { acornTalk } from './threads_story.js';
 
 const Q = g => g.quests;
 const near = (g, x, z, r) => Math.hypot(g.player.pos.x - x, g.player.pos.z - z) < r;
@@ -189,7 +190,7 @@ Object.assign(TALK, {
     if (q.state('glass') !== -1 && q.state('glass') !== 'done') { if (has(g, 'shardscale', 4)) { if (q.on('glass', 'find')) q.advance('glass', 'find'); return 'vela_gdone'; } return 'vela_gwait'; }
     return 'vela_idle'; },
   orin: g => { const q = Q(g); if (!g.prog.flags.metOrin) { if (q.state('light') === -1 && q.state('silent') === 'done') q.start('light'); if (q.on('light', 'temple')) q.advance('light', 'temple'); return 'orin_0'; }
-    if (q.on('light', 'dome')) return 'orin_w'; if (singing(g) >= 5 && !g.prog.flags.orinPromise) return 'orin_e'; return 'orin_idle'; }
+    if (q.on('light', 'dome')) return 'orin_w'; if (singing(g) >= 5 && !g.prog.flags.orinPromise) return 'orin_e'; return acornTalk(g) || 'orin_idle'; }
 });
 for (const id of ['pell', 'nim', 'dot', 'arlo', 'hollis']) TALK[id] = () => 'skyfolk_0';
 

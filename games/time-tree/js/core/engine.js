@@ -128,7 +128,7 @@ export function worldMat(o = {}) {
     depthWrite: o.depthWrite ?? true
   });
   if (o.map) m.map = o.map;
-  const key = ['wind', 'windH', 'corr', 'shrink', 'leaf', 'wrap', 'terrain', 'grass', 'grassH', 'grassBend', 'glowCorr', 'water', 'crown', 'glow', 'fade', 'rim'].map(k => k + ':' + (o[k] ?? '')).join('|');
+  const key = ['wind', 'windH', 'corr', 'shrink', 'leaf', 'wrap', 'terrain', 'grass', 'grassH', 'grassBend', 'glowCorr', 'water', 'crown', 'glow', 'fade', 'rim', 'bounce'].map(k => k + ':' + (o[k] ?? '')).join('|');
   m.customProgramCacheKey = () => 'tt|' + key;
   m.onBeforeCompile = (sh) => patchWorld(sh, o);
   m.userData.tt = o;
@@ -197,6 +197,9 @@ export function patchWorld(sh, o) {
     fs = fs.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ ' + test + ' }');
   }
   fs = fs.replace('#include <lights_lambert_pars_fragment>', LAMBERT_PARS);
+  // (a blade's normals point straight up on purpose: they are not turned round when it is seen from behind,
+  // or half of all the blades would be nearly black)
+  if (o.grass) fs = fs.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
   let col = '';
   if (o.terrain) col += `
     { vec2 p = vWP.xz;
@@ -223,6 +226,8 @@ export function patchWorld(sh, o) {
   if (o.glow) emi += 'totalEmissiveRadiance += diffuseColor.rgb * vGlow * (1.6 + uNight * 2.2);';
   if (o.rim) emi += `{ float fr = pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.); totalEmissiveRadiance += (uSunCol * 0.1 + vec3(0.25, 0.3, 0.4)) * fr * ${o.rim.toFixed(2)}; }`;
   fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + emi);
+  // (light thrown back from the ground and trees round it: for big things that stand in their own shadow)
+  if (o.bounce) fs = fs.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= ' + (1 + o.bounce).toFixed(2) + ';');
   fs = fs.replace('#include <opaque_fragment>', 'outgoingLight = tt_fog(outgoingLight, vWP);\n#include <opaque_fragment>');
   fs = fs.replace('#include <fog_fragment>', '');
   sh.vertexShader = vs; sh.fragmentShader = fs;

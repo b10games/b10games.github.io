@@ -185,6 +185,33 @@ is free: **Small Things Fly Best** (bring its gravity core to Rook, who builds S
 the whole city is lit: **The Lark Flies Again** (Vesper gives Sprig the key to her old flying car; wake it on its
 pad, fly it through her six Sky Rings over Glimmer Bay, and tell her the time: beat her 34 seconds and she pays).
 
+## Threads of time
+
+What Sprig does in one age is still there in the ages after it. Each thread is a small story told across all
+three ages, and the world itself changes to show it.
+
+**Orin's Acorn (the Firstday Oak).** After Sprig takes the Aria Crystal from the temple dome, young Orin shows
+Sprig the first acorn the Time Tree ever dropped. He is afraid that everything up here drifts away in the end,
+so he asks Sprig to plant it in **the Cradle**, a ring of seven stones on Sunfield that the first people cut "for
+something that hadn't come yet". If Sprig can find out that it grew, then "not everything ends".
+- *Year 0:* kneel at the Cradle and plant it (a short film: the seven runes light one by one, a sapling springs
+  up, a whole day flies past). Orin ties a blue ribbon round its stem, goes down on a kite to see it, and asks
+  Sprig to come back and tell him how big it got.
+- *Year 1,024:* the same spot is deep in Whisperwood, and the acorn is **the Firstday Oak**, the broadest tree in
+  the forest. Its roots have lifted the Cradle's stones off the ground; its crown is gold-green and hung with
+  acorns that glow. Shelf fungus winds up the trunk to **the Acorn Loft**, where a chest waits. An old stone at
+  its foot has words cut in it by Orin, who came back every year: and below them, much deeper and much later,
+  by a hand that shook, *"Nothing should ever have to end."* (the first hint of what Orin became).
+- *Year 12,000:* the oak is the oldest living thing in Neon City, the heart of Rootwood Park, ringed with a lit
+  rail and strings of lanterns, its plaque asking people not to climb it.
+- If the acorn is never planted, only the seven stones stand there in the forest and in the city.
+- Rewards: Amber, Dew Tonics, an Epic Temple Robe, and the Acorn Loft's Epic chest.
+
+**The Keeper's Door (planned).** Five Singing Stones round Aldermoor's fallen tower in the forest hum when the
+Windharps of Year 0 sing, and eight dark veins in its floor light up as the Heartline Relays of Year 12,000 are
+lit (the Heartline runs through the Time Tree's roots in every age at once). With all of them lit, the door
+opens on a vault of the first Keepers.
+
 ### Health in all three ages
 
 Every age's healing makes Sprig stronger, by the same rule: max health is 100, plus 10 for every Root Shrine

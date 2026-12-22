@@ -90,6 +90,7 @@ export class SkyEra {
     { const [x, z] = T.FLATS.rookery; clearAt(x, z, 32, false); }
     { const [x, z] = T.FLATS.orchard; clearAt(x, z, 8, true); clearAt(x + 13, z - 6, 8, true); }
     for (const [id] of HARPS) { const I = T.BYID[id]; clearAt(I.x, I.z, 7, true); clearGrass(I.x, I.z, 4); }
+    { const [x, z] = T.FLATS.cradle; clearAt(x, z, 12, true); clearGrass(x, z, 6.5); }   // the Cradle (world/oak.js)
     progress(0.03, 'Raising the islands');
     this.islands = new Islands(scene, cfg);
     await this.islands.build(p => progress(0.03 + p * 0.3, 'Raising the islands'));

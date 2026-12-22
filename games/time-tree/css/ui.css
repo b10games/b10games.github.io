@@ -166,6 +166,7 @@ kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); 
 /* ---------- quests ---------- */
 .track .tStep b { color: #ffd66b; font-weight: 800; }
 .track.side .tTitle { color: #9fe7ff; }
+.track.thread .tTitle { color: #ffe9a0; text-shadow: 0 2px 6px rgba(0, 0, 0, .7), 0 0 12px rgba(255, 200, 90, .5); }
 .qMark { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .6)); }
 .qMark i { width: 16px; height: 16px; background: #ffd66b; transform: rotate(45deg); border: 2px solid #fff7d8; border-radius: 3px; animation: qpulse 1.6s ease-in-out infinite; }
 .qMark span { font: 800 12px 'Nunito', system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; }
@@ -176,6 +177,8 @@ kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); 
 .qBanner b { display: block; font: 700 34px 'Cinzel', Georgia, serif; color: #fff8e0; text-shadow: 0 3px 12px rgba(0, 0, 0, .7), 0 0 24px rgba(255, 214, 107, .35); margin: 2px 0; }
 .qBanner span { font: 700 15px 'Nunito', system-ui, sans-serif; color: #ffd66b; text-shadow: 0 2px 6px rgba(0, 0, 0, .8); }
 .qBanner.done small { color: #ffd66b; }
+.qBanner.thread small { color: #ffe9a0; letter-spacing: .42em; }
+.qBanner.thread b { text-shadow: 0 3px 12px rgba(0, 0, 0, .7), 0 0 28px rgba(255, 200, 90, .6); }
 .qBanner.show { animation: qb 4.2s ease forwards; }
 @keyframes qb { 0% { opacity: 0; transform: translate(-50%, 10px) scale(.96); } 10% { opacity: 1; transform: translate(-50%, 0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -6px); } }
 .skill.locked { opacity: .28; filter: grayscale(1); }
@@ -201,6 +204,10 @@ kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); 
 #titlecard.gold small { color: #ffe3a0; }
 #titlecard.gold b { text-shadow: 0 4px 26px rgba(160, 110, 0, .7), 0 0 2px rgba(0, 0, 0, .8); }
 #titlecard.gold b::after { background: linear-gradient(90deg, transparent, rgba(255, 214, 107, .95), transparent); }
+#titlecard.thread small { color: #ffe9a0; }
+#titlecard.thread b { text-shadow: 0 4px 26px rgba(150, 105, 10, .75), 0 0 2px rgba(0, 0, 0, .8); }
+#titlecard.thread b::after { background: linear-gradient(90deg, transparent, rgba(255, 226, 140, .95), transparent); }
+#titlecard.thread span { color: #fff2cc; letter-spacing: .18em; }
 #titlecard.gold span { color: #fff2cc; }
 /* riding: the steed's panel (name, Spirit, keys) above the health bar, and the call button (H) */
 .ridePanel { display: flex; align-items: center; gap: 10px; margin: 0 0 12px 0; padding: 6px 14px 6px 6px; border-radius: 14px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); width: max-content; animation: fin .35s ease-out; }
@@ -299,6 +306,9 @@ kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); 
 .qItem { position: relative; display: block; width: 100%; margin-bottom: 8px; padding: 12px 30px 12px 16px; text-align: left; border: 0; border-radius: 12px; cursor: pointer;
   background: rgba(255, 255, 255, .05); box-shadow: inset 3px 0 0 rgba(255, 214, 107, .7); transition: background .12s; }
 .qItem.side { box-shadow: inset 3px 0 0 #8fdcff; }
+.qItem.thread { box-shadow: inset 3px 0 0 #ffd98a; }
+.qItem.thread.on { background: rgba(255, 217, 138, .12); box-shadow: inset 3px 0 0 #ffd98a, inset 0 0 0 1px rgba(255, 217, 138, .45); }
+.qKind.thread { color: #ffe9a0; }
 .qItem:hover { background: rgba(255, 255, 255, .09); }
 .qItem.on { background: rgba(255, 214, 107, .13); box-shadow: inset 3px 0 0 var(--gold), inset 0 0 0 1px rgba(255, 214, 107, .45); }
 .qItem.side.on { background: rgba(143, 220, 255, .12); box-shadow: inset 3px 0 0 #8fdcff, inset 0 0 0 1px rgba(143, 220, 255, .45); }

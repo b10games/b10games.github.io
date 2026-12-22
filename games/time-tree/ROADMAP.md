@@ -6,8 +6,8 @@ The design is in [DESIGN.md](DESIGN.md), the original brief in [SPEC.md](SPEC.md
 **Where it stands:** Phase 1 (the foundation in the Magic Forest) is done. Phase 2 is well on the way: the Green
 Door at the Time Tree, the time tunnel and the Sky Isles (Year 0) can be played from start to end, with their
 people, creatures, Windharps and quests. Neon City (Year 12,000) can be explored; its machines, Viridian Cells,
-Heartline Relays, people, quests, its boss, the hoverboard and Vesper's flying car are in. The threads of time
-(changes in one age that show up in the others) come next.
+Heartline Relays, people, quests, its boss, the hoverboard and Vesper's flying car are in. The first thread of
+time is in too: Orin's acorn, planted in Year 0, is the Firstday Oak of the forest and of Neon City.
 
 ## Phase 1: the foundation (Magic Forest)
 
@@ -107,8 +107,15 @@ Done:
       flying anywhere over the city (climb, sink, boost, banking, bumping off towers, landing on roofs), calling
       it with C, its horn and engine hum, and the Sky Rings, a timed run over Glimmer Bay with a best time
 
+- [x] Threads of time, the first one: Orin's Acorn. Planted in the Cradle in Year 0 (its own film), it is the
+      Firstday Oak in the forest (a reveal film, roots that have lifted the Cradle's stones, shelf fungus to climb
+      to the Acorn Loft and its chest, a stone carved by Orin) and in Neon City (the oldest living thing in
+      Rootwood Park, its rail and lanterns and plaque); without the acorn only the stones are there. Its quest has
+      its own place in the quest log (Threads of Time), the map shows the oak, and Orin wants to know how it grew
+
 Still to do:
-- [ ] Changes in one age that show up in the others
+- [ ] More threads of time: the Keeper's Door at Aldermoor (the Windharps of Year 0 and the Heartline Relays of
+      Year 12,000 open a vault of the first Keepers in the forest)
 
 ## Phase 3: more to play
 
@@ -116,7 +123,7 @@ Still to do:
 - [ ] More weapons (elemental and plain, rare dark ones)
 - [x] Armor with five rarities and fusion (5 Common = 1 Uncommon, 4 Uncommon = 1 Rare, 3 Rare = 1 Epic,
       2 Epic = 1 Legendary): eight sets with 2- and 4-piece bonuses and their own looks on the bean, resistance to
-      each age's harm, drops from creatures, boss pieces, quest rewards, 32 hidden chests, the Armor page (G) with
+      each age's harm, drops from creatures, boss pieces, quest rewards, 33 hidden chests, the Armor page (G) with
       the turning bean, comparisons and the fusion bench, and sounds for all of it
 - [ ] More steeds: beetle, owl, the cloud dragon Nimbus
 - [ ] Dungeons, puzzles, races, crafting and building

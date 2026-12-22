@@ -9,6 +9,7 @@ import { clamp } from '../core/engine.js';
 const SR = 32000;
 // how loud each sound sits in the mix
 const MIX = {
+  acornGive: 0.45, oakGrow: 0.62, timeLapse: 0.5, threadTied: 0.62, oakReveal: 0.8,
   armorGet: 0.5, armorRare: 0.56, armorEpic: 0.62, armorLegend: 0.72, armorDrop: 0.42, armorOn: 0.42, armorOff: 0.36, armorLock: 0.3, fuseIn: 0.36, fuseOut: 0.3, fuseGo: 0.55, armorFused: 0.72, chestOpen: 0.62, gearShield: 0.52, gearShieldUp: 0.3, gearStand: 0.62, gearThorns: 0.42,
   larkWake: 0.75, larkIn: 0.5, larkOut: 0.45, larkBoost: 0.55, larkHonk: 0.5, larkLand: 0.5, larkBonk: 0.6, larkCall: 0.5, larkArrive: 0.5,
   ringPass: 0.55, ringsDone: 0.7,
@@ -27,7 +28,7 @@ const MIX = {
   zap: 0.42, bolt: 0.85, screech: 0.5, curl: 0.4, roll: 0.5, clang: 0.5, fallAway: 0.5, gust: 0.6, harpPluck: 0.42, ariaStart: 0.6, ariaSet: 0.62, harpSing: 0.85, songOfIsles: 0.9
 };
 // how much forest echo each sound gets (more when it is far away)
-const WET = { armorDrop: 0.35, chestOpen: 0.3, armorLegend: 0.4, armorFused: 0.35, gearStand: 0.35, aegisRise: 0.35, aegisEye: 0.4, hexWall: 0.5, aegisShock: 0.35, overload: 0.35, breach: 0.4, powerDown: 0.4, holo: 0.45, eyeBeam: 0.25, relayOn: 0.45, cityLit: 0.55, relayRing: 0.4, cellSet: 0.35, cellStart: 0.35, robotDown: 0.3, laser: 0.2, restore: 0.5, choir: 0.55, seedFound: 0.45, roar: 0.4, crash: 0.35, gloomBurst: 0.5, kingDrone: 0.45, heartTaken: 0.5, rift: 0.45, questDone: 0.35,
+const WET = { acornGive: 0.3, oakGrow: 0.4, timeLapse: 0.35, threadTied: 0.45, oakReveal: 0.5, armorDrop: 0.35, chestOpen: 0.3, armorLegend: 0.4, armorFused: 0.35, gearStand: 0.35, aegisRise: 0.35, aegisEye: 0.4, hexWall: 0.5, aegisShock: 0.35, overload: 0.35, breach: 0.4, powerDown: 0.4, holo: 0.45, eyeBeam: 0.25, relayOn: 0.45, cityLit: 0.55, relayRing: 0.4, cellSet: 0.35, cellStart: 0.35, robotDown: 0.3, laser: 0.2, restore: 0.5, choir: 0.55, seedFound: 0.45, roar: 0.4, crash: 0.35, gloomBurst: 0.5, kingDrone: 0.45, heartTaken: 0.5, rift: 0.45, questDone: 0.35,
   questStart: 0.3, bladeWake: 0.45, rest: 0.4, discover: 0.45, wake: 0.45, bird: 0.4, owl: 0.55, travel: 0.4, arrive: 0.4, portalWake: 0.5, timeRush: 0.3, timeArrive: 0.5, collapse: 0.35, slam: 0.25, growl: 0.3,
   victory: 0.35, harpPluck: 0.45, ariaStart: 0.45, ariaSet: 0.45, harpSing: 0.5, songOfIsles: 0.55, bolt: 0.45, screech: 0.3, gust: 0.25, fallAway: 0.35, rune: 0.4, sparkle: 0.35, whistle: 0.35, anvil: 0.3, step: 0.04, hoof: 0.08, blip: 0.05, click: 0, tab: 0, book: 0.05 };
 // how far (in semitones) each copy may drift, so repeats sound alive
@@ -219,7 +220,9 @@ export class AudioSys {
     on('loot', e => play('loot', { at: e.at || P(), vol: 0.8 }));
     on('seedFound', () => play('seedFound')); on('seedDrop', () => play('sparkle')); on('seedLand', () => play('pop', { pitch: -5 }));
     on('plantStart', () => play('plant')); on('seedPlant', () => play('rune', { pitch: -5 })); on('rune', e => play('rune', { pitch: (e.i || 0) * 2 }));
-    on('restore', e => { if (!e.harp) play('restore'); }); on('thornsWither', () => play('thorns', { pitch: -7, vol: 0.6 }));
+    on('restore', e => { if (!e.harp) play('restore'); });
+    on('acornGive', () => play('acornGive')); on('oakGrow', () => play('oakGrow')); on('timeLapse', () => play('timeLapse')); on('threadTied', () => play('threadTied')); on('oakReveal', () => play('oakReveal'));
+    on('cradleRune', e => play('rune', { pitch: 2 + (e.i || 0) * 2 })); on('thornsWither', () => play('thorns', { pitch: -7, vol: 0.6 }));
     on('rest', () => play('rest'));
     on('questStart', () => play('questStart')); on('questDone', () => play('questDone')); on('questStep', () => play('questStep')); on('discover', () => play('discover'));
     on('blip', e => { const w = String(e.who || ''); let h = 0; for (let i = 0; i < w.length; i++) h = (h * 31 + w.charCodeAt(i)) | 0; play('blip', { v: Math.abs(h) % 5, pitch: (Math.abs(h >> 3) % 7) - 3 }); });
