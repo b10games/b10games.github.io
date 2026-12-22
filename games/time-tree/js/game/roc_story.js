@@ -4,6 +4,7 @@
 // Halcyon's Plume, makes every wind a friend: gliding costs half as much, and rising air lifts higher (player.js).
 import { NAMES, LINES, TALK, MORE_BARKS } from './story.js';
 import { QUESTS } from './quests.js';
+import './sky_story.js';               // (its quests first: the fifth harp's leads on to this one)
 import { CROWN } from '../world/stormnest.js';
 
 const Q = g => g.quests, F = g => g.prog.flags;

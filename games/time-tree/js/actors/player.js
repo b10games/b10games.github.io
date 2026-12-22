@@ -261,6 +261,7 @@ export class Player {
   }
   // a fall into the clouds: a white fade, then Sprig is put back where the ground was safe, a little hurt
   fellOff() {
+    if (this.g.riding && this.g.riding.rescue && this.g.riding.rescue()) return;       // (Nimbus catches Sprig)
     const g = this.g, fade = document.getElementById('fade'), sf = this.safe || g.era.spawn;
     this.falling = true; fade.style.background = '#f4fbff'; fade.style.opacity = 1;
     g.bus && g.bus.emit('fall');

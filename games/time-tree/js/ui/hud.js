@@ -129,10 +129,10 @@ export class HUD {
       const on = !!P.ride; if (on !== this.rideShown) { this.rideShown = on; $('hRide').classList.toggle('hidden', !on); $('hStRow').classList.toggle('hidden', on); }
       // (H: the stag, or Sparrow the hoverboard in Neon City; the panel shows whatever Sprig rides now)
       const ic = Rd.icon || 'stag';
-      if (ic !== this.hIcon) { this.hIcon = ic; $('hH').innerHTML = (ICON[ic] || ICON.stag) + '<kbd>H</kbd>'; $('hH').title = ic === 'stag' ? 'Call your steed' : 'Ride ' + (Rd.name || ''); $('hH').classList.toggle('board', ic === 'board'); }
+      if (ic !== this.hIcon) { this.hIcon = ic; $('hH').innerHTML = (ICON[ic] || ICON.stag) + '<kbd>H</kbd>'; $('hH').title = ic === 'stag' ? 'Call your steed' : 'Ride ' + (Rd.name || ''); $('hH').classList.toggle('board', ic === 'board'); $('hH').classList.toggle('dragon', ic === 'dragon'); }
       const Ri = P.ride || Rd, pi = Ri.icon || 'stag';
-      if (on && pi !== this.pIcon) { this.pIcon = pi; $('hRideI').innerHTML = ICON[pi] || ICON.stag; $('hRide').classList.toggle('board', pi === 'board'); $('hRide').classList.toggle('car', pi === 'car'); }
-      if (on) { const nm = Ri.name || 'Glimmerhorn'; if (nm !== this.rideN) { this.rideN = nm; $('hRideN').textContent = nm; $('hRideH').textContent = Ri.help || 'Shift gallop · Space leap · LMB Antler Sweep · E climb down'; } }
+      if (on && pi !== this.pIcon) { this.pIcon = pi; $('hRideI').innerHTML = ICON[pi] || ICON.stag; $('hRide').classList.toggle('board', pi === 'board'); $('hRide').classList.toggle('car', pi === 'car'); $('hRide').classList.toggle('dragon', pi === 'dragon'); }
+      if (on) { const nm = Ri.name || 'Glimmerhorn', hp = Ri.help || 'Shift gallop · Space leap · LMB Antler Sweep · E climb down'; if (nm !== this.rideN || hp !== this.rideHp) { this.rideN = nm; this.rideHp = hp; $('hRideN').textContent = nm; $('hRideH').textContent = hp; } }
       if (on && (Ri.bar !== undefined || Ri.D)) { const b = Ri.bar !== undefined ? Ri.bar : Ri.spirit / Ri.D.spirit; $('hSpirit').style.width = (clamp(b, 0, 1) * 100).toFixed(1) + '%'; $('hSpirit').classList.toggle('tired', Ri.tired !== undefined ? Ri.tired : Ri.winded > 0); }
     }
     $('hRn').textContent = S.items.dew || 0; $('hR').classList.toggle('empty', !(S.items.dew > 0));

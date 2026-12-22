@@ -190,9 +190,10 @@ export class Journal {
     const id = app.quests.tracked();
     $('jmQuest').innerHTML = id ? `<small>${QUESTS[id].kind === 'main' ? 'Following' : QUESTS[id].kind === 'thread' ? 'A thread of time' : 'Job'}</small><b>${esc(QUESTS[id].title)}</b><span>${fmt(app.quests.stepText(id))}</span>` : '<small>No quest followed</small>';
     // (each age's own legend)
-    if (this.legendDone !== E.id) {
-      this.legendDone = E.id;
-      const L = E.id === 'sky' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['harpOn', 'Singing harp (travel)'], ['harp', 'Silent Windharp'], ['camp', 'Gloom creatures'], ['arm', 'Sleeping weapon'], ['pin', 'Your pin']]
+    const lg = E.id + (E.id === 'sky' && app.riding.has ? '+' : '');
+    if (this.legendDone !== lg) {
+      this.legendDone = lg;
+      const L = E.id === 'sky' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['harpOn', 'Singing harp (travel)'], ['harp', 'Silent Windharp'], ['camp', 'Gloom creatures'], ...(app.riding.has ? [['dragon', 'Nimbus']] : []), ['arm', 'Sleeping weapon'], ['pin', 'Your pin']]
         : E.id === 'city' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['relayOn', 'Lit relay (travel)'], ['relay', 'Dead Heartline Relay'], ['camp', 'Glitched machines'], ['lift', 'Grav-lift (up to a roof)'], ['car', 'The Lark'], ['rings', 'Sky Rings'], ['arm', 'Sleeping weapon'], ['pin', 'Your pin']]
         : [['hero', 'Sprig'], ['quest', 'Quest'], ['shrineHealed', 'Healed shrine (travel)'], ['shrine', 'Shrine in the Gloom'], ['camp', 'Gloom creatures'], ['steed', 'Glimmerhorn'], ['arm', 'Sleeping weapon'], ['pin', 'Your pin']];
       $('jmLegend').innerHTML = L.map(([k, n]) => `<div><canvas data-g="${k}" width="44" height="44"></canvas><span>${n}</span></div>`).join('');
@@ -269,7 +270,7 @@ export class Journal {
     if (app.gear) for (const k of app.gear.mapMarks()) out.push(k);
     if (app.rests) for (const k of app.rests.mapMarks()) out.push(k);
     if (m && !m.noMap && !app.player.ride) out.push({ kind: 'steed', x: m.pos.x, z: m.pos.z, r: 10, name: 'Glimmerhorn', sub: 'Press H to call him' });
-    out.push({ kind: 'hero', x: app.player.pos.x, z: app.player.pos.z, r: 12, rot: Math.PI - app.player.yaw, name: 'Sprig', sub: app.player.ride ? (app.player.ride.icon === 'car' ? 'Flying the Lark' : app.player.ride.icon === 'board' ? 'Riding Sparrow' : 'Riding Glimmerhorn') : 'You are here' });
+    out.push({ kind: 'hero', x: app.player.pos.x, z: app.player.pos.z, r: 12, rot: Math.PI - app.player.yaw, name: 'Sprig', sub: app.player.ride ? (app.player.ride.icon === 'dragon' ? 'Riding Nimbus' : app.player.ride.icon === 'car' ? 'Flying the Lark' : app.player.ride.icon === 'board' ? 'Riding Sparrow' : 'Riding Glimmerhorn') : 'You are here' });
     return out;
   }
   drawMap() {
@@ -510,6 +511,14 @@ export function glyph(ctx, kind, x, y, s, o = {}) {
     case 'rings': {
       token(ctx, s, '#1c1030', '#ffd66b'); ctx.shadowColor = 'transparent';
       ctx.lineWidth = Math.max(1.6, s * 0.2); ctx.strokeStyle = '#ffd66b'; ctx.beginPath(); ctx.ellipse(0, 0, s * 0.34, s * 0.56, 0, 0, TAU); ctx.stroke();
+      break;
+    }
+    case 'dragon': {
+      // a dragon seen from above: two wings, a long body and a cloud at the end of its tail
+      token(ctx, s, '#dff1ff', '#3f78b0'); ctx.shadowColor = 'transparent'; ctx.fillStyle = '#5f9fd8';
+      for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0, -s * 0.18); ctx.quadraticCurveTo(k * s * 0.34, -s * 0.5, k * s * 0.78, -s * 0.2); ctx.quadraticCurveTo(k * s * 0.56, -s * 0.1, k * s * 0.56, s * 0.14); ctx.quadraticCurveTo(k * s * 0.36, s * 0.0, k * s * 0.3, s * 0.2); ctx.quadraticCurveTo(k * s * 0.16, s * 0.06, 0, s * 0.16); ctx.fill(); }
+      ctx.fillStyle = '#2f5f92'; ctx.beginPath(); ctx.ellipse(0, -s * 0.06, s * 0.12, s * 0.42, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(0, -s * 0.5, s * 0.13, s * 0.17, 0, 0, TAU); ctx.fill();
+      ctx.lineWidth = s * 0.1; ctx.strokeStyle = '#2f5f92'; ctx.beginPath(); ctx.moveTo(0, s * 0.3); ctx.quadraticCurveTo(s * 0.12, s * 0.42, 0, s * 0.56); ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, s * 0.58, s * 0.13, 0, TAU); ctx.fill();
       break;
     }
     case 'steed': token(ctx, s, '#fff4d6', '#6a4010'); ctx.shadowColor = 'transparent'; antlers(ctx, s, '#8a5a1a'); break;

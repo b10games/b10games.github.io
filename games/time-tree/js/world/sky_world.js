@@ -76,7 +76,7 @@ export class SkyEra {
     this.scene = new THREE.Scene();
     this.id = 'sky'; this.name = 'SKY ISLES'; this.year = 'YEAR 0'; this.yearN = 0; this.home = 'the Green Door';
     this.T = T; this.cols = new Colliders(); this.t = 0;
-    this.killY = T.KILL_Y;
+    this.killY = T.KILL_Y; this.seaY = T.SEA_Y;
     this.healed = {}; this.shrines = {}; this.harps = {};
     this.sky = { lift: 520, fog: [0.00016, 0.0034, -40, 0.7] };
     this.built = false;
@@ -323,6 +323,13 @@ export class SkyEra {
   // the lowest the camera may go at a point (under an island it can look up freely)
   camFloor(x, y, z) { const h = T.islandAt(x, z); if (!h) return -1e9; return y > T.bottomOf(h.I, h.u) - 0.5 ? T.topOf(h.I, x, z, h.u) : -1e9; }
   solidAt(x, y, z) { const h = T.islandAt(x, z); if (!h) return false; return y < T.topOf(h.I, x, z, h.u) && y > T.bottomOf(h.I, h.u); }
+  // a ball (part of a dragon) in an island's rock: the shortest way out of it, or null
+  rockOut(x, y, z, r, out) {
+    const h = T.islandAt(x, z); if (!h) return null; const I = h.I, u = h.u, a = h.a, rim = h.rim, top = T.topOf(I, x, z, u), bot = T.bottomOf(I, u); if (y - r >= top || y + r <= bot) return null;
+    // sideways: to where the rock above is clear of it (the underside is a cone), at most out past the edge
+    const q = clamp((I.y - 2 - y - r) / I.D, 0, 1), u2 = Math.max(u, Math.pow(1 - Math.pow(q, 1 / 1.1), 0.75)), up = top + r - y, dn = y + r - bot, sd = (u2 - u) * rim + (u2 > 0.97 ? r : 0.3);
+    if (up <= dn && up <= sd) return out.set(0, up, 0); if (dn <= sd) return out.set(0, -dn, 0); return out.set(Math.cos(a) * sd, 0, Math.sin(a) * sd);
+  }
   liftAt(x, y, z) { return T.liftAt(x, y, z); }
   draftAt(x, z) { return T.draftAt(x, z); }
   // ground Sprig can safely be put back on after a fall (not too near an edge)
