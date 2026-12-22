@@ -117,7 +117,7 @@ export class RocModel {
     root.add(body); body.position.set(...HIPS); inn.position.set(-HIPS[0], -HIPS[1], -HIPS[2]); body.add(inn);
     const u = this.u = { uPure: { value: 0 }, uZap: { value: 0 }, uHurt: { value: 0 } };
     const M = this.mats = {
-      skin: coat({ wrap: 0.45, rim: 0.9 }, u), quill: coat({ wrap: 0.5, rim: 0.7, double: true }, u), horn: coat({ wrap: 0.4, rim: 1.2 }, u),
+      skin: coat({ wrap: 0.45, rim: 0.9, see: true }, u), quill: coat({ wrap: 0.5, rim: 0.7, double: true, see: true }, u), horn: coat({ wrap: 0.4, rim: 1.2 }, u),
       vein: glowMat('#b07cff', { k: 2.2, add: true, opacity: 1, double: true }), eye: glowMat('#c9a0ff', { k: 2.4 }), iris: worldMat({ color: '#1a1420', rim: 1.4, wrap: 0.6 }), spark: glowMat('#ffffff', { k: 2 }),
       tear: glowMat('#c9a4ff', { k: 2.4, double: true }), thorn: worldMat({ color: '#120a1a', rim: 1.6, emissive: '#7a1ab8', ei: 0.35, flat: true }), thornGlow: glowMat('#ff4fd8', { k: 2.4, add: true, opacity: 0.9, double: true })
     };
@@ -164,10 +164,13 @@ export class RocModel {
       this.manes = []; for (const [t, n, len, w] of [[0.99, 17, 1.05, 0.46], [0.95, 19, 1.35, 0.54], [0.905, 21, 1.6, 0.6], [0.855, 21, 1.7, 0.64]]) for (let k = 0; k < n; k++) { const f = -PI / 2 + (k + (this.manes.length % 2) * 0.5 + 0.25) / n * TAU, front = Math.max(0, -Math.sin(f)), q = { t, f, len: len * (1 - front * 0.42) * (0.9 + R() * 0.2), w, ph: R() * TAU, up: 0.8 + R() * 0.4 }; skinAt(t, f, _v, _n); q.p = _v.clone().addScaledVector(_n, 0.04); q.n = _n.clone(); q.d = skinAt(t - 0.07, f, new V()).sub(_v).normalize(); this.manes.push(q); }
       const N = this.manes.length, g = featherGeo(two((t, x) => { const e = smooth(0.35, 1, Math.abs(x)) * 0.5 + smooth(0.7, 1, t) * 0.5, c = mixPal('back', 'cloud2', 0.12 + 0.3 * t); return [c[0].clone().lerp(PAL.edge[0], e * 0.6), PAL.cloud[1].clone().lerp(PAL.cloud2[1], smooth(0.4, 1, t)).lerp(PAL.edge[1], e * 0.35)]; }), { n: 6, round: 0.6, droop: 0.12, cup: 0.07, root: 0.5 }), at = new Float32Array(N * 2); for (let i = 0; i < N; i++) { at[i * 2] = 0.05; at[i * 2 + 1] = 0.9 + R() * 0.2; }
       g.setAttribute('inst', new THREE.InstancedBufferAttribute(at, 2)); this.mane = new THREE.InstancedMesh(g, M.quill, N); this.mane.castShadow = true; this.mane.frustumCulled = false; inn.add(this.mane);
+      // (and three rows on the neck itself, that turn with it)
+      this.collars = []; for (const [y, z, r, n, len] of [[0.28, 0.13, 0.95, 17, 1.0], [0.6, 0.31, 0.93, 17, 0.9], [0.9, 0.48, 0.9, 16, 0.8]]) for (let k = 0; k < n; k++) { const f = (k + (y > 0.5 && y < 0.7 ? 0.5 : 0)) / n * TAU, nn = new V(Math.cos(f), Math.sin(f) * -0.55, Math.sin(f) * 0.83).normalize(); this.collars.push({ p: new V(nn.x * r, y + nn.y * r, z + nn.z * r), n: nn, d: new V(0, -0.83, -0.55), len: len * (0.9 + R() * 0.2), w: 0.44, ph: R() * TAU, up: 0.7 + R() * 0.3 }); }
+      const g2 = g.clone(), n2 = this.collars.length, a2 = new Float32Array(n2 * 2); for (let i = 0; i < n2; i++) { a2[i * 2] = 0.06; a2[i * 2 + 1] = 0.92 + R() * 0.18; } g2.setAttribute('inst', new THREE.InstancedBufferAttribute(a2, 2)); this.collar = new THREE.InstancedMesh(g2, M.quill, n2); this.collar.castShadow = true; this.collar.frustumCulled = false;
     }
 
     // ---------- the neck and the head ----------
-    const neck = this.neck = new THREE.Group(); neck.position.set(0, 4.72, 1.98); inn.add(neck);
+    const neck = this.neck = new THREE.Group(); neck.position.set(0, 4.72, 1.98); inn.add(neck); neck.add(this.collar);
     mesh(dress(tubeGeo([[0, -0.3, -0.25, 1.02], [0, 0.35, 0.18, 0.98], [0, 0.95, 0.52, 0.9]], 18), (p, n) => (n.z > 0.1 || n.y < -0.3 ? PAL.throat : PAL.back), 0.1), M.skin, neck);
     const head = this.head = new THREE.Group(); head.position.set(0, 1.12, 0.62); neck.add(head);
     {
@@ -241,7 +244,7 @@ export class RocModel {
     const fan = 0.05 + a.fan * 0.15; for (let i = 0; i < 9; i++) { const q = i - 4; this.lay(this.tail, i, _p.set(q * 0.06, 3.46 - Math.abs(q) * 0.018, -2.72), q * fan, a.tailP - 0.05 + Math.sin(t * 1.1 + i) * 0.008, q * -0.05, 2.75 - Math.abs(q) * 0.09, 0.62); } this.tail.instanceMatrix.needsUpdate = true;
     for (let i = 0; i < 9; i++) { const u = i / 8, y = lerp(0.9, 0.52, u); this.lay(this.crest, i, _p.set((i % 2 ? 1 : -1) * 0.05 * (i > 0 ? 1 : 0), 0.1 + y * 0.95, lerp(0.35, -0.95, u)), (i % 2 ? 1 : -1) * 0.1 * u, lerp(0.2, 1.05, a.crest) * lerp(0.85, 0.55, u) + Math.sin(t * 1.7 + i) * 0.02, 0, lerp(0.75, 1.25, Math.sin(u * PI)), 0.34); } this.crest.instanceMatrix.needsUpdate = true;
     // the mane ruffles in the wind, and stands up
-    this.manes.forEach((q, i) => { const up = 0.1 + a.mane * 0.95 * q.up + Math.sin(t * 2.3 + q.ph) * (0.03 + a.mane * 0.05); _d.copy(q.d); _n.copy(q.n); turn(_d, _n, up); _x.crossVectors(_n, _d).normalize(); _n.crossVectors(_d, _x); _m.makeBasis(_x.multiplyScalar(q.w), _n.multiplyScalar(q.len), _d.multiplyScalar(q.len)); _m.setPosition(q.p); this.mane.setMatrixAt(i, _m); }); this.mane.instanceMatrix.needsUpdate = true;
+    for (const [im, L] of [[this.mane, this.manes], [this.collar, this.collars]]) { L.forEach((q, i) => { const up = 0.1 + a.mane * 0.95 * q.up + Math.sin(t * 2.3 + q.ph) * (0.03 + a.mane * 0.05); _d.copy(q.d); _n.copy(q.n); turn(_d, _n, up); _x.crossVectors(_n, _d).normalize(); _n.crossVectors(_d, _x); _m.makeBasis(_x.multiplyScalar(q.w), _n.multiplyScalar(q.len), _d.multiplyScalar(q.len)); _m.setPosition(q.p); im.setMatrixAt(i, _m); }); im.instanceMatrix.needsUpdate = true; }
     // legs
     this.step += dt * clamp(a.speed, 0, 9) * 0.34 + dt * Math.abs(a.turn) * 0.55; this.legs.forEach((L, i) => this.leg(L, i));
     // lightning, tears and the thorn
