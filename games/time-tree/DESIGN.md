@@ -294,6 +294,10 @@ starts to tick only once the eye in the last painting has opened. **Hush** is br
 black water shows stars in the middle of the day, and at night a shard rises out of it. The first two can simply be
 lifted; the third fights back (the *Trial of Silence*: a blade of shadow sweeps round the ring, and has to be jumped).
 
+In Neon City a block is a hundred metres wide, so the four places there are dressed as places of their own
+(`world/rest_lots.js`): the back lanes of the night market with containers to climb, a cold store with silos, an open-air
+dance floor whose tiles light up on the beat, and a forgotten square where the lamps bend down towards the pool.
+
 **People and weapons.** Three smiths improve weapons: Bramble in Mossbrook, Corra in Aerie and Rook in Neon City. Hazel's
 stew run (three hot bowls on Sprig's head, no riding, no travelling) earns Tansy's Skillet.
 
