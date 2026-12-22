@@ -37,7 +37,7 @@ class Streaks {
   }
 }
 
-const NONE = { update() {}, enter() {}, mapMarks: () => [], talker: () => null, laid: 0, bag: 0, found: 0 };   // (for a world without its hidden isles)
+const NONE = { update() {}, enter() {}, mapMarks: () => [], mark: () => null, talker: () => null, laid: 0, bag: 0, found: 0 };   // (for a world without its hidden isles)
 
 export class DragonRiding {
   constructor(app, era) {
@@ -56,7 +56,7 @@ export class DragonRiding {
   // ---------- who can be ridden ----------
   get has() { return !!this.app.prog.flags.nimbus; }
   get ready() { return this.has || !!this.app.prog.flags.glimbond; }
-  get mount() { const n = this.n; n.name = 'Nimbus'; n.verb = this.atHead() ? 'Stroke' : 'Ride'; n.noMap = true; return this.has ? n : null; }
+  get mount() { const n = this.n; n.name = 'Nimbus'; n.verb = this.toTie() ? 'Tie a strip of red to' : this.atHead() ? 'Stroke' : 'Ride'; n.noMap = true; return this.has ? n : null; }
   get bar() { return this.breath / FLY.breath; }
   get tired() { return this.winded > 0; }
   get help() { return this.n.air ? HELP_AIR : HELP_GROUND; }
@@ -69,7 +69,8 @@ export class DragonRiding {
     return Math.abs(P.pos.y - n.pos.y) < 2.4 && (this.atHead() || (Math.abs(lx) < 3.6 && lz > -3.4 && lz < 4.2));
   }
   // ---------- E: up on its back, or a hand on its nose ----------
-  mountUp() { if (this.atHead()) this.pet(); else this.getOn(false); }
+  toTie() { const t = this.app.threads; return !!(t && t.ribbon && t.ribbon.wants()); }      // (a thread of time: game/ribbon.js)
+  mountUp() { if (this.toTie()) this.app.threads.ribbon.tie(this); else if (this.atHead()) this.pet(); else this.getOn(false); }
   pet() {
     const app = this.app, P = app.player, n = this.n, h = n.m.headWorld(_a); this.petT = 2.7; n.idleT = 0; n.mood = 'stand'; n.look = 'hero'; P.yaw = Math.atan2(h.x - P.pos.x, h.z - P.pos.z); P.vel.set(0, 0, 0); P.forceMode = 'pet';
     n.gesture('nuzzle'); app.bus.emit('dragonPet'); this.pets = (this.pets || 0) + 1;
@@ -107,14 +108,21 @@ export class DragonRiding {
     if (!P.ground && P.mode !== 'swim') { this.swoop(); return; }
     if (n.path && n.path.land && n.path.P[3].distanceTo(P.pos) < 16) return;       // (on its way already)
     // close by and on its feet: it comes on foot
-    const d = n.pos.distanceTo(P.pos); if (!n.air && !n.path && d < 15 && Math.abs(P.pos.y - n.pos.y) < 2) { n.idleT = 0; n.mood = 'stand'; n.gesture('chirp'); let T = 0; n.brain = (dt) => { T += dt; n.look = 'hero'; const dd = Math.hypot(P.pos.x - n.pos.x, P.pos.z - n.pos.z); if (T > 6 || n.stuck || n.walkTo(dt, P.pos.x, P.pos.z, NIMBUS.trot, 4.6) || dd < 4.8) { if (n.spd < 0.4 || T > 6) n.brain = null; n.move(dt, null, 0); } n.groundPose(dt); }; return; }
+    const d = n.pos.distanceTo(P.pos); if (!n.air && !n.path && d < 15 && Math.abs(P.pos.y - n.pos.y) < 2) { n.idleT = 0; n.mood = 'stand'; n.gesture('chirp'); this.onFoot(); return; }
     const cam = app.cam, f = cam.forward2(_f), spot = n.spotNear(P.pos, Math.atan2(f.x, f.z)); if (!spot) { this.swoop(); return; }
     // over Sprig's head out of the sky behind the camera, round, and down in front (or straight over when it is near)
     n.brain = null; const near = d < 130 && !(this.era.rockOut && this.blocked(n.pos, spot)), side = Math.random() < 0.5 ? 1 : -1;
     if (near) { if (!n.air) n.leap(); n.land(spot, { onEnd: () => this.arrived() }); }
     else { const from = new V(P.pos.x - f.x * 58 + f.z * side * 24, P.pos.y + 40, P.pos.z - f.z * 58 - f.x * side * 24); n.pos.copy(from); n.yaw = Math.atan2(spot.x - from.x, spot.z - from.z); n.vel.set(0, 0, 0); n.land(spot, { from, speed: 27, onEnd: () => this.arrived() }); }
   }
-  arrived() { const n = this.n; n.idleT = 0; n.look = 'hero'; n.mood = 'stand'; n.gT = 2.5; setTimeout(() => { if (!this.on && !n.air) n.gesture(Math.random() < 0.5 ? 'chirp' : 'proud'); }, 350); this.remember(); this.app.bus.emit('dragonArrive', { at: n.pos }); }
+  // the last steps, right up to Sprig
+  onFoot(wait = 0) {
+    const n = this.n, P = this.app.player; let T = -wait; const own = n.brain = (dt) => {
+      T += dt; n.look = 'hero'; const dd = Math.hypot(P.pos.x - n.pos.x, P.pos.z - n.pos.z), end = T > 6 || n.stuck || dd > 24 || Math.abs(P.pos.y - n.pos.y) > 2.2;
+      if (T < 0 || end || dd < 4.8 || n.walkTo(dt, P.pos.x, P.pos.z, NIMBUS.trot, 4.6)) { if (T >= 0 && n.brain === own && (end || n.spd < 0.4)) n.brain = null; n.move(dt, null, 0); } n.groundPose(dt);
+    };
+  }
+  arrived() { const n = this.n; n.idleT = 0; n.look = 'hero'; n.mood = 'stand'; n.gT = 2.5; this.onFoot(0.7); setTimeout(() => { if (!this.on && !n.air) n.gesture(Math.random() < 0.5 ? 'chirp' : 'proud'); }, 350); this.remember(); this.app.bus.emit('dragonArrive', { at: n.pos }); }
   // rock between two points?
   blocked(a, b) { for (let i = 1; i < 12; i++) { _d.lerpVectors(a, b, i / 12); _d.y += STAND + Math.sin(i / 12 * Math.PI) * 9; if (this.era.solidAt(_d.x, _d.y, _d.z)) return true; } return false; }
   // ---------- taken up in mid-air: in from behind and below, under Sprig, and away ----------

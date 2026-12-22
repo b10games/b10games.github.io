@@ -68,7 +68,7 @@ export class SteedStage {
   }
   show(id, era, own, coat) {
     if (!this.A) return; this.id = id; this.own = own; this.era = era; this.ground(era); for (const k in this.M) this.M[k].root.visible = false;
-    const m = this.model(id); m.root.visible = true; if (coat && m.n) this.coat(coat); this.A.player.rig.root.visible = this.A.player.rig.tailMesh.visible = own; for (const k in this.by) this.by[k].visible = false; const pool = this.M.sparrow && this.M.sparrow.s.pool; if (pool) pool.visible = id === 'sparrow' && own; this.what = null; this.k = 0; this.t = 0; this.far = SEEN[id].d; this.reset();
+    const m = this.model(id); m.root.visible = true; if (coat && m.n) this.coat(coat); if (m.n && this.app.prog.flags.redTied && !m.n.m.rib) m.n.m.ribbon('#e23c2c'); this.A.player.rig.root.visible = this.A.player.rig.tailMesh.visible = own; for (const k in this.by) this.by[k].visible = false; const pool = this.M.sparrow && this.M.sparrow.s.pool; if (pool) pool.visible = id === 'sparrow' && own; this.what = null; this.k = 0; this.t = 0; this.far = SEEN[id].d; this.reset();
   }
   coat(id) { const m = this.M.nimbus; if (m && m.coatId !== id) { m.coatId = id; m.n.m.coat(id); } }
   play(what) { this.what = what; this.t = 0; this.turnTo = what === 'rest' ? 0.7 : 1.05; this.reset(); }   // (seen from the front and the side)

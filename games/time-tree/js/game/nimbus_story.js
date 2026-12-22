@@ -74,14 +74,14 @@ export class NimbusTale {
 
   // ---------- every frame in the Sky Isles ----------
   update(dt) {
-    const app = this.app, P = app.player, f = this.F, n = this.n, st = this.stage; this.t += dt;
+    const app = this.app, P = app.player, f = this.F, n = this.n; this.t += dt;
     const q = app.quests; if (q && q.state && q.state('roc') === 'done' && q.state('nimbus') === -1 && !f.nimbus && app.state === 'play' && (this.qT = (this.qT || 0) + dt) > 7) { this.qT = 0; q.start('nimbus'); }
     // the Wind Stair blows once somebody with the Plume has seen it (the film lights it, column by column)
     const on = f.nimStair || f.nimbus ? 1 : 0; if (on !== this.stairOn && !(app.director && this.lighting)) { this.stairOn = on; for (const i of T.STAIR) this.era.setDraftOn(i, on); }
     if (this.nest && this.nest.update && (this.near(P, 160) || app.director)) this.nest.update(dt, this.t);
     if (this.wig) this.wigTick(dt);
     if (this.fg) this.fightTick(dt); if (this.tg) this.tagTick(dt); if (this.sn) this.sneakTick(dt); this.eyeTick(dt);
-    if (app.state !== 'play') return;
+    if (app.state !== 'play') return; const st = this.stage;      // (asked for here, not at the top: a fight that has just been won changes it)
     if (st === 'wild') {
       this.wild(dt); const c0 = DRAFT[0]; if (f.plume && !f.nimStair && P.ground && !P.ride && Math.hypot(P.pos.x - c0[0], P.pos.z - c0[1]) < 85 && P.pos.y > 40) this.stairFilm();
       else if (P.ground && this.near(P, 66)) this.meet(); return;
@@ -284,7 +284,7 @@ export class NimbusTale {
   run() {
     const n = this.n, P = this.app.player; n.mood = 'stand'; n.look = null; let ty = n.yaw, tT = 0;
     n.brain = (dt) => {
-      const G = this.tg; if (!G) { this.wait('sit'); return; } const [cx, cz] = at(29), dx = n.pos.x - P.pos.x, dz = n.pos.z - P.pos.z, d = Math.hypot(dx, dz), v = TAGS[Math.min(G.n, 2)]; tT -= dt;
+      const G = this.tg; if (!G) { this.wait('sit'); return; } const [cx, cz] = at(29), dx = n.pos.x - P.pos.x, dz = n.pos.z - P.pos.z, d = Math.hypot(dx, dz), v = TAGS[Math.min(G.n, 2)] * clamp(1.2 - (G.T - (G.at || 0)) * 0.016, 0.66, 1); tT -= dt;
       if (d > 15) { n.look = 'hero'; const a = Math.atan2(-dx, -dz); if (n.face(dt, a + 0.7 * G.dir, 0.5)) n.move(dt, null, 0); n.groundPose(dt); if ((G.taunt -= dt) <= 0 && !n.g) { G.taunt = rand(2, 3.4); n.gesture(pick(['chirp', 'hop', 'flutter', 'tilt'])); } n.k.wag = 1.6; return; }
       n.look = d < 8 ? null : 'hero';
       if (tT <= 0) { tT = 0.18; const a = Math.atan2(n.pos.x - cx, n.pos.z - cz), away = Math.atan2(dx, dz), r = Math.hypot(n.pos.x - cx, n.pos.z - cz); let best = ty, bs = -1e9; for (let i = -7; i <= 7; i++) { const y = n.yaw + i * 0.22, x = n.pos.x + Math.sin(y) * 8, z = n.pos.z + Math.cos(y) * 8, rr = Math.hypot(x - cx, z - cz), s = Math.hypot(x - P.pos.x, z - P.pos.z) * 1.1 - Math.max(0, rr - 15) * 2.6 - Math.abs(i) * 0.22 + (Math.hypot(x - NEST.x, z - NEST.z) < 16.5 ? -14 : 0); if (s > bs) { bs = s; best = y; } } ty = best; }
@@ -298,7 +298,7 @@ export class NimbusTale {
     const G = this.tg, n = this.n, app = this.app, P = app.player, q = n.m.tailWorld(_a); if (app.state !== 'play') return; G.T += dt; G.hopT -= dt;
     if (Math.random() < dt * 40) app.fx.one(Math.random() < 0.5 ? 'gold' : 'star', q.x + rand(-0.25, 0.25), q.y + rand(-0.25, 0.25), q.z + rand(-0.25, 0.25), 0, 0.5, 0, { life: 0.7, col: [2.6, 2.1, 0.9] });
     if (G.hopT > 0 || n.path) return; const d = Math.hypot(P.pos.x - q.x, P.pos.z - q.z); if (d > 1.55 || Math.abs(P.pos.y + 0.8 - q.y) > 3) return;
-    G.n++; G.hopT = 1.2; app.fx.burst('star', q.x, q.y, q.z, 22, 5, { col: [2.8, 2.2, 0.9] }); app.bus.emit('tagged', { n: G.n, at: n.pos }); n.voice('chirp', { pitch: 2 + G.n * 2 }); app.cam.shake(0.08); P.cheerT = 0.5;
+    G.n++; G.at = G.T; G.hopT = 1.2; app.fx.burst('star', q.x, q.y, q.z, 22, 5, { col: [2.8, 2.2, 0.9] }); app.bus.emit('tagged', { n: G.n, at: n.pos }); n.voice('chirp', { pitch: 2 + G.n * 2 }); app.cam.shake(0.08); P.cheerT = 0.5;
     if (G.n >= 3) { this.tagWon(); return; } this.say(G.n === 1 ? '<b>Got it!</b> 1 of 3. Now it is faster.' : '<b>Got it!</b> 2 of 3. One more!'); this.hopOver();
   }
   tagWon() {
@@ -326,7 +326,7 @@ export class NimbusTale {
   }
   // `first`: the ones that came in the film are the first wave
   fightStart(first) {
-    const app = this.app, n = this.n; if (this.fg) return; const i = this.F.nimWave || 0; this.fg = { i: i - 1, next: 1.6, hp: 100, show: 100, foes: [], coming: [], cd: 2.5, br: null, t: 0, tT: 0 }; app.banner && app.banner('DEFEND THE NEST', 'The last cloud dragons', 2400); const [x, z] = at(31); app.koSpot = { x, z, a: OUTYAW + Math.PI, text: 'Nimbus dragged you out of it. <b>The nest still needs you!</b>' };
+    const app = this.app, n = this.n; if (this.fg || this.F.nimEggs) return; const i = this.F.nimWave || 0; this.fg = { i: i - 1, next: 1.6, hp: 100, show: 100, foes: [], coming: [], cd: 2.5, br: null, t: 0, tT: 0 }; app.banner && app.banner('DEFEND THE NEST', 'The last cloud dragons', 2400); const [x, z] = at(31); app.koSpot = { x, z, a: OUTYAW + Math.PI, text: 'Nimbus dragged you out of it. <b>The nest still needs you!</b>' };
     if (first && first.length) { const G = this.fg; G.i = 0; G.next = 0; for (const e of first) { e.K = Object.assign({}, e.K, { sight: 90, speed: 3.4 }); e.fly = e.K.fly; e.aggro = true; e.state = 'chase'; e.st = 0; e.cool = 1.4 + Math.random() * 1.6; e.home.set(NEST.x, 0, NEST.z); this.hunt(e); G.foes.push(e); } }
     // it takes its stand at the mouth of the nest
     const S = this.stand, post = () => { this.post(); }; if (Math.hypot(n.pos.x - S.x, n.pos.z - S.z) > 4 || n.air) { n.brain = null; if (!n.path) { n.leap(); n.land(S, { yaw: OUTYAW, dur: 1.7, onEnd: post }); } } else post();

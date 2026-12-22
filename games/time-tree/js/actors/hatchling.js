@@ -7,7 +7,9 @@ import { Nimbus, VOID } from './nimbus.js';
 import { NEST, OUT } from '../world/roost_nest.js';
 
 const V = THREE.Vector3, _a = new V(), _b = new V(), pick = L => L[Math.floor(Math.random() * L.length)];
-export const YOUNG = { cirra: { name: 'Cirra', coat: 'cirra', pitch: 2, bold: 1 }, tuft: { name: 'Tuft', coat: 'tuft', pitch: -1, bold: 0.5 } };
+export const YOUNG = { cirra: { name: 'Cirra', coat: 'cirra', pitch: 2, bold: 1 }, tuft: { name: 'Tuft', coat: 'tuft', pitch: -1, bold: 0.5 },
+  // (a thousand years later: Old Nimbus's two youngest grandchildren, actors/elder.js)
+  drizzle: { name: 'Drizzle', coat: 'drizzle', pitch: 3, bold: 1 }, thunder: { name: 'Thunder', coat: 'thunder', pitch: 5, bold: 0.7 } };
 // out of the nest's mouth: d metres out, o to the left
 const out = (d, o = 0) => [NEST.x + OUT[0] * d + OUT[1] * o, NEST.z + OUT[1] * d - OUT[0] * o], inNest = p => Math.hypot(p.x - NEST.x, p.z - NEST.z) < 12.4;
 

@@ -17,7 +17,12 @@ export const COATS = {
   storm: { name: 'Storm', sub: 'A thunderhead with the sun behind it', back: '#26386f', side: '#8fa6d6', belly: '#dfe8ff', mark: '#ffd34f', w0: '#5a7fd0', w1: '#22306a', w2: '#ffd34f', mane: '#c9d6f2', shade: '#5d6fa8', horn: '#fff2c0', glow: '#ffe27a' },
   aurora: { name: 'Aurora', sub: 'The green lights over the end of the world', back: '#16958c', side: '#c4f5e4', belly: '#f4ffe0', mark: '#7dff9a', w0: '#9effc0', w1: '#1fb0b8', w2: '#8a6bff', mane: '#eafff6', shade: '#8fd8d0', horn: '#d9fff0', glow: '#8dffb4' },
   sunrise: { name: 'First Morning', sub: 'Seven sunrises in one dragon', back: '#ff8a58', side: '#fff0da', belly: '#fff7e8', mark: '#ff5f8c', w0: '#ffd24a', w1: '#ff7a70', w2: '#c46cff', mane: '#fffaf2', shade: '#f2ba9a', horn: '#fff0b4', glow: '#ffd27a' },
-  // the two hatchlings' own colours (baby: not for Nimbus)
+  silver: { name: 'Old Silver', sub: 'The colours Nimbus will have in a thousand years', back: '#86aecb', side: '#f4f6f6', belly: '#fff2da', mark: '#e6bf62', w0: '#ffe2c0', w1: '#a2c6e2', w2: '#c8b6ee', mane: '#ffffff', shade: '#b4c0d8', horn: '#ffe7ae', glow: '#ffe6a0' },
+  // a dragon that has turned to stone (world/dragonhill.js)
+  stone: { baby: true, name: 'Stone', back: '#80877c', side: '#9b9d95', belly: '#86837a', mark: '#64844f', w0: '#8d908a', w1: '#7b817b', w2: '#868a86', mane: '#a2a59d', shade: '#666c67', horn: '#989889', glow: '#4a5048' },
+  // the two hatchlings' own colours (baby: not for Nimbus), and Old Nimbus's grandchildren's
+  drizzle: { baby: true, name: 'Drizzle', back: '#6f8ff0', side: '#eef2ff', belly: '#fff0e0', mark: '#8ff0ff', w0: '#c4e2ff', w1: '#7aa0ff', w2: '#b48cff', mane: '#ffffff', shade: '#a9b6ea', horn: '#ffe2a2', glow: '#a8d8ff' },
+  thunder: { baby: true, name: 'Thunder', back: '#ffb44a', side: '#fff6e4', belly: '#fffaf0', mark: '#ff7a5a', w0: '#fff0b0', w1: '#ffb060', w2: '#ff8a9a', mane: '#fffdf6', shade: '#ecc79a', horn: '#fff0c0', glow: '#ffe08a' },
   cirra: { baby: true, name: 'Cirra', back: '#ff9ac4', side: '#fff0f6', belly: '#ffeed6', mark: '#ffcf78', w0: '#ffdca6', w1: '#ff9ed2', w2: '#c79cff', mane: '#fffafc', shade: '#f0b6d4', horn: '#ffe2a2', glow: '#ffc4e8' },
   tuft: { baby: true, name: 'Tuft', back: '#54ccb0', side: '#ecfff6', belly: '#fff4d2', mark: '#ffe27a', w0: '#dcffc4', w1: '#6adfce', w2: '#7db4ff', mane: '#ffffff', shade: '#a6dbd0', horn: '#ffe9aa', glow: '#a8ffda' }
 };
@@ -122,10 +127,10 @@ function eyeTex() {
 
 export class DragonModel {
   // baby: a hatchling (bigger head and eyes, stubby wings, fewer clouds)
-  constructor({ baby = false, coat = 'dawn', seed = 5 } = {}) {
+  constructor({ baby = false, old = false, coat = 'dawn', seed = 5 } = {}) {
     this.baby = baby; const R = rng(seed), root = this.root = new THREE.Group();
     const u = this.u = { uShine: { value: 0 } }; for (const k of ['uBk', 'uSd', 'uBl', 'uMk', 'uGl', 'uW0', 'uW1', 'uW2', 'uMn', 'uSh']) u[k] = { value: new THREE.Color() };
-    const M = this.mats = { skin: pelt({ wrap: 0.55, rim: 0.8 }, u), cloud: cloudMat(u), wing: wingMat(u), horn: worldMat({ color: '#ffd88a', wrap: 0.5, rim: 1.2, emissive: '#ffb040', ei: 0.12 }), claw: worldMat({ color: '#fff0c8', wrap: 0.5, rim: 1 }),
+    const M = this.mats = { skin: pelt({ wrap: 0.55, rim: coat === 'stone' ? 0.16 : 0.8 }, u), cloud: cloudMat(u), wing: wingMat(u), horn: worldMat({ color: '#ffd88a', wrap: 0.5, rim: 1.2, emissive: '#ffb040', ei: 0.12 }), claw: worldMat({ color: '#fff0c8', wrap: 0.5, rim: 1 }),
       eye: worldMat({ map: eyeTex(), wrap: 0.9, rim: 0.3 }), dark: worldMat({ color: '#2a2036', wrap: 0.6 }), mouth: worldMat({ color: '#e0607a', wrap: 0.8, double: true }), spark: glowMat('#ffffff', { k: 1.5 }), mark: glowMat('#8ff0ff', { k: 1.2 }) };
     const mesh = (g, m, par = root, sh = true) => { const o = new THREE.Mesh(g, m); o.castShadow = sh; par.add(o); return o; };
     this.J = []; for (let i = 0; i < NJ; i++) this.J.push({ p: new V(), q: new Q() });
@@ -202,22 +207,25 @@ export class DragonModel {
         const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); e.setAttribute('wuv', new THREE.Float32BufferAttribute(uv, 3)); e.setIndex(ix); e.computeVertexNormals(); mesh(e, M.wing, g); return { g, s };
       });
       // eyes: big, round and bright, with lids above and below
-      const lidG = (up) => dress(new THREE.SphereGeometry(0.186, 22, 10, 0, TAU, 0, PI / 2).rotateX(up ? 0 : PI), () => [up ? 0.9 : 0.25, 0, 1, 0]);
+      const lidG = (up) => dress(new THREE.SphereGeometry(up ? 0.1865 : 0.183, 22, 10, 0, TAU, 0, PI / 2).rotateX(up ? 0 : PI), () => [up ? 0.9 : 0.25, 0, 1, 0]);
       const er = baby ? 1.5 : 1.3; this.eyes = [1, -1].map(s => {
         const e = new THREE.Group(); e.position.set(s * 0.3, 0.27, 0.5); e.rotation.set(-0.05, s * 0.72, 0); e.scale.setScalar(er); H.add(e);
         const sock = mesh(new THREE.SphereGeometry(0.176, 18, 14).scale(1, 1, 0.8).translate(0, 0, -0.02), M.dark, e, false);
         const ball = mesh(new THREE.SphereGeometry(0.17, 24, 18), M.eye, e, false), g1 = mesh(new THREE.SphereGeometry(0.036, 8, 6), M.spark, e, false), g2 = mesh(new THREE.SphereGeometry(0.017, 6, 5), M.spark, e, false); g1.position.set(-s * 0.02 + 0.045, 0.07, 0.146); g2.position.set(-0.055, -0.045, 0.153);
-        const top = new THREE.Group(), low = new THREE.Group(); e.add(top, low); mesh(lidG(true), M.skin, top, false); mesh(lidG(false), M.skin, low, false); return { e, ball, top, low, g1, g2, s, sock };
+        const top = new THREE.Group(), low = new THREE.Group(); e.add(top, low); mesh(lidG(true), M.skin, top, false); mesh(lidG(false), M.skin, low, false);
+        // (a dark line along the edge of the upper lid: a soft curve when the eye is shut)
+        mesh(tubeGeo(Array.from({ length: 15 }, (_, i) => { const a = PI * (0.05 + 0.9 * i / 14); return [Math.cos(a) * 0.187, 0, Math.sin(a) * 0.187, 0.002 + 0.0062 * Math.sin(a)]; }), 5), M.dark, top, false); return { e, ball, top, low, g1, g2, s, sock };
       });
       // the spiral on the brow (it lights up when Nimbus sings, and for good once Nimbus has a friend)
       { const pts = []; for (let i = 0; i <= 30; i++) { const t = i / 30, a = t * TAU * 1.75, r = 0.015 + t * 0.105, x = Math.cos(a) * r, y = Math.sin(a) * r, zz = 0.52 + y * 0.32, sx = x, yy = 0.47 - y * 0.62; const d = _v.set(sx / 0.46, (yy - 0.1) / 0.423, (zz - 0.24) / 0.497).normalize(); pts.push([d.x * 0.466, 0.12 + d.y * 0.43, 0.24 + d.z * 0.504, 0.0145 * (1 - t * 0.4)]); } this.spiral = mesh(tubeGeo(pts, 5), M.mark, H, false); }
       // clouds on the head: a curl between the horns, cheeks, a beard
       const cl = [[0, 0.54, 0.16, 0.16, -0.5], [0.12, 0.53, -0.02, 0.17, -0.4], [-0.12, 0.52, -0.06, 0.17, -0.4], [0, 0.46, -0.24, 0.2, -0.3]]; for (const s of [1, -1]) cl.push([s * 0.4, -0.1, 0.06, 0.17, 0.35], [s * 0.36, -0.2, 0.2, 0.12, 0.6], [s * 0.42, 0.06, -0.14, 0.16, 0]); if (!baby) cl.push([0, -0.3, 0.56, 0.11, 1.1], [0.03, -0.42, 0.46, 0.085, 1.25]);
+      if (old) this.beard(mesh, M, H);
       this.tuft = mesh(merge(cl.map(([x, y, z, r, tilt], i) => lockGeo(i + 4, 0.9).scale(r, r, r).rotateX(-tilt).translate(x, y, z))), M.cloud, H);
     }
     // whiskers: two long threads that float beside the muzzle
-    this.whisk = baby ? [] : [1, -1].map(s => { const n = 9, g = new THREE.BufferGeometry(), sg = 5, pos = new Float32Array((n + 1) * sg * 3), nor = new Float32Array((n + 1) * sg * 3), z = [], sv = [], ix = []; for (let i = 0; i <= n; i++) for (let j = 0; j < sg; j++) { z.push(0.75, i / n > 0.7 ? 0.9 : 0, 1, 0); sv.push(0, 0); if (i < n) { const a = i * sg + j, b = i * sg + (j + 1) % sg; ix.push(a, b, a + sg, b, b + sg, a + sg); } }
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('zone', new THREE.Float32BufferAttribute(z, 4)); g.setAttribute('suv', new THREE.Float32BufferAttribute(sv, 2)); g.setIndex(ix); const o = mesh(g, M.skin); o.frustumCulled = false; const P = []; for (let i = 0; i <= n; i++) P.push(new V()); return { s, g, pos, nor, n, sg, P, started: false }; });
+    this.whisk = baby ? [] : [1, -1].map(s => { const n = old ? 20 : 9, g = new THREE.BufferGeometry(), sg = 5, pos = new Float32Array((n + 1) * sg * 3), nor = new Float32Array((n + 1) * sg * 3), z = [], sv = [], ix = []; for (let i = 0; i <= n; i++) for (let j = 0; j < sg; j++) { z.push(0.75, i / n > 0.7 ? 0.9 : 0, 1, 0); sv.push(0, 0); if (i < n) { const a = i * sg + j, b = i * sg + (j + 1) % sg; ix.push(a, b, a + sg, b, b + sg, a + sg); } }
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('zone', new THREE.Float32BufferAttribute(z, 4)); g.setAttribute('suv', new THREE.Float32BufferAttribute(sv, 2)); g.setIndex(ix); const o = mesh(g, M.skin); o.frustumCulled = false; const P = []; for (let i = 0; i <= n; i++) P.push(new V()); return { mesh: o, s, g, pos, nor, n, sg, P, started: false }; });
 
     // ---------- the wings: ten bones a side, and one sheet of thin skin in five panels ----------
     {
@@ -246,11 +254,33 @@ export class DragonModel {
     // on the belly, curl round (coil: neck and tail wrap to one side), sit; air: feet off the ground, reach: feet forward
     // to land; speed: walking, m/s; neckS: the bend in the neck, neckP/Y, headP/Y/R; jaw; ears -1 back .. 1 up; lid: sleepy,
     // smile, brow; tailP/Y, tailC curl, wag; wind: how fast the air goes by; shine: marks aglow
-    this.a = { spreadL: 0, spreadR: 0, liftL: 0.1, liftR: 0.1, sweepL: 0, sweepR: 0, twistL: 0, twistR: 0, curlL: 0, curlR: 0, flap: 0, rate: 4.2, pitch: 0, roll: 0, yaw: 0, h: 0, lie: 0, coil: 0, side: 1, sit: 0, air: 0, reach: 0, speed: 0, turn: 0, bob: 1,
+    this.a = { spreadL: 0, spreadR: 0, liftL: 0.1, liftR: 0.1, sweepL: 0, sweepR: 0, twistL: 0, twistR: 0, curlL: 0, curlR: 0, flap: 0, rate: 4.2, pitch: 0, roll: 0, yaw: 0, h: 0, lie: 0, coil: 0, coilN: 1, side: 1, sit: 0, air: 0, reach: 0, speed: 0, turn: 0, bob: 1,
       neckS: 1, neckP: 0, neckY: 0, headP: 0, headY: 0, headR: 0, jaw: 0, ears: 0.2, lid: 0, smile: 0, brow: 0, gx: 0, gy: 0, tailP: 0, tailY: 0, tailC: 0, wag: 0.25, wind: 0, shine: 0, puff: 1 };
     this.t = R() * 10; this.ph = 0; this.step = 0; this.beats = 0; this.steps = 0; this.fy = [0, 0, 0, 0]; this.coat(coat); this.update(0);
   }
 
+  // very old: a long beard of cloud, and brows of it
+  beard(mesh, M, H) {
+    const L = []; for (let i = 0; i < 9; i++) { const u = i / 8; L.push([Math.sin(i * 2.3) * 0.07 * (1 - u), -0.2 - u * 1.25, 0.5 - u * 0.34 - u * u * 0.1, 0.2 * (1 - u * 0.62) + 0.03, 0.4 + u * 0.7]); if (i < 5) for (const s of [1, -1]) L.push([s * (0.19 - u * 0.12), -0.12 - u * 0.72, 0.42 - u * 0.24, 0.15 * (1 - u * 0.5), 0.3]); }
+    for (const s of [1, -1]) for (let i = 0; i < 4; i++) L.push([s * (0.2 + i * 0.1), 0.43 + i * 0.015 - (i === 3 ? 0.05 : 0), 0.56 - i * 0.09, 0.105 - i * 0.014, -0.5]);
+    mesh(merge(L.map(([x, y, z, r, tilt], i) => lockGeo(i + 20, 0.7).scale(r, r, r).rotateX(-tilt).translate(x, y, z))), M.cloud, H);
+  }
+  // a strip of cloth round one horn, with two ends that hang and flutter (a friend tied it there)
+  ribbon(hex = '#e23c2c') {
+    if (this.rib) { this.rib.mat.color.set(hex); this.rib.g.visible = true; return this.rib; }
+    const g = new THREE.Group(), mat = worldMat({ color: hex, double: true, wrap: 0.75, rim: 0.5 }), d = new V(0.06, 0.2, -0.14).normalize(), q = new Q().setFromUnitVectors(Z, d), H = this.headIn, C = new V(0.223, 0.5, 0.056), parts = [];
+    for (const [u, r] of [[-0.035, 0.103], [0.03, 0.1]]) { const t = new THREE.TorusGeometry(r, 0.036, 7, 20); t.applyQuaternion(q); t.translate(C.x + d.x * u, C.y + d.y * u, C.z + d.z * u); parts.push(t); }
+    const K = new V(C.x + 0.125, C.y - 0.03, C.z - 0.02), kn = new THREE.SphereGeometry(0.058, 10, 8); kn.scale(0.8, 1, 1.1); kn.translate(K.x, K.y, K.z); parts.push(kn);
+    const m = new THREE.Mesh(merge(parts.map(p => (p.deleteAttribute('uv'), p))), mat); m.castShadow = true; g.add(m);
+    const tails = [[0.78, 0.075, 0], [0.6, 0.07, 1.9]].map(([len, w, ph]) => { const s = new THREE.PlaneGeometry(w * 2, 1, 1, 8), t = new THREE.Mesh(s, mat); t.frustumCulled = false; t.castShadow = true; g.add(t); return { s, len, w, ph }; });
+    H.add(g); this.rib = { g, mat, tails, K }; this.flutter(this.t); return this.rib;
+  }
+  flutter(t) {
+    // (straight down in the world, more and more straight back the faster the air goes by)
+    const R = this.rib, w = clamp(this.a.wind, 0, 1); this.head.updateWorldMatrix(true, false); _q.setFromRotationMatrix(this.headIn.matrixWorld).invert(); _d.set(0, -1, 0).applyQuaternion(_q).multiplyScalar(1 - w * 0.9); _d.z -= w; _d.normalize(); _n.set(1, 0, 0).addScaledVector(_d, -_d.x).normalize(); _x.crossVectors(_d, _n);
+    for (const T of R.tails) { const p = T.s.attributes.position; for (let i = 0; i < p.count; i++) { const row = i >> 1, u = row / 8, side = i & 1 ? 1 : -1, L = u * T.len, a = Math.sin(t * (2.2 + w * 9) - u * 4.2 + T.ph) * (0.05 + w * 0.09) * u * 1.6, b = Math.sin(t * 1.3 + T.ph * 2 - u * 2) * 0.05 * u + (T.ph ? 0.1 : -0.03) * u, W = T.w * (u > 0.9 && side > 0 ? 0.4 : 1) * side;
+      p.setXYZ(i, R.K.x + _d.x * L + _x.x * a + _n.x * (W + b), R.K.y + _d.y * L + _x.y * a + _n.y * (W + b), R.K.z + _d.z * L + _x.z * a + _n.z * (W + b)); } p.needsUpdate = true; T.s.computeVertexNormals(); }
+  }
   coat(id) { const c = COATS[id] || COATS.dawn, u = this.u, S = (k, h) => u[k].value.set(h); this.coatId = id; S('uBk', c.back); S('uSd', c.side); S('uBl', c.belly); S('uMk', c.mark); S('uGl', c.glow); S('uW0', c.w0); S('uW1', c.w1); S('uW2', c.w2); S('uMn', c.mane); S('uSh', c.shade); this.mats.horn.color.set(c.horn); this.mats.mark.color.set(c.glow).multiplyScalar(1.2); this.glow = c.glow; }
 
   update(dt) {
@@ -258,7 +288,7 @@ export class DragonModel {
     this.u.uShine.value = a.shine; const br = Math.sin(t * 1.5) * a.bob, calm = 1 - clamp(a.flap * 2, 0, 1); this.br = br;
     this.spine(t, fl, br, calm); this.sweep(br);
     this.placeHead(t, br); this.wing(this.wings[0], a.spreadL, a.liftL, a.sweepL, a.twistL, a.curlL, br * calm); this.wing(this.wings[1], a.spreadR, a.liftR, a.sweepR, a.twistR, a.curlR, br * calm);
-    this.bones.instanceMatrix.needsUpdate = true; this.step += dt * clamp(a.speed, 0, 14) * (a.speed > 6.5 ? 0.21 : 0.3) + dt * Math.abs(a.turn) * 0.5; for (const L of this.legs) this.leg(L); this.clouds(t); for (const w of this.whisk) this.whisker(w, dt);
+    this.bones.instanceMatrix.needsUpdate = true; this.step += dt * clamp(a.speed, 0, 14) * (a.speed > 6.5 ? 0.21 : 0.3) + dt * Math.abs(a.turn) * 0.5; for (const L of this.legs) this.leg(L); this.clouds(t); for (const w of this.whisk) this.whisker(w, dt); if (this.rib && this.rib.g.visible) this.flutter(t);
   }
 
   // ---------- where every joint is ----------
@@ -283,6 +313,8 @@ export class DragonModel {
       const droop = (k === 0 ? 0.04 : k === 1 ? 0.24 : k < 5 ? 0.1 : -0.12), p = droop * (1 - air * 0.85) * (1 - lie) * (1 - sit) - a.tailP * 0.1 * n + (n ? -a.pitch * 0.05 * (1 - air) : 0) + sit * (k === 0 ? 0.0 : k === 1 ? -0.3 : k === 2 ? -0.3 : k === 3 ? -0.16 : 0) + lie * (k === 1 ? 0.14 : k === 2 ? 0.05 : k === 3 ? -0.1 : k === 4 ? -0.09 : 0) + Math.sin(this.ph - 0.9 - k * 0.45) * 0.05 * a.flap * n;
       _q.setFromEuler(_e.set(-p, yaw, 0, 'YXZ')); J[i - 1].q.copy(J[i].q).multiply(_q); J[i - 1].p.copy(J[i].p).addScaledVector(_v.copy(Z).applyQuaternion(J[i - 1].q), -this.len[i - 1]);
     }
+    // curled up: the tail and the neck lie along the ground, they don't stand up in the air
+    if (lie * coil > 0.02) for (let i = 0; i < NJ; i++) { if (i >= HIP - 1 && i <= ROOT) continue; const lo = RY[i] * 0.86 + 0.02, u = i < HIP ? clamp((HIP - 1 - i) / 3, 0, 1) : clamp((i - ROOT) / 2, 0, 1) * a.coilN; if (J[i].p.y > lo) J[i].p.y = lerp(J[i].p.y, lo, u * lie * clamp(coil * 1.6, 0, 1) * 0.9); }
     // nothing sinks into the ground
     if (air < 0.6) for (let i = 0; i < NJ; i++) { const lo = RY[i] * 0.82 + 0.02; if (i !== MID && J[i].p.y < lo) J[i].p.y = lerp(lo, J[i].p.y, 0.08); }
   }
@@ -376,9 +408,10 @@ export class DragonModel {
     this.cuffs.instanceMatrix.needsUpdate = true;
   }
   // a thread that trails behind its root: every point follows the one before it, pulled back by the wind
+  setWhiskers(on) { for (const w of this.whisk) w.mesh.visible = on; }
   whisker(w, dt) {
     const H = this.headIn; H.updateWorldMatrix(true, false); _m.copy(this.root.matrixWorld).invert().multiply(H.matrixWorld); const P = w.P, t = this.t, wind = this.a.wind; P[0].set(w.s * 0.24, 0.03, 0.9).applyMatrix4(_m);
-    _d.set(w.s * 1.0, -0.12, 0.28).transformDirection(_m); const back = _v.set(0, 0, -1).transformDirection(_m), sg = 0.21; for (let i = 1; i <= w.n; i++) { const u = i / w.n; _w.copy(_d).lerp(back, clamp(u * 1.25 + wind * 0.3, 0, 0.86)); _w.y += Math.sin(t * (2 + wind * 5) - i * 0.8 + w.s) * (0.22 + wind * 0.12) - (1 - wind) * 0.12 * u; _w.x += Math.cos(t * 1.7 - i * 0.6) * 0.12 * w.s; _w.normalize().multiplyScalar(sg).add(P[i - 1]); if (!w.started || !dt) P[i].copy(_w); else { P[i].lerp(_w, 1 - Math.exp(-(14 - i) * dt * 1.4)); _r.subVectors(P[i], P[i - 1]).setLength(sg); P[i].copy(P[i - 1]).add(_r); } } w.started = true;
+    _d.set(w.s * 1.0, -0.12, 0.28).transformDirection(_m); const back = _v.set(0, 0, -1).transformDirection(_m), sg = 1.9 / w.n; for (let i = 1; i <= w.n; i++) { const u = i / w.n; _w.copy(_d).lerp(back, clamp(u * 1.25 + wind * 0.3, 0, 0.86)); _w.y += Math.sin(t * (2 + wind * 5) - u * 7.2 + w.s) * (0.22 + wind * 0.12) - (1 - wind) * 0.12 * u; _w.x += Math.cos(t * 1.7 - u * 5.4) * 0.12 * w.s; _w.normalize().multiplyScalar(sg).add(P[i - 1]); if (!w.started || !dt) P[i].copy(_w); else { P[i].lerp(_w, 1 - Math.exp(-(14 - u * 9) * dt * 1.4)); _r.subVectors(P[i], P[i - 1]).setLength(sg); P[i].copy(P[i - 1]).add(_r); } } w.started = true;
     for (let i = 0; i <= w.n; i++) { _d.subVectors(P[Math.min(w.n, i + 1)], P[Math.max(0, i - 1)]).normalize(); _x.crossVectors(_d, Y).normalize(); _n.crossVectors(_x, _d); const r = 0.03 * (1 - i / w.n * 0.75); for (let j = 0; j < w.sg; j++) { const an = j / w.sg * TAU, c = Math.cos(an), s = Math.sin(an), o = (i * w.sg + j) * 3; for (let q = 0; q < 3; q++) { const nn = _x.getComponent(q) * c + _n.getComponent(q) * s; w.nor[o + q] = nn; w.pos[o + q] = P[i].getComponent(q) + nn * r; } } }
     w.g.attributes.position.needsUpdate = true; w.g.attributes.normal.needsUpdate = true;
   }

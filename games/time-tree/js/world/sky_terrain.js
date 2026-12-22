@@ -222,7 +222,7 @@ const LOOKS = {
   meadow: ['#83d356', '#c4e86a', '#4fb24e'], heart: ['#7ed866', '#d4f08a', '#4caf5c'], village: ['#8ccf5a', '#bfe27a', '#5aa84a'],
   cascade: ['#62cf7a', '#a6ea8a', '#3aa46a'], temple: ['#a9d96a', '#e8f0a0', '#78b85a'], crystal: ['#6fbf8a', '#9fe0c0', '#3f8f78'],
   storm: ['#7a8f7a', '#a8b090', '#4e6a5e'], orchard: ['#93d65a', '#d8ec7a', '#5fae48'], ruin: ['#9fbf68', '#cdd890', '#6e9a52'],
-  roost: ['#b6d8a0', '#eef6e0', '#88b48a'], harp: ['#8fdc74', '#d0f094', '#5cb85e'], stone: ['#9aa08e', '#c0c4b0', '#7a7f72'],
+  roost: ['#93d08c', '#c2e8a2', '#62b28a'], harp: ['#8fdc74', '#d0f094', '#5cb85e'], stone: ['#9aa08e', '#c0c4b0', '#7a7f72'],
   night: ['#4aa58e', '#86dcc0', '#2f6f80'], cloud: ['#cdd3f0', '#ece6f6', '#a9b6e6']
 };
 for (const k in LOOKS) LOOKS[k] = LOOKS[k].map(lin);

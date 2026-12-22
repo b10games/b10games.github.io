@@ -22,7 +22,7 @@ export function hookDragon(A, on, app) {
   const play = (n, o) => A.play(n, o), last = {}, where = e => e.at || (app.riding && app.riding.n && app.riding.n.pos), mine = () => !!(app.player && app.player.ride && app.player.ride.icon === 'dragon');
   const gate = (k, ms) => { const t = performance.now(); if (t - (last[k] ?? -1e9) < ms) return false; last[k] = t; return true; };
   const far = (p, vol, keep = 0.35) => { const s = A.space(p); return { pan: s.pan, vol: vol * (1 - s.far * (1 - keep)) }; };      // (its song carries over half the sky)
-  on('dragonVoice', e => { const n = VOICE[e.id]; if (!n || !gate('v' + e.id, 180)) return; if (e.id === 'song' || e.id === 'roar' || e.id === 'joy') play(n, far(where(e), e.vol ?? 1)); else play(n, { at: where(e), vol: (e.vol ?? 1) * (e.id === 'breath' ? 0.35 : 1), pitch: e.pitch || 0 }); });
+  on('dragonVoice', e => { const n = VOICE[e.id]; if (!n || !gate('v' + e.id, 180)) return; if (e.id === 'song' || e.id === 'roar' || e.id === 'joy') play(n, Object.assign(far(where(e), e.vol ?? 1), { pitch: e.pitch || 0 })); else play(n, { at: where(e), vol: (e.vol ?? 1) * (e.id === 'breath' ? 0.35 : 1), pitch: e.pitch || 0 }); });
   on('dragonFlap', e => play('drFlap', { at: where(e), vol: (mine() ? 0.62 : 1) * (0.55 + 0.45 * (e.k ?? 1)), pitch: mine() ? -1 : 0 }));
   on('dragonStep', e => play('drStep', { at: where(e), vol: e.run ? 1.1 : 0.7 }));
   on('dragonLeap', e => play('drLeap', { at: where(e) })); on('dragonLand', e => play('drLand', { at: where(e), vol: 0.6 + 0.5 * (e.hard || 0), pitch: 2 - 3 * (e.hard || 0) }));

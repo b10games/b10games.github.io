@@ -34,7 +34,8 @@ export const P = {
   peaks: { z: -900 },                           // Highcrag Peaks start here and rise to the north
   caves: { x: 240, z: -1060, r: 30 },           // Echo Caverns' mouth
   oak: { x: -500, z: 360 },                     // the Firstday Oak, grown from Orin's acorn (world/oak.js)
-  keep: { x: 800, z: -670 }                     // the Keepers' tower in the Ruins of Aldermoor (world/keepers.js)
+  keep: { x: 800, z: -670 },                    // the Keepers' tower in the Ruins of Aldermoor (world/keepers.js)
+  elder: { x: -985, z: -905 }                   // where the old dragon lies in the Amber Fields (game/ribbon.js)
 };
 
 // ---------- rivers and roads ----------
@@ -203,6 +204,7 @@ function baseHeight(x, z) {
   h = flatten(h, x, z, P.farms.x, P.farms.z, 70, 130, null);
   h = flatten(h, x, z, P.oak.x, P.oak.z, 30, 80, null);
   h = flatten(h, x, z, P.keep.x, P.keep.z, 19, 34, null);
+  h = flatten(h, x, z, P.elder.x, P.elder.z, 26, 62, null);
   // Silverthread River: a wide gentle valley, banks a little above the water, and the channel itself
   const rv = RIVER.near(x, z);
   if (rv) {

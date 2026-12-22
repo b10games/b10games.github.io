@@ -49,7 +49,8 @@ export const COAT_HOW = {
   dusk: `Fly ${RUNS.falls.name} faster than ${RUNS.falls.who}`,
   aurora: `Fly ${RUNS.stair.name} faster than ${RUNS.stair.who} did`,
   storm: 'Beat Halcyon round Stormcrown',
-  sunrise: 'Seven sunrises, brought home to where they are missed'
+  sunrise: 'Seven sunrises, brought home to where they are missed',
+  silver: 'Tie a strip of red to one horn, and see how far it gets'
 };
 export const COAT_IDS = Object.keys(COAT_HOW);
 export const hasCoat = (S, id) => id === 'dawn' || !!(S.coats && S.coats[id]);

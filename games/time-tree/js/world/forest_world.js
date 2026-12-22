@@ -77,7 +77,8 @@ export class ForestEra {
     const scene = this.scene, cfg = this.cfg, cols = this.cols;
     // places that keep plants away (before anything is planted)
     for (const [x, z, , ] of SPIRES) clearAt(x, z, 22, true);
-    clearAt(P.oak.x, P.oak.z, 66, false); clearAt(P.oak.x, P.oak.z, 34, true); clearGrass(P.oak.x, P.oak.z, 8);   // the Firstday Oak: no trees under its crown, no bushes in its roots (world/oak.js)
+    clearAt(P.oak.x, P.oak.z, 66, false); clearAt(P.oak.x, P.oak.z, 34, true); clearGrass(P.oak.x, P.oak.z, 8);
+    clearAt(P.elder.x, P.elder.z, 42, false); clearAt(P.elder.x, P.elder.z, 22, true); clearGrass(P.elder.x, P.elder.z, 11);    // the Firstday Oak: no trees under its crown, no bushes in its roots (world/oak.js)
     progress(0.02, 'Raising the hills');
     this.terrainMat = worldMat({ vc: true, terrain: true, corr: 'frag', wrap: 0.3 });
     this.terrain = new TerrainLOD(scene, this.terrainMat, T, 'forest', { leaf: 64, split: 1.9, workers: 3, maxNodes: 640 });
@@ -131,9 +132,9 @@ export class ForestEra {
     progress(0.36, 'Planting the forest');
     await frame();
     // where the sleeping weapons rest (before the plants, so they keep away)
-    this.rests = placeRests(this, 'forest', clearAt, clearGrass, [...CAMPS.map(c => [c.x, c.z, c.r + 24]), ...Object.values(this.shrines).map(s => [s.x, s.z, 34]), [P.arena.x, P.arena.z, P.arena.r + 22], [P.keep.x, P.keep.z, 42], [P.oak.x, P.oak.z, 84]]);
+    this.rests = placeRests(this, 'forest', clearAt, clearGrass, [...CAMPS.map(c => [c.x, c.z, c.r + 24]), ...Object.values(this.shrines).map(s => [s.x, s.z, 34]), [P.arena.x, P.arena.z, P.arena.r + 22], [P.keep.x, P.keep.z, 42], [P.oak.x, P.oak.z, 84], [P.elder.x, P.elder.z, 62]]);
     // where glowcaps grow (picked with E: game/gather.js)
-    this.glowcaps = placeGlowcaps(this, SPIRES, clearAt, clearGrass, [...CAMPS.map(c => [c.x, c.z, c.r + 8]), ...Object.values(this.shrines).map(s => [s.x, s.z, 13]), [P.arena.x, P.arena.z, P.arena.r + 6], [P.oak.x, P.oak.z, 30], [P.fen.x - 60, P.fen.z + 20, 60], ...Object.values(this.rests).map(r => [r.x, r.z, r.R + 5])]);
+    this.glowcaps = placeGlowcaps(this, SPIRES, clearAt, clearGrass, [...CAMPS.map(c => [c.x, c.z, c.r + 8]), ...Object.values(this.shrines).map(s => [s.x, s.z, 13]), [P.arena.x, P.arena.z, P.arena.r + 6], [P.oak.x, P.oak.z, 30], [P.elder.x, P.elder.z, 34], [P.fen.x - 60, P.fen.z + 20, 60], ...Object.values(this.rests).map(r => [r.x, r.z, r.R + 5])]);
     // plants and grass
     this.flora = new Flora(scene, T, rules, cfg, { kinds: FOREST_KINDS });
     const sp = new THREE.Vector3(this.spawn.x, 0, this.spawn.z);
