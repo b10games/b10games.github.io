@@ -18,6 +18,7 @@ import { Colliders } from './colliders.js';
 import { buildTimeTree, buildSkyspire, buildShrine, buildAntlerRing, buildHollowStump, buildRuins, buildVortex } from './landmarks.js';
 import { buildVillage, VILLAGE } from './village.js';
 import { buildPortal } from './portal.js';
+import { placeGlowcaps } from './gather_spots.js';
 
 const { P, LAKE_Y, FEN_Y } = T;
 
@@ -115,6 +116,8 @@ export class ForestEra {
     this.ring = buildAntlerRing(scene, cols, P.arena.x, P.arena.z, T.FEN_Y + 4.5, P.arena.r);
     this.stump = buildHollowStump(scene, cols, P.hollow.x, P.hollow.z, gy(P.hollow.x, P.hollow.z), -Math.PI / 2);
     this.ruins = buildRuins(scene, cols, P.ruins.x, P.ruins.z, gy);
+    // (the Keepers' tower: built with the threads of time, game/threads.js; only its ground is kept clear here)
+    clearAt(P.keep.x, P.keep.z, 23, true); clearGrass(P.keep.x, P.keep.z, 9.4);
     this.vortex = buildVortex(scene, P.fen.x - 60, P.fen.z + 20, FEN_Y);
     // Mossbrook
     progress(0.33, 'Lighting the lanterns in Mossbrook');
@@ -126,6 +129,8 @@ export class ForestEra {
     this.fall = W.fall(T.FALL.x + 0.5, T.FALL.z, top + 0.3, LAKE_Y - 0.5, 15, -Math.PI / 2, this.app.fx);
     progress(0.36, 'Planting the forest');
     await frame();
+    // where glowcaps grow (picked with E: game/gather.js)
+    this.glowcaps = placeGlowcaps(this, SPIRES, clearAt, clearGrass, [...CAMPS.map(c => [c.x, c.z, c.r + 8]), ...Object.values(this.shrines).map(s => [s.x, s.z, 13]), [P.arena.x, P.arena.z, P.arena.r + 6], [P.oak.x, P.oak.z, 30], [P.fen.x - 60, P.fen.z + 20, 60]]);
     // plants and grass
     this.flora = new Flora(scene, T, rules, cfg, { kinds: FOREST_KINDS });
     const sp = new THREE.Vector3(this.spawn.x, 0, this.spawn.z);

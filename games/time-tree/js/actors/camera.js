@@ -87,6 +87,17 @@ export class CamRig {
       if (s === null) s = rayCircle(p.x, p.z, -d.x, -d.z, c.x, c.z, c.r + 0.2);
       if (s !== null && s < best) { const y = p.y - d.y * s; if (y > c.y0 && y < c.y1) best = s; }
     }
+    // a hollow tower: the camera stays on Sprig's side of its wall (an open doorway lets it look through)
+    for (const S of era.shells || []) {
+      if (Math.abs(p.x - S.x) > S.r1 + 12 || Math.abs(p.z - S.z) > S.r1 + 12) continue;
+      const n = Math.ceil(want / 0.18);
+      for (let i = 1; i <= n; i++) {
+        const s = want * i / n, x = p.x - d.x * s - S.x, z = p.z - d.z * s - S.z, y = p.y - d.y * s, r = Math.hypot(x, z);
+        if (r < S.r0 || r > S.r1 || y > S.y1) continue;
+        if (S.open && y < S.doorY) { let a = Math.atan2(z, x) - S.door; a -= Math.round(a / (Math.PI * 2)) * Math.PI * 2; if (Math.abs(a) * r < S.half) continue; }
+        best = Math.min(best, s); break;
+      }
+    }
     // a boss fight behind walls (of light): the camera stays inside them
     const B = g.combat && g.combat.boss, A = B && B.awake && B.arena;
     if (A) { const s = rayExit(p.x, p.z, -d.x, -d.z, A.x, A.z, A.r); if (s !== null) best = Math.min(best, Math.max(0.8, s - 0.4)); }

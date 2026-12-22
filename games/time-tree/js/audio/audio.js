@@ -9,6 +9,7 @@ import { clamp } from '../core/engine.js';
 const SR = 32000;
 // how loud each sound sits in the mix
 const MIX = {
+  stoneSing: 0.6, stoneTap: 0.42, veinPulse: 0.42, gemLight: 0.36, doorRumble: 0.85, doorThud: 0.8, doorOpen: 0.85, eyeOpen: 0.8, eyeWhisper: 0.6, eyeShut: 0.6,
   acornGive: 0.45, oakGrow: 0.62, timeLapse: 0.5, threadTied: 0.62, oakReveal: 0.8,
   armorGet: 0.5, armorRare: 0.56, armorEpic: 0.62, armorLegend: 0.72, armorDrop: 0.42, armorOn: 0.42, armorOff: 0.36, armorLock: 0.3, fuseIn: 0.36, fuseOut: 0.3, fuseGo: 0.55, armorFused: 0.72, chestOpen: 0.62, gearShield: 0.52, gearShieldUp: 0.3, gearStand: 0.62, gearThorns: 0.42,
   larkWake: 0.75, larkIn: 0.5, larkOut: 0.45, larkBoost: 0.55, larkHonk: 0.5, larkLand: 0.5, larkBonk: 0.6, larkCall: 0.5, larkArrive: 0.5,
@@ -19,7 +20,7 @@ const MIX = {
   cellStart: 0.5, cellSet: 0.6, relayRing: 0.42, relayOn: 0.72, cityLit: 0.44,
   aegisRumble: 0.8, aegisRise: 0.75, aegisEye: 0.55, hexWall: 0.5, lanceCharge: 0.36, lanceThrust: 0.62, shieldRush: 0.58, shieldBlock: 0.5, aegisShock: 0.8, hexThrow: 0.28, hexBurst: 0.42, beamCharge: 0.4, eyeBeam: 0.5, lanceSweep: 0.6, thrusters: 0.55, overload: 0.62, breach: 0.6, powerDown: 0.75, holo: 0.4,
   swing: 0.4, swingHeavy: 0.52, hit: 0.7, crit: 0.78, poof: 0.46, step: 0.24, jump: 0.26, land: 0.3, landHard: 0.48, dash: 0.38, glide: 0.28,
-  slam: 0.72, roots: 0.58, snap: 0.42, charge: 0.38, charged: 0.42, parry: 0.58, hurt: 0.52, drink: 0.48, pickup: 0.34, loot: 0.36,
+  slam: 0.72, roots: 0.58, snap: 0.42, charge: 0.38, charged: 0.42, parry: 0.58, hurt: 0.52, drink: 0.48, pickup: 0.34, loot: 0.36, pickCap: 0.5, pickWood: 0.55,
   seedFound: 0.62, plant: 0.52, restore: 0.85, rune: 0.4, rest: 0.55, questStart: 0.55, questDone: 0.7, questStep: 0.4, discover: 0.5,
   blip: 0.12, click: 0.32, tab: 0.3, book: 0.42, buy: 0.42, nope: 0.38, splash: 0.48, hoof: 0.36, snort: 0.42, whistle: 0.42, sparkle: 0.42,
   saddle: 0.38, bigSweep: 0.6, windUp: 0.38, growl: 0.62, roar: 0.9, stampede: 0.68, crash: 0.9, thorns: 0.58, skid: 0.48, shatter: 0.62,
@@ -28,7 +29,7 @@ const MIX = {
   zap: 0.42, bolt: 0.85, screech: 0.5, curl: 0.4, roll: 0.5, clang: 0.5, fallAway: 0.5, gust: 0.6, harpPluck: 0.42, ariaStart: 0.6, ariaSet: 0.62, harpSing: 0.85, songOfIsles: 0.9
 };
 // how much forest echo each sound gets (more when it is far away)
-const WET = { acornGive: 0.3, oakGrow: 0.4, timeLapse: 0.35, threadTied: 0.45, oakReveal: 0.5, armorDrop: 0.35, chestOpen: 0.3, armorLegend: 0.4, armorFused: 0.35, gearStand: 0.35, aegisRise: 0.35, aegisEye: 0.4, hexWall: 0.5, aegisShock: 0.35, overload: 0.35, breach: 0.4, powerDown: 0.4, holo: 0.45, eyeBeam: 0.25, relayOn: 0.45, cityLit: 0.55, relayRing: 0.4, cellSet: 0.35, cellStart: 0.35, robotDown: 0.3, laser: 0.2, restore: 0.5, choir: 0.55, seedFound: 0.45, roar: 0.4, crash: 0.35, gloomBurst: 0.5, kingDrone: 0.45, heartTaken: 0.5, rift: 0.45, questDone: 0.35,
+const WET = { stoneSing: 0.5, veinPulse: 0.35, gemLight: 0.4, doorRumble: 0.35, doorThud: 0.4, doorOpen: 0.5, eyeOpen: 0.4, eyeWhisper: 0.6, eyeShut: 0.4, acornGive: 0.3, oakGrow: 0.4, timeLapse: 0.35, threadTied: 0.45, oakReveal: 0.5, armorDrop: 0.35, chestOpen: 0.3, armorLegend: 0.4, armorFused: 0.35, gearStand: 0.35, aegisRise: 0.35, aegisEye: 0.4, hexWall: 0.5, aegisShock: 0.35, overload: 0.35, breach: 0.4, powerDown: 0.4, holo: 0.45, eyeBeam: 0.25, relayOn: 0.45, cityLit: 0.55, relayRing: 0.4, cellSet: 0.35, cellStart: 0.35, robotDown: 0.3, laser: 0.2, restore: 0.5, choir: 0.55, seedFound: 0.45, roar: 0.4, crash: 0.35, gloomBurst: 0.5, kingDrone: 0.45, heartTaken: 0.5, rift: 0.45, questDone: 0.35,
   questStart: 0.3, bladeWake: 0.45, rest: 0.4, discover: 0.45, wake: 0.45, bird: 0.4, owl: 0.55, travel: 0.4, arrive: 0.4, portalWake: 0.5, timeRush: 0.3, timeArrive: 0.5, collapse: 0.35, slam: 0.25, growl: 0.3,
   victory: 0.35, harpPluck: 0.45, ariaStart: 0.45, ariaSet: 0.45, harpSing: 0.5, songOfIsles: 0.55, bolt: 0.45, screech: 0.3, gust: 0.25, fallAway: 0.35, rune: 0.4, sparkle: 0.35, whistle: 0.35, anvil: 0.3, step: 0.04, hoof: 0.08, blip: 0.05, click: 0, tab: 0, book: 0.05 };
 // how far (in semitones) each copy may drift, so repeats sound alive
@@ -217,11 +218,16 @@ export class AudioSys {
     on('charge', e => { if (e.pos) play('snarl', { at: e.pos, pitch: -2 }); });
     on('charged', () => play('charged')); on('parry', () => play('parry')); on('hurt', () => play('hurt'));
     on('drink', () => play('drink')); on('amber', e => { if (e.n) play('pickup'); }); on('orb', () => play('pickup', { vol: 0.7, pitch: 5 }));
-    on('loot', e => play('loot', { at: e.at || P(), vol: 0.8 }));
+    on('loot', e => play('loot', { at: e.at || P(), vol: 0.8 })); on('gather', e => play(e.sound, { at: e.at }));
     on('seedFound', () => play('seedFound')); on('seedDrop', () => play('sparkle')); on('seedLand', () => play('pop', { pitch: -5 }));
     on('plantStart', () => play('plant')); on('seedPlant', () => play('rune', { pitch: -5 })); on('rune', e => play('rune', { pitch: (e.i || 0) * 2 }));
     on('restore', e => { if (!e.harp) play('restore'); });
     on('acornGive', () => play('acornGive')); on('oakGrow', () => play('oakGrow')); on('timeLapse', () => play('timeLapse')); on('threadTied', () => play('threadTied')); on('oakReveal', () => play('oakReveal'));
+    // the Keepers' Door: the stones make one chord, the veins and gems climb up the scale
+    on('stoneSing', e => play('stoneSing', { pitch: [0, 4, 7, 9, 12][e.i || 0] })); on('stoneTap', () => play('stoneTap'));
+    on('veinPulse', e => play('veinPulse', { pitch: [0, 2, 4, 7, 9, 12, 14, 16][e.i || 0] })); on('gemLight', e => play('gemLight', { pitch: [-12, -10, -8, -5, -3, 0, 2, 4, 7, 9, 12, 14, 16][e.i || 0] }));
+    on('doorRumble', e => play('doorRumble', { at: e.at })); on('doorThud', e => play('doorThud', { at: e.at })); on('doorOpen', () => play('doorOpen'));
+    on('eyeOpen', () => play('eyeOpen')); on('eyeWhisper', () => play('eyeWhisper')); on('eyeShut', () => play('eyeShut'));
     on('cradleRune', e => play('rune', { pitch: 2 + (e.i || 0) * 2 })); on('thornsWither', () => play('thorns', { pitch: -7, vol: 0.6 }));
     on('rest', () => play('rest'));
     on('questStart', () => play('questStart')); on('questDone', () => play('questDone')); on('questStep', () => play('questStep')); on('discover', () => play('discover'));
@@ -420,7 +426,7 @@ class Ambience {
   constructor(A) {
     this.A = A; this.ctx = A.ctx; this.loops = {}; this.t = 0; this.birdT = 2; this.owlT = 10;
     this.carT = 3;
-    for (const n of ['amb_wind', 'amb_leaves', 'amb_water', 'amb_fall', 'amb_crickets', 'amb_gloom', 'amb_city']) if (A.bufs[n]) this.ready(n);
+    for (const n of ['amb_wind', 'amb_leaves', 'amb_water', 'amb_fall', 'amb_crickets', 'amb_gloom', 'amb_city', 'amb_hum']) if (A.bufs[n]) this.ready(n);
   }
   ready(name) {
     if (this.loops[name]) return;
@@ -455,6 +461,7 @@ class Ambience {
       this.level('amb_city', city ? k * (0.32 + alt * 0.12) * (1 - (env.leaves || 0) * 0.8) : 0);
       this.city = city;
       this.level('amb_gloom', k * clamp((env.gloom || 0) * 1.3, 0, 1) * 0.55);
+      this.level('amb_hum', app.threads && !title ? k * app.threads.vault.hum * 0.4 : 0);   // (the Singing Stones of Aldermoor)
       this.night = night; this.leaves = env.leaves || 0; this.gloom = env.gloom || 0; this.k = k;
     }
     // birds by day, the odd owl at night (somewhere around, not too close)

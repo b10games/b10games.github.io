@@ -156,6 +156,9 @@ const S = {
   drink: (r) => { const d = 1.2, g = (at) => [mul(lp(osc(0.09, glide(320, 170, 0.08)), 900), ahr(0.01, 0.03, 0.04)), at, 0.6]; return mix(d, [g(0), g(0.14), [arp([74, 78, 81, 86], 0.07, d, 0.8, 0.28), 0.3, 1], [twinkle(r, d, 8, 2500, 6000, 0.6), 0.32, 0.12]]); },
   pickup: (r) => { const d = 0.7, b = [76, 81, 83][Math.floor(r() * 3)]; return mix(d, [[bell(d, midi(b), 0.45), 0, 0.6], [bell(d, midi(b + 7), 0.5), 0.07, 0.5]]); },
   loot: (r) => arp([74, 78, 81, 86], 0.06, 1.1, 0.7, 0.45),
+  // a mushroom comes loose with a soft pop, three of them one after another; a golden branch: warm wood and a shimmer
+  pickCap: (r) => { const d = 0.9, out = buf(d); for (let i = 0; i < 3; i++) { const t = i * 0.085, f = (300 + r() * 60) * (1 + i * 0.22); add(out, mul(osc(0.14, glide(f, f * 2.3, 0.06)), ad(0.002, 0.1)), t, 0.6); add(out, mul(bp(noise(0.06, r), 1700 + i * 500, 1.2), ad(0.001, 0.045)), t, 0.4); add(out, bell(0.7, midi(83 + [0, 4, 7][i]), 0.5), t + 0.03, 0.16); } return out; },
+  pickWood: (r) => { const d = 1.6, out = buf(d); for (const [m, t, g] of [[57, 0, 0.8], [64, 0.1, 0.65], [69, 0.2, 0.6]]) add(out, modes(0.7, midi(m), [[1, 0.8, 0.34], [3.93, 0.3, 0.12], [9.2, 0.12, 0.05]]), t, g); add(out, mul(bp(noise(0.1, r), 900, 1.4), ad(0.001, 0.07)), 0, 0.4); add(out, twinkle(r, 1.2, 12, 2400, 6400, 0.7), 0.16, 0.16); return out; },
   seedFound: (r) => { const d = 2.4, up = [62, 66, 69, 73, 76, 78, 81, 85, 88]; const harp = buf(d); up.forEach((m, i) => add(harp, mul(pluck(1.8, midi(m), r, { t60: 1.6, bright: 0.6 }), ad(0.002, 1.4)), i * 0.035, 0.35)); return mix(d, [[harp, 0, 1], [arp([86, 90, 93], 0.12, d, 1.4, 0.35), 0.32, 1], [mul(saws(d, midi(62), r, 5, 0.008), t => swell(0.6, 1.4)(t) * 0.18), 0, 1], [twinkle(r, d, 14, 3000, 7000, 1.4), 0.2, 0.12]]); },
   plant: (r) => { const d = 0.9; return mix(d, [[mul(lp(noise(d, r, 'brown'), 420), ad(0.004, 0.16)), 0, 1], [mul(lp(noise(d, r, 'brown'), 420), ad(0.004, 0.14)), 0.2, 0.8], [thump(d, 100, 50, 0.1), 0, 0.5], [bell(d, midi(81), 0.6), 0.3, 0.3]]); },
   restore: (r) => {
@@ -554,8 +557,46 @@ Object.assign(S, {
     add(out, arp([74, 78, 81, 86, 90, 93], 0.16, d, 2.4, 0.26), 1.0); add(out, thump(d, 55, 30, 1.2), 0.9, 0.45); add(out, twinkle(r, d, 24, 2500, 7500, 3.4), 1.2, 0.1);
     return out; }
 });
+// The Keepers' Door: standing stones that sing, veins and gems waking, a slab of stone going down, and the
+// thing in the last painting
+Object.assign(S, {
+  // one stone's note: glass, a string and a far-off voice (each stone is pitched to its own note of the chord)
+  stoneSing: (r) => { const d = 3.4, out = buf(d);
+    add(out, mul(formant(saws(d, midi(62), r, 3, 0.006, { vib: 0.006, vd: 0.5 }), [[620, 1], [1100, 0.5], [2700, 0.2]], 5), swell(0.55, 2.6)), 0, 0.3);
+    add(out, bell(3.0, midi(74), 2.4), 0, 0.3); add(out, mul(pluck(2.8, midi(62), r, { t60: 2.4, bright: 0.6 }), ad(0.002, 2.6)), 0, 0.42);
+    add(out, twinkle(r, 2.0, 8, 3000, 8000, 1.2), 0.1, 0.1); return out; },
+  stoneTap: (r) => mix(0.5, [[modes(0.4, 520 + r() * 60, [[1, 0.5, 0.08], [2.2, 0.25, 0.05]]), 0, 0.5], [thump(0.2, 190, 90, 0.08), 0, 0.5]]),
+  veinPulse: (r) => mix(1.4, [[mul(lp(saws(1.2, glide(98, 196, 0.8), r, 3, 0.01), 1500), swell(0.65, 0.5)), 0, 0.3], [mul(bp(noise(1.2, r, 'pink'), glide(300, 1900, 0.8), 2), swell(0.65, 0.45)), 0, 0.4], [thump(0.35, 130, 55, 0.25), 0.66, 0.4], [bell(0.7, midi(67), 0.6), 0.66, 0.16]]),
+  gemLight: (r) => mix(1.5, [[bell(1.4, midi(74), 1.1), 0, 0.42], [bell(1.0, midi(86), 0.7), 0.01, 0.16], [mul(hp(noise(0.1, r), 5000), ad(0.001, 0.04)), 0, 0.12], [twinkle(r, 0.7, 4, 4000, 9000, 0.4), 0.03, 0.1]]),
+  // stone grinding on stone, for as long as the slab takes to go down
+  doorRumble: (r) => { const d = 3.6, held = (up, end) => t => Math.min(1, t * up) * (t < 2.95 ? 1 : Math.max(0, 1 - (t - 2.95) * end));
+    return mix(d, [[mul(lp(noise(d, r, 'brown'), 170), held(4, 3)), 0, 1], [mul(bp(noise(d, r), glide(460, 300, 3), 3), t => (0.55 + 0.45 * Math.sin(TAU * (6.5 * t + Math.sin(t * 2.3)))) * held(5, 4)(t)), 0, 0.42],
+      [mul(bp(crackle(d, r, 130, { len: 0.004 }), 1800, 1), held(6, 5)), 0, 0.32], [thump(0.8, 80, 34, 0.5), 0, 0.7]]); },
+  doorThud: (r) => mix(1.3, [[thump(1.1, 78, 30, 0.7), 0, 1], [mul(lp(noise(0.8, r, 'brown'), 400), ad(0.002, 0.5)), 0, 0.7], [mul(bp(crackle(1.0, r, 90, { len: 0.004 }), 1500, 1), ad(0.01, 0.8)), 0.05, 0.4]]),
+  // light coming out: voices stacking up into one great chord
+  doorOpen: (r) => { const d = 7, out = buf(d);
+    for (const [m, at] of [[38, 0], [50, 0], [57, 0.1], [62, 0.25], [66, 0.7], [69, 1.1], [74, 1.6]]) add(out, mul(formant(saws(d - at, midi(m), r, 3, 0.008, { vib: 0.01, vd: 0.8 }), [[760, 1], [1150, 0.5], [2800, 0.22]], 5), swell(1.5, 4.2)), at, 0.2);
+    add(out, arp([74, 78, 81, 86, 90, 93, 98], 0.14, 4, 2.4, 0.28), 1.5); add(out, twinkle(r, 5, 30, 2600, 8000, 3.4), 1.0, 0.1); add(out, thump(1.2, 60, 32, 0.9), 0.1, 0.5);
+    return out; },
+  // the painted eye: two low notes that do not fit together, and a cold breath
+  eyeOpen: (r) => { const d = 5.2;
+    return mix(d, [[mul(lp(saws(d, midi(26), r, 4, 0.015), 320), swell(1.5, 3.2)), 0, 0.7], [mul(lp(saws(d, midi(32), r, 3, 0.02), 460), swell(1.8, 2.8)), 0, 0.42], [mul(bp(noise(d, r), glide(480, 2400, 2.5), 6), swell(2.2, 2.0)), 0, 0.32], [bell(3.4, midi(49), 2.8, 1.41, 3), 0.1, 0.16]]); },
+  // a whisper, two voices not quite together: "if it cannot end, it cannot be lost"
+  eyeWhisper: (r) => { const d = 4.2, out = buf(d);
+    const say = (t0, len, f1, f2, g, stop) => { for (const [dt, k, q] of [[0, 1, 1], [0.045, 0.82, 0.6]]) { const n = noise(len, r); add(out, mul(formant(n, [[f1 * k, 1], [f2 * k, 0.8], [3100 * k, 0.35]], 7), ahr(0.04, len * 0.35, len * 0.55)), t0 + dt, g * q); } if (stop) add(out, mul(hp(noise(0.06, r), 3200), ad(0.001, 0.03)), t0 + len * 0.92, 0.12); };
+    const I = [400, 1990], AE = [660, 1720], O = [570, 860], E = [530, 1840], EE = [290, 2280];
+    say(0.10, 0.24, ...I, 0.8); say(0.36, 0.2, ...I, 0.8, 1); say(0.62, 0.26, ...AE, 1); say(0.88, 0.3, ...O, 1, 1); say(1.24, 0.62, ...E, 1.1);
+    say(2.05, 0.2, ...I, 0.8, 1); say(2.3, 0.26, ...AE, 1); say(2.56, 0.3, ...O, 1, 1); say(2.9, 0.26, ...EE, 0.9); say(3.2, 0.42, ...O, 1.1);
+    add(out, mul(bp(noise(0.3, r), 5600, 2), ahr(0.05, 0.08, 0.16)), 3.5, 0.5); add(out, mul(hp(noise(0.07, r), 3200), ad(0.001, 0.04)), 3.78, 0.2);
+    return out; },
+  eyeShut: (r) => mix(1.2, [[thump(0.8, 90, 36, 0.45), 0, 0.7], [mul(bp(noise(0.5, r), glide(2600, 300, 0.4), 2), ad(0.004, 0.3)), 0, 0.4]]),
+  // the stones' hum, all day and all night: a fifth and its octave, beating slowly against itself
+  amb_hum: (r) => { const d = 9.5, sw = (f, p) => t => 0.72 + 0.28 * Math.sin(TAU * f * t + p);
+    return loopify(norm(mix(d, [[mul(osc(d, midi(38)), sw(0.11, 0)), 0, 0.5], [mul(osc(d, midi(38) * 1.004), sw(0.17, 1)), 0, 0.35], [mul(osc(d, midi(45)), sw(0.13, 2)), 0, 0.42], [mul(osc(d, midi(50)), sw(0.21, 4)), 0, 0.34], [mul(osc(d, midi(54)), sw(0.09, 1.5)), 0, 0.2], [mul(osc(d, midi(62) * 1.002), sw(0.15, 3)), 0, 0.12],
+      [mul(formant(saws(d, midi(50), r, 3, 0.006), [[500, 1], [900, 0.4]], 6), sw(0.1, 5)), 0, 0.3]]), 0.7), 1.5); }
+});
 const LOOPS = new Set(['boardHum', 'larkHum']);
-const VERSIONS = { acornGive: 1, oakGrow: 1, timeLapse: 1, threadTied: 1, oakReveal: 1, armorLegend: 1, armorEpic: 1, armorFused: 1, chestOpen: 1, gearStand: 1, fuseGo: 1, armorRare: 2, armorDrop: 2, gearShieldUp: 1, larkHum: 1, larkWake: 1, larkIn: 1, larkOut: 1, larkHonk: 1, larkCall: 1, larkArrive: 2, ringsDone: 1, boardHum: 1, boardBuild: 1, boardFloat: 1, boardCrouch: 1, boardOn: 2, boardOff: 2, boardBoost: 2, boardWinded: 1, aegisRumble: 1, aegisRise: 1, aegisEye: 1, hexWall: 1, lanceCharge: 2, lanceThrust: 2, shieldRush: 1, shieldBlock: 3, aegisShock: 1, hexThrow: 3, hexBurst: 3, beamCharge: 1, eyeBeam: 1, lanceSweep: 2, thrusters: 1, overload: 1, breach: 1, powerDown: 1, holo: 1, byteChirp: 4, byteScan: 1, memory: 1, lockOn: 2, laser: 3, mgrowl: 2, blink: 2, pixelBurst: 2, glitch: 3, servo: 2, robotDown: 2, clank: 4, alert: 2, cellStart: 1, cellSet: 1, relayRing: 2, relayOn: 1, cityLit: 1, i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
+const VERSIONS = { stoneSing: 1, stoneTap: 2, veinPulse: 1, gemLight: 1, doorRumble: 1, doorThud: 1, doorOpen: 1, eyeOpen: 1, eyeWhisper: 1, eyeShut: 1, amb_hum: 1, acornGive: 1, oakGrow: 1, timeLapse: 1, threadTied: 1, oakReveal: 1, armorLegend: 1, armorEpic: 1, armorFused: 1, chestOpen: 1, gearStand: 1, fuseGo: 1, armorRare: 2, armorDrop: 2, gearShieldUp: 1, larkHum: 1, larkWake: 1, larkIn: 1, larkOut: 1, larkHonk: 1, larkCall: 1, larkArrive: 2, ringsDone: 1, boardHum: 1, boardBuild: 1, boardFloat: 1, boardCrouch: 1, boardOn: 2, boardOff: 2, boardBoost: 2, boardWinded: 1, aegisRumble: 1, aegisRise: 1, aegisEye: 1, hexWall: 1, lanceCharge: 2, lanceThrust: 2, shieldRush: 1, shieldBlock: 3, aegisShock: 1, hexThrow: 3, hexBurst: 3, beamCharge: 1, eyeBeam: 1, lanceSweep: 2, thrusters: 1, overload: 1, breach: 1, powerDown: 1, holo: 1, byteChirp: 4, byteScan: 1, memory: 1, lockOn: 2, laser: 3, mgrowl: 2, blink: 2, pixelBurst: 2, glitch: 3, servo: 2, robotDown: 2, clank: 4, alert: 2, cellStart: 1, cellSet: 1, relayRing: 2, relayOn: 1, cityLit: 1, i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
 export const NAMES = Object.keys(S);
 export function cook(name, sr = 32000) {
   SR = sr;

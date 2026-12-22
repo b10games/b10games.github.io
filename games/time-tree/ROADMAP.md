@@ -6,8 +6,9 @@ The design is in [DESIGN.md](DESIGN.md), the original brief in [SPEC.md](SPEC.md
 **Where it stands:** Phase 1 (the foundation in the Magic Forest) is done. Phase 2 is well on the way: the Green
 Door at the Time Tree, the time tunnel and the Sky Isles (Year 0) can be played from start to end, with their
 people, creatures, Windharps and quests. Neon City (Year 12,000) can be explored; its machines, Viridian Cells,
-Heartline Relays, people, quests, its boss, the hoverboard and Vesper's flying car are in. The first thread of
-time is in too: Orin's acorn, planted in Year 0, is the Firstday Oak of the forest and of Neon City.
+Heartline Relays, people, quests, its boss, the hoverboard and Vesper's flying car are in. The first two threads of
+time are in too: Orin's acorn, planted in Year 0, is the Firstday Oak of the forest and of Neon City, and the
+Keepers' Door in the forest opens for the harps of Year 0 and the relays of Year 12,000.
 
 ## Phase 1: the foundation (Magic Forest)
 
@@ -113,9 +114,17 @@ Done:
       Rootwood Park, its rail and lanterns and plaque); without the acorn only the stones are there. Its quest has
       its own place in the quest log (Threads of Time), the map shows the oak, and Orin wants to know how it grew
 
-Still to do:
-- [ ] More threads of time: the Keeper's Door at Aldermoor (the Windharps of Year 0 and the Heartline Relays of
-      Year 12,000 open a vault of the first Keepers in the forest)
+- [x] Threads of time, the second one: the Keepers' Door in the Ruins of Aldermoor. Five Singing Stones hum for the
+      Windharps of Year 0, eight roots of light glow for the Heartline Relays of Year 12,000, and when all thirteen
+      burn the tower's door opens (a film). Inside: the names of the first Keepers, four paintings that tell what
+      became of Orin, a Legendary chest, and something in the last picture that looks back. Its own quest, new talks
+      with Elder Rowan and young Orin, and Orin's Ribbon (to be used in the last fight, which is still to come)
+
+- [x] Things to pick up by hand (E): 46 patches of glowcaps in the forest (most of them in Whisperwood; they shine at
+      night and grow back), golden branches of heartwood under the Time Tree in every age and beside each shrine,
+      harp and relay you have healed, and a wisp by Lake Glimmer with something copper in its glow. With them the
+      side quests Lantern Lights and Fennick's Big Catch can be finished (before this, nothing in the game gave what
+      they ask for)
 
 ## Phase 3: more to play
 
@@ -123,7 +132,7 @@ Still to do:
 - [ ] More weapons (elemental and plain, rare dark ones)
 - [x] Armor with five rarities and fusion (5 Common = 1 Uncommon, 4 Uncommon = 1 Rare, 3 Rare = 1 Epic,
       2 Epic = 1 Legendary): eight sets with 2- and 4-piece bonuses and their own looks on the bean, resistance to
-      each age's harm, drops from creatures, boss pieces, quest rewards, 33 hidden chests, the Armor page (G) with
+      each age's harm, drops from creatures, boss pieces, quest rewards, 34 hidden chests, the Armor page (G) with
       the turning bean, comparisons and the fusion bench, and sounds for all of it
 - [ ] More steeds: beetle, owl, the cloud dragon Nimbus
 - [ ] Dungeons, puzzles, races, crafting and building

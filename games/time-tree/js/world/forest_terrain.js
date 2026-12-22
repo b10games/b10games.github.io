@@ -33,7 +33,8 @@ export const P = {
   ruins: { x: 780, z: -640, r: 270 },           // Ruins of Aldermoor
   peaks: { z: -900 },                           // Highcrag Peaks start here and rise to the north
   caves: { x: 240, z: -1060, r: 30 },           // Echo Caverns' mouth
-  oak: { x: -500, z: 360 }                      // the Firstday Oak, grown from Orin's acorn (world/oak.js)
+  oak: { x: -500, z: 360 },                     // the Firstday Oak, grown from Orin's acorn (world/oak.js)
+  keep: { x: 800, z: -670 }                     // the Keepers' tower in the Ruins of Aldermoor (world/keepers.js)
 };
 
 // ---------- rivers and roads ----------
@@ -180,7 +181,9 @@ export function height(x, z) {
     if (n && n.d < 14) { const k = smooth(14, ROAD_W, n.d); h = lerp(h, roadY(R, n), k * 0.75); }
   }
   // small bumps everywhere (except on water)
-  h += N3(x / 23, z / 23) * 0.55 + N6(x / 7.3, z / 7.3) * 0.18;
+  // (none under the Keepers' tower: its floor lies level with the ground)
+  const kx = x - P.keep.x, kz = z - P.keep.z, kd = kx * kx + kz * kz;
+  h += (N3(x / 23, z / 23) * 0.55 + N6(x / 7.3, z / 7.3) * 0.18) * (kd < 900 ? smooth(11, 28, Math.sqrt(kd)) : 1);
   return h;
 }
 // the ground before roads are laid and small bumps added
@@ -199,6 +202,7 @@ function baseHeight(x, z) {
   h = flatten(h, x, z, P.arena.x, P.arena.z, P.arena.r + 6, P.arena.r + 40, FEN_Y + 4.5);
   h = flatten(h, x, z, P.farms.x, P.farms.z, 70, 130, null);
   h = flatten(h, x, z, P.oak.x, P.oak.z, 30, 80, null);
+  h = flatten(h, x, z, P.keep.x, P.keep.z, 19, 34, null);
   // Silverthread River: a wide gentle valley, banks a little above the water, and the channel itself
   const rv = RIVER.near(x, z);
   if (rv) {
