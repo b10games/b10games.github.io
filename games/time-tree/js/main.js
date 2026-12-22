@@ -282,7 +282,7 @@ class App {
       if (P.ride) {
         // on a steed: E climbs down (talk, plant and pick up on foot)
         this.hud.prompt(null);
-        if (I.pressed('KeyE')) R.dismount();
+        if (I.pressed('KeyE') || (I.pressed('KeyH') && P.ride.offH)) P.ride.dismount();
       } else {
         const free = !this.combat.act && P.mode !== 'ko' && P.ground;
         const t = free ? this.town.talkTarget(P.pos, P.yaw) : null, sh = free && !t ? this.restore.near(P.pos) : null, mt = free && !t && !sh && R.canMount();

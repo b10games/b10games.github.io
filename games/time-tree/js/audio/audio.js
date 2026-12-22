@@ -9,6 +9,8 @@ import { clamp } from '../core/engine.js';
 const SR = 32000;
 // how loud each sound sits in the mix
 const MIX = {
+  boardOn: 0.5, boardOff: 0.42, boardCrouch: 0.3, boardHop: 0.4, boardLeap: 0.55, boardLand: 0.5, boardBoost: 0.55, boardWinded: 0.35, boardSpin: 0.5,
+  boardSkid: 0.38, boardBonk: 0.6, boardFloat: 0.34, boardBuild: 0.7,
   carPass: 0.4, byteChirp: 0.18, byteScan: 0.2, memory: 0.6, lockOn: 0.17, laser: 0.5, mgrowl: 0.2, blink: 0.16, pixelBurst: 0.52, glitch: 0.14, servo: 0.34, robotDown: 0.85, clank: 0.36, alert: 0.14,
   cellStart: 0.5, cellSet: 0.6, relayRing: 0.42, relayOn: 0.72, cityLit: 0.44,
   aegisRumble: 0.8, aegisRise: 0.75, aegisEye: 0.55, hexWall: 0.5, lanceCharge: 0.36, lanceThrust: 0.62, shieldRush: 0.58, shieldBlock: 0.5, aegisShock: 0.8, hexThrow: 0.28, hexBurst: 0.42, beamCharge: 0.4, eyeBeam: 0.5, lanceSweep: 0.6, thrusters: 0.55, overload: 0.62, breach: 0.6, powerDown: 0.75, holo: 0.4,
@@ -191,6 +193,8 @@ export class AudioSys {
   update(dt) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     this.music && this.music.update(dt); this.ambience && this.app.ready && this.ambience.update(dt);
+    // (sounds that follow something as it goes, like the hoverboard's hum)
+    if (this.ticks) for (const f of this.ticks) f(dt);
   }
   // ---------- the game's events, as sounds ----------
   hook(bus) {
@@ -224,6 +228,13 @@ export class AudioSys {
     on('steedSnort', () => play('snort', { at: steed() })); on('steedWinded', () => play('snort', { at: steed(), pitch: -2 })); on('steedCall', () => play('whistle'));
     on('steedArrive', () => { play('snort', { at: steed() }); play('sparkle', { at: steed(), vol: 0.6 }); }); on('steedAppear', () => play('sparkle', { at: steed() }));
     on('mount', () => play('saddle')); on('dismount', () => play('saddle', { pitch: -2 }));
+    // Sparrow, the hoverboard
+    on('boardOn', () => play('boardOn')); on('boardOff', () => play('boardOff')); on('boardCrouch', () => play('boardCrouch'));
+    on('boardHop', () => play('boardHop')); on('boardLeap', e => play('boardLeap', { vol: 0.7 + (e.power || 0) * 0.5 }));
+    on('boardLand', e => { play('boardLand', { vol: 0.45 + (e.hard || 0) * 0.8 }); if (e.water) play('splash', { vol: 0.5 + (e.hard || 0) }); });
+    on('boardBoost', () => play('boardBoost')); on('boardWinded', () => play('boardWinded')); on('boardSpin', () => play('boardSpin'));
+    on('boardSkid', () => play('boardSkid')); on('boardBonk', e => play('boardBonk', { vol: 0.6 + (e.hard || 0) * 0.6 })); on('boardFloat', () => play('boardFloat'));
+    on('boardBuild', () => play('boardBuild')); on('newRide', () => play('sparkle'));
     on('antlerSweepWind', () => play('windUp')); on('antlerSweep', () => play('bigSweep'));
     on('bossStir', () => play('growl', { at: boss() })); on('bossWake', e => { if (!e || e.id !== 'aegis') play('roar', { at: boss() }); }); on('bossRoar', e => play('roar', { at: boss(), pitch: (e.phase || 1) > 2 ? -2 : 0 }));
     on('bossWind', () => play('growl', { at: boss(), vol: 0.6, pitch: 2 })); on('bossCharge', () => play('stampede', { at: boss() })); on('bossCrash', () => play('crash', { at: boss() }));

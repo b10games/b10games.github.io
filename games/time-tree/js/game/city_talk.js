@@ -3,7 +3,8 @@
 // Relay lights a district again. She gives Sprig her last cell for the relay beside her lab, then sends her
 // robot Byte along to listen for the other cells, scattered when the dark came. Light all eight relays, and
 // something old at Antler Stadium wakes up.
-// The jobs: Rook needs scrap to build Sprig a hoverboard, Pixel's racing drone is stuck on a roof, Old Sable
+// The jobs: Rook needs scrap to build Sprig a hoverboard (and, once AEGIS is free, its gravity core to make the
+// board fly: Sparrow, see board.js), Pixel's racing drone is stuck on a roof, Old Sable
 // shows Sprig a vision for three Holo Shards (a boy with a book, who could not bear for anything to end),
 // Officer Dex wants the wandering machine gangs cleared, and Professor Marrow is looking for three stones of the
 // village that stood here eleven thousand years ago (Mossbrook), and has a very old drawing to show Sprig.
@@ -132,7 +133,7 @@ Object.assign(LINES, {
   ves_a2: { t: `Out of the Tree? Then he isn't only in your time, Sprig. He walks through time the way you do. Through the Tree's own doors.`, n: 'ves_a3' },
   ves_a3: { t: `"If time stops, nothing ever has to end." ...That isn't what a villain says. That's what someone says when they're frightened.`, n: 'ves_a4' },
   ves_a4: { t: `And he looked up at the sky, you said? Then whatever he's afraid of began a very long time ago. Somewhere above the clouds. Year zero, maybe. The very first days.`, n: 'ves_a5' },
-  ves_a5: { t: `Go and find out, Sprig. And take care of that gravity core. Rook will cry when he sees it. Happy crying.`, do: g => Q(g).advance('aegis', 'vesper') },
+  ves_a5: { t: `Go and find out, Sprig. And take care of that gravity core. Rook will cry when he sees it. Happy crying.`, do: g => { Q(g).advance('aegis', 'vesper'); if (Q(g).state('board') === -1 && !g.prog.flags.hoverboard) Q(g).start('board'); } },
   ves_idle: { t: g => { const n = lit(g); return n >= 8 ? [`The grid is at a hundred percent. I keep checking. It's still a hundred. I might cry.`, `Byte sends me little reports. Mostly about pigeons.`][Math.floor(g.t / 9) % 2] : [`The Heartline Grid is at ${Math.round(n / 8 * 100)}%. Every relay you light, the screen gets greener.`, `A Viridian Cell hums at a very particular note. B-flat, I think. Byte can hear it through walls.`, `Did you know the Tree here is eleven thousand years older than yours? Its bark is silver now. Still the same Tree, though.`][Math.floor(g.t / 9) % 3]; } },
   // ---------- Byte ----------
   byte_0: { t: `*Bip?* (BYTE'S SCREEN: WHO ARE YOU?) *Bwip-bwip.* (BYTE'S SCREEN: YOU SMELL LIKE TREES.)` },
@@ -152,7 +153,15 @@ Object.assign(LINES, {
   rook_3: { t: `Good. Four plates. They're under the Hounds' armour, so you'll have to knock it loose. Mind the teeth, they jump.`, do: g => Q(g).start('parts') },
   rook_wait: { t: g => `${Math.min(4, g.prog.items.scrap || 0)} of four plates. The Hounds crouch before they jump: when you see the ring on the ground, get out of it.` },
   rook_done: { t: `Ha! Look at these! Good thick plate. Right...`, n: 'rook_done2', do: g => { take(g, 'scrap', 4); Q(g).advance('parts', 'back'); g.prog.flags.rookBoard = 1; } },
-  rook_done2: { t: `A hoverboard needs a heart, see, something to make it float. I haven't got one yet. When this city's lights are all back on, come and find me. It'll be ready.` },
+  rook_done2: { if: g => !has(g, 'gravcore', 1), else: 'rook_core0', t: `A hoverboard needs a heart, see, something to make it float. I haven't got one yet. When this city's lights are all back on, come and find me. It'll be ready.` },
+  // the gravity core: Sparrow
+  rook_core0: { t: `Is that... is that a *gravity core*? AEGIS's own? It gave you this? ...Don't look at me. I've got oil in my eye.`, n: 'rook_core1' },
+  rook_core1: { t: `Feel that hum, bean. A core like this held up a machine the size of a tower. It wants to fly. It's been wanting to fly for twelve thousand years.`, n: 'rook_core2' },
+  rook_core2: { t: `Give it here. The board's been waiting on my bench all year. Ten seconds. Don't blink.`, after: (g, who) => { if (g.riding && g.riding.build) g.riding.build(who); } },
+  rook_core3: { t: `There. Light as a feather, quick as a spark. I'm calling her *Sparrow*. Small things fly best. ...Huh. Now where did I hear that?`, n: 'rook_core4' },
+  rook_core4: { t: `Press *H* and she's under your feet. *Shift* to boost. Hold *Space* and let go to leap, and hold it again to float down. She skims water too, so the canals are yours now.`, n: 'rook_core5' },
+  rook_core5: { t: `Bring her back in one piece. Or a few pieces. I can work with a few pieces.` },
+  rook_board: { t: g => [`How's Sparrow flying? If she pulls to the left, that's the core. It likes to wave at the stadium.`, `Boost into a hard turn and she'll slide. That's not a fault, that's style.`, `Pixel keeps asking me for a board of his own. After what happened to his brother's? When he's taller.`][Math.floor(g.t / 9) % 3] },
   rook_idle: { t: g => g.prog.flags.rookBoard ? `The board's coming along. It just needs a heart. Light the city up, and I'll find one.` : [`Clang, clang. Don't mind me.`, `Everything breaks. That's good news, if you fix things.`][Math.floor(g.t / 9) % 2] },
   // ---------- Old Sable ----------
   sable_0: { t: `Sit, little traveller. I have been waiting for you. ...No, truly. I saw you in the smoke three nights ago: a green bean, a red scarf, a road that runs through time.`, n: 'sable_1' },
@@ -176,7 +185,7 @@ Object.assign(LINES, {
   pixel_wait: { t: `Zippy's on a roof near the market, I saw her go! Take a grav-lift up. Stand in the green light!` },
   pixel_done: { t: `ZIPPY! You found her! Look, she's blinking at me! You're the best racer EVER.`, n: 'pixel_done2', do: g => Q(g).advance('zippy', 'back') },
   pixel_done2: { t: `Here, have my lucky Amber. I was saving it for racing gloves, but you deserve it more. ...I'll still get the gloves. One day.` },
-  pixel_idle: { t: g => [`Vrrrrooom! Zippy and me are practising cornering.`, `When I'm big I'll race at the stadium and everyone will shout PIXEL! PIXEL!`, `Have you ever ridden a hoverboard? Rook makes the best ones. He made one for my brother. It exploded. But a good explode.`][Math.floor(g.t / 9) % 3] },
+  pixel_idle: { t: g => [`Vrrrrooom! Zippy and me are practising cornering.`, `When I'm big I'll race at the stadium and everyone will shout PIXEL! PIXEL!`, (g.prog.flags.hoverboard ? `Is that SPARROW? Rook let you have SPARROW? When I'm taller I'm getting one. With flames painted on.` : `Have you ever ridden a hoverboard? Rook makes the best ones. He made one for my brother. It exploded. But a good explode.`)][Math.floor(g.t / 9) % 3] },
   // ---------- the stall keepers ----------
   mei_0: { t: `Holo trinkets! This one shows the city a thousand years ago. Same towers. People never change their minds about towers.` },
   fern_0: { t: g => lit(g) >= 8 ? `The park's blooming again! Real flowers, everywhere! I'll have to find a bigger stall.` : `Real flowers! Grown in real soil! There's only one place they'll grow in this whole city: Rootwood Park, under the giant trees. Well... they used to grow, before the dark.` },
@@ -248,7 +257,7 @@ Object.assign(TALK, {
   byte: g => g.prog.flags.byteJoined ? 'byte_h' : 'byte_0',
   lin: () => 'lin_0', otto: () => 'otto_0',
   juno: () => 'juno_0',
-  rook: g => { const q = Q(g); if (q.state('parts') === -1) return 'rook_0'; if (q.state('parts') !== 'done') { if (has(g, 'scrap', 4)) { if (q.on('parts', 'find')) q.advance('parts', 'find'); return 'rook_done'; } return 'rook_wait'; } return 'rook_idle'; },
+  rook: g => { const q = Q(g); if (q.state('parts') === -1) return 'rook_0'; if (q.state('parts') !== 'done') { if (has(g, 'scrap', 4)) { if (q.on('parts', 'find')) q.advance('parts', 'find'); return 'rook_done'; } return 'rook_wait'; } if (!g.prog.flags.hoverboard && has(g, 'gravcore', 1)) return 'rook_core0'; return g.prog.flags.hoverboard ? 'rook_board' : 'rook_idle'; },
   sable: g => { const q = Q(g); if (q.state('fortune') === -1) return 'sable_0'; if (q.state('fortune') !== 'done') { if (has(g, 'holoshard', 3)) { if (q.on('fortune', 'find')) q.advance('fortune', 'find'); return 'sable_v0'; } return 'sable_wait'; } return 'sable_idle'; },
   pixel: g => { const q = Q(g); if (q.state('zippy') === -1) return 'pixel_0'; if (q.on('zippy', 'back')) return 'pixel_done'; if (q.state('zippy') !== 'done') return 'pixel_wait'; return 'pixel_idle'; },
   mei: () => 'mei_0', fern: () => 'fern_0', taro: () => 'taro_0', kip: () => 'kip_0', gus: () => 'gus_0',
@@ -306,6 +315,12 @@ Object.assign(QUESTS, {
       { id: 'find', text: g => `Collect Scrap Plating from Scrap Hounds (${Math.min(4, g.prog.items.scrap || 0)}/4)`, where: campWith('hound'), check: g => (g.prog.items.scrap || 0) >= 4 },
       { id: 'back', text: 'Bring the plating to *Rook* on Lumen Row', where: npc('rook') }
     ], reward: { amber: 40, items: { noodles: 1 } } },
+  board: { kind: 'side', era: 'city', title: 'Small Things Fly Best', giver: 'rook', desc: 'AEGIS gave Sprig the gravity core from its chest. Rook the mechanic has had a hoverboard on his bench all year, waiting for a heart.',
+    steps: [
+      { id: 'parts', text: 'Bring *Rook* the Scrap Plating for his board (Spare Parts)', where: npc('rook'), check: g => Q(g).state('parts') === 'done' },
+      { id: 'core', text: 'Bring the *Gravity Core* to *Rook* on Lumen Row', where: npc('rook'), check: g => !!g.prog.flags.hoverboard },
+      { id: 'ride', text: 'Ride *Sparrow* (*H*) and do a Gravity Leap: hold *Space*, then let go', check: g => !!g.prog.flags.boardLeapt }
+    ], reward: { amber: 150, items: { noodles: 2 } } },
   zippy: { kind: 'side', era: 'city', title: 'Zippy Flew Off', giver: 'pixel', desc: 'Pixel\'s racing drone went wobbly and violet and flew up onto a roof near Lumen Row.',
     steps: [
       { id: 'find', text: 'Take a grav-lift up and find *Zippy* on a roof near the market', where: thingAt('zippy'), check: g => !!g.prog.flags.zippyFound },

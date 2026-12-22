@@ -180,7 +180,8 @@ plating for a hoverboard), **Pixel's Drone** (Zippy is stuck on a rooftop: take 
 Shards** (Old Sable reads the future in holo shards, and sees a boy with a book long ago), **The Patrol** (Dex:
 beat the three machine gangs), and **What Lies Beneath** (Professor Marrow: touch three old stones from the age of
 the forest still standing in the city, the Old Well, the Old Mill and the Old Bridge; they show what the place
-once was, and the professor finds a child's drawing in an old book: "Sprig, who woke the Tree").
+once was, and the professor finds a child's drawing in an old book: "Sprig, who woke the Tree"). Once AEGIS
+is free: **Small Things Fly Best** (bring its gravity core to Rook, who builds Sparrow, the hoverboard).
 
 ### Health in all three ages
 
@@ -231,8 +232,15 @@ bonuses, and pieces can resist the Gloom, fire, frost or storm.
 ## Steeds
 
 - **Glimmerhorn** (stag): fast, leaps, Antler Sweep, tramples small enemies, leaves a trail of flowers.
-- Planned: a giant beetle (rough ground and cliffs), an owl (flight), the cloud dragon **Nimbus**, and city rides
-  (hoverboard, flying cars).
+- **Sparrow** (hoverboard, Neon City only): Rook builds it round the gravity core AEGIS gives Sprig. H drops it
+  under Sprig's feet (on the street, in the air or in deep water); W/A/S/D carve, tight when slow and wide when
+  fast, and a hard turn at speed slides into a drift. Shift boosts (it spends the gravity charge, the cyan bar).
+  Hold Space and let go: a tap is a little hop, a full charge a Gravity Leap of about nine metres, onto kiosks,
+  the stadium's stands or the lowest roofs; hold Space while falling and the core floats Sprig down. Left click
+  spins the board right round (knocking machines away), and riding fast rams them aside. It skims over the
+  canals and the bay, climbs kerbs and steps, bumps off walls, and hums higher the faster it goes. E or H steps
+  off. It stays folded while a guardian is awake.
+- Planned: a giant beetle (rough ground and cliffs), an owl (flight), the cloud dragon **Nimbus**, and flying cars.
 
 ## Controls
 

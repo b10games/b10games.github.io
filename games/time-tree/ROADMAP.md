@@ -6,7 +6,7 @@ The design is in [DESIGN.md](DESIGN.md), the original brief in [SPEC.md](SPEC.md
 **Where it stands:** Phase 1 (the foundation in the Magic Forest) is done. Phase 2 is well on the way: the Green
 Door at the Time Tree, the time tunnel and the Sky Isles (Year 0) can be played from start to end, with their
 people, creatures, Windharps and quests. Neon City (Year 12,000) can be explored; its machines, Viridian Cells,
-Heartline Relays, people, quests and its boss are in. Its rides come next.
+Heartline Relays, people, quests, its boss and the hoverboard are in. Flying cars come next.
 
 ## Phase 1: the foundation (Magic Forest)
 
@@ -100,7 +100,10 @@ Done:
       its films, its memory of the Dark King, and the main quest The Guardian of Neon City
 
 Still to do:
-- [ ] Hoverboard and flying cars you can ride
+- [x] Sparrow, the hoverboard: Rook builds it round AEGIS's gravity core (a film at his bench), the side quest
+      Small Things Fly Best, carving and drifts, boost, the hop and the Gravity Leap, floating down, skimming the
+      canals, the spin and rams, its own sounds and hum
+- [ ] Flying cars you can ride
 - [ ] Changes in one age that show up in the others
 
 ## Phase 3: more to play

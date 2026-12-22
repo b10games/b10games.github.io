@@ -14,7 +14,7 @@ export class HUD {
       <div class="hud-tl"><div class="eraTag"><b id="hEra"></b><span id="hYear"></span></div><div class="region" id="hRegion"></div></div>
       <div class="hud-tr"><div class="amberBox seedBox hidden" id="hSeedBox" title="Timeseeds">${ICON.seed}<b id="hSeeds">0</b></div><div class="amberBox" id="hAmberBox">${ICON.amber}<b id="hAmber">0</b></div><div class="keyHints"><span><kbd>M</kbd>Map</span><span><kbd>J</kbd>Quests</span><span><kbd>I</kbd>Bag</span></div></div>
       <div class="hud-bl">
-        <div class="ridePanel hidden" id="hRide"><div class="rIcon">${ICON.stag}</div><div class="rInfo"><b id="hRideN">Glimmerhorn</b><div class="spBar"><i id="hSpirit"></i></div><span>Shift gallop · Space leap · LMB Antler Sweep · E climb down</span></div></div>
+        <div class="ridePanel hidden" id="hRide"><div class="rIcon" id="hRideI">${ICON.stag}</div><div class="rInfo"><b id="hRideN">Glimmerhorn</b><div class="spBar"><i id="hSpirit"></i></div><span id="hRideH">Shift gallop · Space leap · LMB Antler Sweep · E climb down</span></div></div>
         <div class="hpRow"><div class="heart">${ICON.heart}</div><div class="hpBar"><i class="lag" id="hHpLag"></i><i class="fill" id="hHp"></i><span id="hHpT">100</span></div></div>
         <div class="stRow" id="hStRow"><div class="stBar"><i class="fill" id="hSt"></i></div></div>
       </div>
@@ -112,7 +112,13 @@ export class HUD {
     if (Rd) {
       const can = Rd.ready && !P.ride; if (can !== this.hShown) { this.hShown = can; $('hH').classList.toggle('hidden', !can); }
       const on = !!P.ride; if (on !== this.rideShown) { this.rideShown = on; $('hRide').classList.toggle('hidden', !on); $('hStRow').classList.toggle('hidden', on); }
-      if (on && Rd.D) { $('hSpirit').style.width = (clamp(Rd.spirit / Rd.D.spirit, 0, 1) * 100).toFixed(1) + '%'; $('hSpirit').classList.toggle('tired', Rd.winded > 0); }
+      // (H: the stag, or Sparrow the hoverboard in Neon City; the panel shows whatever Sprig rides now)
+      const ic = Rd.icon || 'stag';
+      if (ic !== this.hIcon) { this.hIcon = ic; $('hH').innerHTML = (ICON[ic] || ICON.stag) + '<kbd>H</kbd>'; $('hH').title = ic === 'stag' ? 'Call your steed' : 'Ride ' + (Rd.name || ''); $('hH').classList.toggle('board', ic === 'board'); }
+      const Ri = P.ride || Rd, pi = Ri.icon || 'stag';
+      if (on && pi !== this.pIcon) { this.pIcon = pi; $('hRideI').innerHTML = ICON[pi] || ICON.stag; $('hRide').classList.toggle('board', pi === 'board'); }
+      if (on) { const nm = Ri.name || 'Glimmerhorn'; if (nm !== this.rideN) { this.rideN = nm; $('hRideN').textContent = nm; $('hRideH').textContent = Ri.help || 'Shift gallop · Space leap · LMB Antler Sweep · E climb down'; } }
+      if (on && (Ri.bar !== undefined || Ri.D)) { const b = Ri.bar !== undefined ? Ri.bar : Ri.spirit / Ri.D.spirit; $('hSpirit').style.width = (clamp(b, 0, 1) * 100).toFixed(1) + '%'; $('hSpirit').classList.toggle('tired', Ri.tired !== undefined ? Ri.tired : Ri.winded > 0); }
     }
     $('hRn').textContent = S.items.dew || 0; $('hR').classList.toggle('empty', !(S.items.dew > 0));
     // Byte, when it goes along: its button glows while it can hear a Viridian Cell

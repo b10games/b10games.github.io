@@ -424,12 +424,37 @@ function flute(d, f, r) {
   return mul(tone, ahr(0.07, Math.max(0.05, d - 0.4), 0.3));
 }
 // how many versions of each sound to make, and which are not made at the start (made on first use)
-const VERSIONS = { aegisRumble: 1, aegisRise: 1, aegisEye: 1, hexWall: 1, lanceCharge: 2, lanceThrust: 2, shieldRush: 1, shieldBlock: 3, aegisShock: 1, hexThrow: 3, hexBurst: 3, beamCharge: 1, eyeBeam: 1, lanceSweep: 2, thrusters: 1, overload: 1, breach: 1, powerDown: 1, holo: 1, byteChirp: 4, byteScan: 1, memory: 1, lockOn: 2, laser: 3, mgrowl: 2, blink: 2, pixelBurst: 2, glitch: 3, servo: 2, robotDown: 2, clank: 4, alert: 2, cellStart: 1, cellSet: 1, relayRing: 2, relayOn: 1, cityLit: 1, i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
+// Sparrow the hoverboard: a hum that loops (played under the board, its pitch rising with speed), and its moves
+Object.assign(S, {
+  boardHum: (r) => { const d = 2.5, w = t => 0.82 + 0.18 * Math.sin(TAU * 1.0 * t);
+    return loopify(norm(mix(d, [[mul(osc(d, 110), w), 0, 0.5], [mul(osc(d, 165), w), 0, 0.2], [mul(lp(saws(d, 220, r, 3, 0.006), 900), 0.5), 0, 0.22], [mul(bp(noise(d, r, 'pink'), 1300, 0.8), t => 0.6 + 0.4 * Math.sin(TAU * 1.5 * t)), 0, 0.32]]), 0.7), 0.5); },
+  boardOn: (r) => { const d = 0.9; return mix(d, [[whoosh(r, 0.6, [[0, 400], [0.3, 3200], [0.6, 1200]], 1.2), 0, 0.7], [twinkle(r, 0.8, 10, 2500, 8000, 0.4), 0.05, 0.4], [mul(osc(0.7, glide(300, 900, 0.3)), ad(0.01, 0.35)), 0, 0.22]]); },
+  boardOff: (r) => { const d = 0.7; return mix(d, [[whoosh(r, 0.5, [[0, 1800], [0.2, 2400], [0.5, 500]], 1.2), 0, 0.6], [mul(osc(0.6, glide(800, 280, 0.4)), ad(0.01, 0.3)), 0, 0.2], [twinkle(r, 0.5, 6, 2000, 6000, 0.3), 0, 0.25]]); },
+  boardCrouch: (r) => { const d = 0.8; return mix(d, [[mul(osc(d, glide(300, 900, 0.75), 'tri'), swell(0.7, 0.1)), 0, 0.14], [mul(bp(noise(d, r), glide(600, 3000, 0.75), 3), swell(0.7, 0.1)), 0, 0.25]]); },
+  boardHop: (r) => { const d = 0.35; return mix(d, [[mul(osc(d, glide(320, 760, 0.12)), ad(0.004, 0.14)), 0, 0.35], [whoosh(r, 0.3, [[0, 700], [0.1, 2600], [0.3, 1200]], 1.4), 0, 0.5], [mul(hp(noise(0.05, r), 3000), ad(0.001, 0.02)), 0, 0.3]]); },
+  boardLeap: (r) => { const d = 0.9; return mix(d, [[thump(0.4, 120, 55, 0.25), 0, 0.6], [whoosh(r, 0.75, [[0, 300], [0.4, 4200], [0.75, 1800]], 1.4), 0, 0.65], [mul(osc(0.6, glide(200, 1400, 0.5), 'tri'), ad(0.02, 0.4)), 0, 0.2], [twinkle(r, 0.7, 8, 3000, 8000, 0.5), 0.1, 0.25]]); },
+  boardLand: (r) => { const d = 0.5; return mix(d, [[thump(0.35, 140, 50, 0.2), 0, 0.8], [mul(hp(noise(0.3, r), 3000), ad(0.001, 0.06)), 0, 0.3], [modes(0.4, 900 + r() * 200, [[1, 0.4, 0.2], [2.7, 0.2, 0.1]]), 0, 0.22]]); },
+  boardBoost: (r) => { const d = 1.0; return mix(d, [[whoosh(r, 0.9, [[0, 200], [0.25, 3600], [0.9, 900]], 1.1), 0, 0.8], [mul(lp(saws(0.8, glide(110, 330, 0.3), r, 3, 0.02), 2400), ad(0.02, 0.6)), 0, 0.32], [thump(0.3, 90, 50, 0.2), 0, 0.4]]); },
+  boardWinded: (r) => whoosh(r, 0.6, [[0, 1500], [0.6, 300]], 1.0),
+  boardSpin: (r) => { const d = 0.5; return mix(d, [[whoosh(r, 0.45, [[0, 600], [0.2, 2800], [0.45, 800]], 2), 0, 0.8], [mul(osc(0.45, glide(500, 1200, 0.3), 'tri'), t => ad(0.01, 0.35)(t) * (0.6 + 0.4 * Math.sin(TAU * 30 * t))), 0, 0.2]]); },
+  boardSkid: (r) => { const d = 0.6; return mix(d, [[mul(bp(noise(d, r), 2800, 2.5), ahd(0.02, 0.2, 0.3)), 0, 0.6], [mul(bp(crackle(d, r, 400, { len: 0.002 }), 4000, 1), ahd(0.01, 0.2, 0.3)), 0, 0.5]]); },
+  boardBonk: (r) => mix(0.6, [[modes(0.6, 420 + r() * 80, [[1, 0.6, 0.3], [2.4, 0.4, 0.2], [4.1, 0.2, 0.1]]), 0, 0.7], [thump(0.35, 160, 60, 0.2), 0, 0.7], [mul(hp(noise(0.2, r), 2000), ad(0.001, 0.04)), 0, 0.4]]),
+  boardFloat: (r) => { const d = 1.0; return mix(d, [[mul(saws(d, midi(79), r, 3, 0.008), swell(0.3, 0.6)), 0, 0.12], [twinkle(r, 0.9, 8, 3000, 7000, 0.6), 0, 0.3]]); },
+  // Rook at his bench: four blows of the hammer, then the core wakes up and the board lifts
+  boardBuild: (r) => { const d = 4.6, out = buf(d);
+    for (const t of [0.15, 0.6, 1.05, 1.5]) { add(out, modes(0.6, 620 + r() * 160, [[1, 0.6, 0.35], [2.76, 0.4, 0.2], [5.4, 0.25, 0.1]]), t, 0.6); add(out, thump(0.3, 200, 90, 0.1), t, 0.4); }
+    add(out, mul(lp(saws(2.0, glide(80, 420, 1.8), r, 4, 0.02), 2600), swell(1.8, 0.3)), 2.0, 0.3);
+    [67, 71, 74, 79].forEach((m, i) => add(out, bell(1.4, midi(m), 1.2), 2.15 + i * 0.06, 0.22));
+    add(out, twinkle(r, 1.6, 18, 2500, 8000, 1.2), 2.2, 0.35);
+    return out; }
+});
+const LOOPS = new Set(['boardHum']);
+const VERSIONS = { boardHum: 1, boardBuild: 1, boardFloat: 1, boardCrouch: 1, boardOn: 2, boardOff: 2, boardBoost: 2, boardWinded: 1, aegisRumble: 1, aegisRise: 1, aegisEye: 1, hexWall: 1, lanceCharge: 2, lanceThrust: 2, shieldRush: 1, shieldBlock: 3, aegisShock: 1, hexThrow: 3, hexBurst: 3, beamCharge: 1, eyeBeam: 1, lanceSweep: 2, thrusters: 1, overload: 1, breach: 1, powerDown: 1, holo: 1, byteChirp: 4, byteScan: 1, memory: 1, lockOn: 2, laser: 3, mgrowl: 2, blink: 2, pixelBurst: 2, glitch: 3, servo: 2, robotDown: 2, clank: 4, alert: 2, cellStart: 1, cellSet: 1, relayRing: 2, relayOn: 1, cityLit: 1, i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
 export const NAMES = Object.keys(S);
 export function cook(name, sr = 32000) {
   SR = sr;
   const n = VERSIONS[name] ?? 3, out = [];
-  for (let v = 0; v < n; v++) { const r = rng(hash(name) + v * 7919); let x = S[name](r, v); if (!name.startsWith('amb_')) x = edges(x); out.push(norm(x, name.startsWith('i_') ? 0.8 : 0.9)); }
+  for (let v = 0; v < n; v++) { const r = rng(hash(name) + v * 7919); let x = S[name](r, v); if (!name.startsWith('amb_') && !LOOPS.has(name)) x = edges(x); out.push(norm(x, name.startsWith('i_') ? 0.8 : 0.9)); }
   return out;
 }
 // as a Worker: cook what is asked, in order, and send each back as soon as it is ready

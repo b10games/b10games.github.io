@@ -211,6 +211,10 @@ kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); 
 .spBar { width: 210px; height: 8px; margin-top: 4px; border-radius: 6px; background: rgba(10, 14, 30, .7); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); overflow: hidden; }
 .spBar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #fff3c4, #ffd36a, #ffb93a); box-shadow: 0 0 8px rgba(255, 210, 110, .7); transition: width .1s linear; }
 .spBar i.tired { background: linear-gradient(90deg, #ff9a6b, #ff6b4a); animation: lowhp .5s infinite; }
+.skill.steed.board { box-shadow: inset 0 0 0 2px rgba(130, 240, 255, .55), 0 0 14px rgba(110, 230, 255, .32), 0 6px 14px rgba(0, 0, 0, .4); }
+.ridePanel.board .rIcon { background: radial-gradient(circle at 50% 35%, rgba(40, 112, 132, .85), rgba(6, 18, 28, .9)); box-shadow: inset 0 0 0 2px rgba(130, 240, 255, .55), 0 0 14px rgba(110, 230, 255, .35); }
+.ridePanel.board b { color: #a8f6ff; }
+.ridePanel.board .spBar i { background: linear-gradient(90deg, #e4fdff, #7ff4ff, #3cc6ff); box-shadow: 0 0 8px rgba(110, 230, 255, .75); }
 .skill.steed { box-shadow: inset 0 0 0 2px rgba(255, 230, 160, .55), 0 0 14px rgba(255, 214, 120, .3), 0 6px 14px rgba(0, 0, 0, .4); }
 /* during a film: how to skip it */
 #skipHint { position: fixed; right: 26px; bottom: calc(9vh + 12px); z-index: 8; font: 800 12px var(--ui); color: rgba(255, 255, 255, .55); letter-spacing: .08em; opacity: 0; transition: opacity .5s; pointer-events: none; }

@@ -158,11 +158,21 @@ export class BeanRig {
       leanX = 0.12 + g * 0.42 + (R.air || 0) * 0.25 - (R.swim || 0) * 0.1; bob = j;
       for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1; F[i].set(sd * 0.36, 0.14, 0.06); H[i].set(sd * (0.2 + (R.air || 0) * 0.2), 0.48 + g * 0.04 + (R.air || 0) * 0.5, 0.42 - (R.air || 0) * 0.1); }
       if (R.sweep) { H[1].set(0.45, 0.95, 0.2); }
+    } else if (mode === 'board') {
+      // on a hoverboard: side-on, knees bent, arms out for balance; crouched to leap, tucked low when boosting,
+      // leaning into carves, arms up when the core floats Sprig down, flung out wide in a spin
+      const R = s.ride || {}, cr = R.crouch || 0, bo = R.boost || 0, air = R.air || 0, fl = R.float || 0;
+      leanX = 0.06 + bo * 0.3 + cr * 0.32; rollZ = clamp((R.carve || 0) * 0.5, -0.4, 0.4);
+      bob = -0.05 - cr * 0.18 + Math.sin(t * 2.6) * 0.012 * (1 - bo);
+      F[0].set(0.03, 0.06, 0.33); F[1].set(-0.03, 0.06, -0.31);
+      const sw = Math.sin(t * 2.2) * 0.04 * (1 - bo);
+      for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1; H[i].set(sd * (0.6 - bo * 0.26 - fl * 0.22), 0.58 + (i ? -sw : sw) - bo * 0.12 + air * 0.22 + fl * 0.62 - cr * 0.1, (i ? 0.12 : -0.06) - bo * 0.24); }
+      if (R.spin) { H[0].set(-0.74, 0.86, 0); H[1].set(0.74, 0.86, 0); }
     } else if (mode === 'ko') {
       for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1; H[i].set(sd * 0.5, 0.3, 0.1); F[i].set(sd * 0.16, 0.06, 0.1); }
     }
     // an attack (or any action) can move the hands and turn the body
-    let twist = 0;
+    let twist = mode === 'board' && s.ride ? (s.ride.twist || 0) : 0;
     if (P) {
       if (P.h0) H[0].copy(P.h0); if (P.h1) H[1].copy(P.h1);
       twist = P.twist || 0; leanX += P.lean || 0; bob += P.bob || 0;
@@ -173,7 +183,7 @@ export class BeanRig {
     // the body
     this.lean = damp(this.lean, leanX, 10, dt); this.side = damp(this.side, rollZ + clamp(-(s.turn || 0) * 0.12, -0.2, 0.2), 8, dt);
     const ko = mode === 'ko';
-    this.pivot.position.y = Math.max(0, bob) + (mode === 'swim' ? -0.55 : 0);
+    this.pivot.position.y = (mode === 'board' ? bob : Math.max(0, bob)) + (mode === 'swim' ? -0.55 : 0);
     // a front flip (double jump)
     if (this.flip > 0) this.flip = Math.max(0, this.flip - dt * 2.6);
     const flipA = this.flip > 0 ? (1 - this.flip) * TAU : 0;
