@@ -47,17 +47,17 @@ export const HARPS = [['harpdawn', 'heart'], ['harpsun', 'sunfield'], ['harpglas
 export const SEA_VS = `varying vec3 vWP; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 export const SEA_FS = `uniform vec3 cLit; uniform vec3 cShade; varying vec3 vWP;
 ${GLSL_COMMON}
-// heaps of cloud: round tops, sharp creases between them (the small ones melt away far off)
-float heaps(vec2 p, float near){ float v = 0., a = .54; for (int i = 0; i < 4; i++){ v += a * abs(tt_noise(p) * 2. - 1.) * (i > 1 ? near : 1.); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= .5; } return v; }
+// heaps of cloud: round tops, creases between them (the small ones melt away far off), blue in the hollows
+float heaps(vec2 p, float near){ float v = 0., a = .56; for (int i = 0; i < 4; i++){ v += a * abs(tt_noise(p) * 2. - 1.) * (i > 1 ? near : 1.); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= .46; } return v; }
 void main(){
   float dist = length(cameraPosition - vWP), near = smoothstep(3200., 500., dist);
-  vec2 p = vWP.xz * 0.0034 + uTime * vec2(0.0021, 0.0007);
-  float h = heaps(p, near), e = 0.016, S = 9.;
+  vec2 p = vWP.xz * 0.0046 + uTime * vec2(0.0021, 0.0007);
+  float h = heaps(p, near), e = 0.02, S = 29.;
   vec3 N = normalize(vec3(-(heaps(p + vec2(e, 0.), near) - h) * S, 1., -(heaps(p + vec2(0., e), near) - h) * S));
-  float lit = smoothstep(-0.25, 0.95, dot(N, uSunDir)), top = smoothstep(0.04, 0.5, h), wide = tt_noise(p * 0.21 + 9.);
-  vec3 lo = cShade * mix(vec3(0.66, 0.74, 0.9), vec3(0.84, 0.88, 1.), wide), hi = cLit * 0.8;
-  vec3 c = mix(lo, hi, lit * (0.25 + 0.75 * top));
-  c += uSunCol * pow(max(dot(normalize(cameraPosition - vWP), reflect(-uSunDir, N)), 0.), 12.) * 0.05;
+  float lit = smoothstep(-0.1, 1., dot(N, uSunDir)), deep = smoothstep(0.42, 0.04, h), wide = tt_noise(p * 0.21 + 9.), L = max(cLit.r, max(cLit.g, cLit.b));
+  // (by day the tops stay well under white: such a big bright plain would haze over the whole picture)
+  vec3 lo = cShade * mix(vec3(0.36, 0.52, 0.82), vec3(0.54, 0.69, 0.93), wide), hi = cLit * mix(0.82, 0.7, smoothstep(0.7, 0.98, L));
+  vec3 c = mix(lo, hi, lit * (1. - deep * 0.65));
   c = tt_fog(c, vWP);
   gl_FragColor = vec4(c, 1.);
 }`;

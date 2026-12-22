@@ -756,7 +756,7 @@ kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); 
 .sdCoat b { display: block; font: 800 12px var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sdCoat.lock b { opacity: .55; }
 .sdCoat:hover { background: rgba(255, 255, 255, .11); } .sdCoat.sel { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); } .sdCoat.on { background: rgba(255, 214, 107, .13); box-shadow: inset 0 0 0 2px var(--gold); }
 .sdHow { margin: 9px 2px 0; font: 700 13px/1.5 var(--ui); color: #cfdcea; } .sdHow b { color: var(--gold); margin-right: 5px; }
-.sdInfo { overflow: auto; min-height: 0; }
+.sdInfo { overflow: auto; min-height: 0; } #jp-steeds .sdInfo .arRar { letter-spacing: .1em; white-space: nowrap; }
 .sdCall { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; margin: 10px 0; padding: 11px 14px; border-radius: 13px; background: color-mix(in srgb, var(--c) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 38%, transparent); }
 #journal .sdCall kbd { min-width: 34px; margin: 0; padding: 7px 9px; text-align: center; font-size: 15px; } .sdCall p { margin: 0 !important; } .sdCall small { display: block; margin-top: 2px; font: 700 11.5px/1.4 var(--ui); color: rgba(222, 234, 248, .66); }
 #sdCallNow { width: 100%; margin-bottom: 4px; }

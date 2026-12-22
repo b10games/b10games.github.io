@@ -88,16 +88,19 @@ void main(){
 }`;
 const CLOUD_FS = `uniform vec3 cLit; uniform vec3 cShade; varying vec3 vN; varying vec3 vWP; varying float vShade;
 ${GLSL_COMMON}
+float puff(vec3 p){ return abs(tt_noise(p.xz + p.y * 0.7) * 2. - 1.); }
 void main(){
   vec3 n = normalize(vN), v = normalize(cameraPosition - vWP);
-  float ndl = dot(n, uSunDir);
-  // (lumps on lumps, so that a cloud close by is not a smooth ball)
-  float dist = length(vWP - cameraPosition), lump = (tt_noise(vWP.xz * 0.055 + vWP.y * 0.05) * 0.6 + tt_noise(vWP.xy * 0.12 + vWP.z * 0.1 + 7.) * 0.4 - 0.5) * smoothstep(900., 60., dist);
-  float lit = clamp(smoothstep(-0.45, 0.75, ndl + lump * 0.9) * mix(0.55, 1., vShade) + lump * 0.22, 0., 1.);
-  vec3 c = mix(cShade, cLit, lit);
+  // heaps on heaps, so that a cloud close by is not a smooth ball: their slopes catch the sun, their creases are blue
+  float dist = length(vWP - cameraPosition), k = smoothstep(2600., 200., dist), k2 = smoothstep(700., 60., dist), big = puff(vWP * 0.021);
+  float b = big * 8. * k + puff(vWP.yzx * 0.058 + 3.) * 2.2 * k2;
+  vec3 gx = dFdx(vWP), gy = dFdy(vWP), r1 = cross(gy, n), r2 = cross(n, gx); float det = dot(gx, r1);
+  vec3 m = abs(det) * n - sign(det) * (dFdx(b) * r1 + dFdy(b) * r2); m = dot(m, m) > 1e-12 ? normalize(m) : n;
+  float lit = smoothstep(-0.25, 1., dot(m, uSunDir)) * mix(0.3, 1., vShade) * (1. - smoothstep(0.5, 0., big) * k * 0.34), L = max(cLit.r, max(cLit.g, cLit.b));
+  vec3 c = mix(cShade * vec3(0.6, 0.73, 0.97), cLit * mix(1., 0.84, smoothstep(0.7, 0.98, L)), lit);
   float rim = pow(1. - max(dot(n, v), 0.), 2.5);
   c += uSunCol * rim * 0.35 * pow(max(dot(-v, uSunDir), 0.), 2.) ;     // silver lining with the sun behind
-  c += cLit * rim * 0.12;
+  c += cLit * rim * 0.08;
   // far clouds fade into the haze (lightly: they are high up, above most of it)
   c = mix(c, uFogCol, smoothstep(2500., 6500., dist) * 0.65);
   gl_FragColor = vec4(c, 1.);

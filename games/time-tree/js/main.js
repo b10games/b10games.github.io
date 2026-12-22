@@ -261,7 +261,7 @@ class App {
       this.critters.update(dt);
       this.gear.update(dt); this.chests.update(dt); this.threads.update(dt); this.rests.update(dt, this.wdt); this.gather.update(dt); this.carriers.update(dt); this.deliveries.update(dt);
       this.updateHero(dt);
-      this.hud.marker(this.quests.target(), this.camera);
+      this.hud.marker((this.riding && this.riding.runs && this.riding.runs.mark()) || this.quests.target(), this.camera);
       if (this.state === 'play') {
         this.cam.update(dt, this.input);
         const I = this.input, free = wasPlay && this.player.mode !== 'ko' && !this.travelling;

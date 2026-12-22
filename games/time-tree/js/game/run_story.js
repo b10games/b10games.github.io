@@ -22,7 +22,7 @@ Object.assign(QUESTS, {
 Object.assign(LINES, {
   lio_r0: { t: 'You\'re back! Okay. Okay okay okay. I\'ve hung *wreaths* up. Out in the sky. Out of cloud! Tamsin let me have the leftovers.', c: [{ t: 'How did you get out there?', n: 'lio_r1' }, { t: 'What are they for?', n: 'lio_r2' }] },
   lio_r1: { t: 'With *kites*. Eleven of them. It took all night. Nobody ever says I\'m not allowed to stand on the dock and hold a string.', n: 'lio_r2' },
-  lio_r2: { t: 'Through the gold one by Heartspring\'s waterfall, and then all of them, down along the water and under the Cascades and *through the big fall*. I call it *The Long Splash*. My red kite did it in one minute exactly.', c: [{ t: 'And where is your red kite now?', n: 'lio_r3' }, { t: 'One minute? Easy.', n: 'lio_r4' }] },
+  lio_r2: { t: 'Through the gold one by Heartspring\'s waterfall, and then all of them, down along the water and under the Cascades and *through the big fall*. I call it *The Long Splash*. My red kite did it in fifty-two seconds exactly.', c: [{ t: 'And where is your red kite now?', n: 'lio_r3' }, { t: 'Fifty-two seconds? Easy.', n: 'lio_r4' }] },
   lio_r3: { t: 'It didn\'t have a string on. So... it\'s very *free* now.', n: 'lio_r4' },
   lio_r4: { t: 'If you beat it I\'ll... I haven\'t got anything. If you beat it I\'ll tell *everybody*.', do: g => { F(g).lioRun = 1; Q(g).start('runs'); } },
   lio_rw: { t: g => `I SAW! I saw all of it! You went *through the waterfall*! ${fmtTime((g.prog.runs.falls || {}).best || 0)}! That is the fastest thing I have ever seen, and I have seen Wren when the milk boils over!`, c: [{ t: 'You hung them well, Lio.', n: 'lio_rw2' }, { t: 'I\'m soaked.', n: 'lio_rw2' }] },

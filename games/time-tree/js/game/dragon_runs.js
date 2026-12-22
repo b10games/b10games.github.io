@@ -14,7 +14,7 @@ import { haloTex } from '../world/hidden_isles.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), _a = new V(), _b = new V(), _c = new V(), _o = new THREE.Object3D(), GOLD = '#ffd66b', GIVE_UP = 45, AHEAD = 170, LEAVES = 40;
 export const RUNS = {
-  falls: { name: 'The Long Splash', who: 'Lio\'s kite', beat: 60, coat: 'dusk', amber: 80, win: 120, sub: 'Along the waterfalls of the Cascades', wet: [1, 8], beaten: 'FASTER THAN A KITE' },
+  falls: { name: 'The Long Splash', who: 'Lio\'s kite', beat: 52, coat: 'dusk', amber: 80, win: 120, sub: 'Along the waterfalls of the Cascades', wet: [1, 8], beaten: 'FASTER THAN A KITE' },
   stair: { name: 'The Morning Stair', who: 'Cirrus', beat: 52, coat: 'aurora', amber: 100, win: 150, sub: 'Round the Temple of First Light, over it and under it', beaten: 'FASTER THAN CIRRUS' },
   storm: { name: 'Halcyon\'s Round', who: 'Halcyon', race: true, beat: 0, coat: 'storm', amber: 120, win: 200, sub: 'Round Stormcrown and under it, against the storm bird', beaten: 'FASTER THAN THE STORM' }
 };
@@ -23,7 +23,7 @@ export const RUN_IDS = Object.keys(RUNS);
 // a wreath: puffs of cloud, a thread of light wound round them, and small feathers that point the way
 function wreath(r, seed) {
   let q = seed; const R = () => (q = (q * 16807) % 2147483647) / 2147483647, puffs = [], N = Math.round(r * 2.6), light = [];
-  for (let k = 0; k < N; k++) { const a = (k + R() * 0.5) / N * TAU, d = r + 1.0 + (R() - 0.5) * 0.7, g = blobGeo(0.85 + R() * 0.65, seed + k, 1, 0.3, 0.9); g.translate(Math.cos(a) * d, Math.sin(a) * d, (R() - 0.5) * 0.9); puffs.push(tint(g, ['#ff9cc4', '#ffc58c', '#b79cff'][k % 3])); }
+  for (let k = 0; k < N; k++) { const a = (k + R() * 0.5) / N * TAU, d = r + 1.0 + (R() - 0.5) * 0.7, g = blobGeo(0.85 + R() * 0.65, seed + k, 2, 0.3, 0.9); g.translate(Math.cos(a) * d, Math.sin(a) * d, (R() - 0.5) * 0.9); puffs.push(tint(g, ['#ff9cc4', '#ffc58c', '#b79cff'][k % 3])); }
   light.push(new THREE.TorusGeometry(r, 0.2, 6, 72).toNonIndexed()); { const P = []; for (let i = 0; i <= 150; i++) { const u = i / 150 * TAU, w = u * 8; P.push([Math.cos(u) * (r + 1 + Math.cos(w) * 1.3), Math.sin(u) * (r + 1 + Math.cos(w) * 1.3), Math.sin(w) * 1.3, 0.1]); } light.push(tubeGeo(P, 4)); }
   for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.3, g = new THREE.ConeGeometry(0.42, 1.9, 4); g.scale(1, 1, 0.3); g.rotateX(Math.PI / 2); g.rotateZ(a); g.translate(Math.cos(a) * (r - 0.8), Math.sin(a) * (r - 0.8), 0); light.push(g.toNonIndexed()); }
   for (const g of light) for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); return [merge(puffs), merge(light)];
@@ -50,6 +50,8 @@ export class DragonRuns {
   build() {
     this.ready = true; const G = {}, cloud = worldMat({ vc: true, wrap: 0.95, rim: 0.5, emissive: '#cfe0ff', ei: 0.08 }); this.mats = { next: glowMat('#ff9a1c', { k: 1.5, nofog: true }), after: glowMat('#2fb2ff', { k: 1.05, nofog: true }), far: glowMat('#7f8cf4', { k: 0.8 }), hit: glowMat('#a8ff70', { k: 2.2 }) };
     this.list.forEach((r, n) => { const [a, b] = G[r.r] || (G[r.r] = wreath(r.r, 31 + n * 7)); r.rings = r.P.map((p, i) => { const g = new THREE.Group(), w = new THREE.Mesh(a, cloud), l = new THREE.Mesh(b, this.mats.far), d = this.dir(r, r.at[i], new V()); g.position.copy(p); g.up.set(0, 1, 0); g.lookAt(_a.copy(p).add(d)); g.add(w, l); g.visible = false; this.era.scene.add(g); return { p, d, g, l, w, hit: 0 }; }); });
+    // the next wreath seen from far away: a plain ring of light, broader the further off it is
+    this.bandG = {}; for (const r of this.list) this.bandG[r.r] = this.bandG[r.r] || [0.26, 0.5, 0.95].map(w => new THREE.TorusGeometry(r.r + 0.9, w, 6, 48)); this.band = new THREE.Mesh(this.bandG[this.list[0].r][0], this.mats.next); this.band.visible = false; this.era.scene.add(this.band);
     // leaves on the wind
     const leaf = new THREE.OctahedronGeometry(1, 0); leaf.scale(0.09, 0.035, 0.62); this.leaves = new THREE.InstancedMesh(leaf, glowMat('#ffffff', { k: 1.25 }), LEAVES); this.leaves.frustumCulled = false; this.leaves.visible = false; this.era.scene.add(this.leaves);
     this.star = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: '#8fe8ff', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, toneMapped: false })); this.star.visible = false; this.era.scene.add(this.star);
@@ -122,9 +124,13 @@ export class DragonRuns {
   look(dt, cam) {
     const run = this.run, pulse = 1 + 0.045 * Math.sin(this.t * 4.6);
     for (const r of this.list) r.rings.forEach((q, i) => {
-      q.hit = Math.max(0, q.hit - dt * 1.7); let on = false, m = this.mats.far, s = 1; if (r === run) { on = i >= this.next || q.hit > 0; m = i === this.next ? this.mats.next : i === this.next + 1 ? this.mats.after : this.mats.far; if (i === this.next) s = pulse; } else if (!run) { on = i === 0 || q.hit > 0; if (r.id === 'storm' && !this.bird()) on = q.hit > 0; m = this.mats.next; s = pulse; }
+      q.hit = Math.max(0, q.hit - dt * 1.7); let on = false, m = this.mats.far, s = 1; if (r === run) { on = (i >= this.next && i < this.next + 4) || q.hit > 0;   // (the next few only: a round trip ends where it began)
+      m = i === this.next ? this.mats.next : i === this.next + 1 ? this.mats.after : this.mats.far; if (i === this.next) s = pulse; } else if (!run) { on = i === 0 || q.hit > 0; if (r.id === 'storm' && !this.bird()) on = q.hit > 0; m = this.mats.next; s = pulse; }
       if (q.hit > 0) { m = this.mats.hit; s = 1 + (1 - q.hit) * 0.35; q.w.visible = q.hit > 0.55; } else q.w.visible = true; if (on && q.hit <= 0) { const d = cam.distanceTo(q.p); on = d < 1300; } q.g.visible = on; if (on) { q.l.material = m; q.g.scale.setScalar(s); q.g.children[0].rotation.z = this.t * 0.12 + i; q.l.rotation.z = -this.t * 0.35; }
     });
+    // (the one to fly through next, or the nearest gold one that starts a run)
+    let to = null, far = 1300; if (run) { to = run.rings[this.next]; far = to ? cam.distanceTo(to.p) : 0; } else for (const r of this.list) { if (r.id === 'storm' && !this.bird()) continue; const d = cam.distanceTo(r.P[0]); if (d < far) { far = d; to = r.rings[0]; } }
+    const B = this.band, k = far > 240 ? 2 : far > 110 ? 1 : 0; B.visible = !!to && far > 48; if (B.visible) { const g = this.bandG[(run || this.list.find(r => r.rings[0] === to)).r]; if (B.geometry !== g[k]) B.geometry = g[k]; B.position.copy(to.p); B.quaternion.copy(to.g.quaternion); B.scale.setScalar(pulse); }
     // leaves on the wind along the way to the next two wreaths
     const L = this.leaves; L.visible = !!run; if (!run) return; const s0 = this.s + 6, end = run.m; for (let i = 0; i < LEAVES; i++) { const u = (i / LEAVES + this.t * 0.16) % 1, s = s0 + u * AHEAD, a = i * 2.4 + this.t * 1.6, w = 1.2 + 1.5 * ((i * 0.618) % 1); if (s > end - 1) { _o.scale.setScalar(0); _o.updateMatrix(); L.setMatrixAt(i, _o.matrix); continue; } this.point(run, s, _a); this.dir(run, s, _b); _o.position.copy(_a); _o.position.x += _b.z * Math.cos(a) * w; _o.position.z -= _b.x * Math.cos(a) * w; _o.position.y += Math.sin(a) * w; _o.lookAt(_a.copy(_o.position).add(_b)); _o.rotateZ(a * 2); _o.scale.setScalar(Math.sin(u * Math.PI) * 1.15); _o.updateMatrix(); L.setMatrixAt(i, _o.matrix); } L.instanceMatrix.needsUpdate = true;
   }
@@ -132,5 +138,7 @@ export class DragonRuns {
     const app = this.app, r = this.run, show = !!r && app.state === 'play'; if (show !== this.shown) { this.shown = show; this.el.classList.toggle('hidden', !show); } if (!show) return; const D = r.D, B = this.best(r.id), [a, b, c, e] = this.el.children, set = (x, t) => { if (x.textContent !== t) x.textContent = t; }; set(a, D.name); set(b, `${this.next} / ${r.rings.length}`); set(c, fmtTime(this.time));
     if (D.race) { const g = Math.round(this.s - this.rs); set(e, g >= 0 ? `1st · ${g} m ahead` : `2nd · ${-g} m behind`); } else set(e, B ? 'best ' + fmtTime(B) : D.who + ' ' + fmtTime(D.beat));
   }
+  // where the marker on the screen points during a run
+  mark() { const r = this.run, p = r && r.P[this.next]; return p ? [p.x, p.z, p.y] : null; }
   mapMarks() { if (!this.open) return []; return this.list.filter(r => r.id !== 'storm' || this.bird()).map(r => { const q = r.P[this.run === r ? Math.min(this.next, r.P.length - 1) : 0], B = this.best(r.id); return { kind: 'rings', x: q.x, z: q.z, r: 10, name: r.D.name, sub: (B ? 'Best ' + fmtTime(B) + (this.won(r.id) ? '' : r.D.race ? ' · Halcyon was faster' : ` · ${r.D.who}: ${fmtTime(r.D.beat)}`) : r.D.sub) + ' · fly Nimbus through the gold wreath' }; }); }
 }
