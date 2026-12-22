@@ -50,7 +50,11 @@ export const ISLANDS = [
   // the Wind Stair: islets from the Crystal Hollows up to the Highest Roost, each with a column of rising air
   L('stair1', -778, -566, 13, 150, { amp: 0.8, look: 'roost', region: 'windstair', depth: 1.5 }),
   L('stair2', -826, -684, 12, 214, { amp: 0.8, look: 'roost', region: 'windstair', depth: 1.5 }),
-  L('stair3', -918, -752, 13, 282, { amp: 0.8, look: 'roost', region: 'windstair', depth: 1.5 })
+  L('stair3', -918, -752, 13, 282, { amp: 0.8, look: 'roost', region: 'windstair', depth: 1.5 }),
+  // far isles that only wings can reach (world/hidden_isles.js)
+  L('dragonrest', -330, -1180, 94, 236, { amp: 1.6, look: 'ruin', region: 'dragonrest', depth: 0.7 }),
+  L('moonwell', 1290, 150, 46, 86, { amp: 1.4, look: 'night', region: 'moonwell', depth: 1.2 }),
+  L('cloudhall', -330, -640, 80, 604, { amp: 0.8, look: 'cloud', region: 'cloudhall', depth: 0.3 })
 ];
 // stepping stones between two islands: [from, to, how many] (put evenly across the gap, at heights in between)
 const HOPS = [['cascade', 'cascade2'], ['sunfield', 'harpsun'], ['hollows', 'harpglass'], ['orchard', 'harpgold']];
@@ -76,7 +80,7 @@ export const UPDRAFTS = [
 ];
 export const STAIR = [9, 10, 11, 12];
 // ponds on the islands: [x, z, radius, water height (worked out below from the ground around it)]
-export const PONDS = [[-30, 40, 26, 0], [-20, 318, 14, 0], [-600, 300, 30, 0], [845, 450, 16, 0]];
+export const PONDS = [[-30, 40, 26, 0], [-20, 318, 14, 0], [-600, 300, 30, 0], [845, 450, 16, 0], [1290, 150, 15, 0]];
 // little streams that run from a pond (or a spring) to an island's edge and pour off it into the sky
 // (pts: the way they run; the last point lies past the edge; w: width)
 const STREAM_DEFS = [
@@ -192,6 +196,9 @@ export const REGION_NAMES = {
   roost: ['Nimbus\'s Roost', 'The cloud dragons\' nest'],
   windstair: ['The Wind Stair', 'Every wind here belongs to a young dragon'],
   skyroad: ['The Sky Road', 'Bridges, stones and open air'],
+  dragonrest: ['Dragonrest', 'Where the first dragon lay down'],
+  moonwell: ['The Moonwell', 'A piece of the night that fell into a pond'],
+  cloudhall: ['The Hall of Winds', 'Seven nests above the weather'],
   harps: ['A Windharp', 'It sang before the storm came'],
   harpdawn: ['The Dawn Harp', 'The first harp to wake each morning'],
   harpsun: ['The Sun Harp', 'It played the noon over the meadows'],
@@ -215,7 +222,8 @@ const LOOKS = {
   meadow: ['#83d356', '#c4e86a', '#4fb24e'], heart: ['#7ed866', '#d4f08a', '#4caf5c'], village: ['#8ccf5a', '#bfe27a', '#5aa84a'],
   cascade: ['#62cf7a', '#a6ea8a', '#3aa46a'], temple: ['#a9d96a', '#e8f0a0', '#78b85a'], crystal: ['#6fbf8a', '#9fe0c0', '#3f8f78'],
   storm: ['#7a8f7a', '#a8b090', '#4e6a5e'], orchard: ['#93d65a', '#d8ec7a', '#5fae48'], ruin: ['#9fbf68', '#cdd890', '#6e9a52'],
-  roost: ['#b6d8a0', '#eef6e0', '#88b48a'], harp: ['#8fdc74', '#d0f094', '#5cb85e'], stone: ['#9aa08e', '#c0c4b0', '#7a7f72']
+  roost: ['#b6d8a0', '#eef6e0', '#88b48a'], harp: ['#8fdc74', '#d0f094', '#5cb85e'], stone: ['#9aa08e', '#c0c4b0', '#7a7f72'],
+  night: ['#4aa58e', '#86dcc0', '#2f6f80'], cloud: ['#f6f8ff', '#ffffff', '#dfe6fa']
 };
 for (const k in LOOKS) LOOKS[k] = LOOKS[k].map(lin);
 const DIRT = lin('#a07a52'), DIRT2 = lin('#7e5c40'), ROCK = lin('#b8a58e'), ROCK2 = lin('#8f8278'), PATH = lin('#d8bf8a'), SAND = lin('#efe0b0');
@@ -224,6 +232,7 @@ export function groundColor(x, z, h, ny) {
   if (!hit) return { c: lin('#cfe4f6'), rock: 0, road: 0 };
   const I = hit.I, u = hit.u, Lk = LOOKS[I.look] || LOOKS.meadow;
   const n1 = fbm(N2, x / 60, z / 60, 2) * 0.5 + 0.5, n2 = N5(x / 14, z / 14) * 0.5 + 0.5;
+  if (I.look === 'cloud') return { c: mix3(mix3(Lk[2], Lk[0], smooth(0.25, 0.65, n2)), Lk[1], smooth(0.4, 0.8, n1) * 0.8), rock: 0, road: 0 };   // (cloud all the way through)
   let c = mix3(mix3(Lk[2], Lk[0], smooth(0.2, 0.6, n1)), Lk[1], smooth(0.55, 0.9, n1) * 0.7);
   c = mix3(c, mix3(Lk[0], Lk[1], n2), 0.25);
   // paths across the bigger islands (to the bridges and the middle)
@@ -262,6 +271,7 @@ export function growth(x, z, h, ny) {
   const hit = islandAt(x, z);
   if (!hit) return { grass: 0, tall: 0, forest: 0, flowers: 0, village: 0, road: 0, edge: 1 };
   const I = hit.I, u = hit.u, road = pathAt(I, x, z), flat = smooth(0.7, 0.88, ny);
+  if (I.look === 'cloud') return { grass: 0, tall: 0, forest: 0, flowers: 0, village: 0, road: 0, edge: smooth(0.86, 0.97, u), look: 'cloud', u };
   const edge = smooth(0.86, 0.97, u), pond = (PONDS.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < pr + 2) || streamNear(I, x, z, 2.5)) ? 1 : 0;
   const free = (1 - road) * (1 - edge * 0.85) * (1 - pond);
   const grove = smooth(0.1, 0.5, fbm(N3, x / 160 + I.n1, z / 160, 2) + 0.15);
@@ -316,7 +326,8 @@ export const FLATS = { portal: [40, 52, 10, 22], plaza: [500, 150, 20, 38], temp
   pool: [-580, -408, 10, 29],     // a dell in the Crystal Hollows, where a pool of night lies (world/rest_spots.js)
   crown: [880, -530, 37, 56, -4.5],   // the floor inside the crown of Stormcrown (world/stormnest.js), a little sunk
   eyrie: [845, -559.1, 12, 21, 'crown'],   // and the nest at its edge, level with it
-  cradle: [-500, 360, 9, 18] };   // the Cradle on Sunfield (the same spot as the forest's Firstday Oak: world/oak.js)
+  cradle: [-500, 360, 9, 18],
+  rest: [-330, -1180, 58, 80], hall: [-330, -640, 52, 68] };   // the Cradle on Sunfield (the same spot as the forest's Firstday Oak: world/oak.js); the old dragon's bed and the floor of the Hall of Winds
 for (const id in FLATS) {
   const [x, z, r, r2, dy = 0] = FLATS[id], I = islandOf(x, z); if (!I) continue;
   (I.flats || (I.flats = [])).push({ id, x, z, r, r2, y: typeof dy === 'string' ? I.flats.find(f => f.id === dy).y : topOf(I, x, z, uOf(I, x, z)) + dy });

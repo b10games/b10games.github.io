@@ -39,7 +39,7 @@ export function buildRoost(scene, cols) {
     for (let i = 0; i < 9; i++) { const g = new THREE.OctahedronGeometry(0.2 + R() * 0.26); g.scale(1, 1.9, 1); g.rotateZ((R() - 0.5) * 1.2); g.translate(hx + (R() - 0.5) * 3.8, 0.6 + R() * 0.3, hz + (R() - 0.5) * 3); shine.push(tint(g, ['#8ff0ff', '#ffb3f0', '#c9b0ff'][i % 3])); } }
   // the shell Nimbus came out of
   const old = eggGeo(1.05, true); old.rotateZ(0.12); old.translate(3.3, 1.5, 3.0 - 1.4); const eggMat = () => worldMat({ vc: true, wrap: 0.6, rim: 1.4, emissive: '#5ac8ff', ei: 0.25, double: true });
-  add(merge(twigs), worldMat({ vc: true, wrap: 0.5 })); add(merge(wool), worldMat({ vc: true, wrap: 0.9, rim: 0.5, emissive: '#c8dcf4', ei: 0.16 }), false); add(merge(junk), worldMat({ vc: true, wrap: 0.5, rim: 1.1 })); add(merge(shine), worldMat({ vc: true, wrap: 0.7, rim: 1.6, emissive: '#7ad8ff', ei: 0.4 })); add(old, eggMat());
+  add(merge(twigs), worldMat({ vc: true, wrap: 0.5 })); add(merge(wool), worldMat({ vc: true, wrap: 0.9, rim: 0.5, emissive: '#c8dcf4', ei: 0.16 }), false); add(merge(junk), worldMat({ vc: true, wrap: 0.5, rim: 1.1 })); add(merge(shine), worldMat({ vc: true, wrap: 0.7, rim: 1.6, emissive: '#7ad8ff', ei: 0.4 })); add(old, eggMat()).receiveShadow = false;
   // the two eggs, each on its own (they rock, glow, crack)
   const eggs = EGGS.map(([x, z, s], i) => { const g = new THREE.Group(), m = new THREE.Mesh(eggGeo(s), eggMat()); m.castShadow = true; m.position.y = 1.75 * s; g.add(m); g.position.set(cx + x, gy + 0.05, cz + z); g.rotation.y = i * 2; scene.add(g); return { g, m, s, x: cx + x, z: cz + z, y: gy, rock: 0, glow: 0, warm: 0.25, ph: i * 3, col: null, open: false }; });
   // walls: the ring (low enough to climb), the hoard, the shells

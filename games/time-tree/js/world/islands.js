@@ -53,14 +53,14 @@ export function topGeo(I, s, gc = T.groundColor) {
 }
 // ---------- the rock underneath ----------
 const STRATA = ['#c9ab84', '#b08f6e', '#d6bd94', '#9b8070', '#b89a7c', '#8c7a78', '#a58a7a'].map(lin);
-const MOSS = lin('#5c9a48'), EARTH = lin('#8a6446'), DEEP = lin('#6e5f72'), STORMY = lin('#5a4a6e');
+const CLOUDY = lin('#a9b4e4'), MOSS = lin('#5c9a48'), EARTH = lin('#8a6446'), DEEP = lin('#6e5f72'), STORMY = lin('#5a4a6e');
 export function undersideGeo(I) {
   const R = rng(I.seed * 13 + 5), M = clamp(Math.round(I.r * 0.75), 20, 150), K = I.small ? 7 : 20;
   const tx = (R() - 0.5) * I.r * 0.35, tz = (R() - 0.5) * I.r * 0.35;
   const pos = [], colr = [], idx = [], c = new THREE.Color();
   const rims = [], tops = [];
   for (let m = 0; m < M; m++) { const a = m / M * TAU, r = T.rimAt(I, a); rims.push(r); tops.push(topAt(I, I.x + Math.cos(a) * r * 0.995, I.z + Math.sin(a) * r * 0.995)); }
-  const stormy = I.look === 'storm', crystal = I.look === 'crystal';
+  const stormy = I.look === 'storm', crystal = I.look === 'crystal', cloud = I.look === 'cloud';
   for (let k = 0; k <= K; k++) {
     for (let m = 0; m <= M; m++) {
       const mm = m % M, a = mm / M * TAU, ca = Math.cos(a), sa = Math.sin(a), rim = rims[mm], top = tops[mm];
@@ -74,9 +74,11 @@ export function undersideGeo(I) {
         y = I.y - 3 - I.D * Math.pow(t, 1.15) + NR(ca * 3 + t * 5, sa * 3) * I.D * 0.03;
       }
       const ox = tx * t * t, oz = tz * t * t;
+      if (cloud) { const b = 1 + 0.1 * Math.abs(Math.sin(a * 9 + t * 7)) + 0.09 * Math.abs(Math.sin(a * 4 - t * 11)); r *= b; y -= Math.abs(Math.sin(a * 6 + t * 5)) * 2.5 * (1 - t); }
       pos.push(I.x + ox + ca * r, y, I.z + oz + sa * r);
       // colour: moss and earth at the top, bands of stone, darker towards the tip
-      if (k === 0) c.copy(MOSS);
+      if (cloud) c.set('#ffffff').lerp(CLOUDY, clamp(t * 1.3, 0, 1));
+      else if (k === 0) c.copy(MOSS);
       else if (k === 1) c.copy(EARTH).lerp(MOSS, 0.35);
       else {
         const band = Math.floor((y * 0.21 + NS(ca * 1.5, sa * 1.5) * 2.2) + 100) % STRATA.length;
@@ -101,7 +103,7 @@ export function undersideGeo(I) {
   { const n = g.attributes.normal; if (n.getX(W + 0) < 0) { for (let i = 0; i < idx.length; i += 3) { const t2 = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t2; } g.setIndex(idx); g.computeVertexNormals(); } }
   const parts = [g.toNonIndexed()];
   // more points of rock hanging down under big islands
-  if (!I.small) {
+  if (!I.small && !cloud) {
     const extra = I.r > 120 ? 4 : I.r > 60 ? 2 : 1;
     for (let q = 0; q < extra; q++) {
       const a = R() * TAU, u = 0.35 + R() * 0.3, x = I.x + Math.cos(a) * I.r * u, z = I.z + Math.sin(a) * I.r * u, y0 = T.bottomOf(I, u) + 6, L = I.D * (0.25 + R() * 0.35), r0 = I.r * (0.1 + R() * 0.08);
@@ -110,7 +112,7 @@ export function undersideGeo(I) {
     }
   }
   // roots and vines dangling from the edge
-  const nv = I.small ? 2 : Math.round(I.r / 9);
+  const nv = cloud ? 0 : I.small ? 2 : Math.round(I.r / 9);
   for (let q = 0; q < nv; q++) {
     const m = Math.floor(R() * M), a = m / M * TAU, r = rims[m] + 0.2, x = I.x + Math.cos(a) * r, z = I.z + Math.sin(a) * r, y = tops[m] - 1.2, L = 4 + R() * (I.small ? 5 : 18), w = 0.12 + R() * 0.18;
     const sway = (R() - 0.5) * 2.5, out = 0.6 + R();

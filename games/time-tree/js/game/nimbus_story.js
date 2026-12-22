@@ -29,7 +29,7 @@ const tale = g => { const R = g.eras && g.eras.sky && g.eras.sky.sys ? g.eras.sk
 // its tune: four notes and their colours
 const KEYS = [['KeyW', 'ArrowUp', 'W', 0, '#7fe9ff'], ['KeyA', 'ArrowLeft', 'A', 2, '#ffd35c'], ['KeyS', 'ArrowDown', 'S', 7, '#ff9ad5'], ['KeyD', 'ArrowRight', 'D', 9, '#b99bff']], ROUNDS = [3, 4, 5];
 const RGB = KEYS.map(k => { const c = new THREE.Color(k[4]); return [c.r * 1.5, c.g * 1.5, c.b * 1.5]; });
-const WAVES = [[['stormling', 3]], [['harrier', 2], ['stormling', 2]], [['shardling', 2], ['harrier', 2], ['stormling', 1]]], TAGS = [5.5, 7, 8.4];
+const WAVES = [[['stormling', 3]], [['harrier', 2], ['stormling', 2]], [['shardling', 2], ['harrier', 2], ['stormling', 1]]], TAGS = [5.5, 6.8, 7.9];
 const AWAY = ['preen', 'sniff', 'tilt', 'yawn', 'shake'];
 
 // ---------- an eye above its head: does it see Sprig? ----------
@@ -209,14 +209,14 @@ export class NimbusTale {
   // two faces, a hand's breadth apart
   pair(P, n, dist, up, fov, k = 0, s = 1) { const h = n.m.headWorld(new V()), p = P.pos.clone().add(new V(0, 0.95, 0)), m = h.clone().lerp(p, 0.5), dx = n.pos.x - p.x, dz = n.pos.z - p.z, l = Math.hypot(dx, dz) || 1; return [m.clone().add(new V(-dz / l * dist * s, up, dx / l * dist * s)), m]; }
   trustFilm() {
-    const app = this.app, P = app.player, n = this.n; this.sn = null; this.eye.m.visible = false; P.vel.set(0, 0, 0); P.yaw = Math.atan2(n.pos.x - P.pos.x, n.pos.z - P.pos.z); let t = 0, sniffed = false;
-    n.mood = 'stand'; n.brain = (dt) => { t += dt; n.look = 'hero'; const near = n.walkTo(dt, P.pos.x, P.pos.z, 1.7, 5.9); if (near) n.move(dt, null, 0); n.groundPose(dt); n.k.neckP += 0.3; if (t > 1.5 && !sniffed) { sniffed = true; n.gesture('sniff'); } };
+    const app = this.app, P = app.player, n = this.n; this.sn = null; this.eye.m.visible = false; P.vel.set(0, 0, 0); P.yaw = Math.atan2(n.pos.x - P.pos.x, n.pos.z - P.pos.z); let t = 0, sniffed = false, nk = 0.3;
+    n.mood = 'stand'; n.brain = (dt) => { t += dt; n.look = 'hero'; const near = n.walkTo(dt, P.pos.x, P.pos.z, 1.7, 5.9); if (near) n.move(dt, null, 0); n.groundPose(dt); nk = damp(nk, t > 3.1 && t < 5.4 ? -0.3 : 0.34, 5, dt); n.k.neckP += nk; if (t > 3.2 && !sniffed) { sniffed = true; n.gesture('sniff'); } };
     P.pose = { h0: new V(-0.34, 0.5, 0.12), h1: new V(0.34, 0.5, 0.12), lean: -0.06 };
     new Cinema(app, {
       mood: 'film', skipAfter: 1,
-      shots: [{ dur: 3.4, cam: (k) => this.pair(P, n, 9.6 - k * 1.8, 1.0, 46), blendIn: 1, fov: 46 }, { dur: 3.3, cam: (k) => this.pair(P, n, 6.4 - k * 0.6, 0.3, 40), fov: 40 }, { dur: 2.2, cam: (k) => this.pair(P, n, 8.4 + k, 1.4, 48, k, -1), fov: 48 }],
-      events: [{ at: 1.2, fn: () => { P.pose = { h0: new V(-0.36, 0.55, 0.2), h1: new V(0.34, 0.86, 0.42), lean: 0.05 }; } }, { at: 4.6, fn: () => { n.gesture('tilt'); n.voice('coo'); } }, { at: 6.6, fn: () => { n.gesture('nod'); n.happy = 1; app.fx.burst('star', P.pos.x, P.pos.y + 1.6, P.pos.z, 12, 2.4, { up: 1 }); } }],
-      captions: [{ at: 0.7, until: 3.2, text: 'It has never been this close to anybody.' }, { at: 3.7, until: 6.4, text: 'It sniffs your leaf. You smell of grass and jam, and of very far away.' }, { at: 6.6, until: 8.7, text: 'It decides that this is <b>good</b>.' }],
+      shots: [{ dur: 3.3, cam: (k) => this.pair(P, n, 9.6 - k * 1.8, 1.0, 46), blendIn: 1, fov: 46 }, { dur: 2.2, cam: (k) => this.pair(P, n, 6.0 - k * 0.8, 0.25, 40), fov: 40 }, { dur: 3.8, cam: (k) => this.pair(P, n, 7.6 + k * 1.2, 1.3, 48, k, -1), fov: 48 }],
+      events: [{ at: 1.2, fn: () => { P.pose = { h0: new V(-0.36, 0.55, 0.2), h1: new V(0.34, 0.86, 0.42), lean: 0.05 }; } }, { at: 5.5, fn: () => { n.gesture('tilt'); n.voice('coo'); } }, { at: 7.1, fn: () => { n.gesture('nod'); n.happy = 1; app.fx.burst('star', P.pos.x, P.pos.y + 1.6, P.pos.z, 12, 2.4, { up: 1 }); } }],
+      captions: [{ at: 0.7, until: 3.2, text: 'It has never been this close to anybody.' }, { at: 3.5, until: 6.5, text: 'It sniffs your leaf. You smell of grass and jam, and of very far away.' }, { at: 6.8, until: 9.1, text: 'It decides that this is <b>good</b>.' }],
       onEnd: () => { P.pose = null; n.friend = true; this.done('nimTrust'); this.wait('sit'); app.cam.yaw = P.yaw + Math.PI + 0.3; app.cam.snap(P.pos, app.cam.yaw); this.say('<b>Nimbus</b> is humming its song. There is a gap in it, where a second voice should be.'); }
     }).start();
   }
@@ -309,7 +309,7 @@ export class NimbusTale {
   // ---------- the Gloom comes for the eggs ----------
   alarmFilm() {
     if (this.t < (this.calmT || 0)) return; const app = this.app, P = app.player, n = this.n, N = this.nest, gy = this.gy, c = new V(NEST.x, gy, NEST.z), o = new V(OUT[0], 0, OUT[1]), side = new V(OUT[1], 0, -OUT[0]); P.vel.set(0, 0, 0); this.F.nimAlarm = 1;
-    const dark = [[-13, -19], [2, -22], [15, -17]].map(([a, b]) => c.clone().addScaledVector(side, a).addScaledVector(o, b)), first = []; for (const q of dark) q.y = T.height(q.x, q.z);
+    const dark = [[-11, -15.5], [2, -17.5], [12.5, -14.5]].map(([a, b]) => c.clone().addScaledVector(side, a).addScaledVector(o, b)), first = []; for (const q of dark) q.y = T.height(q.x, q.z);
     this.hold(); n.mood = 'stand';
     const rise = i => { const q = dark[i], e = new Enemy(app, 'stormling', q.x, q.z, null); e.K = Object.assign({}, e.K, { sight: 0, speed: 0 }); e.fly = gy - q.y + 6.2 - i * 0.6; e.grow = 0.05; e.root.scale.setScalar(0.05); e.trial = true; e.pos.y = q.y + 1; e.yaw = Math.atan2(NEST.x - q.x, NEST.z - q.z); app.combat.enemies.push(e); first.push(e); app.fx.ring('gloom', q.x, q.y + 0.6, q.z, 1.6, 18, 2, { vy: 3 }); app.fx.burst('gloom', q.x, q.y + 3, q.z, 26, 4.6, { up: 1.8 }); app.bus.emit('trialFoe', { at: e.pos }); };
     new Cinema(app, {

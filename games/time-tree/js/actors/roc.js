@@ -194,7 +194,8 @@ export class Roc {
     const up = this.awake && this.alt > 1.5; this.shade.visible = up; if (up) { const k = clamp(this.alt / SKY, 0, 1), s = lerp(5, 8.5, k), R = Math.hypot(this.pos.x - this.c.x, this.pos.z - this.c.z); this.shade.position.set(this.pos.x, this.gy + 0.09, this.pos.z); this.shade.rotation.y = this.yaw + PI / 2; this.shade.scale.setScalar(s); this.shade.material.uniforms.a.value = lerp(0.5, 0.34, k) * (1 - smooth(33, 38, R)); }
     // (far away she is drawn, but her feathers are only laid out anew now and then)
     this.skip = (this.skip || 0) + 1; this.place(far < 260 || this.skip % 3 === 0 ? (far < 260 ? dt : dt * 3) : 0, far < 900);
-    app.hud.boss(this.awake && (FIGHT.has(this.state) || this.state === 'rear' || this.state === 'leap') ? this : null);
+    // (her bar; when she has none, others may use it: the fight for the last nest does)
+    const bar = this.awake && (FIGHT.has(this.state) || this.state === 'rear' || this.state === 'leap'); if (bar || this.barOn) app.hud.boss(bar ? this : null); this.barOn = bar;
   }
   ease(rate, dt) { const a = this.m.a, w = this.w; for (const k in STAND) a[k] = damp(a[k], w[k], rate, dt); }
   wings(o) { const w = this.w; for (const k in o) w[k + 'L'] = w[k + 'R'] = o[k]; return w; }
