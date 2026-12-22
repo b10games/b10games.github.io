@@ -8,7 +8,9 @@ Door at the Time Tree, the time tunnel and the Sky Isles (Year 0) can be played 
 people, creatures, Windharps and quests. Neon City (Year 12,000) can be explored; its machines, Viridian Cells,
 Heartline Relays, people, quests, its boss, the hoverboard and Vesper's flying car are in. The first two threads of
 time are in too: Orin's acorn, planted in Year 0, is the Firstday Oak of the forest and of Neon City, and the
-Keepers' Door in the forest opens for the harps of Year 0 and the relays of Year 12,000.
+Keepers' Door in the forest opens for the harps of Year 0 and the relays of Year 12,000. Of Phase 3 the armor, the
+sixteen weapons and Mournwing, the boss of the Sky Isles, are done. Every age has its boss now; the last one, the
+Dark King, is still to come.
 
 ## Phase 1: the foundation (Magic Forest)
 
@@ -128,7 +130,13 @@ Done:
 
 ## Phase 3: more to play
 
-- [ ] More regions, enemies and bosses (beetle, storm roc, the Dark King)
+- [x] Mournwing, the Storm that Weeps, boss of the Sky Isles: a kingfisher as big as a house in the crown of
+      Stormcrown, a ring of black rocks with her nest of ships' masts and kites. Three phases on the ground and in the
+      air (the beak that sticks in the floor, wings, gusts, dives, feathers of light that can be knocked back at her,
+      tears that call lightning, and the eye of the storm), two films, her own sounds and music, the main quest The
+      Storm that Weeps between the last harp and Neon City, and what she says when she is free. She gives Halcyon's
+      Plume (gliding sinks slower, costs half, and rising air lifts higher) and the ninth armor set
+- [ ] More regions, enemies and bosses (a corrupted beetle, the Dark King)
 - [x] Sixteen weapons in nine kinds (sword, greatblade, hammer, staff, scythe, spear, twin blades, gauntlets, chain
       bell), each with its own model, combo, charged blow, air blows, sounds and special move. Fourteen have an
       element (fire, ice, storm, nature, air, water, earth, light, sound, time, dark), two are plain, and two are
@@ -139,7 +147,7 @@ Done:
 - [x] Three quick slots (1, 2, 3 or the mouse wheel), a Weapons page (T) with a stage where Sprig tries the blows,
       and five levels at three smiths, with tempers to choose between and a bigger special move at level 3
 - [x] Armor with five rarities and fusion (5 Common = 1 Uncommon, 4 Uncommon = 1 Rare, 3 Rare = 1 Epic,
-      2 Epic = 1 Legendary): eight sets with 2- and 4-piece bonuses and their own looks on the bean, resistance to
+      2 Epic = 1 Legendary): nine sets with 2- and 4-piece bonuses and their own looks on the bean, resistance to
       each age's harm, drops from creatures, boss pieces, quest rewards, 34 hidden chests, the Armor page (G) with
       the turning bean, comparisons and the fusion bench, and sounds for all of it
 - [ ] More steeds: beetle, owl, the cloud dragon Nimbus

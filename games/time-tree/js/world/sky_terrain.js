@@ -302,13 +302,15 @@ export function draftAt(x, z) {
   for (let i = 0; i < UPDRAFTS.length; i++) { const [ux, uz, r] = UPDRAFTS[i], d = Math.hypot(x - ux, z - uz); if (d < r * 1.6 && d < bd && DRAFT_GLOOM[i] < 0.5) { bd = d; best = [ux, uz]; } }
   return best;
 }
-// ---------- flat places for buildings: [x, z, flat out to, blended out to] (the level: the ground in the middle) ----------
+// ---------- flat places for buildings: [x, z, flat out to, blended out to, how much higher or lower, or the one it is level with] (the level: the ground in the middle) ----------
 export const FLATS = { portal: [40, 52, 10, 22], plaza: [500, 150, 20, 38], temple: [225, -635, 17, 28], roost: [-985, -905, 15, 26], rookery: [-1050, 130, 18, 30], orchard: [858, 400, 9, 18],
   pool: [-580, -408, 10, 29],     // a dell in the Crystal Hollows, where a pool of night lies (world/rest_spots.js)
+  crown: [880, -530, 37, 56, -4.5],   // the floor inside the crown of Stormcrown (world/stormnest.js), a little sunk
+  eyrie: [845, -559.1, 12, 21, 'crown'],   // and the nest at its edge, level with it
   cradle: [-500, 360, 9, 18] };   // the Cradle on Sunfield (the same spot as the forest's Firstday Oak: world/oak.js)
 for (const id in FLATS) {
-  const [x, z, r, r2] = FLATS[id], I = islandOf(x, z); if (!I) continue;
-  (I.flats || (I.flats = [])).push({ id, x, z, r, r2, y: topOf(I, x, z, uOf(I, x, z)) });
+  const [x, z, r, r2, dy = 0] = FLATS[id], I = islandOf(x, z); if (!I) continue;
+  (I.flats || (I.flats = [])).push({ id, x, z, r, r2, y: typeof dy === 'string' ? I.flats.find(f => f.id === dy).y : topOf(I, x, z, uOf(I, x, z)) + dy });
 }
 // ---------- the ponds and streams (worked out once, last, when everything above exists) ----------
 // the ponds' water lies a little below the lowest ground around them

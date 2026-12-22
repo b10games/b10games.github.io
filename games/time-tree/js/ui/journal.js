@@ -52,6 +52,8 @@ export const GLYPH = {
   wool: G('<circle cx="11" cy="18" r="6" fill="#c8d8ff" stroke="#4a5a8a" stroke-width="1.5"/><circle cx="20" cy="15" r="7" fill="#dde6ff" stroke="#4a5a8a" stroke-width="1.5"/><path d="M17 23 L 20 19 L 18 18 L 22 13" stroke="#ffe86a" stroke-width="1.8" fill="none" stroke-linejoin="round"/>'),
   feather: G('<path d="M24 4 C 14 8 8 16 7 26 C 15 24 23 16 24 4 Z" fill="#9fe0ff" stroke="#1a5a8a" stroke-width="1.6"/><path d="M7 27 L 21 9 M11 22 L 9 18 M14 18 L 12 13 M15 20 L 19 20 M18 15 L 22 15" stroke="#1a5a8a" stroke-width="1.2" fill="none" stroke-linecap="round"/>'),
   scale: G('<path d="M16 4 C 24 9 26 16 22 24 C 19 28 13 28 10 24 C 6 16 8 9 16 4 Z" fill="#bff8ff" stroke="#2a7a9a" stroke-width="1.6"/><path d="M16 7 L 16 25 M11 14 L 21 14 M10 19 L 22 19" stroke="#fff" stroke-opacity=".7" stroke-width="1.2"/>'),
+  plume: G('<path d="M26 3 C 13 5 6 14 5 28 C 12 26 25 18 26 3 Z" fill="#2ab4d8" stroke="#0e4a6a" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 6 C 16 9 11 16 9 24 C 14 21 22 15 24 6 Z" fill="#ff9a3c"/><path d="M4 30 C 9 21 15 13 24 5" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/>'),
+  kite: G('<path d="M18 3 L 27 12 L 15 22 L 8 9 Z" fill="#ffc83a" stroke="#8a3a16" stroke-width="1.6" stroke-linejoin="round"/><path d="M18 3 L 15 22 L 8 9 Z" fill="#ff5a3c"/><path d="M15 22 C 11 24 16 27 11 29" stroke="#4a90e8" stroke-width="2" fill="none" stroke-linecap="round"/>'),
   crystal: G('<path d="M16 3 L 23 12 L 20 28 L 12 28 L 9 12 Z" fill="#8ff4ff" stroke="#1a6a8a" stroke-width="1.6"/><path d="M16 3 L 16 28 M9 12 L 23 12" stroke="#fff" stroke-opacity=".6" stroke-width="1.2"/><path d="M26 6 L 27 4 L 28 6 L 30 7 L 28 8 L 27 10 L 26 8 L 24 7 Z" fill="#fff"/>')
 };
 
@@ -237,6 +239,7 @@ export class Journal {
       if (!p.always && !X.seen(p.x, p.z)) continue;
       let kind = p.icon, sub = (typeof p.sub === 'function' ? p.sub() : p.sub) || '';
       if (p.icon === 'boss' && E.id === 'forest') { const freed = S.flags.gloamhorn; kind = freed ? 'bossFree' : 'boss'; sub = freed ? 'Glimmerhorn is free again' : 'Gloamhorn waits here'; }
+      if (p.icon === 'boss' && E.id === 'sky') { const freed = S.flags.roc; if (!freed && !rs.healed('harpstorm')) continue; kind = freed ? 'bossFree' : 'boss'; sub = freed ? 'Halcyon sleeps in her nest' : 'Something is crying up here'; }
       out.push({ kind, x: p.x, z: p.z, r: p.always ? 15 : 11, name: p.name, sub });
     }
     for (const id in E.shrines) {

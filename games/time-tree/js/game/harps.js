@@ -170,7 +170,8 @@ export class Harps {
   }
   // health: +10 for every Root Shrine woken in the forest, every harp singing here and every relay lit in Neon City
   applyStrength() { applyStrength(this.app); }
-  stormTarget() { const others = HARP_IDS.filter(id => id !== 'harpstorm' && this.healed(id)).length; return this.healed('harpstorm') ? 1 : others >= 4 ? 0.5 : others * 0.06; }
+  // (while Mournwing fights, the storm comes back over her island: `grief`; it does not throw Sprig out then)
+  stormTarget() { if (this.grief) return 0.2; const others = HARP_IDS.filter(id => id !== 'harpstorm' && this.healed(id)).length; return this.healed('harpstorm') ? 1 : others >= 4 ? 0.5 : others * 0.06; }
   // ---------- the Gloom shards round a guarded harp ----------
   setShards(S, on) {
     if (on && !S.shards) {
@@ -267,7 +268,7 @@ export class Harps {
   }
   // while the storm rages its winds throw Sprig back
   stormWind(dt) {
-    const app = this.app, P = app.player; if (app.state !== 'play' || this.stormCalm >= 0.45) return;
+    const app = this.app, P = app.player; if (app.state !== 'play' || this.stormCalm >= 0.45 || this.healed('harpstorm')) return;
     const dx = P.pos.x - STORM.x, dz = P.pos.z - STORM.z, d = Math.hypot(dx, dz); if (d > 245) return;
     const k = smooth(245, 170, d), f = 26 + k * 40;
     P.vel.x += dx / d * f * dt; P.vel.z += dz / d * f * dt; if (P.mode === 'glide' || !P.ground) P.vel.y = Math.min(P.vel.y, -2 * k);

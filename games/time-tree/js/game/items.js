@@ -29,10 +29,12 @@ export const ITEMS = {
   noodles: { name: 'Noodle Bowl', cat: 'consumables', icon: 'noodles', color: '#ff9ac0', heal: 40, desc: 'Juno Vale\'s glow-noodles from Lumen Row, in a paper bowl with a pink lid. Heals 40 health and fills your stamina.' },
   // seeds and sky relics
   aria: { name: 'Aria Crystal', cat: 'sky', icon: 'crystal', color: '#8ff4ff', desc: 'A crystal that hums one long, clear note. Set it in a silent Windharp to make it sing again.' },
+  plume: { name: 'Halcyon\'s Plume', cat: 'sky', icon: 'plume', color: '#7fe6ff', desc: 'A long blue feather of the first kingfisher, warm as a held hand. Every wind knows it: with it you sink slower, gliding costs half the stamina, and rising air lifts you higher.' },
   timeseed: { name: 'Timeseed', cat: 'seeds', icon: 'seed', color: '#ffd66b', desc: 'A seed of the Time Tree, glowing gold. Plant it in a Root Shrine to drive the Gloom away.' },
   // story
   lantern: { name: 'Festival Lantern', cat: 'quest', icon: 'lantern', color: '#ffb05a', desc: 'A paper lantern for the Lantern Lights. Pip and Posy lost a few around the meadows.' },
   lure: { name: 'Lucky Lure', cat: 'quest', icon: 'lure', color: '#ff8a5a', desc: 'Old Fennick\'s lucky fishing lure: a little copper fish with one glass eye. It has caught forty years of supper.' },
+  stormkite: { name: 'A Very Brave Kite', cat: 'quest', icon: 'kite', color: '#ffb35a', desc: 'A red and yellow kite out of Halcyon\'s nest. One corner is chewed. It smells faintly of jam. Somebody on the kite dock of Aerie must be missing it.' },
   oldmap: { name: 'Juni\'s Scout Map', cat: 'quest', icon: 'map', color: '#e8d6a8', desc: 'Juniper\'s hand-drawn map of the forest, covered in notes and paw prints.' },
   // little treasures
   starshell: { name: 'Starshell', cat: 'collectibles', icon: 'shell', color: '#ffe9a8', desc: 'A spiral shell with a tiny star inside. Old Fennick collects them.' },

@@ -29,7 +29,9 @@ move on: Sprig wins the Heart back and Orin gets the chance to let go.
    **Glimmerhorn**, Sprig's first steed.
 4. **The Green Door.** All Root Shrines near the Tree healed, the Tree opens a green portal: time travel.
 5. **Sky Isles, Year 0.** The first days. Lio of the sky villages and **Nimbus**, a young cloud dragon who bonds
-   with Sprig. Orin's past is seen for the first time.
+   with Sprig. Orin's past is seen for the first time. When all five harps sing, the storm that never ends turns out
+   to be somebody crying: **Mournwing**, who once was Halcyon, the first kingfisher. The Dark King asked her to carry
+   the Heart to the end of time, and when she said no, he laid his own sorrow on her instead.
 6. **Neon City, Year 12,000.** **Dr. Vesper Kade** and her robot **Byte**. The city's machines fail, the
    Heartline is cut. Flying cars and the hoverboard.
 7. **Threads of time.** What is done in one age changes the others (a seed planted in Year 0 grows into a tree
@@ -103,8 +105,9 @@ Creatures of the sky Gloom (in 15 camps):
 - Hollis, Wick, Skye, Pell, Nim, Dot and Arlo live in Aerie too. Like the folk of Mossbrook, they all have a
   daily routine and go home at night.
 
-Main quests: **Year Zero**, **The Silent Harps**, **The First Light**, **Songs in the Dark** and **The Eye of the
-Storm**. Side quests: **Tails for Kites** (Corra), **Warm Wool** (Mabbin) and **Windows of Light** (Vela).
+Main quests: **Year Zero**, **The Silent Harps**, **The First Light**, **Songs in the Dark**, **The Eye of the
+Storm** and **The Storm that Weeps** (go up into the ring of black rocks on Stormcrown and free Mournwing; she tells
+Sprig where the Dark King went: forward, as far as forward goes). Side quests: **Tails for Kites** (Corra), **Warm Wool** (Mabbin) and **Windows of Light** (Vela).
 
 ## Neon City
 
@@ -324,7 +327,7 @@ stamina, attack, speed, and resistance to each age's own harm (Gloom in the fore
 the city). Higher rarities also look finer on the bean: plain cloth on a Common, the set's trim on an Uncommon,
 gems on a Rare, glowing seams on an Epic, gold on a Legendary.
 
-Eight sets, each with a 2-piece and a 4-piece bonus and its own look:
+Nine sets, each with a 2-piece and a 4-piece bonus and its own look:
 
 | Set | Age | 2 pieces | 4 pieces |
 |---|---|---|---|
@@ -334,6 +337,7 @@ Eight sets, each with a 2-piece and a 4-piece bonus and its own look:
 | Windwalker | sky | gliding costs half | a third jump in the air |
 | Stormguard | sky | +15% storm resistance | the charged spin hits half again as hard |
 | First Light | sky | +20 health | once a fight, a knock-out blow leaves 1 health |
+| Halcyon (Mournwing's gift) | sky | +8% attack, +10 stamina | tap Shift while gliding: a wing beat, up and forward |
 | Runner | city | +10% speed | boosting on the board, the car and the steed costs half |
 | Guardian (AEGIS's gift) | city | +15% glitch resistance | a shield of hard light blocks one blow every 20 seconds |
 
@@ -351,7 +355,20 @@ pieces only after a clear red warning and a second click.
 
 1. **Gloamhorn, the Blighted Guardian** (Antler Ring): a giant stag in three phases. Freed, he becomes
    **Glimmerhorn**.
-2. **AEGIS, the Gloom in the Machine** (Antler Stadium, Neon City): the city's guardian machine, eight metres of
+2. **Mournwing, the Storm that Weeps** (the crown of Stormcrown, Sky Isles): Halcyon, the first kingfisher, who taught
+   the winds when to blow and when to sleep, as big as a house and drenched in somebody else's sorrow. A thorn from the
+   Dark King's crown sits in her breast. While the harps are silent only her shadow circles in the storm; when all five
+   sing she comes down to her nest of ships' masts and kites, and her crying can be heard over the island. Step into the
+   ring of black rocks and a wall of wind closes it. Three phases: **the bird** (three stabs of the beak, the last one
+   sticks in the floor: that is the moment to strike; both wings brought down; a gust to stand against or jump; dives
+   out of the sky at a shadow that grows), **the harp** (long feathers of light stuck in the floor, which find each other
+   and burn along the lines between them; hit a feather and it flies back at her; tears that call lightning where they
+   land) and **the thorn** (the wind closes in, the whole floor is struck, and only the calm circle that wanders over it
+   is safe; she sweeps low over the ring and then lies spent). Beaten, she falls, and Sprig pulls the thorn out: the
+   violet runs off her feathers, blue and white and orange come back, and she sings the winds to sleep. Freed, she sits
+   on her nest or flies a round over the isles. She gives **Halcyon's Plume**: gliding sinks slower and costs half the
+   stamina, and rising air lifts Sprig higher. In her nest hangs Lio's lost kite.
+3. **AEGIS, the Gloom in the Machine** (Antler Stadium, Neon City): the city's guardian machine, eight metres of
    white and gold on a hover skirt, with a lance of light, a shield of seven hexagons of hard light and a crown of
    antlers made in memory of the forest's stag. It wakes once all eight relays are lit, and walls of hard light
    close round the field. Three phases: **Guardian Protocol** (its shield turns blows from in front, so get round
@@ -362,8 +379,7 @@ pieces only after a clear red warning and a second click.
    Freed, its lights turn cyan. It shows Sprig the last thing its eye recorded, the Dark King stepping out of the
    Time Tree a hundred years ago ("If time stops, nothing ever has to end"), and gives Sprig its spare
    **Gravity Core**.
-3. Planned: a corrupted giant beetle in the Echo Caverns, a storm roc in the Sky Isles, and the **Dark King** at
-   the end.
+4. Planned: a corrupted giant beetle in the Echo Caverns, and the **Dark King** at the end.
 
 ## Steeds
 

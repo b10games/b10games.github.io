@@ -136,6 +136,13 @@ export class Player {
     // ---------- dash ----------
     const shiftHit = ctl && I.pressed('ShiftLeft');
     // (a swing can be left early with a dodge, except in the moment it strikes)
+    // Halcyon's set: a beat of the wings in mid-glide, up and forward
+    if (this.beatCd > 0) this.beatCd -= dt; if (this.beatT > 0) this.beatT -= dt;
+    if (shiftHit && this.wingBeat && this.mode === 'glide' && !(this.beatCd > 0) && this.useSt(14)) {
+      this.beatCd = 2.2; this.beatT = 0.55; v.x += Math.sin(this.yaw) * 7; v.z += Math.cos(this.yaw) * 7; this.rig.kick(0.4);
+      if (g.fx) for (let i = 0; i < 12; i++) g.fx.one('leaf', p.x + (i % 2 ? 0.7 : -0.7) * Math.cos(this.yaw), p.y + 1.2, p.z - (i % 2 ? 0.7 : -0.7) * Math.sin(this.yaw), (Math.random() - 0.5) * 4, -1 - Math.random() * 3, (Math.random() - 0.5) * 4, { col: i % 3 ? [0.25, 1.1, 1.5] : [1.5, 1.4, 1.2] });
+      g.bus && g.bus.emit('wingBeat');
+    }
     if (shiftHit && this.dashCd <= 0 && (!busy || this.action.canDodge) && this.mode !== 'glide' && (this.ground || this.airDash) && this.tired <= 0 && this.useSt(18)) {
       const dir = wl > 0.1 ? wish.clone().normalize() : new V(Math.sin(this.yaw), 0, Math.cos(this.yaw));
       this.dashDir = dir; this.dashT = 0.2; this.dashCd = 0.42; this.iframes = Math.max(this.iframes, 0.28); this.mode = 'dash'; this.yaw = Math.atan2(dir.x, dir.z);
@@ -158,7 +165,7 @@ export class Player {
       if (busy) target *= this.action.moveK ?? 0.15;
       if (this.mode === 'glide') {
         // rising air (an updraft) lifts the leaf, and gliding in it hardly tires
-        const lift = this.era.liftAt ? this.era.liftAt(p.x, p.y, p.z) : 0; this.lift = lift;
+        const lift = Math.max(this.beatT > 0 ? 11 : 0, (this.era.liftAt ? this.era.liftAt(p.x, p.y, p.z) : 0) * (this.plume ? 1.3 : 1)); this.lift = lift;
         // in a column of rising air, with no key held, the air holds the leaf: Sprig circles up round its
         // middle (a key steers out of it again)
         const hold = lift > 2 && wl <= 0.1 && this.era.draftAt ? this.era.draftAt(p.x, p.z) : null;
@@ -174,7 +181,7 @@ export class Player {
           const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
           v.x = damp(v.x, fx * GLIDE_SPEED, 2.2, dt); v.z = damp(v.z, fz * GLIDE_SPEED, 2.2, dt);
         }
-        v.y = damp(v.y, -GLIDE_FALL + lift, lift > 0 ? 2.2 : 5, dt);
+        v.y = damp(v.y, -GLIDE_FALL * (this.plume ? 0.7 : 1) + lift, lift > 0 ? 2.2 : 5, dt);
         if (!this.useSt(dt * (lift > 1 ? 0.6 : 3.5) * (this.glideK || 1)) || !(ctl && I.held('Space'))) { this.mode = 'air'; this.rig.kick(0.12); }
       } else {
         const accel = this.ground ? (target > this.speed ? 15 : 18) : 3.2;
