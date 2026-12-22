@@ -30,7 +30,7 @@ const STAND = { spreadL: 0, spreadR: 0, liftL: 0.12, liftR: 0.12, sweepL: 0, swe
 // a crescent of wind running over the floor: streaks, thick at the foot
 const GUST_FS = `uniform float a; uniform float t; varying vec2 vU; ${GLSL_COMMON}
   void main(){ float n = tt_noise(vec2(vU.x * 26., vU.y * 2.5 - t * 9.)) * 0.6 + tt_noise(vec2(vU.x * 60. + 7., vU.y * 5. - t * 14.)) * 0.4;
-    float k = (0.35 + smoothstep(0.35, 0.8, n)) * (1. - smoothstep(0.35, 1., vU.y + (n - 0.5) * 0.5)) * smoothstep(0., 0.1, vU.x) * smoothstep(1., 0.9, vU.x);
+    float k = (0.35 + smoothstep(0.35, 0.8, n)) * (1. - smoothstep(0.35, 1., vU.y + (n - 0.5) * 0.5)) * smoothstep(0., 0.1, vU.x) * (1. - smoothstep(0.9, 1., vU.x));
     gl_FragColor = vec4(mix(vec3(0.55, 0.5, 0.95), vec3(1.25, 1.2, 1.6), n), clamp(k * a, 0., 1.)); }`;
 // the eye of the storm seen from above: everything turns, except inside one circle
 const EYE_FS = `uniform float a; uniform float t; uniform vec2 at; uniform float r; varying vec2 vP; ${GLSL_COMMON}

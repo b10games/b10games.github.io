@@ -92,11 +92,11 @@ float puff(vec3 p){ return abs(tt_noise(p.xz + p.y * 0.7) * 2. - 1.); }
 void main(){
   vec3 n = normalize(vN), v = normalize(cameraPosition - vWP);
   // heaps on heaps, so that a cloud close by is not a smooth ball: their slopes catch the sun, their creases are blue
-  float dist = length(vWP - cameraPosition), k = smoothstep(2600., 200., dist), k2 = smoothstep(700., 60., dist), big = puff(vWP * 0.021);
+  float dist = length(vWP - cameraPosition), k = (1. - smoothstep(200., 2600., dist)), k2 = (1. - smoothstep(60., 700., dist)), big = puff(vWP * 0.021);
   float b = big * 8. * k + puff(vWP.yzx * 0.058 + 3.) * 2.2 * k2;
   vec3 gx = dFdx(vWP), gy = dFdy(vWP), r1 = cross(gy, n), r2 = cross(n, gx); float det = dot(gx, r1);
   vec3 m = abs(det) * n - sign(det) * (dFdx(b) * r1 + dFdy(b) * r2); m = dot(m, m) > 1e-12 ? normalize(m) : n;
-  float lit = smoothstep(-0.25, 1., dot(m, uSunDir)) * mix(0.3, 1., vShade) * (1. - smoothstep(0.5, 0., big) * k * 0.34), L = max(cLit.r, max(cLit.g, cLit.b));
+  float lit = smoothstep(-0.25, 1., dot(m, uSunDir)) * mix(0.3, 1., vShade) * (1. - (1. - smoothstep(0., 0.5, big)) * k * 0.34), L = max(cLit.r, max(cLit.g, cLit.b));
   vec3 c = mix(cShade * vec3(0.6, 0.73, 0.97), cLit * mix(1., 0.84, smoothstep(0.7, 0.98, L)), lit);
   float rim = pow(1. - max(dot(n, v), 0.), 2.5);
   c += uSunCol * rim * 0.35 * pow(max(dot(-v, uSunDir), 0.), 2.) ;     // silver lining with the sun behind

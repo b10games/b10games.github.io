@@ -6,11 +6,12 @@ The design is in [DESIGN.md](DESIGN.md), the original brief in [SPEC.md](SPEC.md
 **Where it stands:** Phase 1 (the foundation in the Magic Forest) is done. Phase 2 is well on the way: the Green
 Door at the Time Tree, the time tunnel and the Sky Isles (Year 0) can be played from start to end, with their
 people, creatures, Windharps and quests. Neon City (Year 12,000) can be explored; its machines, Viridian Cells,
-Heartline Relays, people, quests, its boss, the hoverboard and Vesper's flying car are in. The first two threads of
-time are in too: Orin's acorn, planted in Year 0, is the Firstday Oak of the forest and of Neon City, and the
-Keepers' Door in the forest opens for the harps of Year 0 and the relays of Year 12,000. Of Phase 3 the armor, the
-sixteen weapons and Mournwing, the boss of the Sky Isles, are done. Every age has its boss now; the last one, the
-Dark King, is still to come.
+Heartline Relays, people, quests, its boss, the hoverboard and Vesper's flying car are in. Three threads of time are
+in too: Orin's acorn, planted in Year 0, is the Firstday Oak of the forest and of Neon City; the Keepers' Door in the
+forest opens for the harps of Year 0 and the relays of Year 12,000; and a strip of red, tied to a young dragon's
+horn, is still there a thousand and twelve thousand years later. Of Phase 3 the armor, the sixteen weapons,
+Mournwing, the boss of the Sky Isles, and Nimbus the cloud dragon are done. Every age has its boss now; the last one,
+the Dark King, is still to come.
 
 ## Phase 1: the foundation (Magic Forest)
 
@@ -150,7 +151,16 @@ Done:
       2 Epic = 1 Legendary): nine sets with 2- and 4-piece bonuses and their own looks on the bean, resistance to
       each age's harm, drops from creatures, boss pieces, quest rewards, 34 hidden chests, the Armor page (G) with
       the turning bean, comparisons and the fusion bench, and sounds for all of it
-- [ ] More steeds: beetle, owl, the cloud dragon Nimbus
+- [x] Nimbus, the last of the cloud dragons: a main quest in six parts (the Wind Stair, being trusted, half a song, tag,
+      the fight for the eggs, the first flight), then a steed for all of the Sky Isles that flies, dives, rolls,
+      breathes clouds, lands and walks, and catches Sprig when he falls
+- [x] Six new islands that only a dragon can reach, seven Sunpearls with a riddle each, two eggs that hatch, three
+      runs through wreaths of cloud (one of them a race against the storm bird) and six coats
+- [x] The third thread of time, "A Strip of Red": Old Nimbus in the forest, a sky full of dragons, and Dragon Square in
+      Neon City
+- [x] The Steeds page (Y)
+- [x] New clouds and a new sea of clouds for all three ages
+- [ ] More steeds: beetle, owl
 - [ ] Dungeons, puzzles, races, crafting and building
 - [ ] More villages, villagers and side quests in every age
 

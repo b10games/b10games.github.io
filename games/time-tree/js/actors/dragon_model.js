@@ -92,9 +92,9 @@ function wingMat(u) {
     sh.fragmentShader = 'uniform vec3 uW0; uniform vec3 uW1; uniform vec3 uW2; uniform vec3 uGl; uniform float uShine; varying vec3 vWuv;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float nwU = vWuv.x, nwV = vWuv.y, nwE = 1. - abs(nwV * 2. - 1.);
       vec3 nwC = mix(uW0, uW1, smoothstep(0.08, 0.66, nwU + (tt_noise(vWuv.xy * vec2(5., 4.) + vWuv.z * 7.) - .5) * .22)); nwC = mix(nwC, uW2, smoothstep(0.72, 1., nwU) * .8);
-      float nwVein = smoothstep(.05, .0, abs(fract(nwV * 3. + nwU * .7) - .5)) * smoothstep(.0, .3, nwU) * (1. - nwU) * .5;
+      float nwVein = (1. - smoothstep(.0, .05, abs(fract(nwV * 3. + nwU * .7) - .5))) * smoothstep(.0, .3, nwU) * (1. - nwU) * .5;
       vec2 nwG = vec2(nwU * 16., nwV * 8. + vWuv.z * 3.7), nwI = floor(nwG); float nwH = tt_hash(nwI + vWuv.z * 17.); vec2 nwO = vec2(tt_hash(nwI + 3.1), tt_hash(nwI + 9.7)) * .6 + .2;
-      float nwStar = step(.66, nwH) * smoothstep(.2, .05, length(fract(nwG) - nwO)) * smoothstep(.35, .7, nwU);
+      float nwStar = step(.66, nwH) * (1. - smoothstep(.05, .2, length(fract(nwG) - nwO))) * smoothstep(.35, .7, nwU);
       diffuseColor.rgb = nwC * (1. - nwVein * .35) + nwStar * .5;`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec3 sd = normalize((viewMatrix * vec4(uSunDir, 0.)).xyz); float th = max(0., -dot(normal, sd) * sign(dot(normal, normalize(vViewPosition))));
         totalEmissiveRadiance += diffuseColor.rgb * (0.1 + th * 0.55 * (1. - uNight) + uNight * 0.1) + uGl * nwStar * (0.25 + uNight * 1.6 + uShine * 2.4 * (.6 + .4 * sin(uTime * 3. + nwH * 40.))) + uGl * smoothstep(.93, 1., nwU) * (uShine * .8 + uNight * .25); }`);

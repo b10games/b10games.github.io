@@ -144,7 +144,7 @@ void main(){
   vec3 v = normalize(cameraPosition - vW); float f = 1. - abs(dot(normalize(vN), v));
   vec2 q = vP.xz * .16 + vP.y * .1; float n = tt_noise(q * 2. + uTime * .12) * .6 + tt_noise(q * 5. - uTime * .09) * .4;
   vec3 c = mix(vec3(.035, .05, .2), vec3(.16, .13, .46), n * n * 1.5) + vec3(.2, .3, .8) * pow(f, 3.) * .5;
-  vec2 g = vP.xz * 1.1 + vP.y * .7, i = floor(g), u = fract(g) - .5; float h = tt_hash(i), s = smoothstep(.16, .0, length(u - (vec2(tt_hash(i + 3.), tt_hash(i + 7.)) - .5) * .6)) * step(.72, h) * (.55 + .45 * sin(uTime * (1. + h * 3.) + h * 40.)); c += vec3(.9, .95, 1.) * s * 1.6;
+  vec2 g = vP.xz * 1.1 + vP.y * .7, i = floor(g), u = fract(g) - .5; float h = tt_hash(i), s = (1. - smoothstep(.0, .16, length(u - (vec2(tt_hash(i + 3.), tt_hash(i + 7.)) - .5) * .6))) * step(.72, h) * (.55 + .45 * sin(uTime * (1. + h * 3.) + h * 40.)); c += vec3(.9, .95, 1.) * s * 1.6;
   gl_FragColor = vec4(tt_fog(c, vW), smoothstep(1. - uK, 1.15 - uK, n + .16) * min(1., uK * 3.) * .96);
 }`;
 function buildMoonwell(scene, cols, fx) {

@@ -62,21 +62,23 @@ export class DragonRiding {
   get help() { return this.n.air ? HELP_AIR : HELP_GROUND; }
   busy() { const B = this.app.combat.boss; return !!(B && B.awake && B.state !== 'free'); }
   // in front of its nose: stroke it; along its side: climb on
-  atHead() { if (this.n.mood === 'sleep' || this.n.mood === 'lie') return false; const P = this.app.player, h = this.n.m.headWorld(_a); return Math.hypot(P.pos.x - h.x, P.pos.z - h.z) < 2.5; }
+  // (just called, or just stroked: then E means "off we go")
+  atHead() { return !(this.rideT > 0) && this.nearHead(); }
+  nearHead() { if (this.n.mood === 'sleep' || this.n.mood === 'lie') return false; const P = this.app.player, h = this.n.m.headWorld(_a); return Math.hypot(P.pos.x - h.x, P.pos.z - h.z) < 2.5; }
   canMount() {
     const n = this.n, P = this.app.player; if (!this.has || this.on || this.busy() || n.air || n.path || P.mode === 'ko' || P.mode === 'swim' || this.app.combat.act || this.petT > 0) return false;
     const c = Math.cos(n.yaw), s = Math.sin(n.yaw), dx = P.pos.x - n.pos.x, dz = P.pos.z - n.pos.z, lx = c * dx - s * dz, lz = s * dx + c * dz;
-    return Math.abs(P.pos.y - n.pos.y) < 2.4 && (this.atHead() || (Math.abs(lx) < 3.6 && lz > -3.4 && lz < 4.2));
+    return Math.abs(P.pos.y - n.pos.y) < 2.4 && (this.nearHead() || (Math.abs(lx) < 3.6 && lz > -3.4 && lz < 4.2));
   }
   // ---------- E: up on its back, or a hand on its nose ----------
   toTie() { const t = this.app.threads; return !!(t && t.ribbon && t.ribbon.wants()); }      // (a thread of time: game/ribbon.js)
   mountUp() { if (this.toTie()) this.app.threads.ribbon.tie(this); else if (this.atHead()) this.pet(); else this.getOn(false); }
   pet() {
-    const app = this.app, P = app.player, n = this.n, h = n.m.headWorld(_a); this.petT = 2.7; n.idleT = 0; n.mood = 'stand'; n.look = 'hero'; P.yaw = Math.atan2(h.x - P.pos.x, h.z - P.pos.z); P.vel.set(0, 0, 0); P.forceMode = 'pet';
+    const app = this.app, P = app.player, n = this.n, h = n.m.headWorld(_a); this.petT = 2.7; this.rideT = 25; n.idleT = 0; n.mood = 'stand'; n.look = 'hero'; P.yaw = Math.atan2(h.x - P.pos.x, h.z - P.pos.z); P.vel.set(0, 0, 0); P.forceMode = 'pet';
     n.gesture('nuzzle'); app.bus.emit('dragonPet'); this.pets = (this.pets || 0) + 1;
   }
   getOn(air) {
-    const app = this.app, P = app.player, n = this.n; if (this.on || !this.has) return; if (this.petT > 0) this.petEnd();
+    const app = this.app, P = app.player, n = this.n; if (this.on || !this.has) return; if (this.petT > 0) this.petEnd(); this.rideT = 0;
     this.on = true; P.ride = this; P.mounted = false; P.forceMode = 'dragon'; P.mode = 'ground'; if (app.combat.act) app.combat.end();
     this.hop = { t: 0, dur: air ? 0.32 : 0.6, from: P.pos.clone() }; Object.assign(n, { brain: null, path: null, look: null, mood: 'stand', g: null, state: 'ridden', steer: true, idleT: 0 });
     this.take = 0; this.rollT = -1; this.puffT = -1; this.still = 0; this.airT = 0; this.push = 0; this.sideV = 0;
@@ -104,7 +106,7 @@ export class DragonRiding {
     if (!this.has) { app.hud.toast('Glimmerhorn can\'t hear you here. He is in the <b>Magic Forest</b>, a thousand years from now.', '#ffe6a0'); app.bus.emit('nope'); return; }
     if (this.on || this.c || app.state !== 'play') return;
     if (this.busy()) { app.hud.toast('<b>Nimbus</b> can\'t come here while a guardian is awake', NIMBUS.color); app.bus.emit('nope'); return; }
-    if (P.ground) P.cheerT = 0.7; app.bus.emit('dragonCall'); n.m.root.visible = true;
+    if (P.ground) P.cheerT = 0.7; app.bus.emit('dragonCall'); n.m.root.visible = true; this.rideT = 30;
     if (!P.ground && P.mode !== 'swim') { this.swoop(); return; }
     if (n.path && n.path.land && n.path.P[3].distanceTo(P.pos) < 16) return;       // (on its way already)
     // close by and on its feet: it comes on foot
@@ -170,6 +172,7 @@ export class DragonRiding {
     this.tale.update(dt); this.pearls.update(dt); this.runs.update(dt);
     const app = this.app, P = app.player, n = this.n; this.t += dt; this.wait = Math.max(0, this.wait - dt); this.winded = Math.max(0, this.winded - dt); this.puffCd = Math.max(0, this.puffCd - dt); if (this.wait <= 0) this.breath = Math.min(FLY.breath, this.breath + FLY.regen * dt);
     P.flyK = damp(P.flyK || 0, this.on ? 1 : 0, this.on ? 2.2 : 3.5, dt); if (!this.on && P.flyK < 0.001) P.flyK = 0;
+    if (this.rideT > 0) this.rideT -= dt;
     if (this.petT > 0) { this.petT -= dt; const h = n.m.headWorld(_a); if (Math.random() < dt * 5) app.fx.one('heal', h.x + rand(-0.6, 0.6), h.y + 0.6, h.z + rand(-0.6, 0.6), 0, 1.1, 0, { life: 1.2, col: [3, 1.3, 1.9] }); if (this.petT <= 0 || P.speed > 1.5 || app.combat.act) this.petEnd(); }
     if (this.on) { if (P.mode === 'ko') this.dismount(true); else if (this.busy()) this.dismount(); }
     if (!this.on && this.wind.m.visible) this.wind.update(dt, app.camera, n.vel, 0);
