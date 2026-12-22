@@ -124,7 +124,7 @@ export class Relays {
       this.setShards(S, this.sealed(id));
     }
     if (this.count() >= RELAY_IDS.length) E.heal('plaza', E.T.P.plaza.x, E.T.P.plaza.z, true);
-    E.tree.heartline.setPower(this.count() / RELAY_IDS.length);
+    E.tree.heartline.setPower(this.count() / RELAY_IDS.length); if (E.labYard) E.labYard.setPower(this.count());
     for (const c of this.cells) c.remove(); this.cells = [];
     for (const def of CELLS) if (!P.opened[def.id]) { const [x, z, y] = def.at(E); this.cells.push(new Cell(this, def, x, y === null || y === undefined ? E.groundAt(x, z) : y, z)); }
     for (const k in (P.drops || {})) if (k.startsWith('cell-') && !P.opened[k]) { const [x, y, z] = P.drops[k]; this.cells.push(new Cell(this, { id: k, hint: '' }, x, y, z)); }
@@ -269,7 +269,7 @@ export class Relays {
       app.bus.emit('restore', { id: S.id, relay: true }); app.bus.emit('relayOn', { id: S.id }); C.shake = 0.5;
       applyStrength(this.app); Pl.hp = Pl.maxHp;
       this.prog.checkpoint = { era: 'city', x: s.x + fx * 6.5, z: s.z + fz * 6.5, a: C.face, name: S.name };
-      E.tree.heartline.setPower(this.count() / RELAY_IDS.length);
+      E.tree.heartline.setPower(this.count() / RELAY_IDS.length); if (E.labYard) E.labYard.setPower(this.count());
       if (this.count() >= RELAY_IDS.length) { C.finale = true; E.heal('plaza', E.T.P.plaza.x, E.T.P.plaza.z); }
     }
     if (C.stage >= 2) { R.beam.material.uniforms.k.value = clamp((t - 4.3) / 1.2, 0, 1); R.beam.material.uniforms.t.value = app.t; R.orbMat.color.setRGB(0.5, 2.6, 1.2).multiplyScalar(1 + Math.max(0, 1 - (t - 4.3)) * 2); }

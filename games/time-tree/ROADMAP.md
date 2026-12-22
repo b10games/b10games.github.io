@@ -5,8 +5,8 @@ The design is in [DESIGN.md](DESIGN.md), the original brief in [SPEC.md](SPEC.md
 
 **Where it stands:** Phase 1 (the foundation in the Magic Forest) is done. Phase 2 is well on the way: the Green
 Door at the Time Tree, the time tunnel and the Sky Isles (Year 0) can be played from start to end, with their
-people, creatures, Windharps and quests. Neon City (Year 12,000) can be explored; its machines, Viridian Cells
-and Heartline Relays are in. Its people, quests, rides and boss come next.
+people, creatures, Windharps and quests. Neon City (Year 12,000) can be explored; its machines, Viridian Cells,
+Heartline Relays, people and quests are in. Its rides and its boss come next.
 
 ## Phase 1: the foundation (Magic Forest)
 
@@ -89,8 +89,14 @@ Done:
       and travel to. New sounds for the machines and the relays.
 - [x] One health rule for all three ages: 100, plus 10 for each shrine, harp and relay
 
+- [x] Neon City's people: Dr. Vesper Kade and her assistants in the lab yard, her robot Byte (it goes with you,
+      listens for cells and gives hints on B), the night market Lumen Row with eight stalls (Juno's noodle bar,
+      Rook's repairs, Old Sable's fortune tent and more) and 13 people, six more in Heartline Plaza; all with a
+      day of their own
+- [x] Neon City's quests: The Viridian Cells and Light the Heartlines (main), Spare Parts, Pixel's Drone, A Fortune
+      for Shards, The Patrol and What Lies Beneath (side), with three memory stones from the forest's age
+
 Still to do:
-- [ ] Neon City's people (Dr. Vesper Kade, her robot Byte, the city folk) and quests
 - [ ] The rogue guardian machine (boss)
 - [ ] Hoverboard and flying cars you can ride
 - [ ] Changes in one age that show up in the others

@@ -58,6 +58,7 @@ export function buildPlaza(scene, cols, tree, door) {
     cols.cyl(x, z, 0.45, 0.9, 5, { noCam: true });
   }
   // benches between them, facing the Tree
+  const benches = [], kiosks = [];
   for (let i = 0; i < 24; i++) {
     const a = (i + 0.5) / 24 * TAU + 0.05, [x, z] = at(92, a);
     if (!clear(x, z, 2)) continue;
@@ -67,6 +68,7 @@ export function buildPlaza(scene, cols, tree, door) {
     for (const sx of [-1.1, 1.1]) { const l = new THREE.BoxGeometry(0.1, 0.48, 0.56); l.translate(sx, 0.24, 0); parts.push(tint(l, '#4c4e5c')); }
     const g = merge(parts); g.rotateY(ry); g.translate(x, 0, z); stone.push(g);
     cols.box(x, z, 1.3, 0.35, ry, 0, 0.54);
+    benches.push({ x, z, ry, front: { x: x - Math.sin(ry) * 0.95, z: z - Math.cos(ry) * 0.95, ry: ry + Math.PI } });
   }
   // kiosks under glowing awnings
   const awn = [];
@@ -80,6 +82,7 @@ export function buildPlaza(scene, cols, tree, door) {
     const aw = new THREE.BoxGeometry(3.6, 0.14, 1.4); aw.rotateX(-0.28); aw.translate(0, 2.7, -1.6);
     tint(aw, AWN[i % AWN.length]); aw.rotateY(ry); aw.translate(x, 0, z); awn.push(aw);
     cols.box(x, z, 1.6, 1.2, ry, 0, 2.6);
+    kiosks.push({ x, z, ry, front: { x: x - Math.sin(ry) * 2.4, z: z - Math.cos(ry) * 2.4, ry } });
   }
   // pillars where the Heartlines leave the plaza
   const caps = [];
@@ -101,7 +104,7 @@ export function buildPlaza(scene, cols, tree, door) {
   chunked(scene, tg, worldMat({ vc: true, wrap: 0.4 }), plantT, { cast: true, one: true });
   chunked(scene, treeCrownGeo(), worldMat({ vc: true, leaf: true, wind: 0.22, windH: 5.5, corr: 'inst', wrap: 0.65 }), plantC, { cast: true, one: true });
   return {
-    fountains, trees: plantT.length,
+    fountains, benches, kiosks, trees: plantT.length,
     update(dt, time) { for (let i = 0; i < jets.length; i++) jets[i].scale.y = 3.2 + 1.4 * Math.sin(time * 1.7 + i * 2.1) + 0.4 * Math.sin(time * 5.3 + i); }
   };
 }

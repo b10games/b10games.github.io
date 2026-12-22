@@ -6,12 +6,14 @@
 import { THREE, worldMat, glowMat, blobGeo, tubeGeo, tint, merge, clamp, lerp, damp, dampAngle, wrapAngle, TAU } from '../core/engine.js';
 import { BeanRig, leafGeo } from './bean.js';
 import { rng } from '../core/noise.js';
+import { CITY_HATS, CITY_TOOLS } from './city_gear.js';
 
 const V3 = THREE.Vector3;
 const M = (c, o = {}) => worldMat(Object.assign({ color: c, wrap: 0.55, rim: 0.9 }, o));
 
 // ---------- clothes and tools ----------
 function hat(kind, c = {}) {
+  if (CITY_HATS[kind]) return CITY_HATS[kind](c || {});
   const g = new THREE.Group(), add = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); if (s) m.scale.set(...s); m.castShadow = true; g.add(m); return m; };
   if (kind === 'leafhat') {          // Rowan: a wide, flat brim of leaves above the eyes, a little round cap, a curled stalk
     const m = M(c.a || '#5fae46', { double: true, leaf: true }), m2 = M(c.b || '#86cc5a', { double: true, leaf: true });
@@ -86,7 +88,8 @@ function hat(kind, c = {}) {
   }
   return g;
 }
-function tool(kind) {
+function tool(kind, L = {}) {
+  if (CITY_TOOLS[kind]) return CITY_TOOLS[kind](L);
   const g = new THREE.Group(), add = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
   const wood = M('#8a5a34'), dark = M('#4a4a52');
   if (kind === 'staff') {            // Rowan's staff: a crooked branch with a glowing seed in the crook
@@ -235,11 +238,11 @@ export class Villager {
     const L = def.look, R = rng(i * 77 + 5);
     this.rig = new BeanRig({ body: L.body, belly: L.belly || '#fbf3dc', leaf: L.leaf || '#5fc04a', scarf: L.scarf || '#e8473f', boots: L.boots || '#6b4429', scale: L.scale || (0.92 + R() * 0.14), noScarf: L.noScarf ?? !L.scarf });
     const rig = this.rig;
-    if (L.hat) { rig.headSlot.add(hat(L.hat, L.hatC)); if (!['flowers', 'bandana'].includes(L.hat)) rig.sprout.visible = false; }
+    if (L.hat) { rig.headSlot.add(hat(L.hat, L.hatC)); if (!['flowers', 'bandana', 'visor', 'headphones'].includes(L.hat)) rig.sprout.visible = false; }
     if (L.beard) { const b = new THREE.Mesh(blobGeo(0.2, i + 3, 1, 0.18, 1), M(L.beard)); b.position.set(0, 0.5, 0.3); b.scale.set(1.35, 1.25, 0.75); b.castShadow = true; rig.body.add(b); rig.mouth.visible = false; }
     if (L.brows) for (const s of [-1, 1]) { const br = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.03, 0.03), M(L.beard || '#4a2f1d')); br.position.set(s * 0.14, 0.9, 0.37); br.rotation.set(-0.2, s * 0.3, s * -0.15); rig.body.add(br); }
     if (L.apron) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.47, 0.5, 18, 1, true, -0.95, 1.9), M(L.apron, { double: true })); a.position.y = 0.36; rig.body.add(a); }
-    if (L.tool) { this.tool = tool(L.tool); rig.handSlot.add(this.tool); }
+    if (L.tool) { this.tool = tool(L.tool, L); rig.handSlot.add(this.tool); }
     if (L.tool === 'kite') {  // a kite of their own, flown on a long line from the spool
       this.kite = flyingKite(L.kiteC || '#ff6b5a', L.kiteC2 || '#ffd23a');
       this.kline = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(), new V3()]), new THREE.LineBasicMaterial({ color: '#fff8e8', transparent: true, opacity: 0.75 })); this.kline.frustumCulled = false;
@@ -314,10 +317,11 @@ export class Villager {
     } else if (this.act === 'errand') {
       this.errandT -= dt; if (this.errandT <= 0) this.goTo(town.errand(this));
     } else if (this.act === 'play') {
-      // tag round the well: run in a circle, now and then hop
-      this.chase += dt * (this.def.speed / 6.2) * (this.id === 'posy' ? 1 : 1.04);
-      const r = 6.2 + Math.sin(this.chase * 0.7 + this.i) * 0.6, a = this.chase + (this.id === 'posy' ? 0.55 : 0);
-      const tx = town.plan.CX + Math.cos(a) * r, tz = town.plan.CZ + Math.sin(a) * r, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+      // tag round the well (or round whatever the spot says: a fountain, the middle of a street): run in a circle, now and then hop
+      const pc = this.goal && this.goal.play, R0 = pc ? pc[2] : 6.2;
+      this.chase += dt * (this.def.speed / R0) * (this.id === 'posy' ? 1 : 1.04);
+      const r = R0 + Math.sin(this.chase * 0.7 + this.i) * 0.6 * Math.min(1, R0 / 6.2), a = this.chase + (this.id === 'posy' ? 0.55 : 0);
+      const tx = (pc ? pc[0] : town.plan.CX) + Math.cos(a) * r, tz = (pc ? pc[1] : town.plan.CZ) + Math.sin(a) * r, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
       if (d > 0.05) { const k = Math.min(d, (this.def.speed + 1) * dt); p.x += dx / d * k; p.z += dz / d * k; this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), 10, dt); sp = this.def.speed; }
       if (Math.sin(this.t * 2.3 + this.i * 3) > 0.985 && !this.hop) { this.hop = 0.45; rig.kick(0.5); }
     }

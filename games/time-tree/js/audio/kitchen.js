@@ -369,6 +369,14 @@ Object.assign(S, {
   // all eight lit: three chords climbing and a shower of bells
   cityLit: (r) => { const d = 6.5, out = buf(d); [[45, 52, 57, 61, 64], [50, 57, 62, 66, 69], [52, 59, 64, 68, 71]].forEach((c, k) => c.forEach(m => add(out, mul(saws(2.6, midi(m), r, 3, 0.01), ahr(0.08, 1.4, 1.0)), k * 1.9, 0.11))); add(out, arp([81, 85, 88, 93, 97], 0.09, 3, 1.6, 0.35), 3.8, 0.8); add(out, thump(2, 60, 30, 1.4), 0, 0.8); return lp(out, 7000); }
 });
+// Byte: a few quick chirps that slide up or down, like a small robot talking to itself
+Object.assign(S, {
+  byteChirp: (r) => { const d = 1.0, out = buf(d); let at = 0; const n = 2 + Math.floor(r() * 3); for (let i = 0; i < n; i++) { const L = 0.05 + r() * 0.08, f0 = 900 + r() * 1500, f1 = f0 * (0.6 + r() * 1.3); add(out, mul(osc(L + 0.05, glide(f0, f1, L), 'sine', { vib: 0.02, vr: 34, vd: 0 }), ahr(0.004, L, 0.035)), at, 0.5); add(out, mul(osc(L + 0.05, glide(f0 * 2, f1 * 2, L), 'square'), ahr(0.004, L * 0.6, 0.02)), at, 0.04); at += L + 0.025 + r() * 0.05; } return lp(out, 7000); },
+  // its scanner: a soft ping sweeping up, echoing away
+  byteScan: (r) => { const d = 1.3, out = buf(d), ping = mul(osc(0.5, glide(700, 1900, 0.25), 'sine'), ahr(0.01, 0.12, 0.3)); add(out, ping, 0, 0.5); add(out, ping, 0.22, 0.2); add(out, ping, 0.44, 0.08); add(out, mul(osc(0.3, 3800, 'sine'), ad(0.002, 0.08)), 0, 0.06); return out; },
+  // an old stone remembering: a warm chord swelling up, a shimmer, one clear bell
+  memory: (r) => { const d = 3.4; return mix(d, [...[60, 64, 67, 71].map(m => [mul(osc(d, midi(m), 'sine', { vib: 0.004, vr: 4.5, vd: 0.3 }), swell(1.1, 1.6)), 0, 0.16]), [twinkle(r, 2.2, 10, 2500, 6000, 0.6), 0.6, 0.22], [bell(2, midi(84), 1.2), 1.05, 0.2], [mul(lp(noise(d, r, 'pink'), 900), swell(1.0, 1.0)), 0, 0.12]]); }
+});
 // a flute: a pure tone with breath and a little vibrato that grows
 function flute(d, f, r) {
   const n = mul(bp(noise(d, r), f * 2, 3), 0.25);
@@ -376,7 +384,7 @@ function flute(d, f, r) {
   return mul(tone, ahr(0.07, Math.max(0.05, d - 0.4), 0.3));
 }
 // how many versions of each sound to make, and which are not made at the start (made on first use)
-const VERSIONS = { lockOn: 2, laser: 3, mgrowl: 2, blink: 2, pixelBurst: 2, glitch: 3, servo: 2, robotDown: 2, clank: 4, alert: 2, cellStart: 1, cellSet: 1, relayRing: 2, relayOn: 1, cityLit: 1, i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
+const VERSIONS = { byteChirp: 4, byteScan: 1, memory: 1, lockOn: 2, laser: 3, mgrowl: 2, blink: 2, pixelBurst: 2, glitch: 3, servo: 2, robotDown: 2, clank: 4, alert: 2, cellStart: 1, cellSet: 1, relayRing: 2, relayOn: 1, cityLit: 1, i_arp: 2, i_lead: 3, i_sub: 2, i_hat: 3, i_clap: 2, i_dkick: 1, carPass: 3, amb_city: 1, i_harp: 3, i_lute: 3, i_bass: 2, i_flute: 3, i_pad: 2, i_choir: 2, i_bell: 2, i_strings: 2, i_brass: 2, bird: 4, blip: 5, amb_wind: 1, amb_leaves: 1, amb_water: 1, amb_fall: 1, amb_crickets: 1, amb_gloom: 1, restore: 1, choir: 1, kingDrone: 1, heartTaken: 1, gloomBurst: 1, rift: 1, seedFound: 2, questDone: 1, questStart: 1, discover: 1, rest: 1, wake: 1, roar: 2, crash: 2, collapse: 1, i_kick: 2, i_frame: 2, i_taiko: 2, i_shaker: 3, i_rim: 2, i_cymbal: 1, harpPluck: 2, harpSing: 1, songOfIsles: 1, ariaStart: 1, ariaSet: 1, gust: 2, bolt: 2, fallAway: 2, step: 6, hoof: 5, hit: 4, swing: 4, owl: 1 };
 export const NAMES = Object.keys(S);
 export function cook(name, sr = 32000) {
   SR = sr;

@@ -9,7 +9,7 @@ import { clamp } from '../core/engine.js';
 const SR = 32000;
 // how loud each sound sits in the mix
 const MIX = {
-  carPass: 0.4, lockOn: 0.17, laser: 0.5, mgrowl: 0.2, blink: 0.16, pixelBurst: 0.52, glitch: 0.14, servo: 0.34, robotDown: 0.85, clank: 0.36, alert: 0.14,
+  carPass: 0.4, byteChirp: 0.18, byteScan: 0.2, memory: 0.6, lockOn: 0.17, laser: 0.5, mgrowl: 0.2, blink: 0.16, pixelBurst: 0.52, glitch: 0.14, servo: 0.34, robotDown: 0.85, clank: 0.36, alert: 0.14,
   cellStart: 0.5, cellSet: 0.6, relayRing: 0.42, relayOn: 0.72, cityLit: 0.44,
   swing: 0.4, swingHeavy: 0.52, hit: 0.7, crit: 0.78, poof: 0.46, step: 0.24, jump: 0.26, land: 0.3, landHard: 0.48, dash: 0.38, glide: 0.28,
   slam: 0.72, roots: 0.58, snap: 0.42, charge: 0.38, charged: 0.42, parry: 0.58, hurt: 0.52, drink: 0.48, pickup: 0.34, loot: 0.36,
@@ -252,6 +252,8 @@ export class AudioSys {
     on('servo', e => play('servo', { at: at(e) })); on('robotDown', e => play('robotDown', { at: at(e) }));
     on('cellStart', () => play('cellStart')); on('cellSet', () => play('cellSet'));
     on('relayRing', e => play('relayRing', { pitch: [0, 3, 7, 10, 12, 15][(e.i || 0) % 6] - 3 }));
+    const bytePos = () => app.town && app.town.byte ? app.town.byte.pos : undefined;
+    on('byteChirp', () => play('byteChirp', { at: bytePos() })); on('byteScan', () => play('byteScan', { at: bytePos() })); on('memory', () => play('memory'));
     on('relayOn', () => play('relayOn')); on('cityLit', () => play('cityLit', { delay: 0.4 }));
   }
 }

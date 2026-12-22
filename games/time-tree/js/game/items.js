@@ -23,6 +23,7 @@ export const ITEMS = {
   scrap: { name: 'Scrap Plating', cat: 'neon', icon: 'scrap', color: '#c8ccd8', desc: 'A bent plate of a Scrap Hound\'s armour. Light, and tougher than steel.' },
   holoshard: { name: 'Holo Shard', cat: 'neon', icon: 'pixel', color: '#8ff0ff', desc: 'A cube of frozen light left when a Holo-Wisp burst. It shows a different picture from every side.' },
   cell: { name: 'Viridian Cell', cat: 'neon', icon: 'cell', color: '#7dffb0', desc: 'A spark of the Time Tree\'s green light in a cell of glass, made at Kade Labs. Plug it into a dead Heartline Relay to bring a district\'s light back.' },
+  noodles: { name: 'Noodle Bowl', cat: 'consumables', icon: 'noodles', color: '#ff9ac0', heal: 40, desc: 'Juno Vale\'s glow-noodles from Lumen Row, in a paper bowl with a pink lid. Heals 40 health and fills your stamina.' },
   // seeds and sky relics
   aria: { name: 'Aria Crystal', cat: 'sky', icon: 'crystal', color: '#8ff4ff', desc: 'A crystal that hums one long, clear note. Set it in a silent Windharp to make it sing again.' },
   timeseed: { name: 'Timeseed', cat: 'seeds', icon: 'seed', color: '#ffd66b', desc: 'A seed of the Time Tree, glowing gold. Plant it in a Root Shrine to drive the Gloom away.' },

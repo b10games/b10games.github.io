@@ -153,6 +153,34 @@ and a green beam shoots up into the sky. The district heals (its Gloom fades and
 its Heartline turns green, and the relay becomes a place to rest and fast-travel to. With all eight lit, the
 whole city and Heartline Plaza light up.
 
+### People of Neon City
+
+- **Dr. Vesper Kade**, who made the Viridian Cells, works in the yard in front of Kade Labs with her assistants
+  **Lin** and **Otto**. A big screen there shows the eight Heartlines and how many are lit.
+- **Byte**, Vesper's little round robot with a screen for a face. It goes along with Sprig once the first relay
+  is lit, flies beside Sprig's shoulder, listens for Viridian Cells (it darts off to point the way, and its
+  antenna blinks faster the nearer one is) and gives a hint when asked (**B**).
+- **Lumen Row**, the night market, a street closed to everything but feet: **Juno Vale**'s noodle bar (Noodle
+  Bowls and Dew Tonics; she buys the circuits, plating and shards the machines drop), **Rook**'s repair stand,
+  **Old Sable**'s fortune tent, a holo-trinket stall, the last real flowers in the city, bubble tea, skewers on a
+  glowing grill and a stall of parts. **Pixel** (a kid with a toy drone), **Mei**, **Fern**, **Taro**, **Kip**,
+  **Gus** and other shoppers live and work there.
+- **Heartline Plaza**: **Officer Dex** walks his rounds, **Professor Ilsa Marrow** reads on a bench by the
+  roots of the Time Tree, **Quill** plays a lyre by the fountain, and **Basil**, **Nova** and **Juniper** pass
+  the day there.
+
+Like the people of Mossbrook and Aerie, they all have a day: they open their stalls in the morning, eat lunch,
+and the sellers stay open late while everyone else goes home.
+
+Main quests: **The Viridian Cells** (Vesper gives Sprig the first cell; clear the drones at Kade Labs and plug
+it into the relay there; Byte joins) and **Light the Heartlines** (light four relays, then all eight; with the
+whole city lit, AEGIS, the city's guardian machine, wakes up). Side quests: **Spare Parts** (Rook needs scrap
+plating for a hoverboard), **Pixel's Drone** (Zippy is stuck on a rooftop: take a grav-lift up), **A Fortune for
+Shards** (Old Sable reads the future in holo shards, and sees a boy with a book long ago), **The Patrol** (Dex:
+beat the three machine gangs), and **What Lies Beneath** (Professor Marrow: touch three old stones from the age of
+the forest still standing in the city, the Old Well, the Old Mill and the Old Bridge; they show what the place
+once was, and the professor finds a child's drawing in an old book: "Sprig, who woke the Tree").
+
 ### Health in all three ages
 
 Every age's healing makes Sprig stronger, by the same rule: max health is 100, plus 10 for every Root Shrine
@@ -208,6 +236,7 @@ bonuses, and pieces can resist the Gloom, fire, frost or storm.
 | E | Talk, read, plant, rest, ride, climb down |
 | R | Dew Tonic (heal) |
 | H | Call your steed |
+| B | Ask Byte for a hint (Neon City, once Byte goes with you) |
 | Esc | Menu, or skip a film |
 
 ## Code

@@ -21,6 +21,7 @@ export class HUD {
       <div class="hud-br">
         <div class="weaponTag"><div class="wIcon">${ICON.sword}</div><div><b id="hWeap">Sproutblade</b><span>LMB combo · hold RMB to charge</span></div></div>
         <div class="skills">
+          <div class="skill byte hidden" id="hB" title="Ask Byte">${ICON.byte}<kbd>B</kbd></div>
           <div class="skill steed hidden" id="hH" title="Call your steed">${ICON.stag}<kbd>H</kbd></div>
           <div class="skill" id="hR">${ICON.drop}<span class="cnt" id="hRn">0</span><kbd>R</kbd></div>
           <div class="skill big" id="hQ">${ICON.roots}<i class="cd" id="hQcd"></i><span class="cdn" id="hQn"></span><kbd>Q</kbd></div>
@@ -114,6 +115,10 @@ export class HUD {
       if (on && Rd.D) { $('hSpirit').style.width = (clamp(Rd.spirit / Rd.D.spirit, 0, 1) * 100).toFixed(1) + '%'; $('hSpirit').classList.toggle('tired', Rd.winded > 0); }
     }
     $('hRn').textContent = S.items.dew || 0; $('hR').classList.toggle('empty', !(S.items.dew > 0));
+    // Byte, when it goes along: its button glows while it can hear a Viridian Cell
+    const B = g.town && g.town.byte, bOn = !!(B && B.mode === 'follow');
+    if (bOn !== this.bShown) { this.bShown = bOn; $('hB').classList.toggle('hidden', !bOn); }
+    if (bOn) { const nc = B.nearestCell(), hear = !!(nc && nc.d < 160); if (hear !== this.bHear) { this.bHear = hear; $('hB').classList.toggle('ready', hear); } }
     // edges of the screen
     this.hurt = Math.max(0, this.hurt - dt * 1.8);
     $('hHurt').style.opacity = Math.max(this.hurt * 0.9, f < 0.3 ? (0.25 + Math.sin(g.t * 5) * 0.12) : 0).toFixed(3);

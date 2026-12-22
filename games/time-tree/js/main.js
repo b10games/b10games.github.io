@@ -296,6 +296,8 @@ class App {
         else if (mt) { this.hud.prompt('Ride <b>' + R.mount.name + '</b>'); if (I.pressed('KeyE')) R.mountUp(); }
         else this.hud.prompt(null);
         if (I.pressed('KeyH') && R.ready && P.mode !== 'ko') R.call();
+        // B: ask Byte (when it goes along with Sprig in Neon City)
+        const B = this.town.byte; if (I.pressed('KeyB') && free && B && B.mode === 'follow' && !this.dialogue.on) this.dialogue.open(B);
       }
     }
     // (the first time a glide finds rising air: how to ride it)

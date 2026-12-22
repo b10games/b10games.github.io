@@ -24,6 +24,7 @@ import { buildTraffic, buildLifts } from './city_life.js';
 import { buildCoast } from './city_coast.js';
 import { buildPlaza } from './city_plaza.js';
 import { buildRelays, RELAY_IDS } from './city_relays.js';
+import { buildLumenRow, buildLabYard } from './city_market.js';
 
 const { P } = T;
 // patches of Gloom where the Heartline has gone dark: [x, z, radius, strength]
@@ -99,6 +100,8 @@ export class CityEra {
     this.labs = buildLabs(scene, cols);
     this.subway = buildSubway(scene, cols);
     this.market = buildMarketLights(scene);
+    this.row = buildLumenRow(scene, cols);
+    this.labYard = buildLabYard(scene, cols);
     this.traffic = buildTraffic(scene);
     this.coast = buildCoast(scene, cols, W);
     this.lifts = buildLifts(scene, this.city.plan, [this.station.lift]);
@@ -256,6 +259,7 @@ export class CityEra {
     this.maglev.update(dt);
     this.traffic.update(dt);
     this.labs.update(t);
+    if (Math.hypot(cam.position.x - this.row.x, cam.position.z - this.row.z) < 400) this.row.update(t, dt);
     if (Math.hypot(cam.position.x - P.plaza.x, cam.position.z - P.plaza.z) < 700) this.plaza.update(dt, t);
     this.portal.update(dt, this.app.fx, Math.hypot(focus.x - this.portal.x, focus.z - this.portal.z) < 120);
     // healing waves roll outwards, then their glow fades
