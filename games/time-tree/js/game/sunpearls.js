@@ -68,7 +68,7 @@ export class Sunpearls {
   // ---------- every time Sprig arrives in the Sky Isles: as the save says ----------
   enter() {
     const f = this.F, H = this.H; this.air = []; this.moonN = 0; this.run.set.clear(); this.hasLast = false; H.rest.set(!!f.ribs); H.moon.set(f.moonOut ? 0 : 1); H.hall.set(!!f.bells); H.glass.set(!!f.glassOpen); H.glass.cracks = 0; for (const b of H.hall.bells) b.lit = f.bells ? 1 : 0;
-    for (const T of this.targets) this.arm(T, false); this.place(); this.eggs(); if (f.hatched) this.family(); else if (this.kids) this.noFamily();
+    for (const T of this.targets) this.arm(T, false); this.onT.clear(); this.back(); this.filming = false; this.place(); this.eggs(); if (f.hatched) this.family(); else if (this.kids) this.noFamily();
   }
   arm(T, on) { const L = this.R.targets, i = L.indexOf(T); if (on && i < 0) L.push(T); else if (!on && i >= 0) L.splice(i, 1); }
   // every pearl where it belongs
@@ -93,27 +93,31 @@ export class Sunpearls {
   // Nimbus takes off with Sprig: they flutter after it as far as their wings go, and turn round
   along(k, dt) {
     const n = this.n, R = this.R, d = Math.hypot(n.pos.x - NEST.x, n.pos.z - NEST.z);
-    if (k.mode === 'fly') { k.flyT -= dt; if (k.path) return; if (k.flyT <= 0 || d > 105 || !R.on) { const i = k.id === 'cirra' ? 0 : 1, [x, z] = out(20 + i * 3, i ? 4 : -4); k.flutterTo(x, z, { h: 3, onEnd: () => k.set('play', 2) }); return; }
-      const s = k.id === 'cirra' ? 1 : -1, c = Math.cos(n.yaw), q = Math.sin(n.yaw), t = _a.set(n.pos.x + c * s * 6 - q * 3, n.pos.y + 1.5 + Math.sin(this.t * 2 + s) * 1.2, n.pos.z - q * s * 6 - c * 3), v = _b.subVectors(t, k.pos), l = v.length(); v.multiplyScalar(Math.min(17, l * 1.4) / (l || 1)); k.vel.lerp(v, 1 - Math.exp(-2.2 * dt)); k.brainAir = true; return; }
-    if (R.on && n.air && d < 62 && !k.air && k.mode !== 'sleep' && k.mode !== 'fly') { k.mode = 'fly'; k.flyT = rand(7, 11); k.leap(); k.vel.set(0, 5, 0); k.voice('joy', { pitch: 3 }); k.m_fly = (dt2) => { k.pos.addScaledVector(k.vel, dt2); const g = k.floor(k.pos.x, k.pos.z); if (g > -300 && k.pos.y < g + 1) k.pos.y = g + 1; const h = Math.hypot(k.vel.x, k.vel.z), w = wrapAngle(Math.atan2(k.vel.x, k.vel.z) - k.yaw); k.yawRate = damp(k.yawRate, clamp(w * 3, -2.4, 2.4), 6, dt2); k.yaw = wrapAngle(k.yaw + k.yawRate * dt2); k.flightPose(dt2, { spd: h * 1.6, pit: clamp(Math.atan2(k.vel.y, Math.max(3, h)), -0.8, 0.8), yawRate: k.yawRate, up: 1, joy: 1 }); k.k.rate = 13; k.look = n.pos; }; }
+    if (k.mode === 'fly') { k.flyT -= dt; if (k.path) return; if (k.flyT <= 0 || d > 230 || !R.on) { const i = k.id === 'cirra' ? 0 : 1, [x, z] = out(20 + i * 3, i ? 4 : -4); k.voice('chirp', { pitch: -2 }); k.flutterTo(x, z, { h: 3, dur: clamp(Math.hypot(x - k.pos.x, z - k.pos.z) / 15, 1.6, 9), onEnd: () => k.set('play', 2) }); return; }
+      const s = k.id === 'cirra' ? 1 : -1, c = Math.cos(n.yaw), q = Math.sin(n.yaw), f = 3.4 + 1.6 * Math.sin(this.t * 0.9 + s), t = _a.set(n.pos.x + c * s * 7.2 + q * f, n.pos.y + 2.6 + Math.sin(this.t * 2 + s) * 1.2, n.pos.z - q * s * 7.2 + c * f), v = _b.subVectors(t, k.pos), l = v.length(); v.multiplyScalar(Math.min(15, l * 1.5) / (l || 1)).add(n.vel); if (v.length() > 36) v.setLength(36); k.vel.lerp(v, 1 - Math.exp(-3 * dt)); return; }
+    if (R.on && n.air && d < 62 && !k.air && k.mode !== 'sleep' && k.mode !== 'fly') { k.mode = 'fly'; k.flyT = rand(8, 12); k.leap(); k.vel.set(0, 5, 0); k.voice('joy', { pitch: 3 }); k.m_fly = (dt2) => { k.pos.addScaledVector(k.vel, dt2); const g = k.floor(k.pos.x, k.pos.z); if (g > -300 && k.pos.y < g + 1) k.pos.y = g + 1; const h = Math.hypot(k.vel.x, k.vel.z), w = wrapAngle(Math.atan2(k.vel.x, k.vel.z) - k.yaw); k.yawRate = damp(k.yawRate, clamp(w * 3, -2.4, 2.4), 6, dt2); k.yaw = wrapAngle(k.yaw + k.yawRate * dt2); k.flightPose(dt2, { spd: h * 1.6, pit: clamp(Math.atan2(k.vel.y, Math.max(3, h)), -0.8, 0.8), yawRate: k.yawRate, up: 1, joy: 1 }); k.k.rate = 13; k.look = n.pos; }; }
   }
 
   // ---------- every frame in the Sky Isles ----------
   update(dt) {
-    const app = this.app, P = app.player, f = this.F, cam = app.camera; this.t += dt; for (const id of IDS) this.P[id].update(dt, cam, this.S[id] === 2 ? 0.05 : 0.14); this.flights(dt); this.familyTick(dt);
+    const app = this.app, P = app.player, f = this.F, cam = app.camera; this.t += dt; for (const id of IDS) this.P[id].update(dt, cam, this.S[id] === 2 ? 0.05 : 0.14); this.flights(dt); this.familyTick(dt); this.H.hall.glow = this.P.hall.g.visible ? this.P.hall.k * 0.75 : 0;
     if (app.state !== 'play' || this.filming) { this.hasLast = false; return; }
     for (const T of this.targets) { const want = this.R.has && !!T.on(), is = this.onT.has(T); if (want !== is) { this.arm(T, want); if (want) this.onT.add(T); else this.onT.delete(T); } }
     // calm air, some time after coming home: an egg knocks
     if (!f.pearls) { const calm = f.nimFly && !app.combat.enemies.some(e => e.alive && e.aggro) && !this.R.busy() && P.mode !== 'ko' && (P.ride === this.R || (P.ground && !P.ride)) && !app.combat.act; this.wakeT = calm ? this.wakeT + dt : 0; if (this.wakeT > 9) this.wakeFilm(); }
     else if (app.quests.state('warmth') === -1 && !f.hatched) app.quests.start('warmth');
+    else if (f.hatched && !f.morning && !app.director && app.quests.state('warmth') === 'done' && app.quests.state('morning') === -1) app.quests.start('morning');
     if (this.hitAt && this.t >= this.hitAt) { this.hitAt = 0; this.glassHit(1); }
     this.ribs(dt); this.nights(dt); this.bells(dt); this.arrive(); if (f.pearls) { this.sense(dt); this.take(); }
     this.last.copy(this.body()); this.hasLast = this.R.on; this.mornT = Math.max(0, (this.mornT || 0) - dt); if (f.hatched && this.laid === 7 && !f.morning && !app.director && !this.mornT) morningFilm(this);
   }
   body(v = _c) { const n = this.n; return v.set(n.pos.x, n.pos.y + STAND, n.pos.z); }
+  // while a film looks at something else, Nimbus waits with Sprig in a place where it is not in the way
+  aside(p) { const R = this.R; if (R.on && this.n.air) R.auto = dt => R.steerTo(dt, p, 18); }
+  back() { const R = this.R, n = this.n; if (!R.auto) return; R.auto = null; R.spd = Math.hypot(n.vel.x, n.vel.z); }
   // Nimbus smells the nearest one: it turns its head, and sings one note
   sense(dt) {
-    const n = this.n, P = this.app.player; if (this.lookT > 0) { this.lookT -= dt; if (this.lookT <= 0) n.look = null; } this.senseT -= dt; if (this.senseT > 0 || (!this.R.on && n.pos.distanceTo(P.pos) > 30)) return; const q = this.nearest(n.pos); if (!q || q.d > 430 || q.d < 30) { this.senseT = 3; return; }
+    const n = this.n, P = this.app.player; if (this.lookT > 0) { this.lookT -= dt; if (this.lookT <= 0) n.look = null; } this.senseT -= dt; if (this.senseT > 0 || (this.R.runs && this.R.runs.running) || (!this.R.on && n.pos.distanceTo(P.pos) > 30)) return; const q = this.nearest(n.pos); if (!q || q.d > 430 || q.d < 30) { this.senseT = 3; return; }
     this.senseT = rand(17, 26); this.lookT = 2.6; n.look = q.p.clone(); n.voice('chirp', { pitch: 2 }); const m = n.m.brow(_a); for (let i = 0; i < 6; i++) this.app.fx.one('magic', m.x + rand(-0.3, 0.3), m.y + rand(0, 0.4), m.z + rand(-0.3, 0.3), rand(-0.5, 0.5), rand(0.5, 1.4), rand(-0.5, 0.5), { col: [3, 2.1, 0.9], life: 1.2 });
     if (!this.said[q.id]) { this.said[q.id] = 1; this.say('<b>Nimbus turns its head.</b> ' + PLACES[q.id].riddle); }
   }
@@ -175,14 +179,14 @@ export class Sunpearls {
   }
   nights(dt) { if (this.F.moonOut || !this.moonN || this.t - this.moonT < 7) return; this.moonT = this.t - 3.5; this.moonN--; this.H.moon.set(1 - this.moonN / 3); if (!this.moonN) this.say('The night has gone back to sleep.', '#a9b8ff'); }
   moonFilm() {
-    const app = this.app, H = this.H.moon, S = H.S, w = (x, y, z) => S.w(x, y, z); this.filming = true; H.busy = true; const p = H.pearl; let done = false; const wind = [];
+    const app = this.app, H = this.H.moon, S = H.S, w = (x, y, z) => S.w(x, y, z); this.filming = true; H.busy = true; const p = H.pearl; this.aside(w(23, 7, 21));
     new Cinema(app, {
       mood: 'quiet', skipAfter: 0.8,
       shots: [{ dur: 3.3, cam: k => [w(15 - k * 2, 2.2 + k * 0.5, 14.5 - k * 1.5), w(0, 4.4 + k * 3.2, -2)], fov: 54 }, { dur: 4.0, cam: k => { const e = k * k * (3 - 2 * k); return [w(lerp(-9.5, -6.5, e), lerp(1.0, 1.9, e), lerp(9.5, 7.2, e)), w(0, 1.4, 0)]; }, fov: 44 }],
       update: dt => { if (Math.random() < dt * 60) { const a = rand(0, TAU), r = rand(1, 15); app.fx.one('gloommote', H.mid.x + Math.sin(a) * r, H.mid.y + rand(0, 6), H.mid.z + Math.cos(a) * r, rand(-1, 1), rand(8, 16), rand(-1, 1), { life: 2 }); } },
       events: [{ at: 0.1, fn: () => { app.bus.emit('nightGone', { at: H.mid }); app.fx.ring('gloommote', H.mid.x, H.mid.y + 3, H.mid.z, 12, 60, 4, { vy: 12 }); }, must: true }, { at: 3.6, fn: () => { app.fx.burst('gold', p.x, p.y, p.z, 24, 3, { up: 1 }); app.fx.ring('magic', p.x, H.wy + 0.3, p.z, 1, 40, 4, { col: [1.6, 2, 3] }); } }],
       captions: [{ at: 0.4, until: 3.2, text: 'The piece of night shakes itself, and goes up to find the others.' }, { at: 3.6, until: 7.1, text: 'It had been lying on something <b>warm</b>.' }],
-      onEnd: () => { H.set(0); H.busy = false; this.filming = false; this.flag('moonOut'); app.cam.snap(app.player.pos, app.cam.yaw); }
+      onEnd: () => { H.set(0); H.busy = false; this.filming = false; this.back(); this.flag('moonOut'); app.cam.snap(app.player.pos, app.cam.yaw); }
     }).start();
   }
 
@@ -196,13 +200,13 @@ export class Sunpearls {
     if (R.on && this.hasLast && this.body().distanceTo(H.mid) < 80) for (const b of H.bells) if (segDist(this.last, this.body(), b.p) < 4.4) this.bell(b);
   }
   hallFilm() {
-    const app = this.app, H = this.H.hall, w = (x, y, z) => H.S.w(x, y, z), e = H.nests[0].l; this.filming = true; H.busy = true;
+    const app = this.app, H = this.H.hall, w = (x, y, z) => H.S.w(x, y, z), e = H.nests[0].l; this.filming = true; H.busy = true; this.aside(w(9, 13, 6));
     new Cinema(app, {
       mood: 'film', skipAfter: 0.8,
       shots: [{ dur: 3.4, cam: k => [w(-26 + k * 8, 21 - k * 2, 40 - k * 4), w(0, 4, 0)], fov: 56 }, { dur: 4.6, cam: k => { const s = k * k * (3 - 2 * k); return [w(e[0] + lerp(6.5, 4.6, s), e[1] + lerp(5.4, 3.8, s), e[2] + lerp(7.6, 5.4, s)), w(e[0], e[1] + 1.2, e[2])]; }, fov: 46 }],
       events: [...H.bells.map((b, i) => ({ at: 0.25 + i * 0.42, fn: () => { H.ring(b, 1.4); app.bus.emit('skyBell', { n: [0, 4, 7, 12, 16][i], at: app.camera.position }); } })), { at: 3.5, fn: () => { H.open = true; app.bus.emit('nightGone', { at: H.pearl, soft: 1 }); }, must: true }, { at: 5.4, fn: () => app.fx.burst('gold', H.pearl.x, H.pearl.y, H.pearl.z, 26, 3, { up: 1 }) }],
       captions: [{ at: 0.4, until: 3.3, text: 'Seven brothers and sisters slept up here. When the bells rang, it was time to get up.' }, { at: 3.7, until: 7.8, text: 'The eldest always hid something under the blanket.' }],
-      onEnd: () => { H.set(true); for (const b of H.bells) b.lit = 1; H.busy = false; this.filming = false; this.flag('bells'); app.cam.snap(app.player.pos, app.cam.yaw); }
+      onEnd: () => { H.set(true); for (const b of H.bells) b.lit = 1; H.busy = false; this.filming = false; this.back(); this.flag('bells'); app.cam.snap(app.player.pos, app.cam.yaw); }
     }).start();
   }
 
@@ -247,7 +251,7 @@ export class Sunpearls {
     if (f.nimbus && !f.hatched) for (const e of this.nest.eggs) if (near(e, 3.0 * e.s, 4)) return { id: 'egg', name: 'the egg', verb: 'Listen to', pos: v(e.x, e.y + 2, e.z), use: () => this.listen(e) };
     // things to read
     const L = H.dock.log; if (near(L, 2.1)) return { id: 'docklog', name: 'the harbour log', verb: 'Read', pos: v(L.x, L.y + 1, L.z) }; if (near(H.fall.pearl, 4.4)) return { id: 'cavepic', name: 'the painting', verb: 'Look at', pos: H.fall.S.w(0, 4.2, -5.4), cam: () => [H.fall.S.w(1.4, 3.0, 3.8), H.fall.S.w(0, 3.7, -5.5)] };
-    if (P.y > 560) for (const s of H.hall.nests) if (near(s.stone, 2.3)) return { id: 'windname', key: s.id, name: 'the name stone', verb: 'Read', pos: v(s.stone.x, s.stone.y + 1.4, s.stone.z) };
+    if (P.y > 560) for (const s of H.hall.nests) if (near(s.stone, 2.3)) return { id: 'wind_' + s.id, name: 'the name stone', verb: 'Read', pos: v(s.stone.x, s.stone.y + 1.4, s.stone.z) };
     const q = H.rest.head(9.4, 0, 0); if (near(q, 5.6, 5)) return { id: 'olddragon', name: 'the old dragon', verb: 'Look at', pos: H.rest.head(4, 0, 4), cam: () => [H.rest.head(19, 5.4, 3.4), H.rest.head(4, 0, 4)] }; return null;
   }
   listen(e) { const n = this.laid; this.app.player.yaw = Math.atan2(e.x - this.app.player.pos.x, e.z - this.app.player.pos.z); if (this.t - (this.liT || -9) < 1.4) return; this.liT = this.t; e.rock = 0.5 + n * 0.12; e.glow = 0.8; this.app.bus.emit('eggKnock', { at: { x: e.x, y: e.y + 1, z: e.z }, pitch: n }); this.say(['<i>Tock.</i> ...Somebody is in there, and somebody is cold.', '<i>Tock. Tock.</i> That was a tail.', '<i>Tock tock.</i> It has turned round to face you.', '<i>Tock tock tock!</i> It knocks back when you knock.', 'It hums. It is trying to hum <b>the song</b>.'][Math.min(4, n)]); }

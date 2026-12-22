@@ -53,7 +53,7 @@ void main(){
   gl_FragColor = vec4(c * uK, 1.);
 }`;
 let halo = null;
-function haloTex() {
+export function haloTex() {
   if (halo) return halo; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), G = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   G.addColorStop(0, 'rgba(255,240,200,1)'); G.addColorStop(0.18, 'rgba(255,205,120,.55)'); G.addColorStop(0.45, 'rgba(255,150,120,.16)'); G.addColorStop(1, 'rgba(255,140,120,0)'); g.fillStyle = G; g.fillRect(0, 0, 128, 128);
   halo = new THREE.CanvasTexture(c); halo.colorSpace = THREE.SRGBColorSpace; return halo;
@@ -251,13 +251,16 @@ function buildHall(scene, cols, app) {
   // the blanket over the eldest's pearl
   const e = nests[0].l, blanket = []; for (let k = 0; k < 9; k++) { const a = k / 8 * TAU, d = k < 8 ? 1.5 : 0, m = new THREE.Mesh(blobGeo(1.35, 700 + k, 2, 0.3, 0.8), worldMat({ color: '#e4e4f6', wrap: 0.7, rim: 0.6, emissive: '#8fa4e8', ei: 0.12 })); m.position.set(e[0] + Math.sin(a) * d, e[1] + (k < 8 ? 1.0 : 1.9), e[2] + Math.cos(a) * d); S.g.add(m); blanket.push({ m, a, y: m.position.y, x: m.position.x, z: m.position.z }); }
   S.mesh('wool', worldMat({ vc: true, wrap: 0.5, rim: 0.5, emissive: '#8fa4e8', ei: 0.1 })); S.mesh('gold', worldMat({ color: '#ffd36a', wrap: 0.4, rim: 1, emissive: '#ffb030', ei: 0.35 }), false); S.mesh('stone', worldMat({ vc: true, wrap: 0.5, rim: 1.6, emissive: '#4a86d8', ei: 0.25 })); S.mesh('rune', glowMat('#dff4ff', { k: 1.8 }), false);
+  // (what lies under it is warm: the light comes through the wool)
+  const warm = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, toneMapped: false })), hot = new THREE.Color('#ff9a4a'), cold = new THREE.Color('#8fa4e8'); warm.position.set(e[0], e[1] + 2.9, e[2]); warm.renderOrder = 7; S.g.add(warm);
   let away = 0;
   return {
-    S, I, nests, bells, always: [cim], mid: S.w(0, 3, 0), pearl: S.w(e[0], e[1] + 1.4, e[2]), open: false, land: S.w(0, 0, 3),
+    S, I, nests, bells, glow: 0, always: [cim], mid: S.w(0, 3, 0), pearl: S.w(e[0], e[1] + 1.4, e[2]), open: false, land: S.w(0, 0, 3),
     set(o) { this.open = o; away = o ? 1 : 0; },
     ring(b, k = 1) { b.sv += 5.5 * k; b.lit = 1; },
     update(t, dt) {
       away = damp(away, this.open ? 1 : 0, 0.9, dt); for (const b of blanket) { const k = away; b.m.visible = k < 0.97; b.m.position.set(b.x + Math.sin(b.a) * k * 5, b.y + k * 6 + Math.sin(t * 0.8 + b.a) * 0.06, b.z + Math.cos(b.a) * k * 5); b.m.scale.setScalar(Math.max(0.01, 1 - k)); }
+      const g = this.glow * (1 - away) * (0.8 + 0.2 * Math.sin(t * 1.3)); warm.visible = g > 0.01; warm.scale.setScalar(5 + g * 1.6); warm.material.opacity = Math.min(1, g * 0.5); for (const b of blanket) { b.m.material.emissive.copy(cold).lerp(hot, Math.min(1, g)); b.m.material.emissiveIntensity = 0.12 + 0.4 * g; }
       for (const b of bells) { b.sv += (-b.sw * 14 - b.sv * 0.9) * dt; b.sw += b.sv * dt; b.g.rotation.x = b.sw * 0.5 + Math.sin(t * 0.7 + b.i * 2) * 0.02; if (!this.open) b.lit = Math.max(0, b.lit - dt / 60); b.mat.emissiveIntensity = 0.25 + (b.lit > 0 ? 1.1 + 0.25 * Math.sin(t * 4) : 0); }
     }
   };

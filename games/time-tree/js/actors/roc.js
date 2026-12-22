@@ -521,6 +521,12 @@ export class Roc {
       this.seat(); look(); sing(); w.pitch = -0.26; if (talking) w.jaw = 0.12 + 0.12 * Math.max(0, Math.sin(t * 8)); if (Math.sin(t * 0.23) > 0.96) { this.wings({ spread: 0.8, lift: 0.5 }); w.fan = 0.7; }   // (now and then she stretches)
       this.loopT -= dt; const Q = app.quests; if (this.loopT <= 0 && !talking && d > 60 && !(Q && Q.on && Q.on('roc'))) { this.where = 'loop'; this.st = 0; this.lp = { k: 0 }; this.from = this.pos.clone(); } return 3.4;
     }
+    // against Nimbus, wing to wing (game/dragon_runs.js says where she is in the race)
+    if (this.where === 'race' && this.race) {
+      const Q = this.race, y0 = this.yaw, dx = Q.p.x - this.pos.x, dz = Q.p.z - this.pos.z, dy = Q.p.y - this.gy - this.alt, l = Math.hypot(dx, dy, dz) || 1, step = Math.min(l * (1 - Math.exp(-5 * dt)), 95 * dt) / l, dive = smooth(0.12, 0.55, Q.pit), up = smooth(-0.05, -0.35, Q.pit);
+      this.pos.x += dx * step; this.pos.z += dz * step; this.alt += dy * step; this.yaw = dampAngle(this.yaw, Q.yaw, 4.5, dt); const turn = wrapAngle(this.yaw - y0) / Math.max(dt, 1e-3); A.rate = 5.4 + up * 2 + Q.fast; this.wings({ spread: 1 - dive * 0.42, lift: 0.14 - dive * 0.1, sweep: dive * 0.7 });
+      Object.assign(w, { air: 1, fan: 0.35, pitch: clamp(Q.pit * 0.9, -0.7, 0.9), roll: clamp(-turn * 0.75, -0.95, 0.95), flap: dive > 0.4 ? 0 : 0.62 + up * 0.35 + Q.fast * 0.2, crest: 0.1 + 0.6 * Q.fast, mane: 0.12, zap: 0.12 + 0.3 * Q.fast }); return 4.5;
+    }
     // a wide ride round the isles, and home again (at once, when Sprig comes to visit)
     A.rate = 4.6; Object.assign(w, { air: 1, fan: 0.45, pitch: 0.1, crest: 0, mane: 0.05 }); this.wings({ spread: 1, lift: 0.14 });
     if (this.where === 'home') { const T = this.homeT || 3.6, k = clamp(this.st / T, 0, 1), e = smooth(0, 1, k); if (!this.alt0h) this.alt0h = Math.max(0.01, this.alt); const ox = this.pos.x, oz = this.pos.z; this.pos.x = lerp(this.from.x, s.x, e); this.pos.z = lerp(this.from.z, s.z, e); this.alt = lerp(this.alt0h, s.y - this.gy, e) + Math.sin(k * PI) * 5; if (k > 0.8) this.yaw = dampAngle(this.yaw, s.face, 5, dt); else if (Math.hypot(this.pos.x - ox, this.pos.z - oz) > dt) this.yaw = dampAngle(this.yaw, Math.atan2(this.pos.x - ox, this.pos.z - oz), 4, dt); Object.assign(w, { flap: 0.8, pitch: k > 0.65 ? -0.5 : 0.05, talon: smooth(0.6, 0.9, k), air: 1 - smooth(0.93, 1, k) }); A.rate = 7; if (k >= 1) { this.where = 'perch'; this.alt0h = 0; this.homeT = 0; this.loopT = rand(60, 110); app.bus.emit('rocLand', { at: this.pos }); } return 4; }

@@ -14,7 +14,7 @@ import { haloTex } from '../world/hidden_isles.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), _a = new V(), _b = new V(), _c = new V(), _o = new THREE.Object3D(), GOLD = '#ffd66b', GIVE_UP = 45, AHEAD = 170, LEAVES = 40;
 export const RUNS = {
-  falls: { name: 'The Long Splash', who: 'Lio', beat: 60, coat: 'dusk', amber: 80, win: 120, sub: 'Along the waterfalls of the Cascades', wet: [1, 8], beaten: 'FASTER THAN LIO' },
+  falls: { name: 'The Long Splash', who: 'Lio\'s kite', beat: 60, coat: 'dusk', amber: 80, win: 120, sub: 'Along the waterfalls of the Cascades', wet: [1, 8], beaten: 'FASTER THAN A KITE' },
   stair: { name: 'The Morning Stair', who: 'Cirrus', beat: 52, coat: 'aurora', amber: 100, win: 150, sub: 'Round the Temple of First Light, over it and under it', beaten: 'FASTER THAN CIRRUS' },
   storm: { name: 'Halcyon\'s Round', who: 'Halcyon', race: true, beat: 0, coat: 'storm', amber: 120, win: 200, sub: 'Round Stormcrown and under it, against the storm bird', beaten: 'FASTER THAN THE STORM' }
 };
@@ -32,7 +32,7 @@ function wreath(r, seed) {
 export class DragonRuns {
   constructor(app, era, R) {
     this.app = app; this.era = era; this.R = R; this.t = 0; this.run = null; this.near = {}; this.queue = []; this.last = new V(); this.hasLast = false; this.star = null; this.ready = false; this.seenRun = {};
-    this.el = document.createElement('div'); this.el.id = 'hRuns'; this.el.className = 'ringsHud sky hidden'; this.el.innerHTML = '<small></small><b></b><span></span><i></i>'; app.hud.root.appendChild(this.el); this.shown = false;
+    this.el = document.createElement('div'); this.el.id = 'hRuns'; this.el.className = 'ringsHud sky hidden'; this.el.innerHTML = '<small></small><b></b><span></span><i></i>'; app.hud.root.appendChild(this.el); this.shown = false; app.bus.on('era', () => { this.stop(''); this.hud(); });
     // the way through all the wreaths, metre by metre
     this.list = ROUTES.map(({ id, r, pts }) => {
       const P = pts.map(p => new V(...p)), n = P.length, c = new THREE.CatmullRomCurve3(P, false, 'centripetal'); c.arcLengthDivisions = (n - 1) * 80; const L = c.getLengths(), len = L[L.length - 1], m = Math.round(len), way = c.getSpacedPoints(m), at = P.map((_, i) => L[i * 80] / len * m);
@@ -95,7 +95,7 @@ export class DragonRuns {
     const app = this.app, r = this.run, D = r.D, S = this.S[r.id] || (this.S[r.id] = {}), t = +this.time.toFixed(2), first = !S.best, better = first || t < S.best, won = D.race ? this.rs < r.m - 1 : t < D.beat, prize = won && !S.won; const old = S.best;
     if (better) { S.best = t; S.g = this.rec.slice(); } let amber = first ? D.amber : 0; if (prize) { S.won = 1; amber += D.win; } if (amber) app.bus.emit('amber', { n: amber });
     const plus = amber ? ' · +' + amber + ' amber' : ''; app.hud.questBanner(prize ? D.beaten : won && D.race ? 'FIRST PLACE' : D.race && !won ? 'SECOND PLACE' : better && !first ? 'NEW BEST' : D.name.toUpperCase(), fmtTime(t), (prize ? D.name : D.race && !won ? 'Halcyon was home first. She will wait for you' : better && !first ? 'The old best was ' + fmtTime(old) : !better ? 'Your best: ' + fmtTime(S.best) : D.beat && !S.won ? `${D.who}'s time is ${fmtTime(D.beat)}` : D.name) + plus);
-    app.bus.emit('runDone', { id: r.id, t, first, better, won, prize }); this.R.n.voice(won ? 'joy' : 'chirp'); if (prize) this.queue.push({ t: 2.6, fn: () => this.wear(D.coat, true) }); if (D.race) this.letGo(); this.run = null; this.star.visible = false; app.quests.update && app.quests.update(); app.save && app.save();
+    app.bus.emit('runDone', { id: r.id, t, first, better, won, prize }); this.R.n.voice(won ? 'joy' : 'chirp'); if (prize) this.queue.push({ t: 2.6, fn: () => this.wear(D.coat, true) }); if (D.race) this.letGo(); this.run = null; this.star.visible = false; if (app.quests.update) { app.quests.t = 0; app.quests.update(0); } if (app.save) app.save();
   }
   stop(why) { if (!this.run) return; if (this.run.D.race) this.letGo(); const N = this.run.D.name; this.run = null; if (this.star) this.star.visible = false; if (why) { this.app.hud.toast(`<b>${N}</b>: ${why}`, GOLD); this.app.bus.emit('ringFail'); } }
   // new colours, from the nose to the tail

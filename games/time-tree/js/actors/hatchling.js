@@ -12,7 +12,7 @@ export const YOUNG = { cirra: { name: 'Cirra', coat: 'cirra', pitch: 2, bold: 1 
 const out = (d, o = 0) => [NEST.x + OUT[0] * d + OUT[1] * o, NEST.z + OUT[1] * d - OUT[0] * o], inNest = p => Math.hypot(p.x - NEST.x, p.z - NEST.z) < 12.4;
 
 export class Hatchling extends Nimbus {
-  constructor(app, era, id, scale = 0.36) {
+  constructor(app, era, id, scale = 0.3) {
     const Y = YOUNG[id]; super(app, era, { baby: true, coat: Y.coat }); this.id = id; this.Y = Y; this.name = Y.name; this.S = scale; this.m.root.scale.setScalar(scale); this.friend = true; this.base.shine = 0.4;
     this.mode = 'play'; this.T = rand(1, 3); this.goal = null; this.via = null; this.peepT = rand(1, 4); this.tick = 0; this.brain = dt => this.live(dt);
   }
@@ -59,7 +59,8 @@ export class Hatchling extends Nimbus {
     const F = this.F, P = this.app.player, p = this.pos; this.T -= dt; this.peepT -= dt; this.tick += dt; if (!F) { this.move(dt, null, 0); this.groundPose(dt); return; }
     const dP = Math.hypot(P.pos.x - p.x, P.pos.z - p.z), here = F.sprig && dP < 34 && Math.abs(P.pos.y - p.y) < 5;
     // (what now?)
-    if (this.mode !== 'tickled' && this.mode !== 'sleep' && F.night > 0.6 && !here) this.set('sleep', 9);
+    if (this.mode === 'fly' || this.air) { /* first down again */ }
+    else if (this.mode !== 'tickled' && this.mode !== 'sleep' && F.night > 0.6 && !here) this.set('sleep', 9);
     else if (this.mode === 'sleep' && (F.night < 0.5 || (here && dP < 5)) && this.T < 6) { this.set(here ? 'greet' : 'play', 5); this.gesture('yawn'); }
     else if (here && this.mode !== 'greet' && this.mode !== 'tickled' && this.mode !== 'sleep' && (this.metT || 0) <= 0 && this.Y.bold > Math.random() - dt * 3) this.set('greet', rand(7, 12));
     this.metT = here ? Math.max(0, (this.metT || 0) - dt) : 0;
@@ -86,10 +87,12 @@ export class Hatchling extends Nimbus {
   // Sprig! SPRIG! round and round, and then sit and look up
   m_greet(dt, F, P, dP) {
     this.look = 'hero'; if (this.T <= 0) { this.set('play', 3); this.metT = rand(9, 18); return; } this.st += dt;
-    if (dP > 2.6 && this.st < 90) { const a = Math.atan2(this.pos.x - P.pos.x, this.pos.z - P.pos.z) + (this.id === 'cirra' ? 0.7 : -0.7) * smooth(6, 2.6, dP); this.runTo(dt, P.pos.x + Math.sin(a) * 1.7, P.pos.z + Math.cos(a) * 1.7, 5.2, 0.5); this.groundPose(dt); return; }
+    const cam = this.app.camera.position, s = this.id === 'cirra' ? 1 : -1, now = Math.atan2(this.pos.x - P.pos.x, this.pos.z - P.pos.z), there = Math.atan2(P.pos.x - cam.x, P.pos.z - cam.z) + s * 0.72, off = wrapAngle(there - now);
+    if (dP > 3.1 || Math.abs(off) > 1.25) this.come = true;
+    if (this.come) { const a = now + clamp(off, -0.75, 0.75) * smooth(9, 4, dP); if (this.runTo(dt, P.pos.x + Math.sin(a) * 2.1, P.pos.z + Math.cos(a) * 2.1, 5.2, 0.45) && Math.abs(off) < 0.3) this.come = false; if (this.stuck) this.come = false; this.groundPose(dt); return; }
     const want = Math.atan2(P.pos.x - this.pos.x, P.pos.z - this.pos.z); if (Math.abs(wrapAngle(want - this.yaw)) > 0.4) { this.mood = 'stand'; this.move(dt, want, 0); } else { this.mood = 'sit'; this.move(dt, null, 0); } this.groundPose(dt); this.k.wag = 2.4; if (!this.g && this.tick > 1.5) { this.tick = 0; this.gesture(pick(['hop', 'chirp', 'tilt', 'flutter', 'sing'])); }
   }
   // on its back, all four paws in the air
-  tickle() { if (this.air) return; this.set('tickled', 2.6); this.g = null; this.voice('joy', { pitch: 3 }); this.metT = 8; }
+  tickle() { if (this.air) return; this.set('tickled', 2.6); this.g = null; this.app.bus.emit('babyLaugh', { at: this.pos, pitch: this.Y.pitch }); this.metT = 8; }
   m_tickled(dt) { this.st += dt; const e = smooth(0, 0.25, this.st) * (1 - smooth(2.1, 2.5, this.st)); this.look = null; this.mood = 'stand'; this.move(dt, null, 0); this.groundPose(dt); const k = this.k; k.lie = e; k.roll = 2.5 * e + Math.sin(this.st * 14) * 0.2 * e; k.jaw = 0.55 * e; k.lid = 0.8 * e; k.wag = 3; k.smile = 1; k.h -= 0.1 * e; if (Math.random() < dt * 5) this.app.fx.one('heal', this.pos.x + rand(-0.4, 0.4), this.pos.y + 0.8, this.pos.z + rand(-0.4, 0.4), 0, 1, 0, { life: 1, scale: 0.7, col: [3, 1.4, 2] }); if (this.st > 1.2 && !this.st2) { this.st2 = 1; this.voice('chirp', { pitch: 4 }); } if (this.T <= 0) { this.st2 = 0; this.set('greet', 4); this.gesture('shake'); } }
 }

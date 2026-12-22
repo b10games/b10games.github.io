@@ -194,7 +194,7 @@ export class Journal {
     const lg = E.id + (E.id === 'sky' && app.riding.has ? '+' : '') + (E.id === 'sky' && S.flags.pearls ? '*' : '');
     if (this.legendDone !== lg) {
       this.legendDone = lg;
-      const L = E.id === 'sky' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['harpOn', 'Singing harp (travel)'], ['harp', 'Silent Windharp'], ['camp', 'Gloom creatures'], ...(app.riding.has ? [['dragon', 'Nimbus']] : []), ...(S.flags.pearls ? [['pearl', 'A small sun (a riddle)']] : []), ['arm', 'Sleeping weapon'], ['pin', 'Your pin']]
+      const L = E.id === 'sky' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['harpOn', 'Singing harp (travel)'], ['harp', 'Silent Windharp'], ['camp', 'Gloom creatures'], ...(app.riding.has ? [['dragon', 'Nimbus']] : []), ...(S.flags.pearls ? [['pearl', 'A small sun (a riddle)']] : []), ...(S.flags.nimFly ? [['rings', 'A run for Nimbus']] : []), ['arm', 'Sleeping weapon'], ['pin', 'Your pin']]
         : E.id === 'city' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['relayOn', 'Lit relay (travel)'], ['relay', 'Dead Heartline Relay'], ['camp', 'Glitched machines'], ['lift', 'Grav-lift (up to a roof)'], ['car', 'The Lark'], ['rings', 'Sky Rings'], ['arm', 'Sleeping weapon'], ['pin', 'Your pin']]
         : [['hero', 'Sprig'], ['quest', 'Quest'], ['shrineHealed', 'Healed shrine (travel)'], ['shrine', 'Shrine in the Gloom'], ['camp', 'Gloom creatures'], ['steed', 'Glimmerhorn'], ['arm', 'Sleeping weapon'], ['pin', 'Your pin']];
       $('jmLegend').innerHTML = L.map(([k, n]) => `<div><canvas data-g="${k}" width="44" height="44"></canvas><span>${n}</span></div>`).join('');

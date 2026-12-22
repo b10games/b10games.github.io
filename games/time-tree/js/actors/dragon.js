@@ -13,6 +13,7 @@ import { Nimbus, NIMBUS, VOID } from './nimbus.js';
 import { STAND } from './dragon_model.js';
 import { NimbusTale } from '../game/nimbus_story.js';
 import { Sunpearls } from '../game/sunpearls.js';
+import { DragonRuns } from '../game/dragon_runs.js';
 
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), _d = new V(), _f = new V(), _q = new THREE.Quaternion(), UP = new V(0, 1, 0);
 export const FLY = {
@@ -36,6 +37,8 @@ class Streaks {
   }
 }
 
+const NONE = { update() {}, enter() {}, mapMarks: () => [], talker: () => null, laid: 0, bag: 0, found: 0 };   // (for a world without its hidden isles)
+
 export class DragonRiding {
   constructor(app, era) {
     this.app = app; this.era = era; const n = this.n = new Nimbus(app, era, { coat: app.prog.coat });
@@ -46,7 +49,8 @@ export class DragonRiding {
     n.over = (k, x, dt) => this.overlay(k, x, dt);
     n.m.root.visible = false;
     this.auto = null;                            // (a film flies it: called instead of the rider's keys, see nimbus_story.js)
-    this.pearls = new Sunpearls(app, era, this); // the Sunpearls it can smell, the last two eggs and what hatches
+    this.pearls = era.hidden ? new Sunpearls(app, era, this) : NONE;   // the Sunpearls it can smell, the last two eggs and what hatches
+    this.runs = era.hidden ? new DragonRuns(app, era, this) : NONE;    // three runs through wreaths of cloud, and the coats it can win
     this.tale = new NimbusTale(app, era, this);  // how Sprig finds it, and everything they have done together
   }
   // ---------- who can be ridden ----------
@@ -155,7 +159,7 @@ export class DragonRiding {
   }
   // ---------- every frame, ridden or not ----------
   update(dt) {
-    this.tale.update(dt); this.pearls.update(dt);
+    this.tale.update(dt); this.pearls.update(dt); this.runs.update(dt);
     const app = this.app, P = app.player, n = this.n; this.t += dt; this.wait = Math.max(0, this.wait - dt); this.winded = Math.max(0, this.winded - dt); this.puffCd = Math.max(0, this.puffCd - dt); if (this.wait <= 0) this.breath = Math.min(FLY.breath, this.breath + FLY.regen * dt);
     P.flyK = damp(P.flyK || 0, this.on ? 1 : 0, this.on ? 2.2 : 3.5, dt); if (!this.on && P.flyK < 0.001) P.flyK = 0;
     if (this.petT > 0) { this.petT -= dt; const h = n.m.headWorld(_a); if (Math.random() < dt * 5) app.fx.one('heal', h.x + rand(-0.6, 0.6), h.y + 0.6, h.z + rand(-0.6, 0.6), 0, 1.1, 0, { life: 1.2, col: [3, 1.3, 1.9] }); if (this.petT <= 0 || P.speed > 1.5 || app.combat.act) this.petEnd(); }
@@ -276,10 +280,10 @@ export class DragonRiding {
     app.cam.extraFov = damp(app.cam.extraFov || 0, n.air ? fast * 17 + (this.sprinting ? 3 : 0) : 0, 3, dt); P.flyFast = fast; P.finish(dt, 0); if (!this.hop) P.rig.root.quaternion.copy(_q);
   }
   // ---------- for the map ----------
-  mapMarks() { const n = this.n; return this.has && !this.on ? [{ kind: 'dragon', x: n.pos.x, z: n.pos.z, r: 11, name: 'Nimbus', sub: 'Press H to call it' }, ...this.pearls.mapMarks()] : this.pearls.mapMarks(); }
+  mapMarks() { const n = this.n; return this.has && !this.on ? [{ kind: 'dragon', x: n.pos.x, z: n.pos.z, r: 11, name: 'Nimbus', sub: 'Press H to call it' }, ...this.pearls.mapMarks(), ...this.runs.mapMarks()] : [...this.pearls.mapMarks(), ...this.runs.mapMarks()]; }
   // each time Sprig arrives in the Sky Isles (and at a new game)
   enter() {
-    this.tale.enter(); this.pearls.enter(); if (this.on) return; const S = this.app.prog, n = this.n; n.friend = this.has; n.m.coat(S.coat || 'dawn'); this.c = null; if (this.petT > 0) this.petEnd();
+    this.tale.enter(); this.pearls.enter(); this.runs.enter(); if (this.on) return; const S = this.app.prog, n = this.n; n.friend = this.has; n.m.coat(S.coat || 'dawn'); this.c = null; if (this.petT > 0) this.petEnd();
     if (this.has) { n.m.root.visible = true; n.brain = null; n.path = null; n.air = false; n.state = 'idle'; const s = S.nimbus; if (s) n.place(s.x, s.y, s.z, s.yaw || 0); else if (this.home) n.place(this.home.x, this.home.y, this.home.z, this.home.yaw || 0); n.idleT = 20; const g = n.floor(n.pos.x, n.pos.z, n.pos.y + 2); if (g > VOID) n.pos.y = g; n.finish(0.016); }
   }
 }

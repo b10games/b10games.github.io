@@ -2,7 +2,7 @@
 const polar = (cx, cz, L) => L.map(([deg, r, y]) => [Math.round(cx + Math.cos(deg / 57.29578) * r), y, Math.round(cz + Math.sin(deg / 57.29578) * r)]);
 export const ROUTES = [
   // down Heartspring's waterfall, under one island, round the next, through the highest fall of all and home
-  { id: 'falls', r: 8, pts: [[86, 176, 246], [-41, 118, 200], [-24, 54, 330], [64, 60, 432], [212, 90, 440], [264, 128, 560], [160, 160, 650], [-20, 180, 648], [-176, 168, 572], [-304, 196, 520], [-262, 226, 420], [-130, 212, 300], [-28, 190, 210]] },
+  { id: 'falls', r: 8, pts: [[86, 176, 246], [-41, 118, 200], [-24, 54, 330], [64, 60, 432], [212, 90, 440], [264, 128, 560], [160, 160, 650], [-20, 176, 660], [-170, 172, 640], [-306, 192, 566], [-300, 216, 440], [-130, 212, 300], [-28, 190, 210]] },
   // round the Temple of First Light and up, over its spark, down the back and under it
   { id: 'stair', r: 8, pts: [...polar(225, -645, [[100, 140, 206], [160, 138, 232], [220, 134, 262], [280, 130, 294], [340, 126, 326], [40, 118, 356], [100, 96, 384]]), [225, 402, -636], [226, 334, -796], [225, 220, -850], [225, 150, -660], [204, 198, -508]] },
   // with Halcyon round and under Stormcrown, and through the crown itself

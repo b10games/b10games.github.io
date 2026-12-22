@@ -24,7 +24,7 @@ Object.assign(QUESTS, {
 
 // ---------- what is written there ----------
 const WIND = {
-  cirrus: ['CIRRUS, the eldest', 'Slept the longest and rose the highest. *Became the thin white clouds that tell you tomorrow will be fine.*'],
+  cirrus: ['CIRRUS, the eldest', 'Slept the longest and rose the highest. *Became the thin white clouds that tell you tomorrow will be fine.* Scratched underneath, with seven different claws: \"Round the temple before breakfast: 52.\" And very small, at the bottom: \"I was first ONCE.\"'],
   squall: ['SQUALL', 'Never once came in quietly. *Became the wind that slams your door, and then holds it open for you.*'],
   halo: ['HALO', 'Always sat in front of the lamp. *Became the ring round the moon.*'],
   nacre: ['NACRE', 'Could not go past a puddle without looking in it. *Became all the colours in the rain.*'],
