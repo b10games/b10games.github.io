@@ -13,17 +13,20 @@ import { NAMES } from '../game/story.js';
 import { ZONE_NAMES } from '../game/restore.js';
 import { buildMapArt, gloomLayer, fogLayer } from './mapart.js';
 import { Armory } from './armory.js';
+import { ArmsPage } from './armspage.js';
+import { armPic } from './photo.js';
+import { ARMS, ELEMENTS, levelOf } from '../game/arms.js';
 import * as AR from '../game/armor.js';
 import { slotGlyph } from '../game/gear.js';
 
 const $ = id => document.getElementById(id);
-const TABS = [['map', 'Map', 'M'], ['quests', 'Quests', 'J'], ['bag', 'Bag', 'I'], ['armor', 'Armor', 'G'], ['settings', 'Settings', '']];
-const KEYTAB = { KeyM: 'map', KeyJ: 'quests', KeyI: 'bag', KeyG: 'armor' };
+const TABS = [['map', 'Map', 'M'], ['quests', 'Quests', 'J'], ['bag', 'Bag', 'I'], ['arms', 'Weapons', 'T'], ['armor', 'Armor', 'G'], ['settings', 'Settings', '']];
+const KEYTAB = { KeyM: 'map', KeyJ: 'quests', KeyI: 'bag', KeyT: 'arms', KeyG: 'armor' };
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // little pictures for things in the bag
 const G = (body) => `<svg viewBox="0 0 32 32">${body}</svg>`;
-const GLYPH = {
+export const GLYPH = {
   drop: ICON.drop, seed: ICON.seed, heart: ICON.heart, map: ICON.map, amber: ICON.amber,
   bread: G('<path d="M5 18 C 5 10 27 10 27 18 L 27 22 C 27 25 5 25 5 22 Z" fill="#e8a24a" stroke="#7a4a18" stroke-width="1.6"/><path d="M10 15 L 12 12 M16 14 L 17 11 M22 15 L 21 12" stroke="#fff2c8" stroke-width="1.6" stroke-linecap="round"/>'),
   dust: G('<circle cx="11" cy="20" r="4" fill="#b98bff"/><circle cx="20" cy="14" r="5" fill="#8a5ae0"/><circle cx="22" cy="23" r="3" fill="#d6b8ff"/><path d="M8 9 L 9 6 L 10 9 L 13 10 L 10 11 L 9 14 L 8 11 L 5 10 Z" fill="#fff"/>'),
@@ -37,6 +40,7 @@ const GLYPH = {
   stone: G('<ellipse cx="16" cy="17" rx="11" ry="9" fill="#a6e3c8" stroke="#3a7a5a" stroke-width="1.6"/><path d="M12 18 C 12 13 20 13 20 18 C 20 22 12 22 12 18 Z M13 13 L 14 10 L 16 12 L 18 10 L 19 13" fill="none" stroke="#3a7a5a" stroke-width="1.4"/>'),
   sword: ICON.sword,
   acorn: G('<ellipse cx="16" cy="19.5" rx="7.5" ry="9" fill="#f0b84a" stroke="#7a4a18" stroke-width="1.6"/><path d="M7 15 C 7 8.5 25 8.5 25 15 Z" fill="#8a5a2c" stroke="#4a2a10" stroke-width="1.6"/><path d="M10 12.5 L 22 12.5" stroke="#c9945a" stroke-width="1"/><path d="M16 8.5 L 17.5 4" stroke="#4a2a10" stroke-width="1.8" stroke-linecap="round"/><path d="M12.2 19.5 C 12.2 17 13.8 15.8 15.2 15.8" stroke="#fff6c8" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".85"/>'),
+  ribbon: G('<path d="M14.5 14 L 7.5 27 L 12 25.5 L 15 29.5 L 18.5 15.5 Z" fill="#4a90e8" stroke="#1c4a8a" stroke-width="1.5" stroke-linejoin="round"/><path d="M17.5 14 L 25.5 25 L 21 25 L 19 28.5 L 15.5 15.5 Z" fill="#5aa2ff" stroke="#1c4a8a" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 12 C 11 4 3 6 4 11.5 C 4.6 16 11 16.5 16 12 Z M16 12 C 21 4 29 6 28 11.5 C 27.4 16 21 16.5 16 12 Z" fill="#6fb4ff" stroke="#1c4a8a" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="16" cy="12.4" rx="3" ry="3.2" fill="#9accff" stroke="#1c4a8a" stroke-width="1.5"/>'),
   chip: G('<rect x="7" y="7" width="18" height="18" rx="2" fill="#1f4a3a" stroke="#0a2018" stroke-width="1.6"/><rect x="12" y="12" width="8" height="8" fill="#3a3a48" stroke="#7dffb0" stroke-width="1.2"/><path d="M10 4 L 10 7 M16 4 L 16 7 M22 4 L 22 7 M10 25 L 10 28 M16 25 L 16 28 M22 25 L 22 28 M4 10 L 7 10 M4 16 L 7 16 M4 22 L 7 22 M25 10 L 28 10 M25 16 L 28 16 M25 22 L 28 22" stroke="#c8ccd8" stroke-width="1.6"/><path d="M9 20 L 12 17 M20 9 L 23 12" stroke="#b46bff" stroke-width="1.2"/>'),
   scrap: G('<path d="M5 10 L 22 5 L 27 17 L 19 27 L 6 22 Z" fill="#c8ccd8" stroke="#4a4e5e" stroke-width="1.6"/><path d="M9 12 L 20 9 M10 18 L 22 15 M12 23 L 19 21" stroke="#8a90a8" stroke-width="1.3"/><circle cx="9" cy="12" r="1.2" fill="#4a4e5e"/><circle cx="22" cy="20" r="1.2" fill="#4a4e5e"/>'),
   pixel: G('<path d="M16 4 L 27 10 L 27 22 L 16 28 L 5 22 L 5 10 Z" fill="#8ff0ff" fill-opacity=".55" stroke="#2a6aff" stroke-width="1.6"/><path d="M16 4 L 16 16 M5 10 L 16 16 L 27 10" stroke="#e0fbff" stroke-width="1.2"/><rect x="9" y="17" width="3" height="3" fill="#ff7ab8"/><rect x="20" y="13" width="3" height="3" fill="#fff"/>'),
@@ -77,6 +81,7 @@ export class Journal {
           </section>
           <section class="jPage" id="jp-quests"><div class="qList" id="jqList"></div><div class="qDetail" id="jqDetail"></div></section>
           <section class="jPage" id="jp-bag"><div class="bagSide" id="jbSide"></div><div class="bagMain"><div class="bagCats" id="jbCats"></div><div class="bagGrid" id="jbGrid"></div></div><div class="bagInfo" id="jbInfo"></div></section>
+          <section class="jPage" id="jp-arms"></section>
           <section class="jPage" id="jp-armor"></section>
           <section class="jPage" id="jp-settings"><div class="setCol" id="jsCol"></div><div class="keysCol" id="jsKeys"></div></section>
         </div>
@@ -90,7 +95,7 @@ export class Journal {
     this.mapEvents();
     $('jmCentre').onclick = () => { const P = app.player.pos; this.view.cx = P.x; this.view.cz = P.z; this.dirty = true; };
     this.qSel = null; this.bagCat = 'all'; this.bagSel = null;
-    this.armory = new Armory(app, $('jp-armor'));
+    this.armory = new Armory(app, $('jp-armor')); this.arms = new ArmsPage(app, $('jp-arms'), GLYPH);
   }
 
   // ---------- open, close, pages ----------
@@ -108,7 +113,7 @@ export class Journal {
   }
   close() {
     if (!this.isOpen) return;
-    const app = this.app; this.isOpen = false; if (this.tab === 'armor') this.armory.hide();
+    const app = this.app; this.isOpen = false; if (this.tab === 'armor') this.armory.hide(); if (this.tab === 'arms') this.arms.hide();
     this.el.classList.remove('on'); this.el.classList.add('hidden'); this.hideAsk();
     app.bus.emit('journal', { open: false });
     if (app.hud) app.hud.root.classList.remove('cine');
@@ -117,6 +122,7 @@ export class Journal {
   }
   setTab(tab) {
     if (this.tab === 'armor' && tab !== 'armor') this.armory.hide();
+    if (this.tab === 'arms' && tab !== 'arms') this.arms.hide();
     this.tab = tab;
     this.el.querySelectorAll('.jTab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     this.el.querySelectorAll('.jPage').forEach(p => p.classList.toggle('on', p.id === 'jp-' + tab));
@@ -124,6 +130,7 @@ export class Journal {
     if (tab === 'map') { this.mapInfo(); this.dirty = true; this.ensureArt(); }
     if (tab === 'quests') this.renderQuests();
     if (tab === 'bag') this.renderBag();
+    if (tab === 'arms') this.arms.render();
     if (tab === 'armor') this.armory.render();
     if (tab === 'settings') this.renderSettings();
   }
@@ -133,6 +140,7 @@ export class Journal {
     // (Escape first leaves fusion, then closes the book)
     if (I.pressed('Escape')) { if (this.tab === 'armor' && this.armory.mode === 'fuse') { this.armory.endFuse(); return; } this.close(); return; }
     if (this.tab === 'armor') this.armory.update(dt);
+    if (this.tab === 'arms') this.arms.update(dt);
     for (const k in KEYTAB) if (I.pressed(k)) { if (this.tab === KEYTAB[k]) this.close(); else this.setTab(KEYTAB[k]); return; }
     if (I.pressed('Tab')) { const i = TABS.findIndex(t => t[0] === this.tab); this.setTab(TABS[(i + 1) % TABS.length][0]); return; }
     if (this.tab === 'map') {
@@ -181,11 +189,11 @@ export class Journal {
     // (each age's own legend)
     if (this.legendDone !== E.id) {
       this.legendDone = E.id;
-      const L = E.id === 'sky' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['harpOn', 'Singing harp (travel)'], ['harp', 'Silent Windharp'], ['camp', 'Gloom creatures'], ['pin', 'Your pin']]
-        : E.id === 'city' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['relayOn', 'Lit relay (travel)'], ['relay', 'Dead Heartline Relay'], ['camp', 'Glitched machines'], ['lift', 'Grav-lift (up to a roof)'], ['car', 'The Lark'], ['rings', 'Sky Rings'], ['pin', 'Your pin']]
-        : [['hero', 'Sprig'], ['quest', 'Quest'], ['shrineHealed', 'Healed shrine (travel)'], ['shrine', 'Shrine in the Gloom'], ['camp', 'Gloom creatures'], ['steed', 'Glimmerhorn'], ['pin', 'Your pin']];
+      const L = E.id === 'sky' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['harpOn', 'Singing harp (travel)'], ['harp', 'Silent Windharp'], ['camp', 'Gloom creatures'], ['arm', 'Sleeping weapon'], ['pin', 'Your pin']]
+        : E.id === 'city' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['relayOn', 'Lit relay (travel)'], ['relay', 'Dead Heartline Relay'], ['camp', 'Glitched machines'], ['lift', 'Grav-lift (up to a roof)'], ['car', 'The Lark'], ['rings', 'Sky Rings'], ['arm', 'Sleeping weapon'], ['pin', 'Your pin']]
+        : [['hero', 'Sprig'], ['quest', 'Quest'], ['shrineHealed', 'Healed shrine (travel)'], ['shrine', 'Shrine in the Gloom'], ['camp', 'Gloom creatures'], ['steed', 'Glimmerhorn'], ['arm', 'Sleeping weapon'], ['pin', 'Your pin']];
       $('jmLegend').innerHTML = L.map(([k, n]) => `<div><canvas data-g="${k}" width="44" height="44"></canvas><span>${n}</span></div>`).join('');
-      $('jmLegend').querySelectorAll('canvas').forEach(c => { const x = c.getContext('2d'); const k = c.dataset.g; glyph(x, k === 'shrineHealed' ? 'shrine' : k, 22, 22, 13, { healed: k === 'shrineHealed', rot: 0 }); });
+      $('jmLegend').querySelectorAll('canvas').forEach(c => { const x = c.getContext('2d'); const k = c.dataset.g; glyph(x, k === 'shrineHealed' ? 'shrine' : k, 22, 22, 13, { healed: k === 'shrineHealed', rot: 0, color: k === 'arm' ? '#8dffc8' : undefined }); });
     }
   }
   mapEvents() {
@@ -255,6 +263,7 @@ export class Journal {
     if (app.chests) for (const k of app.chests.mapMarks()) out.push(k);
     if (app.threads) for (const k of app.threads.mapMarks()) out.push(k);
     if (app.gear) for (const k of app.gear.mapMarks()) out.push(k);
+    if (app.rests) for (const k of app.rests.mapMarks()) out.push(k);
     if (m && !m.noMap && !app.player.ride) out.push({ kind: 'steed', x: m.pos.x, z: m.pos.z, r: 10, name: 'Glimmerhorn', sub: 'Press H to call him' });
     out.push({ kind: 'hero', x: app.player.pos.x, z: app.player.pos.z, r: 12, rot: Math.PI - app.player.yaw, name: 'Sprig', sub: app.player.ride ? (app.player.ride.icon === 'car' ? 'Flying the Lark' : app.player.ride.icon === 'board' ? 'Riding Sparrow' : 'Riding Glimmerhorn') : 'You are here' });
     return out;
@@ -365,17 +374,17 @@ export class Journal {
   renderBag() {
     const app = this.app, S = app.prog;
     // the hero's gear
-    const W = { sproutblade: { name: 'Sproutblade', desc: 'A wooden blade with a living sprout in its hilt. Bramble woke it with a spark of the Heartling. Three quick cuts, a charged spin (hold the right button), and the Bramble Line (Q) that roots Gloom creatures to the spot.', stats: [['Damage', '14 to 34'], ['Element', 'Bloom'], ['Charged', 'Spin, 46']] } };
-    const wp = W[S.weapon] || { name: S.weapon, desc: '', stats: [] };
+    const wp = ARMS[S.weapon] || ARMS.sproutblade;
     const WN = AR.worn(S), slot = (k, n) => { const p = WN[k]; return p ? `<div class="aSlot on" style="--c:${AR.RARITY[p.rarity].color}"><i>${slotGlyph(k)}</i><span>${n}</span><small>${esc(AR.pieceName(p))}</small></div>` : `<div class="aSlot"><i>${slotGlyph(k)}</i><span>${n}</span><small>Empty</small></div>`; };
     const nA = (S.armor || []).length, AT = AR.totals(S);
     $('jbSide').innerHTML = `
       <div class="money"><div>${ICON.amber}<b>${S.amber}</b><span>Amber</span></div><div>${ICON.seed}<b>${S.items.timeseed || 0}</b><span>Timeseeds</span></div></div>
-      <h4>Weapon</h4><div class="wCard"><div class="wPic">${ICON.sword}</div><div><b>${esc(wp.name)}</b><span>${wp.stats.map(([a, b]) => `${a} <em>${b}</em>`).join(' · ')}</span></div></div>
+      <h4>Weapon</h4><button class="wCard" id="jbArms" style="--e:${ELEMENTS[wp.element].color}"><div class="wPic"><img src="${armPic(S.weapon)}" alt=""></div><div><b>${esc(wp.name)}</b><span>Level <em>${levelOf(S, S.weapon)}</em> · <em>${ELEMENTS[wp.element].name}</em> · ${S.weapons.length} weapon${S.weapons.length > 1 ? 's' : ''} <kbd>T</kbd></span></div></button>
       <h4>Armor</h4><div class="aSlots">${slot('head', 'Head')}${slot('chest', 'Chest')}${slot('legs', 'Legs')}${slot('feet', 'Feet')}</div>
       <p class="aNote">${nA ? `${nA} piece${nA > 1 ? 's' : ''} carried · armour <b>${AT.armor}</b>` : 'No armour found yet. Creatures sometimes leave a piece behind, and old chests hide better ones.'}</p>
       <button class="jBtn bagArmorBtn" id="jbArmor">Armor and fusion <kbd>G</kbd></button>`;
     $('jbArmor').onclick = () => { app.bus.emit('uiClick'); this.setTab('armor'); };
+    $('jbArms').onclick = () => { app.bus.emit('uiClick'); this.arms.sel = S.weapon; this.setTab('arms'); };
     // the bags
     const have = Object.keys(S.items).filter(k => S.items[k] > 0 && ITEMS[k]);
     const cats = ['all', ...['consumables', 'materials', 'seeds', 'sky', 'quest', 'collectibles'].filter(c => have.some(k => ITEMS[k].cat === c))];
@@ -427,7 +436,7 @@ export class Journal {
     $('jsVol').onchange = () => app.bus.emit('uiClick');
     $('jsMus').oninput = (e) => { st.music = +e.target.value; $('jsMusV').textContent = Math.round(st.music * 100) + '%'; app.applySettings(); };
     $('jsSave').onclick = () => { app.save(); $('jsSaved').textContent = 'Saved.'; app.bus.emit('uiClick'); };
-    const K = [['W A S D', 'Walk'], ['Mouse', 'Look around'], ['Space', 'Jump · again in the air to jump twice · hold to glide'], ['Shift', 'Dash · hold to sprint'], ['Left button', 'Attack (keep clicking for a combo)'], ['Right button', 'Hold for a charged spin'], ['Q', 'Bramble Line: roots Gloom creatures'], ['R', 'Drink a Dew Tonic'], ['E', 'Talk · read · plant · rest · ride · climb down'], ['H', 'Call Glimmerhorn (Sparrow in Neon City)'], ['B', 'Ask Byte for a hint (in Neon City, once Byte goes with you)'], ['C', 'Call the Lark (in Neon City, once it flies again)'], ['M', 'Map'], ['J', 'Quests'], ['I', 'Bag'], ['G', 'Armor: wear, compare and fuse'], ['Esc', 'Menu · skip a film · close this book']];
+    const K = [['W A S D', 'Walk'], ['Mouse', 'Look around'], ['Space', 'Jump · again in the air to jump twice · hold to glide'], ['Shift', 'Dash · hold to sprint'], ['Left button', 'Attack (keep clicking for a combo)'], ['Right button', 'Hold for a charged blow (each kind of weapon has its own)'], ['Q', 'The special move of the weapon in your hand'], ['1 2 3', 'Change weapon (the mouse wheel does it too)'], ['T', 'Weapons: look at them, see their moves, pick what is in reach'], ['R', 'Drink a Dew Tonic'], ['E', 'Talk · read · plant · rest · ride · climb down'], ['H', 'Call Glimmerhorn (Sparrow in Neon City)'], ['B', 'Ask Byte for a hint (in Neon City, once Byte goes with you)'], ['C', 'Call the Lark (in Neon City, once it flies again)'], ['M', 'Map'], ['J', 'Quests'], ['I', 'Bag'], ['G', 'Armor: wear, compare and fuse'], ['Esc', 'Menu · skip a film · close this book']];
     $('jsKeys').innerHTML = `<h4>Keys</h4><table>${K.map(([k, d]) => `<tr><td><kbd>${k}</kbd></td><td>${d}</td></tr>`).join('')}</table>`;
   }
 }
@@ -512,6 +521,13 @@ export function glyph(ctx, kind, x, y, s, o = {}) {
       ctx.beginPath(); ctx.moveTo(0, -s * 0.56); ctx.lineTo(s * 0.44, -s * 0.34); ctx.lineTo(s * 0.38, s * 0.16); ctx.quadraticCurveTo(0, s * 0.64, -s * 0.38, s * 0.16); ctx.lineTo(-s * 0.44, -s * 0.34); ctx.closePath(); ctx.fill();
       break;
     }
+    // a sleeping weapon (its element's colour), and the place it was lifted from
+    case 'arm': case 'armOff': {
+      const off = kind === 'armOff', c = off ? '#8a90a0' : o.color || '#ffffff'; token(ctx, s, off ? '#2a2e3a' : '#101626', c); ctx.shadowColor = 'transparent'; ctx.save(); ctx.rotate(Math.PI / 4); ctx.fillStyle = c; ctx.globalAlpha *= off ? 0.6 : 1;
+      ctx.beginPath(); ctx.moveTo(0, -s * 0.74); ctx.lineTo(s * 0.13, -s * 0.52); ctx.lineTo(s * 0.13, s * 0.2); ctx.lineTo(-s * 0.13, s * 0.2); ctx.lineTo(-s * 0.13, -s * 0.52); ctx.closePath(); ctx.fill();
+      ctx.fillRect(-s * 0.36, s * 0.2, s * 0.72, s * 0.13); ctx.fillRect(-s * 0.07, s * 0.33, s * 0.14, s * 0.3); ctx.restore();
+      break;
+    }
     case 'camp': {
       ctx.beginPath();
       for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, r = i % 2 ? s * 0.5 : s; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -533,11 +549,12 @@ export function glyph(ctx, kind, x, y, s, o = {}) {
       break;
     }
     default: {
-      const P = { nest: ['#e8dcc8', '#5a3a2a'], portal: ['#c8ffd8', '#13582e'], harp: ['#eaf4ff', '#2a4a7a'], harpOn: ['#fff2b0', '#7a5410'], relay: ['#e4dcff', '#3a2a6a'], relayOn: ['#c8ffe0', '#0c6a3c'], stump: ['#b0804e', '#3a2410'], oak: ['#fff0b0', '#2f6a1e'], cradle: ['#efe6cf', '#6a5a30'], ruins: ['#d4d0c4', '#4a463c'], fall: ['#bfeeff', '#1a5a8a'], isle: ['#f4dc96', '#6a5420'], farm: ['#ffe08a', '#7a5a10'], cave: ['#6a6070', '#1a141e'], vortex: ['#6a2aa8', '#1c0830'], lift: ['#b8ffe6', '#0c5a44'], train: ['#d8ecff', '#1a3a7a'], lab: ['#e8fff0', '#1c6a3a'], wheel: ['#ffd0f0', '#7a1a5a'] }[kind] || ['#eee', '#333'];
+      const P = { nest: ['#e8dcc8', '#5a3a2a'], portal: ['#c8ffd8', '#13582e'], harp: ['#eaf4ff', '#2a4a7a'], harpOn: ['#fff2b0', '#7a5410'], relay: ['#e4dcff', '#3a2a6a'], relayOn: ['#c8ffe0', '#0c6a3c'], stump: ['#b0804e', '#3a2410'], oak: ['#fff0b0', '#2f6a1e'], cradle: ['#efe6cf', '#6a5a30'], keep: ['#ffe6a8', '#5a4018'], ruins: ['#d4d0c4', '#4a463c'], fall: ['#bfeeff', '#1a5a8a'], isle: ['#f4dc96', '#6a5420'], farm: ['#ffe08a', '#7a5a10'], cave: ['#6a6070', '#1a141e'], vortex: ['#6a2aa8', '#1c0830'], lift: ['#b8ffe6', '#0c5a44'], train: ['#d8ecff', '#1a3a7a'], lab: ['#e8fff0', '#1c6a3a'], wheel: ['#ffd0f0', '#7a1a5a'] }[kind] || ['#eee', '#333'];
       token(ctx, s, P[0], P[1]); ctx.shadowColor = 'transparent'; ctx.fillStyle = P[1]; ctx.strokeStyle = P[1]; ctx.lineWidth = Math.max(1.4, s * 0.15);
       if (kind === 'stump') { ctx.beginPath(); ctx.ellipse(0, 0, s * 0.42, s * 0.3, 0, 0, TAU); ctx.fill(); }
       else if (kind === 'oak') { ctx.fillRect(-s * 0.09, -s * 0.05, s * 0.18, s * 0.52); ctx.beginPath(); ctx.ellipse(0, -s * 0.2, s * 0.46, s * 0.34, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffd25a'; for (const [dx, dy] of [[-0.2, -0.14], [0.22, -0.26], [0.04, 0.0]]) { ctx.beginPath(); ctx.arc(dx * s, dy * s, s * 0.085, 0, TAU); ctx.fill(); } }
       else if (kind === 'cradle') { for (let q = 0; q < 7; q++) { const a = q / 7 * TAU - Math.PI / 2; ctx.beginPath(); ctx.ellipse(Math.cos(a) * s * 0.36, Math.sin(a) * s * 0.36, s * 0.085, s * 0.13, a + Math.PI / 2, 0, TAU); ctx.fill(); } }
+      else if (kind === 'keep') { ctx.beginPath(); ctx.moveTo(-s * 0.32, s * 0.48); ctx.lineTo(-s * 0.26, -s * 0.36); ctx.lineTo(-s * 0.12, -s * 0.24); ctx.lineTo(s * 0.02, -s * 0.52); ctx.lineTo(s * 0.14, -s * 0.3); ctx.lineTo(s * 0.26, -s * 0.12); ctx.lineTo(s * 0.32, s * 0.48); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(-s * 0.13, s * 0.48); ctx.lineTo(-s * 0.13, s * 0.18); ctx.arc(0, s * 0.18, s * 0.13, Math.PI, 0); ctx.lineTo(s * 0.13, s * 0.48); ctx.closePath(); ctx.fillStyle = '#ffd25a'; ctx.fill(); }
       else if (kind === 'ruins') { for (const dx of [-0.35, 0, 0.35]) ctx.fillRect(dx * s - s * 0.08, -s * 0.4, s * 0.16, s * 0.8); }
       else if (kind === 'fall') { ctx.beginPath(); ctx.moveTo(0, -s * 0.5); ctx.quadraticCurveTo(s * 0.45, s * 0.1, 0, s * 0.45); ctx.quadraticCurveTo(-s * 0.45, s * 0.1, 0, -s * 0.5); ctx.fill(); }
       else if (kind === 'portal') { ctx.beginPath(); ctx.moveTo(-s * 0.36, s * 0.45); ctx.lineTo(-s * 0.36, -s * 0.05); ctx.quadraticCurveTo(-s * 0.34, -s * 0.5, 0, -s * 0.62); ctx.quadraticCurveTo(s * 0.34, -s * 0.5, s * 0.36, -s * 0.05); ctx.lineTo(s * 0.36, s * 0.45); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, 0, s * 0.2, s * 0.36, 0, 0, TAU); ctx.fillStyle = '#3ddc78'; ctx.fill(); }

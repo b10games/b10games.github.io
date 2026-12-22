@@ -257,6 +257,7 @@ export function buildRuins(scene, cols, x, z, height) {
   // a broken colonnade
   for (let i = 0; i < 12; i++) {
     const a = i / 12 * TAU, px = x + Math.cos(a) * 34, pz = z + Math.sin(a) * 34, h = R() < 0.35 ? 2 + R() * 3 : 9 + R() * 3;
+    if (i === 10) continue;                      // (the Keepers' tower stands here: world/keepers.js)
     const g = new THREE.CylinderGeometry(1.1, 1.25, h, 12); g.translate(0, h / 2 - 0.5, 0); const gy = add(g, px, pz);
     cols.cyl(px, pz, 1.25, gy - 1, gy + h - 0.5);
     if (h > 8 && i % 2 === 0) { const cap = new THREE.BoxGeometry(3, 0.8, 3); cap.translate(0, h - 0.1, 0); add(cap, px, pz); }
@@ -267,12 +268,6 @@ export function buildRuins(scene, cols, x, z, height) {
     for (const s of [-1, 1]) { const g = new THREE.BoxGeometry(2.4, 12, 2.4); g.translate(0, 5.5, 0); const ox = px + Math.cos(a + Math.PI / 2) * 5 * s, oz = pz + Math.sin(a + Math.PI / 2) * 5 * s; const gy = add(g, ox, oz); cols.box(ox, oz, 1.2, 1.2, 0, gy - 1, gy + 11.5); }
     const top = new THREE.TorusGeometry(5, 1.2, 6, 16, Math.PI); top.rotateY(a + Math.PI / 2); top.translate(0, 11.5, 0); add(top, px, pz);
   }
-  // the old tower, half fallen
-  const tx = x + 20, tz = z - 30, tgy = height(tx, tz);
-  const tower = new THREE.CylinderGeometry(7, 8.5, 34, 18, 4, true); tower.translate(0, 16, 0);
-  const tp = tower.attributes.position; for (let k = 0; k < tp.count; k++) if (tp.getY(k) > 20) { const a = Math.atan2(tp.getZ(k), tp.getX(k)); tp.setY(k, tp.getY(k) - Math.max(0, Math.sin(a * 1.5)) * 14); }
-  tower.computeVertexNormals(); tower.translate(tx - x, tgy, tz - z); parts.push(paint(tower, '#bfb5a2', '#857d6e', 0.5, 99));
-  cols.cyl(tx, tz, 8.4, tgy - 1, tgy + 22);
   const m = new THREE.Mesh(merge(parts), worldMat({ vc: true, wrap: 0.35, double: true })); m.position.set(x, 0, z); m.castShadow = m.receiveShadow = true; scene.add(m);
   // a piece of an ancient sky island, still floating (a hint of Year 0)
   const isle = new THREE.Group();

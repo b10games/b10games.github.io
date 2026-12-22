@@ -113,9 +113,11 @@ Done:
       Rootwood Park, its rail and lanterns and plaque); without the acorn only the stones are there. Its quest has
       its own place in the quest log (Threads of Time), the map shows the oak, and Orin wants to know how it grew
 
-Still to do:
-- [ ] More threads of time: the Keeper's Door at Aldermoor (the Windharps of Year 0 and the Heartline Relays of
-      Year 12,000 open a vault of the first Keepers in the forest)
+- [x] Threads of time, the second one: the Keepers' Door in the Ruins of Aldermoor. Five Singing Stones hum for the
+      Windharps of Year 0, eight roots of light glow for the Heartline Relays of Year 12,000, and when all thirteen
+      burn the tower's door opens (a film). Inside: the names of the first Keepers, four paintings that tell what
+      became of Orin, a Legendary chest, and something in the last picture that looks back. Its own quest, new talks
+      with Elder Rowan and young Orin, and Orin's Ribbon (to be used in the last fight, which is still to come)
 
 ## Phase 3: more to play
 
@@ -123,7 +125,7 @@ Still to do:
 - [ ] More weapons (elemental and plain, rare dark ones)
 - [x] Armor with five rarities and fusion (5 Common = 1 Uncommon, 4 Uncommon = 1 Rare, 3 Rare = 1 Epic,
       2 Epic = 1 Legendary): eight sets with 2- and 4-piece bonuses and their own looks on the bean, resistance to
-      each age's harm, drops from creatures, boss pieces, quest rewards, 33 hidden chests, the Armor page (G) with
+      each age's harm, drops from creatures, boss pieces, quest rewards, 34 hidden chests, the Armor page (G) with
       the turning bean, comparisons and the fusion bench, and sounds for all of it
 - [ ] More steeds: beetle, owl, the cloud dragon Nimbus
 - [ ] Dungeons, puzzles, races, crafting and building

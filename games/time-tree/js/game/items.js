@@ -11,8 +11,8 @@ export const ITEMS = {
   thornhide: { name: 'Thornback Hide', cat: 'materials', icon: 'hide', color: '#c9a06a', desc: 'A tough hide grown through with thorns. Good for armour that bites back.' },
   wispglass: { name: 'Wisp Glass', cat: 'materials', icon: 'glass', color: '#e3a6ff', desc: 'A Murkwisp\'s mask, hardened into violet glass when its Gloom burst.' },
   gloomheart: { name: 'Gloom Heart', cat: 'materials', icon: 'heart', color: '#ff6bd5', desc: 'A dark ember that still beats faintly. Found inside a Gloomling Brute.' },
-  glowcap: { name: 'Glowcap', cat: 'materials', icon: 'shroom', color: '#8ff0ff', desc: 'A mushroom that glows soft blue. Grows in the damp shade of Whisperwood.' },
-  heartwood: { name: 'Heartwood', cat: 'materials', icon: 'wood', color: '#e0a060', desc: 'Golden wood from a fallen branch of the Time Tree. Warm to the touch.' },
+  glowcap: { name: 'Glowcap', cat: 'materials', icon: 'shroom', color: '#8ff0ff', desc: 'A mushroom that glows soft blue. Grows in the damp shade of Whisperwood and along the edge of Gloomfen. The patches grow back.' },
+  heartwood: { name: 'Heartwood', cat: 'materials', icon: 'wood', color: '#e0a060', desc: 'Golden wood from a fallen branch of the Time Tree. Warm to the touch. A branch lies by every place you heal, and at the foot of the Tree in every age a new one falls now and then.' },
   cloudbread: { name: 'Cloudbread', cat: 'consumables', icon: 'cloudbread', color: '#fff4dc', heal: 30, desc: 'Bo\'s bread from Aerie, so light it tries to float off the plate. Heals 30 health and fills your stamina.' },
   // the sky's materials
   stormwool: { name: 'Stormwool', cat: 'materials', icon: 'wool', color: '#c8d8ff', desc: 'Soft grey wool from a Stormling\'s back. It crackles when you squeeze it. Mabbin the weaver of Aerie spins it into blankets.' },
@@ -21,6 +21,7 @@ export const ITEMS = {
   // what the city's machines leave behind
   larkkey: { name: 'Lark Key', cat: 'neon', icon: 'key', color: '#e8c060', desc: 'Vesper\'s key to the Lark, her old flying car: a little brass lark on a ring. It goes in the car\'s nose, on its pad by the yard of Kade Labs.' },
   gravcore: { name: 'Gravity Core', cat: 'neon', icon: 'cell', color: '#8ff0ff', desc: 'AEGIS\'s spare gravity core: a heavy sphere of cyan light that hums and tugs at the air round it. It is what keeps the guardian floating. Rook the mechanic could make something wonderful with it.' },
+  gravcoreshard: { name: 'Gravcore Shard', cat: 'neon', icon: 'cell', color: '#6fd8ff', desc: 'A splinter of the core that lets a Sentinel stand up. It is much heavier than it looks, but only sideways. Rook and Bramble both know what to do with it.' },
   circuit: { name: 'Glitched Circuit', cat: 'neon', icon: 'chip', color: '#7dffb0', desc: 'A circuit board from a Glitch Drone. The Gloom has scrawled violet lines over its tracks, but the chips still work.' },
   scrap: { name: 'Scrap Plating', cat: 'neon', icon: 'scrap', color: '#c8ccd8', desc: 'A bent plate of a Scrap Hound\'s armour. Light, and tougher than steel.' },
   holoshard: { name: 'Holo Shard', cat: 'neon', icon: 'pixel', color: '#8ff0ff', desc: 'A cube of frozen light left when a Holo-Wisp burst. It shows a different picture from every side.' },

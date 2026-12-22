@@ -207,10 +207,24 @@ something that hadn't come yet". If Sprig can find out that it grew, then "not e
 - If the acorn is never planted, only the seven stones stand there in the forest and in the city.
 - Rewards: Amber, Dew Tonics, an Epic Temple Robe, and the Acorn Loft's Epic chest.
 
-**The Keeper's Door (planned).** Five Singing Stones round Aldermoor's fallen tower in the forest hum when the
-Windharps of Year 0 sing, and eight dark veins in its floor light up as the Heartline Relays of Year 12,000 are
-lit (the Heartline runs through the Time Tree's roots in every age at once). With all of them lit, the door
-opens on a vault of the first Keepers.
+**The Keepers' Door.** In the Ruins of Aldermoor stands an old tower. Its door has no handle: only the Time Tree
+carved in the stone, and thirteen dark gems round it, "closed for a day that has not come yet".
+- *Year 0* wakes five of them: a **Singing Stone** stands round the tower for each Windharp of the Sky Isles, and
+  hums (one can hear it from far off) once its harp has been healed.
+- *Year 12,000* wakes the other eight: a dead root runs out from under the tower for each Heartline Relay of Neon
+  City, and lights up when its relay does. (The Heartline runs through the Time Tree's roots in every age at once.)
+- *Year 1,024* is where they meet. When all thirteen burn and Sprig comes close, the door opens by itself (a film:
+  the stones flare, light runs in along the roots, the gems climb a scale, the slab goes down into the ground).
+- Behind it is the round hall of the first Keepers: their seven names, six of them struck through with the age each
+  grew to and the seventh, *Orin*, with no line and no number; a Legendary chest; and **four paintings** that tell
+  his story. *The First Day* (the boy with the blue ribbon plants the acorn; Sprig is in the picture if the acorn was
+  planted, and only an empty outline if it was not), *The Seven Keepers* (Orin grown, the Heart in his hands: "We will
+  keep it until the end", with the last word scratched out), *The Years* (Orin old, his friends only outlines, their
+  robes hung in the Tree), and *The Last Picture*, painted over in black: a crown like broken branches, one violet
+  eye, a strip of blue ribbon, and "If it cannot end, it cannot be lost. — O." And then, for a moment, the eye opens.
+- Afterwards Elder Rowan admits that the old story was true (the Dark King is Orin), and in Year 0 the boy Orin, who
+  does not know any of this yet, tears his ribbon in two and ties half of it round Sprig's wrist. **Orin's Ribbon** is
+  meant for the last fight.
 
 ### Health in all three ages
 
@@ -258,7 +272,7 @@ Eight sets, each with a 2-piece and a 4-piece bonus and its own look:
 
 Where armour comes from: creatures sometimes leave a piece behind (a beam of light in its rarity's colour marks it;
 big creatures more often and better), each boss gives an Epic piece of its own set when freed (and its set can drop
-afterwards), jobs and quests pay pieces, beating Vesper's time over the Sky Rings pays an Epic, and 32 old chests are
+afterwards), jobs and quests pay pieces, beating Vesper's time over the Sky Rings pays an Epic, and 34 old chests are
 hidden in the three ages (12 in the forest, 10 in the isles, 10 in the city; the Armor page has a riddle for each).
 
 The Armor page (G, or from the Bag) shows the bean in what it wears, the four slots, the totals and set bonuses,

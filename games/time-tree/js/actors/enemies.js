@@ -111,7 +111,7 @@ export class Enemy {
     if (!this.alive || this.state === 'dying') return false;
     if (this.K.armor) dmg = Math.max(1, Math.round(this.K.armor(this, dmg)));
     this.lastDmg = dmg;
-    this.hp -= dmg; this.flash = 0.14; this.sqV -= 3 + Math.min(4, dmg * 0.08); this.aggro = true; this.lastHit = this.t;
+    this.hp -= dmg; this.flash = Math.max(this.flash, o.soft ? 0.05 : 0.13); this.sqV -= 3 + Math.min(4, dmg * 0.08); this.aggro = true; this.lastHit = this.t;
     const push = (o.knock ?? 4) / (this.kind === 'brute' ? 4 : this.kind === 'thornback' ? 2 : 1);
     if (dir) { this.vel.x += dir.x * push; this.vel.z += dir.z * push; }
     if (o.launch && this.kind !== 'brute') this.vel.y = o.launch;
@@ -296,7 +296,8 @@ export class Enemy {
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
     // flashing white when hit, glowing eyes before an attack
     if (this.flash > 0) this.flash -= dt;
-    const em = this.bodyMat.emissive; if (this.flash > 0) em.setRGB(1.6, 1.4, 1.8); else em.set(this.K.em || (this.kind === 'murkwisp' ? '#3c1070' : this.kind === 'thornback' ? '#2a0840' : '#3a0a5a')).multiplyScalar(this.kind === 'thornback' ? 0.4 : 0.5);
+    const em = this.bodyMat.emissive; em.set(this.K.em || (this.kind === 'murkwisp' ? '#3c1070' : this.kind === 'thornback' ? '#2a0840' : '#3a0a5a')).multiplyScalar(this.kind === 'thornback' ? 0.4 : 0.5);
+    if (this.flash > 0) { const k = Math.min(1, this.flash / 0.13); em.r += 1.5 * k; em.g += 1.3 * k; em.b += 1.7 * k; }
     const warn = st === 'windup' ? 1.6 + Math.sin(this.st * 30) * 0.4 : 1;
     for (const e of this.eyes) e.scale.set(warn, 0.6 * warn, 0.5);
   }

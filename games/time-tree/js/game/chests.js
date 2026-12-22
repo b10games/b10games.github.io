@@ -1,4 +1,4 @@
-// Hidden chests: old chests tucked away in all three ages, each with a piece of armour inside. Twelve in the
+// Hidden chests: old chests tucked away in all three ages, each with a piece of armour inside. Fourteen in the
 // Magic Forest, ten in the Sky Isles and ten in Neon City, in the places worth going out of the way for (the
 // foot of Silverfall, the spring high in the peaks, the Highest Roost, the end of Arcade Pier, roofs the
 // grav-lifts reach). Each age builds its chests in its own style: roots and brass in the forest, white stone
@@ -26,7 +26,9 @@ export const CHESTS = {
     { id: 'f-ring', hint: 'behind the standing stones of the Antler Ring', x: -962, z: 312, rarity: 'uncommon' },
     { id: 'f-farm', hint: 'in Thistledown\'s old orchard', x: -560, z: -700, rarity: 'uncommon' },
     // up in the Firstday Oak (only there once Orin's acorn has been planted in Year 0: game/threads.js)
-    { id: 'f-oak', hint: 'in the Acorn Loft, high in the oldest oak of Whisperwood', oak: true, rarity: 'epic' }
+    { id: 'f-oak', hint: 'in the Acorn Loft, high in the oldest oak of Whisperwood', oak: true, rarity: 'epic' },
+    // on the step in the Keepers' hall (only there once the thirteen gems have opened its door: game/vault.js)
+    { id: 'f-vault', hint: 'behind a door with thirteen gems, that opens for two other ages', keep: true, rarity: 'legendary' }
   ],
   sky: [
     { id: 's-roost', hint: 'on the Highest Roost, nearest the stars', isle: 'roost', a: 2.2, f: 0.55, rarity: 'epic' },
@@ -122,13 +124,15 @@ export class Chests {
   sync(id) {
     for (const K of this.byEra[id] || []) {
       // the oak's chest is only there once the oak has grown
-      if (K.c.oak) { const on = !!this.app.prog.flags.oakPlanted; K.hidden = !on; K.g.visible = on; if (K.col) K.col.off = !on; }
+      // (and the Keepers' once their door is open)
+      if (K.c.oak || K.c.keep) { const on = !!this.app.prog.flags[K.c.oak ? 'oakPlanted' : 'vaultOpen']; K.hidden = !on; K.g.visible = on; if (K.col) K.col.off = !on; }
       const o = !!(this.S.opened && this.S.opened['chest-' + K.c.id]); K.open = o ? 1 : 0; K.hinge.rotation.x = o ? -1.95 : 0; K.inner.visible = o; K.gl.visible = !o; }
   }
   // where a chest stands: a flat, dry spot near the one asked for, clear of walls, trees and rocks
   spot(E, c) {
     // the Acorn Loft: on the platform, against the trunk, facing out
     if (c.oak) { const L = E.oak && E.oak.loft; if (!L) return null; const ox = Math.cos(L.a), oz = Math.sin(L.a); return { x: L.x - ox * 2.2, y: L.y, z: L.z - oz * 2.2, face: Math.atan2(ox, oz) }; }
+    if (c.keep) return E.keep ? Object.assign({}, E.keep.chestAt) : null;
     let x0 = c.x, z0 = c.z, top = 9999, want = null;
     if (c.isle) { const I = E.T.ISLANDS.find(I => I.id === c.isle); if (!I) return null; x0 = I.x + Math.cos(c.a) * I.r * c.f; z0 = I.z + Math.sin(c.a) * I.r * c.f; }
     if (c.lift !== undefined) {

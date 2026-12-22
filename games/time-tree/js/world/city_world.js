@@ -11,6 +11,7 @@ import { THREE, U, NCORR, clamp, smooth } from '../core/engine.js';
 import { makeNoise } from '../core/noise.js';
 import * as T from './city_terrain.js';
 import { cityRules, clearAt, keepClear } from './city_layout.js';
+import { placeRests, restWishes } from './rest_spots.js';
 import { OAK } from './oak.js';
 import { TerrainLOD } from './terrainlod.js';
 import { Water } from './water.js';
@@ -61,6 +62,7 @@ export class CityEra {
     keepClear(1410, P.station.z, 96); keepClear(P.arena.x, P.arena.z, 100);
     keepClear(P.subway.x, P.subway.z, 22); keepClear(P.spring.x, P.spring.z, 34);
     clearAt(P.arena.x, P.arena.z, 92, false);
+    for (const w of restWishes('city')) keepClear(w.x, w.z, 17);   // (an empty lot for each of the sleeping weapons)
     keepClear(OAK.x, OAK.z, 50); clearAt(OAK.x, OAK.z, 66, false); clearAt(OAK.x, OAK.z, 34, true);   // the Firstday Oak in Rootwood Park (world/oak.js)
     progress(0.02, 'Laying the streets');
     this.terrainMat = cityGroundMat();
@@ -109,6 +111,7 @@ export class CityEra {
     this.lifts = buildLifts(scene, this.city.plan, [this.station.lift]);
     // a Heartline Relay in every district (before the park is planted, so its trees keep away)
     this.relays = buildRelays(this, ZONES);
+    this.rests = placeRests(this, 'city', clearAt, null, Object.values(this.relays).map(R => [R.x, R.z, 40]));
     await frame();
     // Rootwood Park
     progress(0.52, 'Planting Rootwood Park');

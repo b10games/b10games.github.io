@@ -117,8 +117,8 @@ export const LINES = {
   fen_1: { t: 'Forty years I\'ve fished this river and never once lost my *lucky lure*. Then this morning a *Murkwisp*, glowing like a bad dream, snatched it right off my line.', n: 'fen_2' },
   fen_2: { t: 'Flew off towards *Lake Glimmer*, it did. East, over the bridge.', c: [{ t: 'I\'ll get it back for you.', n: 'fen_3' }, { t: 'Maybe it\'s time for a new lure?', n: 'fen_2b' }] },
   fen_2b: { t: 'A NEW lure? Hah! You young beans. That lure has caught forty years of supper.', c: [{ t: 'All right, I\'ll get it back.', n: 'fen_3' }, { t: 'Good luck with the fish.' }] },
-  fen_3: { t: 'You would? Bless your sprout. Mind the lake\'s east shore; wisps love the shimmer on the water.', do: g => Q(g).start('lure') },
-  fen_wait: { t: 'Wisps love the shimmer on Lake Glimmer. East over the bridge, then follow the road down to the shore.' },
+  fen_3: { t: 'You would? Bless your sprout. Look along the lake\'s *north-west shore*. Wisps love the shimmer on the water.', do: g => Q(g).start('lure') },
+  fen_wait: { t: 'Wisps love the shimmer on Lake Glimmer. East over the bridge, down the road to the shore, then north along the water. One of them will have something *copper* dangling under it.' },
   fen_done: { t: 'My lure! Look at it, still shiny. Here, take this. Found it inside a fish once. Don\'t ask.', do: g => { take(g, 'lure'); Q(g).advance('lure', 'back'); } },
   fen_idle: { t: g => ['The river\'s been running strange. Yesterday it ran a little *uphill*. Only for a moment. I\'m old, Sprig, but I\'m not that old.', 'My grandfather said the lake hides a door at the bottom. A door to *when*, not where. Hah. Fishermen\'s tales.', 'Best bait in the valley? Honey bread. Don\'t tell Marigold.'][Math.floor(g.t / 30) % 3] },
   // ---------- Hazel ----------

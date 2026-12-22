@@ -53,12 +53,12 @@ export const QUESTS = {
   // ---------- jobs around the village ----------
   lanterns: { kind: 'side', title: 'Lantern Lights', giver: 'hazel', desc: 'Hazel needs fresh glowcaps for the Sleepy Acorn\'s lanterns before Lantern Night.',
     steps: [
-      { id: 'find', text: g => `Gather glowcaps in Whisperwood or the fen (${Math.min(5, g.prog.items.glowcap || 0)}/5)`, where: at(-560, 600), check: g => (g.prog.items.glowcap || 0) >= 5 },
+      { id: 'find', text: g => `Gather glowcaps in Whisperwood or the fen (${Math.min(5, g.prog.items.glowcap || 0)}/5)`, where: g => (g.gather && g.gather.nearest('glowcap')) || [-560, 600], check: g => (g.prog.items.glowcap || 0) >= 5 },
       { id: 'back', text: 'Bring the glowcaps to *Hazel* at the inn', where: npc('hazel') }
     ], reward: { amber: 30, items: { honeybread: 2 } } },
   lure: { kind: 'side', title: 'Fennick\'s Big Catch', giver: 'fennick', desc: 'A Murkwisp stole Old Fennick\'s lucky lure and flew off towards Lake Glimmer.',
     steps: [
-      { id: 'find', text: 'Get the lucky lure back from the wisps by *Lake Glimmer*', where: at(600, 430), check: g => (g.prog.items.lure || 0) > 0 },
+      { id: 'find', text: 'Get the lucky lure back from the wisps by *Lake Glimmer*', where: g => (g.carriers && g.carriers.where('lure')) || [600, 430], check: g => (g.prog.items.lure || 0) > 0 },
       { id: 'back', text: 'Give the lure back to *Old Fennick*', where: npc('fennick') }
     ], reward: { amber: 25, items: { starshell: 1 } } },
   hides: { kind: 'side', title: 'Bramble\'s Bellows', giver: 'bramble', desc: 'The smithy\'s bellows are torn. Thornback hide would patch them.',
