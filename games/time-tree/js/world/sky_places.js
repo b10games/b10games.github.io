@@ -301,8 +301,8 @@ export function buildAerie(scene, cols, fx) {
   const mk = (g, m, sh = true) => { const o = new THREE.Mesh(g, m); o.castShadow = sh; o.receiveShadow = true; root.add(o); return o; };
   mk(merge(wall), worldMat({ vc: true, wrap: 0.45, rim: 0.3 }));
   mk(merge(roof), worldMat({ vc: true, wrap: 0.5 }));
-  mk(merge(wood.map(g => g.attributes.color ? g : tint(g, '#8a6040'))), worldMat({ vc: true, wrap: 0.4 }));
-  mk(merge(cloth), worldMat({ vc: true, wrap: 0.6, double: true, wind: 0.15, windH: 8 }), false);
+  mk(merge(wood.map(g => g.attributes.color ? g : tint(g, '#8a6040'))), worldMat({ vc: true, wrap: 0.4, see: true }));
+  mk(merge(cloth), worldMat({ vc: true, wrap: 0.6, double: true, wind: 0.15, windH: 8, see: true }), false);
   mk(merge(stoneP.map(g => g.attributes.color ? g : tint(g, '#efe6d2'))), worldMat({ vc: true, wrap: 0.35 }));
   mk(merge(glass.map(g => glowAttr(tint(g, '#ffd98a'), 0.45))), worldMat({ vc: true, glow: true, wrap: 0.5 }), false);
   for (const M of mills) root.add(M.hub);

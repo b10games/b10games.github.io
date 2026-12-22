@@ -15,7 +15,7 @@ export class Cinema {
     this.total = this.shots.reduce((s, x) => s + x.dur, 0); this.t = 0; this.i = -1; this.done = false; this.keepHud = !!o.keepHud;
     this.bars = o.bars !== false; this.noSkip = !!o.noSkip; this.bound = o.bound;
     // the music follows the film: o.mood is one of the music's moods (an event can change it as the film goes on)
-    this.film = true; this.mood = o.mood || 'film';
+    this.film = true; this.mood = o.mood || 'film'; this.see = !!o.see;   // (see: strings and leaves right in front of the camera dissolve, as they do in play)
   }
   start() {
     const app = this.app;
@@ -23,6 +23,7 @@ export class Cinema {
     if (this.bars) $('bars').classList.add('on');
     if (!this.keepHud) app.hud.root.classList.add('talking', 'cine');
     app.hud.prompt(null);
+    { const bn = $('banner'); if (bn) bn.classList.remove('on'); clearTimeout(app._bannerWait); }   // (a place's name doesn't lie over the film)
     this.cap = $('caption'); this.capShown = null;
     this.from = app.camera.position.clone(); this.fromLook = app.camera.position.clone().add(app.camera.getWorldDirection(new V()).multiplyScalar(8));
     this.fov0 = app.camera.fov;
@@ -86,6 +87,23 @@ export class Cinema {
     const P = app.player; app.cam.snap(P.pos, app.cam.yaw);
     if (this.onEnd) this.onEnd(skipped);
   }
+}
+
+// A film that can happen anywhere (round a friend you have just called, say) looks for a free view first.
+// How much stands between two points: 0 is a clear view, 1 is all wall. (The last bit, by the one looked at, doesn't count.)
+const _p = new V(), _near = [];
+export function inTheWay(app, from, to, pad = 0.3) {
+  const E = app.era, C = E.cols, n = Math.max(6, Math.ceil(from.distanceTo(to) / 0.35)); let hit = 0;
+  for (let i = 0; i < n * 0.84; i++) {
+    _p.lerpVectors(from, to, i / n); let b = E.solidAt ? E.solidAt(_p.x, _p.y, _p.z) : _p.y < E.groundAt(_p.x, _p.z);
+    if (!b && C) for (const c of C.near(_p.x, _p.z, _near)) if (!C.dyn.includes(c) && _p.y > c.y0 - 0.1 && _p.y < c.y1 + 0.1 && C.over(c, _p.x, _p.z, pad)) { b = true; break; }
+    if (b) hit++;
+  }
+  return hit / n;
+}
+// the first of these views ([[pos, look], …] each: the start and the end of a shot) with nothing in its way, or the least
+export function freest(app, views) {
+  let best = views[0], bd = 1e9; for (const v of views) { let h = 0; for (const [a, b] of v) h += inTheWay(app, a, b); if (h < bd - 1e-6) { bd = h; best = v; } if (h === 0) break; } return best;
 }
 
 // a big name across the middle of the screen (a boss, the game's title); null hides it

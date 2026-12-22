@@ -184,6 +184,8 @@ export function patchWorld(sh, o) {
       gw.xz += gdp / max(gdd, 0.001) * gpush * ghk * 0.6; gw.y -= gpush * ghk * 0.3;
       float gfd = length(ttIP.xz - cameraPosition.xz);
       float gfk = (1. - smoothstep(uLod.w * 0.7, uLod.w, gfd));
+      // (and close to the camera, when it is down in the grass: nobody plays with a face full of straw)
+      gfk *= smoothstep(1.2, 3., length(ttIP + vec3(0., 0.6, 0.) - cameraPosition));
       gw = mix(ttIP, gw, gfk);
       vec4 mvPosition = viewMatrix * vec4(gw, 1.);
       gl_Position = projectionMatrix * mvPosition;`);

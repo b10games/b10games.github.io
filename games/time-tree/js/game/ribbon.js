@@ -7,12 +7,12 @@
 // the knot, the square in the city) and gives the things to look at and talk to. The places are in
 // world/dragon_sites.js, the far dragons in world/dragon_flock.js, the bodies in actors/elder.js, the words and the
 // quest in ribbon_story.js. Threads (threads.js) owns this.
-import { THREE, clamp, damp, lerp, smooth, rand, TAU, worldMat } from '../core/engine.js';
+import { THREE, clamp, damp, dampAngle, wrapAngle, lerp, smooth, rand, TAU, worldMat } from '../core/engine.js';
 import { Elder, Grandchild } from '../actors/elder.js';
 import { COATS } from '../actors/dragon_model.js';
 import { Flock, roundPath } from '../world/dragon_flock.js';
 import { forestSite, citySite, strips } from '../world/dragon_sites.js';
-import { Cinema, titleCard } from './cinema.js';
+import { Cinema, titleCard, freest } from './cinema.js';
 import { SPOT, wantsTie, hookRibbonTalk } from './ribbon_story.js';
 
 const V = THREE.Vector3, PI = Math.PI, _a = new V(), _b = new V(), _c = new V();
@@ -178,20 +178,24 @@ export class Ribbon {
     const from = P.pos.clone(), gy = n.pos.y, strip = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.62, 1, 6), worldMat({ color: RED, double: true, wrap: 0.8, rim: 0.4 })); strip.visible = false; strip.castShadow = true; P.rig.hands[0].add(strip); strip.position.set(0, -0.26, 0.05);
     const stand = n.pos.clone().addScaledVector(f, 4.15).addScaledVector(sd, 1.25), at = (a, b, y) => stand.clone().addScaledVector(f, a).addScaledVector(sd, b).setY(gy + y), face = () => { const q = pick(); return Math.atan2(q.x - P.pos.x, q.z - P.pos.z); }; stand.y = app.era.groundAt(stand.x, stand.z); let yaw = P.yaw;
     const knot = () => { if (on) return; on = true; n.m.ribbon(RED); strip.visible = false; const q = pick(); app.fx.burst('gold', q.x, q.y, q.z, 26, 3, { up: 0.6 }); app.fx.ring('star', q.x, q.y, q.z, 0.3, 16, 4, { col: [3, 1.2, 0.8] }); app.bus.emit('ribbonTied'); };
-    new Cinema(app, { skipAfter: 1.4, mood: 'film', shots: [
+    // (Nimbus comes wherever you call it, so each picture looks for a side with no pillar in front: r metres away, that many degrees off Nimbus's nose, to the left)
+    const D = Math.PI / 180, side = (degs, r0, y0, l0, r1, y1, l1, turn = 0) => { const v = freest(app, degs.flatMap(a => [1, 0.72].map(q => [[at(Math.cos(a * D) * r0 * q, Math.sin(a * D) * r0 * q, y0), l0], [at(Math.cos((a + turn) * D) * r1 * q, Math.sin((a + turn) * D) * r1 * q, y1), l1]]))); return { from: v[0], to: v[1] }; };
+    const s1 = side([128, 112, 95, 142, 60, 33, 5], 3.2, 1.2, at(0, 0, 0.95), 2.6, 1.1, at(0, 0, 0.9), -9), s2 = side([74, 58, 90, 40, 104, 20, 0], 5.8, 1.7, at(-0.6, -0.4, 1.5), 4.6, 1.6, at(-0.8, -0.5, 1.3)), s5 = side([60, 42, 76, 24, 8, 90, -10], 7.4, 1.7, at(-1.2, -0.4, 2.2), 10.1, 2.9, at(-1.4, -0.4, 2.6));
+    const nose = (() => { const h = n.m.headWorld(new V()), p = q => new V(h.x + f.x * 5.2 + sd.x * q, h.y + 0.4, h.z + f.z * 5.2 + sd.z * q), c = [2.6, 0.6, 4.2, -1.4, 5.6, -3].map(q => [[p(q), h], [p(q - 1), h]]), v = freest(app, c); return [2.6, 0.6, 4.2, -1.4, 5.6, -3][c.indexOf(v)]; })();
+    new Cinema(app, { skipAfter: 1.4, mood: 'film', see: true, shots: [
       // a strip off the end of the scarf
-      { dur: 3.0, fov: 40, ease: 'inOut', from: [at(3.1, 2.0, 1.25), at(0, 0, 0.95)], to: [at(2.4, 1.5, 1.15), at(0, 0, 0.9)] },
+      { dur: 3.0, fov: 44, ease: 'inOut', from: s1.from, to: s1.to },
       // the great head comes down
-      { dur: 3.2, fov: 46, ease: 'inOut', from: [at(1.6, 5.6, 1.7), at(-0.6, -0.4, 1.5)], to: [at(0.9, 4.4, 1.6), at(-0.8, -0.5, 1.3)] },
+      { dur: 3.2, fov: 46, ease: 'inOut', from: s2.from, to: s2.to },
       // the knot, close by
       { dur: 2.2, fov: 34, cam: k => { const q = pick(); return [q.clone().addScaledVector(sd, 3.3 - k * 0.4).addScaledVector(f, 1.2).add(new V(0, 0.9, 0)), q.clone().add(new V(0, -0.12, 0))]; } },
       // Nimbus tries to see it
-      { dur: 3.0, fov: 40, cam: k => { const h = n.m.headWorld(_a); return [new V(h.x + f.x * 5.2 + sd.x * (2.6 - k), h.y + 0.4, h.z + f.z * 5.2 + sd.z * (2.6 - k)), h.clone().add(new V(0, 0.25, 0))]; } },
-      { dur: 3.8, fov: 48, ease: 'inOut', from: [at(3.6, 6.4, 1.7), at(-1.2, -0.4, 2.2)], to: [at(5.4, 8.6, 2.9), at(-1.4, -0.4, 2.6)] }
+      { dur: 3.0, fov: 40, cam: k => { const h = n.m.headWorld(_a); return [new V(h.x + f.x * 5.2 + sd.x * (nose - k), h.y + 0.4, h.z + f.z * 5.2 + sd.z * (nose - k)), h.clone().add(new V(0, 0.25, 0))]; } },
+      { dur: 3.8, fov: 48, ease: 'inOut', from: s5.from, to: s5.to }
     ], captions: [{ at: 6.3, until: 8.6, text: '"So I can find you."', cls: 'story' }],
-    events: [{ at: 1.5, must: true, fn: () => { torn = true; strip.visible = true; app.bus.emit('clothRip'); const q = P.pos; for (let i = 0; i < 9; i++) app.fx.one('petal', q.x + rand(-0.2, 0.2), q.y + 0.8, q.z + rand(-0.2, 0.2), rand(-1, 1), rand(0, 1.4), rand(-1, 1), { col: [1.6, 0.25, 0.18], life: 1 }); } }, { at: 3.2, fn: () => n.voice('coo') }, { at: 7.3, must: true, fn: knot }, { at: 9.0, fn: () => n.voice('chirp', { pitch: 3 }) }, { at: 10.6, fn: () => { n.gesture('proud'); n.voice('joy'); P.cheerT = 1.4; } }, { at: 11.7, fn: () => { titleCard('A THREAD OF TIME', 'A STRIP OF RED', 'Tied in Year 0 · it has a long way to go', 3200, 'thread'); app.bus.emit('threadTied'); } }],
+    events: [{ at: 1.5, must: true, fn: () => { torn = true; strip.visible = true; app.bus.emit('clothRip'); const q = P.pos; for (let i = 0; i < 9; i++) app.fx.one('petal', q.x + rand(-0.2, 0.2), q.y + 0.8, q.z + rand(-0.2, 0.2), rand(-1, 1), rand(0, 1.4), rand(-1, 1), { col: [1.6, 0.25, 0.18], life: 1 }); } }, { at: 3.2, fn: () => n.voice('coo') }, { at: 7.3, must: true, fn: knot }, { at: 9.0, fn: () => n.voice('chirp', { pitch: 3 }) }, { at: 10.6, fn: () => { n.gesture('proud'); n.voice('joy'); P.cheerT = 1.4; } }, { at: 11.7, fn: () => { titleCard('A THREAD OF TIME', 'A STRIP OF RED', 'Tied in Year 0 · it has a long way to go', 3200, 'thread low'); app.bus.emit('threadTied'); } }],
     update: (dt, t) => {
-      const wk = smooth(0, 0.9, t); P.pos.lerpVectors(from, stand, wk); P.pos.y = app.era.groundAt(P.pos.x, P.pos.z); P.vel.set(0, 0, 0); yaw = face(); P.yaw = yaw; bow = damp(bow, t > 3.0 && t < 8.3 ? 1 : 0, 2.4, dt); tilt = damp(tilt, t > 8.7 && t < 10.5 ? Math.sin(t * 3.2) * 0.32 : 0, 6, dt); eyes = damp(eyes, t > 8.5 && t < 10.6 ? 1 : 0, 5, dt); n.look = t > 10.6 ? 'hero' : null;
+      const wk = smooth(0, 0.9, t); P.pos.lerpVectors(from, stand, wk); P.pos.y = app.era.groundAt(P.pos.x, P.pos.z); P.vel.set(0, 0, 0); { const c = s1.from[0], out = Math.atan2(c.x - P.pos.x, c.z - P.pos.z), d = wrapAngle(out - face()); yaw = t < 2.3 ? face() + clamp(d, -2.3, 2.3) * 0.8 : face(); } P.yaw = dampAngle(P.yaw, yaw, 7, dt); bow = damp(bow, t > 3.0 && t < 8.3 ? 1 : 0, 2.4, dt); tilt = damp(tilt, t > 8.7 && t < 10.5 ? Math.sin(t * 3.2) * 0.32 : 0, 6, dt); eyes = damp(eyes, t > 8.5 && t < 10.6 ? 1 : 0, 5, dt); n.look = t > 10.6 ? 'hero' : null;
       if (strip.visible) { strip.rotation.z = Math.sin(t * 5) * 0.16; strip.rotation.x = Math.sin(t * 3.3) * 0.14; }
       const u = clamp((t - 6.2) / 0.5, 0, 1) * (1 - clamp((t - 7.7) / 0.5, 0, 1)), tug = Math.sin(t * 15) * 0.05 * (t < 7.3 ? 1 : 0), pull = t < 1.5 ? smooth(0.6, 1.3, t) : 0; P.pose = t < 2.0 ? { h0: new V(-0.12 - pull * 0.1, 0.84 - pull * 0.05, 0.36 + pull * 0.1), h1: new V(0.13, 0.86, 0.33), lean: 0.12 } : u > 0 ? { h0: new V(-0.13, lerp(0.8, 1.32, u) + tug, lerp(0.35, 0.42, u)), h1: new V(0.13, lerp(0.8, 1.32, u) - tug, lerp(0.35, 0.42, u)), lean: -0.16 * u } : t < 6.2 ? { h0: new V(-0.2, 0.82, 0.38), h1: new V(0.22, 0.7, 0.25), lean: -0.05 } : null;
     },

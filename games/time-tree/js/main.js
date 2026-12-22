@@ -279,7 +279,7 @@ class App {
     const inPlay = this.state === 'play' || this.state === 'talk' || this.state === 'cine' || (this.state === 'menu' && this.journal.from !== 'title');
     const focus = inPlay ? this.player.pos : cam.position;
     if (inPlay) U.uPlayer.value.copy(this.player.pos); else U.uPlayer.value.set(0, -999, 0);
-    U.uSee.value = this.state === 'play' ? 1 : 0;
+    U.uSee.value = this.state === 'play' || (this.director && this.director.see) ? 1 : 0;
     this.sky.update(this.state === 'menu' ? 0 : dt, cam, focus);   // (time stands still while the journal is open)
     this.era.update(dt, cam, focus);
     // drifting things around the camera (the player later)
@@ -354,7 +354,7 @@ class App {
     if (this.explT <= 0) { this.explT = 0.5; this.explore.mark(P.pos.x, P.pos.z, P.pos.y - this.era.T.height(P.pos.x, P.pos.z) > 25 ? 320 : 200); }
     // the region's name
     this.regT = (this.regT || 0) - dt;
-    if (this.regT <= 0) {
+    if (this.regT <= 0 && !this.director) {   // (a film has its own words: the place is named when it is over)
       this.regT = 0.5;
       const id = this.era.regionName(P.pos.x, P.pos.z);
       if (id !== this.regionId) {

@@ -494,7 +494,7 @@ export class Town {
       v.update(dt, hero, d < 95);
       // say something when Sprig walks past
       v.barkT -= dt;
-      if (barks && v.talkable && v.barkT <= 0 && !v.talking && Math.hypot(hero.x - v.pos.x, hero.z - v.pos.z) < 6.5) {
+      if (barks && v.talkable && v.barkT <= 0 && !v.talking && !this.app.director && Math.hypot(hero.x - v.pos.x, hero.z - v.pos.z) < 6.5) {
         const line = barks(v); if (line) { this.say(v, line); v.barkT = 40 + Math.random() * 40; } else v.barkT = 10;
       }
     }
@@ -503,7 +503,7 @@ export class Town {
     for (const v of this.people) {
       if (!v.bubble) continue;
       v.bubbleT -= dt;
-      if (v.bubbleT <= 0 || !v.shown || this.app.state === 'talk') { v.bubble.remove(); v.bubble = null; continue; }
+      if (v.bubbleT <= 0 || !v.shown || this.app.state === 'talk' || this.app.director) { v.bubble.remove(); v.bubble = null; continue; }   // (nobody talks through a film)
       q.set(v.pos.x, v.pos.y + 1.75 * (v.rig.o.scale || 1) + 0.25, v.pos.z).project(cam);
       const vis = q.z < 1 && Math.abs(q.x) < 1.1 && Math.abs(q.y) < 1.1;
       v.bubble.style.display = vis ? '' : 'none';
