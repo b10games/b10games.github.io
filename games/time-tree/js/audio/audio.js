@@ -420,7 +420,7 @@ class Music {
     const g = this.ctx.createGain(); g.gain.value = vol; src.connect(g); g.connect(part ? this.parts[part] : this.A.mus); src.start(t);
   }
   tick(t, s, bar) {
-    const mood = this.mood, M = MOODS[mood], prog = PROG[mood] || PROG.day, mix = M.mix;
+    const mood = this.mood, M = MOODS[mood], prog = PROG[mood] || PROG.day, mix = M.mix; if (M.stop !== undefined && bar * 16 + s > M.stop) return;      // (M.stop: this is its last note)
     // (M.from: the song starts in this bar. 'G|A' in the chords: half a bar of each)
     const tb = bar - (M.from || 0), names = prog[tb < 0 ? 0 : tb % prog.length].split('|'), two = names.length > 1, C = chord(names[two && s >= 8 ? 1 : 0]), sp = 60 / this.bpm / 4, barLen = sp * 16, hold = two ? barLen / 2 : barLen;
     const on = (p) => (mix[p] || 0) > 0.01;

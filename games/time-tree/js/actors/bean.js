@@ -41,6 +41,13 @@ function bodyGeo(c1, c2, fine) {
   return g;
 }
 
+// an open mouth, with a tongue in it (one shape for everybody; it is as big as 1, and lies flat against the face)
+let GAPE = null;
+function gape() {
+  if (!GAPE) { const lip = new THREE.CircleGeometry(1, 20, Math.PI, Math.PI), T = new THREE.Shape(), a = 0.5; T.absarc(0, 0, 0.9, Math.PI + a, TAU - a, false); T.quadraticCurveTo(0, -0.14, -0.9 * Math.cos(a), -0.9 * Math.sin(a)); const tongue = new THREE.ShapeGeometry(T, 12); tongue.translate(0, 0, 0.004); GAPE = { geo: merge([tint(lip, '#571427'), tint(tongue, '#f0697c')]), mat: worldMat({ vc: true, wrap: 0.7 }) }; GAPE.geo.userData.keep = true; }
+  const m = new THREE.Mesh(GAPE.geo, GAPE.mat); m.position.set(0, 0.645, 0.429); m.rotation.x = -0.045; m.visible = false; return m;
+}
+
 // o: { body, belly, scarf, boots, leaf, eye, scale, hero }
 export class BeanRig {
   constructor(o = {}) {
@@ -74,7 +81,7 @@ export class BeanRig {
     }
     // mouth and cheeks
     const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.013, 6, 14, Math.PI), new THREE.MeshBasicMaterial({ color: '#4a1f2a' }));
-    mouth.position.set(0, 0.63, 0.405); mouth.rotation.set(-0.25, 0, Math.PI); this.face.add(mouth); this.mouth = mouth;
+    mouth.position.set(0, 0.63, 0.405); mouth.rotation.set(-0.25, 0, Math.PI); this.face.add(mouth); this.mouth = mouth; this.gape = gape(); this.face.add(this.gape); this.laugh = 0;
     const cheekM = new THREE.MeshBasicMaterial({ color: '#ff8fa3', transparent: true, opacity: 0.55, depthWrite: false });
     for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CircleGeometry(0.05, 14), cheekM); c.position.set(s * 0.255, 0.665, 0.33); c.rotation.y = s * 0.62; c.scale.set(1.2, 0.8, 1); this.face.add(c); }
     // the leaf sprout
@@ -230,6 +237,8 @@ export class BeanRig {
     // (talk: 0 .. 1, somebody who is saying something right now: the mouth goes, and the whole bean with it)
     const tk = this.talk > 0 ? this.talk * (0.35 + 0.65 * Math.abs(Math.sin(t * 10.3) * Math.sin(t * 6.1 + 1))) : 0;
     this.mouth.scale.y = mode === 'cheer' ? 1.8 : (mode === 'dash' || this.flash > 0) ? -0.6 : 1 + tk * 1.7; this.mouth.scale.x = 1 - tk * 0.22;
+    // (laugh: 0 .. 1. Whoever talks, laughs or cheers really opens it)
+    const op = Math.max(tk > 0.12 ? tk : 0, this.laugh, mode === 'cheer' ? 0.7 + 0.2 * Math.sin(t * 9) : 0); this.gape.visible = op > 0.05; this.mouth.visible = op <= 0.05; if (this.gape.visible) this.gape.scale.set(0.05 + 0.024 * op, 0.022 + 0.082 * op, 1);
     // a red flash when hurt
     if (this.flash > 0) { this.flash -= dt; this.bodyMat.emissive.setRGB(1.2 * this.flash / 0.3, 0.1, 0.1); } else this.bodyMat.emissive.setRGB(0, 0, 0);
     this.root.updateMatrixWorld(true);

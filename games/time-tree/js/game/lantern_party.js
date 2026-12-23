@@ -77,6 +77,8 @@ export class Party {
   }
   // Nimbus, where there is room for a dragon to lie
   nimHome() { const n = this.nim; n.path = null; n.air = false; n.state = 'idle'; n.vel.set(0, 0, 0); n.place(DRAGON.x, this.at(DRAGON.x, DRAGON.z), DRAGON.z, DRAGON.yaw); n.mood = 'lie'; }
+  // the great ones are where they belong (a film had them somewhere else)
+  greats() { this.aegis.at(AEGIS.x, this.at(AEGIS.x, AEGIS.z), AEGIS.z, AEGIS.yaw).pose('stand', { headPitch: 0.16, eye: 1.2, gone: 1, shieldUp: 0 }); this.herd(true); if (this.nim) this.nimHome(); }
   // Glimmerhorn, where the children can reach him (the real one, if he is free)
   herd(on) {
     const B = this.E.sys.boss, y = this.at(STAG.x, STAG.z); if (this.stag) { this.stag.show(on).at(STAG.x, y, STAG.z, STAG.yaw).pose('bend', { neckPitch: 0.5 }, true); return; } if (!B || !B.freed || !on) return; const R = this.app.riding; if (R && (R.on || R.calling)) return; B.pos.set(STAG.x, y, STAG.z); B.yaw = STAG.yaw;

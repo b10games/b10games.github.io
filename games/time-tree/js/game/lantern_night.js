@@ -32,7 +32,7 @@ function begin(app, party) { app.sky.time = 20.5; app.sky.apply(); hero(app, 176
 // ---------- they come ----------
 // who comes out of the Door, when, and where they stop: a metres in front of it, b to the side
 const WALK = [['orin', 0.1, 12.0, -0.62], ['skye', 0.4, 13.6, -2.4], ['vela', 0.9, 11.9, -3.1], ['vesper', 1.4, 11.9, 0.72], ['pixel', 1.8, 13.8, 2.5], ['lio', 2.2, 13.2, -4.6], ['rook', 2.6, 12.0, 3.4], ['wren', 2.9, 9.6, -6.0], ['juno', 3.3, 13.0, 5.4], ['quill', 3.8, 7.0, 4.4], ['cf3', 4.4, 6.0, -1.9], ['cf4', 4.5, 5.7, -1.0]];
-function guests(app, party, next, H) {
+export function guests(app, party, next, H) {
   const E = app.eras.forest, D = E.portal, T = party.town, g = party.at(150, 880), at = (a, b, y) => near(E, a, b, y), sq = (x, y, z) => v3(x, g + y, z), talk = { t: 0, who: '' }, fx = app.fx, rigs = {}; for (const id of ['vela', 'orin', 'vesper', 'quill', 'wren', 'juno', 'pixel', 'skye']) rigs[id === 'orin' ? 'young' : id] = party[id].rig;
   for (const id of ['rowan', 'hazel', 'pip', 'fennick']) { const v = T.find(id); if (v) rigs[id] = v.rig; }
   const UP = 4.8, IN = 10.44, SONG = 14.2, SEE = 19.4, HUM = 21.5, OLD = 24.1, WICK = 27.9, TRICK = 33.1, POST = 37.4, BOWL = 42.4, END = 50.0;      // (when each picture begins)
@@ -47,7 +47,7 @@ function guests(app, party, next, H) {
   const F = {}; for (const [id] of WALK) { F[id] = { x: D.x, z: D.z, hide: true, pose: { h0: null, h1: null, lean: 0, twist: 0, bob: 0 }, look: [0, 0] }; }
   const two = (...q) => pair(app, ...q), nood = bowl(); let slurp = 0;
   // the bowl goes from one to the other (drink: and up to the mouth)
-  const serve = (v, drink) => { v.rig.root.add(nood); if (v.tool) v.tool.visible = false; slurp = 0; const h = { h0: v3(-0.19, 0.42, 0.42), h1: v3(0.19, 0.42, 0.42), lean: 0, twist: 0, bob: 0 }; v.do = (t, dt) => { slurp += dt; const u = drink ? smooth(0.25, 0.6, slurp) * (1 - smooth(1.05, 1.35, slurp)) : -smooth(0.3, 0.9, slurp) * 0.4, y = 0.42 + Math.max(0, u) * 0.2, z = 0.44 - u * 0.05; h.h0.set(-0.19, y, z); h.h1.set(0.19, y, z); h.lean = -Math.max(0, u) * 0.16; nood.position.set(0, y - 0.05, z + 0.04); nood.rotation.x = -Math.max(0, u) * 0.75; if (Math.random() < dt * 5) { const p = nood.getWorldPosition(v3(0, 0, 0)); fx.one('mist', p.x, p.y + 0.25, p.z, 0, 0.35, 0, { life: 1.3, scale: 0.1, a: 0.5 }); } return h; }; };
+  const serve = (v, drink) => { v.rig.root.add(nood); if (v.tool) v.tool.visible = false; slurp = 0; const h = { h0: v3(-0.19, 0.42, 0.42), h1: v3(0.19, 0.42, 0.42), lean: 0, twist: 0, bob: 0 }; v.do = (t, dt) => { slurp += dt; const u = drink ? smooth(0.25, 0.6, slurp) * (1 - smooth(1.05, 1.35, slurp)) : -smooth(0.3, 0.9, slurp) * 0.4, y = 0.42 + Math.max(0, u) * 0.2, z = 0.44 - u * 0.05; h.h0.set(-0.19, y, z); h.h1.set(0.19, y, z); h.lean = -Math.max(0, u) * 0.16; nood.position.set(0, y - 0.05, z + 0.04); nood.rotation.x = -Math.max(0, u) * 0.75; if (Math.random() < dt * 4) { const p = nood.getWorldPosition(v3(0, 0, 0)); fx.one('mist', p.x + (Math.random() - 0.5) * 0.1, p.y + 0.2, p.z, 0, 0.3, 0, { life: 0.9, scale: 0.045, a: 0.2 }); } return h; }; };
   const eyes = (id, x, y) => { const v = T.find(id); if (v) v.eyes = x === null ? null : [x, y]; }, face = (id, yaw) => { const v = T.find(id); if (v) v.faceYaw = yaw; };
   roll(app, { mood: 'lanterns', skipAfter: 0.8, captions: w.captions,
     shots: clean(app, [
@@ -107,7 +107,8 @@ function guests(app, party, next, H) {
         party.glow = 0;
       } else {
         // (their light: the whole square, or something nearer)
-        if (t > HUM && t < OLD) { party.glow = 0; lamp(sq(144.6, 2.2, 876.6), 11, '#ffc27a', 1.7); } else if (t > BOWL) { party.glow = 0; lamp(sq(161.2, 2.3, 890.2), 12, '#ffc27a', 1.9); } else party.glow = 13;
+        const L = t > BOWL ? [161.0, 2.2, 888.6, 2.6] : t > POST ? null : t > TRICK ? [152.4, 2.3, 873.4, 2.3] : t > WICK ? [159.2, 2.3, 878.5, 2.3] : t > OLD ? [153.5, 2.4, 884.8, 2.5] : t > HUM ? [144.6, 2.2, 876.6, 1.9] : t > SONG ? [145.2, 2.3, 873.9, 2.3] : null;
+        party.glow = L ? 0 : 13; if (L) lamp(sq(L[0], L[1], L[2]), 13, '#ffc27a', L[3]);
         if (party.byte.film && t < TRICK) party.byte.film = null;
         // Halcyon, once across the whole picture
         const s = (t - IN + 0.4) / 4.4; party.birdFilm = s < 1; if (s < 1) party.bird.pose(s > 0.45 && s < 0.8 ? 'fly' : 'glide', { roll: 0.2 }).at(lerp(196, 92, s), g + lerp(17, 34, s * s), lerp(884, 822, s), Math.atan2(-104, -62));

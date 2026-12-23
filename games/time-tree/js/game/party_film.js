@@ -1,6 +1,6 @@
 // Small things that every film of Lantern Night needs: people who stand where the picture wants them, who hold a lantern
 // in both hands, and who step out of the way when they are in front of the camera.
-import { THREE, clamp, lerp, TAU } from '../core/engine.js';
+import { THREE, worldMat, clamp, lerp, TAU } from '../core/engine.js';
 import { stand } from './homecoming.js';
 
 const V = THREE.Vector3, v3 = (x, y, z) => new V(x, y, z);
@@ -34,8 +34,8 @@ export function held(v, l) {
 
 // a bowl of noodles from Lumen Row (with a little steam)
 export function bowl() {
-  const g = new THREE.Group(), M = (c, o) => new THREE.MeshLambertMaterial({ color: c, ...o }), add = (geo, m, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = true; g.add(q); return q; };
-  add(new THREE.LatheGeometry([[0.05, 0], [0.09, 0.012], [0.16, 0.07], [0.19, 0.15], [0.178, 0.15], [0.15, 0.08], [0.02, 0.03]].map(([x, y]) => new THREE.Vector2(x, y)), 20), M('#e8506a', { side: THREE.DoubleSide })); add(new THREE.CircleGeometry(0.168, 20).rotateX(-Math.PI / 2), M('#b8662a'), 0, 0.118, 0);
+  const g = new THREE.Group(), M = (c, o) => worldMat({ color: c, wrap: 0.5, ...o }), add = (geo, m, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = true; g.add(q); return q; };
+  add(new THREE.LatheGeometry([[0.05, 0], [0.09, 0.012], [0.16, 0.07], [0.19, 0.15], [0.178, 0.15], [0.15, 0.08], [0.02, 0.03]].map(([x, y]) => new THREE.Vector2(x, y)), 20), M('#f0566e', { double: true })); add(new THREE.CircleGeometry(0.168, 20).rotateX(-Math.PI / 2), M('#b8662a'), 0, 0.118, 0);
   const n = M('#ffe6a0'); for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.03 + (i % 3) * 0.034, q = add(new THREE.TorusGeometry(0.052 + (i % 4) * 0.012, 0.0125, 5, 14, 4.4), n, Math.cos(a) * r, 0.128 + (i % 3) * 0.012, Math.sin(a) * r); q.rotation.set(Math.PI / 2 + Math.sin(i) * 0.35, Math.cos(i * 2) * 0.3, a); }
   add(new THREE.SphereGeometry(0.04, 10, 8).scale(1, 0.6, 1), M('#ffffff'), 0.07, 0.145, 0.05); add(new THREE.SphereGeometry(0.022, 8, 6), M('#ffb03a'), 0.07, 0.163, 0.05); for (const x of [-0.012, 0.018]) { const s = add(new THREE.CylinderGeometry(0.0065, 0.0085, 0.4, 6), M('#6a3a22'), -0.1 + x, 0.21, -0.02); s.rotation.set(0.5, 0, 0.75 + x); }
   g.userData.free = () => { g.removeFromParent(); g.traverse(q => { if (q.isMesh) { q.geometry.dispose(); q.material.dispose(); } }); }; return g;

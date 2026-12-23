@@ -49,7 +49,7 @@ export function letGo(app, party, next, H) {
     [SEVEN + 0.6, SEVEN + 4.4, '', 'And for a while there were *seven*.']]);
   const rigs = { me: P.rig, young: or && or.rig }; for (const id of ['hazel', 'rowan', 'pip', 'skye', 'pixel']) if (C[id]) rigs[id] = C[id].rig;
   // his lantern: where it is at every moment after he has let it go
-  const eyeH = v3(152, g + 62, 903), lookH = v3(60, g + 78, 700), eyeS = v3(-118, Math.max(E.groundAt(-118, 668), 0) + 26, 668), dir7 = v3(Math.sin(KEEP7[0] * D2R) * Math.cos(KEEP7[1] * D2R), Math.sin(KEEP7[1] * D2R), -Math.cos(KEEP7[0] * D2R) * Math.cos(KEEP7[1] * D2R)), start = v3(0, 0, 0), side = v3(0, 0, 0), fw = v3(0, 0, 0);
+  const eyeH = v3(152, g + 62, 903), lookH = v3(60, g + 78, 700), eyeS = v3(-176, Math.max(E.groundAt(-176, 668), 0) + 27, 668), dir7 = v3(Math.sin(KEEP7[0] * D2R) * Math.cos(KEEP7[1] * D2R), Math.sin(KEEP7[1] * D2R), -Math.cos(KEEP7[0] * D2R) * Math.cos(KEEP7[1] * D2R)), start = v3(0, 0, 0), side = v3(0, 0, 0), fw = v3(0, 0, 0);
   const his = (t, out) => {
     if (t < HIGH) { const u = t - LET; return out.set(start.x + Math.sin(u * 0.9) * 0.1, start.y + 1.05 * u + 0.12 * u * u - (1 - Math.exp(-u * 1.5)) * 0.4, start.z - u * u * 0.03); }
     if (t < STARS) { const u = (t - HIGH) / (STARS - HIGH), cam = app.camera; cam.getWorldDirection(fw); side.set(-fw.z, 0, fw.x).normalize(); return out.copy(cam.position).addScaledVector(fw, 2.7 + u * 0.8).addScaledVector(side, lerp(-1.35, -0.75, u) + Math.sin(t * 0.9) * 0.05).add(_q.set(0, lerp(-0.85, 0.72, u) + Math.sin(t * 0.7) * 0.04, 0)); }
@@ -82,7 +82,7 @@ export function letGo(app, party, next, H) {
       // and it goes up, with a word on it
       { dur: HIGH - LET, cam: (k, t) => { his(LET + t, _p); const u = smooth(0.4, 4.6, t); const a = 0.22 + 2.6 * smooth(0.7, 5.1, t), R = 2.05 + 0.35 * u; return [v3(_p.x + Math.sin(a) * R, _p.y - lerp(0.25, 0.62, u), _p.z - Math.cos(a) * R), v3(_p.x - Math.cos(a) * 0.35 * u, lerp(g + 0.92, _p.y + 0.1 + 0.25 * u, smooth(0, 0.8, t)), _p.z - Math.sin(a) * 0.35 * u)]; }, fov: 42 },
       { dur: STARS - HIGH, from: [eyeH, lookH], to: [eyeH.clone().add(v3(-3, 11, -6)), lookH.clone().add(v3(-20, 26, 0))], fov: 55, ease: (k) => k },
-      { dur: END - STARS, cam: (k, t) => { const u = smooth(0.8, 5.6, t), a = lerp(-5, -19.5, u) * D2R, e = lerp(6.5, 18.5, u) * D2R; return [v3(eyeS.x, eyeS.y + t * 0.25, eyeS.z), v3(eyeS.x + Math.sin(a) * Math.cos(e) * 100, eyeS.y + t * 0.25 + Math.sin(e) * 100, eyeS.z - Math.cos(a) * Math.cos(e) * 100)]; }, fov: 54 }
+      { dur: END - STARS, cam: (k, t) => { const u = smooth(0.8, 5.6, t), a = lerp(-3, -18, u) * D2R, e = lerp(6.5, 19, u) * D2R; return [v3(eyeS.x, eyeS.y + t * 0.25, eyeS.z), v3(eyeS.x + Math.sin(a) * Math.cos(e) * 100, eyeS.y + t * 0.25 + Math.sin(e) * 100, eyeS.z - Math.cos(a) * Math.cos(e) * 100)]; }, fov: 54 }
     ]),
     events: w.events.concat([
       { at: 0.01, fn: () => { app.audio.cue && app.audio.cue('starlight'); } },
@@ -93,7 +93,7 @@ export function letGo(app, party, next, H) {
       { at: BACK, fn: () => { party.birdFilm = true; } }, { at: HOLD, fn: () => { party.birdFilm = false; } },
       { at: LET, must: true, fn: (f, skipped) => { if (!or) return; or.l.root.getWorldPosition(start); sc.attach(or.l.root); or.free = true; if (!skipped) bus.emit('lanternUp', { p: start, i: 2 }); } },
       { at: HIGH, fn: () => { big(); S.t += 9; hero(app, 176, 940); if (party.nim) { const n = party.nim; n.fly([v3(300, g + 60, 860), v3(210, g + 84, 800), v3(140, g + 70, 760), v3(-40, g + 118, 560)], { dur: 9, calm: true }); } party.birdFilm = true; } },
-      { at: STARS, fn: () => { hero(app, -118, 700); camAt(app, eyeS, v3(eyeS.x + 5, eyeS.y + 9, eyeS.z - 99)); app.sky.time = 21.9; app.sky.apply(); } }, { at: SEVEN, fn: () => { bus.emit('starUp', { i: 5 }); } },
+      { at: STARS, fn: () => { hero(app, -176, 700); camAt(app, eyeS, v3(eyeS.x + 5, eyeS.y + 9, eyeS.z - 99)); app.sky.time = 21.9; app.sky.apply(); } }, { at: SEVEN, fn: () => { bus.emit('starUp', { i: 5 }); } },
       { at: END - 1.3, fn: () => veil('#0c0a24', { inn: 1.2 }) }
     ]),
     update: (dt, t, film) => {
