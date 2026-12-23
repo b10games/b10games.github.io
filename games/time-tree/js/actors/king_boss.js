@@ -19,14 +19,15 @@ import { meetFilm, bookFilm, friendsFilm, heartFilm, kneesFilm, say, sayTick } f
 import { titleCard } from '../game/cinema.js';
 
 const V = THREE.Vector3, PI = Math.PI, _a = new V(), _b = new V(), _c = new V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new V(), _e = new THREE.Euler();
-export const HP = 6400, POISE = 460, SCALE = 1.1, HERO_R = 29.6, BOSS_R = 23, WAKE_R = 26, KNEES = 7.2;
+export const HP = 11000, POISE = 560, SCALE = 1.1, HERO_R = 29.6, BOSS_R = 23, WAKE_R = 26, KNEES = 7.2;
 export const WARN = '#ffb04a', INK = '#c06bff';
-const ATTACK = { stay: 15, nib: 18, page: 13, whirl: 20, swipe: 19, stag: 24, bird: 26, ring: 14, beam: 20, hand: 17, pull: 24, word: 16, wall: 6 };
+// (somebody who has come this far wears armour that stops half of it)
+const ATTACK = { stay: 26, nib: 32, page: 23, whirl: 35, swipe: 33, stag: 44, bird: 46, ring: 25, beam: 34, hand: 28, pull: 44, word: 28, wall: 10 };
 // while he is like this a blow counts for more
 const OPEN = { tired: 1.12, stagger: 1.35, write: 1.2, open: 1.25 };
 // where his life stops until the next thing has happened: [phase 1, phase 2 before the friends, phase 2, phase 3 first wall, phase 3 second wall]
-const FLOOR = [0.66, 0.48, 0.33, 0.17, 0];
-export const START = { 1: 1, 2: 0.66, 3: 0.33 };
+const FLOOR = [0.66, 0.44, 0.3, 0.15, 0];
+export const START = { 1: 1, 2: 0.66, 3: 0.3 };
 const NN = 130;
 
 export class King {
@@ -70,7 +71,7 @@ export class King {
     // (he knows who it is)
     this.go('rise'); this.setWall(1); app.bus.emit('kingRise', { p: this.pos }); titleCard('KEEPER OF THE LAST EVENING', 'THE DARK KING', '', 2400);
   }
-  begin() { this.setWall(1); this.go('hover'); this.cool = 1.4; this.dress(); this.app.bus.emit('bossStart', { id: 'king' }); if (this.phase === 3) { this.hands.start(); this.keepers.rise(0); } }
+  begin() { this.setWall(1); this.go('hover'); this.cool = 1.4; this.spun = 2; this.dress(); this.app.bus.emit('bossStart', { id: 'king' }); if (this.phase === 3) { this.hands.start(); this.keepers.rise(0); } }
   // how he carries his things in each part of the fight
   dress() { const ph = this.phase; this.bookAt = ph === 1 ? 'read' : ph === 2 ? 'side' : 'floor'; this.book.want = ph === 2 ? 0 : 1; this.heartAt = ph === 3 ? 'hands' : 'chest'; this.quill.root.visible = true; }
   // Sprig fell: he sits down again and goes on writing, but what has been won is won
@@ -221,7 +222,7 @@ export class King {
         if (near < 0.85 && P.mode !== 'ko') { this.hurtHero('page', s.p, 5, 0.18); this.free(d); inkBurst(app.fx, s.p.x, s.p.y, s.p.z, 8, 4); } else if (d.t > 2.4 || this.dc(s.p) > HERO_R + 1.5) this.free(d);
       } else if (d.state === 'back') {
         _a.copy(this.aimAt).sub(s.p); const L = _a.length(); d.v.lerp(_a.setLength(32), 1 - Math.exp(-14 * dt)).setLength(32); s.p.addScaledVector(d.v, dt); T.aim(s, d.v, this.t * 16); app.fx.one('gold', s.p.x, s.p.y, s.p.z, 0, 0, 0, { life: 0.4 });
-        if (L < 1.4 || d.t > 1.6) { d.dead = true; s.mode = 'fall'; s.hot = 0; s.life = s.t + 0.2; if (L < 2) { app.fx.burst('spark', s.p.x, s.p.y, s.p.z, 20, 7, { col: [2.8, 1.9, 0.8] }); if (this.hit(44 * (P.dmgK || 1), null, { stagger: 130 }, 'page')) app.combat.num(_a.copy(s.p), String(this.proxy.lastDmg), 'crit'); } }
+        if (L < 1.4 || d.t > 1.6) { d.dead = true; s.mode = 'fall'; s.hot = 0; s.life = s.t + 0.2; if (L < 2) { app.fx.burst('spark', s.p.x, s.p.y, s.p.z, 20, 7, { col: [2.8, 1.9, 0.8] }); if (this.hit(85 * (P.dmgK || 1), null, { stagger: 130 }, 'page')) app.combat.num(_a.copy(s.p), String(this.proxy.lastDmg), 'crit'); } }
       }
     }
     if (this.darts.some(d => d.dead)) this.darts = this.darts.filter(d => !d.dead);
@@ -238,7 +239,7 @@ export class King {
     const L = PICKS[this.phase].map(([id, w]) => [id, w(this, this.d) * (id === this.last ? 0.2 : 1)]).filter(q => q[1] > 0); let x = Math.random() * L.reduce((a, q) => a + q[1], 0), pick = L[0][0]; for (const [id, w] of L) { x -= w; if (x <= 0) { pick = id; break; } }
     this.start(pick);
   }
-  start(id) { this.last = id; this.since++; this.shut = (this.shut || 0) + 1; this.go(id); }
+  start(id) { this.last = id; this.since++; this.shut = (this.shut || 0) + 1; this.spun = id === 'whirl' ? 0 : (this.spun || 0) + 1; this.go(id); }
   // from the friends: a blow that nothing of his can stop
   friendHit(d, o = {}) { const ok = this.hit(d * (this.app.player.dmgK || 1), null, { stagger: 60, ...o }, 'friend'); if (ok) this.app.combat.num(this.aimAt, String(this.proxy.lastDmg), 'big'); return ok; }
   // (shaders for the ones who come later are made ready while he gets up)

@@ -35,7 +35,7 @@ export const STATES = {
     const d = K.d, P = K.app.player, ko = P.mode === 'ko'; as(K, stand(K)); K.face(K.toP, 5, dt); if ((K.sideT -= dt) < 0) { K.sideT = rand(1.6, 3.6); K.side = -K.side; }
     if (K.phase === 3) { const cx = K.C.x - K.pos.x, cz = K.C.z - 2 - K.pos.z, c = Math.hypot(cx, cz) || 1; K.glide(cx / c * Math.min(3.6, c * 0.6) + Math.cos(K.toP) * K.side * 1.1, cz / c * Math.min(3.6, c * 0.6) - Math.sin(K.toP) * K.side * 1.1, dt); }
     else { const D = 7, f = clamp((d - D) * 1.2, -4.2, 6.2), q = K.side * 2.6; K.glide(Math.sin(K.toP) * f + Math.cos(K.toP) * q, Math.cos(K.toP) * f - Math.sin(K.toP) * q, dt); }
-    if (ko) return; K.cool -= dt; K.near = d < 3.3 ? K.near + dt : 0; if (K.near > 0.95 && K.last !== 'whirl') { K.near = 0; K.start('whirl'); return; } if (K.phase < 3 && d > 15.5) { K.start('slip'); return; } if (K.cool <= 0 && K.app.state === 'play') K.choose();
+    if (ko) return; K.cool -= dt; K.near = d < 3.3 ? K.near + dt : 0; if (K.near > 1.2 && K.spun >= 2) { K.near = 0; K.start('whirl'); return; } if (K.phase < 3 && d > 15.5) { K.start('slip'); return; } if (K.cool <= 0 && K.app.state === 'play') K.choose();
   },
   tired(K, dt, s) { still(K, dt); as(K, stand(K), POSE.tired); if (K.phase === 3) as(K, POSE.hold, { headP: 0.5 }); K.w.lean += Math.sin(s * 7) * 0.03; if (s > 0.4) K.face(K.toP, 1.4, dt); if (s > K.T) back(K, 0.35, 0.9); },
   stagger(K, dt, s) { still(K, dt); as(K, POSE.hurt); K.w.lean += Math.sin(s * 9) * 0.07 * (1 - s / K.T); K.w.roll = Math.sin(s * 5.5) * 0.1; if (s > K.T * 0.6) as(K, POSE.tired); if (s > K.T) back(K, 0.3, 0.7); },
@@ -68,7 +68,7 @@ export const STATES = {
   },
   // ---------- the quill like a scythe ----------
   swipe(K, dt, s) {
-    const N = K.phase >= 2 ? 3 : 2, W = (K.n ? 0.42 : 0.62) * fast(K), D = 0.17, A = 0.2, L = W + D + A, side = K.n % 2 ? -1 : 1, P = K.app.player, u = s - (K.s0 || 0); if (s < dt * 1.5) K.s0 = 0; as(K, stand(K));
+    const N = K.phase >= 2 ? 3 : 2, W = (K.n ? 0.5 : 0.72) * fast(K), D = 0.17, A = 0.2, L = W + D + A, side = K.n % 2 ? -1 : 1, P = K.app.player, u = s - (K.s0 || 0); if (s < dt * 1.5) K.s0 = 0; as(K, stand(K));
     if (K.n >= N) { K.s0 = 0; K.rest(1.1); return; }
     if (u < W) { const k = u / W; if (k < 0.72) { K.aim = K.toP; K.reach = clamp(K.d - 3.1, 0, 5.4); } K.face(K.aim - side * 0.5, 12, dt); still(K, dt); K.mk(K.pos.x + Math.sin(K.aim) * K.reach, K.pos.z + Math.cos(K.aim) * K.reach, 5.6, k, { yaw: K.aim, arc: 1.25 }); as(K, { rx: 1.35, rz: 1.35, rh: -0.3, lx: 0.6, lz: 0.3, lean: -0.1 }); scythe(K, K.aim + side * 1.5, 2.6); K.did = false; }
     else if (u < W + D) { if (!K.did) { K.did = true; K.hideMarks(); K.scrawl(K.aim, side, 3.3, K.gy + 1.5); K.app.bus.emit('kingSwipe', { p: K.pos, i: K.n }); K.hitS = false; } const k = (u - W) / D; { const v = K.reach / (D + 0.071); K.vel.set(Math.sin(K.aim) * v, 0, Math.cos(K.aim) * v); } K.face(K.aim + side * 0.6, 24, dt); K.rate = 24; as(K, { rx: 1.35, rz: 0.2, rh: 0, lx: -0.2, lz: 0.6, lean: 0.22 }); scythe(K, K.aim + side * lerp(1.5, -1.5, k), 3.1); if (!K.hitS && k > 0.25 && K.d < 5.7 && K.low < 2.7 && Math.abs(wrapAngle(K.toP - K.aim)) < 1.3) K.hitS = K.hurtHero('swipe', K.pos, 9, 0.3); }
@@ -76,16 +76,16 @@ export const STATES = {
   },
   // ---------- too close: the cloak goes round ----------
   whirl(K, dt, s) {
-    const W = 0.6 * fast(K), D = 0.85, P = K.app.player; still(K, dt);
-    if (s < W) { as(K, POSE.wrap, { twist: -0.7 }); K.spinK = 1; K.spin = -0.8 * smooth(0, W, s); K.mk(K.pos.x, K.pos.z, 5.1, s / W); if (!K.did) { K.did = true; K.app.bus.emit('kingWhirl', { p: K.pos, s: 'wind' }); } }
-    else if (s < W + D) { const k = (s - W) / D; if (K.n === 0) { K.n = 1; K.hideMarks(); K.app.bus.emit('kingWhirl', { p: K.pos, s: 'go' }); const c = K.chest(_a); K.sheets.burst(c.x, c.y, c.z, 8, 8, { life: 1.1 }); K.hitS = false; } K.rate = 18; as(K, { lx: 0, lz: 1.4, rx: 0, rz: 1.4, flare: 1, twist: 1.5, ruffle: 0.4, headP: 0.1 }); K.spinK = 1; K.spin = lerp(-0.8, TAU * 2, 1 - Math.pow(1 - k, 1.6)); if (!K.hitS && k < 0.75 && K.d < 5.1 && K.low < 3) K.hitS = K.hurtHero('whirl', K.pos, 13, 0.35); for (let i = 0; i < 2; i++) { const a = rand(0, TAU), r = rand(2, 4.6); K.app.fx.one('splash', K.pos.x + Math.sin(a) * r, K.gy + rand(0.3, 1.6), K.pos.z + Math.cos(a) * r, Math.cos(a) * 6, 1.5, -Math.sin(a) * 6, { col: [0.04, 0.02, 0.14], life: 0.5, scale: 1.4 }); } }
+    const W = 0.8 * fast(K), D = 0.85, P = K.app.player; still(K, dt);
+    if (s < W) { as(K, POSE.wrap, { twist: -0.7 }); K.spinK = 1; K.spin = -0.8 * smooth(0, W, s); K.mk(K.pos.x, K.pos.z, 4.9, s / W); if (!K.did) { K.did = true; K.app.bus.emit('kingWhirl', { p: K.pos, s: 'wind' }); } }
+    else if (s < W + D) { const k = (s - W) / D; if (K.n === 0) { K.n = 1; K.hideMarks(); K.app.bus.emit('kingWhirl', { p: K.pos, s: 'go' }); const c = K.chest(_a); K.sheets.burst(c.x, c.y, c.z, 8, 8, { life: 1.1 }); K.hitS = false; } K.rate = 18; as(K, { lx: 0, lz: 1.4, rx: 0, rz: 1.4, flare: 1, twist: 1.5, ruffle: 0.4, headP: 0.1 }); K.spinK = 1; K.spin = lerp(-0.8, TAU * 2, 1 - Math.pow(1 - k, 1.6)); if (!K.hitS && k < 0.7 && K.d < 4.8 && K.low < 3) K.hitS = K.hurtHero('whirl', K.pos, 13, 0.35); for (let i = 0; i < 2; i++) { const a = rand(0, TAU), r = rand(2, 4.6); K.app.fx.one('splash', K.pos.x + Math.sin(a) * r, K.gy + rand(0.3, 1.6), K.pos.z + Math.cos(a) * r, Math.cos(a) * 6, 1.5, -Math.sin(a) * 6, { col: [0.04, 0.02, 0.14], life: 0.5, scale: 1.4 }); } }
     else { K.spin = 0; K.rest(1.15); }
   },
   // ---------- on his knees over the page: he writes himself whole again, if he is let ----------
   write(K, dt, s) {
     const T = 5.4, app = K.app; still(K, dt); as(K, POSE.kneel); if (!K.did) { K.did = true; K.shut = 0; K.cut = K.poise; K.r0 = K.hp; app.bus.emit('kingWrite', { p: K.pos }); K.scribe = new Script(K.era.scene, { row: 3, h: Script.fit(2.5, 0.62, 3), n: 60, glow: '#6fe08a', hot: 0 }); if (!app.prog.flags.kingWriteTip) { app.prog.flags.kingWriteTip = 1; app.hud.toast('He is writing himself <b>whole again</b>. Don\'t let him finish the page!', '#e6c8ff'); } }
     const k = clamp(s / T, 0, 1); if (K.scribe) { K.scribe.ring(K.pos.x, K.gy + 0.4 + k * 2.6, K.pos.z, 2.5, { turn: s * 1.6, k, wave: 0.06 }); K.scribe.set({ a: Math.min(1, s * 3), hot: k * 0.4 }); } if ((K.pageT = (K.pageT ?? 0) - dt) < 0) { K.pageT = 1.1; K.book.flip(1, 0, 0.7); }
-    if (s > 0.9 && K.hp < K.maxHp * ({ 1: 1, 2: 0.66, 3: 0.33 })[K.phase]) { K.hp = Math.min(K.maxHp, K.hp + K.maxHp * 0.0095 * dt); if (Math.random() < dt * 14) { const a = rand(0, TAU); app.fx.one('heal', K.pos.x + Math.sin(a) * 1.5, K.gy + 0.3, K.pos.z + Math.cos(a) * 1.5, 0, rand(1, 2.4), 0, { life: 1.1 }); } }
+    if (s > 0.9 && K.hp < K.maxHp * ({ 1: 1, 2: 0.66, 3: 0.3 })[K.phase]) { K.hp = Math.min(K.maxHp, K.hp + K.maxHp * 0.0095 * dt); if (Math.random() < dt * 14) { const a = rand(0, TAU); app.fx.one('heal', K.pos.x + Math.sin(a) * 1.5, K.gy + 0.3, K.pos.z + Math.cos(a) * 1.5, 0, rand(1, 2.4), 0, { life: 1.1 }); } }
     if (K.cut - K.poise > 190) { K.broken('CUT OFF!', 3.1); return; } if (s > T) { K.scribe.dispose(); K.scribe = null; app.bus.emit('kingWrote', { p: K.pos }); K.summon('inkling', 2); back(K, 0.8, 1.2); }
   },
 
@@ -124,7 +124,7 @@ export const STATES = {
   // he writes his old friends down once more, and they stand round him
   gather(K, dt, s) { still(K, dt); K.face(K.toP, 3, dt); K.alt = damp(K.alt, 0, 4, dt); as(K, POSE.hold, POSE.call); if (!K.did) { K.did = true; K.keepers.rise(K.keepers.round); K.app.bus.emit('kingGather', { p: K.pos }); } if (s > 1.7) back(K, 0.5, 0.9); },
   // nobody stands in the way: he is only an old man with something in his arms
-  open(K, dt, s) { still(K, dt); as(K, POSE.open); K.w.lean += Math.sin(s * 2.2) * 0.03; if (!K.did) { K.did = true; K.app.bus.emit('kingOpen', { p: K.pos }); } if (s > 9) K.go('gather'); },
+  open(K, dt, s) { still(K, dt); as(K, POSE.open); K.w.lean += Math.sin(s * 2.2) * 0.03; if (!K.did) { K.did = true; K.app.bus.emit('kingOpen', { p: K.pos }); } if (s > 9) back(K, 0.4, 0.8); },
   // ---------- it is over, but he does not know how to let go ----------
   knees(K, dt, s) { still(K, dt); as(K, POSE.open, { sink: 1.5, headP: 0.62 }); K.rate = 3; const P = K.app.player; if (K.talker) K.who.pos.set(K.pos.x, K.gy + 1.4, K.pos.z); if (K.shown) { K.shown = false; if (K.onShown) K.onShown(K); } }
 };
@@ -138,7 +138,7 @@ function down(K) { hand(K, _a); Q.p.set(K.pos.x + Math.sin(K.yaw) * 2.1, K.gy + 
 function scythe(K, a, r) { hand(K, _a); Q.p.set(K.pos.x + Math.sin(a) * r, K.gy + 1.15, K.pos.z + Math.cos(a) * r); Q.d.copy(_a).sub(Q.p).normalize(); Q.k = 34; K.quillAt = Q; }
 
 export const PICKS = {
-  1: [['stay', (K, d) => (d > 3.4 ? 1.2 : 0.5)], ['nibs', (K, d) => (d > 4 ? 1.3 : 0.6)], ['pages', (K, d) => (d > 5.5 ? 1.3 : 0.6)], ['swipe', (K, d) => (d < 8.8 ? 1.6 : 0.4)], ['whirl', (K, d) => (d < 4.2 ? 1.6 : 0)], ['write', K => (K.shut >= 4 ? 7 : 0)]],
-  2: [['recall', K => (K.shut >= 2 ? 6 : 0.6)], ['stay', () => 0.9], ['nibs', () => 1], ['pages', () => 0.8], ['swipe', (K, d) => (d < 8.8 ? 1.6 : 0.5)], ['whirl', (K, d) => (d < 4.2 ? 1.6 : 0)], ['slip', (K, d) => { K.next = Math.random() < 0.7 ? 'whirl' : 'swipe'; return d > 9 ? 1.4 : 0.5; }]],
-  3: [['stay', () => 1], ['star', () => 1.2], ['pages', () => 0.9], ['rain', () => 1.2], ['pull', K => (K.last === 'pull' ? 0 : 1)], ['whirl', (K, d) => (d < 4.4 ? 1.4 : 0)]]
+  1: [['stay', (K, d) => (d > 3.4 ? 1.2 : 0.5)], ['nibs', (K, d) => (d > 4 ? 1.3 : 0.6)], ['pages', (K, d) => (d > 5.5 ? 1.3 : 0.6)], ['swipe', (K, d) => (d < 8.8 ? 1.5 : 0.4)], ['whirl', (K, d) => (d < 4.2 && K.spun >= 2 ? 1.3 : 0)], ['write', K => (K.shut >= 4 ? 7 : 0)]],
+  2: [['recall', K => (K.friends ? (K.shut >= 3 ? 2 : 0.2) : K.shut >= 2 ? 9 : 0.2)], ['stay', () => 0.9], ['nibs', () => 1], ['pages', () => 0.8], ['swipe', (K, d) => (d < 8.8 ? 1.4 : 0.5)], ['whirl', (K, d) => (d < 4.2 && K.spun >= 2 ? 1.3 : 0)], ['slip', (K, d) => { K.next = Math.random() < 0.7 ? 'whirl' : 'swipe'; return d > 9 ? 1.4 : 0.5; }]],
+  3: [['stay', () => 1], ['star', () => 1.2], ['pages', () => 0.9], ['rain', () => 1.2], ['pull', K => (K.last === 'pull' ? 0 : 1)], ['whirl', (K, d) => (d < 4.4 && K.spun >= 2 ? 1.2 : 0)]]
 };
