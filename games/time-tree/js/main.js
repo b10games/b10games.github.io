@@ -418,7 +418,7 @@ class App {
     if (this.rests.on) return 'The sleeping weapon will not let go. Win its trial first.';
     if (this.era.sys && this.era.sys.keeping && this.era.sys.keeping.on) return 'The ink will not let go!';
     if (this.deliveries.on) return 'Not now! There are three bowls of stew on your head.';
-    if (this.boss && this.boss.awake) return 'Not now: ' + (this.boss.title || 'Gloamhorn') + ' is fighting you!';
+    if (this.boss && this.boss.awake) return 'Not now: ' + (this.boss.called || this.boss.title || 'Gloamhorn') + ' is fighting you!';
     const near = this.combat.enemies.some(e => e.alive && e.state !== 'dying' && (e.aggro || e.state === 'chase' || e.state === 'attack') && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 45);
     if (near) return 'Gloom creatures are after you. Get away from them first.';
     return null;

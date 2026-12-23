@@ -58,7 +58,7 @@ export function buildCourt(scene, cols, T) {
   const dg = new THREE.CircleGeometry(C.r, 96); dg.rotateX(-Math.PI / 2); dg.translate(0, T.COURT_Y, 0);
   const floor = new THREE.Mesh(dg, worldMat({ map: face(), wrap: 0.6, bounce: 0.3 })); floor.receiveShadow = true; G.add(floor);
   // the hands (long, short) and the boss in the middle
-  const gold = worldMat({ color: '#d8a548', wrap: 0.5, rim: 1.2, bounce: 0.4 }), hands = [hand(29, 1.5), hand(20, 1.9)].map((g, i) => { const m = new THREE.Mesh(g, gold); m.position.y = T.COURT_Y + i * 0.03; m.castShadow = m.receiveShadow = true; G.add(m); return m; });
+  const gold = worldMat({ color: '#a8641c', wrap: 0.35, rim: 0.35, bounce: 0.12 }), hands = [hand(29, 1.5), hand(20, 1.9)].map((g, i) => { const m = new THREE.Mesh(g, gold); m.position.y = T.COURT_Y + i * 0.03; m.castShadow = m.receiveShadow = true; G.add(m); return m; });
   const hub = new THREE.Mesh(new THREE.SphereGeometry(1.25, 24, 12, 0, TAU, 0, Math.PI / 2).scale(1, 0.5, 1).translate(0, T.COURT_Y + 0.05, 0), gold); hub.castShadow = true; G.add(hub);
   // seven seats round the edge: the way in is in the south, the Tree in the north
   const sg = [], seats = []; for (let i = 0; i < 7; i++) {

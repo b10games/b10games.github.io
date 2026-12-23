@@ -3,6 +3,7 @@
 // of pages round it, the Court of the Clock at its feet, the isle where the Door stands, the three moments he keeps
 // (end_moments.js) and one of everything else (end_kept.js). It offers the game the same things as the other ages (see
 // forest_world.js). There is no wind here, no weather and no night: the hour is held, until it is let go.
+import { buildGuests } from '../actors/king_echo.js';
 import { THREE, U, NCORR, clamp, smooth, worldMat, merge, tint, TAU } from '../core/engine.js';
 import { rng } from '../core/noise.js';
 import * as T from './end_terrain.js';
@@ -40,6 +41,7 @@ export class EndEra {
     const D = T.DOOR, gy = T.height(D.x, D.z); this.portal = buildPortal(scene, cols, D.x, D.z, gy, Math.PI, { stone: '#c9aca6', stone2: '#dcc0b4', bark: '#6d4c54', barkDark: '#452f3e', leafA: '#c88a4a', leafB: '#ffcf6a', gold: 1, seed: 12 }); this.portal.setOpen(true, true);
     this.spawn = { x: this.portal.stand.x, z: this.portal.stand.z - 3, a: Math.PI };
     progress(0.7, 'Stopping the rain'); this.moments = buildMoments(scene, cols, this.app); await frame(); progress(0.85, 'Dusting off one of everything'); this.kept = new Kept(scene, cols, this.app, this); await frame();
+    progress(0.9, 'Remembering who came'); this.guests = await buildGuests(scene, frame);
     progress(0.95, 'Drawing the last map'); this.bakeMap(); this.built = true; progress(1, 'Ready');
   }
   // ---------- the map ----------

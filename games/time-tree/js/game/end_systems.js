@@ -3,8 +3,10 @@
 // between the isles (actors/inkling.js), and a whistle that nobody can hear.
 import { KINDS, Spawner } from '../actors/enemies.js';
 import { END_ENEMIES } from '../actors/inkling.js';
-import { NoCritters, NoRestore, NoBoss, NoRiding } from './stubs.js';
+import { NoCritters, NoRestore, NoRiding } from './stubs.js';
 import { Keeping } from './keeping.js';
+import { King } from '../actors/king_boss.js';
+import { FRIENDS } from '../actors/king_echo.js';
 import { arrivalFilm } from './end_films.js';
 import './end_story.js';
 
@@ -21,9 +23,9 @@ const CAMPS = [
 
 // nobody lives here. What can be read, picked up or let go answers instead of people
 class EndTown {
-  constructor(app, E, keeping) { this.app = app; this.E = E; this.k = keeping; this.people = []; }
+  constructor(app, E, keeping, king) { this.app = app; this.E = E; this.k = keeping; this.king = king; this.people = []; }
   find() { return null; }
-  talkTarget(p) { return this.k.near(p); }
+  talkTarget(p) { return this.king.talker || this.k.near(p); }
   update(dt) {
     const app = this.app, F = app.prog.flags; this.k.update(dt, app.wdt || 0);
     // the first time: look at it
@@ -32,18 +34,24 @@ class EndTown {
 }
 // H: a long way from everybody
 class EndRiding extends NoRiding {
-  constructor(app) { super(); this.app = app; this.t = 0; }
+  constructor(app, king) { super(); this.app = app; this.k = king.friends_; this.king = king; this.t = 0; }
+  // (in the fight, once they have heard it: whoever is next)
+  get ready() { return !!this.k && this.k.ready && !!this.k.next; } set ready(v) {}
+  get who() { return FRIENDS[this.k.next] || FRIENDS.stag; }
+  get icon() { return this.who.icon; }
+  get name() { return this.who.name; }
+  call() { return this.k.call(); }
   update(dt) {
-    const app = this.app; if ((this.t -= dt) > 0 || app.state !== 'play' || app.player.mode === 'ko' || !app.input.pressed('KeyH')) return;
+    const app = this.app; if (this.king.awake && (this.king.S.friends || this.king.state === 'over')) return; if ((this.t -= dt) > 0 || app.state !== 'play' || app.player.mode === 'ko' || !app.input.pressed('KeyH')) return;
     const S = app.prog.end || {}, P = app.player.pos; this.t = 4; app.bus.emit('steedCall', {}); if (app.era.sea) app.era.sea.ring(P.x, P.z, 1.1);
     setTimeout(() => { if (app.era.id === 'end') app.hud.toast(S.done ? 'The whistle goes out over the water, and a long way off <b>something answers</b>.' : 'The whistle goes out over the water. Nobody answers. <b>It is too far.</b>', '#ffd9a0'); }, 900);
   }
 }
 
 export function endSystems(app, era) {
-  const keeping = new Keeping(app, era), spawner = new Spawner(app, CAMPS.map(([id, x, z, list]) => ({ id, x, z, r: 10, list, zone: 'x', wake: 46, respawn: 240 })));
+  const keeping = new Keeping(app, era), king = new King(app, era), spawner = new Spawner(app, CAMPS.map(([id, x, z, list]) => ({ id, x, z, r: 10, list, zone: 'x', wake: 46, respawn: 240 })));
   const sys = {
-    keeping, town: new EndTown(app, era, keeping), spawner, critters: new NoCritters(), restore: new NoRestore(), boss: new NoBoss(), riding: new EndRiding(app),
+    keeping, town: new EndTown(app, era, keeping, king), spawner, critters: new NoCritters(), restore: new NoRestore(), boss: king, riding: new EndRiding(app, king),
     mapMarks: () => keeping.marks(),
     enter() {
       if (sys.prog !== app.prog) { if (sys.prog) for (const c of spawner.camps) { c.cleared = false; c.timer = 0; } sys.prog = app.prog; }
