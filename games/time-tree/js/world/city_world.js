@@ -7,7 +7,8 @@
 //
 // It offers the game the same things as the other ages (see forest_world.js), plus solidAt and camFloor (so
 // the camera stays out of the buildings and above the roofs) and carryAt (the grav-lifts).
-import { THREE, U, NCORR, clamp, smooth } from '../core/engine.js';
+import { THREE, clamp } from '../core/engine.js';
+import { gloomOf } from './gloom.js';
 import { makeNoise } from '../core/noise.js';
 import * as T from './city_terrain.js';
 import { cityRules, clearAt, keepClear } from './city_layout.js';
@@ -42,7 +43,6 @@ export const ZONES = {
   arena: [-905, 255, 120, 0.8],
   park: [-700, 700, 210, 0.65]
 };
-const ZONE_IDS = Object.keys(ZONES);
 
 export class CityEra {
   constructor(app) {
@@ -188,31 +188,6 @@ export class CityEra {
   // how much of this age is healed (for the map's side panel)
   healStat() { const R = this.app.prog.relays || {}, n = RELAY_IDS.filter(id => R[id]).length; return { label: 'Heartline Relays lit', text: `${n} / ${RELAY_IDS.length}`, carry: 'Viridian Cells carried', n: this.app.prog.items.cell || 0 }; }
   fallNear() { return null; }
-  // ---------- switching to this age ----------
-  activate() {
-    ZONE_IDS.forEach((id, i) => { const z = ZONES[id]; U.uCorr.value[i].set(z[0], z[1], z[2], z[3]); });
-    for (let i = ZONE_IDS.length; i < NCORR; i++) U.uCorr.value[i].set(0, 0, 0, 0);
-    this.applyHeal();
-  }
-  // ---------- the Gloom ----------
-  corrAt(x, z) {
-    let c = 0;
-    for (const id of ZONE_IDS) {
-      const Z = ZONES[id], d = Math.hypot(x - Z[0], z - Z[1]);
-      let k = Z[3] * (1 - smooth(Z[2] * 0.6, Z[2], d));
-      const h = this.healed[id]; if (h && h.r > 0) k *= smooth(h.r - 9, h.r, Math.hypot(x - h.x, z - h.z));
-      c = Math.max(c, k);
-    }
-    return c;
-  }
-  heal(id, x, z, instant) {
-    const Z = ZONES[id]; if (!Z) return;
-    const reach = Math.hypot(Z[0] - x, Z[1] - z) + Z[2] + 30;
-    this.healed[id] = { x, z, r: instant ? reach : 0.1, target: reach, glow: instant ? 0 : 1, speed: 30 };
-    this.applyHeal();
-  }
-  isHealed(id) { const h = this.healed[id]; return !!h && h.r >= h.target - 1; }
-  applyHeal() { ZONE_IDS.forEach((id, i) => { const h = this.healed[id], v = U.uHeal.value[i]; if (h) v.set(h.x, h.z, h.r, h.glow); else v.set(0, 0, 0, 0); }); }
   // ---------- questions the game asks ----------
   groundAt(x, z) { return T.height(x, z); }
   waterAt(x, z) { return T.waterAt(x, z); }
@@ -271,14 +246,9 @@ export class CityEra {
     if (Math.hypot(cam.position.x - P.plaza.x, cam.position.z - P.plaza.z) < 700) this.plaza.update(dt, t);
     if (this.lots) this.lots.update(this.app.rests ? this.app.rests.t : t, dt, cam);
     this.portal.update(dt, this.app.fx, Math.hypot(focus.x - this.portal.x, focus.z - this.portal.z) < 120);
-    // healing waves roll outwards, then their glow fades
-    let changed = false;
-    for (const id in this.healed) {
-      const h = this.healed[id];
-      if (h.r < h.target) { h.speed = Math.min(h.speed + dt * 10, 70); h.r = Math.min(h.target, h.r + h.speed * dt); changed = true; }
-      else if (h.glow > 0) { h.glow = Math.max(0, h.glow - dt * 0.6); changed = true; }
-    }
-    if (changed) this.applyHeal();
+    this.healWaves(dt);
+    if (this.heart) this.heart.update(dt, this.app.sky.night);
   }
 }
+Object.assign(CityEra.prototype, gloomOf(ZONES, { speed: 30, cap: 70 }));   // (where the Gloom is, and its healing)
 function frame() { return new Promise(r => setTimeout(r, 0)); }

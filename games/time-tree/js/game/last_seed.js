@@ -4,7 +4,7 @@
 import { THREE, worldMat, tubeGeo, merge, tint, clamp, smooth } from '../core/engine.js';
 import { glowMatOf } from '../world/keeper_stars.js';
 
-const V = THREE.Vector3, PI = Math.PI, v3 = (x, y, z) => new V(x, y, z), _a = new V(), _b = new V();
+const V = THREE.Vector3, PI = Math.PI, v3 = (x, y, z) => new V(x, y, z), _a = new V(), _b = new V(), _t1 = new V(), _t2 = new V(), _t3 = new V(), _t4 = new V();
 
 // a small golden thing with a light round it that can be seen from very far away
 export class LastSeed {
@@ -28,4 +28,19 @@ export class LastSeed {
 export function flight(K) {
   const C = new THREE.CatmullRomCurve3(K.map(k => v3(k[1], k[2], k[3])), false, 'centripetal'), n = K.length - 1;
   return (t, out = new V()) => { let i = 0; while (i < n - 1 && t > K[i + 1][0]) i++; const u = clamp((t - K[i][0]) / (K[i + 1][0] - K[i][0]), 0, 1); return C.getPoint((i + u) / n, out); };
+}
+
+// the way it has come, as a tail of light that gets thinner and is gone: F(t, out) is where it was at the time t
+export class SeedTail {
+  constructor(scene, { n = 30, len = 0.75, w = 0.16, color = '#ffc24a' } = {}) {
+    this.n = n; this.len = len; this.w = w; const g = new THREE.BufferGeometry(), I = [], A = new Float32Array(n * 8); this.pos = new THREE.BufferAttribute(new Float32Array(n * 6), 3); this.col = new THREE.BufferAttribute(A, 4);
+    for (let i = 0; i < n - 1; i++) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); const c = new THREE.Color(color); for (let i = 0; i < n; i++) { const k = Math.pow(1 - i / (n - 1), 1.7); for (let e = 0; e < 2; e++) A.set([c.r * (1.1 + k * 1.6), c.g * (0.95 + k * 1.7), c.b * (0.7 + k * 2.2), k * 0.95], (i * 2 + e) * 4); }
+    g.setAttribute('position', this.pos); g.setAttribute('color', this.col); g.setIndex(I); this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; scene.add(this.mesh);
+  }
+  update(F, t, cam) {
+    const n = this.n, P = this.pos.array, p = _t1, q = _t2, d = _t3, s = _t4; F(t, p);
+    for (let i = 0; i < n; i++) { const u = i / (n - 1); F(Math.max(0, t - u * this.len), p); F(Math.max(0, t - u * this.len - 0.03), q); d.subVectors(p, q); s.subVectors(p, cam.position); const far = s.length(); s.cross(d); if (s.lengthSq() > 1e-9) s.normalize(); const w = (this.w + far * 0.0045) * (1 - u) * Math.min(1, 0.35 + u * 9); P.set([p.x + s.x * w, p.y + s.y * w, p.z + s.z * w, p.x - s.x * w, p.y - s.y * w, p.z - s.z * w], i * 6); }
+    this.pos.needsUpdate = true;
+  }
+  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }

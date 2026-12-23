@@ -290,6 +290,12 @@ export class Villager {
     if (spot.via) path.push([spot.x, spot.z]);
     this.path = pre.concat(path); this.act = 'walk'; this.bestD = 1e9; this.stuckT = 0; this.prevSpot = spot;
   }
+  // look at something, wherever it is: turn to it, lean back when it is high up; one points, one has a hand over the eyes
+  watch(G, dt) {
+    const p = this.pos, q = G.p, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz), up = Math.atan2(q.y - p.y - 1, d), k = this.i % 5; this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), G.quick || 5, dt);
+    this.rig.look.set(clamp(wrapAngle(Math.atan2(dx, dz) - this.yaw) * -1.5, -1, 1), clamp(up * 1.4, -1, 1)); const lean = clamp(-up * 0.42, -0.36, 0.2);
+    return k === 1 && !this.tool ? { h0: new V3(-0.16, 0.98 + up * 0.25, 0.46), h1: new V3(0.42, 0.42, 0.06), lean } : k === 3 && !this.tool ? { h0: new V3(-0.2, 0.94, 0.32), h1: new V3(0.4, 0.4, 0.1), lean } : { h0: new V3(-0.4, 0.42, 0.12), h1: new V3(0.4, 0.42, 0.12), lean };
+  }
   arrive() {
     this.path = null; this.tries = 0; this.act = this.nextAct || 'idle'; this.actT = 0;
     if (this.goal && this.goal.ry !== undefined) this.faceYaw = this.goal.ry;
@@ -300,8 +306,9 @@ export class Villager {
     this.t += dt;
     const town = this.town, rig = this.rig, p = this.pos;
     let sp = 0, pose = null, mode = 'ground';
+    const G = town.gaze;      // (something that everybody stops to look at; a film sets it)
     // walking along the path
-    if (this.path && this.path.length) {
+    if (G) { /* everybody stands still */ } else if (this.path && this.path.length) {
       const [tx, tz] = this.path[0], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
       const v = this.def.speed || 1.35;
       if (d < (this.path.length === 1 ? 0.15 : 0.5)) { this.path.shift(); this.bestD = 1e9; this.stuckT = 0; if (!this.path.length) this.arrive(); }
@@ -339,13 +346,14 @@ export class Villager {
     p.y = damp(p.y, gy, 14, dt);
     // turn to look at Sprig when close, otherwise to what they are doing
     const hx = hero.x - p.x, hz = hero.z - p.z, hd = Math.hypot(hx, hz);
-    const busy = sp > 0.1 || this.act === 'play';
+    const busy = !G && (sp > 0.1 || this.act === 'play');
     this.lookAt = damp(this.lookAt, !busy && hd < (this.talking ? 30 : 5.5) ? 1 : 0, 4, dt);
     if (!busy) { const want = this.lookAt > 0.5 ? Math.atan2(hx, hz) : (this.faceYaw ?? this.yaw); this.yaw = dampAngle(this.yaw, want, this.lookAt > 0.5 ? 5 : 3, dt); }
     rig.look.set(this.lookAt > 0.5 ? clamp(wrapAngle(Math.atan2(hx, hz) - this.yaw) * -1.5, -1, 1) : Math.sin(this.t * 0.4 + this.i) * 0.5, this.lookAt > 0.5 ? 0.2 : 0);
     // what the hands do
     const a = this.act, t = this.t;
-    if (!busy && a === 'hammer') {
+    if (G) pose = this.watch(G, dt);
+    else if (!busy && a === 'hammer') {
       const c = (t * 1.6) % 1, up = c < 0.6 ? Math.sin(c / 0.6 * Math.PI * 0.5) : 1 - (c - 0.6) / 0.4;
       pose = { h0: new V3(-0.18, 0.55 + up * 0.75, 0.42 - up * 0.1), h1: new V3(0.3, 0.42, 0.25), lean: 0.12 - up * 0.1, snap: true };
       this.tool.rotation.x = -0.4 + up * -0.9;

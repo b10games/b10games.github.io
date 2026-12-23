@@ -3,6 +3,7 @@
 // the Ruins of Aldermoor with a floating stone above them, and the Gloom's dark whirl over Gloomfen.
 import { THREE, worldMat, glowMat, blobGeo, tubeGeo, merge, place, tint, col, TAU, U, GLSL_COMMON, clamp } from '../core/engine.js';
 import { rng } from '../core/noise.js';
+import { veinMat } from './heart.js';
 
 const V3 = THREE.Vector3;
 // paint a geometry with a colour that varies by noise (bark, stone)
@@ -119,14 +120,14 @@ export function buildTimeTree(scene, cols, x, z, gy) {
   hg.rotateX(-Math.PI / 2); hg.translate(0, -3.3, 0); hg.applyMatrix4(bm);
   const hollow = new THREE.Mesh(hg, glowMat('#9a35ff', { k: 1.6, add: true, opacity: 0.9, vc: true })); hollow.position.set(x, gy, z); scene.add(hollow);
   // veins of light winding up the bark (violet while the Heart is gone)
-  const veinMat = glowMat('#a34bff', { k: 1.15 });
+  const veins = veinMat('#a34bff', 1.15);
   for (let v = 0; v < 6; v++) {
     const pts = [], a0 = v / 6 * TAU;
-    for (let k = 0; k <= 30; k++) { const t = k / 30, y = 4 + t * 150, tr = tp[Math.min(14, Math.round(t * 150 / 235 * 14))]; const a = a0 + t * 3.2, rr = tr[3] * 1.06 + 0.4; pts.push([tr[0] + Math.cos(a) * rr, y, tr[2] + Math.sin(a) * rr, 0.38]); }
-    const m = new THREE.Mesh(tubeGeo(pts, 5), veinMat); m.position.set(x, gy, z); scene.add(m);
+    for (let k = 0; k <= 30; k++) { const t = k / 30, y = 4 + t * 150, q = clamp((y + 8) / 235 * 14, 0, 13.999), i = Math.floor(q), f = q - i, A = tp[i], B = tp[i + 1], at = (j) => A[j] + (B[j] - A[j]) * f; const a = a0 + t * 3.2, rr = at(3) * 1.06 + 0.4; pts.push([at(0) + Math.cos(a) * rr, y, at(2) + Math.sin(a) * rr, 0.38]); }
+    const m = new THREE.Mesh(tubeGeo(pts, 5), veins); m.position.set(x, gy, z); scene.add(m);
   }
   const mouth = P0.clone().add(new V3(x, gy, z));
-  return { bark, sick: sickM, gold: goldM, rim, veinMat, hollow, x, z, gy, face: FA, crown: mapCrown, out: F.clone(), mouth, heartPos: mouth.clone().addScaledVector(F, -0.9) };
+  return { bark, sick: sickM, gold: goldM, rim, veinMat: veins, hollow, x, z, gy, face: FA, crown: mapCrown, out: F.clone(), mouth, heartPos: mouth.clone().addScaledVector(F, -0.9) };
 }
 
 // ---------- a Skyspire tree of Whisperwood, with shelf fungus spiralling up the trunk ----------

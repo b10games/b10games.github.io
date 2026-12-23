@@ -9,6 +9,7 @@ import { FX } from './world/fx.js';
 import { ForestEra, CAMPS } from './world/forest_world.js';
 import { SkyEra } from './world/sky_world.js';
 import { CityEra } from './world/city_world.js';
+import { heartIn, syncHearts } from './world/heart.js';
 import { EndEra } from './world/end_world.js';
 import { Player } from './actors/player.js';
 import { CamRig } from './actors/camera.js';
@@ -49,6 +50,7 @@ import './game/city_story.js';
 import './game/sky_story.js';
 import { hookEndTalk, ribbonPull } from './game/end_story.js';
 import { Cinema, titleCard } from './game/cinema.js';
+import { homecoming, due } from './game/homecoming.js';
 
 // the three ages, in time order, and what lies behind the last of them. The Green Door can take Sprig to any age it has
 // opened. (hidden: nobody knows about it until the story gets there)
@@ -163,7 +165,7 @@ class App {
         this.rests.cancel(); this.deliveries.stop(); this.gather.settle(false); wipeState(); this.prog = newState(); this.switchEra(this.eras.forest);
         for (const id in this.explores) this.explores[id].load('');
         this.spawner.reset(); for (const c of this.spawner.camps) { c.cleared = false; c.timer = 0; }
-        this.critters.clear(); this.restore.sync(false); this.boss.sync(); this.syncDoor(); this.loadArms(); this.gear.reset(); this.threads.busy = false; this.threads.syncAll(); for (const id in this.chests.byEra) this.chests.sync(id); for (const id in this.rests.byEra) this.rests.sync(id); this.placeHero(); this.sky.time = 9.5; this.beginPlay();
+        this.critters.clear(); this.restore.sync(false); this.boss.sync(); this.syncDoor(); syncHearts(this); this.loadArms(); this.gear.reset(); this.threads.busy = false; this.threads.syncAll(); for (const id in this.chests.byEra) this.chests.sync(id); for (const id in this.rests.byEra) this.rests.sync(id); this.placeHero(); this.sky.time = 9.5; this.beginPlay();
       });
     } else add('Play', 'main', () => this.beginPlay());
     if (hasSave() && this.prog.flags.intro) add('Watch the Opening', '', () => { $('title').classList.add('hidden'); this.hud.show(true); this.state = 'play'; this.input.wantLock = true; this.input.lock(); const keep = this.player.pos.clone(), yaw = this.player.yaw, tm = this.sky.time; playOpening(this, () => { this.player.place(keep.x, keep.z, yaw); this.setTime(tm, false); this.cam.snap(this.player.pos, yaw + Math.PI); }); });
@@ -373,6 +375,7 @@ class App {
       }
     }
     this.prog.playTime += dt;
+    if (this.state === 'play' && !this.homing && due(this)) homecoming(this);
     this.saveT = (this.saveT || 30) - dt;
     if (this.saveT <= 0 && this.state === 'play' && P.mode !== 'ko') { this.saveT = 30; this.save(); }
   }
@@ -387,6 +390,7 @@ class App {
     el.classList.add('on'); clearTimeout(this._bannerT); this._bannerT = setTimeout(() => el.classList.remove('on'), ms);
   }
   save() {
+    if (this.homing) return;      // (the way home always begins at its beginning)
     const P = this.player, S = this.prog;
     S.pos = [P.pos.x, P.pos.y, P.pos.z]; S.yaw = P.yaw; S.hp = P.hp; S.time = this.sky.time; S.era = this.era.id;
     // what has been seen of each age's map
@@ -486,7 +490,7 @@ class App {
     if (era.sys.enter) era.sys.enter();
     this.fx.eraNow = era.id; this.fx.flush();
     sky.setEra(AGE[era.id].keys || KEYS_FOREST, era.sky || {}); U.uWind.value = era.wind ?? 1;      // (at the end of time there is no wind)
-    era.activate();
+    era.activate(); heartIn(era, !!this.prog.flags.homecoming);
     this.hud.setEra(era);
     if (!this.explores[era.id]) { const X = this.explores[era.id] = era.seeBox ? new Explore(...era.seeBox) : new Explore(); X.load((this.prog.seenAt || {})[era.id] || ''); }
     this.explore = this.explores[era.id];

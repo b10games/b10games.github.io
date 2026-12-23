@@ -15,6 +15,7 @@ import { sixAt, KeeperStars } from '../world/keeper_stars.js';
 import { inkBurst, inkToGold, inkOf } from '../world/ink.js';
 import { LastSeed, flight } from './last_seed.js';
 import { homecoming } from './homecoming.js';
+import { words, speak } from './film_words.js';
 
 const V = THREE.Vector3, PI = Math.PI, v3 = (x, y, z) => new V(x, y, z), _a = new V(), _b = new V(), _c = new V(), two = (x, y, z) => [v3(-x, y, z), v3(x, y, z)];
 const KNEES = 7.2, SMALL = 0.115;   // (SMALL: how big the Heart is in the arms of a bean)
@@ -22,22 +23,6 @@ const KNEES = 7.2, SMALL = 0.115;   // (SMALL: how big the Heart is in the arms 
 export const SHORE = { x: 7.1, z: 283.9, gap: 0.95, yaw: 2.967 };
 // the last light in the crown of the Tree
 export const SEED0 = v3(-43.6, 133.6, -145.4);
-
-// ---------- who says what ----------
-// words([[at, until, who, text, which of his lines], …]): the words at the bottom, and a voice for them. Sprig talks in the
-// little sounds of every bean; Orin has a thin, warm, old voice of his own (finale_audio.js)
-const WHO = { me: 'Sprig: ', old: 'Orin: ', wyn: 'Wyn: ', '': '' };
-export const mark = (t) => t.replace(/\*(.+?)\*/g, '<b>$1</b>');
-export function words(app, talk, list) {
-  const captions = [], events = [];
-  for (const [at, until, who, text] of list) {
-    captions.push({ at, until, cls: 'story', text: WHO[who] + '"' + mark(text) + '"' }); const n = text.replace(/[*.]/g, '').length;
-    events.push({ at, fn: () => { talk.who = who; talk.t = Math.min(until - at - 0.2, 0.35 + n / 15); app.bus.emit('filmSays', { who, text, dur: until - at }); } });
-  }
-  return { captions, events };
-}
-// (called every frame of a film)
-export function speak(app, talk, dt, O) { const on = talk.t > 0; if (on) talk.t -= dt; if (O) O.talk = damp(O.talk, on && talk.who === 'old' ? 1 : 0, 9, dt); }
 
 export class Ending {
   constructor(K) { this.K = K; this.app = K.app; this.E = K.era; this.talk = { who: '', t: 0, n: 0 }; this.warm = 0; }

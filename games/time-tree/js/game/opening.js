@@ -7,6 +7,7 @@
 import { THREE, U, clamp, lerp, ease, glowMat, rand } from '../core/engine.js';
 import { Cinema, titleCard } from './cinema.js';
 import { DarkKing, HeartGem } from '../actors/darkking.js';
+import { heartIn } from '../world/heart.js';
 
 const V = THREE.Vector3;
 
@@ -32,6 +33,7 @@ export function playOpening(app, onDone) {
   const rel = (f, s, u) => hp.clone().addScaledVector(F, f).addScaledVector(SIDE, s).addScaledVector(UP, u);
   const yawOf = (d) => Math.atan2(d.x, d.z);
 
+  heartIn(E, false);      // (somebody who has finished the story may watch it again)
   // ---------- what the film changes (and puts back) ----------
   const saved = {
     vein: T.veinMat.color.clone(), rim: T.rim.material.color.clone(), hollow: T.hollow.material.color.clone(),
@@ -180,6 +182,6 @@ export function playOpening(app, onDone) {
       // a fade through black from the night to the morning
       post.fx.fade = t < 31 ? 0 : t < 31.6 ? (t - 31) / 0.6 : Math.max(0, 1 - (t - 31.6) / 0.8);
     },
-    onEnd: () => { cleanup(); sky.frozen = false; app.prog.flags.intro = 1; if (onDone) onDone(); }
+    onEnd: () => { cleanup(); heartIn(E, !!app.prog.flags.homecoming); sky.frozen = false; app.prog.flags.intro = 1; if (onDone) onDone(); }
   }).start();
 }

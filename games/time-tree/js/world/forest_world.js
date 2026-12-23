@@ -6,7 +6,8 @@
 // Every era offers the same things to the game: build(progress), update(dt, cam, focus), groundAt(x, z),
 // waterAt(x, z), regionName(x, z), corrAt(x, z), cols (things to bump into), flora (trees to bump into),
 // spawn (where a new game starts) and the sky's colours for each hour.
-import { THREE, U, worldMat, NCORR, clamp, smooth } from '../core/engine.js';
+import { THREE, worldMat, clamp } from '../core/engine.js';
+import { gloomOf } from './gloom.js';
 import * as T from './forest_terrain.js';
 import { rules, clearAt, clearGrass } from './forest_layout.js';
 import { placeRests } from './rest_spots.js';
@@ -35,7 +36,6 @@ export const ZONES = {
   amber:   [-560, -880, 160, 0.8],
   whisper: [-780, 660, 130, 0.75]
 };
-const ZONE_IDS = Object.keys(ZONES);
 
 // where the creatures of the Gloom gather. They come back a while after being beaten, until the land
 // around them (zone) is healed. list: [kind, how many]
@@ -169,37 +169,6 @@ export class ForestEra {
     portal.setOpen(false, true);
     return portal;
   }
-  // this age becomes the one being played: its Gloom goes into the shaders
-  activate() {
-    ZONE_IDS.forEach((id, i) => { const z = ZONES[id]; U.uCorr.value[i].set(z[0], z[1], z[2], z[3]); });
-    for (let i = ZONE_IDS.length; i < NCORR; i++) U.uCorr.value[i].set(0, 0, 0, 0);
-    this.applyHeal();
-  }
-  // ---------- the Gloom and its healing ----------
-  // how deep in the Gloom a point is (0..1), the same as the shaders work it out (without the wobble)
-  corrAt(x, z) {
-    let c = 0;
-    for (let i = 0; i < ZONE_IDS.length; i++) {
-      const id = ZONE_IDS[i], Z = ZONES[id];
-      const d = Math.hypot(x - Z[0], z - Z[1]);
-      let k = Z[3] * (1 - smooth(Z[2] * 0.6, Z[2], d));
-      const h = this.healed[id];
-      if (h && h.r > 0) k *= smooth(h.r - 9, h.r, Math.hypot(x - h.x, z - h.z));
-      c = Math.max(c, k);
-    }
-    return c;
-  }
-  // start (or finish at once) the healing of a zone from a point
-  heal(id, x, z, instant) {
-    const Z = ZONES[id]; if (!Z) return;
-    const reach = Math.hypot(Z[0] - x, Z[1] - z) + Z[2] + 30;
-    this.healed[id] = { x, z, r: instant ? reach : 0.1, target: reach, glow: instant ? 0 : 1, speed: 26 };
-    this.applyHeal();
-  }
-  isHealed(id) { const h = this.healed[id]; return !!h && h.r >= h.target - 1; }
-  applyHeal() {
-    ZONE_IDS.forEach((id, i) => { const h = this.healed[id], v = U.uHeal.value[i]; if (h) v.set(h.x, h.z, h.r, h.glow); else v.set(0, 0, 0, 0); });
-  }
   // ---------- what the map needs to know ----------
   mapInfo() {
     const F = (id, name, x, z, icon, o = {}) => Object.assign({ id, name, x, z, icon }, o);
@@ -273,14 +242,8 @@ export class ForestEra {
     this.flora.update(cam);
     this.grass.update(cam);
     this.water.update(this.app.sky);
-    // healing waves roll outwards, then their glow fades
-    let changed = false;
-    for (const id in this.healed) {
-      const h = this.healed[id];
-      if (h.r < h.target) { h.speed = Math.min(h.speed + dt * 10, 60); h.r = Math.min(h.target, h.r + h.speed * dt); changed = true; }
-      else if (h.glow > 0) { h.glow = Math.max(0, h.glow - dt * 0.6); changed = true; }
-    }
-    if (changed) this.applyHeal();
+    this.healWaves(dt);
+    if (this.heart) this.heart.update(dt, this.app.sky.night);
     // the floating stone over the ruins bobs gently
     if (this.ruins) this.ruins.isle.position.y = this.ruins.isleBase + Math.sin(this.t * 0.4) * 1.6;
     if (this.vortex) this.vortex.rotation.y += dt * 0.05;
@@ -288,4 +251,5 @@ export class ForestEra {
     if (this.portal) this.portal.update(dt, this.app.fx, Math.hypot(focus.x - this.portal.x, focus.z - this.portal.z) < 120);
   }
 }
+Object.assign(ForestEra.prototype, gloomOf(ZONES));   // (where the Gloom is, and its healing)
 function frame() { return new Promise(r => setTimeout(r, 0)); }
