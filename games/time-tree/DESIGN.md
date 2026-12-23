@@ -491,7 +491,9 @@ pieces only after a clear red warning and a second click.
 
 ## Code
 
-`index.html` loads `js/main.js` (three.js 0.170 from a CDN). Folders: `js/core` (renderer, post effects, input,
+`index.html` loads `js/main.js` (three.js 0.170 from a CDN). It first reads `files.json`, which says which version of
+every file is the newest, so that a reload right after an update never runs old files. Run `node tools/stamp.mjs` before
+every release to write it. Folders: `js/core` (renderer, post effects, input,
 noise), `js/world` (terrain, sky, water, plants, village, landmarks; each age has its own files: `forest_*`,
 `sky_*`, `city_*`), `js/actors` (hero, camera, enemies,
 villagers, bosses, steeds), `js/game` (combat, quests, dialogue, story, restoration, films, save) and `js/ui`

@@ -8,8 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
-<link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="css/ui.css" id="css">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -49,6 +48,27 @@
 <div id="fade"></div>
 <div id="err" class="hidden"></div>
 
-<script type="module" src="js/main.js"></script>
+<script data-page="73098953">
+// A browser may keep files for ten minutes, and would then mix old and new ones after an update. files.json
+// (written by tools/stamp.mjs) says which version of every file is the newest: ask for exactly those.
+(async page => {
+  const T = 'https://cdn.jsdelivr.net/npm/three@0.170.0/', map = { three: T + 'build/three.module.js', 'three/addons/': T + 'examples/jsm/' };
+  const add = (tag, o, text) => { const e = Object.assign(document.createElement(tag), o); if (text) e.textContent = text; document.head.append(e); return e; };
+  let F = null; try { const r = await fetch('files.json', { cache: 'no-store' }); if (r.ok) F = await r.json(); } catch (e) { /* (then without versions) */ }
+  // (this page can be an old copy itself: load it again, once)
+  try { if (F && F.page !== page && !sessionStorage.tt_again) { sessionStorage.tt_again = 1; location.reload(); return; } delete sessionStorage.tt_again; } catch (e) { /* (no storage) */ }
+  const V = F ? F.v : {}, at = f => f + (V[f] ? '?v=' + V[f] : '');
+  for (const f in V) if (f.endsWith('.js')) map['./' + f] = './' + at(f);
+  add('script', { type: 'importmap' }, JSON.stringify({ imports: map }));
+  for (const f in V) if (f.endsWith('.js')) add('link', { rel: 'modulepreload', href: at(f) });
+  if (V['css/ui.css']) { const old = document.getElementById('css'); add('link', { rel: 'stylesheet', href: at('css/ui.css'), onload() { old.remove(); } }); }
+  // the background workers load their files by plain names: fetch those that have changed since last time
+  if (F) try {
+    const seen = JSON.parse(localStorage.getItem('tt_files') || '{}'), news = F.workers.filter(f => seen[f] !== V[f]);
+    await Promise.all(news.map(f => fetch(f, { cache: 'reload' }))); localStorage.setItem('tt_files', JSON.stringify(Object.fromEntries(F.workers.map(f => [f, V[f]]))));
+  } catch (e) { /* (they come as they are) */ }
+  add('script', { type: 'module', src: at('js/main.js'), onerror() { document.getElementById('loadText').textContent = 'Could not load the game. Check your connection, then reload the page.'; } });
+})(document.currentScript.dataset.page);
+</script>
 </body>
 </html>
