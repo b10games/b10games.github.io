@@ -52,8 +52,31 @@ export const KEYS_CITY = [
   Object.assign({}, C0, { h: 24 })
 ];
 
+// The Last Evening, at the end of time. Its hour is held (it is always just before sunset): gold low down, rose and
+// violet above. If the sun ever did go down there would be stars, and after them the first morning.
+const E0 = { h: 0, zen: L('#090b30'), hor: L('#3c2c6c'), sunHaze: L('#523274'), sun: L('#aab6ff'), sunK: 0.4, sky: L('#5e5cb8'), gnd: L('#43366e'), hemiK: 0.85, cLit: L('#6060a8'), cShade: L('#27255a') };
+export const KEYS_END = [
+  E0,
+  { h: 4.2,  zen: L('#1c2468'), hor: L('#a8608e'), sunHaze: L('#c8707e'), sun: L('#ffb0a0'), sunK: 0.45, sky: L('#7470c4'), gnd: L('#7a5a80'), hemiK: 0.9,  cLit: L('#c088a8'), cShade: L('#4a4486') },
+  { h: 5.6,  zen: L('#3e5cb8'), hor: L('#ffb08c'), sunHaze: L('#ffc096'), sun: L('#ffc090'), sunK: 1.3,  sky: L('#a0b0e4'), gnd: L('#d4a898'), hemiK: 1.05, cLit: L('#ffd4b4'), cShade: L('#9490c8') },
+  { h: 7.4,  zen: L('#2f80ea'), hor: L('#d4e8fa'), sunHaze: L('#fff0c8'), sun: L('#fff0d2'), sunK: 2.45, sky: L('#b0d4fa'), gnd: L('#cfd6dc'), hemiK: 1.3,  cLit: L('#ffffff', 1.05), cShade: L('#b8c8ee') },
+  { h: 13,   zen: L('#4a68c0'), hor: L('#ffd0a0'), sunHaze: L('#ffe0b0'), sun: L('#ffe0b0'), sunK: 2.3,  sky: L('#b4b4ea'), gnd: L('#e0b8a4'), hemiK: 1.2,  cLit: L('#fff0dc'), cShade: L('#a8a0d4') },
+  { h: 18,   zen: L('#43419e'), hor: L('#ffb27c'), sunHaze: L('#ffc888'), sun: L('#ffb468'), sunK: 2.15, sky: L('#b6a0e0'), gnd: L('#eaa698'), hemiK: 1.28, cLit: L('#ffd2ae'), cShade: L('#9a7cc0') },
+  { h: 19,   zen: L('#2e2c84'), hor: L('#ff7e58'), sunHaze: L('#ff8c56'), sun: L('#ff7c4c'), sunK: 1.4,  sky: L('#9474c8'), gnd: L('#c47078'), hemiK: 1.08, cLit: L('#ff9e80'), cShade: L('#6e4e9e') },
+  { h: 20,   zen: L('#151758'), hor: L('#b44c80'), sunHaze: L('#d86074'), sun: L('#ff6c5c'), sunK: 0.45, sky: L('#6e60bc'), gnd: L('#5e3e70'), hemiK: 0.92, cLit: L('#b06496'), cShade: L('#40306e') },
+  { h: 21.6, zen: L('#0a0c34'), hor: L('#46306e'), sunHaze: L('#603878'), sun: L('#aab6ff'), sunK: 0.36, sky: L('#5e5cb8'), gnd: L('#43366e'), hemiK: 0.85, cLit: L('#6060a8'), cShade: L('#27255a') },
+  Object.assign({}, E0, { h: 24 })
+];
+// where that sun stands: in the north, a little right of the Tree, sinking (if it is let go) at its own slow pace; the
+// first morning comes up behind whoever steps out of the Door
+const deg = Math.PI / 180;
+export function endSun(h, out = new THREE.Vector3()) {
+  h = ((h % 24) + 24) % 24; const eve = h >= 12.5, el = (eve ? clamp((19 - h) * 7.4, -40, 40) : clamp((h - 5.2) * 8, -40, 44)) * deg, az = (eve ? 20 : 152) * deg;
+  return out.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+}
+
 const SKY_VS = `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }`;
-const SKY_FS = `uniform vec3 zen; uniform vec3 hor; uniform vec3 gnd; uniform vec3 sunHaze; uniform vec3 sunC; uniform vec3 sunD; uniform vec3 moonD; uniform float night; uniform float time; uniform float sunVis;
+const SKY_FS = `uniform vec3 zen; uniform vec3 hor; uniform vec3 gnd; uniform vec3 sunHaze; uniform vec3 sunC; uniform vec3 sunD; uniform vec3 moonD; uniform float night; uniform float time; uniform float sunVis; uniform vec4 big; uniform vec3 bigA; uniform vec3 bigB;
 varying vec3 vDir;
 float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 void main(){
@@ -63,6 +86,14 @@ void main(){
   float s = max(dot(d, sunD), 0.);
   c += sunHaze * pow(s, 5.) * 0.45 * (1. - smoothstep(0.0, 0.6, h));
   c += sunC * sunVis * (smoothstep(0.9993, 0.99965, s) * 30. + pow(s, 260.) * 2.2 + pow(s, 24.) * 0.22);
+  if (big.x > 0.) {
+    // the last sun: huge and mild, paler at the top, with a few thin bands of haze across its lower half
+    float r = acos(clamp(dot(d, sunD), -1., 1.)) / big.x, v = (h - sunD.y) / big.x, w = fwidth(r) * 1.2 + 0.002;
+    float disc = 1. - smoothstep(1. - w, 1. + w, r), low = 1. - smoothstep(-0.95, 0.35, v);
+    float band = smoothstep(0.42, 0.66, 0.5 + 0.5 * sin(v * 21. + sin(v * 6.) * 1.4)) * low;
+    c += bigB * exp(-max(r - 1., 0.) * 1.5) * big.z * (1. - disc);
+    c = mix(c, mix(bigB, bigA, smoothstep(-0.9, 0.75, v)) * big.y, disc * (1. - band * big.w));
+  }
   if (night > 0.01 && h > -0.02) {
     vec3 cell = floor(d * 300.); float st = h3(cell);
     float tw = 0.55 + 0.45 * sin(time * 1.7 + st * 60.);
@@ -126,6 +157,7 @@ export function cloudCluster(seed, puffs) {
   return m;
 }
 
+const WHITE = new THREE.Color(1, 1, 1);
 export class Sky {
   constructor(scene, cfg, keys = KEYS_FOREST) {
     this.scene = scene; this.keys = keys; this.cfg = cfg;
@@ -133,7 +165,8 @@ export class Sky {
     this.frozen = false;
     this.u = {
       zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, gnd: { value: new THREE.Color() }, sunHaze: { value: new THREE.Color() },
-      sunC: { value: new THREE.Color() }, sunD: { value: new THREE.Vector3() }, moonD: { value: new THREE.Vector3() }, night: { value: 0 }, time: { value: 0 }, sunVis: { value: 1 }
+      sunC: { value: new THREE.Color() }, sunD: { value: new THREE.Vector3() }, moonD: { value: new THREE.Vector3() }, night: { value: 0 }, time: { value: 0 }, sunVis: { value: 1 },
+      big: { value: new THREE.Vector4(0, 1, 0, 0) }, bigA: { value: new THREE.Color() }, bigB: { value: new THREE.Color() }
     };
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({ vertexShader: SKY_VS, fragmentShader: SKY_FS, uniforms: this.u, side: THREE.BackSide, depthWrite: false, toneMapped: false }));
     this.dome.frustumCulled = false; this.dome.renderOrder = -10; scene.add(this.dome);
@@ -168,11 +201,13 @@ export class Sky {
     this.apply();
   }
   // another age: its colours for each hour, how high its drifting clouds float, and its haze
-  // o: { lift (metres the clouds move up), fog: [density, height falloff, base height, most] }
+  // o: { lift (metres the clouds move up), fog: [density, height falloff, base height, most], hold (an hour that never
+  //      passes), sunAt (its own way for the sun), big (hour => [radius in degrees, brightness, glow round it, bands]), still (no clouds drift) }
   setEra(keys, o = {}) {
     this.keys = keys;
     for (const im of this.clouds) for (const c of im.userData.list) c.y = c.y0 + (o.lift || 0);
     const f = o.fog || [0.00034, 0.0052, 0, 0.86]; U.uFog.value.set(f[0], f[1], f[2], f[3]);
+    this.hold = o.hold ?? null; this.sunAt = o.sunAt || null; this.big = o.big || null; this.still = !!o.still;
     this.apply();
   }
   // the colours at an hour (blended between the key moments)
@@ -185,17 +220,19 @@ export class Sky {
     return o;
   }
   sunDir(h, out = new THREE.Vector3()) {
+    if (this.sunAt) return this.sunAt(h, out);
     const t = (h - 6) / 12 * Math.PI;
     return out.set(Math.cos(t), Math.sin(t) * 0.86, 0.42 * Math.sin(t) + 0.28).normalize();
   }
   get night() { return this.u.night.value; }
   apply() {
-    const h = ((this.time % 24) + 24) % 24, S = this.sample(h);
+    const h = (((this.hold ?? this.time) % 24) + 24) % 24, S = this.sample(h);
     const sd = this.sunDir(h), day = smooth(-0.08, 0.12, sd.y);
     const md = this.sunDir(h + 12).multiplyScalar(1); md.y = Math.abs(md.y) * 0.9 + 0.25; md.normalize();
     this.u.zen.value.copy(S.zen); this.u.hor.value.copy(S.hor); this.u.gnd.value.copy(S.gnd).lerp(S.hor, 0.4); this.u.sunHaze.value.copy(S.sunHaze);
     this.u.sunC.value.copy(S.sun); this.u.sunD.value.copy(sd); this.u.moonD.value.copy(md);
     this.u.night.value = 1 - smooth(-0.15, 0.08, sd.y); this.u.sunVis.value = day;
+    const B = this.big && this.big(h); if (B) { this.u.big.value.set(B[0] * Math.PI / 180, B[1], B[2], B[3]); this.u.bigA.value.copy(S.sun).lerp(WHITE, 0.62); this.u.bigB.value.copy(S.sun).lerp(S.hor, 0.35); this.u.sunVis.value = 0; } else this.u.big.value.x = 0;
     // the light comes from the moon at night
     const ld = day > 0.02 ? sd : md;
     this.lightDir = ld.clone();
@@ -227,7 +264,7 @@ export class Sky {
     } else { this.sun.target.position.copy(f); this.sun.position.copy(f).addScaledVector(this.lightDir, 200); }
     this.sun.target.updateMatrixWorld();
     // clouds drift and wrap around the world
-    const wx = this.windDir.x * dt * 4, wz = this.windDir.y * dt * 4;
+    const wx = this.still ? 0 : this.windDir.x * dt * 4, wz = this.still ? 0 : this.windDir.y * dt * 4;
     for (const im of this.clouds) {
       const list = im.userData.list;
       for (let i = 0; i < list.length; i++) {
