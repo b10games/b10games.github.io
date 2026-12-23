@@ -53,30 +53,33 @@ export function topGeo(I, s, gc = T.groundColor) {
 }
 // ---------- the rock underneath ----------
 const STRATA = ['#c9ab84', '#b08f6e', '#d6bd94', '#9b8070', '#b89a7c', '#8c7a78', '#a58a7a'].map(lin);
-const MOSS = lin('#5c9a48'), EARTH = lin('#8a6446'), DEEP = lin('#6e5f72'), STORMY = lin('#5a4a6e');
+const CLOUDY = lin('#a9b4e4'), MOSS = lin('#5c9a48'), EARTH = lin('#8a6446'), DEEP = lin('#6e5f72'), STORMY = lin('#5a4a6e');
 export function undersideGeo(I) {
   const R = rng(I.seed * 13 + 5), M = clamp(Math.round(I.r * 0.75), 20, 150), K = I.small ? 7 : 20;
   const tx = (R() - 0.5) * I.r * 0.35, tz = (R() - 0.5) * I.r * 0.35;
   const pos = [], colr = [], idx = [], c = new THREE.Color();
   const rims = [], tops = [];
   for (let m = 0; m < M; m++) { const a = m / M * TAU, r = T.rimAt(I, a); rims.push(r); tops.push(topAt(I, I.x + Math.cos(a) * r * 0.995, I.z + Math.sin(a) * r * 0.995)); }
-  const stormy = I.look === 'storm', crystal = I.look === 'crystal';
+  const stormy = I.look === 'storm', crystal = I.look === 'crystal', cloud = I.look === 'cloud';
   for (let k = 0; k <= K; k++) {
     for (let m = 0; m <= M; m++) {
       const mm = m % M, a = mm / M * TAU, ca = Math.cos(a), sa = Math.sin(a), rim = rims[mm], top = tops[mm];
       let r, y, t;
-      if (k === 0) { r = rim + 0.45; y = top - 0.3; t = 0; }
-      else if (k === 1) { r = rim * 1.025 + 0.6; y = top - 2.4; t = 0.02; }
+      if (k === 0) { r = rim * 0.985; y = top - 3.4; t = 0; }
+      else if (k === 1) { r = rim * 1.0 + 0.2; y = top - 4.4; t = 0.02; }
       else {
         t = (k - 1) / (K - 1);
         const ledge = 1 + 0.07 * Math.sin(t * 24 + NS(ca * 2 + I.n1, sa * 2) * 3) * (1 - t) + 0.11 * NS(ca * 2.4 + I.n1, sa * 2.4 + t * 3.5) + 0.05 * NR(ca * 6 + t * 9, sa * 6);
-        r = rim * 1.02 * Math.pow(1 - t, 0.72) * ledge;
+        r = Math.max(rim * 1.02 * Math.pow(1 - t, 0.72) * ledge, I.D * 0.012);
         y = I.y - 3 - I.D * Math.pow(t, 1.15) + NR(ca * 3 + t * 5, sa * 3) * I.D * 0.03;
       }
       const ox = tx * t * t, oz = tz * t * t;
+      // (a cloud island: a smooth bowl of shade, inside the heaps of the Hall of Winds: hidden_isles.js)
+      if (cloud) { r = Math.max(1, rim * 0.97 * Math.pow(1 - t, 0.62)); y = I.y - 3 - I.D * 0.6 * Math.pow(t, 1.15); }
       pos.push(I.x + ox + ca * r, y, I.z + oz + sa * r);
       // colour: moss and earth at the top, bands of stone, darker towards the tip
-      if (k === 0) c.copy(MOSS);
+      if (cloud) c.set('#ffffff').lerp(CLOUDY, clamp(t * 1.3, 0, 1));
+      else if (k === 0) c.copy(EARTH);
       else if (k === 1) c.copy(EARTH).lerp(MOSS, 0.35);
       else {
         const band = Math.floor((y * 0.21 + NS(ca * 1.5, sa * 1.5) * 2.2) + 100) % STRATA.length;
@@ -92,16 +95,30 @@ export function undersideGeo(I) {
   const W = M + 1;
   for (let k = 0; k < K; k++) for (let m = 0; m < M; m++) { const a = k * W + m, b = a + 1, cc = a + W, d = cc + 1; idx.push(a, b, cc, b, d, cc); }
   // the tip
-  const tip = pos.length / 3; pos.push(I.x + tx, I.y - 3 - I.D * 1.08, I.z + tz); colr.push(DEEP.r, DEEP.g, DEEP.b);
+  const tip = pos.length / 3; pos.push(I.x + tx, I.y - 3 - I.D * (cloud ? 0.61 : 1.08), I.z + tz); colr.push(DEEP.r, DEEP.g, DEEP.b);
   for (let m = 0; m < M; m++) { const a = K * W + m; idx.push(a, a + 1, tip); }
   let g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3)); g.setIndex(idx);
   g.computeVertexNormals();
   // make sure the outside faces out
-  { const n = g.attributes.normal; if (n.getX(W + 0) < 0) { for (let i = 0; i < idx.length; i += 3) { const t2 = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t2; } g.setIndex(idx); g.computeVertexNormals(); } }
+  // (asked of the whole rock: one corner by a notch in the rim may well look inwards)
+  { const n = g.attributes.normal; let out = 0; for (let k = 2; k < K; k++) for (let m = 0; m < M; m++) { const i = k * W + m, a = m / M * TAU; out += n.getX(i) * Math.cos(a) + n.getZ(i) * Math.sin(a); } if (out < 0) { for (let i = 0; i < idx.length; i += 3) { const t2 = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t2; } g.setIndex(idx); g.computeVertexNormals(); } }
+  // (a corner without a direction would come out as a black dot with a big white glow round it)
+  { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) if (!(Math.abs(n.getX(i)) + Math.abs(n.getY(i)) + Math.abs(n.getZ(i)) > 0.5)) n.setXYZ(i, 0, -1, 0); }
   const parts = [g.toNonIndexed()];
+  // the lip: turf that hangs over the edge and earth under it. (Fine enough to follow every notch in the rim: the
+  // rock's own rings are coarse, and there were gaps to see the sky through between them and the grass.)
+  if (!cloud) {
+    const F = M * 4, lp = [], lc = [], li = [], P = [[-1.7, -0.3, MOSS], [0, 0.0, MOSS], [0.5, -0.32, MOSS], [0, -2.3, EARTH], [0, -4.9, EARTH]], cc = new THREE.Color();
+    for (let m = 0; m <= F; m++) {
+      const a = (m % F) / F * TAU, ca = Math.cos(a), sa = Math.sin(a), rim = T.rimAt(I, a), h1 = topAt(I, I.x + ca * rim * 0.998, I.z + sa * rim * 0.998), h0 = topAt(I, I.x + ca * (rim - 1.7), I.z + sa * (rim - 1.7)), rag = 0.75 + 0.5 * NR(ca * 21 + I.n1, sa * 21);
+      P.forEach(([o, dy, col], k) => { const r = k === 3 ? rim * 1.025 + 0.55 : k === 4 ? rim * 1.004 + 0.2 : rim + o; lp.push(I.x + ca * r, (k ? h1 : h0) + dy * (k === 3 ? rag : 1), I.z + sa * r); cc.copy(col); if (k === 3) cc.lerp(MOSS, 0.35); if (k === 4) cc.lerp(STRATA[3], 0.5); lc.push(cc.r, cc.g, cc.b); });
+    }
+    const w = P.length; for (let m = 0; m < F; m++) for (let k = 0; k < w - 1; k++) { const a = m * w + k, b = a + 1, c2 = a + w, d = c2 + 1; li.push(a, c2, b, b, c2, d); }
+    const L = new THREE.BufferGeometry(); L.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); L.setAttribute('color', new THREE.Float32BufferAttribute(lc, 3)); L.setIndex(li); L.computeVertexNormals(); parts.push(L.toNonIndexed());
+  }
   // more points of rock hanging down under big islands
-  if (!I.small) {
+  if (!I.small && !cloud) {
     const extra = I.r > 120 ? 4 : I.r > 60 ? 2 : 1;
     for (let q = 0; q < extra; q++) {
       const a = R() * TAU, u = 0.35 + R() * 0.3, x = I.x + Math.cos(a) * I.r * u, z = I.z + Math.sin(a) * I.r * u, y0 = T.bottomOf(I, u) + 6, L = I.D * (0.25 + R() * 0.35), r0 = I.r * (0.1 + R() * 0.08);
@@ -110,7 +127,7 @@ export function undersideGeo(I) {
     }
   }
   // roots and vines dangling from the edge
-  const nv = I.small ? 2 : Math.round(I.r / 9);
+  const nv = cloud ? 0 : I.small ? 2 : Math.round(I.r / 9);
   for (let q = 0; q < nv; q++) {
     const m = Math.floor(R() * M), a = m / M * TAU, r = rims[m] + 0.2, x = I.x + Math.cos(a) * r, z = I.z + Math.sin(a) * r, y = tops[m] - 1.2, L = 4 + R() * (I.small ? 5 : 18), w = 0.12 + R() * 0.18;
     const sway = (R() - 0.5) * 2.5, out = 0.6 + R();

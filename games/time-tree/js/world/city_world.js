@@ -64,6 +64,7 @@ export class CityEra {
     keepClear(P.subway.x, P.subway.z, 22); keepClear(P.spring.x, P.spring.z, 34);
     clearAt(P.arena.x, P.arena.z, 92, false);
     for (const w of restWishes('city')) keepClear(w.x, w.z, 17);   // (an empty lot for each of the sleeping weapons)
+    keepClear(P.elder.x, P.elder.z, 42); clearAt(P.elder.x, P.elder.z, 40, false); clearAt(P.elder.x, P.elder.z, 33, true);   // the stone dragon in the Amber Yards (game/ribbon.js)
     keepClear(OAK.x, OAK.z, 50); clearAt(OAK.x, OAK.z, 66, false); clearAt(OAK.x, OAK.z, 34, true);   // the Firstday Oak in Rootwood Park (world/oak.js)
     progress(0.02, 'Laying the streets');
     this.terrainMat = cityGroundMat();

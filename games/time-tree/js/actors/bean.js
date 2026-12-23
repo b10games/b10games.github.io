@@ -177,6 +177,16 @@ export class BeanRig {
       for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1, a = st * 0.9; H[i].set(sd * 0.17 * Math.cos(a), 0.6 + sd * 0.17 * Math.sin(a), 0.5); }
       if (R.honk) H[1].set(0.1, 0.86, 0.52);
       if (R.hop) { H[0].set(-0.5, 0.95, 0.05); H[1].set(0.5, 0.95, 0.05); }
+    } else if (mode === 'dragon') {
+      // between a dragon's wings: knees against its sides, both hands deep in the mane, down low in a dive, sitting
+      // back when it climbs, leaning into a bank, bouncing with its run; and arms in the air on a long fast flight
+      const R = s.ride || {}, ln = R.lean || 0, joy = R.joy || 0, jo = Math.abs(Math.sin(t * 8)) * 0.05 * (R.gait || 0);
+      leanX = 0.1 + ln * 0.62 - (R.rear || 0) * 0.12 - joy * 0.3; rollZ = (R.bank || 0) * -0.22; bob = jo - (R.flap || 0) * 0.03;
+      for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1; F[i].set(sd * 0.44, 0.14 - ln * 0.02, 0.08 - ln * 0.16); H[i].set(sd * lerp(0.2, 0.6, joy), lerp(0.46 - ln * 0.08, 1.16 + Math.sin(t * 7 + i * 2) * 0.05, joy), lerp(0.5, 0.0, joy)); }
+      if (R.hop) { H[0].set(-0.5, 0.95, 0.1); H[1].set(0.5, 0.95, 0.1); }
+    } else if (mode === 'pet') {
+      // a hand on a dragon's nose, stroking up and down
+      leanX = 0.14; H[1].set(0.2, 0.86 + Math.sin(t * 5) * 0.1, 0.56); H[0].set(-0.34, 0.42, 0.22);
     } else if (mode === 'ko') {
       for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1; H[i].set(sd * 0.5, 0.3, 0.1); F[i].set(sd * 0.16, 0.06, 0.1); }
     }

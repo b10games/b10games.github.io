@@ -30,7 +30,7 @@ const STAND = { spreadL: 0, spreadR: 0, liftL: 0.12, liftR: 0.12, sweepL: 0, swe
 // a crescent of wind running over the floor: streaks, thick at the foot
 const GUST_FS = `uniform float a; uniform float t; varying vec2 vU; ${GLSL_COMMON}
   void main(){ float n = tt_noise(vec2(vU.x * 26., vU.y * 2.5 - t * 9.)) * 0.6 + tt_noise(vec2(vU.x * 60. + 7., vU.y * 5. - t * 14.)) * 0.4;
-    float k = (0.35 + smoothstep(0.35, 0.8, n)) * (1. - smoothstep(0.35, 1., vU.y + (n - 0.5) * 0.5)) * smoothstep(0., 0.1, vU.x) * smoothstep(1., 0.9, vU.x);
+    float k = (0.35 + smoothstep(0.35, 0.8, n)) * (1. - smoothstep(0.35, 1., vU.y + (n - 0.5) * 0.5)) * smoothstep(0., 0.1, vU.x) * (1. - smoothstep(0.9, 1., vU.x));
     gl_FragColor = vec4(mix(vec3(0.55, 0.5, 0.95), vec3(1.25, 1.2, 1.6), n), clamp(k * a, 0., 1.)); }`;
 // the eye of the storm seen from above: everything turns, except inside one circle
 const EYE_FS = `uniform float a; uniform float t; uniform vec2 at; uniform float r; varying vec2 vP; ${GLSL_COMMON}
@@ -194,7 +194,8 @@ export class Roc {
     const up = this.awake && this.alt > 1.5; this.shade.visible = up; if (up) { const k = clamp(this.alt / SKY, 0, 1), s = lerp(5, 8.5, k), R = Math.hypot(this.pos.x - this.c.x, this.pos.z - this.c.z); this.shade.position.set(this.pos.x, this.gy + 0.09, this.pos.z); this.shade.rotation.y = this.yaw + PI / 2; this.shade.scale.setScalar(s); this.shade.material.uniforms.a.value = lerp(0.5, 0.34, k) * (1 - smooth(33, 38, R)); }
     // (far away she is drawn, but her feathers are only laid out anew now and then)
     this.skip = (this.skip || 0) + 1; this.place(far < 260 || this.skip % 3 === 0 ? (far < 260 ? dt : dt * 3) : 0, far < 900);
-    app.hud.boss(this.awake && (FIGHT.has(this.state) || this.state === 'rear' || this.state === 'leap') ? this : null);
+    // (her bar; when she has none, others may use it: the fight for the last nest does)
+    const bar = this.awake && (FIGHT.has(this.state) || this.state === 'rear' || this.state === 'leap'); if (bar || this.barOn) app.hud.boss(bar ? this : null); this.barOn = bar;
   }
   ease(rate, dt) { const a = this.m.a, w = this.w; for (const k in STAND) a[k] = damp(a[k], w[k], rate, dt); }
   wings(o) { const w = this.w; for (const k in o) w[k + 'L'] = w[k + 'R'] = o[k]; return w; }
@@ -519,6 +520,12 @@ export class Roc {
     if (this.where === 'perch') {
       this.seat(); look(); sing(); w.pitch = -0.26; if (talking) w.jaw = 0.12 + 0.12 * Math.max(0, Math.sin(t * 8)); if (Math.sin(t * 0.23) > 0.96) { this.wings({ spread: 0.8, lift: 0.5 }); w.fan = 0.7; }   // (now and then she stretches)
       this.loopT -= dt; const Q = app.quests; if (this.loopT <= 0 && !talking && d > 60 && !(Q && Q.on && Q.on('roc'))) { this.where = 'loop'; this.st = 0; this.lp = { k: 0 }; this.from = this.pos.clone(); } return 3.4;
+    }
+    // against Nimbus, wing to wing (game/dragon_runs.js says where she is in the race)
+    if (this.where === 'race' && this.race) {
+      const Q = this.race, y0 = this.yaw, dx = Q.p.x - this.pos.x, dz = Q.p.z - this.pos.z, dy = Q.p.y - this.gy - this.alt, l = Math.hypot(dx, dy, dz) || 1, step = Math.min(l * (1 - Math.exp(-5 * dt)), 95 * dt) / l, dive = smooth(0.12, 0.55, Q.pit), up = smooth(-0.05, -0.35, Q.pit);
+      this.pos.x += dx * step; this.pos.z += dz * step; this.alt += dy * step; this.yaw = dampAngle(this.yaw, Q.yaw, 4.5, dt); const turn = wrapAngle(this.yaw - y0) / Math.max(dt, 1e-3); A.rate = 5.4 + up * 2 + Q.fast; this.wings({ spread: 1 - dive * 0.42, lift: 0.14 - dive * 0.1, sweep: dive * 0.7 });
+      Object.assign(w, { air: 1, fan: 0.35, pitch: clamp(Q.pit * 0.9, -0.7, 0.9), roll: clamp(-turn * 0.75, -0.95, 0.95), flap: dive > 0.4 ? 0 : 0.62 + up * 0.35 + Q.fast * 0.2, crest: 0.1 + 0.6 * Q.fast, mane: 0.12, zap: 0.12 + 0.3 * Q.fast }); return 4.5;
     }
     // a wide ride round the isles, and home again (at once, when Sprig comes to visit)
     A.rate = 4.6; Object.assign(w, { air: 1, fan: 0.45, pitch: 0.1, crest: 0, mane: 0.05 }); this.wings({ spread: 1, lift: 0.14 });

@@ -104,14 +104,16 @@ export class Enemy {
     this.wander = new V(x, 0, z); this.wanderT = 0; this.hitBy = new Set(); this.cool = 1 + Math.random();
     this.fly = K.fly || 0; this.bob = Math.random() * 10;
   }
-  get dist() { const P = this.g.player.pos; return Math.hypot(P.x - this.pos.x, P.z - this.pos.z); }
+  // whom it is after: Sprig, or its prey ({ pos, mode, hurt(dmg, from) }) until somebody hits it or gets in its way
+  get foe() { const Y = this.prey; if (!Y || this.angry > 0) return this.g.player; const P = this.g.player; return P.mode !== 'ko' && Math.hypot(P.pos.x - this.pos.x, P.pos.z - this.pos.z) < 3.4 && Math.abs(P.pos.y - this.pos.y) < 3 ? P : Y; }
+  get dist() { const P = this.foe.pos; return Math.hypot(P.x - this.pos.x, P.z - this.pos.z); }
   remove() { this.root.removeFromParent(); this.alive = false; if (this.K.cleanup) this.K.cleanup(this); }
   // hit by the hero. dmg, dir (push direction, flat), o: { stagger, launch, kind }
   hit(dmg, dir, o = {}) {
     if (!this.alive || this.state === 'dying') return false;
     if (this.K.armor) dmg = Math.max(1, Math.round(this.K.armor(this, dmg)));
     this.lastDmg = dmg;
-    this.hp -= dmg; this.flash = Math.max(this.flash, o.soft ? 0.05 : 0.13); this.sqV -= 3 + Math.min(4, dmg * 0.08); this.aggro = true; this.lastHit = this.t;
+    this.hp -= dmg; this.flash = Math.max(this.flash, o.soft ? 0.05 : 0.13); this.sqV -= 3 + Math.min(4, dmg * 0.08); this.aggro = true; this.lastHit = this.t; if (this.prey) this.angry = 4;
     const push = (o.knock ?? 4) / (this.kind === 'brute' ? 4 : this.kind === 'thornback' ? 2 : 1);
     if (dir) { this.vel.x += dir.x * push; this.vel.z += dir.z * push; }
     if (o.launch && this.kind !== 'brute') this.vel.y = o.launch;
@@ -121,7 +123,7 @@ export class Enemy {
     return true;
   }
   update(dt) {
-    const g = this.g, P = g.player, K = this.K;
+    const g = this.g, K = this.K; if (this.angry > 0) this.angry -= dt; const P = this.foe;
     this.t += dt; this.st += dt; this.cool -= dt;
     const d = this.dist, toP = new V(P.pos.x - this.pos.x, 0, P.pos.z - this.pos.z), want = new V();
     if (toP.lengthSq() > 1e-6) toP.normalize();
@@ -241,7 +243,7 @@ export class Enemy {
     else if (this.kind === 'murkwisp') { g.combat.orb(this); }
   }
   doAttack(dt, toP, d) {
-    const g = this.g, P = g.player, K = this.K;
+    const g = this.g, P = this.foe, K = this.K;
     if (K.attack) { K.attack(this, dt, toP, d); return; }
     if (this.kind === 'gloomling') {
       if (!this.did && d < this.r + 0.7 && Math.abs(P.pos.y - this.pos.y) < 1.4) { this.did = true; P.hurt(K.dmg, this.pos); }

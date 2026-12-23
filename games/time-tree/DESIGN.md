@@ -73,9 +73,10 @@ The villagers have daily routines: they go to work, visit each other and go home
 
 ## The Sky Isles
 
-About 3 by 3 km of open sky: 43 floating islands over a sea of clouds, in 16 named places (Heartspring with the
+About 3 by 3 km of open sky: 49 floating islands over a sea of clouds, in 20 named places (Heartspring with the
 young Time Tree, Aerie, Sunfield Isle, the Cascades, the Temple of First Light, the Crystal Hollows, Stormcrown,
-the Orchard, the Old Rookery, Nimbus's Roost, the Sky Road and the five Windharp isles).
+the Orchard, the Old Rookery, the Wind Stair, Nimbus's Roost, the Sky Road, the five Windharp isles, and three that
+only wings can reach: Dragonrest, the Moonwell and the Hall of Winds).
 
 Restoration: five **Windharps** stand on their own islands, silent since the Heart was stolen. Gloom crystals
 ring a harp until the creatures camped by it are driven off. Set an **Aria Crystal** in it (E) and it sings: the
@@ -94,6 +95,41 @@ Creatures of the sky Gloom (in 15 camps):
   rolling, and rolling into a rock dazes it.
 - Any creature knocked off an island falls into the clouds.
 - They drop **Storm Wool**, **Gale Feathers** and **Shardscales**.
+
+### Nimbus, the last of the cloud dragons
+
+Halcyon, once she is free, tells Sprig who has been humming half a tune behind the clouds: the last cloud dragon of
+the sky, alone on the Roost with two eggs that have been cold for two hundred years. The main quest **The Last Cloud
+Dragon**:
+
+1. **The Wind Stair.** Four columns of rising air and three small islands go up to the Roost. (Halcyon's Plume makes
+   them strong enough to carry a bean on a leaf.)
+2. **The eye in the nest.** A film, and then patience: Nimbus is shy. When it looks, stand still; when it looks away,
+   walk (Alt). Startle it and it hides again.
+3. **Half a song.** It hums a few notes, Sprig answers with W, A, S and D. Together they find the second half.
+4. **Tag.** Three times round the nest. It loses on purpose if it has to.
+5. **The Last Nest.** Gloom creatures come for the eggs in three waves. They go for the eggs, not for Sprig, so
+   keep them busy. If Sprig falls, he wakes by the nest and the wave starts again.
+6. **The first flight**, and all of Aerie out on the plaza to see it.
+
+From then on Nimbus comes when it is called (H) anywhere in the Sky Isles, catches Sprig when he falls off an
+island, and lives on the Roost with a mood of its own: it yawns, preens, sneezes, chases its tail and sleeps. E at its
+nose strokes it. (Nimbus is "it": nobody has asked yet.)
+
+**Small suns.** An egg that has been cold for so long can only be warmed by the first light of the world. Seven
+**Sunpearls** fell into places only a dragon can go, each with its own riddle: in the mouth of the first dragon on
+Dragonrest (its ribs still remember a tune, if something with wings plays it), at the bottom of the Moonwell (blow the
+night away), in a lantern at the Old Dock under Aerie, in the Hall of Winds (seven empty nests and five bells), in a
+painted grotto behind the Cascades, inside the tallest crystal of the Hollows, and on the very tip of the Temple.
+Five of them hatch the eggs (a film): **Cirra** and **Tuft**, two very small dragons who live in the nest afterwards.
+All seven bring back, for one breath, the first morning of the world.
+
+**Faster Than the Wind.** Three runs through wreaths of cloud: the Long Splash along the waterfalls of the Cascades,
+the Morning Stair round, over and under the Temple, and Halcyon's Round, a race against the storm bird. Each wreath
+plays the next note of the flight song and gives Nimbus breath; the best run flies along as a star.
+
+**Coats.** Dawn is the one it was born with. Dusk, Aurora and Storm are won in the three runs, First Morning comes
+with all seven suns, and Old Silver with the thread "A Strip of Red". They are changed on the Steeds page (Y).
 
 ## People of Aerie and the Temple
 
@@ -228,6 +264,22 @@ carved in the stone, and thirteen dark gems round it, "closed for a day that has
 - Afterwards Elder Rowan admits that the old story was true (the Dark King is Orin), and in Year 0 the boy Orin, who
   does not know any of this yet, tears his ribbon in two and ties half of it round Sprig's wrist. **Orin's Ribbon** is
   meant for the last fight.
+
+**A Strip of Red.** What became of the last cloud dragon. The Roost has come down a long time ago, but its place on
+the map is the same in every age.
+- *Before the eggs hatch* there is a dragon of stone in the Amber Fields of Year 1,024, curled round an empty place,
+  and in Neon City the same stone is **Obstacle 114**: the streets were built round it, please do not park.
+- *When they have hatched*, the sky over the forest is full of dragons (a film), and in a ring of blossom trees lies
+  **Old Nimbus**, one thousand and twenty-four years old and as big as a hill, with flowers on its back, two
+  grandchildren in its hair (**Drizzle** and **Thunder**, who can be tickled) and a faded strip of red round one
+  horn. It is very glad to see Sprig, and says a little too much: somebody still has to go and tie it there.
+- *Year 0:* Sprig tears off the end of his scarf and ties it round Nimbus's horn, "so I can find you". The scarf stays
+  short, and the ribbon stays on.
+- *Year 12,000:* Obstacle 114 has become **Dragon Square**. The old dragon carried the rain for nine thousand years
+  and then lay down here; lanterns, benches, chalk drawings and hundreds of red ribbons are round it, and nobody
+  remembers who began it. Living dragons fly between the towers.
+- Old Nimbus also remembers the boy with the blue ribbon, who could not bear it when the old ones went to stone.
+- Rewards: Amber, Dew Tonics, and the coat Old Silver for the Nimbus of Year 0.
 
 ### Things to pick up
 
@@ -400,7 +452,14 @@ pieces only after a clear red warning and a second click.
   boosts (the pink bar), left click toots its horn. It holds its height, banks and tips with its moves, bumps
   off towers, rests on roofs, skims water, backs out of a guardian's fight, and hums higher the faster it goes.
   Vesper's **Sky Rings**: six hoops of light over the bay, a timed run with the best time kept.
-- Planned: a giant beetle (rough ground and cliffs), an owl (flight) and the cloud dragon **Nimbus**.
+- **Nimbus** (cloud dragon, Sky Isles only): H calls it from anywhere: it lands by Sprig's side, walks the last steps
+  itself, or picks him out of the air. Look where you want to fly; Space beats the wings and climbs, C sinks, S slows
+  down, Shift spends breath on speed, and diving gives speed for nothing. A and D turn, Q is a roll. Left click
+  breathes a ring of cloud that knocks creatures over. Near the ground and slow it lands by
+  itself, and then it walks, trots and gallops. E gets off (high up, Sprig jumps and can glide), and it follows.
+- The **Steeds page** (Y) shows every steed on a stage: its story, how it moves, its keys, its speed beside the others,
+  where it can come, and Nimbus's coats.
+- Planned: a giant beetle (rough ground and cliffs) and an owl (flight).
 
 ## Controls
 
@@ -417,6 +476,8 @@ pieces only after a clear red warning and a second click.
 | E | Talk, read, plant, rest, ride, climb down |
 | R | Dew Tonic (heal) |
 | H | Call your steed |
+| C | Call the Lark (Neon City); on Nimbus or in the Lark: sink |
+| M J I T G Y | Map, quests, bag, weapons, armor, steeds |
 | B | Ask Byte for a hint (Neon City, once Byte goes with you) |
 | Esc | Menu, or skip a film |
 

@@ -27,9 +27,9 @@ export const KEYS_SKY = [
   N0,
   { h: 4.8,  zen: L('#101a44'), hor: L('#3c3c7c'), sunHaze: L('#7a5a94'), sun: L('#9ab0ff'), sunK: 0.3,  sky: L('#4652a0'), gnd: L('#30305e'), hemiK: 0.62, cLit: L('#5c5c9c'), cShade: L('#262a58') },
   { h: 6,    zen: L('#4a6cc0'), hor: L('#ffb58a'), sunHaze: L('#ffc08a'), sun: L('#ffb878'), sunK: 1.35, sky: L('#a0b4e8'), gnd: L('#e8b8a8'), hemiK: 0.95, cLit: L('#ffd6b0'), cShade: L('#a092c8') },
-  { h: 8,    zen: L('#2280f0'), hor: L('#a8daff'), sunHaze: L('#fff0c8'), sun: L('#fff4e0'), sunK: 2.55, sky: L('#b0d8fa'), gnd: L('#d4e2ee'), hemiK: 1.35, cLit: L('#ffffff', 1.15), cShade: L('#b8cbeb') },
-  { h: 12.5, zen: L('#186ee8'), hor: L('#a6dcff'), sunHaze: L('#fff6dc'), sun: L('#fffcf2'), sunK: 2.8,  sky: L('#a8d6fc'), gnd: L('#dce8f2'), hemiK: 1.4,  cLit: L('#ffffff', 1.2), cShade: L('#bcd0f0') },
-  { h: 16.5, zen: L('#2276e4'), hor: L('#b2def8'), sunHaze: L('#ffe8b8'), sun: L('#ffefd0'), sunK: 2.6,  sky: L('#b0d2f4'), gnd: L('#e0dcd6'), hemiK: 1.3,  cLit: L('#fff8ec', 1.12), cShade: L('#b4bee2') },
+  { h: 8,    zen: L('#2280f0'), hor: L('#a8daff'), sunHaze: L('#fff0c8'), sun: L('#fff4e0'), sunK: 2.55, sky: L('#b0d8fa'), gnd: L('#d4e2ee'), hemiK: 1.35, cLit: L('#ffffff', 0.98), cShade: L('#b8cbeb') },
+  { h: 12.5, zen: L('#186ee8'), hor: L('#a6dcff'), sunHaze: L('#fff6dc'), sun: L('#fffcf2'), sunK: 2.8,  sky: L('#a8d6fc'), gnd: L('#dce8f2'), hemiK: 1.4,  cLit: L('#ffffff', 1.0), cShade: L('#bcd0f0') },
+  { h: 16.5, zen: L('#2276e4'), hor: L('#b2def8'), sunHaze: L('#ffe8b8'), sun: L('#ffefd0'), sunK: 2.6,  sky: L('#b0d2f4'), gnd: L('#e0dcd6'), hemiK: 1.3,  cLit: L('#fff8ec', 0.98), cShade: L('#b4bee2') },
   { h: 18.6, zen: L('#3c60b0'), hor: L('#ffa676'), sunHaze: L('#ff9c5e'), sun: L('#ff9a52'), sunK: 1.7,  sky: L('#9aa0d4'), gnd: L('#f0b498'), hemiK: 1.0,  cLit: L('#ffc09a'), cShade: L('#8a7cb4') },
   { h: 19.8, zen: L('#222c70'), hor: L('#9a5a96'), sunHaze: L('#d0647a'), sun: L('#ff7250'), sunK: 0.55, sky: L('#6262a6'), gnd: L('#6a4a7a'), hemiK: 0.75, cLit: L('#b078a6'), cShade: L('#423870') },
   { h: 21,   zen: L('#08102e'), hor: L('#26346c'), sunHaze: L('#303c74'), sun: L('#9ab0ff'), sunK: 0.32, sky: L('#4256a0'), gnd: L('#2a3466'), hemiK: 0.62, cLit: L('#4a5a96'), cShade: L('#1e2650') },
@@ -88,16 +88,20 @@ void main(){
 }`;
 const CLOUD_FS = `uniform vec3 cLit; uniform vec3 cShade; varying vec3 vN; varying vec3 vWP; varying float vShade;
 ${GLSL_COMMON}
+float puff(vec3 p){ return abs(tt_noise(p.xz + p.y * 0.7) * 2. - 1.); }
 void main(){
   vec3 n = normalize(vN), v = normalize(cameraPosition - vWP);
-  float ndl = dot(n, uSunDir);
-  float lit = smoothstep(-0.45, 0.75, ndl) * mix(0.55, 1., vShade);
-  vec3 c = mix(cShade, cLit, lit);
+  // heaps on heaps, so that a cloud close by is not a smooth ball: their slopes catch the sun, their creases are blue
+  float dist = length(vWP - cameraPosition), k = (1. - smoothstep(200., 2600., dist)), k2 = (1. - smoothstep(60., 700., dist)), big = puff(vWP * 0.021);
+  float b = big * 8. * k + puff(vWP.yzx * 0.058 + 3.) * 2.2 * k2;
+  vec3 gx = dFdx(vWP), gy = dFdy(vWP), r1 = cross(gy, n), r2 = cross(n, gx); float det = dot(gx, r1);
+  vec3 m = abs(det) * n - sign(det) * (dFdx(b) * r1 + dFdy(b) * r2); m = dot(m, m) > 1e-12 ? normalize(m) : n;
+  float lit = smoothstep(-0.25, 1., dot(m, uSunDir)) * mix(0.3, 1., vShade) * (1. - (1. - smoothstep(0., 0.5, big)) * k * 0.34), L = max(cLit.r, max(cLit.g, cLit.b));
+  vec3 c = mix(cShade * vec3(0.6, 0.73, 0.97), cLit * mix(1., 0.84, smoothstep(0.7, 0.98, L)), lit);
   float rim = pow(1. - max(dot(n, v), 0.), 2.5);
   c += uSunCol * rim * 0.35 * pow(max(dot(-v, uSunDir), 0.), 2.) ;     // silver lining with the sun behind
-  c += cLit * rim * 0.12;
+  c += cLit * rim * 0.08;
   // far clouds fade into the haze (lightly: they are high up, above most of it)
-  float dist = length(vWP - cameraPosition);
   c = mix(c, uFogCol, smoothstep(2500., 6500., dist) * 0.65);
   gl_FragColor = vec4(c, 1.);
 }`;

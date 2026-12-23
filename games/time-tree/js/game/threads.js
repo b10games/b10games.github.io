@@ -5,19 +5,21 @@
 // light one by one, the sapling springs up, a day flies past), and the first sight of the grown oak in the
 // forest and in the city. The words and the quest are in threads_story.js.
 // The second thread is the Keepers' Door in the Ruins of Aldermoor (vault.js): the Windharps of Year 0 and the
-// Heartline Relays of Year 12,000 open it together.
+// Heartline Relays of Year 12,000 open it together. The third is the strip of red (ribbon.js): the dragon eggs saved in
+// Year 0, a very old dragon in Year 1,024 and a square full of ribbons in Year 12,000.
 import { THREE, clamp, lerp, smooth, TAU } from '../core/engine.js';
 import { OakSite, OAK } from '../world/oak.js';
 import { Cinema, titleCard } from './cinema.js';
 import { has } from './story.js';
 import './threads_story.js';
 import { Vault } from './vault.js';
+import { Ribbon } from './ribbon.js';
 
 const V3 = THREE.Vector3;
 
 export class Threads {
   constructor(app) {
-    this.app = app; this.sites = {}; this.vault = new Vault(this);
+    this.app = app; this.sites = {}; this.vault = new Vault(this); this.ribbon = new Ribbon(this);
     app.bus.on('era', ({ id }) => this.build(id));
   }
   get F() { return this.app.prog.flags; }
@@ -28,14 +30,15 @@ export class Threads {
     const E = this.app.eras[id]; if (!E) return;
     const s = this.sites[id] = new OakSite(E, id); E.oak = s;
     if (id === 'forest') this.vault.build(E);
+    this.ribbon.build(id, E);
     this.sync(id);
   }
-  sync(id) { const s = this.sites[id]; if (s) s.sync(this.planted()); if (id === 'forest') this.vault.sync(); }
+  sync(id) { const s = this.sites[id]; if (s) s.sync(this.planted()); if (id === 'forest') this.vault.sync(); this.ribbon.sync(id); }
   syncAll() { for (const id in this.sites) this.sync(id); }
   site() { return this.app.era ? this.sites[this.app.era.id] || null : null; }
   update(dt) {
     const s = this.site(); if (!s) return;
-    s.update(dt); this.vault.update(dt);
+    s.update(dt); this.vault.update(dt); this.ribbon.update(dt);
     // the first time Sprig comes close to the grown oak in the forest or the city: a film
     const app = this.app, P = app.player;
     if (s.age === 'sky' || !s.planted || app.state !== 'play' || app.director || P.inCombat || P.mode === 'ko' || (app.boss && app.boss.awake)) return;
@@ -47,7 +50,7 @@ export class Threads {
   // ---------- something to do close by: plant the acorn, or read the stones ----------
   near(P) {
     const s = this.site(); if (!s || this.busy) return null;
-    const v = this.vault.near(P); if (v) return v;
+    const v = this.vault.near(P) || this.ribbon.near(P); if (v) return v;
     const p = P.pos;
     if (s.age === 'sky') {
       const c = s.centre, d = Math.hypot(p.x - c.x, p.z - c.z);
@@ -61,7 +64,7 @@ export class Threads {
   }
   promptFor(th) { return th.kind === 'plant' ? th.html : th.who.verb + ' <b>' + th.who.name + '</b>'; }
   // the map's markers for this age's threads (once Sprig has been near them)
-  mapMarks() { return [...this.oakMarks(), ...this.vault.mapMarks()]; }
+  mapMarks() { return [...this.oakMarks(), ...this.vault.mapMarks(), ...this.ribbon.mapMarks()]; }
   oakMarks() {
     const s = this.site(), X = this.app.explore; if (!s || !X || !X.seen(s.x, s.z)) return [];
     const [kind, name, sub] = {
@@ -74,6 +77,7 @@ export class Threads {
   use(th) {
     if (th.kind === 'plant') this.plant();
     else if (th.kind === 'vault') this.vault.use(th);
+    else if (th.kind === 'ribbon') this.ribbon.use(th);
     else this.app.dialogue.open(th.who);
   }
   // ---------- the acorn goes in ----------

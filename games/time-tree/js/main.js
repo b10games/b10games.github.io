@@ -31,6 +31,9 @@ import { Rests } from './game/rests.js';
 import { Deliveries } from './game/deliveries.js';
 import { hookArmsTalk } from './game/arms_story.js';
 import { hookRocTalk } from './game/roc_story.js';
+import { hookNimbusTalk } from './game/nimbus_story.js';
+import { hookPearlTalk } from './game/pearl_story.js';
+import { hookRunTalk } from './game/run_story.js';
 import { Threads } from './game/threads.js';
 import { playOpening } from './game/opening.js';
 import { Explore } from './game/explore.js';
@@ -119,7 +122,7 @@ class App {
     this.restore = new Restoration(this);
     this.boss = new Gloamhorn(this, this.era.ring);
     this.riding = new Riding(this);
-    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.rests = new Rests(this); this.gather = new Gather(this); this.carriers = new Carriers(this); this.deliveries = new Deliveries(this); hookArmsTalk(); hookRocTalk();
+    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.rests = new Rests(this); this.gather = new Gather(this); this.carriers = new Carriers(this); this.deliveries = new Deliveries(this); hookArmsTalk(); hookRocTalk(); hookNimbusTalk(); hookPearlTalk(); hookRunTalk();
     this.eras.forest.sys = { town: this.town, spawner: this.spawner, critters: this.critters, restore: this.restore, boss: this.boss, riding: this.riding };
     this.journal = new Journal(this);
     this.tunnel = new Tunnel(this);
@@ -258,7 +261,7 @@ class App {
       this.critters.update(dt);
       this.gear.update(dt); this.chests.update(dt); this.threads.update(dt); this.rests.update(dt, this.wdt); this.gather.update(dt); this.carriers.update(dt); this.deliveries.update(dt);
       this.updateHero(dt);
-      this.hud.marker(this.quests.target(), this.camera);
+      this.hud.marker((this.riding && this.riding.runs && this.riding.runs.mark()) || this.quests.target(), this.camera);
       if (this.state === 'play') {
         this.cam.update(dt, this.input);
         const I = this.input, free = wasPlay && this.player.mode !== 'ko' && !this.travelling;
@@ -268,6 +271,7 @@ class App {
         else if (free && I.pressed('KeyI')) this.journal.open('bag');
         else if (free && I.pressed('KeyG')) this.journal.open('armor');
         else if (free && I.pressed('KeyT')) this.journal.open('arms');
+        else if (free && I.pressed('KeyY')) this.journal.open('steeds');
       }
     }
     const cam = this.camera;
@@ -275,7 +279,7 @@ class App {
     const inPlay = this.state === 'play' || this.state === 'talk' || this.state === 'cine' || (this.state === 'menu' && this.journal.from !== 'title');
     const focus = inPlay ? this.player.pos : cam.position;
     if (inPlay) U.uPlayer.value.copy(this.player.pos); else U.uPlayer.value.set(0, -999, 0);
-    U.uSee.value = this.state === 'play' ? 1 : 0;
+    U.uSee.value = this.state === 'play' || (this.director && this.director.see) ? 1 : 0;
     this.sky.update(this.state === 'menu' ? 0 : dt, cam, focus);   // (time stands still while the journal is open)
     this.era.update(dt, cam, focus);
     // drifting things around the camera (the player later)
@@ -309,7 +313,7 @@ class App {
           if (door.want) { this.hud.prompt('Step through the <b>Green Door</b>'); if (I.pressed('KeyE') && !this.deliveries.noRide()) this.openAges(); }
           else this.hud.prompt('The <b>Green Door</b> is asleep · heal the roots of the Time Tree', null);
         }
-        else if (t) { this.hud.prompt(this.deliveries.promptFor(t) || (t.verb ? t.verb + ' <b>' + t.name + '</b>' : 'Talk to <b>' + t.name + '</b>')); if (I.pressed('KeyE')) this.dialogue.open(t); }
+        else if (t) { this.hud.prompt(this.deliveries.promptFor(t) || (t.verb ? t.verb + ' <b>' + t.name + '</b>' : 'Talk to <b>' + t.name + '</b>')); if (I.pressed('KeyE')) { if (t.use) t.use(); else this.dialogue.open(t); } }
         else if (sh) { const pr = this.restore.promptFor(sh); this.hud.prompt(pr.html, pr.act ? 'E' : null); if (pr.act && I.pressed('KeyE')) { if (pr.rest) this.restore.rest(sh); else this.restore.plant(sh); } }
         else if (ch) { this.hud.prompt(this.chests.promptFor(ch)); if (I.pressed('KeyE')) this.chests.open(ch); }
         else if (th) { this.hud.prompt(this.threads.promptFor(th)); if (I.pressed('KeyE')) this.threads.use(th); }
@@ -350,7 +354,7 @@ class App {
     if (this.explT <= 0) { this.explT = 0.5; this.explore.mark(P.pos.x, P.pos.z, P.pos.y - this.era.T.height(P.pos.x, P.pos.z) > 25 ? 320 : 200); }
     // the region's name
     this.regT = (this.regT || 0) - dt;
-    if (this.regT <= 0) {
+    if (this.regT <= 0 && !this.director) {   // (a film has its own words: the place is named when it is over)
       this.regT = 0.5;
       const id = this.era.regionName(P.pos.x, P.pos.z);
       if (id !== this.regionId) {

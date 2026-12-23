@@ -21,8 +21,10 @@ import { Grass } from './grass.js';
 import { Colliders } from './colliders.js';
 import { buildStormnest, CROWN } from './stormnest.js';
 import { cloudCluster } from './sky.js';
+import { buildRoost, NEST } from './roost_nest.js';
+import { buildHidden, DOCK } from './hidden_isles.js';
 import { buildPortal } from './portal.js';
-import { buildYoungTree, buildTemple, buildWindharp, buildBridges, buildAerie, buildRookery, buildRoost, buildHollows, buildStorm, buildOrchard, buildCloudRays } from './sky_places.js';
+import { buildYoungTree, buildTemple, buildWindharp, buildBridges, buildAerie, buildRookery, buildHollows, buildStorm, buildOrchard, buildCloudRays } from './sky_places.js';
 
 // patches of Gloom in the first days: the storm, the crystal caves, the ruins, and round each silent windharp
 export const ZONES = {
@@ -42,18 +44,20 @@ const TREE = { x: -10, z: -40 }, DOOR = { x: T.FLATS.portal[0], z: T.FLATS.porta
 export const HARPS = [['harpdawn', 'heart'], ['harpsun', 'sunfield'], ['harpglass', 'hollows'], ['harpstorm', 'storm'], ['harpgold', 'orchard']];
 
 // ---------- the sea of clouds far below ----------
-const SEA_VS = `varying vec3 vWP; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const SEA_FS = `uniform vec3 cLit; uniform vec3 cShade; varying vec3 vWP;
+export const SEA_VS = `varying vec3 vWP; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+export const SEA_FS = `uniform vec3 cLit; uniform vec3 cShade; varying vec3 vWP;
 ${GLSL_COMMON}
-float fb(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++){ v += a * tt_noise(p); p = p * 2.03 + 1.7; a *= .5; } return v; }
+// heaps of cloud: round tops, creases between them (the small ones melt away far off), blue in the hollows
+float heaps(vec2 p, float near){ float v = 0., a = .56; for (int i = 0; i < 4; i++){ v += a * abs(tt_noise(p) * 2. - 1.) * (i > 1 ? near : 1.); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= .46; } return v; }
 void main(){
-  vec2 p = vWP.xz * 0.0022 + uTime * vec2(0.0016, 0.0005);
-  float n = fb(p), e = 0.012;
-  vec3 N = normalize(vec3(-(fb(p + vec2(e, 0.)) - n) * 34., 1., -(fb(p + vec2(0., e)) - n) * 34.));
-  float lit = clamp(dot(N, uSunDir) * 0.55 + 0.5, 0., 1.);
-  float billow = smoothstep(0.25, 0.85, n);
-  vec3 c = mix(cShade * 0.92, cLit, lit * (0.55 + 0.45 * billow));
-  c += uSunCol * pow(max(dot(normalize(cameraPosition - vWP), reflect(-uSunDir, N)), 0.), 12.) * 0.08;
+  float dist = length(cameraPosition - vWP), near = (1. - smoothstep(500., 3200., dist));
+  vec2 p = vWP.xz * 0.0046 + uTime * vec2(0.0021, 0.0007);
+  float h = heaps(p, near), e = 0.02, S = 29.;
+  vec3 N = normalize(vec3(-(heaps(p + vec2(e, 0.), near) - h) * S, 1., -(heaps(p + vec2(0., e), near) - h) * S));
+  float lit = smoothstep(-0.1, 1., dot(N, uSunDir)), deep = (1. - smoothstep(0.04, 0.42, h)), wide = tt_noise(p * 0.21 + 9.), L = max(cLit.r, max(cLit.g, cLit.b));
+  // (by day the tops stay well under white: such a big bright plain would haze over the whole picture)
+  vec3 lo = cShade * mix(vec3(0.36, 0.52, 0.82), vec3(0.54, 0.69, 0.93), wide), hi = cLit * mix(0.82, 0.7, smoothstep(0.7, 0.98, L));
+  vec3 c = mix(lo, hi, lit * (1. - deep * 0.65));
   c = tt_fog(c, vWP);
   gl_FragColor = vec4(c, 1.);
 }`;
@@ -63,10 +67,10 @@ const DRAFT_FS = `uniform float uH; uniform float uGloom; varying vec2 vUv; vary
 ${GLSL_COMMON}
 void main(){
   float s = fract(vUv.x * 3. + vUv.y * uH * 0.05 - uTime * 0.35 * (1. - uGloom * 1.6));
-  float band = smoothstep(0.0, 0.08, s) * smoothstep(0.22, 0.08, s);
-  float fade = smoothstep(0., 0.12, vUv.y) * smoothstep(1., 0.6, vUv.y);
+  float band = smoothstep(0.0, 0.08, s) * (1. - smoothstep(0.08, 0.22, s));
+  float fade = smoothstep(0., 0.12, vUv.y) * (1. - smoothstep(0.6, 1., vUv.y));
   // (faint from afar, clearer close by: a hint of where the air rises)
-  float near = 0.35 + 0.65 * smoothstep(650., 120., length(cameraPosition - vWP));
+  float near = 0.35 + 0.65 * (1. - smoothstep(120., 650., length(cameraPosition - vWP)));
   gl_FragColor = vec4(mix(vec3(0.85, 1., 0.95) * 1.3, vec3(0.62, 0.22, 1.0), uGloom), band * fade * (0.16 + uGloom * 0.14) * near);
 }`;
 
@@ -76,7 +80,7 @@ export class SkyEra {
     this.scene = new THREE.Scene();
     this.id = 'sky'; this.name = 'SKY ISLES'; this.year = 'YEAR 0'; this.yearN = 0; this.home = 'the Green Door';
     this.T = T; this.cols = new Colliders(); this.t = 0;
-    this.killY = T.KILL_Y;
+    this.killY = T.KILL_Y; this.seaY = T.SEA_Y;
     this.healed = {}; this.shrines = {}; this.harps = {};
     this.sky = { lift: 520, fog: [0.00016, 0.0034, -40, 0.7] };
     this.built = false;
@@ -89,7 +93,8 @@ export class SkyEra {
     clearAt(DOOR.x, DOOR.z, 12, true); clearGrass(DOOR.x, DOOR.z, 8.5);
     { const [x, z] = T.FLATS.plaza; clearAt(x, z, 118, false); clearAt(x, z, 22, true); }
     { const [x, z] = T.FLATS.temple; clearAt(x, z, 24, true); clearGrass(x, z, 16.5); }
-    { const [x, z] = T.FLATS.roost; clearAt(x, z, 17, true); clearGrass(x, z, 14); }
+    // (the broad top of the Roost stays open grass, for a dragon to play on; the nest itself is all cloud wool)
+    { const [x, z] = T.FLATS.roost; clearAt(x, z, 42, true); clearGrass(NEST.x, NEST.z, 14.6); }
     { const [x, z] = T.FLATS.rookery; clearAt(x, z, 32, false); }
     { const [x, z] = T.FLATS.orchard; clearAt(x, z, 8, true); clearAt(x + 13, z - 6, 8, true); }
     for (const [id] of HARPS) { const I = T.BYID[id]; clearAt(I.x, I.z, 7, true); clearGrass(I.x, I.z, 4); }
@@ -155,6 +160,7 @@ export class SkyEra {
     this.bridges = buildBridges(scene, cols);
     this.rookery = buildRookery(scene, cols);
     this.roost = buildRoost(scene, cols);
+    this.hidden = buildHidden(scene, cols, fx, app);
     this.hollows = buildHollows(scene, cols);
     this.storm = buildStorm(scene, this.cloudGeo, app.sky.cloudMat);
     this.stormnest = buildStormnest(scene, cols, cfg);
@@ -201,9 +207,11 @@ export class SkyEra {
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: DRAFT_VS, fragmentShader: DRAFT_FS, uniforms: Object.assign({ uH: { value: h }, uGloom: { value: 0 } }, U), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending }));
       m.position.set(x, bottom, z); m.renderOrder = 5; this.scene.add(m);
       const em = fx.emitter({ kind: 'mote', x, y: bottom + 4, z, rate: 9, r: r * 0.7, speed: 3, up: 3.5, out: 0.15, dy: h * 0.6, range: 420 });
-      this.drafts.push({ x, z, r, top, bottom, m, em });
+      const D = { x, z, r, top, bottom, m, em }; this.drafts.push(D); if (!T.DRAFT_ON[this.drafts.length - 1]) { m.visible = false; em.rate = 0; }
     }
   }
+  // a column that wakes (or falls asleep): the Wind Stair up to the Roost
+  setDraftOn(i, on) { T.DRAFT_ON[i] = on ? 1 : 0; const D = this.drafts && this.drafts[i]; if (!D) return; D.m.visible = !!on; D.em.rate = on ? 9 : 0; }
   // the Gloom choking (1) or freeing (0) a column of rising air
   setDraftGloom(i, k) {
     T.DRAFT_GLOOM[i] = k; const D = this.drafts && this.drafts[i]; if (!D) return;
@@ -238,7 +246,7 @@ export class SkyEra {
       plants: (cb, tick) => this.mapPlants(cb, tick), houses: this.village.houses,
       crowns: [{ big: true, list: this.tree.crown }],
       regions: [['heart', 0, 120], ['aerie', 500, 260], ['sunfield', -570, 380], ['cascade', -40, 470], ['temple', 225, -560], ['hollows', -640, -270],
-        ['storm', 940, -330], ['orchard', 845, 540], ['rookery', -1050, 230], ['roost', -985, -820]],
+        ['storm', 940, -330], ['orchard', 845, 540], ['rookery', -1050, 230], ['roost', -985, -820], ['dragonrest', -330, -1085], ['moonwell', 1290, 205], ['cloudhall', -330, -555]],
       places: [
         F('tree', 'The young Time Tree', TREE.x, TREE.z, 'tree', { always: true, sub: 'Its Heart still beats here' }),
         F('portal', 'The Green Door', DOOR.x, DOOR.z, 'portal', { always: true, sub: 'Back to other ages' }),
@@ -246,6 +254,11 @@ export class SkyEra {
         F('temple', 'Temple of First Light', B.temple.x, B.temple.z, 'ruins'),
         F('rookery', 'The Old Rookery', B.rookery.x, B.rookery.z, 'ruins'),
         F('roost', 'Nimbus\'s Roost', B.roost.x, B.roost.z, 'nest', { sub: 'The cloud dragons\' nest' }),
+        // (places for wings only: Dragonrest, the Moonwell, the Hall of Winds, and the forgotten dock under the village)
+        F('dragonrest', 'Dragonrest', B.dragonrest.x, B.dragonrest.z, 'bones', { sub: 'Nine ribs, as high as houses' }),
+        F('moonwell', 'The Moonwell', B.moonwell.x, B.moonwell.z, 'moon', { sub: () => this.app.prog.flags.moonOut ? 'Where a piece of the night used to sleep' : 'It is always night here' }),
+        F('cloudhall', 'The Hall of Winds', B.cloudhall.x, B.cloudhall.z, 'bell', { sub: 'High above the clouds. Seven beds, all of them empty' }),
+        F('dock', 'The Old Dock', DOCK.x, DOCK.z, 'lamp', { always: true, r: 11, when: () => !!this.app.prog.found.isle_dock, sub: 'Under Aerie, on the shady side' }),
         F('hollows', 'Crystal Hollows', B.hollows.x, B.hollows.z, 'cave', { sub: 'Where the glass grows' }),
         F('storm', 'Stormcrown', B.storm.x + 30, B.storm.z + 40, 'vortex', { sub: () => this.storm.calm > 0.9 ? 'The sky over it is clear at last' : 'A storm that never ends' }),
         F('nest', 'The Crown of Stormcrown', CROWN.x, CROWN.z, 'boss'),
@@ -323,6 +336,13 @@ export class SkyEra {
   // the lowest the camera may go at a point (under an island it can look up freely)
   camFloor(x, y, z) { const h = T.islandAt(x, z); if (!h) return -1e9; return y > T.bottomOf(h.I, h.u) - 0.5 ? T.topOf(h.I, x, z, h.u) : -1e9; }
   solidAt(x, y, z) { const h = T.islandAt(x, z); if (!h) return false; return y < T.topOf(h.I, x, z, h.u) && y > T.bottomOf(h.I, h.u); }
+  // a ball (part of a dragon) in an island's rock: the shortest way out of it, or null
+  rockOut(x, y, z, r, out) {
+    const h = T.islandAt(x, z); if (!h) return null; const I = h.I, u = h.u, a = h.a, rim = h.rim, top = T.topOf(I, x, z, u), bot = T.bottomOf(I, u); if (y - r >= top || y + r <= bot) return null;
+    // sideways: to where the rock above is clear of it (the underside is a cone), at most out past the edge
+    const q = clamp((I.y - 2 - y - r) / I.D, 0, 1), u2 = Math.max(u, Math.pow(1 - Math.pow(q, 1 / 1.1), 0.75)), up = top + r - y, dn = y + r - bot, sd = (u2 - u) * rim + (u2 > 0.97 ? r : 0.3);
+    if (up <= dn && up <= sd) return out.set(0, up, 0); if (dn <= sd) return out.set(0, -dn, 0); return out.set(Math.cos(a) * sd, 0, Math.sin(a) * sd);
+  }
   liftAt(x, y, z) { return T.liftAt(x, y, z); }
   draftAt(x, z) { return T.draftAt(x, z); }
   // ground Sprig can safely be put back on after a fall (not too near an edge)
@@ -349,7 +369,7 @@ export class SkyEra {
     this.sea.position.x = cam.position.x; this.sea.position.z = cam.position.z;
     this.tree.update(t); this.temple.update(t); this.village.update(t); this.life.update(t); this.storm.update(t, dt, cam, this.app.fx); this.stormnest.update(t, dt, cam);
     for (const id in this.harps) this.harps[id].update(t);
-    this.portal.update(dt, this.app.fx, Math.hypot(focus.x - this.portal.x, focus.z - this.portal.z) < 120);
+    this.portal.update(dt, this.app.fx, Math.hypot(focus.x - this.portal.x, focus.z - this.portal.z) < 120); this.hidden.update(t, dt, cam);
     // healing waves roll outwards, then their glow fades
     let changed = false;
     for (const id in this.healed) {

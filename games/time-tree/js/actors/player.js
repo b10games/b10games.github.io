@@ -261,6 +261,7 @@ export class Player {
   }
   // a fall into the clouds: a white fade, then Sprig is put back where the ground was safe, a little hurt
   fellOff() {
+    if (this.g.riding && this.g.riding.rescue && this.g.riding.rescue()) return;       // (Nimbus catches Sprig)
     const g = this.g, fade = document.getElementById('fade'), sf = this.safe || g.era.spawn;
     this.falling = true; fade.style.background = '#f4fbff'; fade.style.opacity = 1;
     g.bus && g.bus.emit('fall');
@@ -298,7 +299,7 @@ export class Player {
     // footsteps
     if (this.ground && this.mode === 'ground' && this.speed > 1) {
       this.stepT -= dt * this.speed * 0.32;
-      if (this.stepT <= 0) { this.stepT = 1; g.bus && g.bus.emit('step', { sprint: this.sprinting }); if (this.sprinting && g.fx) g.fx.burst('dust', p.x, p.y + 0.05, p.z, 2, 0.8, { up: 0.3, scale: 0.6 }); }
+      if (this.stepT <= 0) { this.stepT = 1; if (!this.ride) g.bus && g.bus.emit('step', { sprint: this.sprinting }); if (this.sprinting && g.fx && !this.ride) g.fx.burst('dust', p.x, p.y + 0.05, p.z, 2, 0.8, { up: 0.3, scale: 0.6 }); }
     }
   }
 }

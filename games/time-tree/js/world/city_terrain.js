@@ -31,6 +31,7 @@ export const P = {
   subway: { x: 240, z: -1060, r: 30 },            // a way down to the undercity (once the Echo Caverns)
   spring: { x: 120, z: -1330, r: 22 },            // the canal's spring, a stone basin in Skyline Heights
   heights: { z: -880 },                           // Skyline Heights rise to the north (once Highcrag Peaks)
+  elder: { x: -985, z: -905 },                    // the crossing where a dragon of stone lies (game/ribbon.js)
   village: { x: 150, z: 880 }                     // (where the people are: the market)
 };
 

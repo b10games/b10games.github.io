@@ -301,8 +301,8 @@ export function buildAerie(scene, cols, fx) {
   const mk = (g, m, sh = true) => { const o = new THREE.Mesh(g, m); o.castShadow = sh; o.receiveShadow = true; root.add(o); return o; };
   mk(merge(wall), worldMat({ vc: true, wrap: 0.45, rim: 0.3 }));
   mk(merge(roof), worldMat({ vc: true, wrap: 0.5 }));
-  mk(merge(wood.map(g => g.attributes.color ? g : tint(g, '#8a6040'))), worldMat({ vc: true, wrap: 0.4 }));
-  mk(merge(cloth), worldMat({ vc: true, wrap: 0.6, double: true, wind: 0.15, windH: 8 }), false);
+  mk(merge(wood.map(g => g.attributes.color ? g : tint(g, '#8a6040'))), worldMat({ vc: true, wrap: 0.4, see: true }));
+  mk(merge(cloth), worldMat({ vc: true, wrap: 0.6, double: true, wind: 0.15, windH: 8, see: true }), false);
   mk(merge(stoneP.map(g => g.attributes.color ? g : tint(g, '#efe6d2'))), worldMat({ vc: true, wrap: 0.35 }));
   mk(merge(glass.map(g => glowAttr(tint(g, '#ffd98a'), 0.45))), worldMat({ vc: true, glow: true, wrap: 0.5 }), false);
   for (const M of mills) root.add(M.hub);
@@ -346,28 +346,6 @@ export function buildRookery(scene, cols) {
   add(scene, merge(stone), worldMat({ vc: true, wrap: 0.35, corr: 'vert' }), cx, gy0, cz);
   add(scene, merge(nest.map(g => tint(g, '#8a6a48'))), worldMat({ vc: true, wrap: 0.5, corr: 'vert' }), cx, gy0, cz);
   return { x: cx, z: cz, gy: gy0 };
-}
-
-// ---------- Nimbus's Roost: the cloud dragons' nest, high above everything ----------
-export function buildRoost(scene, cols) {
-  const I = T.BYID.roost, cx = I.x, cz = I.z, gy = gyAt(cx, cz), R = rng(41), twigs = [], eggs = [];
-  for (let n = 0; n < 120; n++) {
-    const a = R() * TAU, r = 11 + R() * 3, y = R() * 3.2, a2 = a + 0.5 + R() * 0.8, r2 = 11 + R() * 3;
-    twigs.push(tubeGeo([[Math.cos(a) * r, y, Math.sin(a) * r, 0.3 + R() * 0.2], [Math.cos((a + a2) / 2) * (r + 1.5), y + 0.8, Math.sin((a + a2) / 2) * (r + 1.5), 0.25], [Math.cos(a2) * r2, y + R(), Math.sin(a2) * r2, 0.15]], 4));
-  }
-  for (let k = 0; k < 24; k++) { const a = k / 24 * TAU; cols.cyl(cx + Math.cos(a) * 12.5, cz + Math.sin(a) * 12.5, 1.6, gy - 1, gy + 2.6, { shelf: true }); }
-  // the eggs: pearly, with swirls of blue light; one has hatched (Nimbus)
-  const eggMat = worldMat({ vc: true, wrap: 0.6, rim: 1.4, emissive: '#5ac8ff', ei: 0.25 });
-  for (const [ex, ez, s, broke] of [[-2.5, 1.5, 1, 0], [2.2, 2.4, 0.9, 0], [0.4, -2.6, 1.05, 1]]) {
-    const g = new THREE.SphereGeometry(1.6 * s, 22, 16); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, y * (y > 0 ? 1.45 : 1.15)); }
-    if (broke) { for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.9 * s) p.setY(i, 0.9 * s + Math.sin(p.getX(i) * 9) * 0.25); }
-    g.computeVertexNormals(); g.translate(ex, 1.9 * s, ez);
-    const c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const sw = 0.5 + 0.5 * Math.sin(p.getY(i) * 3 + Math.atan2(p.getZ(i) - ez, p.getX(i) - ex) * 3); const t = Math.pow(sw, 8); c[i * 3] = 0.92 - t * 0.5; c[i * 3 + 1] = 0.95 - t * 0.1; c[i * 3 + 2] = 1; }
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); eggs.push(g); cols.cyl(cx + ex, cz + ez, 1.5 * s, gy, gy + 4 * s);
-  }
-  add(scene, merge(twigs.map(g => paint(g, '#9a7a56', '#6e5238', 2, 1))), worldMat({ vc: true, wrap: 0.5 }), cx, gy - 0.4, cz);
-  add(scene, merge(eggs), eggMat, cx, gy - 0.4, cz);
-  return { x: cx, z: cz, gy };
 }
 
 // ---------- the crystal spires of the Hollows, and the mouth of the caves ----------

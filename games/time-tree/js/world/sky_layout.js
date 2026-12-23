@@ -28,7 +28,8 @@ export const skyRules = {
   trees(x, z, h, ny, r, r2) {
     if (ny < 0.78) return null;
     const g = growth(x, z, h, ny), look = g.look;
-    if (g.road > 0.3 || g.village > 0.5) return null;
+    if (g.road > 0.3 || g.village > 0.5 || look === 'cloud') return null;
+    if (look === 'night') return r < 0.05 ? ['cloudpine', 0.6 + r2 * 0.6] : r > 0.985 ? ['crystal2', 0.6 + r2] : null;
     if (look === 'crystal') {
       if (r < 0.1) return [r2 < 0.65 ? 'crystal' : 'crystal2', 0.8 + r2 * 1.8];
       if (r < 0.16) return ['cloudpine', 0.8 + r2 * 0.5];
@@ -70,7 +71,7 @@ export const skyRules = {
   small(x, z, h, ny, r, r2) {
     if (ny < 0.8) return null;
     const g = growth(x, z, h, ny);
-    if (g.road > 0.3 || g.village > 0.7) return null;
+    if (g.road > 0.3 || g.village > 0.7 || g.look === 'cloud') return null;
     const patch = smooth(0.05, 0.55, NP(x / 34, z / 34)), patch2 = smooth(0.2, 0.7, NQ(x / 21 + 7, z / 21));
     if (r < g.flowers * (patch * 0.55 + 0.04)) return [patch2 > 0.55 ? 'flowers2' : 'flowers', 0.85 + r2 * 0.45];
     if (g.look === 'crystal' && r > 0.96) return ['crystal2', 0.3 + r2 * 0.4];

@@ -71,16 +71,16 @@ const stormling = {
   canAttack: (e, d) => d < 15,
   windup: 1.05,
   onWindup(e, dt) {
-    const P = e.g.player.pos;
+    const P = e.foe.pos;
     // the ring follows Sprig at first, then stays put: that is the moment to get out
     if (e.st < 0.55) e.mark.set(P.x, e.g.era.groundAt(P.x, P.z), P.z);
     const r = e.ring; r.visible = true; r.position.set(e.mark.x, e.mark.y + 0.08, e.mark.z);
     const k = e.st / 1.05; r.material.opacity = 0.25 + k * 0.65; r.scale.setScalar(1.25 - k * 0.25); e.ringIn.material.opacity = k * 0.25;
     if (Math.random() < dt * 18) e.g.fx.one('spark', e.pos.x + (Math.random() - 0.5), e.pos.y + Math.random() * 0.4, e.pos.z + (Math.random() - 0.5), 0, -1, 0, { col: [2.2, 2.6, 3.4] });
   },
-  startWindup(e) { e.mark = e.mark || new V(); const P = e.g.player.pos; e.mark.set(P.x, e.g.era.groundAt(P.x, P.z), P.z); e.g.bus.emit('crackle', e); },
+  startWindup(e) { e.mark = e.mark || new V(); const P = e.foe.pos; e.mark.set(P.x, e.g.era.groundAt(P.x, P.z), P.z); e.g.bus.emit('crackle', e); },
   start(e) {
-    const g = e.g, P = g.player.pos, m = e.mark;
+    const g = e.g, P = e.foe.pos, m = e.mark;
     // the bolt: from the cloud down to the mark, a bright flash and a ring of sparks
     const bolt = new THREE.Mesh(zigzag(new V(e.pos.x, e.pos.y - 0.3, e.pos.z), new V(m.x, m.y, m.z), 9, 0.9), glowMat('#eaf4ff', { k: 4 }));
     g.scene.add(bolt); e.bolt = bolt; e.boltT = 0.22;
@@ -88,7 +88,7 @@ const stormling = {
     g.fx.burst('dust', m.x, m.y + 0.2, m.z, 8, 2.2, { up: 0.4 });
     g.cam.shake(0.18); g.bus.emit('bolt', { x: m.x, z: m.z });
     const d = Math.hypot(P.x - m.x, P.z - m.z);
-    if (d < 2.3 && P.y - m.y < 2.6) g.player.hurt(e.K.dmg, m, 8);
+    if (d < 2.3 && P.y - m.y < 2.6) e.foe.hurt(e.K.dmg, m, 8);
     e.ring.visible = false;
   },
   attack(e, dt) { if (e.st > 0.3) { e.state = 'recover'; e.st = 0; } },
@@ -149,11 +149,11 @@ const harrier = {
   startWindup(e) { e.g.bus.emit('screech', e); },
   onWindup(e, dt) { e.vel.y = damp(e.vel.y, 3, 6, dt); },
   start(e) {
-    const P = e.g.player.pos; e.dive = new V(P.x - e.pos.x, P.y + 0.6 - e.pos.y, P.z - e.pos.z).normalize().multiplyScalar(21);
+    const P = e.foe.pos; e.dive = new V(P.x - e.pos.x, P.y + 0.6 - e.pos.y, P.z - e.pos.z).normalize().multiplyScalar(21);
     e.vel.copy(e.dive); e.atkFace = Math.atan2(e.dive.x, e.dive.z); e.freeFly = true;
   },
   attack(e, dt, toP, d) {
-    const g = e.g, P = g.player;
+    const g = e.g, P = e.foe;
     e.vel.copy(e.dive);
     if (Math.random() < dt * 30) g.fx.one('mist', e.pos.x, e.pos.y, e.pos.z, 0, 0, 0, { life: 0.5, scale: 0.25 });
     const dd = _v.set(P.pos.x - e.pos.x, P.pos.y + 0.6 - e.pos.y, P.pos.z - e.pos.z).length();
@@ -219,10 +219,10 @@ const shardling = {
   canAttack: (e, d) => d < 15 && d > 3,
   windup: 0.75,
   startWindup(e) { e.g.bus.emit('curl', e); },
-  onWindup(e) { e.aim.copy(_v.set(e.g.player.pos.x - e.pos.x, 0, e.g.player.pos.z - e.pos.z).normalize()); },
+  onWindup(e) { e.aim.copy(_v.set(e.foe.pos.x - e.pos.x, 0, e.foe.pos.z - e.pos.z).normalize()); },
   start(e) { e.vel.set(e.aim.x * 15, 0, e.aim.z * 15); e.atkFace = Math.atan2(e.aim.x, e.aim.z); e.rolling = true; e.g.bus.emit('roll', e); },
   attack(e, dt, toP, d) {
-    const g = e.g, P = g.player;
+    const g = e.g, P = e.foe;
     e.vel.x = e.aim.x * 15; e.vel.z = e.aim.z * 15;
     if (e.st % 0.1 < dt) g.fx.burst('magic', e.pos.x, e.pos.y + 0.3, e.pos.z, 2, 1.5, { up: 0.3, col: [2.2, 1.4, 3.4] });
     if (!e.did && d < e.r + 0.8 && Math.abs(P.pos.y - e.pos.y) < 1.5) { e.did = true; P.hurt(e.K.dmg, e.pos, 12); }

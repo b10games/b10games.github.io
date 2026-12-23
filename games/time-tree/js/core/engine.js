@@ -184,6 +184,8 @@ export function patchWorld(sh, o) {
       gw.xz += gdp / max(gdd, 0.001) * gpush * ghk * 0.6; gw.y -= gpush * ghk * 0.3;
       float gfd = length(ttIP.xz - cameraPosition.xz);
       float gfk = (1. - smoothstep(uLod.w * 0.7, uLod.w, gfd));
+      // (and close to the camera, when it is down in the grass: nobody plays with a face full of straw)
+      gfk *= smoothstep(1.2, 3., length(ttIP + vec3(0., 0.6, 0.) - cameraPosition));
       gw = mix(ttIP, gw, gfk);
       vec4 mvPosition = viewMatrix * vec4(gw, 1.);
       gl_Position = projectionMatrix * mvPosition;`);
@@ -332,12 +334,13 @@ export function blobGeo(r = 1, seed = 1, detail = 1, amp = 0.35, squash = 1, fre
   return g;
 }
 // a tapered, slightly bent tube from a list of [x, y, z, radius] points (trunks, roots, antlers, branches)
-export function tubeGeo(pts, seg = 8) {
+// (roll: the ring of points is carried along the tube instead of set up anew at every point, so a steep bend never twists it)
+export function tubeGeo(pts, seg = 8, roll = false) {
   const pos = [], idx = [], P = pts.map(p => new THREE.Vector3(p[0], p[1], p[2]));
   const up = new THREE.Vector3(0, 1, 0), t = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
   for (let i = 0; i < P.length; i++) {
     t.subVectors(P[Math.min(P.length - 1, i + 1)], P[Math.max(0, i - 1)]).normalize();
-    a.crossVectors(Math.abs(t.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : up, t).normalize(); b.crossVectors(t, a).normalize();
+    if (roll && i) a.addScaledVector(t, -a.dot(t)).normalize(); else a.crossVectors(Math.abs(t.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : up, t).normalize(); b.crossVectors(t, a).normalize();
     const r = pts[i][3];
     for (let j = 0; j <= seg; j++) { const an = j / seg * TAU, c = Math.cos(an) * r, s = Math.sin(an) * r; pos.push(P[i].x + a.x * c + b.x * s, P[i].y + a.y * c + b.y * s, P[i].z + a.z * c + b.z * s); }
   }
