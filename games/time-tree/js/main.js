@@ -49,9 +49,11 @@ import { endSystems } from './game/end_systems.js';
 import './game/city_story.js';
 import './game/sky_story.js';
 import { hookEndTalk, ribbonPull } from './game/end_story.js';
+import { hookAfterTalk } from './game/after_talk.js';
 import { Cinema, titleCard } from './game/cinema.js';
 import { homecoming, due } from './game/homecoming.js';
 import { partyAgain } from './game/lantern_party.js';
+import { nightAgain } from './game/free_evening.js';
 
 // the three ages, in time order, and what lies behind the last of them. The Green Door can take Sprig to any age it has
 // opened. (hidden: nobody knows about it until the story gets there)
@@ -130,7 +132,7 @@ class App {
     this.restore = new Restoration(this);
     this.boss = new Gloamhorn(this, this.era.ring);
     this.riding = new Riding(this);
-    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.rests = new Rests(this); this.gather = new Gather(this); this.carriers = new Carriers(this); this.deliveries = new Deliveries(this); hookArmsTalk(); hookRocTalk(); hookNimbusTalk(); hookPearlTalk(); hookRunTalk(); hookEndTalk();
+    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.rests = new Rests(this); this.gather = new Gather(this); this.carriers = new Carriers(this); this.deliveries = new Deliveries(this); hookArmsTalk(); hookRocTalk(); hookNimbusTalk(); hookPearlTalk(); hookRunTalk(); hookEndTalk(); hookAfterTalk();
     this.eras.forest.sys = { town: this.town, spawner: this.spawner, critters: this.critters, restore: this.restore, boss: this.boss, riding: this.riding };
     this.journal = new Journal(this);
     this.tunnel = new Tunnel(this);
@@ -380,6 +382,7 @@ class App {
     this.prog.playTime += dt;
     if (this.state === 'play' && !this.homing && due(this)) homecoming(this);
     if (this.prog.flags.lanternNight && !this.party) partyAgain(this);
+    if (this.wantNight && this.state === 'play') { this.wantNight = false; nightAgain(this); }
     this.saveT = (this.saveT || 30) - dt;
     if (this.saveT <= 0 && this.state === 'play' && P.mode !== 'ko') { this.saveT = 30; this.save(); }
   }

@@ -506,7 +506,7 @@ export class Town {
   say(v, text, ms = 3600) {
     if (!this.bubbles) return;
     if (v.bubble) v.bubble.remove();
-    const el = document.createElement('div'); el.className = 'bubble'; el.innerHTML = '<b>' + v.name + '</b>' + text; this.bubbles.appendChild(el);
+    const el = document.createElement('div'); el.className = 'bubble'; el.innerHTML = '<b>' + v.name + '</b>' + text.replace(/\*(.+?)\*/g, '<em>$1</em>'); this.bubbles.appendChild(el);
     v.bubble = el; v.bubbleT = ms / 1000;
   }
   update(dt, hero, heroYaw, cam, barks) {

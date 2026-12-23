@@ -277,7 +277,7 @@ Object.assign(TALK, {
   'stone-bridge': g => g.prog.flags['stone-bridge'] ? 'st_again' : Q(g).state('beneath') === -1 ? 'st_plain' : 'st_bridge',
   zippy: () => 'zip_0',
   aegis: g => g.prog.flags.aegisMemory ? 'aegis_idle' : 'aegis_0',
-  quill: () => 'quill_0', basil: () => 'basil_0', nova: () => 'nova_0', juniper: () => 'juniper_0'
+  quill: () => 'quill_0', basil: g => g.era && g.era.id !== 'city' ? 'folk_0' : 'basil_0', nova: () => 'nova_0', juniper: () => 'juniper_0'
 });
 for (const id of ['cf1', 'cf2', 'cf3', 'cf4']) TALK[id] = () => 'cityfolk_0';
 

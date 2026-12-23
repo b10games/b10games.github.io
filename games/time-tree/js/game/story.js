@@ -183,8 +183,8 @@ export const MORE_BARKS = {};
 // a little something to say when Sprig walks past (or null)
 export function bark(g, v) {
   const q = Q(g), id = v.id, r = Math.random();
-  const more = MORE_BARKS[id] || (g.era && g.era.id !== 'forest' && r < 0.5 ? MORE_BARKS['_' + g.era.id] : null);
-  if (more) { const L = more(g); return L && L.length ? L[Math.floor(Math.random() * L.length)] : null; }
+  const more = MORE_BARKS[id] || (g.era && r < 0.5 ? MORE_BARKS['_' + g.era.id] : null), L = more ? more(g) : null;
+  if (L) return L.length ? L[Math.floor(Math.random() * L.length)] : null;
   if (g.era && g.era.id !== 'forest') return null;
   const by = {
     rowan: q.on('sprout', 'rowan') ? ['Sprig! Come, I must talk to you.', 'Little sprout, over here.'] : ['Mind the Gloom, little sprout.'],
