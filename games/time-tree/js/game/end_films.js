@@ -66,14 +66,14 @@ export function arrivalFilm(app, E, onEnd) {
       { dur: 5.2, ease: x => x * x * (3 - 2 * x), from: [v3(s.x + 1.5, P.pos.y + 1.0, s.z + 3.5), v3(s.x - 0.4, P.pos.y + 1.6, s.z - 30)], to: [v3(s.x - 3.6, 11, s.z + 4.4), tree.clone().add(v3(0, 30, 0))] },
       { dur: 4.4, from: [M.w(1.6, 2.2, 13.5), M.w(-0.4, 1.7, 2)], to: [M.w(0.2, 1.8, 10.4), M.w(-0.6, 1.7, 3.6)] },
       { dur: 3.8, from: [K.w(-3.2, 1.7, 9.4), K.w(2.4, 3.2, 1)], to: [K.w(-1.4, 1.9, 7.6), K.w(3.0, 3.6, 1)] },
-      { dur: 5.6, from: [at(168, 6, 0.28), at(122, 9, 0.02)], to: [at(150, 15, -0.12), at(100, 22, -0.5)] }
+      { dur: 7.0, from: [at(168, 6, 0.28), at(122, 9, 0.02)], to: [at(150, 15, -0.12), at(100, 22, -0.5)] }
     ],
     captions: [
       { at: 0.9, until: 5.0, text: 'Behind the last year there is an evening that <b>never ends</b>.' },
       { at: 5.6, until: 9.4, text: 'Somebody has stopped it. Everything in it. One breath before it could be over.' },
-      { at: 13.8, until: 18.8, cls: 'whisper', text: '"Go home, little one. Nothing here is ever finished. <b>That is why it is safe.</b>"' }
+      { at: 13.8, until: 20.1, cls: 'whisper', text: '"Go home, little one. Nothing here is ever finished. <b>That is why it is safe.</b>"' }
     ],
-    events: [{ at: 13.7, fn: () => app.bus.emit('kingSays', { k: 0 }) }],
+    events: [{ at: 13.45, fn: () => app.bus.emit('kingSays', { k: 0 }) }],
     onEnd: () => { app.cam.snap(P.pos, P.yaw + Math.PI); if (onEnd) onEnd(); }
   }).start();
 }
