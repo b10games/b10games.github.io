@@ -88,7 +88,7 @@ export class OldOrin {
   do(name, o = {}) { this.P = OLD[name] || OLD.stand; this.act = name; Object.assign(this.w, o); return this; }
   at(x, y, z, yaw = this.yaw) { this.pos.set(x, y, z); this.yaw = yaw; return this; }
   // at once, without getting there first
-  snap() { Object.assign(this.c, this.w); this.sit = this.P.sit || 0; this.ribbon.ends.last = null; for (let i = 0; i < 30; i++) this.update(1 / 30); return this; }
+  snap() { Object.assign(this.c, this.w); this.sit = (this.P.sit || 0) + 0.02; this.ribbon.ends.last = null; for (let i = 0; i < 30; i++) this.update(1 / 30); return this; }
   // a tear from one eye (0 the right, 1 the left)
   tear(i = 0) { this.tears[i].t = 0; }
   look(x, y) { this.rig.look.set(x, y); }

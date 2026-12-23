@@ -88,7 +88,7 @@ export function buildPortal(root, cols, x, z, gy, face, o = {}) {
   const front = new THREE.Vector3(Math.sin(face), 0, Math.cos(face));
   const centre = new THREE.Vector3(x, gy + 0.9 + (H - 0.9) * 0.5, z);
   const P = {
-    x, z, gy, face, front, centre, group, door, runes, u, open: 0, want: 0, t: 0, H, W, S,
+    x, z, gy, face, front, centre, group, door, halo, runes, u, open: 0, want: 0, t: 0, H, W, S,
     // where to stand to use it (in front of it, on the dais)
     stand: { x: x + front.x * 3.2 * S, z: z + front.z * 3.2 * S },
     gold(k) { u.uGold.value = k; this.apply(); },

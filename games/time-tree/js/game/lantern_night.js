@@ -1,7 +1,7 @@
 // Lantern Night: the last chapter of the way home (homecoming.js). It is the evening of the same day, and the Green Door
 // stands open: everybody Sprig has met, in every age, comes to Mossbrook.
 //   they come, and look up at a Tree that some of them know older and some of them younger; and they find each other (guests)
-//   on Lantern Night you write one thing down, and then you let it go (lights_out.js)
+//   on Lantern Night you write one thing down, and then you let it go (let_go.js)
 //   the names (credits.js), one last page (morning_one.js); and then Sprig is there, in the middle of it all, and may stay
 import { THREE, clamp, lerp, smooth, lamp, rand } from '../core/engine.js';
 import { Party } from './lantern_party.js';
@@ -12,11 +12,13 @@ import { ride, roll, camAt, clock, hero, stand, veil, YEAR } from './homecoming.
 import { near } from './heart_home.js';
 import { to, between, aside, clean, pair, held, bowl } from './party_film.js';
 import { letGo } from './let_go.js';
+import { credits } from './credits.js';
+import { morningOne } from './morning_one.js';
 
 const V = THREE.Vector3, v3 = (x, y, z) => new V(x, y, z), PI = Math.PI;
 
 export function lanternNight(app, next, H) {
-  const E = app.eras.forest, party = app.party || new Party(app), parts = [guests, letGo]; let bad = false, i = 0; H.skip = false; H.party = party; app.prog.flags.lanternNight = 1;
+  const E = app.eras.forest, party = app.party || new Party(app), parts = [guests, letGo, credits, morningOne]; let bad = false, i = 0; H.skip = false; H.party = party; app.prog.flags.lanternNight = 1;
   if (!party.ready) party.build().catch(e => { console.error(e); bad = true; });
   const go = () => { const f = parts[i++]; if (f && !bad) f(app, party, go, H); else end(); };
   const end = () => { if (bad) delete app.prog.flags.lanternNight; next(); };

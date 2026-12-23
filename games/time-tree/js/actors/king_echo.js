@@ -50,7 +50,7 @@ export const POSES = {
 export class Guest {
   constructor(kind, m, scene) {
     this.kind = kind; this.m = m; this.root = m.root; this.root.rotation.order = 'YXZ'; scene.add(m.root); this.ink = inkMat(); this.eye = new THREE.MeshBasicMaterial({ color: new THREE.Color('#d08cff').multiplyScalar(2.8), fog: false }); const M = m.mats, eyes = new Set([M.eye, M.iris, M.core, M.light].filter(Boolean));
-    this.L = []; m.root.traverse(o => { if (o.isMesh && o.material) this.L.push([o, o.material, eyes.has(o.material)]); }); this.def = kind === 'stag' ? { ...STAG } : { ...m.a }; this.w = { ...this.def }; this.use = null; this.as = ''; this.k = 1; this.kW = 1; this.hot = 0; this.pos = new V(); this.yaw = 0; this.rate = 7; this.root.visible = false; this.wear('friend');
+    this.L = []; m.root.traverse(o => { if (o.isMesh && o.material) this.L.push([o, o.material, eyes.has(o.material)]); }); this.def = kind === 'stag' ? { ...STAG } : { ...m.a }; if (kind === 'bird') this.def.thorn = 0; this.w = { ...this.def }; this.use = null; this.as = ''; this.k = 1; this.kW = 1; this.hot = 0; this.pos = new V(); this.yaw = 0; this.rate = 7; this.root.visible = false; this.wear('friend');
   }
   // its own colours, or ink ('echo')
   wear(as) {

@@ -30,6 +30,7 @@ void main(){
   float fl = 1. + sin(t * 8.3) * .05 + sin(t * 13.7 + 1.) * .04 + sin(t * 3.1) * .05, sun = max(0., dot(N, uSunDir) * .6 + .4);
   vec3 Lp = uLamp.xyz - vWP; float lr = length(Lp) + .001, la = uLamp.w > .01 ? max(0., 1. - lr / uLamp.w) : 0.; la = la * la / (1. + .22 * lr * lr);
   vec3 amb = uSunCol * .3 * sun + uFogCol * .42 + uLampCol * la * (.25 + .5 * max(0., dot(N, Lp / lr))), c;
+  if (uOld > .5 && vPart > 2.5) discard;      // (its candle is long gone. If it glows, then it is the sun behind it)
   if (vPart > 2.5) c = mix(vec3(.12, .09, .07) * (amb + .1), vec3(4.6, 2.7, 1.) * fl, vLit);
   else if (vPart > 1.5) c = mix(vec3(.85, .76, .6) * amb, vec3(2.0, 1.2, .5) * fl, vLit);
   else if (vPart > .5) c = vec3(.33, .2, .1) * (amb + vLit * vec3(1.1, .6, .22));

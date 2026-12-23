@@ -810,3 +810,9 @@ kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); 
 .crPhoto figcaption { position: absolute; left: 0; right: 0; bottom: 2.6vh; text-align: center; font: italic 600 clamp(20px, 4.3vh, 48px)/1.2 Georgia, 'Times New Roman', serif; color: #3a3a66; }
 .crPhoto figcaption i { display: inline-block; clip-path: inset(-20% 100% -20% 0); } .crPhoto.words figcaption i { clip-path: inset(-20% -4% -20% 0); transition: clip-path 1.5s linear; }
 .crThanks { position: absolute; left: 0; right: 0; bottom: 3.4vh; margin: 0; text-align: center; font: 700 clamp(18px, 2.4vw, 36px) var(--title); letter-spacing: .08em; color: #ffe9b8; text-shadow: 0 2px 16px rgba(0, 0, 0, .7); opacity: 0; transition: opacity 1.2s; } .crPhoto.thanks .crThanks { opacity: 1; }
+
+/* the title, one last time: in the light of the first morning after the last evening */
+#lastTitle { position: fixed; left: 0; right: 0; top: 11.5vh; filter: drop-shadow(0 0 1.5px rgba(84, 38, 104, .6)) drop-shadow(0 .4vh 1.6vh rgba(84, 38, 104, .5)); z-index: 9; pointer-events: none; opacity: 0; transform: translateY(12px) scale(.985); transition: opacity 2s ease-out, transform 3.4s cubic-bezier(.15, .7, .2, 1); }
+#lastTitle.on { opacity: 1; transform: none; }
+#lastTitle h1 { font-size: clamp(44px, 7.4vw, 108px); background: linear-gradient(180deg, #ffffff 0%, #fff6d2 45%, #ffd98a 100%); -webkit-background-clip: text; background-clip: text; }
+#lastTitle h2 { margin-top: 1vh; letter-spacing: .36em; text-indent: .36em; color: #fffaf0; text-shadow: none; }
