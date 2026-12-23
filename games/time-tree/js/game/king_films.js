@@ -41,11 +41,11 @@ export function meetFilm(K) {
       { dur: 3.7, from: [seat.clone().add(v3(-6.5, 1.0, 9.5)), seat.clone().add(v3(0, 3.6, 0.5))], to: [seat.clone().add(v3(-5.2, 1.2, 12.5)), seat.clone().add(v3(0, 6.2, 1.5))] },
       { dur: 4.8, from: [v3(p.x + 7.5, K.gy + 5.2, p.z + 5.5), v3(C.x, K.gy + 9.5, kz - 9)], to: [v3(p.x + 2.7, K.gy + 2.0, p.z + 4.6), v3(C.x - 0.4, K.gy + 6.4, kz)], fov: 50 }
     ],
-    captions: [{ at: 4.6, until: 8.5, cls: 'story', text: '"You let them go. The baker\'s morning. The kite. <b>The rain.</b>"' }, { at: 9.0, until: 12.2, cls: 'story', text: '"There is only this evening left."' }, { at: 12.7, until: 16.6, cls: 'story', text: '"I will <b>not</b> let you have it."' }],
+    captions: [{ at: 4.3, until: 8.6, cls: 'story', text: '"You let them go. The baker\'s morning. The kite. <b>The rain.</b>"' }, { at: 9.0, until: 12.2, cls: 'story', text: '"There is only this evening left."' }, { at: 12.7, until: 16.6, cls: 'story', text: '"I will <b>not</b> let you have it."' }],
     events: [
-      { at: 0.1, fn: () => bus.emit('kingScratch', { p: K.pos, on: true }) }, { at: 2.4, fn: () => bus.emit('kingScratch', { p: K.pos, on: false }) }, { at: 4.0, fn: () => bus.emit('kingLook', { p: K.pos }) },
+      { at: 0.1, fn: () => bus.emit('kingScratch', { p: K.pos, on: true }) }, { at: 2.4, fn: () => bus.emit('kingScratch', { p: K.pos, on: false }) }, { at: 3.9, fn: () => bus.emit('kingLook', { p: K.pos }) }, { at: 4.3, fn: () => bus.emit('kingLine', { i: 0 }) }, { at: 9.0, fn: () => bus.emit('kingLine', { i: 1 }) }, { at: 12.7, fn: () => bus.emit('kingLine', { i: 2 }) },
       { at: 8.7, fn: () => { bus.emit('kingStand', { p: K.pos }); K.sheets.burst(s.x, a + 2.6, s.z + 1, 16, 5, { life: 3 }); } }, { at: 9.6, must: true, fn: () => { K.heartAt = 'chest'; bus.emit('kingHeart', { p: K.pos }); } },
-      { at: 12.2, must: true, fn: () => { K.setWall(1); bus.emit('kingWall', { p: K.c }); K.bookAt = 'read'; } },
+      { at: 12.2, must: true, fn: () => { K.setWall(1); bus.emit('kingWall', { p: K.c }); K.bookAt = 'read'; film.mood = 'lastboss'; } },
       { at: 13.3, fn: () => titleCard('KEEPER OF THE LAST EVENING', 'THE DARK KING', 'who was afraid of the end', 3000) }
     ],
     onEnd: () => { app.prog.flags.kingMet = 1; K.penOn = true; K.pos.set(C.x, 0, kz); K.alt = 0; over(K); behind(K); K.begin(); app.save(); }
@@ -58,13 +58,14 @@ export function bookFilm(K) {
   const app = K.app, P = begin(K), C = K.C, bus = app.bus, G = K.era.guests; K.alt = 0; K.vel.set(0, 0, 0); K.pos.set(C.x, 0, C.z - 8); P.place(C.x + 0.8, C.z + 5, PI); K.yaw = 0; const at = near(K), o = {}; let n = 0;
   K.filmPose = () => { const t = film.t; Object.assign(K.w, { lx: 1.15, lz: 0.05, lh: 0.5, rx: 1.2, rz: 0.12, rh: 0.3, headP: 0.3 }); if (t < 3.4) K.quillAt = { p: at(0.2, -1.9, 2.7 + smooth(1.2, 1.7, t) * 0.7), d: v3(-0.2, 1, 0).normalize(), k: 12 }; if (t < 1.4) K.w.lean = Math.sin(t * 9) * 0.05 * (1 - t / 1.4) - 0.2 * (1 - smooth(0, 1.2, t)); if (t > 1.5) Object.assign(K.w, { lx: 0.35, lz: 0.55, rx: 0.35, rz: 0.3, headP: 0.02 }); if (t > 3.4) { const k = smooth(3.4, 5, t); Object.assign(K.w, { lx: lerp(0.35, 2.3, k), lz: 0.5, rx: lerp(0.35, 2.3, k), rz: 0.5, headP: -0.25 * k, ruffle: 0.5 * k }); } for (const g of Object.values(o)) { g.pos.y = K.gy - 9 * Math.pow(1 - smooth(g.at0, g.at0 + 1.6, t), 2); } };
   const film = new Cinema(app, {
-    mood: 'evening', skipAfter: 1.2,
+    mood: 'stay', skipAfter: 1.2,
     shots: [
       { dur: 3.3, from: [at(7.8, 2.6, 2.3), at(0, 0, 3.8)], to: [at(6.6, 1.8, 2.7), at(0, 0, 4.0)], fov: 44 },
       { dur: 5.0, from: [v3(C.x + 3.6, K.gy + 1.5, C.z + 9.5), v3(C.x, K.gy + 4.5, C.z - 8)], to: [v3(C.x + 2.6, K.gy + 1.9, C.z + 13), v3(C.x, K.gy + 6, C.z - 9)] }
     ],
     captions: [{ at: 0.5, until: 3.1, cls: 'story', text: '"I do not need the page."' }, { at: 3.7, until: 7.9, cls: 'story', text: '"I know every one of them <b>by heart</b>."' }],
     events: [
+      { at: 0.5, fn: () => bus.emit('kingLine', { i: 3 }) }, { at: 3.7, fn: () => bus.emit('kingLine', { i: 4 }) }, { at: 5.6, must: true, fn: () => { film.mood = 'lastboss'; } },
       { at: 1.35, must: true, fn: () => { K.book.want = 0; } }, { at: 1.6, fn: () => { bus.emit('kingShut', { p: K.pos }); const p = K.book.root.position; K.sheets.burst(p.x, p.y, p.z, 14, 5, { life: 2.4 }); film.shake = 0.5; } },
       { at: 3.4, fn: () => { bus.emit('kingCall', { p: K.pos }); for (const [k, x, z, d, ps] of [['stag', -8.5, -4, 0, 'rear', 0.75], ['bird', 9.5, -6, 0.5, 'loom', 0], ['machine', 1.5, -13, 1, 'guard', 0]]) { const g = K.echo.start(k); g.at(C.x + x, K.gy - 9, C.z - 8 + z, Math.atan2(P.pos.x - C.x - x, P.pos.z - C.z + 8 - z) + (k === 'stag' ? 0.8 : 0)); g.root.scale.setScalar(1); g.pose(ps, null, true); g.hot = 0.4; g.at0 = 3.5 + d; o[k] = g; K.echo.pool(g.pos.x, g.pos.z, 3.6, { life: 3.4 }); } } },
       ...[0, 1, 2].map(i => ({ at: 3.9 + i * 0.5, fn: () => { const k = ['stag', 'bird', 'machine'][i]; bus.emit('kingEcho', { k, s: 'up', p: G[k].pos }); } })),
@@ -110,7 +111,7 @@ export function friendsFilm(K) {
   };
   const w = (x, y, z) => v3(x, y, z), mid = p.clone().add(v3(0, 1, 0)), sv = (a, b, y) => { const [x, z] = sd(a, b); return v3(x, K.gy + y, z); };
   const film = new Cinema(app, {
-    mood: 'evening', skipAfter: 1.2,
+    mood: 'stay', skipAfter: 1.2,
     shots: [
       { dur: T1, from: [sv(2.9, 1.7, 1.15), mid], to: [sv(3.3, -0.4, 1.5), mid.clone().add(v3(0, 0.1, 0))], fov: 44 },
       { dur: T2 - T1, cam: (k) => { const z = DOOR.z - 6 - k * (T2 - T1) * RUN; return [w(RX + 3.4 - k * 1.2, 1.5 + k * 0.5, z - lerp(26, 12.5, k)), w(RX, 4.6, z)]; }, fov: 54 },
@@ -124,6 +125,7 @@ export function friendsFilm(K) {
     ],
     captions: [{ at: 0.5, until: 2.9, cls: 'story', text: '"There is nobody left to hear you."' }, { at: H3 + 3.1, until: H3 + 6.0, cls: 'story', text: 'AEGIS: "The door was still open, small one. <b>You did not shut it behind you.</b>"' }, { at: H3 + 6.2, until: END - 0.2, cls: 'story', text: '"No. You are <b>over</b>. I wrote you down. I wrote you all <b>down</b>!"' }],
     events: [
+      { at: 0.4, fn: () => bus.emit('kingLine', { i: 5 }) }, { at: T1 + 0.4, must: true, fn: () => { film.mood = 'lastfriends'; } }, { at: H3 + 6.2, fn: () => bus.emit('kingLine', { i: 6 }) },
       { at: 2.0, fn: () => bus.emit('kingFriend', { k: 'all', s: 'answer', p: v3(DOOR.x, 3, DOOR.z) }) }, { at: T1, fn: () => { app.era.portal && app.fx.burst('gold', DOOR.x, 4, DOOR.z - 2, 60, 9, { range: 600 }); } }, { at: T2 + 0.9, fn: () => bus.emit('kingFriend', { k: 'stag', s: 'cry', p: S.pos }) }, { at: T2 + 1.5, fn: () => bus.emit('kingFriend', { k: 'bird', s: 'cry', p: B.pos }) },
       { at: H1, fn: () => crack('stag', '#ffe28a') }, { at: H2, fn: () => crack('bird', '#8fe0ff') }, { at: H3, fn: () => crack('machine', '#5af0ff') }, { at: H3 + 1.15, must: true, fn: () => free() }, { at: H3 + 2.7, fn: () => bus.emit('kingFriend', { k: 'all', s: 'stand', p: P.pos }) }, { at: H3 + 6.2, fn: () => bus.emit('kingHurt', { p: K.pos }) }
     ],
@@ -144,7 +146,7 @@ export function heartFilm(K) {
     if (t > 1.0 && t < 4 && !land) { const b = K.book.root; if (!fell) { fell = true; b0.copy(b.position); q0.copy(b.quaternion); K.bookAt = 'free'; K.book.want = 1; } const k = clamp((t - 1.0) / 0.8, 0, 1); b.position.set(lerp(b0.x, F.x, k), lerp(b0.y, K.gy + 0.09, k * k), lerp(b0.z, F.z, k)); b.quaternion.slerpQuaternions(q0, q1, smooth(0, 1, k)); if (k >= 1) { land = true; K.bookAt = 'floor'; bus.emit('kingDrop', { p: b.position }); K.sheets.burst(F.x, K.gy + 0.4, F.z, 16, 4, { life: 4 }); film.shake = 0.4; } }
   };
   const film = new Cinema(app, {
-    mood: 'evening', skipAfter: 1.2,
+    mood: 'alone', skipAfter: 1.2,
     shots: [
       { dur: 4.2, from: [v3(F.x + 3.4, K.gy + 0.8, F.z + 6.2), at(0, 0.5, 3.7)], to: [v3(F.x + 2.6, K.gy + 1.0, F.z + 5.4), at(0, 0.4, 3.9)], fov: 50 },
       { dur: 3.4, from: [at(7.6, -2.4, 2.7), at(0, 0, 3.7)], to: [at(6.2, -1.6, 3.0), at(0, 0, 3.8)], fov: 42 },
@@ -152,7 +154,8 @@ export function heartFilm(K) {
     ],
     captions: [{ at: 0.3, until: 2.1, cls: 'story', text: '"I called too, once."' }, { at: 2.3, until: 4.1, cls: 'story', text: '"<b>Nobody came.</b>"' }, { at: 4.7, until: 7.5, cls: 'story', text: '"This is all I have left."' }],
     events: [
-      { at: 4.4, must: true, fn: () => { K.heartAt = 'hands'; bus.emit('kingHeart', { p: K.pos }); } }, { at: 7.7, must: true, fn: () => { K.hands.start(); } }, { at: 8.3, fn: () => { titleCard('THE CLOCK IS MOVING', 'ONE MINUTE TO TWELVE', '', 2600, 'gold low'); } }, { at: 9.2, must: true, fn: () => K.keepers.rise(0) }
+      { at: 0.3, fn: () => bus.emit('kingLine', { i: 7 }) }, { at: 2.3, fn: () => bus.emit('kingLine', { i: 8 }) }, { at: 4.8, fn: () => bus.emit('kingLine', { i: 9 }) },
+      { at: 4.4, must: true, fn: () => { K.heartAt = 'hands'; bus.emit('kingHeart', { p: K.pos }); } }, { at: 7.7, must: true, fn: () => { K.hands.start(); film.mood = 'lasthold'; } }, { at: 8.3, fn: () => { titleCard('THE CLOCK IS MOVING', 'ONE MINUTE TO TWELVE', '', 2600, 'gold low'); } }, { at: 9.2, must: true, fn: () => K.keepers.rise(0) }
     ],
     onEnd: () => { K.bookAt = 'floor'; K.book.want = 1; over(K); behind(K); K.go('hover'); K.cool = 1.4; K.heartAt = 'hands'; K.hands.start(); if (!K.keepers.L.length) K.keepers.rise(0); bus.emit('bossStart', { id: 'king' }); app.save(); }
   });
@@ -175,7 +178,7 @@ export function kneesFilm(K) {
       { dur: 3.6, from: [at(2.9, 7.2, 1.7), at(2.5, 0.3, 1.9)], to: [at(2.7, 5.8, 1.55), at(2.4, 0.3, 1.9)], fov: 44 }
     ],
     captions: [{ at: 3.8, until: 8.0, cls: 'story', text: '"Take it, then. You will have to <b>take</b> it. I do not know how to let go."' }],
-    events: [{ at: 1.5, fn: () => { bus.emit('kingKnees', { p: K.pos }); film.shake = 0.5; app.fx.ring('dust', K.pos.x, K.gy + 0.2, K.pos.z, 1, 20, 5, { vy: 0.4 }); } }, { at: 8.3, fn: () => bus.emit('lastDoor', { s: 'pull', p: P.pos.clone() }) }],
+    events: [{ at: 3.7, fn: () => bus.emit('kingLine', { i: 10 }) }, { at: 1.5, fn: () => { bus.emit('kingKnees', { p: K.pos }); film.shake = 0.5; app.fx.ring('dust', K.pos.x, K.gy + 0.2, K.pos.z, 1, 20, 5, { vy: 0.4 }); } }, { at: 8.3, fn: () => bus.emit('lastDoor', { s: 'pull', p: P.pos.clone() }) }],
     onEnd: () => { K.awake = false; if (app.combat.boss === K) app.combat.boss = null; app.hud.boss(null); K.toKnees(); K.hp = 0; over(K); behind(K); app.quests.refresh && app.quests.refresh(); app.save(); app.hud.toast('No weapon can do this part.', '#e6c8ff'); }
   });
   film.start();

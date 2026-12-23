@@ -38,7 +38,7 @@ class EndRiding extends NoRiding {
   // (in the fight, once they have heard it: whoever is next)
   get ready() { return !!this.k && this.k.ready && !!this.k.next; } set ready(v) {}
   get who() { return FRIENDS[this.k.next] || FRIENDS.stag; }
-  get icon() { return this.who.icon; }
+  get icon() { return this.who.icon; } get calls() { return true; }
   get name() { return this.who.name; }
   call() { return this.k.call(); }
   update(dt) {

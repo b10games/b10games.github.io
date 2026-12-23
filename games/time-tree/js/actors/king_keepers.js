@@ -46,7 +46,7 @@ export class Keepers {
   }
   targets(L) { for (const q of this.L) if (!q.free && q.t > 0.5) { q.proxy.pos.copy(q.pos); q.proxy.t = this.K.t; L.push(q.proxy); } return L; }
   update(dt) {
-    const K = this.K; if (this.line.length || this.lineT > 0) { this.lineT -= dt; if (this.lineT <= 0 && this.line.length) { const d = this.line.shift(); this.lineT = 3.6; K.say(d.say, 3.5); } }
+    const K = this.K; if (this.line.length || this.lineT > 0) { this.lineT -= dt; if (this.lineT <= 0 && this.line.length) { const d = this.line.shift(), i = SIX.indexOf(d), T = [5, 4.4, 6.2, 5, 3.8, 3.4][i]; this.lineT = T + 0.1; K.say(d.say, T); K.app.bus.emit('keeperSays', { i }); } }
     if (!this.L.length) return; this.a += dt * (K.state === 'whirl' ? 2 : 0.55); this.c.x = damp(this.c.x, K.pos.x, 5, dt); this.c.z = damp(this.c.z, K.pos.z, 5, dt);
     for (const q of this.L) {
       q.t += dt; if (q.t < 0) continue; if (!q.shown && !q.free) { this.vis(q, true); inkOf(K.app).add(this.c.x + Math.sin(this.a + q.a) * 3.7, this.c.z + Math.cos(this.a + q.a) * 3.7, 1.2, { life: 0.8, hot: 0.5 }); } if (!q.shown) continue;

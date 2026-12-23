@@ -52,7 +52,7 @@ export function buildCourt(scene, cols, T) {
   for (let i = 0; i < C.steps; i++) {
     const r = C.r + (C.steps - 1 - i) * 2.6, top = C.y + C.step * (i + 1), g = new THREE.CylinderGeometry(r, r + 0.12, C.step + (i ? 0.02 : 1.2), 96, 1, true); g.translate(0, top - (C.step + (i ? 0.02 : 1.2)) / 2, 0); st.push(paint(g, '#c7a9a4', '#9d7f86', 0.5, i));
     if (i < C.steps - 1) { const t = new THREE.RingGeometry(r - 2.8, r, 96, 1); t.rotateX(-Math.PI / 2); t.translate(0, top, 0); st.push(paint(t, '#c9aea8', '#a98c90', 0.4, i + 5)); }
-    cols.cyl(C.x, C.z, r, top - C.step - 1, top, { shelf: true, court: true });
+    cols.cyl(C.x, C.z, r, top - C.step - 1, top - 0.2, { shelf: true, court: true });   // (a little lower than the step, or Sprig would bump into it instead of walking up)
   }
   const steps = new THREE.Mesh(merge(st), worldMat({ vc: true, wrap: 0.5, bounce: 0.25 })); steps.receiveShadow = true; G.add(steps);
   const dg = new THREE.CircleGeometry(C.r, 96); dg.rotateX(-Math.PI / 2); dg.translate(0, T.COURT_Y, 0);

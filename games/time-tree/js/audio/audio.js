@@ -9,6 +9,7 @@ import { ARM_MIX, ARM_WET, ARM_JIT, ARM_CAP, ARM_DUCK, hookArms } from './arms_a
 import { ROC_MIX, ROC_WET, ROC_JIT, ROC_CAP, ROC_DUCK, hookRoc } from './roc_audio.js';
 import { DRAGON_MIX, DRAGON_WET, DRAGON_JIT, DRAGON_CAP, DRAGON_DUCK, FLIGHT_TUNE, hookDragon } from './dragon_audio.js';
 import { END_MIX, END_WET, END_JIT, END_CAP, END_DUCK, EVENING_TUNE, EVENING_BY, MORNING_TUNE, MORNING_BY, hookEnd } from './end_audio.js';
+import { kingMusic, kingMood } from './king_audio.js';
 
 const SR = 32000;
 // how loud each sound sits in the mix
@@ -285,10 +286,10 @@ export class AudioSys {
     on('ringPass', e => play('ringPass', { pitch: Math.min(12, (e.i || 0) * 2) })); on('ringFail', () => play('nope', { vol: 0.6 }));
     on('ringsDone', e => { play('ringsDone'); if (e.beat) play('choir', { delay: 0.6, vol: 0.6 }); });
     on('antlerSweepWind', () => play('windUp')); on('antlerSweep', () => play('bigSweep'));
-    on('bossStir', () => play('growl', { at: boss() })); on('bossWake', e => { if (!e || (e.id !== 'aegis' && e.id !== 'mournwing')) play('roar', { at: boss() }); }); on('bossRoar', e => play('roar', { at: boss(), pitch: (e.phase || 1) > 2 ? -2 : 0 }));
+    on('bossStir', () => play('growl', { at: boss() })); on('bossWake', e => { if (!e || (e.id !== 'aegis' && e.id !== 'mournwing' && e.id !== 'king')) play('roar', { at: boss() }); }); on('bossRoar', e => play('roar', { at: boss(), pitch: (e.phase || 1) > 2 ? -2 : 0 }));
     on('bossWind', () => play('growl', { at: boss(), vol: 0.6, pitch: 2 })); on('bossCharge', () => play('stampede', { at: boss() })); on('bossCrash', () => play('crash', { at: boss() }));
     on('bossSweep', () => play('bigSweep', { at: boss(), pitch: -5, vol: 1.2 })); on('bossThorns', () => play('thorns', { at: boss() })); on('thornBurst', () => play('thorns', { vol: 0.7 }));
-    on('bossSkid', () => play('skid', { at: boss() })); on('bossBreak', () => play('shatter', { at: boss() })); on('bossDown', e => { if (!e || e.id !== 'mournwing') play(e && e.id === 'aegis' ? 'powerDown' : 'collapse', { at: boss() }); });
+    on('bossSkid', () => play('skid', { at: boss() })); on('bossBreak', e => play(e && e.id === 'king' ? 'keepersRise' : 'shatter', { at: boss() })); on('bossDown', e => { if (!e || (e.id !== 'mournwing' && e.id !== 'king')) play(e && e.id === 'aegis' ? 'powerDown' : 'collapse', { at: boss() }); });
     on('bossFreed', () => play('choir')); on('purify', () => play('sparkle')); on('crystalsBreak', () => { play('shatter', { at: boss(), pitch: 4 }); play('sparkle', { at: boss() }); });
     on('kingAppear', () => play('kingDrone')); on('heartTaken', () => play('heartTaken')); on('gloomBurst', () => play('gloomBurst')); on('rift', () => play('rift'));
     on('timeslip', () => play('timeslip')); on('bladeWake', () => play('bladeWake')); on('anvil', e => play('anvil', { at: { x: e.x, y: app.era.groundAt(e.x, e.z) + 1, z: e.z } }));
@@ -331,7 +332,8 @@ export class AudioSys {
 }
 
 // ---------- the music player ----------
-const BOSS_MOOD = { boss: 1, cityboss: 1, skyboss: 1 }, FIGHT = { combat: 1, ink: 1 };
+const KM = kingMusic(EVENING_TUNE, MORNING_TUNE); Object.assign(PROG, KM.prog); Object.assign(MOODS, KM.moods); for (const k in KM.rhy) Object.assign(RHY[k], KM.rhy[k]);   // (the last fight's music: king_audio.js)
+const BOSS_MOOD = { boss: 1, cityboss: 1, skyboss: 1, ...KM.fast }, FIGHT = { combat: 1, ink: 1 };
 const FLUTE = [[['i_flute', 'flute', 0, 0.36, 0], ['i_flute', 'flute', -12, 0.2, 4]]];
 class Music {
   constructor(A) {
@@ -350,6 +352,7 @@ class Music {
     const app = this.A.app, st = app.state;
     if (st === 'title' || st === 'loading' || (st === 'menu' && app.journal && app.journal.from === 'title')) return 'title';
     if (app.director && app.director.film) return app.director.mood || 'film';
+    const king = app.era.id === 'end' && kingMood(app.boss); if (king) return king;
     if (app.boss && app.boss.awake) return app.era.id === 'city' ? 'cityboss' : app.era.id === 'sky' ? 'skyboss' : 'boss';
     const P = app.player.pos;
     const fight = app.combat && app.combat.enemies.some(e => e.alive && e.aggro && e.state !== 'dying' && Math.hypot(e.pos.x - P.x, e.pos.z - P.z) < 45);
@@ -412,7 +415,7 @@ class Music {
     if (s === 0) {
       if (on('pad')) for (const m of tones(50, 57, 69).slice(0, 4)) this.note('i_pad', m, t, barLen + 0.3, 0.32, 'pad');
       if (on('choir') && bar % 2 === 0) for (const m of tones(50, 62, 74).slice(0, 3)) this.note('i_choir', m, t, barLen * 2, 0.3, 'choir');
-      if (on('brass') && (bar % 2 === 1 || mood === 'boss' || mood === 'cityboss')) for (const m of tones(50, 55, 69).slice(0, 3)) this.note('i_brass', m, t, sp * (mood === 'boss' || mood === 'cityboss' ? 6 : 10), 0.35, 'brass');
+      if (on('brass') && (bar % 2 === 1 || M.stabs || mood === 'boss' || mood === 'cityboss')) for (const m of tones(50, 55, 69).slice(0, 3)) this.note('i_brass', m, t, sp * (M.stabs || mood === 'boss' || mood === 'cityboss' ? 6 : 10), 0.35, 'brass');
       if (on('cymbal') && bar % 4 === 3) this.hit('i_cymbal', t + barLen - 1.6, 0.5, 'cymbal');   // (a swell that peaks on the next bar)
     }
     // bass
@@ -445,6 +448,7 @@ class Music {
     // drums
     for (const [inst, part] of [['i_frame', 'frame'], ['i_kick', 'kick'], ['i_taiko', 'taiko'], ['i_dkick', 'dkick'], ['i_clap', 'clap']]) { const R = RHY[part] && RHY[part][mood]; if (R && on(part)) for (const [st, v] of R) if (st === s && (part !== 'taiko' || mood !== 'dark' || bar % 2 === 0)) this.hit(inst, t, v * 0.7, part); }
     const SH = RHY.shaker[mood]; if (SH && on('shaker') && SH.includes(s)) this.hit('i_shaker', t, s % 4 === 2 ? 0.5 : 0.3, 'shaker');
+    if (M.clock) for (const [st, v] of M.clock) if (st === s) this.hit(st % 8 ? 'clockTick' : 'woodTok', t, v, 'hat', st === 8 ? -3 : 0);
     const HT = RHY.hat[mood]; if (HT && on('hat') && HT.includes(s)) this.hit('i_hat', t, s % 4 === 2 ? 0.55 : 0.32, 'hat');
     // the strings' running figure (fights)
     const ST = RHY.strings[mood]; if (ST && on('strings')) { const T = tones(38, 38, 57); const m = T[Math.min(T.length - 1, ST[s])]; this.note('i_strings', m, t, 0, s % 4 === 0 ? 0.42 : 0.3, 'strings'); }

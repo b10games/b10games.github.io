@@ -1,6 +1,7 @@
 // The sounds of the Last Evening: ink that crawls out of a page, thousands of pages in the wind, one of everything
 // going on where it was stopped, beans that laugh, rain on lanterns, and an old voice that whispers in words.
 // Made from maths like the rest: kitchen.js hands over its tools (K), kitchen_dragon.js its voices (D).
+import { kingSounds, KING_VERSIONS } from './kitchen_king.js';
 const TAU = Math.PI * 2;
 
 // ---------- a whisper with words in it ----------
@@ -52,7 +53,7 @@ export function endSounds(K, D) {
   const ha = (r, f, d = 0.13, shape = AH) => mix(d + 0.03, [[mul(bp(noise(0.05, r), 1500, 0.8), ahr(0.012, 0.01, 0.028)), 0, 0.4], [voice(r, d, glide(f * 1.12, f * 0.9, d), ahr(0.014, d * 0.35, d * 0.55), { shape, reed: 0.42, breath: 0.4, bright: 0.3, vib: 0 }), 0.022, 1]]);
   const laugh = (r, f, n, gap = 0.15) => { const out = buf(n * gap + 0.35); for (let i = 0; i < n; i++) add(out, ha(r, f * Math.pow(0.955, i) * (0.97 + r() * 0.06) * (i === 0 ? 1.08 : 1), 0.1 + r() * 0.04, r() < 0.25 ? EE : AH), i * gap * (0.93 + r() * 0.14), 1 - i * 0.55 / n); return out; };
 
-  return {
+  return { ...kingSounds(K, D, { say, blup, wet, nib, flutter, sheet, glassy, gold, glow, sing, OO, AH }),
     // ---------- three instruments for a song that stops one note too soon (audio.js plays them) ----------
     // somebody who sings without words
     i_solo: (r, v) => { const m = [57, 64, 71, 78][v], d = 3.8, f = midi(m), G = t => f * (1 + 0.0045 * Math.sin(TAU * 5.1 * t) * Math.min(1, Math.max(0, (t - 0.35) / 0.5))) * (t < 0.07 ? 0.982 + 0.26 * t : 1); return mul(mix(d, [[formant(saws(d, G, r, 2, 0.004), [[v < 2 ? 640 : 760, 1], [1120, 0.55], [2750, 0.2]], 3), 0, 0.8], [osc(d, G), 0, 0.5], [osc(d, t => G(t) * 2), 0, 0.15], [bp(noise(d, r, 'pink'), t => G(t) * 2, 1.6), 0, 0.12]]), ahr(0.1, 2.55, 1.05)); },
@@ -175,4 +176,4 @@ export function endSounds(K, D) {
   };
 }
 const pour = [[0, 380], [0.5, 760], [1.6, 1300]];
-export const END_VERSIONS = { i_solo: 4, i_low: 3, i_box: 3, kingSay: 4, toLight: 5, beanLaugh: 5, dropTink: 4, dogBark: 3, inkDive: 3, inkHot: 2, inkSpike: 3, inkUp: 2, inkWrite: 3, inkLine: 2, inkWritten: 1, inkCut: 2, inkShake: 2, inkFree: 3, inkDown: 3, inkSlosh: 2, inkPour: 1, inkSplash: 3, inkLob: 2, inkCrouch: 1, inkStamp: 1, inkClump: 2, inkCrack: 1, inkEmerge: 2, inkRise: 1, inkWave: 1, inkWon: 1, inkBack: 1, letGo: 1, momentGo: 1, keptGo: 1, birdLaid: 1, birdFly: 1, pagesFly: 1, edgeMist: 1, wade: 4, doorPull: 1, doorTug: 2, doorTurn: 1, doorLast: 1, flourPoof: 1, beanSneeze: 1, windBack: 1, hatLands: 1, sheepBaa: 1, pieSplat: 1, rainFalls: 1, flowersOut: 1, saidYes: 1, panClang: 2, appleThud: 2, bubblePop: 1, blowOut: 1, candleOut: 1, partyYay: 1, dogChomp: 1, dogPaws: 1, dogShake: 1, noonBell: 1, woodTok: 2, clockTick: 1, kingFalls: 1, cupCrash: 1, dripsOff: 1, whalePlunge: 1, softPuff: 1, littleChimes: 1, snowMelt: 1, farThunder: 1, rocketBloom: 1, crowdOooh: 1, rocketCrackle: 1 };
+export const END_VERSIONS = { i_solo: 4, i_low: 3, i_box: 3, kingSay: 4, toLight: 5, beanLaugh: 5, dropTink: 4, dogBark: 3, inkDive: 3, inkHot: 2, inkSpike: 3, inkUp: 2, inkWrite: 3, inkLine: 2, inkWritten: 1, inkCut: 2, inkShake: 2, inkFree: 3, inkDown: 3, inkSlosh: 2, inkPour: 1, inkSplash: 3, inkLob: 2, inkCrouch: 1, inkStamp: 1, inkClump: 2, inkCrack: 1, inkEmerge: 2, inkRise: 1, inkWave: 1, inkWon: 1, inkBack: 1, letGo: 1, momentGo: 1, keptGo: 1, birdLaid: 1, birdFly: 1, pagesFly: 1, edgeMist: 1, wade: 4, doorPull: 1, doorTug: 2, doorTurn: 1, doorLast: 1, flourPoof: 1, beanSneeze: 1, windBack: 1, hatLands: 1, sheepBaa: 1, pieSplat: 1, rainFalls: 1, flowersOut: 1, saidYes: 1, panClang: 2, appleThud: 2, bubblePop: 1, blowOut: 1, candleOut: 1, partyYay: 1, dogChomp: 1, dogPaws: 1, dogShake: 1, noonBell: 1, woodTok: 2, clockTick: 1, kingFalls: 1, cupCrash: 1, dripsOff: 1, whalePlunge: 1, softPuff: 1, littleChimes: 1, snowMelt: 1, farThunder: 1, rocketBloom: 1, crowdOooh: 1, rocketCrackle: 1, ...KING_VERSIONS };

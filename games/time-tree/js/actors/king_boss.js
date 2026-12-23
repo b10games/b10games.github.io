@@ -142,6 +142,8 @@ export class King {
     const app = this.app, P = app.player; sayTick(app, rdt || dt); if (this.state === 'gone') return; if (this.slowT > 0) { this.slowT -= dt; dt *= 0.62; } this.t += dt; this.st += dt; this.since += dt; const dx = P.pos.x - this.pos.x, dz = P.pos.z - this.pos.z; this.d = Math.hypot(dx, dz) || 1e-3; this.toP = Math.atan2(dx, dz); Object.assign(this.w, REST, { on: 1 }); this.rate = 7; this.spinK = 0;
     const S = STATES[this.state]; if (S) S(this, dt, this.st); if (this.state === 'gone') return;
     if (this.awake && app.state === 'play') this.keepIn(P);
+    // (whoever is knocked out in here wakes at the foot of the steps)
+    if (P.mode === 'ko' && this.awake && !app.koSpot) app.koSpot = { x: this.C.x, z: this.C.z + this.C.r + 7, a: Math.PI, text: this.phase >= 3 ? 'The evening brings you back. The clock waits, and <b>so do your friends</b>.' : 'The evening brings you back. <b>He is still writing.</b>' };
     if (this.pullK) { const k = this.pullK * dt; if (P.mode !== 'ko' && this.d > 1.5) { P.pos.x -= dx / this.d * k; P.pos.z -= dz / this.d * k; } }
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; if (this.awake && this.state !== 'film') { const d = this.dc(this.pos); if (d > BOSS_R) { this.pos.x = this.C.x + (this.pos.x - this.C.x) / d * BOSS_R; this.pos.z = this.C.z + (this.pos.z - this.C.z) / d * BOSS_R; } if (S && !S.safe && this.alt > -1) this.bump(P); }
     this.updateWall(rdt || dt); this.updateRings(dt); this.updateSpikes(dt); this.updateDarts(dt); this.updateLines(dt); this.echo.update(dt, rdt); this.keepers.update(dt); this.hands.update(dt); this.friends_.update(rdt || dt); this.ease(this.rate, dt); this.place(dt); this.sheets.update(dt, this.gy);
