@@ -14,6 +14,7 @@ import { Kit } from './rest_props.js';
 import { endSun } from './sky.js';
 
 const V3 = THREE.Vector3, PI = Math.PI, PEN = { moss: '#1c5a34', kite: '#1e4a82', rain: '#7c1f5c' };   // (the ink of each moment, dry on the paper)
+export { bit, solid, sph, cyl, box, VC, PEN, turn };
 const turn = (a, b, k) => a + wrapAngle(b - a) * clamp(k, 0, 1);
 let _vc = null, _pm = null; const VC = () => _vc || (_vc = Object.assign(worldMat({ vc: true, wrap: 0.55, rim: 0.9, double: true }), { shadowSide: THREE.BackSide }));
 const bit = (g, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => tint(place(g, x, y, z, rx, ry, rz, sx, sy, sz), c);
@@ -30,15 +31,19 @@ const witness = (M, q) => t => {
   if (t < q.l) return { ...b, face: 'wow', h0: [-0.17, 0.6, 0.42], h1: [0.17, 0.6, 0.42], ...(q.stare || {}) }; if (t < q.w) return { ...b, ...ACT.laugh(t, q.x) }; return { ...b, ...ACT.wave(t, q.x), face: 'laugh' };
 };
 
+// a card of old paper (W x H, at the origin of the canvas c) with his handwriting on it
+export function drawCard(c, R, W, H, ink, text, a = 1) {
+  c.save(); c.fillStyle = '#f0ddb6'; c.beginPath(); const e = []; for (let k = 0; k <= 16; k++) e.push([8 + (W - 16) * k / 16, 7 + R() * 5]); for (let k = 1; k <= 5; k++) e.push([W - 8 - R() * 5, 8 + (H - 16) * k / 5]); for (let k = 1; k <= 16; k++) e.push([W - 8 - (W - 16) * k / 16, H - 7 - R() * 5]); for (let k = 1; k < 5; k++) e.push([8 + R() * 5, H - 8 - (H - 16) * k / 5]); e.forEach((p, k) => (k ? c.lineTo(...p) : c.moveTo(...p))); c.closePath(); c.fill(); c.clip();
+  for (let k = 0; k < 14; k++) { c.fillStyle = R() < 0.5 ? 'rgba(255,246,220,.35)' : 'rgba(150,100,50,.12)'; c.beginPath(); c.ellipse(R() * W, R() * H, 20 + R() * 90, 10 + R() * 30, R() * 3, 0, TAU); c.fill(); }
+  // (letter by letter, so that it looks written)
+  c.globalAlpha = a; const L = text.split('\n'), f = L.length > 1 ? 47 : 56; c.fillStyle = ink; c.textBaseline = 'middle'; let sz = f; for (;;) { c.font = `italic 600 ${sz}px Georgia, "Times New Roman", serif`; if (Math.max(...L.map(s => c.measureText(s).width)) < W - 64 || sz < 20) break; sz -= 2; }
+  L.forEach((s, j) => { let x = (W - c.measureText(s).width) / 2; const y = H / 2 + (j - (L.length - 1) / 2) * sz * 1.16; for (const ch of s) { c.save(); c.translate(x, y + (R() - 0.5) * 3.4); c.rotate((R() - 0.5) * 0.07); c.fillText(ch, 0, 0); c.restore(); x += c.measureText(ch).width; } }); c.restore();
+}
 // ---------- his notes: little cards standing in the air, each with an ink line to what it is about ----------
 function tags(M, list) {
   const W = 640, H = 150, n = list.length, cv = document.createElement('canvas'); cv.width = W; cv.height = H * n; const c = cv.getContext('2d'), R = rng(n * 7 + 3), ink = PEN[M.id], G = new THREE.Group(), cards = [], lines = [];
   list.forEach((q, i) => {
-    c.save(); c.translate(0, i * H); c.fillStyle = '#f0ddb6'; c.beginPath(); const e = []; for (let k = 0; k <= 16; k++) e.push([8 + (W - 16) * k / 16, 7 + R() * 5]); for (let k = 1; k <= 5; k++) e.push([W - 8 - R() * 5, 8 + (H - 16) * k / 5]); for (let k = 1; k <= 16; k++) e.push([W - 8 - (W - 16) * k / 16, H - 7 - R() * 5]); for (let k = 1; k < 5; k++) e.push([8 + R() * 5, H - 8 - (H - 16) * k / 5]); e.forEach((p, k) => (k ? c.lineTo(...p) : c.moveTo(...p))); c.closePath(); c.fill(); c.clip();
-    for (let k = 0; k < 14; k++) { c.fillStyle = R() < 0.5 ? 'rgba(255,246,220,.35)' : 'rgba(150,100,50,.12)'; c.beginPath(); c.ellipse(R() * W, R() * H, 20 + R() * 90, 10 + R() * 30, R() * 3, 0, TAU); c.fill(); }
-    // (letter by letter, so that it looks written)
-    const L = q.t.split('\n'), f = L.length > 1 ? 47 : 56; c.fillStyle = ink; c.textBaseline = 'middle'; let sz = f; for (;;) { c.font = `italic 600 ${sz}px Georgia, "Times New Roman", serif`; if (Math.max(...L.map(s => c.measureText(s).width)) < W - 64 || sz < 20) break; sz -= 2; }
-    L.forEach((s, j) => { let x = (W - c.measureText(s).width) / 2; const y = H / 2 + (j - (L.length - 1) / 2) * sz * 1.16; for (const ch of s) { c.save(); c.translate(x, y + (R() - 0.5) * 3.4); c.rotate((R() - 0.5) * 0.07); c.fillText(ch, 0, 0); c.restore(); x += c.measureText(ch).width; } }); c.restore();
+    c.save(); c.translate(0, i * H); drawCard(c, R, W, H, ink, q.t); c.restore();
     const s = q.s || 1, w = 1.28 * s, h = 0.3 * s, y = M.gy(q.x, q.z) + q.y; for (const back of [0, 1]) { const g = new THREE.PlaneGeometry(w, h, 8, 1), P = g.attributes.position, V = g.attributes.uv; for (let k = 0; k < P.count; k++) { P.setZ(k, 0.045 * s * Math.cos(P.getX(k) / w * 5 + i) + 0.004); V.setY(k, 1 - (i + 1 - V.getY(k)) / n); } g.rotateY(back * PI); if (back) for (let k = 0; k < P.count; k++) P.setZ(k, 0.09 * s * Math.cos(P.getX(k) / w * -5 + i) * 0.5 - 0.004); g.computeVertexNormals(); g.rotateZ((R() - 0.5) * 0.12); g.rotateY(q.a || 0); g.translate(q.x, y, q.z); cards.push(g); }
     if (q.to) { const a = new V3(q.x, y, q.z), b = new V3(q.to[0], M.gy(q.to[0], q.to[2]) + q.to[1], q.to[2]), d = b.clone().sub(a); a.addScaledVector(d, clamp(0.36 * s / Math.max(0.4, d.length()), 0, 0.6)); const m = a.clone().lerp(b, 0.5); m.y += d.length() * 0.12; const pt = []; for (let k = 0; k <= 8; k++) { const u = k / 8, v = 1 - u; pt.push([v * v * a.x + 2 * v * u * m.x + u * u * b.x, v * v * a.y + 2 * v * u * m.y + u * u * b.y, v * v * a.z + 2 * v * u * m.z + u * u * b.z, 0.009 - u * 0.003]); } lines.push(tint(tubeGeo(pt, 4), ink)); const h0 = new THREE.ConeGeometry(0.03, 0.09, 5); h0.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), b.clone().sub(m).normalize())); h0.translate(b.x, b.y, b.z); lines.push(tint(h0, ink)); }
   });

@@ -14,6 +14,7 @@ import { PageRing } from './end_pages.js';
 import { buildCourt } from './end_court.js';
 import { buildPortal } from './portal.js';
 import { buildMoments } from './end_scenes.js';
+import { Kept } from './end_kept.js';
 
 const V3 = THREE.Vector3;
 export const MOMENTS = ['moss', 'kite', 'rain'];
@@ -38,7 +39,7 @@ export class EndEra {
     progress(0.6, 'Stopping the clock'); this.court = buildCourt(scene, cols, T); await frame();
     const D = T.DOOR, gy = T.height(D.x, D.z); this.portal = buildPortal(scene, cols, D.x, D.z, gy, Math.PI, { stone: '#c9aca6', stone2: '#dcc0b4', bark: '#6d4c54', barkDark: '#452f3e', leafA: '#c88a4a', leafB: '#ffcf6a', gold: 1, seed: 12 }); this.portal.setOpen(true, true);
     this.spawn = { x: this.portal.stand.x, z: this.portal.stand.z - 3, a: Math.PI };
-    progress(0.7, 'Stopping the rain'); this.moments = buildMoments(scene, cols, this.app); await frame(); progress(0.85, 'Dusting off one of everything'); if (this.more) await this.more(progress);
+    progress(0.7, 'Stopping the rain'); this.moments = buildMoments(scene, cols, this.app); await frame(); progress(0.85, 'Dusting off one of everything'); this.kept = new Kept(scene, cols, this.app, this); await frame();
     progress(0.95, 'Drawing the last map'); this.bakeMap(); this.built = true; progress(1, 'Ready');
   }
   // ---------- the map ----------
@@ -62,7 +63,7 @@ export class EndEra {
   // ---------- switching to this age ----------
   activate() { for (let i = 0; i < NCORR; i++) { U.uCorr.value[i].set(0, 0, 0, 0); U.uHeal.value[i].set(0, 0, 0, 0); } this.sync(); }
   // everything as the save says
-  sync() { const E = this.app.prog.end || {}; for (const id in this.pages) if (this.pages[id].state !== 'going') this.pages[id].set(!E[id] && !E.done); for (const id in this.moments) if (this.moments[id].state !== 'playing') this.moments[id].set(E[id] ? 'gone' : 'kept'); if (this.syncMore) this.syncMore(E); }
+  sync() { const E = this.app.prog.end || {}; for (const id in this.pages) if (this.pages[id].state !== 'going') this.pages[id].set(!E[id] && !E.done); for (const id in this.moments) if (this.moments[id].state !== 'playing') this.moments[id].set(E[id] ? 'gone' : 'kept'); this.kept.sync(E); }
   corrAt() { return 0; } heal() {} isHealed() { return true; } applyHeal() {}
   // ---------- questions the game asks ----------
   groundAt(x, z) { return T.height(x, z); }
@@ -91,7 +92,7 @@ export class EndEra {
     this.tree.update(dt, app.state === 'play' || app.state === 'cine' ? P.pos : null); this.tree.light(sky); this.portal.update(dt, app.fx, Math.hypot(focus.x - this.portal.x, focus.z - this.portal.z) < 70);
     let gap = 1e9; for (const id in this.pages) { this.pages[id].update(dt, sky); gap = Math.min(gap, this.pages[id].gap(P.pos)); } this.gap = gap;
     this.step('me', P.pos.x, P.pos.y, P.pos.z, P.sprinting ? 1.25 : 1); if (app.combat) for (const e of app.combat.enemies) if (e.hp > 0 && !e.floats) this.step(e, e.pos.x, e.pos.y, e.pos.z, e.K && e.K.heavy ? 1.8 : 0.9); if (this.feet.size > 40) this.feet.clear();
-    for (const id in this.moments) { const M = this.moments[id]; if (M.state === 'playing' || Math.hypot(focus.x - M.x, focus.z - M.z) < 130) M.update(dt, cam); } if (this.updateMore) this.updateMore(dt, cam, focus);
+    for (const id in this.moments) { const M = this.moments[id]; if (M.state === 'playing' || Math.hypot(focus.x - M.x, focus.z - M.z) < 130) M.update(dt, cam); } this.kept.update(dt, cam, focus);
   }
 }
 // which way the grass lies on the isle where the wind stopped (as W in end_scenes.js)
