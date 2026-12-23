@@ -25,7 +25,7 @@ const CAMPS = [
 class EndTown {
   constructor(app, E, keeping, king) { this.app = app; this.E = E; this.k = keeping; this.king = king; this.people = []; }
   find() { return null; }
-  talkTarget(p) { return this.king.talker || this.k.near(p); }
+  talkTarget(p) { const M = this.E.free && this.E.morning; return (M && M.orin.target(p)) || this.king.talker || (M && M.orin.seat ? null : this.k.near(p)); }
   update(dt) {
     const app = this.app, F = app.prog.flags; this.k.update(dt, app.wdt || 0);
     // the first time: look at it

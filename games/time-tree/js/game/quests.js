@@ -69,7 +69,7 @@ export const QUESTS = {
 };
 // which age a step happens in (the quest's, unless the step says; 'any' = wherever Sprig is)
 const eraOf = (Q, st) => st.era || Q.era || 'forest';
-export const ERA_NAMES = { forest: 'Magic Forest', sky: 'Sky Isles', city: 'Neon City', end: 'Last Evening' };
+export const ERA_NAMES = { forest: 'Magic Forest', sky: 'Sky Isles', city: 'Neon City', get end() { const A = window.__app; return A && A.prog && A.prog.flags.homecoming ? 'Next Morning' : 'Last Evening'; } };
 function near(g, x, z, r) { const p = g.player.pos; return Math.hypot(p.x - x, p.z - z) < r; }
 function nearestCamp(g, ids) { const p = g.player.pos; let best = null, bd = 1e9; for (const id of ids) { const c = g.spawner.camps.find(c => c.id === id); if (!c || c.cleared || (g.prog.cleared && g.prog.cleared[id])) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = [c.x, c.z]; } } return best; }
 

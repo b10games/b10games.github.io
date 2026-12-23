@@ -42,9 +42,9 @@ function paperEye(parent, x, y, z, r, s) {
   const lid = new THREE.Mesh(EYE.lid, EYE.skin); lid.scale.set(r * 1.05, r * 1.28, r * 0.62); G.add(lid); return { G, b, p, g, lid, r, s, x: 0, y: 0 };
 }
 // where they look (yaw, pitch as seen from the face), how wide (0 shut .. 1 open), how cross (the lids slant)
-function setEyes(E, dt, lx, ly, open, cross = 0) { for (const e of E) { e.x = damp(e.x, clamp(lx, -1, 1), 9, dt); e.y = damp(e.y, clamp(ly, -1, 1), 9, dt); e.p.position.set(e.x * e.r * 0.42, e.y * e.r * 0.5, e.r * 0.46); e.g.position.set(e.x * e.r * 0.42 - e.r * 0.17, e.y * e.r * 0.5 + e.r * 0.22, e.r * 0.7); const c = 1 - clamp(open, 0, 1); e.lid.rotation.set(lerp(-0.75, 1.5, c), 0, -e.s * cross * 0.5); } }
+export function setEyes(E, dt, lx, ly, open, cross = 0) { for (const e of E) { e.x = damp(e.x, clamp(lx, -1, 1), 9, dt); e.y = damp(e.y, clamp(ly, -1, 1), 9, dt); e.p.position.set(e.x * e.r * 0.42, e.y * e.r * 0.5, e.r * 0.46); e.g.position.set(e.x * e.r * 0.42 - e.r * 0.17, e.y * e.r * 0.5 + e.r * 0.22, e.r * 0.7); const c = 1 - clamp(open, 0, 1); e.lid.rotation.set(lerp(-0.75, 1.5, c), 0, -e.s * cross * 0.5); } }
 const lookAt = (e, up = 0) => { const P = e.foe.pos, a = Math.atan2(P.x - e.pos.x, P.z - e.pos.z) - e.yaw, d = Math.max(1, e.dist); return [Math.sin(a) * 1.1, clamp((P.y + 0.7 - e.pos.y - up) / d * 1.6, -1, 1)]; };
-const blinkOf = (e) => { const q = (e.t + e.bob) % 3.7; return q < 0.14 ? Math.abs(q - 0.07) / 0.07 : 1; };
+export const blinkOf = (e) => { const q = (e.t + e.bob) % 3.7; return q < 0.14 ? Math.abs(q - 0.07) / 0.07 : 1; };
 // how all of them end: a dark splash that stays for a breath, and then turns to light
 function letGo(e, k = 1) { const g = e.g, p = e.pos, y = surface(g.era, p.x, p.z); inkBurst(g.fx, p.x, p.y + 0.55 * k, p.z, Math.round(20 * k), 4.6 * Math.sqrt(k)); inkOf(g).add(p.x, p.z, 1.25 * k, { grow: 0.16, life: 1.1, fade: 1.5, gold: true, y: g.era.floorTop ? undefined : y }); say(e, 'down', k); }
 const ENDS = { em: EM, ink: true, puff() {}, xp: 0 };
@@ -62,7 +62,7 @@ export function nibGeo() {
   const g = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.018, bevelSegments: 1, curveSegments: 10, steps: 1 }), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) - p.getX(i) * p.getX(i) * 1.15); g.computeVertexNormals();
   const ramp = mixer([0, '#0d0726'], [0.45, '#3a2a8a'], [0.8, '#7a63d8'], [1, '#cbb8ff']); col(g, (t, x, y) => { ramp(t, (y + 0.4) / 2.6); if (Math.abs(x) < 0.03 && y > 0.7) t.multiplyScalar(0.5); }); return (NIB = g);
 }
-function buildInkling(e) {
+export function buildInkling(e) {
   const B = new THREE.Group(), skin = e.skin = new THREE.Group(); B.add(skin); const bm = inkMat(), ramp = mixer([0, '#04020c'], [0.4, '#0d0728'], [0.8, '#1f1254'], [1, '#4a2fa8']);
   const m = new THREE.Mesh(col(dropGeo(), (t, x, y, z) => { ramp(t, y / 1.05 + z * 0.12); }), bm); m.castShadow = true; skin.add(m);
   // two places where the evening shines in it

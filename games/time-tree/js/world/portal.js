@@ -96,7 +96,7 @@ export function buildPortal(root, cols, x, z, gy, face, o = {}) {
     apply() {
       const k = this.open; u.uOpen.value = k; door.visible = halo.visible = k > 0.01;
       halo.material.opacity = k * 0.35;
-      runeMat.color.set(k > 0.5 ? '#6dff9a' : '#8a4dff').lerp(GOLD, k * u.uGold.value).multiplyScalar(1.2 + k * 1.6); halo.material.color.copy(GREEN).lerp(GOLD, u.uGold.value).multiplyScalar(0.7);
+      runeMat.color.set(k > 0.5 ? '#6dff9a' : o.sleep || '#8a4dff').lerp(GOLD, k * u.uGold.value).multiplyScalar(1.2 + k * 1.6); halo.material.color.copy(GREEN).lerp(GOLD, u.uGold.value).multiplyScalar(0.7);
     },
     update(dt, fx, near) {
       this.t += dt;

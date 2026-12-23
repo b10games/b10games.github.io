@@ -70,10 +70,26 @@ export const KEYS_END = [
 // where that sun stands: in the north, a little right of the Tree, sinking (if it is let go) at its own slow pace; the
 // first morning comes up behind whoever steps out of the Door
 const deg = Math.PI / 180;
+const DAWN_AZ = 147.5;      // (it comes up exactly where he has put his chair to look at: in the middle of the Last Door)
 export function endSun(h, out = new THREE.Vector3()) {
-  h = ((h % 24) + 24) % 24; const eve = h >= 12.5, el = (eve ? clamp((19 - h) * 7.4, -40, 40) : clamp((h - 5.2) * 8, -40, 44)) * deg, az = (eve ? 20 : 152) * deg;
+  h = ((h % 24) + 24) % 24; const eve = h >= 12.5, el = (eve ? clamp((19 - h) * 7.4, -40, 40) : clamp((h - 5.2) * 8, -40, 44)) * deg, az = (eve ? 20 : DAWN_AZ) * deg;
   return out.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
 }
+
+// Afterwards that same sun goes all the way round, every day: it comes up behind the Door, climbs over the eastern sea,
+// goes down beside the Tree, and finds its way back below the horizon. (Its first hours and its last are the ones of the
+// first morning and the last evening.)
+const herm = (a, ma, b, mb, k) => { const q = k * k, c = q * k; return (2 * c - 3 * q + 1) * a + (c - 2 * q + k) * ma + (3 * q - 2 * c) * b + (c - q) * mb; };
+export function endDay(h, out = new THREE.Vector3()) {
+  h = ((h % 24) + 24) % 24; let az, el;
+  if (h >= 4.2 && h < 7.4) { el = (h - 5.2) * 8; az = DAWN_AZ; }
+  else if (h >= 7.4 && h < 17.4) { const k = (h - 7.4) / 10; el = herm(17.6, 80, 11.84, -74, k); az = lerp(DAWN_AZ, 20, smooth(0, 1, k)); }
+  else if (h >= 17.4 && h < 20.6) { el = (19 - h) * 7.4; az = 20; }
+  else { const k = ((h < 5 ? h + 24 : h) - 20.6) / 7.6; el = herm(-11.84, -56.24, -8, 60.8, k); az = lerp(20, DAWN_AZ - 360, smooth(0, 1, k)); }
+  el *= deg; az *= deg; return out.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+}
+// how big it is: huge when it sets, small and clear when it comes up
+export function endBig(h) { const k = h < 5 || h >= 21 ? 1 - smooth(21, 27, h < 5 ? h + 24 : h) : smooth(8, 16.5, h); return [4.4 + 5 * k, 1.5 - 0.15 * k, 0.3 - 0.04 * k, 0.8 * k]; }
 
 const SKY_VS = `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }`;
 const SKY_FS = `uniform vec3 zen; uniform vec3 hor; uniform vec3 gnd; uniform vec3 sunHaze; uniform vec3 sunC; uniform vec3 sunD; uniform vec3 moonD; uniform float night; uniform float time; uniform float sunVis; uniform vec4 big; uniform vec3 bigA; uniform vec3 bigB;

@@ -67,4 +67,9 @@ export const REGION_NAMES = {
   evening: ['The Last Evening', 'After the last year', true], door: ['The Last Door', 'Nobody has come this way before'], moss: ['A Market Morning', 'Kept from the year 1,024'],
   kite: ['A Good Wind', 'Kept from the year 0'], rain: ['A Street in the Rain', 'Kept from the year 12,000'], court: ['The Court of the Clock', 'One minute to the end'], tree: ['The Time Tree', 'Every leaf it ever had']
 };
+// (and what the same places are called since the sun came up)
+export const MORNING_NAMES = {
+  evening: ['The Next Morning', 'After the last year', true], door: ['The Last Door', 'Somebody comes this way now and then'], moss: ['A Market Morning', 'Where the flour came down'],
+  kite: ['A Good Wind', 'And it is still blowing'], rain: ['A Street in the Rain', 'Where the umbrella went up'], court: ['The Court of the Clock', 'It tells the time'], tree: ['The Time Tree', 'It has begun again']
+};
 export function regionName(x, z) { const I = isleAt(x, z, 0.1); return I ? I.id : 'evening'; }

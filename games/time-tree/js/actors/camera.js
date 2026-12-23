@@ -22,6 +22,7 @@ export class CamRig {
   snap(p, yaw) { if (yaw !== undefined) this.yaw = yaw; this.pivot.set(p.x, p.y + 1.45, p.z); this.curDist = this.dist; this.update(0, null, true); }
   update(dt, input, instant = false) {
     const g = this.game, P = g.player;
+    if (this.over && this.over(dt, input)) return;      // (somebody else holds it for a while: sitting beside Orin)
     this.t += dt;
     if (input && input.enabled) {
       const [dx, dy] = input.look();

@@ -449,6 +449,9 @@ kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); 
 .keyHints { display: flex; gap: 12px; font: 800 11px var(--ui); letter-spacing: .06em; color: rgba(255, 255, 255, .78); text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
 .keyHints kbd { position: static; transform: none; display: inline-block; margin-right: 5px; padding: 0 5px; min-width: 18px; font-size: 10px; }
 #hud.talking .keyHints { opacity: 0; }
+/* sitting beside Orin: nothing to do, nothing to count */
+#hud.sit .hud-br, #hud.sit .hud-bl, #hud.sit .hud-tr, #hud.sit .track, #hud.sit .qMark, #hud.sit .keyHints { opacity: 0; transition: opacity .8s; }
+#hud .prompt { transition: opacity .5s; } #hud.sit.calm .prompt { opacity: 0; }
 
 /* ---------- time travel ---------- */
 #tunnelYear { position: fixed; left: 0; right: 0; bottom: 13vh; text-align: center; z-index: 22; pointer-events: none; opacity: 0; transition: opacity .8s; }

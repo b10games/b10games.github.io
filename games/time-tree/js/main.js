@@ -54,14 +54,17 @@ import { Cinema, titleCard } from './game/cinema.js';
 import { homecoming, due } from './game/homecoming.js';
 import { partyAgain } from './game/lantern_party.js';
 import { nightAgain } from './game/free_evening.js';
+import { hookMorningTalk } from './game/morning_talk.js';
+import { afterStory } from './game/next_morning.js';
 
 // the three ages, in time order, and what lies behind the last of them. The Green Door can take Sprig to any age it has
 // opened. (hidden: nobody knows about it until the story gets there)
+const over = () => !!(window.__app && window.__app.prog && window.__app.prog.flags.homecoming);
 const AGES = [
   { id: 'sky', name: 'SKY ISLES', year: 0, yearText: 'YEAR 0', sub: 'The first days: islands above the clouds', color: '#8fdcff', make: (app) => new SkyEra(app), keys: KEYS_SKY },
   { id: 'forest', name: 'MAGIC FOREST', year: 1024, yearText: 'YEAR 1,024', sub: 'Mossbrook, Whisperwood and the Time Tree', color: '#8dff7a', keys: KEYS_FOREST },
   { id: 'city', name: 'NEON CITY', year: 12000, yearText: 'YEAR 12,000', sub: 'The far future: towers, neon and an ancient Tree', color: '#ff6ad5', make: (app) => new CityEra(app), keys: KEYS_CITY },
-  { id: 'end', name: 'THE LAST EVENING', year: 99999, yearText: 'AFTER THE LAST YEAR', sub: 'Behind the last year: a sea like a mirror, and a sun that never sets', color: '#ffc35a', make: (app) => new EndEra(app), keys: KEYS_END, last: true, hidden: (app) => app.quests.state('lastdoor') === -1 && !app.prog.flags.lastOpen }
+  { id: 'end', get name() { return over() ? 'THE NEXT MORNING' : 'THE LAST EVENING'; }, year: 99999, yearText: 'AFTER THE LAST YEAR', get sub() { return over() ? 'Behind the last year: a sea like a mirror, and a chair in the sun' : 'Behind the last year: a sea like a mirror, and a sun that never sets'; }, color: '#ffc35a', make: (app) => new EndEra(app), keys: KEYS_END, last: true, hidden: (app) => app.quests.state('lastdoor') === -1 && !app.prog.flags.lastOpen }
 ];
 const AGE = Object.fromEntries(AGES.map(a => [a.id, a]));
 
@@ -132,7 +135,7 @@ class App {
     this.restore = new Restoration(this);
     this.boss = new Gloamhorn(this, this.era.ring);
     this.riding = new Riding(this);
-    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.rests = new Rests(this); this.gather = new Gather(this); this.carriers = new Carriers(this); this.deliveries = new Deliveries(this); hookArmsTalk(); hookRocTalk(); hookNimbusTalk(); hookPearlTalk(); hookRunTalk(); hookEndTalk(); hookAfterTalk();
+    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.rests = new Rests(this); this.gather = new Gather(this); this.carriers = new Carriers(this); this.deliveries = new Deliveries(this); hookArmsTalk(); hookRocTalk(); hookNimbusTalk(); hookPearlTalk(); hookRunTalk(); hookEndTalk(); hookAfterTalk(); hookMorningTalk();
     this.eras.forest.sys = { town: this.town, spawner: this.spawner, critters: this.critters, restore: this.restore, boss: this.boss, riding: this.riding };
     this.journal = new Journal(this);
     this.tunnel = new Tunnel(this);
@@ -295,6 +298,7 @@ class App {
     if (inPlay) U.uPlayer.value.copy(this.player.pos); else U.uPlayer.value.set(0, -999, 0);
     U.uSee.value = this.state === 'play' || (this.director && this.director.see) ? 1 : 0;
     this.sky.update(this.state === 'menu' ? 0 : dt, cam, focus);   // (time stands still while the journal is open)
+    if (this.state !== 'menu') afterStory(this, dt);
     this.era.update(dt, cam, focus);
     // drifting things around the camera (the player later)
     this.envT = (this.envT || 0) - dt;
@@ -321,7 +325,7 @@ class App {
         if (I.pressed('KeyE') || (I.pressed('KeyH') && P.ride.offH)) P.ride.dismount();
       } else {
         const free = !this.combat.act && P.mode !== 'ko' && P.ground;
-        const t = free ? this.town.talkTarget(P.pos, P.yaw) : null, sh = free && !t ? this.restore.near(P.pos) : null, ch = free && !t && !sh ? this.chests.near(P) : null, th = free && !t && !sh && !ch ? this.threads.near(P) : null, rs = free && !t && !sh && !ch && !th ? this.rests.near(P) : null, ga = free && !t && !sh && !ch && !th && !rs ? this.gather.near(P) : null, mt = free && !t && !sh && !ch && !th && !rs && !ga && !this.rests.on && R.canMount();
+        const t = free ? (this.invite && this.invite.near(P.pos)) || this.town.talkTarget(P.pos, P.yaw) : null, sh = free && !t ? this.restore.near(P.pos) : null, ch = free && !t && !sh ? this.chests.near(P) : null, th = free && !t && !sh && !ch ? this.threads.near(P) : null, rs = free && !t && !sh && !ch && !th ? this.rests.near(P) : null, ga = free && !t && !sh && !ch && !th && !rs ? this.gather.near(P) : null, mt = free && !t && !sh && !ch && !th && !rs && !ga && !this.rests.on && R.canMount();
         const door = free && !t && !sh && !ch && !th && !rs && !ga && !mt ? this.nearDoor() : null;
         if (door) {
           if (door.want) { this.hud.prompt('Step through the <b>' + (this.era.doorName || 'Green Door') + '</b>'); if (I.pressed('KeyE') && !this.deliveries.noRide()) this.openAges(); }
@@ -630,7 +634,7 @@ class App {
           P.vel.set(f2.x * 1.5, 5.5, f2.z * 1.5); P.ground = false; P.mode = 'air';
           this.fx.burst('magic', D2.centre.x + f2.x, D2.centre.y - 2, D2.centre.z + f2.z, 40, 4, { up: 1 }); this.fx.burst('gold', P.pos.x, P.pos.y + 1, P.pos.z, 24, 2.6, { up: 1.2 });
           this.bus.emit('timeTravel', { phase: 'arrive', to: E.id });
-          titleCard(A1.yearText, A1.name, E.id === 'sky' ? 'The first days' : E.id === 'city' ? 'The far future' : E.id === 'end' ? 'Where nothing is ever over' : 'Home again', 4400, 'era ' + E.id);
+          titleCard(A1.yearText, A1.name, E.id === 'sky' ? 'The first days' : E.id === 'city' ? 'The far future' : E.id === 'end' ? (over() ? 'And after that, another one' : 'Where nothing is ever over') : 'Home again', 4400, 'era ' + E.id);
         }
         return;
       }
