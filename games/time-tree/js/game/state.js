@@ -18,4 +18,4 @@ export function loadState() {
   return null;
 }
 export function saveState(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { return false; } }
-export function wipeState() { try { localStorage.removeItem(KEY); } catch (e) {} }
+export function wipeState() { try { localStorage.removeItem(KEY); localStorage.removeItem('tt_photo_v1'); } catch (e) {} }      // (and the picture of everybody: credits.js)

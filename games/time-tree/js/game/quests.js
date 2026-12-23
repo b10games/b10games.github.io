@@ -137,7 +137,7 @@ export class Quests {
     return st.where ? st.where(this.app) : null;
   }
   update(dt) {
-    this.t -= dt; if (this.t > 0) return; this.t = 0.4;
+    this.t -= dt; if (this.t > 0 || this.app.homing) return; this.t = 0.4;      // (nothing is written across the way home)
     for (const id of this.active()) {
       const Q = QUESTS[id], st = Q.steps[this.S[id].step], e = st && eraOf(Q, st);
       if (st && st.check && (e === 'any' || e === this.here()) && st.check(this.app)) this.advance(id, st.id);

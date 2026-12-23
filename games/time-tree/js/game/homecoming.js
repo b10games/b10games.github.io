@@ -19,11 +19,11 @@ import { Rain } from '../world/rain.js';
 const V = THREE.Vector3, v3 = (x, y, z) => new V(x, y, z), $ = (id) => document.getElementById(id);
 export const due = (app) => !!(app.prog.end && app.prog.end.done && !app.prog.flags.homecoming);
 
-// (from: which of them it begins with; only the tests begin in the middle)
-export function homecoming(app, from = 0) {
+// (from: which of them it begins with. The save remembers it, so that whoever closes the game on the way home goes on with that part)
+export function homecoming(app, from = (app.prog.end && app.prog.end.home) || 0) {
   if (app.homing || !due(app)) return false;
-  const H = app.homing = { app, skip: false }, steps = [fall, firstMorning, heartHome, cityHeart, lanternNight]; let i = from;
-  const next = () => { const f = steps[i++]; if (f) f(app, next, H); else { app.prog.flags.homecoming = 1; free(app); app.homing = null; app.quests.refresh(); app.save(); app.bus.emit('homecoming', {}); evening(app); } };
+  const H = app.homing = { app, skip: false }, steps = [fall, dayOne, heartHome, cityHeart, lanternNight]; let i = from;
+  const next = () => { const f = steps[i++]; if (f) { app.prog.end.home = i - 1; H.mark = true; app.save(); H.mark = false; f(app, next, H); } else { delete app.prog.end.home; app.prog.flags.homecoming = 1; free(app); app.homing = null; app.quests.refresh(); app.save(); app.bus.emit('homecoming', {}); for (const s of ['keep', 'king', 'heart']) app.quests.advance('evening', s); evening(app); } };
   if (app.player.ride) app.player.ride.dismount(true);
   next(); return true;
 }
@@ -88,6 +88,13 @@ function fall(app, done, H) {
   const toForest = () => ride(app, H, { from: YEAR.city, to: YEAR.forest, min: 2.8, ready: () => true, enter: to('forest', () => pastMossbrook.set(app)) }, village);
   const city = () => H.skip ? straight() : E.city ? pastCity(app, H, toForest) : toForest();
   ride(app, H, { first: true, from: YEAR.end, to: YEAR.city, min: 6.2, veil: '#fff0cc', ready: at('city'), enter: to('city', () => pastCity.set(app)), events: [{ at: 0.4, fn: () => app.bus.emit('seedFalls', {}) }], words: [[1.0, 3.6, '', 'There is nothing underneath the end of time.'], [3.9, 6.8, '', 'So the seed just went on falling.']] }, city);
+}
+
+// (the first morning is in Year 0: whoever opens the game again in another age is brought there first, and if that age
+// cannot be built at all, it goes on without that morning)
+function dayOne(app, done, H) {
+  const go = () => app.era.id === 'sky' ? firstMorning(app, done, H) : done(); if (app.era.id === 'sky') return go();
+  need(app, H, 'sky'); ride(app, H, { from: YEAR[app.era.id] || YEAR.end, to: YEAR.sky, min: 2.2, ready: there(app, H, 'sky'), enter: () => { if (app.eras.sky) app.switchEra(app.eras.sky); hero(app, 30, 20); app.sky.frozen = false; }, light: '#fff8e0' }, go);
 }
 
 // it comes down through a picture: F(t) is where it is, near = the moment it goes past us; whoever is there looks up, and

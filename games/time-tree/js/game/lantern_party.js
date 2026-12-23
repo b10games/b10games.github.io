@@ -71,7 +71,7 @@ export class Party {
   }
   // ---------- it is Lantern Night ----------
   begin() {
-    if (this.on) return; this.on = true; const T = this.town, S = T.spots; for (const id in SPOT) { const q = SPOT[id]; if (q) S['ln_' + id] = { x: q[0], z: q[1], ry: Math.atan2(q[2] - q[0], q[3] - q[1]) }; }
+    if (this.on) return; this.on = true; const T = this.town, S = T.spots; for (const id in SPOT) { const q = SPOT[id]; if (q) S['ln_' + id] = { x: q[0], z: q[1], ry: Math.atan2(q[2] - q[0], q[3] - q[1]) }; } if (S.stall && S.stall.via) S.ln_juno.via = S.stall.via.slice();      // (in and out behind the counter)
     for (const v of this.list) if (!T.people.includes(v)) T.people.push(v); T.feast = v => SPOT[v.id] === null ? ['square', 'play'] : SPOT[v.id] ? ['ln_' + v.id, SPOT[v.id][4]] : null; T.hour = -1;
     this.byte.root.visible = true; for (const l of this.lights) l.root.visible = true; const A = this.aegis; A.show(true).at(AEGIS.x, this.at(AEGIS.x, AEGIS.z), AEGIS.z, AEGIS.yaw).pose('stand', { headPitch: 0.16, eye: 1.2, gone: 1, shieldUp: 0 }, true); this.bird.show(true).pose('glide', null, true);
     if (!this.col) { this.col = T.cols.cyl(AEGIS.x, AEGIS.z, 1.75, A.pos.y - 1, A.pos.y + 9, { noStand: true }) || null; this.seen = { id: 'aegis', name: 'AEGIS', verb: 'Talk to', pos: A.pos, at: A.pos, r: 4.4, talkable: true, cam: () => [new V(AEGIS.x + 6.6, A.pos.y + 1.5, AEGIS.z + 5.4), new V(AEGIS.x + 0.6, A.pos.y + 3.9, AEGIS.z + 0.3)] }; this.toy = { id: 'byte', name: 'Byte', pos: this.byte.pos, at: this.byte.pos, r: 2.4, talkable: true }; }
@@ -98,7 +98,8 @@ export class Party {
     const B = this.E.sys.boss, y = this.at(STAG.x, STAG.z); if (this.stag) { this.stag.show(on).at(STAG.x, y, STAG.z, STAG.yaw).pose('bend', { neckPitch: 0.5 }, true); return; } if (!B || !B.freed || !on) return; const R = this.app.riding; if (R && (R.on || R.calling)) return; B.pos.set(STAG.x, y, STAG.z); B.yaw = STAG.yaw;
   }
   update(dt) {
-    if (!this.ready || !this.on) { this.aura(dt); return; } const app = this.app, P = app.player, here = app.era === this.E; this.t += dt; if (!here) return this.end(true);
+    if (!this.ready || !this.on) { this.aura(dt); return; } const app = this.app, P = app.player, here = app.era === this.E; if (!here) { if (!app.homing) this.end(true); return; } this.t += dt;      // (a film may look in on another age)
+   
     if (this.petT > 0 && (this.petT -= dt) <= 0) { P.lock = 0; if (P.forceMode === 'pet') P.forceMode = null; this.nim.look = null; }
     if (this.nim && this.nose) { this.nose.at = this.nose.pos = this.nim.m.headWorld(this.nose.at); this.nose.r = this.petT > 0 ? 0.01 : 2.1; }
     this.aura(dt); this.table.update(dt); if (this.glow > 0) lamp(this.mid || (this.mid = new V(150, this.at(150, 880) + 8, 880)), 48, '#ffab50', this.glow * (0.96 + Math.sin(this.t * 5.3) * 0.03)); this.chat(P); this.byte.update(dt, P.pos, P.yaw); this.aegis.update(dt); { const q = this.aegis.m.head.rotation; for (const l of this.horn) l.root.rotation.set(-q.x, 0, Math.sin(this.t * 1.1 + l.root.position.x * 2) * 0.09); } if (this.stag) this.stag.update(dt); if (this.nim) this.nim.update(dt); if (this.leaving) { this.go(dt); return; }

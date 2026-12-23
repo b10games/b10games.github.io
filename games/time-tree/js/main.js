@@ -136,6 +136,7 @@ class App {
     this.tunnel = new Tunnel(this);
     this.syncDoor();
     if (startEra !== 'forest') this.switchEra(await this.buildEra(startEra, (p, m) => progress(part + p * (1 - part), m)));
+    syncHearts(this);      // (whether the Heart is home shows in every age that stands; switchEra does the later ones)
     // what Sprig wears (before Sprig is placed: it changes the health), and the chests of the age it starts in
     this.loadArms(); this.gear.load(); this.threads.build(this.era.id); this.chests.build(this.era.id); this.rests.build(this.era.id); this.gather.build(this.era.id);
     this.applySettings();
@@ -163,7 +164,7 @@ class App {
       add('Continue', 'main', () => this.beginPlay());
       const nb = add('New Game', '', () => {
         if (!nb.dataset.sure) { nb.dataset.sure = 1; nb.textContent = 'Start over? Click again'; return; }
-        this.rests.cancel(); this.deliveries.stop(); this.gather.settle(false); wipeState(); this.prog = newState(); this.switchEra(this.eras.forest);
+        if (this.party) this.party.end(true); this.rests.cancel(); this.deliveries.stop(); this.gather.settle(false); wipeState(); this.prog = newState(); this.switchEra(this.eras.forest);
         for (const id in this.explores) this.explores[id].load('');
         this.spawner.reset(); for (const c of this.spawner.camps) { c.cleared = false; c.timer = 0; }
         this.critters.clear(); this.restore.sync(false); this.boss.sync(); this.syncDoor(); syncHearts(this); this.loadArms(); this.gear.reset(); this.threads.busy = false; this.threads.syncAll(); for (const id in this.chests.byEra) this.chests.sync(id); for (const id in this.rests.byEra) this.rests.sync(id); this.placeHero(); this.sky.time = 9.5; this.beginPlay();
@@ -393,7 +394,7 @@ class App {
     el.classList.add('on'); clearTimeout(this._bannerT); this._bannerT = setTimeout(() => el.classList.remove('on'), ms);
   }
   save() {
-    if (this.homing) return;      // (the way home always begins at its beginning)
+    if (this.homing && !this.homing.mark) return;      // (on the way home only the beginning of each part is written down)
     const P = this.player, S = this.prog;
     S.pos = [P.pos.x, P.pos.y, P.pos.z]; S.yaw = P.yaw; S.hp = P.hp; S.time = this.sky.time; S.era = this.era.id;
     // what has been seen of each age's map
