@@ -59,7 +59,7 @@ export function hookFinale(A, on, app) {
   // cooked when somebody stands at the end of time (or has been there, and is not home yet)
   let t = 0, film = null; (A.ticks || (A.ticks = [])).push(dt => {
     if (A.saying && film !== app.director) hush(A);      // (a film that is skipped takes its words with it)
-    t -= dt; if (t > 0) return; t = 1; const g = app.prog, E = g && g.end; if (app.era && (app.era.id === 'end' || (E && E.done && !g.flags.homecoming))) A.need('finale');
+    t -= dt; if (t > 0) return; t = 1; const g = app.prog, E = g && g.end; if (app.era && (app.era.id === 'end' || (E && E.done && (!g.flags.homecoming || g.flags.lanternNight)))) A.need('finale');
   });
   // what somebody says in a film
   on('filmSays', e => { film = app.director; babble(A, e); });

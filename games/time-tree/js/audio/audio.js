@@ -374,7 +374,7 @@ class Music {
     if (app.era.id === 'end') return app.prog.end && app.prog.end.done ? 'firstmorning' : 'evening';
     const E = app.era, sky = E.id === 'sky', city = E.id === 'city', v = E.musicVillage || (E.T && E.T.P ? E.T.P.village : null);
     const gloom = E.corrAt(P.x, P.z); if (gloom > (city ? 0.6 : 0.45)) return city ? 'citygloom' : 'gloom';
-    const night = app.sky.night || 0;
+    const night = app.sky.night || 0, Y = app.party; if (Y && Y.on && !Y.leaving && Math.hypot(P.x - 150, P.z - 880) < 150) return 'lanterns';
     if (city) return v && Math.hypot(P.x - v.x, P.z - v.z) < 170 ? 'market' : night > 0.55 ? 'citynight' : 'city';
     if (v && Math.hypot(P.x - v.x, P.z - v.z) < 150 && night < 0.5) return sky ? 'aerie' : 'village';
     return night > 0.55 ? (sky ? 'skynight' : 'night') : (sky ? 'sky' : 'day');

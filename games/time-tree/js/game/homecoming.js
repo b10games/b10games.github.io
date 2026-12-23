@@ -12,6 +12,7 @@ import { firstMorning } from './first_morning.js';
 import { heartHome, cityHeart } from './heart_home.js';
 import { lanternNight } from './lantern_night.js';
 import { words } from './film_words.js';
+import { free, evening } from './free_evening.js';
 import { Villager } from '../actors/npc.js';
 import { Rain } from '../world/rain.js';
 
@@ -22,7 +23,7 @@ export const due = (app) => !!(app.prog.end && app.prog.end.done && !app.prog.fl
 export function homecoming(app, from = 0) {
   if (app.homing || !due(app)) return false;
   const H = app.homing = { app, skip: false }, steps = [fall, firstMorning, heartHome, cityHeart, lanternNight]; let i = from;
-  const next = () => { const f = steps[i++]; if (f) f(app, next, H); else { app.homing = null; app.prog.flags.homecoming = 1; app.quests.refresh(); app.save(); app.bus.emit('homecoming', {}); } };
+  const next = () => { const f = steps[i++]; if (f) f(app, next, H); else { app.prog.flags.homecoming = 1; free(app); app.homing = null; app.quests.refresh(); app.save(); app.bus.emit('homecoming', {}); evening(app); } };
   if (app.player.ride) app.player.ride.dismount(true);
   next(); return true;
 }

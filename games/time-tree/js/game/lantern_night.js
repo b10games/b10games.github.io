@@ -14,11 +14,12 @@ import { to, between, aside, clean, pair, held, bowl } from './party_film.js';
 import { letGo } from './let_go.js';
 import { credits } from './credits.js';
 import { morningOne } from './morning_one.js';
+import { stay } from './free_evening.js';
 
 const V = THREE.Vector3, v3 = (x, y, z) => new V(x, y, z), PI = Math.PI;
 
 export function lanternNight(app, next, H) {
-  const E = app.eras.forest, party = app.party || new Party(app), parts = [guests, letGo, credits, morningOne]; let bad = false, i = 0; H.skip = false; H.party = party; app.prog.flags.lanternNight = 1;
+  const E = app.eras.forest, party = app.party || new Party(app), parts = [guests, letGo, credits, morningOne, stay]; let bad = false, i = 0; H.skip = false; H.party = party; app.prog.flags.lanternNight = 1;
   if (!party.ready) party.build().catch(e => { console.error(e); bad = true; });
   const go = () => { const f = parts[i++]; if (f && !bad) f(app, party, go, H); else end(); };
   const end = () => { if (bad) delete app.prog.flags.lanternNight; next(); };

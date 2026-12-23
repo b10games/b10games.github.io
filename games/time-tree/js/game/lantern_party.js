@@ -14,6 +14,8 @@ import { Lantern, LanternSky, PAPER } from '../world/lanterns.js';
 import { SKY_CAST } from './sky_people.js';
 import { CITY_CAST } from './city_people.js';
 import { hookPartyTalk } from './lantern_talk.js';
+import { LanternTable } from './lantern_table.js';
+import { photoAgain } from './free_evening.js';
 
 const V = THREE.Vector3, PI = Math.PI, frame = () => new Promise(r => setTimeout(r, 0));
 export const GUESTS = ['vela', 'orin', 'wren', 'lio', 'skye', 'vesper', 'juno', 'rook', 'pixel', 'quill', 'cf3', 'cf4'];
@@ -52,7 +54,7 @@ export class Party {
     // (AEGIS has left her lance and her shield at home: both hands are full)
     const M = this.aegis.m; M.lance.visible = false; this.aegis.pose('stand', { gone: 1, shieldUp: 0 }, true).at(0, 0, 0, 0).update(0.016); const hang = [M.armL.wr, M.armR.wr].map(w => { const q = M.body.worldToLocal(w.getWorldPosition(new V())); return [q.x, q.y - 0.7, q.z, 1.5]; });
     [...hang, [1.86, 5.74, 0.05, 1.05], [-1.86, 5.74, 0.05, 1.05], [1.3, 2.42, 1.28, 0.95], [-1.3, 2.42, 1.28, 0.95], [0, 2.38, 1.78, 0.95], [1.0, 2.56, -1.02, 0.85, 1], [-1.0, 2.56, -1.02, 0.85, 1], [1.46, 2.38, -0.3, 0.85, 1], [-1.46, 2.38, -0.3, 0.85, 1]].forEach(([x, y, z, s, top], i) => { const l = new Lantern({ color: PAPER[(i * 3 + 1) % 10], size: s }); l.root.position.set(x, y, z); l.light(1, true).update(0); (top ? M.head : M.body).add(l.root); if (top) (this.horn || (this.horn = [])).push(l); this.lights.push(l); });
-    this.sky = new LanternSky(sc, Math.round(clamp(app.cfg.fx, 0.5, 1.3) * 640)); this.fill(); this.ready = true; return this;
+    this.sky = new LanternSky(sc, Math.round(clamp(app.cfg.fx, 0.5, 1.3) * 640)); this.fill(); this.table = new LanternTable(app, this); this.ready = true; return this;
   }
   // one more lantern, for somebody's hands (lit, or still dark)
   lantern(lit = 1, o = {}) { const l = new Lantern({ color: PAPER[(this.lights.length * 7 + 2) % 10], ...o }); l.light(lit, true).update(0); this.lights.push(l); return l; }
@@ -73,7 +75,19 @@ export class Party {
     for (const v of this.list) if (!T.people.includes(v)) T.people.push(v); T.feast = v => SPOT[v.id] === null ? ['square', 'play'] : SPOT[v.id] ? ['ln_' + v.id, SPOT[v.id][4]] : null; T.hour = -1;
     this.byte.root.visible = true; for (const l of this.lights) l.root.visible = true; const A = this.aegis; A.show(true).at(AEGIS.x, this.at(AEGIS.x, AEGIS.z), AEGIS.z, AEGIS.yaw).pose('stand', { headPitch: 0.16, eye: 1.2, gone: 1, shieldUp: 0 }, true); this.bird.show(true).pose('glide', null, true);
     if (!this.col) { this.col = T.cols.cyl(AEGIS.x, AEGIS.z, 1.75, A.pos.y - 1, A.pos.y + 9, { noStand: true }) || null; this.seen = { id: 'aegis', name: 'AEGIS', verb: 'Talk to', pos: A.pos, at: A.pos, r: 4.4, talkable: true, cam: () => [new V(AEGIS.x + 6.6, A.pos.y + 1.5, AEGIS.z + 5.4), new V(AEGIS.x + 0.6, A.pos.y + 3.9, AEGIS.z + 0.3)] }; this.toy = { id: 'byte', name: 'Byte', pos: this.byte.pos, at: this.byte.pos, r: 2.4, talkable: true }; }
-    if (this.col) this.col.off = false; if (T.things.indexOf(this.seen) < 0) T.things.push(this.seen, this.toy); this.herd(true); if (this.nim) { this.nim.m.root.visible = true; this.nimHome(); }
+    if (this.col) this.col.off = false; if (T.things.indexOf(this.seen) < 0) T.things.push(this.seen, this.toy); if (this.nim && !this.nose) { const at = this.nim.m.headWorld(new V()); this.nose = { id: 'lnNim', name: 'Nimbus', verb: 'Pet', pos: at, at, r: 2.1, talkable: true, use: () => this.petNim() }; T.things.push(this.nose); } this.herd(true); if (this.nim) { this.nim.m.root.visible = true; this.nimHome(); }
+    // (and it is a long night)
+    this.table.show(true); const sky = this.app.sky; this.len0 = sky.dayLen; sky.dayLen = this.len0 * 1.6;
+  }
+  short() { if (this.len0) { this.app.sky.dayLen = this.len0; this.len0 = 0; } }
+  // Byte comes down and floats in front of Sprig while they talk
+  chat(P) {
+    const b = this.byte, on = !!(this.toy && this.toy.talking); if (on === !!this.talkB) return; this.talkB = on; if (!on) { if (!this.app.homing) b.film = null; return; }
+    const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1; b.film = { at: new V(P.pos.x + dx / d * 1.75, P.pos.y + 1.12, P.pos.z + dz / d * 1.75), yaw: Math.atan2(-dx, -dz), face: 'happy' };
+  }
+  // a hand on Nimbus's nose
+  petNim() {
+    if (this.petT > 0) return; const app = this.app, P = app.player, n = this.nim, h = n.m.headWorld(new V()); P.yaw = Math.atan2(h.x - P.pos.x, h.z - P.pos.z); P.vel.x = P.vel.z = 0; P.forceMode = 'pet'; P.lock = 1; this.petT = 2.4; n.happy = 1; n.look = 'hero'; n.voice('purr'); app.bus.emit('dragonPet');
   }
   // Nimbus, where there is room for a dragon to lie
   nimHome() { const n = this.nim; n.path = null; n.air = false; n.state = 'idle'; n.vel.set(0, 0, 0); n.place(DRAGON.x, this.at(DRAGON.x, DRAGON.z), DRAGON.z, DRAGON.yaw); n.mood = 'lie'; }
@@ -85,15 +99,18 @@ export class Party {
   }
   update(dt) {
     if (!this.ready || !this.on) { this.aura(dt); return; } const app = this.app, P = app.player, here = app.era === this.E; this.t += dt; if (!here) return this.end(true);
-    this.aura(dt); if (this.glow > 0) lamp(this.mid || (this.mid = new V(150, this.at(150, 880) + 8, 880)), 48, '#ffab50', this.glow * (0.96 + Math.sin(this.t * 5.3) * 0.03)); this.byte.update(dt, P.pos, P.yaw); this.aegis.update(dt); { const q = this.aegis.m.head.rotation; for (const l of this.horn) l.root.rotation.set(-q.x, 0, Math.sin(this.t * 1.1 + l.root.position.x * 2) * 0.09); } if (this.stag) this.stag.update(dt); if (this.nim) this.nim.update(dt); if (this.leaving) { this.go(dt); return; }
+    if (this.petT > 0 && (this.petT -= dt) <= 0) { P.lock = 0; if (P.forceMode === 'pet') P.forceMode = null; this.nim.look = null; }
+    if (this.nim && this.nose) { this.nose.at = this.nose.pos = this.nim.m.headWorld(this.nose.at); this.nose.r = this.petT > 0 ? 0.01 : 2.1; }
+    this.aura(dt); this.table.update(dt); if (this.glow > 0) lamp(this.mid || (this.mid = new V(150, this.at(150, 880) + 8, 880)), 48, '#ffab50', this.glow * (0.96 + Math.sin(this.t * 5.3) * 0.03)); this.chat(P); this.byte.update(dt, P.pos, P.yaw); this.aegis.update(dt); { const q = this.aegis.m.head.rotation; for (const l of this.horn) l.root.rotation.set(-q.x, 0, Math.sin(this.t * 1.1 + l.root.position.x * 2) * 0.09); } if (this.stag) this.stag.update(dt); if (this.nim) this.nim.update(dt); if (this.leaving) { this.go(dt); return; }
     // Halcyon goes round and round over the roofs, just above the lanterns
     if (!this.birdFilm) { const a = this.t * 0.16, r = 62 + Math.sin(this.t * 0.11) * 12, x = 150 + Math.cos(a) * r, z = 872 + Math.sin(a) * r; this.bird.pose(Math.sin(this.t * 0.45) > 0.55 ? 'fly' : 'glide', { roll: -0.24 }); this.bird.at(x, this.E.groundAt(150, 880) + 40 + Math.sin(this.t * 0.23) * 7, z, -a); } this.bird.update(dt);
-    if (!app.homing && !night(app.sky.time % 24)) this.dawn();
+    if (app.homing) return; if (app.state === 'play') { if (this.tips) { this.tipT += dt; while (this.tips.length && this.tipT > this.tips[0][0]) this.tips.shift()[1](); if (!this.tips.length) this.tips = null; } if (this.wantPhoto) { this.wantPhoto = false; photoAgain(app); return; } }
+    if (!night(app.sky.time % 24)) this.dawn();
   }
   aura(dt) { if (this.sky) this.sky.update(dt, this.fade ?? 1); }
   // ---------- the morning ----------
   dawn() {
-    if (this.leaving) return; this.leaving = true; this.left = 0; const T = this.town; T.feast = null; delete this.app.prog.flags.lanternNight; for (const v of T.people) { v.planKey = null; if (v.act === 'play' || v.act === 'dance') v.act = 'idle'; } T.hour = this.app.sky.time % 24; for (const v of T.people) v.plan(T.hour, false); for (const o of [this.seen, this.toy]) { const i = T.things.indexOf(o); if (i >= 0) T.things.splice(i, 1); }
+    if (this.leaving) return; this.leaving = true; this.left = 0; this.short(); const T = this.town; T.feast = null; delete this.app.prog.flags.lanternNight; for (const v of T.people) { v.planKey = null; if (v.act === 'play' || v.act === 'dance') v.act = 'idle'; } T.hour = this.app.sky.time % 24; for (const v of T.people) v.plan(T.hour, false); for (const o of [this.seen, this.toy, this.nose]) { const i = T.things.indexOf(o); if (i >= 0) T.things.splice(i, 1); }
     this.app.hud.toast('<b>Lantern Night is over.</b> The guests go home through the Green Door', '#ffd98a'); this.byte.follow(false); this.app.save();
   }
   // up the north road, and one by one they are only a few golden sparks
@@ -107,7 +124,7 @@ export class Party {
   drop(v) { const T = this.town, i = T.people.indexOf(v), j = this.list.indexOf(v), k = T.cols.dyn.indexOf(v.col); if (i >= 0) T.people.splice(i, 1); if (j >= 0) this.list.splice(j, 1); if (k >= 0) T.cols.dyn.splice(k, 1); v.show(false); if (v.bubble) { v.bubble.remove(); v.bubble = null; } v.rig.remove(); }
   // it is over (now: Sprig has left this age in the middle of the night)
   end(now) {
-    this.on = false; const T = this.town, app = this.app; T.feast = null; delete app.prog.flags.lanternNight; for (const v of this.list.slice()) this.drop(v); for (const o of [this.seen, this.toy]) { const i = T.things.indexOf(o); if (i >= 0) T.things.splice(i, 1); }
+    this.on = false; this.short(); const T = this.town, app = this.app; T.feast = null; if (!now) { const w = this.w || (this.w = new V()); for (const l of this.lights) if (l.root.parent === this.E.scene) { l.root.getWorldPosition(w); app.fx.burst('gold', w.x, w.y, w.z, 8, 1.2, { up: 1 }); } app.fx.burst('gold', this.table.root.position.x, this.table.root.position.y + 0.8, this.table.root.position.z, 26, 1.8, { up: 1.2 }); } this.table.dispose(); delete app.prog.flags.lanternNight; for (const v of this.list.slice()) this.drop(v); for (const o of [this.seen, this.toy, this.nose]) { const i = T.things.indexOf(o); if (i >= 0) T.things.splice(i, 1); }
     for (const l of this.lights) l.dispose(); this.lights.length = 0; if (this.sky) { this.sky.dispose(); this.sky = null; } if (this.stars) { this.stars.dispose(); this.stars = null; } if (this.col) { this.col.off = true; } for (const g of [this.aegis, this.bird, this.stag]) if (g) g.root.removeFromParent(); this.byte.root.removeFromParent(); if (this.nim) { this.nim.m.root.removeFromParent(); this.nim.trails.forEach(q => q.dispose && q.dispose()); } T.hour = -1; if (app.party === this) app.party = null;
   }
 }
@@ -115,5 +132,5 @@ export class Party {
 // a game that was closed in the middle of the night: they are all still there
 export function partyAgain(app) {
   const F = app.prog.flags; if (!F.lanternNight || app.party || app.homing || app.state !== 'play' || app.era.id !== 'forest') return; if (!night(app.sky.time % 24)) { delete F.lanternNight; return; }
-  const p = new Party(app); p.build().then(() => { if (app.party !== p) return; p.begin(); p.sky.go(60); });
+  const p = new Party(app); p.build().then(() => { if (app.party !== p) return; p.begin(); p.sky.go(60); app.quests.refresh(); });
 }

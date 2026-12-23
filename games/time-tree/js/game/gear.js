@@ -27,7 +27,8 @@ export const QUEST_ARMOR = {
   zippy: [{ set: 'runner', slot: 'head', rarity: 'rare' }],
   fortune: [{ set: 'runner', slot: 'chest', rarity: 'rare' }],
   patrol: [{ set: 'runner', slot: 'legs', rarity: 'rare' }],
-  beneath: [{ set: 'wanderer', slot: 'feet', rarity: 'epic' }]
+  beneath: [{ set: 'wanderer', slot: 'feet', rarity: 'epic' }],
+  guests: [{ set: 'firstlight', slot: 'chest', rarity: 'legendary' }]
 };
 // beating Vesper's time over the Sky Rings
 const RINGS_GIFT = { set: 'runner', slot: 'head', rarity: 'epic' };

@@ -1,6 +1,7 @@
 // What everybody says on Lantern Night: the guests from the other ages, and Mossbrook's own people (they talk about the
 // evening first, and afterwards about whatever they always talk about).
 import { NAMES, LINES, TALK, MORE_BARKS } from './story.js';
+import { greet } from './free_evening.js';
 
 const on = (g) => !!(g.party && g.party.on && g.era && g.era.id === 'forest'), F = (g) => g.prog.flags, said = (g) => g.party.said;
 const spill = (g, n) => { if (g.player.hp < g.player.maxHp) g.combat.heal(n); };
@@ -42,9 +43,10 @@ Object.assign(LINES, {
   ln_cf3: { t: 'We nearly didn\'t come. We were standing in the rain, and I was just going to say something, and then a *light* fell out of the sky.', c: [{ t: 'What were you going to say?', n: 'ln_cf32' }] },
   ln_cf32: { t: '*(Lumi looks at Odo. Odo looks at Lumi.)* ...I\'ve said it now.' },
   ln_cf4: { t: 'Lumi is laughing. I thought: I want to remember this. And then I thought, no. I want to be *here* for it. That\'s better, isn\'t it?', c: [{ t: 'Much better.' }] },
-  ln_byte: { s: 'byte', t: '*Bip.* Light sources counted: four hundred and twelve. Candles: four hundred and twelve. Purpose: *bzzt*. Purpose not found.', c: [{ t: 'Do you like it?', n: 'ln_byte2' }, { t: 'Pip wants to know if you do tricks.', n: 'ln_byte3' }] },
+  ln_byte: { s: 'byte', t: '*Bip.* Light sources counted: four hundred and twelve. Candles: four hundred and twelve. Purpose: *bzzt*. Purpose not found.', c: [{ t: 'Do you like it?', n: 'ln_byte2' }, { t: 'Pip wants to know if you do tricks.', n: 'ln_byte3' }, { t: g => F(g).photo ? 'You weren\'t in the picture, Byte.' : 'Could you take a picture of everybody?', n: 'ln_byte4' }] },
   ln_byte2: { s: 'byte', t: '...*Bip.* Purpose found.' },
   ln_byte3: { s: 'byte', t: 'Byte asked: does PIP do tricks? Pip did a cartwheel. *Beep!* Nine out of ten.' },
+  ln_byte4: { s: 'byte', t: g => F(g).photo ? '*Bip.* Byte is not in the picture. Byte *is* the picture. Shall Byte take another one?' : '*Bip!* Everybody is here, and nobody is blinking. Probability of this: *bzzt*. Very small. *Quick.*', c: [{ t: 'Everybody say *noodle*!', do: g => { if (g.party) g.party.wantPhoto = true; } }, { t: 'Not now.' }] },
   ln_aegis: { s: 'aegis', t: 'I have stood guard for eleven thousand years so that an evening like this could be *boring*. *(A lantern on one of her antlers bobs in the breeze.)* It is not boring. I was mistaken.', c: [{ t: 'Who hung the lanterns on you?', n: 'ln_aegis2' }, { t: 'He was here once. The one with the ribbon.', n: 'ln_aegis3' }, { t: 'Good night, AEGIS.' }] },
   ln_aegis2: { s: 'aegis', t: 'The small ones. They asked if I would hold still. I am *very* good at holding still.' },
   ln_aegis3: { s: 'aegis', t: 'I know. He is over there, with a book. I have looked at him for some time. *(Something hums, deep inside her.)* He gave me his lantern to hold while he tied his boot. He said *thank you*.' },
@@ -72,7 +74,7 @@ const CALL = { vela: ['So many of them...', 'Like the first morning, but slower.
 let done = false;
 export function hookPartyTalk() {
   if (done) return; done = true;
-  for (const id in GUEST) { const old = TALK[id]; TALK[id] = g => on(g) ? GUEST[id] : old ? old(g) : null; }
+  for (const id in GUEST) { const old = TALK[id]; TALK[id] = g => { if (on(g)) { greet(g, id); return GUEST[id]; } return old ? old(g) : null; }; }
   for (const id of OURS) { const old = TALK[id]; TALK[id] = g => { if (on(g) && !said(g)[id]) { said(g)[id] = 1; return 'ln_' + id; } return old ? old(g) : null; }; }
   for (const id in CALL) { const old = MORE_BARKS[id]; MORE_BARKS[id] = g => on(g) ? CALL[id] : old ? old(g) : null; }
   if (!NAMES.quill) NAMES.quill = { name: 'Quill', title: 'Street Musician', color: '#ffc8a8' };

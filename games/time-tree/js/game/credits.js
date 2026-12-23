@@ -3,7 +3,7 @@
 // with everything that was done on the way. And at the very end Byte takes a picture of everybody.
 import { THREE, clamp, lerp, damp, smooth, rand, lamp, worldMat, TAU } from '../core/engine.js';
 import { words, speak } from './film_words.js';
-import { roll, hero, camAt } from './homecoming.js';
+import { roll, hero, camAt, veil } from './homecoming.js';
 import { titleCard } from './cinema.js';
 import { KeeperStars, sixAt, glowMatOf } from '../world/keeper_stars.js';
 import { NAMES } from './story.js';
@@ -54,7 +54,7 @@ class Sheet {
 
 export function credits(app, party, next, H) {
   const E = app.eras.forest, T = party.town, P = app.player, fx = app.fx, sc = E.scene, g = party.at(150, 880), q = (x, y, z) => v3(x, g + y, z), talk = { t: 0, who: '' }, tmp = v3(0, 0, 0), S = party.sky, CX = 150, CZ = 880; app.sky.time = 21; app.sky.apply();
-  const b = (n) => n * BAR, S0 = 0, S1 = b(3), S2 = b(6), S3 = b(9), S4 = b(12), S5 = b(15), S6 = b(18), S7 = b(21), S8 = b(24), FLASH = b(27.5), END = FLASH + 8.4;
+  const b = (n) => n * BAR, S0 = 0, S1 = b(3), S2 = b(6), S3 = b(9), S4 = b(12), S5 = b(15), S6 = b(18), S7 = b(21), S8 = b(24), FLASH = b(27.5), ONLY = !!H.photoOnly, END = FLASH + (ONLY ? 5.6 : 8.4);      // (ONLY: Byte takes the picture once more, free_evening.js)
   const sheet = H.sheet = new Sheet(), who = {}, all = T.people.filter(v => !v.def.gone); for (const v of all) who[v.id] = v; who.me = { id: 'me', me: true, rig: P.rig, def: {}, tool: null };
   // everybody has a sheet of their own that says where they are and what they do
   const list = Object.values(who).map((v, i) => { const o = { v, id: v.id, i, a: 0, r: 0, y: 0, turn: 0, sp: 0, face: 0, pose: { h0: v3(-0.4, 0.5, 0.1), h1: v3(0.4, 0.5, 0.1), lean: 0, twist: 0, bob: 0 }, look: [0, 0], F: null, lift: 0 }; o.F = { x: 150, z: 880, yaw: 0, pose: o.pose, look: o.look, speed: 0, hide: false }; if (!v.me) v.film = o.F; return o; }), by = {}; for (const o of list) by[o.id] = o;
@@ -85,7 +85,8 @@ export function credits(app, party, next, H) {
   const JOURNEY = journey(app); let flashed = false, told = -1;
   // (Nimbus knows exactly where the camera is)
   const nb = nm && nm.brain, eyeN = v3(0, 0, 0); if (nm) nm.brain = (dt) => { nm.mood = 'lie'; nm.happy = 1; nm.move(dt, null, 0); nm.look = eyeN.copy(app.camera.position); nm.groundPose(dt); };
-  const film = roll(app, { mood: 'curtain', skipAfter: 0.6, captions: w.captions, bars: true,
+  if (ONLY) veil('#0c0a1c', { out: 0.6 });
+  const film = roll(app, { mood: ONLY ? 'lanterns' : 'curtain', begin: ONLY ? S8 - 0.001 : 0, skipAfter: 0.6, captions: w.captions, bars: true,
     shots: [
       { dur: S1, from: [q(152.4, 2.6, 902.4), q(149.6, 3.4, 880)], to: [q(150.8, 7.0, 910.5), q(147.6, 9.6, 868)], fov: 56 },
       // age by age
@@ -178,8 +179,9 @@ export function credits(app, party, next, H) {
   function shutter() {
     queueMicrotask(() => {
       try {
-        app.render(); const C = app.renderer.domElement, W = 1200, Hh = 800, c = document.createElement('canvas'); c.width = W; c.height = Hh; const s = Math.max(W / C.width, Hh / C.height), w2 = W / s, h2 = Hh / s, x = c.getContext('2d'); x.drawImage(C, (C.width - w2) / 2, (C.height - h2) * 0.5, w2, h2, 0, 0, W, Hh); H.photo = c; const small = document.createElement('canvas'); small.width = 720; small.height = 480; small.getContext('2d').drawImage(c, 0, 0, 720, 480); try { localStorage.setItem(PHOTO, small.toDataURL('image/jpeg', 0.82)); app.prog.flags.photo = 1; } catch (e) { /* (no room for it: it was a nice evening anyway) */ }
-        sheet.photo.querySelector('.crPic').appendChild(c); sheet.photo.querySelector('i').textContent = 'Lantern Night. Everybody.'; sheet.photo.querySelector('.crThanks').textContent = 'Thank you for playing.'; sheet.photo.classList.add('on'); setTimeout(() => sheet.photo.classList.add('print'), 620); setTimeout(() => sheet.photo.classList.add('words'), 1900); setTimeout(() => sheet.photo.classList.add('thanks'), 3300);
+        const K = app.camera, f0 = K.fov; K.fov = 2 * Math.atan(Math.tan(f0 * Math.PI / 360) * 1.1) * 180 / Math.PI; K.updateProjectionMatrix(); app.render(); K.fov = f0; K.updateProjectionMatrix();      // (a little wider than the film: the paper is not as wide, and everybody has to be on it)
+        const C = app.renderer.domElement, W = 1200, Hh = 800, c = document.createElement('canvas'); c.width = W; c.height = Hh; const s = Math.max(W / C.width, Hh / C.height), w2 = W / s, h2 = Hh / s, x = c.getContext('2d'); x.drawImage(C, (C.width - w2) * 0.7, (C.height - h2) * 0.5, w2, h2, 0, 0, W, Hh); H.photo = c; const small = document.createElement('canvas'); small.width = 720; small.height = 480; small.getContext('2d').drawImage(c, 0, 0, 720, 480); try { localStorage.setItem(PHOTO, small.toDataURL('image/jpeg', 0.82)); app.prog.flags.photo = 1; } catch (e) { /* (no room for it: it was a nice evening anyway) */ }
+        sheet.photo.querySelector('.crPic').appendChild(c); sheet.photo.querySelector('i').textContent = 'Lantern Night. Everybody.'; sheet.photo.querySelector('.crThanks').textContent = ONLY ? '' : 'Thank you for playing.'; sheet.photo.classList.add('on'); setTimeout(() => sheet.photo.classList.add('print'), 620); setTimeout(() => sheet.photo.classList.add('words'), 1900); setTimeout(() => sheet.photo.classList.add('thanks'), 3300);
       } catch (e) { console.error(e); }
     });
   }
