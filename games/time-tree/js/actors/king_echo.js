@@ -32,7 +32,7 @@ void main(){
   vec3 gl = mix(mix(vec3(.46, .18, 1.25), vec3(1.5, .35, 1.15), uHot), vec3(1.9, 1.2, .4), uGold);
   c += gl * (ink * (.5 + uHot * .7) + s.g * .09 + pow(f, 2.6) * (.75 + uHot * .6)); c += gl * 2.6 * (1. - smoothstep(0., .09, n - g)) * step(uK, .995);
   // (or it is not ink at all, but a page with somebody on it)
-  vec3 pc = vec3(.93, .76, .55) * (.4 + uSunCol * .32 * max(0., dot(N, uSunDir) * .6 + .4)); pc = mix(pc, vec3(1.5, 1.05, .42), uGold * .8); pc = mix(pc, mix(vec3(.09, .04, .2), vec3(1.9, 1.3, .5), uGold), ink * .9) + gl * (s.g * .05 + pow(f, 2.) * (.3 + uGold * .6)) + vec3(1.2, .8, .4) * uHot * .5;
+  float sh = max(0., dot(N, uSunDir) * .6 + .4); vec3 pc = vec3(.93, .76, .55) * (.4 + uSunCol * .32 * sh); pc = mix(pc, vec3(.98, .5, .1) * (.42 + .5 * sh + .2 * max(0., vN.y)), uGold * .92); pc = mix(pc, mix(vec3(.09, .04, .2), vec3(1.9, 1.25, .42), uGold), ink * .9) + gl * (s.g * .05 + pow(f, 2.2) * (.3 + uGold * .22)) + vec3(1.2, .8, .4) * uHot * .5;
   pc += vec3(2.6, 1.6, .5) * (1. - smoothstep(0., .09, n - g)) * step(uK, .995); c = mix(c, pc, uPaper);
   gl_FragColor = vec4(tt_fog(c, vWP), 1.); }`;
 export const inkMat = () => new THREE.ShaderMaterial({ vertexShader: IV, fragmentShader: IF, uniforms: Object.assign({}, U, { tS: { value: scriptSheet() }, uK: { value: 1 }, uHot: { value: 0 }, uGold: { value: 0 }, uPaper: { value: 0 }, uS: { value: 1.35 } }), side: THREE.DoubleSide, toneMapped: false });

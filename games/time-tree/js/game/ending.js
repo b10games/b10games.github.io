@@ -11,10 +11,11 @@ import { Fall, SEAT } from '../actors/king_fall.js';
 import { LastPage } from '../actors/last_page.js';
 import { PAGE } from '../actors/king_book.js';
 import { PaperBird } from './keeping.js';
+import { sixAt, glowMatOf, KeeperStars } from '../world/keeper_stars.js';
 import { inkBurst, inkToGold, inkOf } from '../world/ink.js';
 import { homecoming } from './homecoming.js';
 
-const V = THREE.Vector3, PI = Math.PI, v3 = (x, y, z) => new V(x, y, z), _a = new V(), _b = new V(), two = (x, y, z) => [v3(-x, y, z), v3(x, y, z)];
+const V = THREE.Vector3, PI = Math.PI, v3 = (x, y, z) => new V(x, y, z), _a = new V(), _b = new V(), _c = new V(), two = (x, y, z) => [v3(-x, y, z), v3(x, y, z)];
 const KNEES = 7.2, SMALL = 0.115;   // (SMALL: how big the Heart is in the arms of a bean)
 // where they sit to watch it go: at the edge of the water by the Last Door, a little to the right of the Tree
 export const SHORE = { x: 7.1, z: 283.9, gap: 0.95, yaw: 2.967 };
@@ -28,14 +29,14 @@ const WHO = { me: 'Sprig: ', old: 'Orin: ', wyn: 'Wyn: ', '': '' };
 export const mark = (t) => t.replace(/\*(.+?)\*/g, '<b>$1</b>');
 export function words(app, talk, list) {
   const captions = [], events = [];
-  for (const [at, until, who, text, v] of list) {
+  for (const [at, until, who, text] of list) {
     captions.push({ at, until, cls: 'story', text: WHO[who] + '"' + mark(text) + '"' }); const n = text.replace(/[*.]/g, '').length;
-    events.push({ at, fn: () => { talk.who = who; talk.t = Math.min(until - at - 0.2, 0.35 + n / 15); talk.n = 0; if (who !== 'me' && v !== undefined) app.bus.emit('orinSays', { i: v }); } });
+    events.push({ at, fn: () => { talk.who = who; talk.t = Math.min(until - at - 0.2, 0.35 + n / 15); app.bus.emit('filmSays', { who, text, dur: until - at }); } });
   }
   return { captions, events };
 }
 // (called every frame of a film)
-export function speak(app, talk, dt, O) { const on = talk.t > 0; if (on) { talk.t -= dt; if (talk.who === 'me' && (talk.n -= dt) <= 0) { talk.n = 0.1; app.bus.emit('blip', { who: 'me' }); } } if (O) O.talk = damp(O.talk, on && talk.who === 'old' ? 1 : 0, 9, dt); }
+export function speak(app, talk, dt, O) { const on = talk.t > 0; if (on) talk.t -= dt; if (O) O.talk = damp(O.talk, on && talk.who === 'old' ? 1 : 0, 9, dt); }
 
 // ---------- the seed ----------
 // a small golden thing with a light round it that can be seen from very far away
@@ -43,7 +44,7 @@ export class LastSeed {
   constructor(scene) {
     const g = this.root = new THREE.Group(), prof = []; for (let i = 0; i <= 14; i++) { const t = i / 14, a = t * PI; prof.push(new THREE.Vector2(Math.sin(a) * 0.26 * (1 - t * 0.35) * (0.75 + 0.25 * Math.sin(a)), -Math.cos(a) * 0.32 + 0.02)); }
     const core = new THREE.LatheGeometry(prof, 18), stem = tubeGeo([[0, 0.26, 0, 0.025], [0.02, 0.36, 0, 0.02], [0.08, 0.44, 0, 0.01]], 5); g.add(new THREE.Mesh(merge([core.toNonIndexed(), stem.index ? stem.toNonIndexed() : stem].map(q => { for (const k in q.attributes) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q; })), glowMat('#ffd77a', { k: 2.6 })));
-    this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: new THREE.Color(1.9, 1.25, 0.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })); g.add(this.halo); this.near = 2.4; this.t = 0; this.scale = 1; g.visible = false; scene.add(g);
+    this.halo = new THREE.Sprite(glowMatOf()); g.add(this.halo); this.near = 2.4; this.t = 0; this.scale = 1; g.visible = false; scene.add(g);
   }
   // (its light never gets smaller than a star, however far off it is)
   update(dt, cam) { this.t += dt; const g = this.root, d = cam ? cam.position.distanceTo(g.position) : 10, s = this.near * (1 + Math.sin(this.t * 3.1) * 0.08); const q = Math.max(this.scale, d * 0.006); this.halo.scale.setScalar(Math.max(s, d * (this.far || 0.034)) / q); g.scale.setScalar(q); g.rotation.y += dt * 1.1; g.rotation.z = Math.sin(this.t * 1.3) * 0.25; }
@@ -51,7 +52,6 @@ export class LastSeed {
   show(on) { this.root.visible = on; }
   dispose() { this.root.removeFromParent(); }
 }
-let _gt = null; export function glowTex() { if (_gt) return _gt; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.08, 'rgba(255,255,255,.75)'); g.addColorStop(0.3, 'rgba(255,255,255,.2)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); _gt = new THREE.CanvasTexture(c); _gt.colorSpace = THREE.SRGBColorSpace; return _gt; }
 
 // a smooth way through points that are reached at set times: [[t, x, y, z], …]
 export function flight(K) {
@@ -157,18 +157,18 @@ export class Ending {
 
   // ---------- 2. the last page ----------
   pageFilm() {
-    const K = this.K, app = this.app, C = K.C, bus = app.bus, fx = app.fx, P = this.begin(), O = this.O, L = this.P, gy = K.gy, kz = C.z + KNEES, at = (a, b, y) => v3(C.x + b, gy + y, kz + a), bk = (x, y, z) => this.bk(x, y, z), yaw = this.bookYaw, W = PAGE.w, H = PAGE.h; K.bookAt = 'floor'; K.book.want = 1; L.show(0, 0); L.set(0, 0); this.turned = false; O.do('hold', { lid: 0.34, brow: -0.7, smile: 0 }).at(this.sitAt.x, this.sitAt.y, this.sitAt.z, 0); O.watch(null); O.shut = true;
+    const K = this.K, app = this.app, C = K.C, bus = app.bus, fx = app.fx, P = this.begin(true), O = this.O, L = this.P, gy = K.gy, kz = C.z + KNEES, at = (a, b, y) => v3(C.x + b, gy + y, kz + a), bk = (x, y, z) => this.bk(x, y, z), yaw = this.bookYaw, W = PAGE.w, H = PAGE.h; K.bookAt = 'floor'; K.book.want = 1; L.show(0, 0); L.set(0, 0); this.turned = false; O.do('hold', { lid: 0.34, brow: -0.7, smile: 0 }).at(this.sitAt.x, this.sitAt.y, this.sitAt.z, 0); O.watch(null); O.shut = true;
     const GO = 0.9, TURN = 2.5, me = { h0: v3(0, 0, 0), h1: v3(0, 0, 0), lean: 0, twist: 0 }, sit = { h0: v3(-0.3, 0.44, 0.34), h1: v3(0.26, 0.5, 0.36), lean: 0.24, twist: 0 }; let where = PAGE.w * 0.8; const tree = v3(T.TREE.x, 0, T.TREE.z); this.seed.at(SEED0); this.seed.scale = 4; let stars = 0;
     const film = this.play({
       mood: 'solo', skipAfter: 1.2,
       shots: [
         { dur: 4.7, from: [bk(1.9, 1.55, -2.7), bk(-0.35, 0.6, 0.9)], to: [bk(1.0, 1.4, -2.9), bk(-0.9, 0.6, 0.9)], fov: 46 },
         { dur: 3.9, from: [at(3.0, 0.75, 0.95), at(1.2, 0.02, 0.74)], to: [at(2.8, 0.62, 0.92), at(1.2, 0.02, 0.74)], fov: 34 },
-        { dur: 9.4, from: [bk(0.1, 3.05, 1.95), bk(0.04, 0, 0.08)], to: [bk(0.6, 2.72, 1.55), bk(0.6, 0, 0.05)], fov: 36, ease: k => smooth(0.3, 0.95, k) },
-        { dur: 3.6, from: [at(2.6, 2.8, 1.1), at(0.3, 0.85, 0.7)], to: [at(2.4, 2.5, 1.0), at(0.35, 0.8, 0.72)], fov: 42 },
+        { dur: 9.4, from: [bk(0.1, 3.05, 1.95), bk(0.04, 0, 0.08)], to: [bk(0.52, 2.9, 1.62), bk(0.52, 0, 0)], fov: 36, ease: k => smooth(0.3, 0.95, k) },
+        { dur: 3.6, from: [at(4.3, 1.5, 1.05), at(0.8, 0.72, 0.66)], to: [at(4.0, 1.25, 0.98), at(0.85, 0.7, 0.68)], fov: 36 },
         { dur: 9.2, from: [bk(0.75, 1.15, -2.7), bk(-0.1, 0.72, 1.3)], to: [bk(0.35, 1.0, -2.2), bk(-0.1, 0.74, 1.3)], fov: 38 },
         { dur: 4.4, from: [bk(0.5, 0.85, 4.4), bk(0, 1.0, 0)], to: [bk(0.4, 0.7, 4.1), SEED0.clone().add(v3(12, -9, 0))], fov: 42, ease: k => smooth(0.1, 0.72, k) },
-        { dur: 11.6, from: [bk(1.3, 1.1, -0.75), bk(0.22, 0.74, 1.42)], to: [bk(1.05, 1.0, -0.35), bk(0.28, 0.76, 1.42)], fov: 36 }
+        { dur: 11.6, from: [bk(0.62, 1.2, -1.35), bk(-0.06, 0.6, 1.42)], to: [bk(0.5, 1.08, -0.95), bk(0.0, 0.62, 1.42)], fov: 36 }
       ],
       words: [
         [3.0, 4.9, 'me', 'There\'s one more page.'], [5.3, 8.5, 'old', 'There can\'t be. That *is* the end.', 6],
@@ -207,17 +207,17 @@ export class Ending {
     const sp = [-68, -42, -16, 16, 42, 68].map(a => { const r = a * PI / 180; return { x: x0 + Math.sin(r) * 4.7, z: z0 - Math.cos(r) * 4.7 - 0.4, yaw: Math.atan2(-Math.sin(r), Math.cos(r)) }; }); six.forEach((q, i) => { q.up = false; q.mat.uniforms.uK.value = 0; q.mat.uniforms.uGold.value = 1; q.mat.uniforms.uHot.value = 0; K.keepers.vis(q, false); q.pose = { h0: v3(-0.42, 0.42, 0.14), h1: v3(0.42, 0.42, 0.14), f0: v3(-0.17, 0.065, 0), f1: v3(0.17, 0.065, 0), lean: 0 }; });
     const SAY = [['Goodbye, *Maelis*.', 10], ['Goodbye, *Tobb*. ...I kept your cup.', 11], ['Goodbye, *Ferrow*. They grew. All of them.', 12], ['Goodbye, *Sanna*. I lost count.', 13], ['Goodbye, *Ilk*. ...Big brother.', 14], ['Goodbye, *Wyn*.', 15]];
     // a shot over his shoulder at one of them, and one of his face from the front
-    const over = (i, side = 1) => { const q = sp[i], dx = q.x - x0, dz = q.z - z0, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l; return { from: [v3(x0 - ux * 1.5 - uz * 0.95 * side, gy + 1.35, z0 - uz * 1.5 + ux * 0.95 * side), v3(q.x, gy + 1.0, q.z)], to: [v3(x0 - ux * 1.1 - uz * 0.85 * side, gy + 1.32, z0 - uz * 1.1 + ux * 0.85 * side), v3(q.x, gy + 1.25, q.z)], fov: 36 }; };
+    const over = (i, side = 1, h = 0) => { const q = sp[i], dx = q.x - x0, dz = q.z - z0, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l; return { from: [v3(x0 - ux * 1.5 - uz * 0.95 * side, gy + 1.35 + h, z0 - uz * 1.5 + ux * 0.95 * side), v3(q.x, gy + 1.0, q.z)], to: [v3(x0 - ux * 1.1 - uz * 0.85 * side, gy + 1.32 + h, z0 - uz * 1.1 + ux * 0.85 * side), v3(q.x, gy + 1.25, q.z)], fov: 36 }; };
     const face = (s) => ({ from: [w(s * 0.95, 0.92, -1.75), w(0, 0.74, 0)], to: [w(s * 0.78, 0.9, -1.55), w(0, 0.76, 0)], fov: 35 });
-    const letter = bird ? new PaperBird(this.E.scene, 0, -50, 0, 0) : null, hour = K.C.hands, t0 = TAU / 60; let moved = false;
+    const facing = (q, on) => { for (const e of q.rig.eyes) e.g.visible = on; q.rig.mouth.visible = on; }, letter = bird ? new PaperBird(this.E.scene, 0, -50, 0, 0) : null, hour = K.C.hands, t0 = TAU / 60, eye = w(4.2, 0.7, 7.0); let moved = false;
     const film = this.play({
       mood: 'goodbye', skipAfter: 1.2,
       shots: [
         { dur: 5.6, from: [w(0.75, 0.98, -2.1), w(0.05, 0.7, 0)], to: [w(0.6, 1.05, -2.0), w(0.05, 0.92, 0)], fov: 36 },
-        { dur: 3.2, from: [v3(C.x + 2.4, gy + 15, C.z - 40), v3(C.x + 0.4, gy, C.z - 23)], to: [v3(C.x + 1.4, gy + 12.6, C.z - 38.5), v3(C.x + 0.2, gy, C.z - 23.5)], fov: 46 },
+        { dur: 3.2, from: [v3(C.x + 2.4, gy + 20.5, C.z - 34), v3(C.x + 0.5, gy, C.z - 23.4)], to: [v3(C.x + 1.4, gy + 18.8, C.z - 33.4), v3(C.x + 0.2, gy, C.z - 23.6)], fov: 52 },
         { dur: G0 - 8.8, from: [w(2.6, 1.7, 4.4), w(-0.1, 1.25, -2.4)], to: [w(2.0, 1.55, 3.6), w(-0.1, 1.35, -2.4)], fov: 48 },
-        { dur: STEP, ...over(0, 1) }, { dur: STEP, ...face(-1) }, { dur: STEP, ...over(2, -1) }, { dur: STEP, ...over(3, 1) }, { dur: STEP, ...face(1) }, { dur: STEP + 0.6, ...over(5, -1) },
-        { dur: 6.2, from: [w(3.8, 0.9, 6.2), w(0.4, 2.6, -2)], to: [w(4.2, 0.7, 7.0), w(-2, 13, -12)], fov: 52 }
+        { dur: STEP, ...over(0, 1) }, { dur: STEP, ...face(-1) }, { dur: STEP, ...over(2, -1) }, { dur: STEP, ...over(3, 1, 0.42) }, { dur: STEP, ...face(1) }, { dur: STEP + 0.6, ...over(5, -1) },
+        { dur: 6.2, from: [w(3.8, 0.9, 6.2), w(0.0, 2.6, -2)], to: [w(4.2, 0.7, 7.0), w(-5.5, 11.6, -9)], fov: 56 }
       ],
       words: [
         [0.7, 5.3, 'old', 'Then I know what I have to do. ...*I never could say it.*', 16], ...(bird ? [[G0 - 3.0, G0 - 0.3, 'wyn', 'We got your *letter*, Orin.', 17]] : [[G0 - 3.0, G0 - 0.5, 'old', '...*You came.*', 18]]),
@@ -228,18 +228,18 @@ export class Ending {
         { at: 9.0, fn: () => bus.emit('kingKeepers', { s: 'rise', p: w(0, 0, -4) }) }, ...six.map((q, i) => ({ at: gone(i) + 1.55, fn: () => { bus.emit('starUp', { i, p: v3(sp[i].x, gy + 1, sp[i].z) }); const s = sp[i]; fx.burst('gold', s.x, gy + 1, s.z, 40, 2.2, { up: 1 }); stars.push({ i, t: 0, x: s.x, z: s.z, y: gy + 1 }); } })), { at: gone(4) + 1.2, fn: () => O.tear(0) }, { at: gone(1) + 1.6, fn: () => O.tear(1) },
         { at: gone(6) + 0.2, fn: () => { this.hold = 1; } }
       ],
-      onEnd: () => { if (letter) letter.dispose(); for (const q of six) { K.keepers.vis(q, false); q.mat.uniforms.uGold.value = 0; if (q.star) { q.star.dispose(); q.star = null; } } this.hold = 0; hour[0].rotation.y = 0; this.sunsetFilm(); }
+      onEnd: () => { if (letter) letter.dispose(); for (const q of six) { K.keepers.vis(q, false); facing(q, true); q.mat.uniforms.uGold.value = q.mat.uniforms.uHot.value = 0; if (q.star) { q.star.dispose(); q.star = null; } } this.hold = 0; hour[0].rotation.y = 0; this.sunsetFilm(); }
     }, (dt, t) => {
       // the Heart goes up out of his hands. It does not go far
       const up = smooth(3.7, 6.2, t); H.root.position.copy(O.heart); H.root.position.y += up * (2.5 + Math.sin(t * 1.3) * 0.06); H.root.position.z -= up * 1.5; K.heartK = lerp(SMALL, 0.26, up);
       // one minute, at last
       if (moved) hour[0].rotation.y = damp(hour[0].rotation.y, 0, 9, dt); else hour[0].rotation.y = t0;
       six.forEach((q, i) => {
-        const s = sp[i], a = t - 9.0 - i * 0.24, u = q.mat.uniforms, g = t - gone(i) - 1.55; if (a < 0 || g > 1.6) { if (q.shown) K.keepers.vis(q, false); return; } if (!q.shown) { K.keepers.vis(q, true); fx.burst('gold', s.x, gy + 0.3, s.z, 22, 2, { up: 1.2 }); }
-        const hi = smooth(-1.4, -0.7, g), on = smooth(0, 1.3, a), dim = 1 - smooth(-0.1, 1.5, g); u.uK.value = on * dim; u.uGold.value = 0.5 + 0.5 * smooth(-0.3, 0.6, g); q.pos.set(s.x, gy + 0.02 + Math.max(0, g) * 0.8, s.z); q.yaw = s.yaw; q.rig.root.position.copy(q.pos); q.rig.root.rotation.y = q.yaw; q.pose.h1.set(lerp(0.42, 0.5, hi), lerp(0.42, 1.06, hi) + (hi > 0.6 ? Math.sin(t * 8 + i) * 0.09 : 0), 0.14); if (i === 5) q.pose.h0.set(lerp(-0.42, -0.5, hi), lerp(0.42, 1.06, hi) + (hi > 0.6 ? Math.sin(t * 8.5) * 0.09 : 0), 0.14); if (i === 5 && letter && hi < 0.05) { q.pose.h0.set(-0.13, 0.5, 0.46); q.pose.h1.set(0.13, 0.5, 0.46); } q.rig.blink = 0; q.rig.update(dt, { speed: 0, ground: true, vy: 0, mode: 'ground', pose: q.pose }); if (i === 5 && letter) { letter.g.visible = on > 0.4 && g < 0.6; if (hi < 0.05) { q.rig.pivot.localToWorld(letter.g.position.set(0, 0.62, 0.52)); letter.g.rotation.y = q.yaw; letter.pose(0.5 + Math.sin(t * 2) * 0.05); } else { letter.g.position.y += dt * 1.6; letter.g.position.x -= dt * 0.7; letter.pose(0.25 + Math.sin(t * 15) * 0.5); } } if (Math.random() < dt * 9) fx.one('gold', s.x + rand(-0.4, 0.4), gy + rand(0.1, 1.6), s.z + rand(-0.4, 0.4), 0, rand(0.3, 0.9), 0, { life: 1.4, scale: 0.7 });
+        const s = sp[i], a = t - 9.0 - i * 0.24, u = q.mat.uniforms, g = t - gone(i) - 1.55; if (a < 0 || g > 1.6) { if (q.shown) K.keepers.vis(q, false); return; } if (!q.shown) { K.keepers.vis(q, true); facing(q, false); fx.burst('gold', s.x, gy + 0.3, s.z, 22, 2, { up: 1.2 }); }
+        const hi = smooth(-1.4, -0.7, g), on = smooth(0, 1.3, a), dim = 1 - smooth(-0.1, 1.5, g); u.uK.value = on * dim; u.uGold.value = 0.8 + 0.2 * smooth(-0.3, 0.6, g); u.uHot.value = smooth(-0.2, 0.7, g) * 1.3; if (g > 0.05) q.rig.blink = 1; else q.rig.blink = 0; facing(q, a > 0.85 && g < 0.4); q.pos.set(s.x, gy + 0.02 + Math.max(0, g) * 0.8, s.z); q.yaw = s.yaw; q.rig.root.position.copy(q.pos); q.rig.root.rotation.y = q.yaw; q.pose.h1.set(lerp(0.42, 0.5, hi), lerp(0.42, 1.06, hi) + (hi > 0.6 ? Math.sin(t * 8 + i) * 0.09 : 0), 0.14); if (i === 5) q.pose.h0.set(lerp(-0.42, -0.5, hi), lerp(0.42, 1.06, hi) + (hi > 0.6 ? Math.sin(t * 8.5) * 0.09 : 0), 0.14); if (i === 5 && letter && hi < 0.05) { q.pose.h0.set(-0.13, 0.5, 0.46); q.pose.h1.set(0.13, 0.5, 0.46); } q.rig.update(dt, { speed: 0, ground: true, vy: 0, mode: 'ground', pose: q.pose }); if (i === 5 && letter) { letter.g.visible = on > 0.4 && g < 0.6; if (hi < 0.05) { q.rig.pivot.localToWorld(letter.g.position.set(0, 0.62, 0.52)); letter.g.rotation.y = q.yaw; letter.pose(0.5 + Math.sin(t * 2) * 0.05); } else { letter.g.position.y += dt * 1.6; letter.g.position.x -= dt * 0.7; letter.pose(0.25 + Math.sin(t * 15) * 0.5); } } if (Math.random() < dt * 9) fx.one('gold', s.x + rand(-0.4, 0.4), gy + rand(0.1, 1.6), s.z + rand(-0.4, 0.4), 0, rand(0.3, 0.9), 0, { life: 1.4, scale: 0.7 });
       });
       // six small stars go up past the Tree
-      for (const s of stars) { s.t += dt; const q = six[s.i]; if (!q.star) { q.star = new LastSeed(this.E.scene); q.star.near = 2.2; q.star.scale = 0.5; q.star.far = 0.07; } const v = 1.2 + s.t * s.t * 0.85; s.y += v * dt; q.star.at(_a.set(s.x + Math.sin(s.t * 0.8 + s.i) * 0.5 * s.t, s.y, s.z - s.t * 0.5)); q.star.update(dt, app.camera); if (Math.random() < dt * 24) fx.one('gold', _a.x, _a.y - 0.2, _a.z, 0, -0.4, 0, { life: 1.6, scale: 0.6, range: 500 }); }
+      for (const s of stars) { s.t += dt; const q = six[s.i]; if (!q.star) { q.star = new LastSeed(this.E.scene); q.star.near = 2.2; q.star.scale = 0.5; q.star.far = 0.062; } const k = clamp(s.t / 6.5, 0, 1), e = k * k * (3 - 2 * k), S6 = sixAt(s.i, _c).multiplyScalar(74).add(eye), sw = Math.sin(k * PI); q.star.at(_a.set(lerp(s.x, S6.x, e) + Math.sin(s.t * 1.4 + s.i) * 0.8 * sw, lerp(s.y, S6.y, e), lerp(s.z, S6.z, e))); q.star.update(dt, app.camera); if (s.t < 6 && Math.random() < dt * 26) fx.one('gold', _a.x, _a.y - 0.2, _a.z, 0, -0.4, 0, { life: 1.6, scale: 0.6 + s.t * 0.25, range: 500 }); }
       // who he is talking to
       const i = clamp(Math.floor((t - G0) / STEP), 0, 5), tg = t > gone(6) ? null : t > 9 ? _a.set(sp[t < G0 ? 2 : i].x, gy + 1.1, sp[t < G0 ? 2 : i].z) : null; O.watch(tg); O.yaw = PI + (tg && t > G0 ? clamp(Math.atan2(tg.x - x0, -(tg.z - z0)), -1.2, 1.2) * -0.55 : 0); if (t < 9) O.look(0, up * 0.9); if (t > gone(6)) { O.look(0, 1); O.nod = damp(O.nod, -0.25, 3, dt); O.w.smile = 0.7; O.w.brow = 0.35; O.w.lid = 0.16; } else if (t > G0) { O.w.brow = i === 5 ? -0.3 : -0.75; O.w.smile = [0.2, 0.7, 0.4, 0.5, 0.2, 0.6][i]; O.w.lid = 0.24; }
       P.vel.set(0, 0, 0); P.yaw = O.yaw; P.gaze = _b.set(0, t > gone(6) ? 1 : 0.2, 0); if (this.hold) { const k = smooth(gone(6) + 0.2, gone(6) + 1.2, t); me.h0.set(lerp(-0.36, -0.52, k), lerp(0.42, 0.46, k), 0.12); O.P = HAND; P.pose = me; } else P.pose = null; O.update(dt); this.seed.update(dt, app.camera);
@@ -250,7 +250,7 @@ export class Ending {
   // ---------- 4. the first sunset ----------
   sunsetFilm() {
     const K = this.K, app = this.app, E = this.E, bus = app.bus, fx = app.fx, P = this.begin(true), O = this.O, H = K.heart, D = T.DOOR, sky = app.sky, A = { x: SHORE.x, z: SHORE.z }, B = { x: SHORE.x + SHORE.gap, z: SHORE.z }, gA = T.height(A.x, A.z), gB = T.height(B.x, B.z), yaw = SHORE.yaw, st = E.portal.stand, chair = { x: -7.7, z: 289.7 }, seed = this.seed, W1 = 6.6, T0 = 12.8, SUN = 28, N = T0 + 32.4, SD = N + 7.6, GV = SD + 15.2, BY = GV + 13.6, END = BY + 9.6;
-    const BYE = { x: -1.9, z: st.z - 6.4 }, gS = T.height(st.x, st.z), mid = v3((A.x + B.x) / 2, gA, A.z), fly = flight([[SD + 0.6, SEED0.x, SEED0.y, SEED0.z], [SD + 3.4, SEED0.x + 8, SEED0.y - 24, SEED0.z + 26], [SD + 6.2, -14, 76, 46], [SD + 8.8, 2.4, 15, 214], [SD + 10.6, 5.4, 4.9, 276], [SD + 12, 4.4, 4.7, 290], [SD + 13.6, D.x + 0.3, 4.6, D.z - 2], [SD + 14.1, D.x, 4.6, D.z + 1.5]]), sitM = { h0: v3(-0.26, 0.34, 0.4), h1: v3(0.3, 0.32, 0.36), f0: v3(-0.19, 0.06, 0.46), f1: v3(0.19, 0.06, 0.46), lean: -0.06, twist: 0 }, carry = { h0: v3(-0.17, 0.5, 0.5), h1: v3(0.17, 0.5, 0.5), lean: -0.04, twist: 0 }; let part = -1, dropT = 0, inDoor = false; const hands = new V();
+    const BYE = { x: -1.9, z: st.z - 6.4 }, gW = T.height(-1.9, st.z - 6.4), mid = v3((A.x + B.x) / 2, gA, A.z), fly = flight([[SD + 0.6, SEED0.x, SEED0.y, SEED0.z], [SD + 3.4, SEED0.x + 8, SEED0.y - 24, SEED0.z + 26], [SD + 6.2, -14, 76, 46], [SD + 8.8, 2.4, 15, 214], [SD + 10.6, 5.4, 4.9, 276], [SD + 12, 4.4, 4.7, 290], [SD + 13.6, D.x + 0.3, 4.6, D.z - 2], [SD + 14.1, D.x, 4.6, D.z + 1.5]]), sitM = { h0: v3(-0.26, 0.34, 0.4), h1: v3(0.3, 0.32, 0.36), f0: v3(-0.19, 0.06, 0.46), f1: v3(0.19, 0.06, 0.46), lean: -0.06, twist: 0 }, carry = { h0: v3(-0.17, 0.5, 0.5), h1: v3(0.17, 0.5, 0.5), lean: -0.04, twist: 0 }; let part = -1, dropT = 0, inDoor = false; const hands = new V(), six = new KeeperStars(E.scene);
     K.show(false); H.root.visible = true; seed.show(true); O.shut = false; O.nod = 0; K.keepers.clear(true);
     const film = this.play({
       mood: 'goodbye', skipAfter: 1.2,
@@ -264,19 +264,19 @@ export class Ending {
         { dur: 8.6, from: [v3(mid.x - 0.1, gA + 1.32, mid.z + 4.4), v3(mid.x + 4.0, gA + 3.5, mid.z - 16)], to: [v3(mid.x + 0.1, gA + 1.12, mid.z + 3.5), v3(mid.x + 4.2, gA + 3.6, mid.z - 16)], fov: 50 },
         { dur: 7.4, from: [v3(mid.x + 0.9, 0.9, mid.z - 3.0), v3(mid.x, gA + 0.72, mid.z)], to: [v3(mid.x + 0.45, 0.86, mid.z - 2.6), v3(mid.x - 0.06, gA + 0.74, mid.z)], fov: 38 },
         { dur: 6.2, from: [v3(15.2, 3.1, 299.5), v3(9.5, 14, 120)], to: [v3(13.6, 2.7, 297), v3(10.5, 15, 120)], fov: 46 },
-        { dur: N - T0 - 22.2, from: [v3(mid.x + 0.2, gA + 0.98, mid.z + 2.9), v3(mid.x + 5.2, gA + 1.9, mid.z - 16)], to: [v3(mid.x + 0.3, gA + 0.92, mid.z + 2.5), v3(mid.x + 5.4, gA + 1.7, mid.z - 16)], fov: 40 },
+        { dur: N - T0 - 22.2, from: [v3(mid.x - 0.7, gA + 1.12, mid.z + 3.9), v3(mid.x + 3.5, gA + 2.3, mid.z - 16)], to: [v3(mid.x - 0.5, gA + 1.05, mid.z + 3.3), v3(mid.x + 3.7, gA + 2.1, mid.z - 16)], fov: 42 },
         // night, for the first time in nine thousand years
-        { dur: SD - N, from: [v3(mid.x + 0.3, gA + 1.0, mid.z + 3.4), v3(mid.x + 3.6, gA + 2.4, mid.z - 16)], to: [v3(mid.x + 0.2, gA + 0.6, mid.z + 3.6), v3(mid.x + 0.6, gA + 8.4, mid.z - 16)], fov: 52 },
+        { dur: SD - N, from: [v3(mid.x + 0.3, gA + 1.0, mid.z + 3.4), v3(mid.x + 2.2, gA + 2.8, mid.z - 16)], to: [v3(mid.x + 0.5, gA + 0.55, mid.z + 3.7), v3(mid.x - 4.4, gA + 7.4, mid.z - 16)], fov: 54 },
         { dur: 4.6, cam: (k) => { const q = fly(SD + Math.max(0.6, k * 4.6), v3(0, 0, 0)); return [v3(mid.x + 0.4, gA + 1.5, mid.z + 3.8), q.lerp(SEED0, 1 - smooth(0.2, 1, k))]; }, fov: 24 },
         { dur: 4.0, cam: (k, lt) => { const q = fly(SD + 4.6 + lt, v3(0, 0, 0)); return [v3(lerp(24, 19, k), 2.6, lerp(232, 246, k)), v3(q.x, q.y * 0.62, q.z)]; }, fov: 46 },
         { dur: GV - SD - 8.6, cam: (k, lt) => { const q = fly(SD + 8.6 + lt, v3(0, 0, 0)); const e = smooth(0, 0.35, k); return [v3(mid.x + 2.7 + k * 0.5, 0.85 + k * 0.6, mid.z - 4.2 + k * 0.7), v3(lerp(mid.x, q.x, e), lerp(gA + 1.1, q.y - 0.5, e), lerp(mid.z, q.z, e))]; }, fov: 50 },
         // take it home
-        { dur: 5.0, from: [v3(mid.x - 0.05, 0.95, mid.z - 2.9), v3(mid.x, gA + 0.68, mid.z)], to: [v3(mid.x, 0.95, mid.z - 2.45), v3(mid.x, gA + 0.68, mid.z)], fov: 38 },
+        { dur: 5.0, from: [v3(mid.x - 0.1, gA + 1.12, mid.z - 2.9), v3(mid.x - 0.02, gA + 0.6, mid.z)], to: [v3(mid.x - 0.05, gA + 1.08, mid.z - 2.4), v3(mid.x - 0.02, gA + 0.6, mid.z)], fov: 38 },
         { dur: 2.9, from: [v3(A.x - 0.45, gA + 1.0, mid.z - 1.5), v3(B.x, gA + 0.74, mid.z)], to: [v3(A.x - 0.35, gA + 0.98, mid.z - 1.4), v3(B.x, gA + 0.75, mid.z)], fov: 36 },
-        { dur: BY - GV - 7.9, from: [v3(B.x + 0.02, gA + 0.98, mid.z - 1.36), v3(A.x + 0.02, gA + 0.76, mid.z)], to: [v3(B.x - 0.12, gA + 0.95, mid.z - 1.22), v3(A.x + 0.02, gA + 0.77, mid.z)], fov: 34 },
+        { dur: BY - GV - 7.9, from: [v3(mid.x + 0.12, gA + 1.0, mid.z - 2.35), v3(mid.x - 0.16, gA + 0.66, mid.z)], to: [v3(mid.x - 0.08, gA + 0.96, mid.z - 1.95), v3(mid.x - 0.3, gA + 0.7, mid.z)], fov: 38 },
         // at the Door
-        { dur: 4.6, from: [v3(st.x + 1.5, gS + 1.35, st.z + 1.5), v3(BYE.x + 0.5, 1.9, BYE.z)], to: [v3(st.x + 1.25, gS + 1.25, st.z + 1.1), v3(BYE.x + 0.35, 1.8, BYE.z)], fov: 40 },
-        { dur: END - BY - 4.6, from: [v3(st.x - 1.6, 1.9, st.z - 7.2), v3(st.x, 3.0, D.z)], to: [v3(st.x - 1.0, 1.7, st.z - 6.2), v3(st.x, 3.0, D.z)], fov: 48 }
+        { dur: 4.6, from: [v3(BYE.x + 1.9, gW + 0.75, BYE.z + 3.9), v3(BYE.x + 0.55, gW + 1.2, BYE.z)], to: [v3(BYE.x + 2.2, gW + 0.8, BYE.z + 4.7), v3(BYE.x + 0.7, gW + 1.35, BYE.z)], fov: 44 },
+        { dur: END - BY - 4.6, from: [v3(st.x - 1.5, 2.1, st.z - 6.2), v3(st.x, 2.7, D.z)], to: [v3(st.x - 0.8, 2.0, st.z - 5.0), v3(st.x, 2.75, D.z)], fov: 46 }
       ],
       words: [
         [1.6, 5.4, 'old', 'I think I would like to *sit down* for this.', 21], [W1 + 0.4, W1 + 3.6, 'old', 'I put it with its back to the sun. I did that *myself*.', 22], [W1 + 3.9, T0 - 0.1, 'me', 'Then sit *here*.'],
@@ -286,13 +286,14 @@ export class Ending {
         [BY + 0.7, BY + 4.4, 'old', 'Sprig! ...*Goodbye.*', 30], [BY + 5.2, BY + 7.6, 'me', '*Goodbye, Orin.*']
       ],
       events: [
-        { at: 0.3, must: true, fn: () => { E.tree.release(); bus.emit('windBack', {}); bus.emit('leavesGo', {}); } }, { at: T0 - 0.02, fn: () => { film.mood = 'sunset'; app.audio && app.audio.cue && app.audio.cue('sunset'); } }, { at: T0 + 12.4, fn: () => O.tear(1) }, { at: T0 + 14, fn: () => O.tear(0) }, { at: T0 + SUN, fn: () => bus.emit('sunGone', {}) }, { at: N + 0.4, fn: () => { film.mood = 'starlight'; } },
+        { at: 0.3, must: true, fn: () => { E.tree.release(); bus.emit('windHome', {}); bus.emit('leavesGo', {}); } }, { at: T0 - 0.02, fn: () => { film.mood = 'sunset'; app.audio && app.audio.cue && app.audio.cue('sunset'); } }, { at: T0 + 12.4, fn: () => O.tear(1) }, { at: T0 + 14, fn: () => O.tear(0) }, { at: T0 + SUN, fn: () => bus.emit('sunGone', {}) }, { at: N + 0.4, fn: () => { film.mood = 'starlight'; } },
         { at: SD + 0.5, fn: () => bus.emit('seedFalls', {}) }, { at: SD + 10.4, fn: () => bus.emit('seedPast', {}) }, { at: SD + 13.7, fn: () => { bus.emit('lastDoor', { s: 'open' }); fx.burst('gold', D.x, 4.6, D.z - 1, 70, 7, { range: 300 }); } }, { at: GV + 2.2, fn: () => { this.given = true; bus.emit('heartGiven', {}); } }, { at: BY + 8.4, fn: () => { inDoor = true; if (app.post && app.post.fx) { app.post.fx.flashCol && app.post.fx.flashCol.set('#ffe9b8'); app.post.fx.flash = 1; } } }
       ],
-      onEnd: () => { this.given = false; K.S.done = 1; delete K.S.small; O.show(false); seed.show(false); sky.hold = null; E.wind = 0; K.sync(); E.sync(); app.quests.refresh && app.quests.refresh(); app.save(); homecoming(app); }
+      onEnd: () => { six.dispose(); this.given = false; K.S.done = 1; delete K.S.small; O.show(false); seed.show(false); sky.hold = null; E.wind = 0; K.sync(); E.sync(); app.quests.refresh && app.quests.refresh(); app.save(); homecoming(app); }
     }, (dt, t) => {
       // ----- the hour: held until they sit, then all the way down in time with the song, and on into the night
       const s = t - T0, h = s < 0 ? lerp(18, 18.06, clamp(t / T0, 0, 1)) : s < SUN ? 18.06 + 2.27 * Math.pow(s / SUN, 1.12) : t < N + 6 ? lerp(20.33, 22.6, smooth(T0 + SUN + 1.2, N + 6.4, t)) : 22.6; sky.hold = h; E.wind = 0.55 * smooth(0.3, 3, t);
+      six.update(dt, app.camera, smooth(20.4, 21.8, h));
       const go = (i, f) => { if (part !== i) { part = i; f && f(); } }, sit = (o) => { O.do('hold', o); O.at(A.x, gA, A.z, yaw); };
       if (t < W1) { // side by side over the mirror
         go(0, () => { O.do('carry', { lid: 0.2, brow: 0.1, smile: 0.3 }).at(0.6, 0, 199, 0).snap(); }); const z = 199 + t * 1.45; O.speed = 1.45; O.at(0.55, 0, z, 0.02); P.pose = null; P.yaw = 0; P.vel.set(0, 0, 1.45); this.put(1.65, P.pos.y, z + 0.1); O.watch(null);
@@ -305,7 +306,7 @@ export class Ending {
         const w = O.w; if (s < 9) { w.lid = 0.34 - 0.2 * smooth(2.4, 4, s); w.brow = -0.45; w.smile = 0; } else if (s < 24) { w.lid = 0.02; w.brow = 1; w.smile = 0.75 * smooth(13, 16, s); } else { w.lid = 0.14; w.brow = 0.4; w.smile = 0.9; } w.fresh = 0.25 * smooth(SUN, N - T0 + 8, s);
         let gz = 0.1, tn = 0; if (t < N) { O.watch(null); O.look(0.2, 0.15); gz = 0.15; P.yaw = yaw; } else if (t < SD) { const b = smooth(N + 1.0, N + 1.6, t); O.watch(b > 0.5 ? _a.set(P.pos.x, P.pos.y + 0.8, P.pos.z) : null); tn = 0.5 * smooth(N + 4.2, N + 4.8, t); P.yaw = yaw - tn; gz = 0.2; }
         else if (t < GV) { fly(t, _a); O.watch(_a); const a = Math.atan2(_a.x - B.x, _a.z - B.z), d = Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)); P.yaw = yaw + clamp(d, -1.4, 1.4) * smooth(SD + 9.6, SD + 11.4, t); O.yaw = yaw + clamp(d, -1.5, 1.5) * 0.75 * smooth(SD + 9.6, SD + 11.4, t); gz = 0.9; }
-        else { O.watch(_a.set(P.pos.x, P.pos.y + 0.75, P.pos.z)); O.yaw = yaw - 0.75; P.yaw = yaw + 0.8; w.smile = 0.7; w.brow = 0.1; w.lid = 0.18; O.P = t < GV + 2.4 && t > GV + 0.5 ? GIVE : t < GV + 2.4 ? OLD.hold : EMPTY; if (t > GV + 2.2) P.pose = Object.assign(carryS, { f0: sitM.f0, f1: sitM.f1 }); }
+        else { O.watch(_a.set(P.pos.x, P.pos.y + 0.75, P.pos.z)); const see = smooth(GV + 7.4, GV + 8.4, t); O.yaw = yaw - 0.75 * (1 - see) - 0.1 * see; P.yaw = yaw + 0.8 - 0.3 * see; if (see > 0.5) { O.watch(null); O.look(0.1, 0.55 + Math.sin(t * 0.7) * 0.1); } w.smile = 0.7 + see * 0.25; w.brow = 0.1 + see * 0.5; w.lid = 0.18 - see * 0.1; O.P = t < GV + 2.4 && t > GV + 0.5 ? GIVE : t < GV + 2.4 ? OLD.hold : EMPTY; if (t > GV + 2.2) P.pose = Object.assign(carryS, { f0: sitM.f0, f1: sitM.f1 }); }
         P.gaze = _b.set(0, gz, 0);
       } else { // at the Door with the Heart, and somebody small by his chair
         go(3, () => { O.do('stand', { smile: 0.8, brow: 0.2, lid: 0.1 }).at(BYE.x, T.height(BYE.x, BYE.z), BYE.z, Math.atan2(st.x - BYE.x, st.z - BYE.z)).snap(); P.place(st.x, st.z - 0.4, Math.atan2(BYE.x - st.x, BYE.z - st.z)); }); const k = t - BY; O.watch(_a.set(P.pos.x, P.pos.y + 0.8, P.pos.z)); O.speed = 0; if (k > 1.0) O.P = OLD.wave; P.pose = carry; P.gaze = null;
@@ -313,7 +314,7 @@ export class Ending {
       }
       O.update(dt);
       // the Heart: with him, then with Sprig
-      if (this.given || t >= BY) { const R = P.rig; R.root.updateMatrixWorld(true); R.hands[0].getWorldPosition(hands); R.hands[1].getWorldPosition(_a); hands.add(_a).multiplyScalar(0.5); hands.y += 0.12; hands.x += Math.sin(P.yaw) * 0.07; hands.z += Math.cos(P.yaw) * 0.07; if (t < GV + 3.4) { const e = smooth(GV + 2.2, GV + 3.3, t); H.root.position.lerpVectors(O.heart, hands, e); H.root.position.y += Math.sin(e * PI) * 0.12; } else H.root.position.copy(hands); } else H.root.position.copy(O.heart); H.root.visible = P.rig.root.visible; K.heartK = SMALL;
+      if (this.given || t >= BY) { const R = P.rig; R.root.updateMatrixWorld(true); R.hands[0].getWorldPosition(hands); R.hands[1].getWorldPosition(_a); hands.add(_a).multiplyScalar(0.5); hands.y += 0.12; hands.x += Math.sin(P.yaw) * 0.07; hands.z += Math.cos(P.yaw) * 0.07; if (t < GV + 3.4) { const e = smooth(GV + 2.2, GV + 3.3, t); H.root.position.lerpVectors(O.heart, hands, e); H.root.position.y += Math.sin(e * PI) * 0.16; H.root.position.z -= Math.sin(e * PI) * 0.12; } else H.root.position.copy(hands); } else H.root.position.copy(O.heart); if (t > GV && t < GV + 2.2) H.root.position.z -= 0.22 * smooth(GV, GV + 0.8, t); H.root.visible = P.rig.root.visible; K.heartK = SMALL;
       // the last seed
       if (t < SD + 14) { seed.scale = t < SD + 5 ? 4 : lerp(4, 0.9, smooth(SD + 5, SD + 9.4, t)); seed.at(t < SD + 0.6 ? SEED0 : fly(t, _a)); seed.near = lerp(3.4, 1.7, smooth(SD + 8, SD + 10, t)); seed.update(dt, app.camera); if (t > SD && (dropT -= dt) <= 0) { dropT = 0.03; const p = seed.root.position; fx.one('gold', p.x + rand(-0.15, 0.15), p.y, p.z + rand(-0.15, 0.15), 0, -0.3, 0, { life: rand(1, 2.2), scale: t < SD + 7 ? 3 : 0.9, range: 900 }); } } else seed.show(false);
       // leaves come down on the shore too, for the first time

@@ -234,13 +234,14 @@ export class Sky {
     this.u.night.value = 1 - smooth(-0.15, 0.08, sd.y); this.u.sunVis.value = day;
     const B = this.big && this.big(h); if (B) { this.u.big.value.set(B[0] * Math.PI / 180, B[1], B[2], B[3]); this.u.bigA.value.copy(S.sun).lerp(WHITE, 0.42); this.u.bigB.value.copy(S.sun).lerp(S.hor, 0.55); this.u.sunVis.value = 0; } else this.u.big.value.x = 0;
     // the light comes from the moon at night
-    const ld = day > 0.02 ? sd : md;
-    this.lightDir = ld.clone();
-    U.uSunDir.value.copy(day > 0.02 ? sd : md);
-    U.uSunCol.value.copy(S.sun).multiplyScalar(S.sunK);
+    // (when the sun has gone down its light fades out, and only then the moon's fades in: never a jump from the one to the other)
+    const sy = sd.y + (B ? Math.sin(B[0] * Math.PI / 180) * 0.75 : 0), up = sy > -0.063, ld = up ? sd : md, sunK = S.sunK * (up ? smooth(-0.063, 0.045, sy) : smooth(-0.063, -0.17, sy));
+    this.lightDir = ld.clone(); if (up) { this.lightDir.y = Math.max(0.05, ld.y); this.lightDir.normalize(); }
+    U.uSunDir.value.copy(this.lightDir);
+    U.uSunCol.value.copy(S.sun).multiplyScalar(sunK);
     U.uFogCol.value.copy(S.hor).lerp(S.zen, 0.22); U.uFogSun.value.copy(S.sunHaze);
     U.uNight.value = this.u.night.value;
-    this.sun.color.copy(S.sun); this.sun.intensity = S.sunK;
+    this.sun.color.copy(S.sun); this.sun.intensity = sunK;
     this.hemi.color.copy(S.sky); this.hemi.groundColor.copy(S.gnd); this.hemi.intensity = S.hemiK;
     this.cloudU.cLit.value.copy(S.cLit); this.cloudU.cShade.value.copy(S.cShade);
     this.S = S;

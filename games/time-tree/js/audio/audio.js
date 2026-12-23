@@ -10,6 +10,7 @@ import { ROC_MIX, ROC_WET, ROC_JIT, ROC_CAP, ROC_DUCK, hookRoc } from './roc_aud
 import { DRAGON_MIX, DRAGON_WET, DRAGON_JIT, DRAGON_CAP, DRAGON_DUCK, FLIGHT_TUNE, hookDragon } from './dragon_audio.js';
 import { END_MIX, END_WET, END_JIT, END_CAP, END_DUCK, EVENING_TUNE, EVENING_BY, MORNING_TUNE, MORNING_BY, hookEnd } from './end_audio.js';
 import { kingMusic, kingMood } from './king_audio.js';
+import { finaleMusic } from './finale_audio.js';
 
 const SR = 32000;
 // how loud each sound sits in the mix
@@ -194,7 +195,7 @@ export class AudioSys {
   }
   play(name, o = {}) {
     const ctx = this.ctx, B = this.bufs[name]; if (!ctx || !B || ctx.state !== 'running') return null;
-    let gain = (o.vol ?? 1) * (MIX[name] ?? 0.5), pan = o.pan ?? 0, wet = WET[name] ?? 0.14;
+    let gain = (o.vol ?? 1) * (MIX[name] ?? 0.5), pan = o.pan ?? 0, wet = o.wet ?? WET[name] ?? 0.14;
     if (o.at) { const s = this.space(o.at); if (s.g < 0.02) return null; gain *= s.g; pan = s.pan; wet = Math.min(0.85, wet + s.far * 0.4); }
     const src = ctx.createBufferSource(); src.buffer = B[o.v ?? Math.floor(Math.random() * B.length)];
     const det = (o.pitch || 0) + (JIT[name] ? (Math.random() * 2 - 1) * JIT[name] : 0); if (det) src.detune.value = det * 100;
@@ -215,6 +216,8 @@ export class AudioSys {
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(level, t + 0.08); g.setTargetAtTime(1, t + time, 0.6);
   }
   // the music and the land go quiet (level 0..1) and come back
+  cue(m) { if (this.music) this.music.cue(m); }
+  since(m) { return this.music ? this.music.since(m) : null; }
   still(level, tau = 0.4) { if (!this.ctx) return; const t = this.ctx.currentTime; for (const g of [this.stillM.gain, this.stillA.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(level, t, tau); } }
   update(dt) {
     if (!this.ctx || this.ctx.state !== 'running') return;
@@ -332,7 +335,8 @@ export class AudioSys {
 }
 
 // ---------- the music player ----------
-const KM = kingMusic(EVENING_TUNE, MORNING_TUNE); Object.assign(PROG, KM.prog); Object.assign(MOODS, KM.moods); for (const k in KM.rhy) Object.assign(RHY[k], KM.rhy[k]);   // (the last fight's music: king_audio.js)
+const KM = kingMusic(EVENING_TUNE, MORNING_TUNE), FM = finaleMusic(EVENING_TUNE, MORNING_TUNE);   // (the last fight's music: king_audio.js; the ending's: finale_audio.js)
+for (const X of [KM, FM]) { Object.assign(PROG, X.prog); Object.assign(MOODS, X.moods); for (const k in X.rhy) Object.assign(RHY[k], X.rhy[k]); }
 const BOSS_MOOD = { boss: 1, cityboss: 1, skyboss: 1, ...KM.fast }, FIGHT = { combat: 1, ink: 1 };
 const FLUTE = [[['i_flute', 'flute', 0, 0.36, 0], ['i_flute', 'flute', -12, 0.2, 4]]];
 class Music {
@@ -345,8 +349,14 @@ class Music {
   setMood(m, fade = 2.2) {
     if (this.mood === m) return; this.mood = m;
     const M = MOODS[m], t = this.ctx.currentTime;
-    for (const p of PARTS) this.parts[p].gain.setTargetAtTime((M.mix[p] || 0) * 0.85, t, fade / 3);
+    for (const p of PARTS) this.parts[p].gain.setTargetAtTime(this.level(p, 0), t, fade / 3);
   }
+  // how loud a part is in this bar. (M.grow: { part: [silent until this bar, all of it from this bar] }; M.ebb: [from this bar, everything so much])
+  level(p, bar) { const M = MOODS[this.mood], G = M.grow && M.grow[p], k = G ? Math.max(0, Math.min(1, (bar - G[0]) / (G[1] - G[0]))) : 1; return (M.mix[p] || 0) * 0.85 * k * (M.ebb && bar >= M.ebb[0] ? M.ebb[1] : 1); }
+  // a film wants its music on the dot: a new mood starts at its first bar, now
+  cue(m) { if (!MOODS[m] || this.mood === m) return; this.want = m; this.t = 0.5; this.step = Math.ceil(this.step / 16) * 16; this.next = this.ctx.currentTime + 0.06; this.quick = true; this.sting = false; }
+  // how long this mood has been playing (seconds; null: it is not this one)
+  since(m) { return this.mood === m && this.at0 !== undefined ? this.ctx.currentTime - this.at0 : null; }
   // what the music should be right now
   pick() {
     const app = this.A.app, st = app.state;
@@ -382,11 +392,12 @@ class Music {
           const fast = BOSS_MOOD[this.want] || FIGHT[this.want] || BOSS_MOOD[this.mood];
           // into a fight: one big drum on the change
           if (fast && this.sting && (BOSS_MOOD[this.want] || FIGHT[this.want])) this.hit(this.want === 'cityboss' ? 'i_dkick' : 'i_taiko', this.next, FIGHT[this.want] ? 0.6 : 0.9, null, -2);
-          this.setMood(this.want, fast ? 1.2 : 3); this.bar0 = this.step / 16;   // (every mood starts at its own first bar, so a tune starts at the beginning)
+          this.setMood(this.want, this.quick ? 0.2 : fast ? 1.2 : 3); this.bar0 = this.step / 16; this.at0 = this.next;   // (every mood starts at its own first bar, so a tune starts at the beginning)
         }
-        this.sting = false;
+        this.sting = this.quick = false;
         const M = MOODS[this.mood]; if (M.bpm !== this.bpm) this.bpm = M.bpm;
         this.bar = this.step / 16 - this.bar0;
+        if (this.bar && (M.grow || M.ebb)) for (const p of PARTS) if (M.mix[p]) this.parts[p].gain.setTargetAtTime(this.level(p, this.bar), this.next, 60 / this.bpm * 1.3);
       }
       this.tick(this.next, this.step % 16, this.bar);
       this.next += 60 / this.bpm / 4; this.step++;
@@ -408,15 +419,16 @@ class Music {
   }
   tick(t, s, bar) {
     const mood = this.mood, M = MOODS[mood], prog = PROG[mood] || PROG.day, mix = M.mix;
-    const C = chord(prog[bar % prog.length]), NC = chord(prog[(bar + 1) % prog.length]), sp = 60 / this.bpm / 4, barLen = sp * 16;
+    // (M.from: the song starts in this bar. 'G|A' in the chords: half a bar of each)
+    const tb = bar - (M.from || 0), names = prog[tb < 0 ? 0 : tb % prog.length].split('|'), two = names.length > 1, C = chord(names[two && s >= 8 ? 1 : 0]), sp = 60 / this.bpm / 4, barLen = sp * 16, hold = two ? barLen / 2 : barLen;
     const on = (p) => (mix[p] || 0) > 0.01;
     // chord tones, from D3 up, in a little range
     const tones = (base, lo, hi) => { const out = []; for (let o = -2; o <= 3; o++) for (const x of C.t) { const m = base + C.r + x + o * 12; if (m >= lo && m <= hi) out.push(m); } return out.sort((a, b) => a - b); };
-    if (s === 0) {
-      if (on('pad')) for (const m of tones(50, 57, 69).slice(0, 4)) this.note('i_pad', m, t, barLen + 0.3, 0.32, 'pad');
-      if (on('choir') && bar % 2 === 0) for (const m of tones(50, 62, 74).slice(0, 3)) this.note('i_choir', m, t, barLen * 2, 0.3, 'choir');
-      if (on('brass') && (bar % 2 === 1 || M.stabs || mood === 'boss' || mood === 'cityboss')) for (const m of tones(50, 55, 69).slice(0, 3)) this.note('i_brass', m, t, sp * (M.stabs || mood === 'boss' || mood === 'cityboss' ? 6 : 10), 0.35, 'brass');
-      if (on('cymbal') && bar % 4 === 3) this.hit('i_cymbal', t + barLen - 1.6, 0.5, 'cymbal');   // (a swell that peaks on the next bar)
+    if (s === 0 || (two && s === 8)) {
+      if (on('pad')) for (const m of tones(50, 57, 69).slice(0, 4)) this.note('i_pad', m, t, hold + 0.3, 0.32, 'pad');
+      if (on('choir') && (M.each || bar % 2 === 0)) for (const m of tones(50, 62, 74).slice(0, 3)) this.note('i_choir', m, t, M.each ? hold + 0.1 : barLen * 2, 0.3, 'choir');
+      if (on('brass') && !M.each && (bar % 2 === 1 || M.stabs || mood === 'boss' || mood === 'cityboss')) for (const m of tones(50, 55, 69).slice(0, 3)) this.note('i_brass', m, t, sp * (M.stabs || mood === 'boss' || mood === 'cityboss' ? 6 : 10), 0.35, 'brass');
+      if (s === 0 && on('cymbal') && (M.swell ? M.swell.includes(tb % 8) : bar % 4 === 3)) this.hit('i_cymbal', t + barLen - 1.6, 0.5, 'cymbal');   // (a swell that peaks on the next bar)
     }
     // bass
     const BR = RHY.bass[mood]; if (BR && on('bass')) for (const [st, kind, len] of BR) if (st === s) { const r = 38 + ((C.r % 12) + 12) % 12, m = kind === 'f' ? r + 7 : kind === 'o' ? r + 12 : r; this.note('i_bass', m > 49 ? m - 12 : m, t, sp * len, 0.6, 'bass'); }
@@ -431,8 +443,8 @@ class Music {
     if (on('bell')) { const R = rng(bar * 31 + s * 7 + 3); if ((s === 0 || s === 6 || s === 10) && R() < (mood === 'night' ? 0.7 : 0.4)) { const T = tones(50, 74, 88); this.note('i_bell', T[Math.floor(R() * T.length)], t, 0, 0.3, 'bell'); } }
     // the flute's tune: two bars on, two bars off
     const lead = on('lead');
-    // (a mood with a tune of its own: eight bars of it, then eight without; M.by says who plays it each time round)
-    if (M.tune) { const by = M.by || FLUTE; if (bar % 16 < 8) for (const [b, st, len, m] of M.tune) if (b === bar % 8 && st === s) for (const [inst, part, up, vol, from] of by[Math.floor(bar / 16) % by.length]) if (on(part) && b >= from) this.note(inst, m + up, t, sp * len * 0.97, vol, part); }
+    // (a mood with a tune of its own: eight bars of it, then eight without (M.every: 8 = again at once); M.by says who plays it each time round)
+    if (M.tune) { const by = M.by || FLUTE, ev = M.every || 16; if (tb >= 0 && tb % ev < 8) for (const [b, st, len, m] of M.tune) if (b === tb % 8 && st === s) for (const [inst, part, up, vol, from] of by[Math.floor(tb / ev) % by.length]) if (on(part) && b >= from) this.note(inst, m + up, t, sp * len * 0.97, vol, part); }
     else if ((on('flute') || lead) && bar % 4 < 2) {
       const tune = TUNES[Math.floor(bar / 4) % TUNES.length], at = (bar % 2) * 16 + s;
       for (const [st, len] of tune) if (st === at) {
