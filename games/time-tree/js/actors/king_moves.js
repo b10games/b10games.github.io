@@ -126,9 +126,11 @@ export const STATES = {
   // nobody stands in the way: he is only an old man with something in his arms
   open(K, dt, s) { still(K, dt); as(K, POSE.open); K.w.lean += Math.sin(s * 2.2) * 0.03; if (!K.did) { K.did = true; K.app.bus.emit('kingOpen', { p: K.pos }); } if (s > 9) back(K, 0.4, 0.8); },
   // ---------- it is over, but he does not know how to let go ----------
-  knees(K, dt, s) { still(K, dt); as(K, POSE.open, { sink: 1.5, headP: 0.62 }); K.rate = 3; const P = K.app.player; if (K.talker) K.who.pos.set(K.pos.x, K.gy + 1.4, K.pos.z); if (K.shown) { K.shown = false; if (K.onShown) K.onShown(K); } }
+  knees(K, dt, s) { still(K, dt); as(K, POSE.open, { sink: 1.5, headP: 0.62 }); K.rate = 3; const P = K.app.player; if (K.talker) K.who.pos.set(K.pos.x, K.gy + 1.4, K.pos.z); if (K.shown) { K.shown = false; if (K.onShown) K.onShown(K); } },
+  // a heap of cloak with somebody very old in it, and a book with one page left
+  small(K, dt) { still(K, dt); K.end.idle(dt); }
 };
-for (const id of ['sit', 'film', 'gone', 'rise', 'over', 'gather', 'knees']) STATES[id].safe = true;
+for (const id of ['sit', 'film', 'gone', 'rise', 'over', 'gather', 'knees', 'small']) STATES[id].safe = true;
 
 // where the quill is held: high before it comes down; in the floor; out to the side like a scythe
 const Q = { p: new V(), d: new V(), k: 16 };

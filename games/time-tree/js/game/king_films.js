@@ -164,7 +164,7 @@ export function heartFilm(K) {
 
 // ---------- 5. on his knees ----------
 export function kneesFilm(K) {
-  const app = K.app, P = begin(K), C = K.C, bus = app.bus, k0 = K.pos.clone(), kz = C.z + KNEES; K.friends_.stop(); K.keepers.clear(true); K.hands.home(); K.alt = 0; K.vel.set(0, 0, 0); K.setWall(0); K.heartAt = 'hands'; bus.emit('kingFall', { p: K.pos }); P.place(C.x + 0.7, kz + 4.4, PI); K.yaw = 0; let drop = 0;
+  const app = K.app, P = begin(K), C = K.C, bus = app.bus, k0 = K.pos.clone(), kz = C.z + KNEES; K.friends_.stop(); K.keepers.clear(true); K.hands.home(); K.alt = 0; K.vel.set(0, 0, 0); K.setWall(0); K.heartAt = 'hands'; K.end.make(); bus.emit('kingFall', { p: K.pos }); P.place(C.x + 0.7, kz + 4.4, PI); K.yaw = 0; let drop = 0;
   K.filmPose = () => {
     const t = film.t, k = smooth(0.2, 1.7, t); K.pos.set(lerp(k0.x, C.x, k), 0, lerp(k0.z, kz, k)); Object.assign(K.w, { lx: 1.0, lz: -0.42, lh: 0.9, rx: 1.0, rz: -0.42, rh: 0.9, lean: lerp(-0.3, 0.42, k), headP: lerp(-0.3, 0.6, k), sink: 1.5 * smooth(0.6, 1.7, t), flare: 0.4 * k, lid: 0.4 * k, ruffle: 0.6 * (1 - k) }); K.rate = 5;
     // the wall of writing comes down like rain, and it is light before it lands

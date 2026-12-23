@@ -25,7 +25,8 @@ ITEMS.keptpage = { name: 'Kept Page', cat: 'end', icon: 'keptpage', color: '#ffe
 
 Object.assign(NAMES, {
   page_moss: { name: 'His Page', title: 'Mossbrook, a Tuesday', color: '#ffe0a8' }, page_kite: { name: 'His Page', title: 'Aerie, a windy day', color: '#ffe0a8' }, page_rain: { name: 'His Page', title: 'Neon City, the last rain', color: '#ffe0a8' },
-  endlog: { name: 'His Evening Book', title: 'Beside the Last Door', color: '#ffe0a8' }, endempty: { name: 'The Empty Stone', title: 'There is nothing on it', color: '#e8d8d0' }, endbird: { name: 'The Paper Bird', title: 'It was never sent', color: '#fff0c8' }
+  endlog: { name: 'His Evening Book', title: 'Beside the Last Door', color: '#ffe0a8' }, endempty: { name: 'The Empty Stone', title: 'There is nothing on it', color: '#e8d8d0' }, endbird: { name: 'The Paper Bird', title: 'It was never sent', color: '#fff0c8' },
+  endorin: { name: 'Orin', title: 'The seventh Keeper', color: '#9fc4ff' }
 });
 
 const stay = { t: 'Let me look at them a little longer.' }, go = (id) => ({ t: '*Let it go.*', do: g => { const k = K(g); if (k) k.want = id; } });
@@ -57,11 +58,16 @@ Object.assign(LINES, {
   endbird_0: { t: 'A bird, folded out of a page. It wasn\'t here before. The paper is soft from being opened and closed again, many, many times.', c: [{ t: 'Unfold it.', n: 'endbird_1' }, { t: 'It isn\'t mine. Not yet.' }] },
   endbird_1: { t: '*"Maelis. Tobb. Ferrow. Sanna. Ilk. Wyn.* You all said \'see you tomorrow\', and I said it back. And every time, I knew. I should have said the other thing. *I was afraid that if I said it, it would be true."*', n: 'endbird_2' },
   endbird_2: { t: '*"So I say it here, where nobody comes. Goodbye. Thank you for all of it. It was the best thing that ever happened to anybody. — Orin."*', n: 'endbird_3' },
-  endbird_3: { s: 'me', t: 'You folded it into a bird. And then you never let it *fly*.', c: [{ t: '*Throw it.*', do: g => { const k = K(g); if (k) k.throwBird = true; } }] }
+  endbird_3: { s: 'me', t: 'You folded it into a bird. And then you never let it *fly*.', c: [{ t: '*Throw it.*', do: g => { const k = K(g); if (k) k.throwBird = true; } }] },
+  // ---------- in the heap of his cloak ----------
+  endorin_0: { t: 'Is it still there? *The sun?* ...I do not like to look.', c: [{ t: 'It hasn\'t moved.', n: 'endorin_1' }, { t: 'Are you angry with me?', n: 'endorin_2' }, { t: 'You look so tired.', n: 'endorin_3' }, { t: 'I\'ll be right here.' }] },
+  endorin_1: { t: 'No. It would not. *I told it not to.* ...Go on, then. The page. I will keep my eyes shut.' },
+  endorin_2: { t: 'With *you*? You let the flour fall. And the hat. And you let her hear him say *yes*. I sat up here and I listened to all of it. ...Nobody has laughed like that here for nine thousand years.' },
+  endorin_3: { t: 'Three million, two hundred and eighty-seven thousand, two hundred and fifty-two evenings. *It was always the same one.* I know every leaf of it by name. ...I would have liked to know one *morning*.' }
 });
 Object.assign(TALK, {
   page_moss: g => S(g).moss ? 'page_moss_e' : 'page_moss_0', page_kite: g => S(g).kite ? 'page_kite_e' : 'page_kite_0', page_rain: g => S(g).rain ? 'page_rain_e' : 'page_rain_0',
-  endlog: () => 'endlog_0', endempty: g => S(g).bird ? 'endempty_gone' : 'endempty_0', endbird: () => 'endbird_0'
+  endlog: () => 'endlog_0', endempty: g => S(g).bird ? 'endempty_gone' : 'endempty_0', endbird: () => 'endbird_0', endorin: () => 'endorin_0'
 });
 export function hookEndTalk() {
   if (TALK._end) return; TALK._end = () => null; const aegis = TALK.aegis;
@@ -86,7 +92,7 @@ Object.assign(QUESTS, {
     steps: [
       { id: 'keep', text: g => `Read his page at each of the three kept moments, and *let it go* (${letGo(g)}/3)`, where: g => { const k = K(g); return k ? k.nextDesk() : null; }, check: g => letGo(g) >= 3 },
       { id: 'king', text: g => !F(g).kingMet ? 'The last wall is gone. Walk to the *Court of the Clock* under the Tree' : g.boss && g.boss.awake ? 'Take back the *Heart* from the *Dark King*' : 'He is still holding the *Heart*. Go back to the *Court of the Clock*', where: g => g.era.court && !(g.boss && g.boss.awake) ? [g.era.court.x, g.era.court.z, 9] : null, check: g => !!F(g).kingDown },
-      { id: 'heart', text: 'He won\'t let go of the Heart. *Show him the ribbon*', where: g => g.boss && g.boss.pos ? [g.boss.pos.x, g.boss.pos.z, 6] : null, check: g => !!S(g).done }
+      { id: 'heart', text: g => S(g).small ? 'There is one page left in his book. *Turn it*' : 'He won\'t let go of the Heart. *Show him the ribbon*', where: g => { const B = g.boss; return !B || !B.pos ? null : S(g).small && B.fallen ? [B.fallen.x, B.fallen.z, 3.4] : [B.pos.x, B.pos.z, 6]; }, check: g => !!S(g).done }
     ], reward: { amber: 1000, items: { dew: 5 } } },
   everything: { kind: 'side', era: 'end', title: 'One of Everything', desc: 'He kept one of everything, so that nothing would be lost: an apple, a birthday, a dog. Twelve things on twelve stones, each stopped in the middle. They have been waiting a very long time to be over.',
     steps: [

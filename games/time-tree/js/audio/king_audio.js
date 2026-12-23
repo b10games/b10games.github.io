@@ -44,7 +44,7 @@ export function kingMusic(EVENING, MORNING) {
 }
 // which of them it is now (audio.js asks twice a second while he is there); null: the evening goes on
 export function kingMood(K) {
-  if (!K) return null; if (K.state === 'knees') return 'solo'; if (!K.awake) return null; if (K.state === 'over') return 'stay';
+  if (!K) return null; if (K.state === 'knees' || K.state === 'small') return 'solo'; if (!K.awake) return null; if (K.state === 'over') return 'stay';
   return K.phase >= 3 ? 'lasthold' : K.phase === 2 && K.friends ? 'lastfriends' : 'lastboss';
 }
 

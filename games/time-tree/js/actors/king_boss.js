@@ -5,7 +5,7 @@
 //   3  HE HOLDS ON    he lets the book fall and holds the Heart; the clock begins to move, and six old friends stand in the way
 // Then he is on his knees, and no weapon is any use at all. This file is what he is and how he moves; what he does is in
 // king_moves.js, the ink guardians and the friends in king_echo.js, the films in game/king_films.js.
-import { THREE, worldMat, clamp, lerp, damp, dampAngle, wrapAngle, smooth, TAU, rand } from '../core/engine.js';
+import { THREE, worldMat, clamp, lerp, damp, dampAngle, wrapAngle, smooth, TAU, rand, lamp } from '../core/engine.js';
 import { DarkKing, HeartGem, REST } from './darkking.js';
 import { KingBook, KingQuill, Sheets, PAGE } from './king_book.js';
 import { nibGeo, writeIn } from './inkling.js';
@@ -17,6 +17,7 @@ import { Echoes, Friends } from './king_echo.js';
 import { Keepers, Hands } from './king_keepers.js';
 import { meetFilm, bookFilm, friendsFilm, heartFilm, kneesFilm, say, sayTick } from '../game/king_films.js';
 import { titleCard } from '../game/cinema.js';
+import { Ending } from '../game/ending.js';
 
 const V = THREE.Vector3, PI = Math.PI, _a = new V(), _b = new V(), _c = new V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new V(), _e = new THREE.Euler();
 export const HP = 11000, POISE = 560, SCALE = 1.1, HERO_R = 29.6, BOSS_R = 23, WAKE_R = 26, KNEES = 7.2;
@@ -45,6 +46,8 @@ export class King {
     this.nibs = new THREE.InstancedMesh(nibGeo(), worldMat({ vc: true, wrap: 0.4, rim: 2, emissive: '#7a4ad8', ei: 0.5 }), NN); this.nibs.count = 0; this.nibs.frustumCulled = false; this.nibs.castShadow = true; sc.add(this.nibs);
     this.spikes = []; this.rings = []; this.darts = []; this.lines = []; this.zapT = 0; this.wallK = 0; this.wallW = 0; this.wall = []; this.pool = null;
     this.echo = new Echoes(this); this.friends_ = new Friends(this); this.keepers = new Keepers(this); this.hands = new Hands(this);
+    // (what happens when nobody is fighting any more: game/ending.js)
+    this.end = new Ending(this); this.onShown = () => this.end.ribbonFilm();
     this.sync();
   }
   // ---------- how far it has come ----------
@@ -53,13 +56,15 @@ export class King {
   get arena() { return this.wallK > 0.3 && this.awake ? (this._ar || (this._ar = { x: this.C.x, z: this.C.z, r: HERO_R + 0.8 })) : null; }
   get friends() { return !!this.S.friends; }
   sync() {
-    this.clearAttack(); this.setWall(0, true); if (this.app.combat && this.app.combat.boss === this) this.app.combat.boss = null; this.awake = false; this.alive = true; this.fights = 0; this.hands.still(); this.keepers.clear(); this.friends_.stop();
-    const F = this.app.prog.flags; if (this.S.done) this.leave(); else if (F.kingDown) this.toKnees(); else this.toSeat(); this.ease(99, 1); this.place(0.016); this.quill.snap();
+    this.end.reset(); this.filmPose = null; this.clearAttack(); this.setWall(0, true); if (this.app.combat && this.app.combat.boss === this) this.app.combat.boss = null; this.awake = false; this.alive = true; this.fights = 0; this.hands.still(); this.keepers.clear(); this.friends_.stop();
+    const F = this.app.prog.flags; if (this.S.done) this.leave(); else if (this.S.small) this.toSmall(); else if (F.kingDown) this.toKnees(); else this.toSeat(); this.ease(99, 1); this.place(0.016); this.quill.snap();
   }
   leave() { this.go('gone'); this.show(false); }
   show(on) { for (const o of [this.m.root, this.book.root, this.quill.root, this.heart.root]) o.visible = on; }
   toSeat() { this.show(true); this.go('sit'); this.phase = 1; this.hp = this.maxHp; this.poise = POISE; this.bookAt = 'lap'; this.heartAt = 'lamp'; this.book.want = 1; this.seat(); }
   toKnees() { this.show(true); this.go('knees'); this.hp = 0; this.phase = 3; this.pos.set(this.C.x, 0, this.C.z + KNEES); this.yaw = 0; this.alt = 0; this.bookAt = 'floor'; this.heartAt = 'hands'; this.quill.root.visible = false; }
+  // there was only somebody small in there; one page of his book is left
+  toSmall() { this.toKnees(); this.end.settle(); this.go('small'); }
   seat() { const s = this.C.seats[3]; this.pos.set(s.x, 0, s.z + 0.25); this.alt = s.y - 0.36 - this.gy; this.yaw = 0; this.vel.set(0, 0, 0); }
   go(s) { this.state = s; this.st = 0; this.did = false; this.n = 0; this.hideMarks(); }
   rest(T) { this.go('tired'); this.T = T; }
@@ -75,7 +80,7 @@ export class King {
   // how he carries his things in each part of the fight
   dress() { const ph = this.phase; this.bookAt = ph === 1 ? 'read' : ph === 2 ? 'side' : 'floor'; this.book.want = ph === 2 ? 0 : 1; this.heartAt = ph === 3 ? 'hands' : 'chest'; this.quill.root.visible = true; }
   // Sprig fell: he sits down again and goes on writing, but what has been won is won
-  reset() { if (this.state === 'gone' || this.state === 'knees' || this.state === 'sit') return; this.awake = false; this.clearAttack(); this.setWall(0); this.hands.stop(); this.keepers.clear(); this.echo.hide(); this.friends_.stop(); if (this.bind) { for (const q of this.bind) q.s.dispose(); this.bind = null; } this.wants = false; this.app.player.lock = 0; if (this.app.combat.boss === this) this.app.combat.boss = null; this.app.hud.boss(null); this.toSeat(); this.ease(99, 1); }
+  reset() { if (this.state === 'gone' || this.state === 'knees' || this.state === 'small' || this.state === 'sit') return; this.awake = false; this.clearAttack(); this.setWall(0); this.hands.stop(); this.keepers.clear(); this.echo.hide(); this.friends_.stop(); if (this.bind) { for (const q of this.bind) q.s.dispose(); this.bind = null; } this.wants = false; this.app.player.lock = 0; if (this.app.combat.boss === this) this.app.combat.boss = null; this.app.hud.boss(null); this.toSeat(); this.ease(99, 1); }
   clearAttack() { this.hideMarks(); for (const r of this.rings) this.dropRing(r); for (const l of this.lines) l.s.dispose(); for (const d of this.darts) d.s.mode = 'fall'; this.rings = []; this.lines = []; this.darts = []; this.spikes = []; this.nibs.count = 0; if (this.pool) { inkOf(this.app).drop(this.pool, 0.4); this.pool = null; } if (this.echo) this.echo.stop(); this.pullK = 0; if (this.scribe) { this.scribe.dispose(); this.scribe = null; } }
   hideMarks() { this.mark.visible = false; for (const s of this.strips) s.visible = false; }
 
@@ -120,7 +125,7 @@ export class King {
   dmg(kind) { return Math.round(ATTACK[kind] * (this.phase >= 3 ? 1.1 : 1)); }
   hurtHero(kind, from, knock = 8, shake = 0.25) { const P = this.app.player; if (P.mode === 'ko') return false; const ok = P.hurt(this.dmg(kind), from, knock); if (ok) this.app.cam.shake(shake); return ok === true; }
   targets() {
-    const p = this.proxy; p.t = this.t; p.state = this.state === 'film' || this.state === 'knees' ? 'dying' : ''; p.pos.set(this.pos.x, this.gy + Math.max(0, this.alt), this.pos.z); p.alive = this.hittable; p.r = this.r; p.top = this.top;
+    const p = this.proxy; p.t = this.t; p.state = this.state === 'film' || this.state === 'knees' || this.state === 'small' ? 'dying' : ''; p.pos.set(this.pos.x, this.gy + Math.max(0, this.alt), this.pos.z); p.alive = this.hittable; p.r = this.r; p.top = this.top;
     const L = [p]; for (const d of this.darts) if (d.state === 'fly') L.push(d.proxy); return this.keepers.targets(L);
   }
 
@@ -170,7 +175,7 @@ export class King {
     const q = this.quill, Q = this.quillAt; if (Q) q.to(Q.p, Q.d, Q.k || 16); else if (this.heartAt === 'hands' || (this.state === 'film' && this.bookAt === 'side')) { m.body.localToWorld(_a.set(-1.75, 3.1 + Math.sin(t * 1.3) * 0.12, -0.9)); up.set(-Math.cos(this.yaw) * 0.18 - Math.sin(this.yaw) * 0.12, 1, Math.sin(this.yaw) * 0.18 - Math.cos(this.yaw) * 0.12).normalize(); q.to(_a, up, 9); } else if (lap || this.bookAt === 'read' && this.penOn !== false) { const w = Math.sin(t * 0.9); b.localToWorld(_a.set(PAGE.w * (0.5 + w * 0.32), 0.24, -0.35 + Math.sin(t * 0.21) * 0.4 + Math.sin(t * 13) * 0.02)); up.set(0.25 + Math.sin(t * 13) * 0.05, 1, 0.35).applyQuaternion(b.quaternion); q.to(_a, up, 14); } else { hand.getWorldPosition(_a); _a.y -= 0.1; up.set(Math.sin(this.yaw) * 0.25, 1, Math.cos(this.yaw) * 0.25); q.to(_a.addScaledVector(up, 0.1), up, 12); } q.update(dt); this.quillAt = null;
     // the Heart: a lamp over his book, a glow in his chest, or held in both hands
     const H = this.heart, h = this.heartP, o = this.heartAt; let sc = 0.34; if (o === 'lamp') { h.set(this.pos.x - 1.9, this.gy + this.alt + 5.6 + Math.sin(t * 0.8) * 0.12, this.pos.z + 0.9); } else if (o === 'chest') { m.body.localToWorld(h.set(0, 3.06, 0.5)); sc = 0.115; } else if (o === 'hands') { m.body.localToWorld(h.set(0, 2.75, 0.92)); sc = 0.3; } else sc = this.heartK;
-    if (o !== 'free') { const e = this.heartSnap ? 1 : 1 - Math.exp(-(o === 'lamp' ? 4 : 20) * Math.max(dt, 1e-3)); H.root.position.lerp(h, e); this.heartSnap = false; } this.heartS = damp(this.heartS ?? sc, sc, 5, dt); H.root.scale.setScalar(this.heartS); H.update(dt);
+    if (o !== 'free') { const e = this.heartSnap ? 1 : 1 - Math.exp(-(o === 'lamp' ? 4 : 20) * Math.max(dt, 1e-3)); H.root.position.lerp(h, e); this.heartSnap = false; } this.heartS = damp(this.heartS ?? sc, sc, 5, dt); H.root.scale.setScalar(this.heartS); H.update(dt); if (H.root.visible) lamp(H.root.position, 3.4 + this.heartS * 15, '#d2ff7e', 1.5);
   }
 
   // ---------- his words ----------
@@ -250,5 +255,5 @@ export class King {
     for (const g of this.echo.list) { g.wear('echo'); r.compileAsync(g.root, cam, sc).catch(no); g.wear('friend'); r.compileAsync(g.root, cam, sc).catch(no); } for (const q of this.keepers.all) r.compileAsync(q.rig.root, cam, sc).catch(no); r.compileAsync(this.nibs, cam, sc).catch(no); r.setRenderTarget(rt);
   }
   // ---------- on his knees ----------
-  get talker() { return this.state === 'knees' && this.d < 5 ? (this.who || (this.who = { id: 'king', name: 'him the ribbon', verb: 'Show', pos: new V(), use: () => { this.shown = true; } })) : null; }
+  get talker() { return this.state === 'small' ? this.end.target : this.state === 'knees' && this.d < 5 ? (this.who || (this.who = { id: 'king', name: 'him the ribbon', verb: 'Show', pos: new V(), use: () => { this.shown = true; } })) : null; }
 }

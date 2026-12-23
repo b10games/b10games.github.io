@@ -58,13 +58,20 @@ export const U = {
   uSee: { value: 0 },          // 1 while somebody is playing (then leaves in front of the camera dissolve), 0 in films
   uWind: { value: 1 },
   uNight: { value: 0 },
-  uLod: { value: new THREE.Vector4(140, 1350, 18, 0) }   // near, far, blend band, unused
+  uLod: { value: new THREE.Vector4(140, 1350, 18, 0) },   // near, far, blend band, unused
+  uLamp: { value: new THREE.Vector4(0, 0, 0, 0) },        // one small light that is carried about: where it is, how far it reaches (0: there is none)
+  uLampCol: { value: new THREE.Color(0, 0, 0) }
 };
+// The one small moving light of the world (the Heart in somebody's arms, say). Whoever carries it says so every frame; if
+// there are two, the stronger one wins. lampOff() at the start of each frame.
+let lampK = 0; const _lc = new THREE.Color();
+export function lampOff() { lampK = 0; U.uLamp.value.w = 0; }
+export function lamp(p, reach, color, k = 1) { if (k <= 0 || k < lampK) return; lampK = k; U.uLamp.value.set(p.x, p.y, p.z, reach); U.uLampCol.value.copy(_lc.set(color)).multiplyScalar(k); }
 
 // GLSL shared by world shaders: noise, the Gloom, the healing waves and the haze
 export const GLSL_COMMON = /* glsl */`
 uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uFogCol; uniform vec3 uFogSun; uniform vec4 uFog;
-uniform vec4 uCorr[${NCORR}]; uniform vec4 uHeal[${NCORR}]; uniform vec3 uPlayer; uniform float uSee; uniform float uWind; uniform float uNight; uniform vec4 uLod;
+uniform vec4 uCorr[${NCORR}]; uniform vec4 uHeal[${NCORR}]; uniform vec3 uPlayer; uniform float uSee; uniform float uWind; uniform float uNight; uniform vec4 uLod; uniform vec4 uLamp; uniform vec3 uLampCol;
 float tt_hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float tt_noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
   return mix(mix(tt_hash(i), tt_hash(i + vec2(1., 0.)), u.x), mix(tt_hash(i + vec2(0., 1.)), tt_hash(i + vec2(1., 1.)), u.x), u.y); }
@@ -238,6 +245,9 @@ export function patchWorld(sh, o) {
   if (o.glowCorr) emi += 'totalEmissiveRadiance += vec3(0.7, 0.15, 0.95) * ttC * 0.6;';
   if (o.glow) emi += 'totalEmissiveRadiance += diffuseColor.rgb * vGlow * (1.6 + uNight * 2.2);';
   if (o.rim) emi += `{ float fr = pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.); totalEmissiveRadiance += (uSunCol * 0.1 + vec3(0.25, 0.3, 0.4)) * fr * ${o.rim.toFixed(2)}; }`;
+  // (the light somebody carries: soft, and gone at the end of its reach)
+  emi += `if (uLamp.w > 0.) { vec3 lv = uLamp.xyz - vWP; float lr = length(lv); if (lr < uLamp.w) { float la = 1. - lr / uLamp.w;
+    totalEmissiveRadiance += diffuseColor.rgb * uLampCol * la * la / (1. + lr * lr * 0.22) * saturate((dot(normal, normalize((viewMatrix * vec4(lv, 0.)).xyz)) + 0.45) / 1.45); } }`;
   fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + emi);
   // (light thrown back from the ground and trees round it: for big things that stand in their own shadow)
   if (o.bounce) fs = fs.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= ' + (1 + o.bounce).toFixed(2) + ';');

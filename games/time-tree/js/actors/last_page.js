@@ -2,7 +2,7 @@
 // The right side has always been empty, because he shut the book there. In the light of the Heart something comes out on
 // it that nobody wrote: a seed that falls, a sprout, two leaves, a ring that ends where it began.
 import { THREE, U, GLSL_COMMON, clamp, lerp, TAU } from '../core/engine.js';
-import { PAGE, hump, SKYC } from './king_book.js';
+import { PAGE, hump, SKYC, paperMat } from './king_book.js';
 
 const PI = Math.PI, W = 896, H = 1190, FONT = 'px Georgia, "Times New Roman", serif';
 const LEFT = [['The last evening', 1.16, 1], ['The sun goes down behind the sea.', 0.8], ['The leaves let go, all of them.', 0.8], ['The light in the hollow goes out.', 0.8], ['I have seen it. I will not look.', 0.8], ['And then', 1.1, 2]];
@@ -77,5 +77,18 @@ export class LastPage {
   show(left, right) { this.m[0].visible = !!left; this.m[1].visible = !!right; }
   // k: how much of the picture has come out; light: how near the Heart is
   set(k, light) { this.k = k; this.light = light; for (const m of this.m) { m.material.uniforms.uK.value = k * 1.06; m.material.uniforms.uLight.value = light; } }
-  dispose() { for (const m of this.m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } }
+  // the sheet that somebody carries over: on the one side an evening like any other, on the other side the last one.
+  // k: 0 it lies on the right .. 1 it lies on the left (null: there is none). Gives back where a point u (0 the spine .. 1 its edge) of it is
+  turn(k, u = 0.8) {
+    if (k === null) { if (this.sheet) this.sheet.visible = false; return null; } if (!this.sheet) this.fold();
+    const n = this.sn, W = PAGE.w, H = PAGE.h, e = k * k * (3 - 2 * k), th = e * Math.PI, bend = Math.sin(th) * 0.95, [A, B] = this.sg, P = A.attributes.position.array, N = A.attributes.normal.array, M = B.attributes.normal.array, out = this._at || (this._at = new THREE.Vector3()); let x = 0, y = 0.085, q = 0, px = 0, py = y;
+    for (let i = 0; i <= n; i++) { const a = th + bend * (i / n - 0.45); if (i) { x += Math.cos(a) * W / n; y += Math.max(-0.03, Math.sin(a)) * W / n; } const yy = Math.max(0.048 + hump(clamp(Math.abs(x) / W, 0, 1)), y); if (i / n <= u) { px = x; py = yy; } for (const z of [-1, 1]) { P[q] = x; P[q + 1] = yy; P[q + 2] = z * H * 0.496; N[q] = -Math.sin(a); N[q + 1] = Math.cos(a); N[q + 2] = 0; M[q] = Math.sin(a); M[q + 1] = -Math.cos(a); M[q + 2] = 0; q += 3; } }
+    A.attributes.position.needsUpdate = A.attributes.normal.needsUpdate = B.attributes.normal.needsUpdate = true; this.sheet.visible = true; return out.set(px, py, 0);
+  }
+  fold() {
+    const n = this.sn = 14, c = (n + 1) * 2, pos = new THREE.BufferAttribute(new Float32Array(c * 3), 3).setUsage(THREE.DynamicDrawUsage), I = [], ua = [], ub = [], cell = []; for (let i = 0; i <= n; i++) for (const z of [0, 1]) { ua.push(i / n, 1 - z); ub.push(1 - i / n, 1 - z); cell.push(7); } for (let i = 0; i < n; i++) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    this.sg = [ua, ub].map(uv => { const g = new THREE.BufferGeometry(); g.setAttribute('position', pos); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(c * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('cell', new THREE.Float32BufferAttribute(cell, 1)); g.setIndex(I); return g; });
+    const front = paperMat(false), back = this.m[0].material.clone(); front.side = THREE.FrontSide; back.side = THREE.BackSide; back.uniforms = this.m[0].material.uniforms; const G = this.sheet = new THREE.Group(); [front, back].forEach((mt, i) => { const m = new THREE.Mesh(this.sg[i], mt); m.frustumCulled = false; G.add(m); }); this.book.root.add(G);
+  }
+  dispose() { if (this.sheet) this.sheet.removeFromParent(); for (const m of this.m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } }
 }
