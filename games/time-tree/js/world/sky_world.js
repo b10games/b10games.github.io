@@ -145,6 +145,7 @@ export class SkyEra {
     await frame();
     // the places
     progress(0.46, 'Growing the young Time Tree');
+    this.wild = scene.children.slice();      // (what was here before anybody was: stone, water and sky. game/first_morning.js)
     this.tree = buildYoungTree(scene, cols, TREE.x, TREE.z);
     { const h = this.tree.top - this.tree.gy; this.titleView = { r: 230, y: h * 0.8 + 24, look: h * 0.55 }; }
     this.portal = buildPortal(scene, cols, DOOR.x, DOOR.z, T.height(DOOR.x, DOOR.z) - 0.25, DOOR.face, { stone: '#e2dccb', stone2: '#f2ecdc', bark: '#a88a6a', barkDark: '#7a5e44' });
@@ -174,7 +175,7 @@ export class SkyEra {
     progress(0.56, 'Planting the islands');
     this.flora = new Flora(scene, T, skyRules, cfg, { kinds: SKY_KINDS });
     await this.flora.prebuild(new THREE.Vector3(this.spawn.x, 0, this.spawn.z), p => progress(0.56 + p * 0.3, 'Planting the islands'));
-    this.grass = new Grass(scene, T, skyRules, cfg);
+    this.grass = new Grass(scene, T, skyRules, cfg); this.wild.push(this.grass.short, this.grass.tall); for (const k in this.flora.meshes) { const M = this.flora.meshes[k]; this.wild.push(M.near); if (M.far) this.wild.push(M.far); }
     // the map's picture of the heights and colours (worked out a slice at a time)
     progress(0.88, 'Drawing the sky charts');
     await this.bakeMap();
@@ -195,8 +196,8 @@ export class SkyEra {
       // round crowns of trees on top
       for (let k = 0; k < Math.round(r / 12); k++) { const aa = R() * TAU, uu = Math.sqrt(R()) * 0.8, x = I.x + Math.cos(aa) * I.r * uu, z = I.z + Math.sin(aa) * I.r * uu, h = T.topOf(I, x, z, uu), s = 4 + R() * 6; const g = blobGeo(s, k + i * 31, 0, 0.3, 0.8, 1.4); g.translate(x, h + s * 0.9, z); tint(g, R() < 0.25 ? '#ffe6a0' : R() < 0.4 ? '#ffd3ea' : '#5fb04c'); tree.push(g); }
     }
-    const top = new THREE.Mesh(merge(tops), worldMat({ vc: true, terrain: false, wrap: 0.3 })), under = new THREE.Mesh(merge(unders), worldMat({ vc: true, wrap: 0.45 })), crowns = new THREE.Mesh(merge(tree), worldMat({ vc: true, wrap: 0.6, leaf: true }));
-    for (const m of [top, under, crowns]) { m.frustumCulled = false; this.scene.add(m); }
+    const top = new THREE.Mesh(merge(tops), worldMat({ vc: true, terrain: false, wrap: 0.3, dawn: true })), under = new THREE.Mesh(merge(unders), worldMat({ vc: true, wrap: 0.45 })), crowns = new THREE.Mesh(merge(tree), worldMat({ vc: true, wrap: 0.6, leaf: true }));
+    for (const m of [top, under, crowns]) { m.frustumCulled = false; this.scene.add(m); } this.farWoods = crowns;
   }
   // the columns of rising air: a faint spiral, and motes drifting up
   buildDrafts(fx) {
@@ -349,6 +350,7 @@ export class SkyEra {
   isSafe(x, z) { const h = T.islandAt(x, z); return !!h && h.u < 0.86; }
   // what drifts in the air here
   ambience(x, z, night) {
+    if (this.quiet) return { motes: 0, fireflies: 0, leaves: 0, petals: 0, gloom: 0, autumn: false, quiet: true, windX: 1.2, windZ: 0.3 };      // (the first morning: nothing lives here yet)
     const h = T.islandAt(x, z), id = h ? h.I.region : 'sky', gloom = this.corrAt(x, z);
     const g = h ? T.growth(x, z, T.topOf(h.I, x, z, h.u), 1) : null;
     return {

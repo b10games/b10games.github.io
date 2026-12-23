@@ -60,7 +60,8 @@ export const U = {
   uNight: { value: 0 },
   uLod: { value: new THREE.Vector4(140, 1350, 18, 0) },   // near, far, blend band, unused
   uLamp: { value: new THREE.Vector4(0, 0, 0, 0) },        // one small light that is carried about: where it is, how far it reaches (0: there is none)
-  uLampCol: { value: new THREE.Color(0, 0, 0) }
+  uLampCol: { value: new THREE.Color(0, 0, 0) },
+  uDawn: { value: new THREE.Vector4(0, 0, 0, 0) }         // the first morning of all: green from here (x, z) out to this far; w 1 = beyond that nothing has ever grown (0: an ordinary day)
 };
 // The one small moving light of the world (the Heart in somebody's arms, say). Whoever carries it says so every frame; if
 // there are two, the stronger one wins. lampOff() at the start of each frame.
@@ -71,7 +72,7 @@ export function lamp(p, reach, color, k = 1) { if (k <= 0 || k < lampK) return; 
 // GLSL shared by world shaders: noise, the Gloom, the healing waves and the haze
 export const GLSL_COMMON = /* glsl */`
 uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uFogCol; uniform vec3 uFogSun; uniform vec4 uFog;
-uniform vec4 uCorr[${NCORR}]; uniform vec4 uHeal[${NCORR}]; uniform vec3 uPlayer; uniform float uSee; uniform float uWind; uniform float uNight; uniform vec4 uLod; uniform vec4 uLamp; uniform vec3 uLampCol;
+uniform vec4 uCorr[${NCORR}]; uniform vec4 uHeal[${NCORR}]; uniform vec3 uPlayer; uniform float uSee; uniform float uWind; uniform float uNight; uniform vec4 uLod; uniform vec4 uLamp; uniform vec3 uLampCol; uniform vec4 uDawn;
 float tt_hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float tt_noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
   return mix(mix(tt_hash(i), tt_hash(i + vec2(1., 0.)), u.x), mix(tt_hash(i + vec2(0., 1.)), tt_hash(i + vec2(1., 1.)), u.x), u.y); }
@@ -88,6 +89,9 @@ float tt_corr(vec2 p){
   }
   return c;
 }
+// how much has grown here (1; less only in the film of the first morning), and the bright edge of what grows
+float tt_dawn(vec2 p){ if (uDawn.w <= 0.) return 1.; float d = length(p - uDawn.xy) + (tt_noise(p * 0.09) - 0.5) * min(18., uDawn.z * 0.5) + (tt_noise(p * 1.3) - 0.5) * min(1.6, uDawn.z * 0.35); return 1. - uDawn.w * smoothstep(uDawn.z * 0.88 - 0.3, uDawn.z, d); }
+float tt_dawnrim(vec2 p){ if (uDawn.w <= 0. || uDawn.z <= 0.) return 0.; float k = tt_dawn(p), q = k * (1. - k) * 4.; q *= q * q; return uDawn.w * (q * 0.28 + q * q * q * q); }
 // the bright front of a healing wave
 float tt_rim(vec2 p){
   float g = 0., wob = tt_noise(p * 0.031) - 0.5;
@@ -137,7 +141,7 @@ export function worldMat(o = {}) {
     depthWrite: o.depthWrite ?? true
   });
   if (o.map) m.map = o.map;
-  const key = ['wind', 'windH', 'corr', 'shrink', 'leaf', 'wrap', 'terrain', 'grass', 'grassH', 'grassBend', 'glowCorr', 'water', 'crown', 'glow', 'fade', 'rim', 'bounce', 'see'].map(k => k + ':' + (o[k] ?? '')).join('|');
+  const key = ['wind', 'windH', 'corr', 'shrink', 'leaf', 'wrap', 'terrain', 'grass', 'grassH', 'grassBend', 'glowCorr', 'water', 'crown', 'glow', 'fade', 'rim', 'bounce', 'see', 'dawn', 'eshade'].map(k => k + ':' + (o[k] ?? '')).join('|');
   m.customProgramCacheKey = () => 'tt|' + key;
   m.onBeforeCompile = (sh) => patchWorld(sh, o);
   m.userData.tt = o;
@@ -171,6 +175,7 @@ export function patchWorld(sh, o) {
       transformed.z += sw * hk * ${(o.wind * 0.6).toFixed(3)} * (1. - vCorr * 0.7); }`;
   if (o.shrink !== undefined) pre += `transformed = mix(transformed, transformed * vec3(${o.shrink.toFixed(3)}, ${o.shrink.toFixed(3)}, ${o.shrink.toFixed(3)}), vCorr);`;
   if (o.crown) pre += 'transformed = mix(transformed, anchor.xyz, vCorr * 0.62 * anchor.w);';
+  if (o.corr === 'inst' && !o.grass) pre += 'if (uDawn.w > 0.) { float gr = tt_dawn(ttIP.xz); transformed *= vec3(gr * gr, gr, gr * gr); }';
   if (o.terrain) pre += 'vRock = rock;';
   if (o.glow) pre += 'vGlow = glow;';
   if (o.grass) {
@@ -190,7 +195,7 @@ export function patchWorld(sh, o) {
       float gpush = (1. - smoothstep(0.25, 1.5, gdd)) * step(abs(gw.y - uPlayer.y), 2.5);
       gw.xz += gdp / max(gdd, 0.001) * gpush * ghk * 0.6; gw.y -= gpush * ghk * 0.3;
       float gfd = length(ttIP.xz - cameraPosition.xz);
-      float gfk = (1. - smoothstep(uLod.w * 0.7, uLod.w, gfd));
+      float gfk = (1. - smoothstep(uLod.w * 0.7, uLod.w, gfd)) * tt_dawn(ttIP.xz);
       // (and close to the camera, when it is down in the grass: nobody plays with a face full of straw)
       gfk *= smoothstep(1.2, 3., length(ttIP + vec3(0., 0.6, 0.) - cameraPosition));
       gw = mix(ttIP, gw, gfk);
@@ -229,7 +234,9 @@ export function patchWorld(sh, o) {
       rc *= 0.75 + 0.5 * tt_noise(p * 0.8 + vWP.y * 0.25);
       float snowy = smoothstep(400., 470., vWP.y + n * 50.);
       rc = mix(rc, vec3(0.93, 0.95, 1.0), snowy * 0.85);
-      diffuseColor.rgb = mix(diffuseColor.rgb, rc, smoothstep(0.3, 0.7, vRock + (n - 0.5) * 0.4)); }`;
+      diffuseColor.rgb = mix(diffuseColor.rgb, rc, smoothstep(0.3, 0.7, vRock + (n - 0.5) * 0.4));
+      diffuseColor.rgb = mix(rc * vec3(1.02, 0.94, 0.9) * (0.7 + 0.45 * n), diffuseColor.rgb, tt_dawn(p)); }`;
+  else if (o.dawn) col += 'diffuseColor.rgb = mix(vec3(0.42, 0.37, 0.35), diffuseColor.rgb, tt_dawn(vWP.xz));';
   if (o.leaf) col += `
     { vec3 q = vWP * 1.35; float ln = tt_noise(q.xy + q.z * 0.7) * 0.55 + tt_noise(q.zy * 1.9 - q.x * 0.4) * 0.45;
       diffuseColor.rgb *= 0.78 + ln * 0.42 + smoothstep(0.72, 0.95, ln) * 0.18; }`;
@@ -237,7 +244,10 @@ export function patchWorld(sh, o) {
   else if (o.corr) col += 'float ttC = vCorr; diffuseColor.rgb = tt_corrupt(diffuseColor.rgb, ttC);';
   fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n' + col);
   let emi = '';
+  // (what glows a little of itself keeps its colours and its shape in the dark: brighter on top, darker below)
+  if (o.eshade) emi += 'totalEmissiveRadiance *= diffuseColor.rgb * 1.5 * (0.3 + 0.7 * smoothstep(-0.7, 1., (vec4(normal, 0.) * viewMatrix).y));';
   if (o.corr) emi += 'totalEmissiveRadiance += vec3(0.55, 1.0, 0.42) * tt_rim(vWP.xz) * 1.6;';
+  if (o.terrain) emi += 'totalEmissiveRadiance += vec3(1.0, 0.66, 0.16) * tt_dawnrim(vWP.xz) * 1.1;';
   if (o.terrain && o.corr) emi += `
     { vec2 p = vWP.xz; float v1 = abs(tt_noise(p * 0.055) - 0.5), v2 = abs(tt_noise(p * 0.13 + 4.0) - 0.5);
       float vein = (smoothstep(0.018, 0.0, v1) + smoothstep(0.012, 0.0, v2) * 0.5) * smoothstep(0.45, 0.95, ttC);

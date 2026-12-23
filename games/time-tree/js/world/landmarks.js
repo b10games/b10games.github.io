@@ -13,8 +13,9 @@ export function paint(g, a, b, f = 0.3, seed = 1) {
   return g;
 }
 // a trunk with deep vertical grooves and a twist
-export function barkTrunk(pts, seg, grooves, depth, twist) {
-  const g = tubeGeo(pts, seg), p = g.attributes.position;
+// (roll: for one that bends this way and that)
+export function barkTrunk(pts, seg, grooves, depth, twist, roll) {
+  const g = tubeGeo(pts, seg, roll), p = g.attributes.position;
   const n = pts.length, ring = seg + 1;
   for (let i = 0; i < n; i++) {
     const c = new V3(pts[i][0], pts[i][1], pts[i][2]);
@@ -107,7 +108,7 @@ export function buildTimeTree(scene, cols, x, z, gy) {
   bark.position.set(x, gy, z); bark.castShadow = true; bark.receiveShadow = true; scene.add(bark);
   const sickM = sick.length ? new THREE.Mesh(merge(sick), worldMat({ vc: true, wrap: 0.6, emissive: '#3a0f5a', ei: 0.6 })) : null;
   if (sickM) { sickM.position.set(x, gy, z); sickM.castShadow = true; scene.add(sickM); }
-  const goldM = gold.length ? new THREE.Mesh(merge(gold), worldMat({ vc: true, wrap: 0.6, leaf: true, emissive: '#ffb020', ei: 0.35 })) : null;
+  const goldM = gold.length ? new THREE.Mesh(merge(gold), worldMat({ vc: true, wrap: 0.6, leaf: true, emissive: '#ffd070', ei: 0.4, eshade: true })) : null;
   if (goldM) { goldM.position.set(x, gy, z); goldM.castShadow = true; scene.add(goldM); }
   // the hollow's glow: a ring of light round the mouth and a soft light deep inside (violet while the Heart is gone)
   const rg = new THREE.TorusGeometry(6.3, 0.42, 8, 56); rg.rotateX(-Math.PI / 2); rg.translate(0, 2.75, 0); rg.applyMatrix4(bm);

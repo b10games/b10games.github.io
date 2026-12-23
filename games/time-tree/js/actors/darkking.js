@@ -5,6 +5,7 @@
 import { THREE, worldMat, glowMat, tubeGeo, blobGeo, tint, merge, clamp, lerp, damp, TAU } from '../core/engine.js';
 import { leafGeo } from './bean.js';
 import { HoodRibbon } from './ribbonwear.js';
+export { HeartGem } from '../world/heart.js';
 
 const V = THREE.Vector3;
 export const REST = { on: 0, lx: 0, lz: 0.12, lh: 0, rx: 0, rz: 0.12, rh: 0, lean: 0, roll: 0, spin: 0, sink: 0, flare: 0, twist: 0, sit: 0, headP: 0, headY: 0, lid: 0, ruffle: 0 };
@@ -152,22 +153,3 @@ DarkKing.prototype.drape = function (on) {
   A.needsUpdate = true; g.computeVertexNormals(); this.lining.scale.set(1 + fl * 1.2, 1, 1 + fl * 1.2); this.lining.position.set(dx, fl * 0.8, dz + si * 1.3); this.lining.visible = si < 0.5;
 };
 
-// The Heart of the Time Tree: a green-gold jewel of light with two rings of gold turning round it
-export class HeartGem {
-  constructor() {
-    const g = this.root = new THREE.Group();
-    this.core = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), glowMat('#d8ff8a', { k: 3.2 })); g.add(this.core);
-    this.shell = new THREE.Mesh(new THREE.IcosahedronGeometry(1.35, 0), glowMat('#7dff6a', { k: 1.2, add: true, opacity: 0.5 })); g.add(this.shell);
-    this.rings = [];
-    for (let i = 0; i < 2; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(2.0 + i * 0.35, 0.06, 6, 64), glowMat('#ffd76a', { k: 2.4 })); r.rotation.x = i ? 1.1 : -0.5; g.add(r); this.rings.push(r); }
-    this.halo = new THREE.Mesh(new THREE.SphereGeometry(2.2, 20, 14), glowMat('#b6ff6a', { k: 0.6, add: true, opacity: 0.2 })); g.add(this.halo);
-    this.t = 0; this.dim = 0;
-  }
-  update(dt) {
-    this.t += dt; const t = this.t;
-    const beat = 1 + Math.pow(Math.max(0, Math.sin(t * 2.6)), 8) * 0.12;
-    this.core.scale.setScalar(beat); this.core.rotation.y += dt * 0.4; this.shell.rotation.y -= dt * 0.25; this.shell.rotation.x += dt * 0.15;
-    this.rings[0].rotation.z += dt * 0.7; this.rings[1].rotation.z -= dt * 0.5; this.rings[1].rotation.y += dt * 0.3;
-    this.halo.scale.setScalar(1 + Math.sin(t * 2.6) * 0.04);
-  }
-}

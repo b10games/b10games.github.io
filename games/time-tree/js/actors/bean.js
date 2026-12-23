@@ -81,7 +81,7 @@ export class BeanRig {
     this.sprout = new THREE.Group(); this.sprout.position.set(0, 1.09, -0.01); this.body.add(this.sprout);
     const leafM = worldMat({ color: o.leaf || '#5fc04a', double: true, wrap: 0.6, leaf: true, rim: 0.6 });
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.02, 0.16, 6), leafM); stem.position.y = 0.07; this.sprout.add(stem);
-    for (const s of [-1, 1]) { const l = new THREE.Mesh(leafGeo(0.22, 0.075, 0.3, 0.15), leafM); l.position.y = 0.14; l.rotation.set(0.15, s > 0 ? 0 : Math.PI, s * -0.95); l.castShadow = true; this.sprout.add(l); }
+    for (const s of [-1, 1]) { const l = new THREE.Mesh(leafGeo(0.22, 0.075, 0.3, 0.15), leafM); l.position.y = 0.14; l.rotation.set(0.15, 0, s * -0.95); l.castShadow = true; this.sprout.add(l); }
     // scarf: a ring round the middle and a tail that swings behind (simulated as a little chain)
     const scarfM = worldMat({ color: o.scarf || '#e8473f', double: true, wrap: 0.6, rim: 0.8 });
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.405, 0.055, 8, 28), scarfM); ring.rotation.x = Math.PI / 2; ring.position.y = 0.52; ring.scale.set(1.02, 1.0, 1.2); ring.castShadow = true;

@@ -503,7 +503,7 @@ class Ambience {
       this.level('amb_water', k * clamp(wN / 6, 0, 1) * (still ? 0.03 : end ? 0.2 : 0.5), pan);
       this.level('amb_fall', k * clamp(1 - fd / 260, 0, 1) * 0.8, F ? this.panOf(F.x, F.z) : 0);
       const city = E.id === 'city';
-      this.level('amb_crickets', k * night * (1 - (env.gloom || 0)) * 0.13 * (city ? clamp((env.leaves || 0) * 2, 0, 1) : 1));
+      this.level('amb_crickets', E.quiet ? 0 : k * night * (1 - (env.gloom || 0)) * 0.13 * (city ? clamp((env.leaves || 0) * 2, 0, 1) : 1));
       this.level('amb_city', city ? k * (0.32 + alt * 0.12) * (1 - (env.leaves || 0) * 0.8) : 0);
       this.city = city;
       this.level('amb_gloom', k * clamp((env.gloom || 0) * 1.3, 0, 1) * 0.55);
@@ -513,7 +513,7 @@ class Ambience {
     // birds by day, the odd owl at night (somewhere around, not too close)
     if (this.birdT <= 0) {
       this.birdT = 1.5 + Math.random() * 4.5;
-      if (!(E.id === 'end' && !(app.prog.end && app.prog.end.done)) && (this.night || 0) < 0.4 && (this.gloom || 0) < 0.3 && (!this.city || (this.leaves || 0) > 0.2)) { const a = Math.random() * Math.PI * 2, r = 18 + Math.random() * 40; A.play('bird', { at: { x: P.x + Math.cos(a) * r, y: Math.max(E.T.height(P.x, P.z), P.y - 6) + 8 + Math.random() * 10, z: P.z + Math.sin(a) * r }, vol: (this.k || 1) * (0.6 + (this.leaves || 0) * 0.6), bus: A.amb }); }
+      if (!(E.id === 'end' && !(app.prog.end && app.prog.end.done)) && !E.quiet && (this.night || 0) < 0.4 && (this.gloom || 0) < 0.3 && (!this.city || (this.leaves || 0) > 0.2)) { const a = Math.random() * Math.PI * 2, r = 18 + Math.random() * 40; A.play('bird', { at: { x: P.x + Math.cos(a) * r, y: Math.max(E.T.height(P.x, P.z), P.y - 6) + 8 + Math.random() * 10, z: P.z + Math.sin(a) * r }, vol: (this.k || 1) * (0.6 + (this.leaves || 0) * 0.6), bus: A.amb }); }
     }
     // flying cars going over (Neon City)
     this.carT -= dt;

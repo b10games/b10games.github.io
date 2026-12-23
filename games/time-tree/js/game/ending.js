@@ -3,7 +3,7 @@
 // does), and what is on it is not an end (pageFilm). Then he can say the word he never could, six times (goodbyeFilm), and
 // the two of them sit on the shore by the Last Door and watch the sun go down for the first time (sunsetFilm). What
 // happens after that is homecoming.js.
-import { THREE, clamp, lerp, damp, smooth, TAU, rand, tubeGeo, glowMat, merge, lamp } from '../core/engine.js';
+import { THREE, clamp, lerp, damp, smooth, rand, lamp } from '../core/engine.js';
 import { Cinema } from './cinema.js';
 import * as T from '../world/end_terrain.js';
 import { OldOrin, OLD } from '../actors/orin_old.js';
@@ -11,8 +11,9 @@ import { Fall, SEAT } from '../actors/king_fall.js';
 import { LastPage } from '../actors/last_page.js';
 import { PAGE } from '../actors/king_book.js';
 import { PaperBird } from './keeping.js';
-import { sixAt, glowMatOf, KeeperStars } from '../world/keeper_stars.js';
+import { sixAt, KeeperStars } from '../world/keeper_stars.js';
 import { inkBurst, inkToGold, inkOf } from '../world/ink.js';
+import { LastSeed, flight } from './last_seed.js';
 import { homecoming } from './homecoming.js';
 
 const V = THREE.Vector3, PI = Math.PI, v3 = (x, y, z) => new V(x, y, z), _a = new V(), _b = new V(), _c = new V(), two = (x, y, z) => [v3(-x, y, z), v3(x, y, z)];
@@ -37,27 +38,6 @@ export function words(app, talk, list) {
 }
 // (called every frame of a film)
 export function speak(app, talk, dt, O) { const on = talk.t > 0; if (on) talk.t -= dt; if (O) O.talk = damp(O.talk, on && talk.who === 'old' ? 1 : 0, 9, dt); }
-
-// ---------- the seed ----------
-// a small golden thing with a light round it that can be seen from very far away
-export class LastSeed {
-  constructor(scene) {
-    const g = this.root = new THREE.Group(), prof = []; for (let i = 0; i <= 14; i++) { const t = i / 14, a = t * PI; prof.push(new THREE.Vector2(Math.sin(a) * 0.26 * (1 - t * 0.35) * (0.75 + 0.25 * Math.sin(a)), -Math.cos(a) * 0.32 + 0.02)); }
-    const core = new THREE.LatheGeometry(prof, 18), stem = tubeGeo([[0, 0.26, 0, 0.025], [0.02, 0.36, 0, 0.02], [0.08, 0.44, 0, 0.01]], 5); g.add(new THREE.Mesh(merge([core.toNonIndexed(), stem.index ? stem.toNonIndexed() : stem].map(q => { for (const k in q.attributes) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q; })), glowMat('#ffd77a', { k: 2.6 })));
-    this.halo = new THREE.Sprite(glowMatOf()); g.add(this.halo); this.near = 2.4; this.t = 0; this.scale = 1; g.visible = false; scene.add(g);
-  }
-  // (its light never gets smaller than a star, however far off it is)
-  update(dt, cam) { this.t += dt; const g = this.root, d = cam ? cam.position.distanceTo(g.position) : 10, s = this.near * (1 + Math.sin(this.t * 3.1) * 0.08); const q = Math.max(this.scale, d * 0.006); this.halo.scale.setScalar(Math.max(s, d * (this.far || 0.034)) / q); g.scale.setScalar(q); g.rotation.y += dt * 1.1; g.rotation.z = Math.sin(this.t * 1.3) * 0.25; }
-  at(p) { this.root.position.copy(p); this.root.visible = true; return this; }
-  show(on) { this.root.visible = on; }
-  dispose() { this.root.removeFromParent(); }
-}
-
-// a smooth way through points that are reached at set times: [[t, x, y, z], …]
-export function flight(K) {
-  const C = new THREE.CatmullRomCurve3(K.map(k => v3(k[1], k[2], k[3])), false, 'centripetal'), n = K.length - 1;
-  return (t, out = new V()) => { let i = 0; while (i < n - 1 && t > K[i + 1][0]) i++; const u = clamp((t - K[i][0]) / (K[i + 1][0] - K[i][0]), 0, 1); return C.getPoint((i + u) / n, out); };
-}
 
 export class Ending {
   constructor(K) { this.K = K; this.app = K.app; this.E = K.era; this.talk = { who: '', t: 0, n: 0 }; this.warm = 0; }
