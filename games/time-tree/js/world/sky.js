@@ -70,7 +70,7 @@ export const KEYS_END = [
 // where that sun stands: in the north, a little right of the Tree, sinking (if it is let go) at its own slow pace; the
 // first morning comes up behind whoever steps out of the Door
 const deg = Math.PI / 180;
-const DAWN_AZ = 147.5;      // (it comes up exactly where he has put his chair to look at: in the middle of the Last Door)
+export const DAWN_AZ = 147.5;      // (it comes up exactly where he has put his chair to look at: in the middle of the Last Door)
 export function endSun(h, out = new THREE.Vector3()) {
   h = ((h % 24) + 24) % 24; const eve = h >= 12.5, el = (eve ? clamp((19 - h) * 7.4, -40, 40) : clamp((h - 5.2) * 8, -40, 44)) * deg, az = (eve ? 20 : DAWN_AZ) * deg;
   return out.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));

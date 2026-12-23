@@ -4,6 +4,7 @@
 //   the chair he put with its back to the sun looks straight at where the sun comes up; and the Door through which
 //   nobody was ever to come is right in front of it
 import { THREE, clamp, lerp, smooth, lamp, worldMat } from '../core/engine.js';
+import { DAWN_AZ } from '../world/sky.js';
 import * as T from '../world/end_terrain.js';
 import { OldOrin } from '../actors/orin_old.js';
 import { MorningBook, helloLantern, hookGeo, HANG, Steam } from '../world/morning_things.js';
@@ -12,7 +13,7 @@ import { roll, hero, need, there, veil } from './homecoming.js';
 import { PHOTO } from './credits.js';
 
 const V = THREE.Vector3, PI = Math.PI, v3 = (x, y, z) => new V(x, y, z), two = (x, y, z) => [v3(-x, y, z), v3(x, y, z)];
-const SUN = 0.489;                                  // (which way it comes up: from +z a little towards +x)
+const SUN = (180 - DAWN_AZ) * Math.PI / 180;       // (which way it comes up: from +z a little towards +x)
 const SHORE = { x: 13.0, z: 332.3 };                // where he waits for it
 const UP = v3(-0.5, 1.0, 0.62), LOW = v3(0, 0.33, 0.55), KEEP = { h: two(0.235, 0.62, 0.5), lean: 0.02 }, LAP = { h: [v3(-0.2, 0.42, 0.5), v3(0.26, 0.36, 0.5)], f: two(0.17, -0.2, 0.5), lean: 0.02, sit: 1 };
 
