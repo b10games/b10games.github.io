@@ -83,7 +83,7 @@ export class Journal {
               </div>
               <div class="msQuest" id="jmQuest"></div>
               <div class="msLegend" id="jmLegend"></div>
-              <div class="msHelp">Scroll to zoom · drag to move<br>Click a <b>healed shrine</b> to travel there<br>Right-click to drop a pin</div>
+              <div class="msHelp">Scroll to zoom · drag to move<br><span id="jmGo">Click a <b>healed shrine</b> to travel there</span><br>Right-click to drop a pin</div>
               <button class="jBtn" id="jmCentre">Centre on Sprig</button>
             </aside>
           </section>
@@ -202,7 +202,7 @@ export class Journal {
     const old = E.id !== 'sky' && E.id !== 'end' && app.threads.ribbon.mapMarks()[0], stone = old ? [['dragon', old.name]] : [];      // (the old dragon of game/ribbon.js)
     const lg = E.id + (E.id === 'end' && S.end && S.end.done ? '!' : '') + (E.id === 'sky' && app.riding.has ? '+' : '') + (E.id === 'sky' && S.flags.pearls ? '*' : '') + (old ? old.name : '');
     if (this.legendDone !== lg) {
-      this.legendDone = lg;
+      this.legendDone = lg; $('jmGo').innerHTML = { sky: 'Click a <b>singing harp</b> to travel there', city: 'Click a <b>lit relay</b> to travel there', end: 'The <b>Last Door</b> leads to the other ages' }[E.id] || 'Click a <b>healed shrine</b> to travel there';
       const L = E.id === 'sky' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['harpOn', 'Singing harp (travel)'], ['harp', 'Silent Windharp'], ['camp', 'Gloom creatures'], ...(app.riding.has ? [['dragon', 'Nimbus']] : []), ...(S.flags.pearls ? [['pearl', 'A small sun (a riddle)']] : []), ...(S.flags.nimFly ? [['rings', 'A run for Nimbus']] : []), ['arm', 'Sleeping weapon'], ['pin', 'Your pin']]
         : E.id === 'end' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Last Door'], ['page', S.end && S.end.done ? 'A moment he kept' : 'A moment he keeps'], ['keep', 'One of everything'], ['pin', 'Your pin']]
         : E.id === 'city' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['relayOn', 'Lit relay (travel)'], ['relay', 'Dead Heartline Relay'], ['camp', 'Glitched machines'], ['lift', 'Grav-lift (up to a roof)'], ['car', 'The Lark'], ['rings', 'Sky Rings'], ...stone, ['arm', 'Sleeping weapon'], ['pin', 'Your pin']]
@@ -240,7 +240,11 @@ export class Journal {
     cv.addEventListener('contextmenu', (e) => { e.preventDefault(); const [x, y] = pos(e); this.pin(x, y); });
   }
   minZoom() { return Math.min(this.W, this.H) / ((this.info ? this.info.half : 1600) * 2.05); }
-  clampView() { const h = this.info ? this.info.half : 1600; this.view.cx = clamp(this.view.cx, -h, h); this.view.cz = clamp(this.view.cz, -h, h); }
+  // the map can't be pushed off the table: its edge stops at the edge of the window (and a map that fits lies in the middle)
+  clampView() {
+    const V = this.view, h = this.info ? this.info.half + 40 : 1640, f = (c, px) => { const r = Math.max(0, h - px / 2 / V.zoom); return clamp(c, -r, r); };
+    V.cx = f(V.cx, this.W || 800); V.cz = f(V.cz, this.H || 560);
+  }
   toScreen(x, z) { const V = this.view; return [this.W / 2 + (x - V.cx) * V.zoom, this.H / 2 + (z - V.cz) * V.zoom]; }
   toWorld(sx, sy) { const V = this.view; return [V.cx + (sx - this.W / 2) / V.zoom, V.cz + (sy - this.H / 2) / V.zoom]; }
   // everything that has a marker on the map right now
@@ -293,6 +297,7 @@ export class Journal {
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     if (!this.zoomSet) { this.zoomSet = true; this.view.zoom = Math.max(this.minZoom(), W / 1500); }
     this.view.zoom = Math.max(this.view.zoom, this.minZoom());
+    this.clampView();
     const ctx = this.ctx, info = this.info, app = this.app; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#d6c49e'; ctx.fillRect(0, 0, W, H);
     const { x0, size } = info.box, [ax, ay] = this.toScreen(x0, x0), sz = size * this.view.zoom;

@@ -51,6 +51,8 @@ export class EndEra {
       H[k] = h; for (let q = 0; q < 3; q++) C[k * 3 + q] = Math.round(clamp(c[q], 0, 1) * 255);
     }
   }
+  get seeBox() { return [-T.HALF, T.HALF * 2]; }     // (its own map of what has been seen: this age is small)
+  get seeR() { return 120; }
   mapInfo() {
     const F = (id, name, x, z, icon, o = {}) => Object.assign({ id, name, x, z, icon }, o), I = T.ISLE;
     return { box: this.Hbox, H: this.H, colors: this.mapColors, colorsN: this.mapColorsN, half: T.HALF, water: T.waterAt, gloom: () => 0, rivers: [], roads: [], plants: null, houses: [], crowns: [{ big: true, list: this.tree.crown }],

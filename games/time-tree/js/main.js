@@ -47,7 +47,7 @@ import { citySystems } from './game/city_systems.js';
 import { endSystems } from './game/end_systems.js';
 import './game/city_story.js';
 import './game/sky_story.js';
-import { hookEndTalk } from './game/end_story.js';
+import { hookEndTalk, ribbonPull } from './game/end_story.js';
 import { Cinema, titleCard } from './game/cinema.js';
 
 // the three ages, in time order, and what lies behind the last of them. The Green Door can take Sprig to any age it has
@@ -358,16 +358,16 @@ class App {
     }
     // the map uncovers what Sprig has seen
     this.explT = (this.explT || 0) - dt;
-    if (this.explT <= 0) { this.explT = 0.5; this.explore.mark(P.pos.x, P.pos.z, P.pos.y - this.era.T.height(P.pos.x, P.pos.z) > 25 ? 320 : 200); }
+    if (this.explT <= 0) { this.explT = 0.5; this.explore.mark(P.pos.x, P.pos.z, this.era.seeR || (P.pos.y - this.era.T.height(P.pos.x, P.pos.z) > 25 ? 320 : 200)); this.ribbonPull = ribbonPull(this); }
     // the region's name
     this.regT = (this.regT || 0) - dt;
     if (this.regT <= 0 && !this.director) {   // (a film has its own words: the place is named when it is over)
       this.regT = 0.5;
       const id = this.era.regionName(P.pos.x, P.pos.z);
       if (id !== this.regionId) {
-        const [name, sub] = this.era.regionTitle(id), seen = this.bannerSeen || (this.bannerSeen = {});
+        const [name, sub, quiet] = this.era.regionTitle(id), seen = this.bannerSeen || (this.bannerSeen = {});
         this.hud.setRegion(name);
-        if (this.regionId !== undefined && (!seen[id] || this.t - seen[id] > 90)) this.banner(name, sub);
+        if (this.regionId !== undefined && (!seen[id] || (!quiet && this.t - seen[id] > 90))) this.banner(name, sub);
         seen[id] = this.t; this.regionId = id;
         if (!this.prog.found[id]) { this.prog.found[id] = 1; this.bus.emit('discover', { id, name }); }
       }
@@ -488,9 +488,9 @@ class App {
     sky.setEra(AGE[era.id].keys || KEYS_FOREST, era.sky || {}); U.uWind.value = era.wind ?? 1;      // (at the end of time there is no wind)
     era.activate();
     this.hud.setEra(era);
-    if (!this.explores[era.id]) { const X = this.explores[era.id] = new Explore(); X.load((this.prog.seenAt || {})[era.id] || ''); }
+    if (!this.explores[era.id]) { const X = this.explores[era.id] = era.seeBox ? new Explore(...era.seeBox) : new Explore(); X.load((this.prog.seenAt || {})[era.id] || ''); }
     this.explore = this.explores[era.id];
-    this.regionId = undefined; this.regT = 0; this.envT = 0; this.env = null;
+    this.regionId = undefined; this.regT = 0; this.envT = 0; this.env = null; this.ribbonPull = null; this.goldDoor();
     this.quests.refresh();
     this.bus.emit('era', { id: era.id });
   }
@@ -534,6 +534,7 @@ class App {
       b.onclick = () => { if (b.disabled) return; this.closeAges(false); this.timeTravel(A.id); };
       list.appendChild(b); return b;
     });
+    el.querySelector('small').textContent = 'THE ' + (this.era.doorName || 'Green Door').toUpperCase(); el.querySelector('.agesKeys').innerHTML = this.agesBtns.map((_, i) => `<kbd>${i + 1}</kbd>`).join(' ');
     el.classList.remove('hidden'); requestAnimationFrame(() => el.classList.add('on'));
     this.bus.emit('journal', { open: true });
   }

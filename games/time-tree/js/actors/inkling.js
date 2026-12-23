@@ -18,7 +18,7 @@ const PAPER = '#f6e8c8', PAPER2 = '#d9c294', EM = '#1c0d58', LILAC = '#d8ccff';
 const say = (e, s, k = 1, p = e.pos) => e.g.bus.emit('ink', { s, p, k, e });
 const col = (geo, f) => { const p = geo.attributes.position, c = new Float32Array(p.count * 3), t = new THREE.Color(); for (let i = 0; i < p.count; i++) { f(t, p.getX(i), p.getY(i), p.getZ(i)); c[i * 3] = t.r; c[i * 3 + 1] = t.g; c[i * 3 + 2] = t.b; } geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo; };
 const mixer = (...L) => { const C = L.map(([k, c]) => [k, new THREE.Color(c)]); return (t, k) => { k = clamp(k, 0, 1); for (let i = 1; i < C.length; i++) if (k <= C[i][0] || i === C.length - 1) return t.copy(C[i - 1][1]).lerp(C[i][1], clamp((k - C[i - 1][0]) / (C[i][0] - C[i - 1][0]), 0, 1)); return t; }; };
-const inkMat = () => worldMat({ vc: true, wrap: 0.3, rim: 2.2, emissive: EM, ei: 0.5 });
+const inkMat = (see = false) => worldMat({ vc: true, wrap: 0.3, rim: 2.2, emissive: EM, ei: 0.5, see });
 
 // ---------- parts they share ----------
 // a quill: the bare end is at the foot, the vane has a few splits in it, the whole of it bends back
@@ -145,7 +145,7 @@ class Robe {
 }
 // a hat folded out of a page
 function hatGeo() { const w = 0.46, h = 0.5, d = 0.29, b = 0.17, F = (...p) => p, T = [F([-w, 0, d], [w, 0, d], [0, h, 0.02]), F([w, 0, -d], [-w, 0, -d], [0, h, -0.02]), F([w, 0, d], [w, 0, -d], [0, h, 0]), F([-w, 0, -d], [-w, 0, d], [0, h, 0])], P = [], U2 = []; for (const f of T) { P.push(...f.flat()); U2.push(0.05, 0.1, 0.95, 0.1, 0.5, 0.5); } const o = 1.13; for (const s of [1, -1]) { const A = [-w * 1.02, 0, d * s], B = [w * 1.02, 0, d * s], C = [w * o, b, d * s * 1.42], D = [-w * o, b, d * s * 1.42]; for (const f of [[A, B, C], [A, C, D]]) { P.push(...f.flat()); } U2.push(0.05, 0.6, 0.95, 0.6, 0.95, 0.72, 0.05, 0.6, 0.95, 0.72, 0.05, 0.72); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U2, 2)); g.computeVertexNormals(); return g; }
-let BRASS = null; const brass = () => BRASS || (BRASS = worldMat({ color: '#c8923e', wrap: 0.5, rim: 1.8, emissive: '#5a3208', ei: 0.4 }));
+let BRASS = null; const brass = () => BRASS || (BRASS = worldMat({ color: '#c8923e', wrap: 0.5, rim: 1.8, emissive: '#5a3208', ei: 0.4, see: true }));
 function buildScribe(e) {
   const B = new THREE.Group(), bm = inkMat(), ramp = mixer([0, '#0a051c'], [0.6, '#1c1048'], [1, '#38229a']);
   // the ink inside, ending in a curl that never touches the ground
@@ -216,10 +216,10 @@ export function writeIn(g, x, z, then) {
 // ---------- the Inkwell ----------
 const POT = [[0, 0.42], [0.62, 0.42], [0.98, 0.55], [1.16, 0.86], [1.18, 1.24], [1.06, 1.6], [0.84, 1.86], [0.72, 2.02], [0.72, 2.16]];
 function buildInkwell(e) {
-  const B = new THREE.Group(), lathe = (P, k = 1, n = 30) => new THREE.LatheGeometry(P.map(p => new THREE.Vector2(p[0] * k, p[1])), n), bm = inkMat();
+  const B = new THREE.Group(), lathe = (P, k = 1, n = 30) => new THREE.LatheGeometry(P.map(p => new THREE.Vector2(p[0] * k, p[1])), n), bm = inkMat(true);
   // the ink: up to a hand under the neck, with a surface that slops about
   const cut = POT.filter(p => p[1] <= 1.6), IP = cut.map(([r, y]) => [Math.max(0, r - 0.07), y + (y < 0.5 ? 0.06 : 0)]), ramp = mixer([0, '#0a051c'], [0.6, '#1c1050'], [1, '#3a22a0']); const ink = new THREE.Mesh(col(lathe(IP), (t, x, y) => ramp(t, (y - 0.4) / 1.25)), bm); ink.castShadow = true; B.add(ink);
-  const sg = new THREE.CircleGeometry(0.99, 30); sg.rotateX(-Math.PI / 2); e.top0 = new THREE.Mesh(sg, worldMat({ color: '#241458', wrap: 0.6, rim: 1.4, emissive: '#5a2ad0', ei: 0.5 })); e.top0.position.y = 1.585; B.add(e.top0);
+  const sg = new THREE.CircleGeometry(0.99, 30); sg.rotateX(-Math.PI / 2); e.top0 = new THREE.Mesh(sg, worldMat({ color: '#241458', wrap: 0.6, rim: 1.4, emissive: '#5a2ad0', ei: 0.5, see: true })); e.top0.position.y = 1.585; B.add(e.top0);
   // two eyes swimming in it, pressed against the glass
   const F = e.face = new THREE.Group(); B.add(F); e.look2 = [-1, 1].map(s => { const q = paperEye(F, 0, 0, 0, 0.27, s); return q; });
   // the glass, thick at the foot
@@ -229,7 +229,7 @@ function buildInkwell(e) {
   const L = e.lid = new THREE.Group(); L.position.set(0, 2.24, -0.74); B.add(L); const lp = [new THREE.SphereGeometry(0.82, 28, 8, 0, TAU, 0, Math.PI / 2).scale(1, 0.34, 1).translate(0, 0, 0.74), new THREE.SphereGeometry(0.12, 12, 9).translate(0, 0.34, 0.74), new THREE.TorusGeometry(0.8, 0.055, 8, 30).rotateX(Math.PI / 2).translate(0, 0.0, 0.74), new THREE.CylinderGeometry(0.07, 0.07, 0.4, 8).rotateZ(Math.PI / 2)]; const lid = new THREE.Mesh(merge(lp.map(g => g.toNonIndexed())), br); lid.castShadow = true; L.add(lid);
   e.feet = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, z]) => { const G = new THREE.Group(); G.position.set(x * 0.72, 0.62, z * 0.72); const a = Math.atan2(x, z), p = [tubeGeo([[0, 0.05, 0, 0.13], [0, -0.06, 0.2, 0.12], [0, -0.26, 0.32, 0.09], [0, -0.42, 0.26, 0.08], [0, -0.52, 0.32, 0.11]], 9).toNonIndexed()]; for (const t of [-0.45, 0, 0.45]) p.push(tubeGeo([[0, -0.52, 0.3, 0.08], [Math.sin(t) * 0.16, -0.54, 0.3 + Math.cos(t) * 0.16, 0.075], [Math.sin(t) * 0.24, -0.6, 0.3 + Math.cos(t) * 0.24, 0.02]], 6).toNonIndexed()); const m = new THREE.Mesh(merge(p), br); m.rotation.y = a; m.castShadow = true; G.add(m); B.add(G); return G; });
   // a label, and the great quill it came with
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#f0ddb6'; c.fillRect(0, 0, 256, 128); c.strokeStyle = '#8a5a3a'; c.lineWidth = 5; c.strokeRect(9, 9, 238, 110); c.fillStyle = '#2a1a5a'; c.font = 'italic 600 45px Georgia, "Times New Roman", serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('everything', 128, 66); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; e.tex = tx; const lb = new THREE.CylinderGeometry(1.2, 1.17, 0.42, 14, 1, true, -0.42, 0.84); const lm = new THREE.Mesh(lb, worldMat({ map: tx, wrap: 0.8, emissive: '#6a5030', ei: 0.25 })); lm.position.y = 0.8; lm.rotation.y = 0.12; B.add(lm);
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#f0ddb6'; c.fillRect(0, 0, 256, 128); c.strokeStyle = '#8a5a3a'; c.lineWidth = 5; c.strokeRect(9, 9, 238, 110); c.fillStyle = '#2a1a5a'; c.font = 'italic 600 45px Georgia, "Times New Roman", serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('everything', 128, 66); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; e.tex = tx; const lb = new THREE.CylinderGeometry(1.2, 1.17, 0.42, 14, 1, true, -0.42, 0.84); const lm = new THREE.Mesh(lb, worldMat({ map: tx, wrap: 0.8, emissive: '#6a5030', ei: 0.25, see: true })); lm.position.y = 0.8; lm.rotation.y = 0.12; B.add(lm);
   const Q = e.quill = quill(3.0, 0.42, { bend: 0.3, b: '#f2b8c8', c: '#c04a8a' }); Q.position.set(0.3, 1.5, -0.25); Q.rotation.set(-0.35, 0.3, -0.25); B.add(Q);
   e.eyes = []; e.bodyMat = bm; e.top = 3.2; e.lidA = 0.1; e.slop = new V(); e.slopV = new V(); e.last = ''; e.open = 0; return B;
 }

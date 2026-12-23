@@ -72,7 +72,7 @@ export class Keeping {
   }
   wave() { const R = this.run, L = R.waves[++R.i]; R.total = 0; L.forEach((kind, i) => R.queue.push({ kind, t: i * 0.42, i, n: L.length })); this.app.bus.emit('inkWave', { i: R.i, n: R.waves.length }); }
   // a free place in front of Sprig, out of everybody's way
-  spot(i, n, r0) { const P = this.app.player, q = this.run.q, a0 = Math.atan2(P.pos.x - q.x, P.pos.z - q.z); for (let k = 0; k < 24; k++) { const a = a0 + (i - (n - 1) / 2) * 0.95 + (k ? rand(-0.6, 0.6) * (1 + k * 0.1) : 0), r = r0 + (k ? rand(-1.5, 4) : 0), x = q.x + Math.sin(a) * r, z = q.z + Math.cos(a) * r; if (this.E.isSafe(x, z) && Math.hypot(x - P.pos.x, z - P.pos.z) > 2.6) return [x, z]; } return [q.x + Math.sin(a0) * r0, q.z + Math.cos(a0) * r0]; }
+  spot(i, n, r0, ahead) { const P = this.app.player, q = this.run.q, C = this.app.camera.position, a0 = ahead ? Math.atan2(P.pos.x - C.x, P.pos.z - C.z) : Math.atan2(P.pos.x - q.x, P.pos.z - q.z); for (let k = 0; k < 24; k++) { const a = a0 + (i - (n - 1) / 2) * 0.95 + (k ? rand(-0.6, 0.6) * (1 + k * 0.1) : 0), r = r0 + (k ? rand(-1.5, 4) : 0), x = q.x + Math.sin(a) * r, z = q.z + Math.cos(a) * r; if (this.E.isSafe(x, z) && Math.hypot(x - P.pos.x, z - P.pos.z) > 2.6) return [x, z]; } return [q.x + Math.sin(a0) * r0, q.z + Math.cos(a0) * r0]; }
   spawn(kind, x, z, o = {}) {
     const app = this.app, R = this.run; if (!R) return; const e = new Enemy(app, kind, x, z, null); e.K = Object.assign({}, e.K, { sight: 90 }); e.pos.y = surface(app.era, x, z) + (e.K.fly || 0); e.aggro = true; e.state = 'chase'; e.st = 0; e.cool = 1.1 + Math.random() * 1.2; e.home.set(R.q.x, 0, R.q.z); e.grow = 0.08; e.root.scale.setScalar(0.08); if (o.jump) e.vel.y = 6.5;
     e.kid = (k, a, b, oo) => { if (this.run === R && !R.won) this.spawn(k, a, b, oo); }; app.combat.enemies.push(e); R.foes.push(e); R.total += e.maxHp; app.bus.emit('ink', { s: 'emerge', p: e.pos, k: e.r }); return e;
@@ -87,7 +87,7 @@ export class Keeping {
     if (R.won) { R.over += dt; if (R.over > 1.3 && P.ground && !app.combat.act && play && P.mode !== 'ko') this.film(); return; }
     if (P.mode === 'ko') { app.koSpot = this.back(q); this.stop(false); return; }
     if (R.next > 0 && (R.next -= wdt) <= 0) this.wave();
-    for (const w of R.queue) { if ((w.t -= wdt) > 0) continue; w.gone = true; R.coming++; const [x, z] = this.spot(w.i, w.n, w.kind === 'inkwell' ? 7.5 : 5.2); writeIn(app, x, z, () => { if (this.run !== R) return; R.coming--; this.spawn(w.kind, x, z); }); app.bus.emit('ink', { s: 'write', p: { x, y: q.y, z }, k: 0.7 }); } R.queue = R.queue.filter(w => !w.gone);
+    for (const w of R.queue) { if ((w.t -= wdt) > 0) continue; w.gone = true; R.coming++; const [x, z] = this.spot(w.i, w.n, w.kind === 'inkwell' ? 7.5 : 5.2, w.kind === 'inkwell'); writeIn(app, x, z, () => { if (this.run !== R) return; R.coming--; this.spawn(w.kind, x, z); }); app.bus.emit('ink', { s: 'write', p: { x, y: q.y, z }, k: 0.7 }); } R.queue = R.queue.filter(w => !w.gone);
     for (const e of R.foes) if (e.grow < 1 && e.alive) { e.grow = Math.min(1, e.grow + wdt * 3); e.root.scale.setScalar(e.grow * (1 + Math.sin(e.grow * Math.PI) * 0.22)); }
     const alive = R.foes.filter(e => e.alive && e.state !== 'dying'), left = alive.length + R.coming + R.queue.length; let hp = 0; for (const e of alive) hp += Math.max(0, e.hp);
     if (R.i >= 0 && R.next <= 0 && !left) { if (R.i >= R.waves.length - 1) { this.win(); return; } R.next = 1.9; }

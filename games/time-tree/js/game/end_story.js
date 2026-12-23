@@ -10,6 +10,9 @@ import { vaultReady, harpsLit, relaysLit } from './vault_story.js';
 import { THINGS } from '../world/end_kept.js';
 import { MOMENTS } from '../world/end_world.js';
 import { lastDoorFilm } from './end_films.js';
+import { THREE, lerp, smooth } from '../core/engine.js';
+
+const HOLLOW = new THREE.Vector3(0, 24, -142);      // (the hollow in the Tree where the Heart should be)
 
 const Q = g => g.quests, F = g => g.prog.flags, S = g => g.prog.end || {}, K = g => g.era.sys && g.era.sys.keeping;
 const npc = (id) => (g) => { const v = g.town && g.town.find && g.town.find(id); return v ? [v.pos.x, v.pos.z, v.pos.y + 2.3] : null; };
@@ -91,3 +94,11 @@ Object.assign(QUESTS, {
       { id: 'bird', text: 'Something has been laid on the *empty stone* beside the Last Door', where: g => { const k = K(g); return k ? k.emptyAt() : null; }, check: g => !!S(g).bird }
     ], reward: { amber: 500, items: { dew: 3, keptpage: 6 } } }
 });
+
+// where Sprig's half of the ribbon is drawn to: towards its other half. Once the Dark King has been heard of it reaches for
+// the Green Door by the Time Tree, and at the end of time for the one who wears it (called twice a second)
+export function ribbonPull(g) {
+  const F0 = g.prog.flags, E = g.era, p = g.player.pos; if (!F0.orinRibbon || (g.prog.end && g.prog.end.done)) return null;
+  if (E.id === 'end') { const b = g.boss && g.boss.brow, q = b || HOLLOW, d = Math.hypot(q.x - p.x, q.z - p.z); return { p: q, k: lerp(0.95, 0.42, smooth(20, 420, d)) }; }
+  const D = E.portal; if (!D || !(F0.lastOpen || g.quests.state('lastdoor') !== -1)) return null; const d = Math.hypot(D.x - p.x, D.z - p.z); return d < 90 ? { p: D.centre, k: smooth(90, 16, d) * 0.9 } : null;
+}

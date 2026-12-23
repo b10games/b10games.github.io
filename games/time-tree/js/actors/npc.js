@@ -3,6 +3,7 @@
 // selling at the market, fishing off the jetty, hoeing the field, sweeping the inn's step, children
 // playing tag round the well). They walk there along the streets, turn to look at Sprig when Sprig comes
 // close, now and then say something (a little bubble over the head) and can be talked to with E.
+import { BrowRibbon } from './ribbonwear.js';
 import { THREE, worldMat, glowMat, blobGeo, tubeGeo, tint, merge, clamp, lerp, damp, dampAngle, wrapAngle, TAU } from '../core/engine.js';
 import { BeanRig, leafGeo } from './bean.js';
 import { rng } from '../core/noise.js';
@@ -243,6 +244,7 @@ export class Villager {
     if (L.beard) { const b = new THREE.Mesh(blobGeo(0.2, i + 3, 1, 0.18, 1), M(L.beard)); b.position.set(0, 0.5, 0.3); b.scale.set(1.35, 1.25, 0.75); b.castShadow = true; rig.body.add(b); rig.mouth.visible = false; }
     if (L.brows) for (const s of [-1, 1]) { const br = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.03, 0.03), M(L.beard || '#4a2f1d')); br.position.set(s * 0.14, 0.9, 0.37); br.rotation.set(-0.2, s * 0.3, s * -0.15); rig.body.add(br); }
     if (L.apron) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.442, 0.47, 0.44, 18, 1, true, -0.95, 1.9), M(L.apron, { double: true })); a.position.y = 0.33; rig.body.add(a); }
+    if (L.ribbon) this.brow = new BrowRibbon(rig);
     if (L.tool) { this.tool = tool(L.tool, L); rig.handSlot.add(this.tool); }
     if (L.tool === 'kite') {  // a kite of their own, flown on a long line from the spool
       this.kite = flyingKite(L.kiteC || '#ff6b5a', L.kiteC2 || '#ffd23a');
@@ -411,6 +413,7 @@ export class Villager {
     if (!show) return;
     rig.root.position.copy(p); rig.root.rotation.y = this.yaw;
     rig.update(dt, { speed: sp, ground: mode !== 'air', vy: 0, mode, pose, turn: 0 });
+    if (this.brow) { const q = town.app && town.app.prog; this.brow.update(dt, !!(q && q.flags && q.flags.orinRibbon)); }
   }
 }
 

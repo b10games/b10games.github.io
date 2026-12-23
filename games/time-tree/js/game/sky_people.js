@@ -54,7 +54,7 @@ const TEMPLE = [
     day: [[0, 'in'], [6, 'altar', 'lyre'], [12, 'lyre', 'lyre'], [18, 'altar', 'idle'], [22, 'in']],
     where: g => g.quests && g.quests.on('light', 'vela') ? ['lyre', 'lyre'] : null },
   { id: 'orin', name: 'Orin', title: 'Apprentice of the Temple', home: 'cell2', speed: 1.5,
-    look: { body: '#d8f0b8', belly: '#f8fff0', leaf: '#7fd45a', scarf: '#ffcf5a', boots: '#5a4a32', scale: 0.84, hat: 'sprigcrown', hatC: { a: '#7fd45a' }, tool: 'book' },
+    look: { body: '#d8f0b8', belly: '#f8fff0', leaf: '#7fd45a', scarf: '#ffcf5a', boots: '#5a4a32', scale: 0.84, hat: 'sprigcrown', hatC: { a: '#7fd45a' }, tool: 'book', ribbon: true },
     day: [[0, 'in'], [6, 'ledge', 'look'], [10, 'books', 'read'], [14, 'ledge', 'look'], [17, 'altar', 'idle'], [21, 'in']],
     where: g => !g.prog.flags.metOrin && g.quests && (g.quests.state('light') !== -1 || g.quests.state('silent') === 'done') ? ['ledge', 'look'] : null }
 ];

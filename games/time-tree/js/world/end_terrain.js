@@ -64,7 +64,7 @@ export function groundColor(x, z, h = height(x, z)) {
 
 // ---------- names ----------
 export const REGION_NAMES = {
-  evening: ['The Last Evening', 'After the last year'], door: ['The Last Door', 'Nobody has come this way before'], moss: ['A Market Morning', 'Kept from the year 1,024'],
+  evening: ['The Last Evening', 'After the last year', true], door: ['The Last Door', 'Nobody has come this way before'], moss: ['A Market Morning', 'Kept from the year 1,024'],
   kite: ['A Good Wind', 'Kept from the year 0'], rain: ['A Street in the Rain', 'Kept from the year 12,000'], court: ['The Court of the Clock', 'One minute to the end'], tree: ['The Time Tree', 'Every leaf it ever had']
 };
 export function regionName(x, z) { const I = isleAt(x, z, 0.1); return I ? I.id : 'evening'; }

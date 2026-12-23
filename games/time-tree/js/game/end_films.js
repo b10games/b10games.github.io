@@ -28,28 +28,31 @@ export class Streamer {
 
 // ---------- the Door finds out ----------
 export function lastDoorFilm(app) {
-  if (app.director) return; const P = app.player, D = app.era.portal, c = D.centre.clone(), f = D.front, side = v3(Math.cos(D.face), 0, -Math.sin(D.face)), st = v3(D.x + f.x * 8.2, 0, D.z + f.z * 8.2), F = app.prog.flags;
-  P.place(st.x, st.z, D.face + Math.PI); const p = P.pos.clone(), dir = c.clone().sub(p).normalize(), S = new Streamer(app.scene, { len: 1.25 }), hand = v3(0, 0, 0); let gold = F.lastOpen ? 1 : 0, wind = 0;
-  const done = () => { F.lastOpen = 1; D.gold(1); };
+  if (app.director) return; const P = app.player, D = app.era.portal, c = D.centre.clone(), f = D.front, side = v3(Math.cos(D.face), 0, -Math.sin(D.face)), st = v3(D.x + f.x * 8.6, 0, D.z + f.z * 8.6), F = app.prog.flags, E = P.band.ends;
+  P.place(st.x, st.z, D.face + Math.PI); app.combat.clear(); const p = P.pos.clone(), y0 = p.y, at = (a, b, y) => p.clone().addScaledVector(f, a).addScaledVector(side, b).add(v3(0, y, 0)), arm = { h0: v3(-0.44, 0.5, -0.16), h1: v3(0.3, 0.6, 0.3), f0: v3(-0.17, 0.065, -0.16), f1: v3(0.17, 0.065, 0.2), lean: 0 }, lift = c.y - p.y; let gold = F.lastOpen ? 1 : 0, wind = 0, tug = 0, n = 0;
+  const done = () => { F.lastOpen = 1; D.gold(1); }, TUGS = [0.95, 1.75, 2.45];
   new Cinema(app, {
     mood: 'tunnel', skipAfter: 1.4,
     shots: [
-      { dur: 3.4, from: [p.clone().addScaledVector(side, 1.9).addScaledVector(f, 0.8).add(v3(0, 1.15, 0)), p.clone().addScaledVector(f, -0.5).add(v3(0, 0.95, 0))], to: [p.clone().addScaledVector(side, 1.5).addScaledVector(f, 1.3).add(v3(0, 1.35, 0)), p.clone().addScaledVector(f, -1.2).add(v3(0, 1.25, 0))] },
-      { dur: 4.8, from: [p.clone().addScaledVector(f, 4.6).addScaledVector(side, 2.4).add(v3(0, 1.5, 0)), c], to: [p.clone().addScaledVector(f, 7.5).addScaledVector(side, 3.6).add(v3(0, 3.4, 0)), c.clone().add(v3(0, 0.8, 0))] },
+      { dur: 3.5, from: [at(-2.5, 1.25, 1.2), at(-0.35, 0.25, 0.85)], to: [at(-3.0, 0.8, 0.95), at(-0.6, 0.18, 0.88)] },
+      { dur: 4.7, from: [at(3.9, 1.5, 1.75), c.clone().add(v3(0, 1.85 - lift, 0))], to: [at(6.0, 2.2, 2.3), c.clone().add(v3(0, 2.5 - lift, 0))] },
       { dur: 4.2, from: [c.clone().addScaledVector(f, 9).addScaledVector(side, -3).add(v3(0, -0.6, 0)), c], to: [c.clone().addScaledVector(f, 6.4).add(v3(0, 0.1, 0)), c] }
     ],
-    captions: [{ at: 0.5, until: 3.3, text: 'There is no wind. But the ribbon <b>pulls</b>.' }, { at: 3.9, until: 7.6, text: 'Somewhere behind the last year of all, somebody is wearing its other half.' }],
+    captions: [{ at: 0.5, until: 3.4, text: 'There is no wind. But the ribbon <b>pulls</b>.' }, { at: 4.0, until: 7.6, text: 'Somewhere behind the last year of all, somebody is wearing its other half.' }],
     events: [
-      { at: 0.1, fn: () => { P.forceMode = 'cheer'; app.bus.emit('lastDoor', { s: 'pull', p: p.clone() }); } },
-      { at: 3.6, fn: () => { gold = 1; app.bus.emit('lastDoor', { s: 'turn', p: c.clone() }); app.cam.shake(0.3); } },
-      { at: 5.4, fn: () => { app.fx.burst('gold', c.x + f.x, c.y, c.z + f.z, 50, 5, { up: 0.8 }); } },
-      { at: 8.0, must: true, fn: (film, skipped) => { done(); if (!skipped) { titleCard('THE DOOR REMEMBERS', 'BEHIND THE LAST YEAR', 'a door without a number', 3900, 'gold low'); app.bus.emit('lastDoor', { s: 'open', p: c.clone() }); } } }
+      { at: 0.1, fn: () => { app.bus.emit('lastDoor', { s: 'pull', p: p.clone() }); } },
+      ...TUGS.map((t, i) => ({ at: t, fn: () => { tug = 1; n++; P.rig.kick(0.16); app.bus.emit('lastDoor', { s: 'tug', p: P.pos.clone(), i }); app.fx.burst('dust', P.pos.x, P.pos.y + 0.05, P.pos.z, 4, 0.9, { up: 0.2, scale: 0.6 }); } })),
+      { at: 3.7, fn: () => { gold = 1; app.bus.emit('lastDoor', { s: 'turn', p: c.clone() }); app.cam.shake(0.3); } },
+      { at: 5.5, fn: () => { app.fx.burst('gold', c.x + f.x, c.y, c.z + f.z, 50, 5, { up: 0.8 }); } },
+      { at: 8.1, must: true, fn: (film, skipped) => { done(); if (!skipped) { titleCard('THE DOOR REMEMBERS', 'BEHIND THE LAST YEAR', 'a door without a number', 3900, 'gold low'); app.bus.emit('lastDoor', { s: 'open', p: c.clone() }); } } }
     ],
     update: (dt, t) => {
-      wind = damp1(wind, gold, 0.9, dt); D.gold(wind); hand.set(-0.5, 0.95, 0.35); const h = P.rig.hands && P.rig.hands[0]; if (h) h.getWorldPosition(hand); else hand.applyAxisAngle(v3(0, 1, 0), P.yaw).add(P.pos); S.update(dt, hand, dir, smooth(0.2, 1.6, t));
-      if (Math.random() < dt * 26 * (0.3 + wind)) { const a = Math.random() * TAU, r = 1 + Math.random() * 2.4; app.fx.one(Math.random() < 0.5 ? 'leaf' : 'gold', c.x + side.x * Math.cos(a) * r, c.y + Math.sin(a) * r, c.z + side.z * Math.cos(a) * r, f.x * (1 + Math.random() * 3), Math.random(), f.z * (1 + Math.random() * 3), { col: [2.2, 1.3, 0.45], life: 2.4, scale: 1.1, range: 300 }); }
+      // the ends of the ribbon reach for the Door, and Sprig's arm goes with them, one tug at a time
+      const k = smooth(0.15, 0.9, t), h = tug * tug; tug = Math.max(0, tug - dt * 2.6); wind = damp1(wind, gold, 0.9, dt); D.gold(wind); app.ribbonPull = { p: c, k }; E.k = 1 + smooth(0.4, 3.4, t) * 0.95;
+      P.pose = arm; arm.h1.set(lerp(0.42, 0.37, k), lerp(0.42, 0.9, k) + h * 0.08, lerp(0.05, 0.4, k) + h * 0.14); arm.lean = lerp(0, -0.22, k) + h * 0.5; const x = 0.17 * (n - tug); P.pos.set(p.x - f.x * x, y0 + h * 0.03, p.z - f.z * x);
+      if (Math.random() < dt * 26 * (0.15 + wind)) { const a = Math.random() * TAU, r = 1 + Math.random() * 2.4; app.fx.one(Math.random() < 0.5 ? 'leaf' : 'gold', c.x + side.x * Math.cos(a) * r, c.y + Math.sin(a) * r, c.z + side.z * Math.cos(a) * r, f.x * (1 + Math.random() * 3) * wind, Math.random(), f.z * (1 + Math.random() * 3) * wind, { col: [2.2, 1.3, 0.45], life: 2.4, scale: 1.1, range: 300 }); }
     },
-    onEnd: () => { P.forceMode = null; S.dispose(); done(); app.goldDoor(); app.quests.refresh(); app.save(); }
+    onEnd: () => { P.pose = null; E.k = 1; P.place(P.pos.x, P.pos.z, P.yaw); done(); app.goldDoor(); app.quests.refresh(); app.save(); }
   }).start();
 }
 const damp1 = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
@@ -60,7 +63,7 @@ export function arrivalFilm(app, E, onEnd) {
   new Cinema(app, {
     mood: 'evening', skipAfter: 1.2,
     shots: [
-      { dur: 5.2, ease: x => x * x * (3 - 2 * x), from: [v3(s.x + 3.4, 3.1, s.z + 11), v3(s.x - 1, 3.4, s.z - 40)], to: [v3(s.x - 5, 13, s.z + 9), tree.clone().add(v3(0, 34, 0))] },
+      { dur: 5.2, ease: x => x * x * (3 - 2 * x), from: [v3(s.x + 1.5, P.pos.y + 1.0, s.z + 3.5), v3(s.x - 0.4, P.pos.y + 1.6, s.z - 30)], to: [v3(s.x - 3.6, 11, s.z + 4.4), tree.clone().add(v3(0, 30, 0))] },
       { dur: 4.4, from: [M.w(1.6, 2.2, 13.5), M.w(-0.4, 1.7, 2)], to: [M.w(0.2, 1.8, 10.4), M.w(-0.6, 1.7, 3.6)] },
       { dur: 3.8, from: [K.w(-3.2, 1.7, 9.4), K.w(2.4, 3.2, 1)], to: [K.w(-1.4, 1.9, 7.6), K.w(3.0, 3.6, 1)] },
       { dur: 5.6, from: [at(168, 6, 0.28), at(122, 9, 0.02)], to: [at(150, 15, -0.12), at(100, 22, -0.5)] }
@@ -88,12 +91,14 @@ const SAY = {
   rain: [{ at: 3.5, until: 6.4, text: 'It was <b>yes</b>.' }]
 };
 const WHISPER = ['"...What was that sound? Was that... <b>laughing?</b>"', '"Please don\'t. That one was <b>mine</b>."', '"No. No, no, no. It was safe here. <b>It was all safe.</b>"'];
-const LEAD = 2.3, PAGES = 7.2;
+const LEAD = 2.3, FLY = [4.6, 5.6], PAGES = FLY[0] + FLY[1];
 // n: how many had been let go before this one
 export function momentFilm(app, E, id, n, onEnd) {
   const M = E.moments[id], G = E.pages[id], d = M.desk, P = app.player, sh = SHOTS[id], w = (q) => M.w(q[0], q[1], q[2]), dy = M.gy(d.x, d.z), D = (x, y, z) => M.w(d.x + x, dy - M.y + y, d.z + z), sun = v3(0, 0, 0); endSun(18, sun);
   // where the wall is watched from: outside it, on this moment's side, the sun ahead
   const R = T.RING, a = Math.atan2(M.x - R.x, M.z - R.z), r = R.r[['rain', 'kite', 'moss'].indexOf(id)], at = (q, y, da = 0) => v3(R.x + Math.sin(a + da) * q, y, R.z + Math.cos(a + da) * q); let gone = false;
+  // (metres towards the sun, metres to this moment's side of the way there, height)
+  const sx = sun.x / Math.hypot(sun.x, sun.z), sz = sun.z / Math.hypot(sun.x, sun.z), sd = Math.sign(-sz * (M.x - R.x) + sx * (M.z - R.z)) || 1, away = (q, b, y) => v3(R.x + sx * q - sz * b * sd, y, R.z + sz * q + sx * b * sd);
   P.vel.set(0, 0, 0); P.yaw = Math.atan2(M.x - P.pos.x, M.z - P.pos.z);
   const pg = LEAD + M.T + 0.2;
   new Cinema(app, {
@@ -101,7 +106,9 @@ export function momentFilm(app, E, id, n, onEnd) {
     shots: [
       { dur: LEAD, from: [D(1.9, 2.5, 2.6), D(-0.1, 1.2, 0)], to: [D(1.3, 2.05, 1.7), D(-0.1, 1.25, 0)] },
       ...sh.map(([dur, p0, l0, p1, l1]) => ({ dur, from: [w(p0), w(l0)], to: [w(p1), w(l1)] })),
-      { dur: PAGES, from: [at(r + 58, 5, 0.1), at(r, 11, -0.02)], to: [at(r + 40, 13, -0.06), at(r - 30, 34, -0.12)] }
+      { dur: FLY[0], from: [at(r + 58, 5, 0.1), at(r, 11, -0.02)], to: [at(r + 42, 11, -0.04), at(r - 20, 26, -0.1)] },
+      // (and after them, under the Tree, as far as the sun)
+      { dur: FLY[1], from: [away(-30, 62, 5), away(120, 6, 24)], to: [away(4, 66, 15), away(150, -6, 44)] }
     ],
     captions: [...SAY[id].map(q => ({ ...q, at: q.at + LEAD, until: q.until + LEAD })), { at: pg + 1.6, until: pg + PAGES - 0.4, cls: 'whisper', text: WHISPER[Math.min(2, n)] }],
     events: [

@@ -1,6 +1,7 @@
 // Sprig, moved by you: running (and sprinting), jumping and a second jump with a flip, gliding on a big
 // leaf, a quick dash you can't be hit during, swimming, standing on rocks, roots and fungus shelves, and
 // bumping softly off trunks and walls. Stamina pays for sprinting, dashing and gliding.
+import { WristRibbon } from './ribbonwear.js';
 import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, TAU } from '../core/engine.js';
 import { BeanRig } from './bean.js';
 import { WEAPONS } from './weapons.js';
@@ -23,6 +24,7 @@ export class Player {
     this.sinceDash = 9; this.armGuard = 1; this.armRun = 1;
     this._c = []; this._f = []; this.stepT = 0; this.lastGround = 0; this.splashT = 0;
     this.pose = null; this.action = null;          // set by the combat system
+    this.band = new WristRibbon(this.rig);         // Orin's half of the ribbon (from the day he ties it there)
   }
   // (the age being played: it changes when Sprig travels through time)
   get era() { return this.g.era; }
@@ -294,6 +296,7 @@ export class Player {
     this.cheerT = Math.max(0, (this.cheerT || 0) - dt);
     const cheer = this.cheerT > 0 && this.ground && this.speed < 0.6 && !this.action && this.mode === 'ground';
     rig.update(dt, { speed: this.forceMode ? 0 : this.speed, ground: this.ground, vy: this.vel.y, mode: this.forceMode || (cheer ? 'cheer' : this.mode === 'air' ? 'air' : this.mode), turn: (this.turnRate || 0) * 0.15, pose: this.pose, ride: this.rideAnim });
+    this.band.update(dt, !!(g.prog && g.prog.flags && g.prog.flags.orinRibbon), g.ribbonPull);
     // where the blade is now, and its trail
     W.after(dt, this.pose ? (this.pose.trail === true ? 3 : this.pose.trail || 0) : 0, this.action && this.action.swinging);
     this.tipW = W.tip; this.baseW = W.base;

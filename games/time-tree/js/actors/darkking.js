@@ -4,6 +4,7 @@
 // He floats rather than walks. His arms can hang, reach out, or hold something to his chest.
 import { THREE, worldMat, glowMat, tubeGeo, blobGeo, tint, merge, clamp, lerp, damp, TAU } from '../core/engine.js';
 import { leafGeo } from './bean.js';
+import { HoodRibbon } from './ribbonwear.js';
 
 const V = THREE.Vector3;
 function rngLite(s) { return () => (s = (s * 9301 + 49297) % 233280) / 233280; }
@@ -62,6 +63,8 @@ export class DarkKing {
     const crown = merge(cr.map(g => g.toNonIndexed()));
     { const p = crown.attributes.position, col = new Float32Array(p.count * 3), a = new THREE.Color('#1a0f22'), b = new THREE.Color('#5a3a6a'), c = new THREE.Color(); for (let i = 0; i < p.count; i++) { c.copy(a).lerp(b, clamp((p.getY(i) - 0.8) / 1.1, 0, 1)); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; } crown.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
     this.crown = new THREE.Mesh(crown, M.crown); head.add(this.crown);
+    // the one thing on him that is not black
+    this.ribbon = new HoodRibbon(head); this.pull = null;
     // the collar of withered leaves round the shoulders
     const lv = [];
     for (let i = 0; i < 16; i++) {
@@ -108,6 +111,7 @@ export class DarkKing {
       L.hand.rotation.x = lerp(0, -0.4, C.reach) + C.hold * 0.5;
     }
     const pulse = 1 + Math.sin(t * 2.3) * 0.12; for (const e of this.eyes) e.scale.set(1.5 * pulse, 0.75 * pulse, 0.5);
+    this.ribbon.update(dt, this.pull);
   }
 }
 
