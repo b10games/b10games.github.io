@@ -85,7 +85,7 @@ Object.assign(QUESTS, {
   evening: { kind: 'main', era: 'end', title: 'The Last Evening', desc: 'A sea like a mirror, and a sun that never sets. He stopped everything here one breath before it could be over, and wrote it all down. Three walls of his pages stand round the Time Tree, and each of them is held up by a moment he will not let go.',
     steps: [
       { id: 'keep', text: g => `Read his page at each of the three kept moments, and *let it go* (${letGo(g)}/3)`, where: g => { const k = K(g); return k ? k.nextDesk() : null; }, check: g => letGo(g) >= 3 },
-      { id: 'king', text: 'The last wall is gone. Walk to the *Court of the Clock* under the Tree', where: g => g.era.court ? [g.era.court.x, g.era.court.z, 9] : null, check: g => !!F(g).kingDown },
+      { id: 'king', text: g => !F(g).kingMet ? 'The last wall is gone. Walk to the *Court of the Clock* under the Tree' : g.boss && g.boss.awake ? 'Take back the *Heart* from the *Dark King*' : 'He is still holding the *Heart*. Go back to the *Court of the Clock*', where: g => g.era.court && !(g.boss && g.boss.awake) ? [g.era.court.x, g.era.court.z, 9] : null, check: g => !!F(g).kingDown },
       { id: 'heart', text: 'He won\'t let go of the Heart. *Show him the ribbon*', where: g => g.boss && g.boss.pos ? [g.boss.pos.x, g.boss.pos.z, 6] : null, check: g => !!S(g).done }
     ], reward: { amber: 1000, items: { dew: 5 } } },
   everything: { kind: 'side', era: 'end', title: 'One of Everything', desc: 'He kept one of everything, so that nothing would be lost: an apple, a birthday, a dog. Twelve things on twelve stones, each stopped in the middle. They have been waiting a very long time to be over.',

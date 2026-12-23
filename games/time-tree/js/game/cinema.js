@@ -112,6 +112,7 @@ export function titleCard(small, big, sub, ms = 3600, cls = '') {
   const el = $('titlecard'); if (!el) return;
   clearTimeout(cardT);
   if (!big) { el.classList.remove('on'); return; }
+  const bn = $('banner'); if (bn) bn.classList.remove('on');   // (they share the same place on the screen: one at a time)
   el.querySelector('small').textContent = small || ''; el.querySelector('b').textContent = big; el.querySelector('span').textContent = sub || '';
   el.className = 'on ' + cls;
   if (ms) cardT = setTimeout(() => { el.className = cls; }, ms);

@@ -367,7 +367,7 @@ class App {
       if (id !== this.regionId) {
         const [name, sub, quiet] = this.era.regionTitle(id), seen = this.bannerSeen || (this.bannerSeen = {});
         this.hud.setRegion(name);
-        if (this.regionId !== undefined && (!seen[id] || (!quiet && this.t - seen[id] > 90))) this.banner(name, sub);
+        if (this.regionId !== undefined && !(this.boss && this.boss.awake) && (!seen[id] || (!quiet && this.t - seen[id] > 90))) this.banner(name, sub);
         seen[id] = this.t; this.regionId = id;
         if (!this.prog.found[id]) { this.prog.found[id] = 1; this.bus.emit('discover', { id, name }); }
       }
