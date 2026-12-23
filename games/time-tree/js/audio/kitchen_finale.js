@@ -16,6 +16,9 @@ export function finaleSounds(K, D, E) {
   const wood = (r, d, f, k = 1) => mix(d, [[modes(d, f, [[1, 1, 0.09 * k], [2.7, 0.6, 0.06 * k], [5.1, 0.35, 0.035 * k]]), 0, 1], [mul(bp(noise(0.03, r), f * 2.4, 0.9), ad(0.0006, 0.018)), 0, 0.7]]);
   // leaves: thousands of little dry touches, close together
   const rustle = (r, d, n, lo, hi, env) => { const out = buf(d); for (let i = 0; i < n; i++) { const t = r() * (d - 0.08), len = 0.02 + r() * 0.05; add(out, mul(bp(noise(len, r), lo * Math.pow(hi / lo, r()), 1.1), ahr(len * 0.2, len * 0.2, len * 0.6)), t, env(t) * (0.3 + r() * 0.7)); } return out; };
+  const blup = (f0, f1, d) => mul(osc(d, glide(f0, f1, d * 0.75)), ahr(0.006, d * 0.25, d * 0.68));
+  // a small iron hook that would like some oil
+  const fmSqueak = (d, a, b) => mix(d, [[osc(d, glide(a, b, d)), 0, 0.7], [osc(d, t => glide(a, b, d)(t) * 2.76), 0, 0.3], [osc(d, t => glide(a, b, d)(t) * 4.1), 0, 0.16]]);
   const paper = (r, d = 0.22) => mix(d, [[flutter(r, d, 30, 1500, 2600, ahr(0.015, d * 0.3, d * 0.55)), 0, 0.8], [mul(bp(noise(0.05, r), 2300, 0.9), ad(0.002, 0.04)), 0, 0.5]]);
   return {
     // ---------- voices ----------
@@ -105,7 +108,30 @@ export function finaleSounds(K, D, E) {
     penMorning: (r) => mix(8.6, [[sheet(r, 0.42, 1600), 0, 0.5], [nib(r, 1.75, 17, 2400), 0.92, 0.6], [nib(r, 1.4, 16, 2600), 3.32, 0.55], [nib(r, 1.3, 15, 2550), 4.92, 0.55], [nib(r, 0.46, 5, 2350), 6.62, 0.6], [mul(bp(noise(0.03, r), 2100, 1), ad(0.0008, 0.02)), 7.4, 1], [mul(lp(noise(0.05, r), 420), ad(0.001, 0.03)), 7.4, 0.7], [sheet(r, 0.3, 1500), 8.1, 0.2]]),
     // the sun comes up, and for the first time in nine thousand years there is a bird that has something to say about it
     sunBack: (r) => { const d = 10.5, out = mix(d, [[glow(r, d, [50, 57, 62, 66, 69, 74], 3.6, 5.4, 0.1), 0, 1], [sing(r, 9, [62, 66, 69], AH, swell(3.4, 4.4), 0.13), 0.4, 0.8], [gold(r, 4, 74, 3.4), 3.1, 0.5], [gold(r, 4, 78, 3.2), 3.5, 0.44], [gold(r, 4, 81, 3), 3.9, 0.4], [gold(r, 4, 86, 3), 4.5, 0.4], [whoosh(r, 7, [[0, 240], [3, 620], [7, 300]], 0.6, swell(3, 3.6)), 0.5, 0.22]]);
-      const peep = (t, a, b, l, g) => add(out, mul(osc(l, glide(a, b, l * 0.9)), ahr(0.012, l * 0.4, l * 0.5)), t, g); for (const [t, g] of [[5.0, 0.11], [6.7, 0.13], [8.5, 0.09]]) { peep(t, 3300, 4100, 0.13, g); peep(t + 0.17, 4200, 3500, 0.11, g); peep(t + 0.31, 3600, 4700, 0.2, g * 1.1); if (g > 0.1) peep(t + 0.6, 4500, 3300, 0.26, g * 0.8); } return out; }
+      const peep = (t, a, b, l, g) => add(out, mul(osc(l, glide(a, b, l * 0.9)), ahr(0.012, l * 0.4, l * 0.5)), t, g); for (const [t, g] of [[5.0, 0.11], [6.7, 0.13], [8.5, 0.09]]) { peep(t, 3300, 4100, 0.13, g); peep(t + 0.17, 4200, 3500, 0.11, g); peep(t + 0.31, 3600, 4700, 0.2, g * 1.1); if (g > 0.1) peep(t + 0.6, 4500, 3300, 0.26, g * 0.8); } return out; },
+
+    // ---------- the next morning, and the ones after it ----------
+    // very far out something very big has a good day, and says so
+    whaleCall: (r, v) => { const d = 6, F = pts(v ? [[0, 98], [0.8, 136], [2, 122], [3.2, 188], [4.4, 172], [6, 150]] : [[0, 168], [0.7, 128], [2.1, 102], [3.2, 146], [4.2, 138], [6, 104]], true), env = pts([[0, 0], [0.5, 0.8], [1.5, 1], [2.3, 0.35], [2.7, 0.5], [3.4, 1], [4.4, 0.7], [6, 0]]); return mix(d, [[mul(lp(formant(saws(d, F, r, 2, 0.003, { vib: 0.006, vr: 3 }), OO, 5), 900), env), 0, 1.6], [mul(osc(d, F), env), 0, 0.5], [mul(osc(d, t => F(t) * 2.01), t => env(t) * 0.6), 0, 0.22], [mul(bp(noise(d, r, 'pink'), t => F(t) * 4, 5), t => env(t) * 0.5), 0, 0.2]]); },
+    // and comes down again. (The water needs a while to think about it)
+    whaleSplash: (r) => { const d = 5.4; return mix(d, [[thump(1.6, 70, 30, 1), 0, 0.9], [mul(lp(noise(d, r, 'brown'), pts([[0, 900], [0.4, 520], [5.4, 120]], true)), ahr(0.09, 0.3, 4)), 0, 1.2], [mul(bp(noise(d, r), pts([[0, 1500], [0.9, 1100], [5.4, 420]], true), 0.7), ahr(0.3, 0.7, 3.6)), 0.05, 0.42], [rustle(r, 4.6, 260, 900, 3200, t => Math.pow(Math.sin(Math.PI * Math.min(1, t / 4.6)), 1.4)), 0.7, 0.4]]); },
+    // paper on a hook, and somebody small inside it who says hello
+    lanternNudge: (r) => mix(1.9, [[paper(r, 0.24), 0, 0.5], [mul(fmSqueak(0.16, 720, 980), ahr(0.03, 0.05, 0.08)), 0.1, 0.16], [mul(fmSqueak(0.18, 940, 690), ahr(0.03, 0.06, 0.08)), 0.62, 0.12], [mul(fmSqueak(0.16, 700, 900), ahr(0.03, 0.05, 0.08)), 1.16, 0.07], [gold(r, 1.6, 86, 1.3), 0.06, 0.4], [gold(r, 1.5, 81, 1.2), 0.2, 0.34]]),
+    // an old chair, and a friend in it
+    chairSit: (r) => mix(1.3, [[whoosh(r, 0.4, [[0, 500], [0.16, 1100], [0.4, 380]], 0.8, ahr(0.06, 0.1, 0.22)), 0, 0.5], [thump(0.3, 150, 84, 0.09), 0.14, 0.8], [mul(lp(noise(0.2, r, 'pink'), 520), ad(0.006, 0.12)), 0.14, 0.8], [mul(bp(crackle(0.5, r, t => 120 - 150 * t, { len: 0.003 }), 760, 2.4), ahr(0.04, 0.22, 0.22)), 0.24, 0.9], [mul(fmSqueak(0.34, 260, 210), ahr(0.08, 0.12, 0.13)), 0.3, 0.13], [wood(r, 0.3, 210, 1.2), 0.15, 0.4]]),
+    // three drops of ink have an idea
+    blotOff: (r, v) => { const f = [430, 520, 640][v]; return mix(0.5, [[blup(f, f * 2.1, 0.09), 0, 0.8], [mul(bp(noise(0.05, r), 1500, 1), ad(0.002, 0.03)), 0, 0.25], [blup(f * 1.2, f * 1.7, 0.06), 0.16, 0.3]]); },
+    // and are very pleased with it
+    blotGlad: (r, v) => { const m = [74, 78, 81][v]; return mix(1.2, [[blup(midi(m) * 0.7, midi(m), 0.09), 0, 0.7], [blup(midi(m + 3) * 0.7, midi(m + 3), 0.08), 0.2, 0.65], [blup(midi(m + 8) * 0.72, midi(m + 8), 0.12), 0.4, 0.8], [voice(r, 0.5, pts([[0, midi(m) * 0.9], [0.16, midi(m + 5)], [0.5, midi(m + 3)]], true), ahr(0.04, 0.16, 0.26), { shape: OO, reed: 0.35, breath: 0.4 }), 0.42, 0.2]]); },
+    // a line, written by an old hand that is in no hurry
+    penLine: (r, v) => { const d = 2.6; return mix(d, [[nib(r, 0.95 + v * 0.12, 9 + v * 2, 2350 + v * 90), 0, 0.6], [nib(r, 0.9, 10, 2500), 1.3 + v * 0.06, 0.55]]); },
+    // one more
+    newMorning: (r) => mix(5, [[gold(r, 3.6, 62, 2.8), 0, 0.4], [gold(r, 3.6, 69, 2.8), 0.14, 0.42], [gold(r, 3.6, 74, 2.8), 0.28, 0.5], [gold(r, 3.4, 78, 2.6), 0.9, 0.5], [gold(r, 3.2, 81, 2.4), 1.2, 0.42], [glow(r, 4.8, [50, 57, 62, 66], 1.3, 3.2, 0.06), 0, 1]]),
+    // a bird made of a letter: down, and on its way again (in the ages where the rest of these sounds is not needed)
+    teaCome: (r) => { const d = 6, out = buf(d); for (let i = 0; i < 34; i++) { const at = i * 0.148 + (i > 22 ? (i - 22) * 0.012 : 0); if (i % 9 > 6 || at > 5.5) continue; const g = 0.25 + 0.75 * Math.min(1, at / 4); add(out, mul(bp(noise(0.09, r), 1300 + (i % 2) * 800, 1), ahr(0.014, 0.014, 0.055)), at, 0.75 * g); add(out, thump(0.09, 150, 100, 0.05), at, 0.14 * g); } add(out, sheet(r, 0.24, 2300), 5.45, 0.7); add(out, sheet(r, 0.18, 2800), 5.68, 0.4); add(out, gold(r, 0.9, 81, 0.7), 5.05, 0.16); return out; },
+    teaGo: (r) => { const d = 3.6, out = buf(d); add(out, sheet(r, 0.2, 2500), 0, 0.5); for (let i = 0; i < 26; i++) { const at = 0.12 + i * (0.09 + i * 0.0006), g = Math.max(0, 1 - at / 3.1); add(out, mul(bp(noise(0.08, r), 1500 + (i % 2) * 900, 1.1), ahr(0.012, 0.012, 0.05)), at, 0.8 * g); add(out, thump(0.09, 170, 110, 0.05), at, 0.2 * g); } [74, 78, 81].forEach((m, i) => add(out, gold(r, 1.9, m, 1.5), 0.3 + i * 0.16, 0.26)); return out; },
   };
 }
-export const FINALE_VERSIONS = { sylOld: 10, sylBean: 10, sylTap: 3, knotKnows: 1, kingUnwrites: 1, cloakFalls: 1, twig: 4, lastTurn: 1, goldLine: 1, goldWord: 1, seedGlint: 1, heartFree: 1, twelve: 1, starUp: 6, windHome: 1, leavesGo: 1, sunGone: 1, seedFalls: 1, seedPast: 1, heartGiven: 1, firstSeed: 1, sprout: 1, treeGrows: 1, firstBeat: 1, heartHome: 1, veinRun: 1, goldWave: 1, cityHeart: 1, lanternLit: 4, lanternUp: 6, lanternsAll: 1, penLast: 1, applause: 3, photoFocus: 1, photoSnap: 1, creditTick: 7, penMorning: 1, sunBack: 1 };
+export const FINALE_VERSIONS = { sylOld: 10, sylBean: 10, sylTap: 3, knotKnows: 1, kingUnwrites: 1, cloakFalls: 1, twig: 4, lastTurn: 1, goldLine: 1, goldWord: 1, seedGlint: 1, heartFree: 1, twelve: 1, starUp: 6, windHome: 1, leavesGo: 1, sunGone: 1, seedFalls: 1, seedPast: 1, heartGiven: 1, firstSeed: 1, sprout: 1, treeGrows: 1, firstBeat: 1, heartHome: 1, veinRun: 1, goldWave: 1, cityHeart: 1, lanternLit: 4, lanternUp: 6, lanternsAll: 1, penLast: 1, applause: 3, photoFocus: 1, photoSnap: 1, creditTick: 7, penMorning: 1, sunBack: 1, whaleCall: 2, whaleSplash: 1, lanternNudge: 1, chairSit: 1, blotOff: 3, blotGlad: 3, penLine: 3, newMorning: 1 };
+// (these two are heard in every age, so they are made at the start)
+export const TEA_VERSIONS = { teaCome: 1, teaGo: 1 };

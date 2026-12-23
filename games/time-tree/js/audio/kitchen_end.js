@@ -2,7 +2,7 @@
 // going on where it was stopped, beans that laugh, rain on lanterns, and an old voice that whispers in words.
 // Made from maths like the rest: kitchen.js hands over its tools (K), kitchen_dragon.js its voices (D).
 import { kingSounds, KING_VERSIONS } from './kitchen_king.js';
-import { finaleSounds, FINALE_VERSIONS } from './kitchen_finale.js';
+import { finaleSounds, FINALE_VERSIONS, TEA_VERSIONS } from './kitchen_finale.js';
 const TAU = Math.PI * 2;
 
 // ---------- a whisper with words in it ----------
@@ -177,5 +177,5 @@ export function endSounds(K, D) {
   };
 }
 const pour = [[0, 380], [0.5, 760], [1.6, 1300]];
-export { FINALE_VERSIONS };
+export { FINALE_VERSIONS, TEA_VERSIONS };
 export const END_VERSIONS = { i_solo: 4, i_low: 3, i_box: 3, kingSay: 4, toLight: 5, beanLaugh: 5, dropTink: 4, dogBark: 3, inkDive: 3, inkHot: 2, inkSpike: 3, inkUp: 2, inkWrite: 3, inkLine: 2, inkWritten: 1, inkCut: 2, inkShake: 2, inkFree: 3, inkDown: 3, inkSlosh: 2, inkPour: 1, inkSplash: 3, inkLob: 2, inkCrouch: 1, inkStamp: 1, inkClump: 2, inkCrack: 1, inkEmerge: 2, inkRise: 1, inkWave: 1, inkWon: 1, inkBack: 1, letGo: 1, momentGo: 1, keptGo: 1, birdLaid: 1, birdFly: 1, pagesFly: 1, edgeMist: 1, wade: 4, doorPull: 1, doorTug: 2, doorTurn: 1, doorLast: 1, flourPoof: 1, beanSneeze: 1, windBack: 1, hatLands: 1, sheepBaa: 1, pieSplat: 1, rainFalls: 1, flowersOut: 1, saidYes: 1, panClang: 2, appleThud: 2, bubblePop: 1, blowOut: 1, candleOut: 1, partyYay: 1, dogChomp: 1, dogPaws: 1, dogShake: 1, noonBell: 1, woodTok: 2, clockTick: 1, kingFalls: 1, cupCrash: 1, dripsOff: 1, whalePlunge: 1, softPuff: 1, littleChimes: 1, snowMelt: 1, farThunder: 1, rocketBloom: 1, crowdOooh: 1, rocketCrackle: 1, ...KING_VERSIONS };
