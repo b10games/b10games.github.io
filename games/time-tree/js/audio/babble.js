@@ -2,7 +2,9 @@
 // sung vowel, in a voice of its own: the sentence falls at the end, a question climbs, a word that matters is higher
 // and longer, and at every full stop somebody breathes. (The syllables are made in kitchen_finale.js.)
 //   who: [which voice, how much higher (half notes), seconds a syllable takes, how loud, how much it echoes, how wide its tune is]
-export const VOICES = { old: ['sylOld', 0, 0.205, 1, 0.3, 1], me: ['sylBean', 0, 0.135, 0.8, 0.2, 1.15], wyn: ['sylBean', -4, 0.21, 0.72, 0.75, 0.9], rowan: ['sylOld', 5, 0.17, 0.95, 0.25, 1.1], young: ['sylBean', 3, 0.14, 0.8, 0.25, 1.2], vesper: ['sylBean', -6, 0.15, 0.8, 0.25, 0.9], byte: ['sylBean', 9, 0.1, 0.5, 0.3, 1.5], nimbus: ['sylOld', -7, 0.3, 1, 0.6, 0.8] };
+export const VOICES = { old: ['sylOld', 0, 0.205, 1, 0.3, 1], me: ['sylBean', 0, 0.135, 0.8, 0.2, 1.15], wyn: ['sylBean', -4, 0.21, 0.72, 0.75, 0.9], rowan: ['sylOld', 5, 0.17, 0.95, 0.25, 1.1], young: ['sylBean', 3, 0.14, 0.8, 0.25, 1.2], vesper: ['sylBean', -6, 0.15, 0.8, 0.25, 0.9], byte: ['sylBean', 9, 0.1, 0.5, 0.3, 1.5], nimbus: ['sylOld', -7, 0.3, 1, 0.6, 0.8],
+  vela: ['sylBean', -3, 0.19, 0.74, 0.5, 0.85], wren: ['sylOld', 3, 0.19, 0.9, 0.3, 0.7], lio: ['sylBean', 2, 0.115, 0.8, 0.2, 1.3], skye: ['sylBean', 7, 0.115, 0.72, 0.2, 1.4], pip: ['sylBean', 6, 0.11, 0.76, 0.2, 1.45], posy: ['sylBean', 8, 0.12, 0.7, 0.2, 1.3], hazel: ['sylBean', -2, 0.15, 0.82, 0.2, 1.1],
+  juno: ['sylBean', -1, 0.115, 0.86, 0.2, 1.5], pixel: ['sylBean', 5, 0.1, 0.76, 0.2, 1.6], quill: ['sylBean', -5, 0.145, 0.8, 0.25, 1.1], lumi: ['sylBean', 1, 0.15, 0.76, 0.25, 1.1], odo: ['sylBean', -7, 0.17, 0.76, 0.25, 0.9], aegis: ['sylOld', -3, 0.26, 0.95, 0.75, 0.5] };
 // ah, eh, ee, oh, oo
 const VOWEL = (g) => /^(ee|ea|ie|ey|i|y)/.test(g) ? 2 : /^(oo|ou|ow|u|ew)/.test(g) ? 4 : /^(oa|o)/.test(g) ? 3 : /^(ai|ay|e)/.test(g) ? 1 : 0;
 const SMALL = new Set('a an and the of to it is was i you my in on at that this for with but so be as or he she they we me his her its had have has not'.split(' '));

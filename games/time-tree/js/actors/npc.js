@@ -407,6 +407,8 @@ export class Villager {
       pose = { h0: new V3(-0.12, 0.6, 0.42), h1: new V3(0.13, 0.6 + Math.sin(t * 3) * 0.02, 0.42), lean: 0.12 };
       if (this.tool) this.tool.rotation.set(-0.9, 0, 0);
     }
+    // (something a film gives them to do, or to hold; and where it wants them to look)
+    if (this.do && !busy) pose = this.do(t, dt) || pose; if (this.eyes) rig.look.set(this.eyes[0], this.eyes[1]);
     // a kite up on its line
     if (this.kite) {
       const flying = a === 'kite' && !busy && this.shown;
@@ -494,7 +496,7 @@ export class Town {
       const off = Math.abs(wrapAngle(Math.atan2(dx, dz) - yaw)), score = d + off * 1.2;
       if (off < 1.9 && score < bs) { bs = score; best = v; }
     }
-    for (const t of this.things) { const d = Math.hypot(t.at.x - P.x, t.at.z - P.z); if (d < 2.6 && d < bs) { bs = d; best = t; } }
+    for (const t of this.things) { const d = Math.hypot(t.at.x - P.x, t.at.z - P.z); if (d < (t.r || 2.6) && d < bs) { bs = d; best = t; } }
     return best;
   }
   // a spark from Bramble's hammer, a clod of earth from Thistle's hoe

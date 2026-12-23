@@ -51,6 +51,7 @@ import './game/sky_story.js';
 import { hookEndTalk, ribbonPull } from './game/end_story.js';
 import { Cinema, titleCard } from './game/cinema.js';
 import { homecoming, due } from './game/homecoming.js';
+import { partyAgain } from './game/lantern_party.js';
 
 // the three ages, in time order, and what lies behind the last of them. The Green Door can take Sprig to any age it has
 // opened. (hidden: nobody knows about it until the story gets there)
@@ -268,6 +269,7 @@ class App {
       this.quests.update(dt);
       if (!cine || this.director) this.restore.update(dt);
       this.critters.update(dt);
+      if (this.party) this.party.update(dt);      // (Lantern Night)
       this.gear.update(dt); this.chests.update(dt); this.threads.update(dt); this.rests.update(dt, this.wdt); this.gather.update(dt); this.carriers.update(dt); this.deliveries.update(dt);
       this.updateHero(dt);
       this.hud.marker((this.riding && this.riding.runs && this.riding.runs.mark()) || this.quests.target(), this.camera);
@@ -376,6 +378,7 @@ class App {
     }
     this.prog.playTime += dt;
     if (this.state === 'play' && !this.homing && due(this)) homecoming(this);
+    if (this.prog.flags.lanternNight && !this.party) partyAgain(this);
     this.saveT = (this.saveT || 30) - dt;
     if (this.saveT <= 0 && this.state === 'play' && P.mode !== 'ko') { this.saveT = 30; this.save(); }
   }

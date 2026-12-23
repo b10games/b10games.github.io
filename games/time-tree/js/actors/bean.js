@@ -134,7 +134,7 @@ export class BeanRig {
     if (mode === 'ground' || mode === 'plant' || mode === 'cheer') {
       const moving = clamp(sp / 1.5, 0, 1);
       bob = moving * Math.abs(st) * (0.05 + run * 0.06) + (1 - moving) * Math.sin(t * 2.1) * 0.012;
-      leanX = run * 0.22;
+      leanX = run * 0.22; if (this.talk > 0) { bob += Math.abs(Math.sin(t * 5.2)) * 0.022 * this.talk; leanX += Math.sin(t * 3.1) * 0.05 * this.talk; }
       for (let i = 0; i < 2; i++) {
         const sd = i ? 1 : -1, sw = (i ? st : -st);
         F[i].set(sd * 0.15, 0.065 + moving * Math.max(0, i ? ct : -ct) * (0.1 + run * 0.1), sw * moving * (0.2 + run * 0.14));
@@ -227,7 +227,9 @@ export class BeanRig {
       e.pupil.position.x = damp(e.pupil.position.x, clamp(this.look.x, -1, 1) * 0.03, 6, dt);
       e.pupil.position.y = damp(e.pupil.position.y, clamp(this.look.y, -1, 1) * 0.03 - 0.005, 6, dt);
     }
-    this.mouth.scale.y = mode === 'cheer' ? 1.8 : (mode === 'dash' || this.flash > 0) ? -0.6 : 1;
+    // (talk: 0 .. 1, somebody who is saying something right now: the mouth goes, and the whole bean with it)
+    const tk = this.talk > 0 ? this.talk * (0.35 + 0.65 * Math.abs(Math.sin(t * 10.3) * Math.sin(t * 6.1 + 1))) : 0;
+    this.mouth.scale.y = mode === 'cheer' ? 1.8 : (mode === 'dash' || this.flash > 0) ? -0.6 : 1 + tk * 1.7; this.mouth.scale.x = 1 - tk * 0.22;
     // a red flash when hurt
     if (this.flash > 0) { this.flash -= dt; this.bodyMat.emissive.setRGB(1.2 * this.flash / 0.3, 0.1, 0.1); } else this.bodyMat.emissive.setRGB(0, 0, 0);
     this.root.updateMatrixWorld(true);

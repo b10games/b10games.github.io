@@ -3,7 +3,7 @@
 // they talk moves their mouth: speak() is called every frame, talk.who and talk.t say who has the word and for how long.
 import { damp } from '../core/engine.js';
 
-export const WHO = { me: 'Sprig: ', old: 'Orin: ', wyn: 'Wyn: ', young: 'Orin: ', rowan: 'Elder Rowan: ', vela: 'Sister Vela: ', vesper: 'Dr. Vesper Kade: ', byte: 'Byte: ', pip: 'Pip: ', posy: 'Posy: ', hazel: 'Hazel: ', lumi: 'Lumi: ', odo: 'Odo: ', lio: 'Lio: ', '': '' };
+export const WHO = { me: 'Sprig: ', old: 'Orin: ', wyn: 'Wyn: ', young: 'Orin: ', rowan: 'Elder Rowan: ', vela: 'Sister Vela: ', vesper: 'Dr. Vesper Kade: ', byte: 'Byte: ', pip: 'Pip: ', posy: 'Posy: ', hazel: 'Hazel: ', lumi: 'Lumi: ', odo: 'Odo: ', lio: 'Lio: ', skye: 'Skye: ', wren: 'Elder Wren: ', juno: 'Juno: ', pixel: 'Pixel: ', quill: 'Quill: ', aegis: 'AEGIS: ', '': '' };
 export const mark = (t) => t.replace(/\*(.+?)\*/g, '<b>$1</b>');
 export function words(app, talk, list) {
   const captions = [], events = [];
@@ -14,4 +14,5 @@ export function words(app, talk, list) {
   }
   return { captions, events };
 }
-export function speak(app, talk, dt, O) { const on = talk.t > 0; if (on) talk.t -= dt; if (O) O.talk = damp(O.talk, on && talk.who === 'old' ? 1 : 0, 9, dt); }
+// (O: the model of old Orin, if he is in the picture; rigs: { who: the bean that moves its mouth })
+export function speak(app, talk, dt, O, rigs) { const on = talk.t > 0; if (on) talk.t -= dt; if (O) O.talk = damp(O.talk, on && talk.who === 'old' ? 1 : 0, 9, dt); if (rigs) for (const w in rigs) if (rigs[w]) rigs[w].talk = on && talk.who === w ? 1 : 0; }

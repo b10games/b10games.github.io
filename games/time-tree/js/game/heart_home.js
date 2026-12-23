@@ -35,7 +35,7 @@ function ready(app, E) {
 }
 const side = (D) => v3(Math.cos(D.face), 0, -Math.sin(D.face)), NIGHT = 4.1;
 // a point a metres in front of the Door, b metres to its right and y above what is under it there
-function near(E, a, b, y) { const D = E.portal, f = D.front, s = side(D), x = D.x + f.x * a + s.x * b, z = D.z + f.z * a + s.z * b; return v3(x, Math.max(E.groundAt(x, z), Math.hypot(a, b) < 5.8 ? D.gy + 0.9 : Math.hypot(a, b) < 7.8 ? D.gy + 0.5 : -99) + y, z); }
+export function near(E, a, b, y) { const D = E.portal, f = D.front, s = side(D), x = D.x + f.x * a + s.x * b, z = D.z + f.z * a + s.z * b; return v3(x, Math.max(E.groundAt(x, z), Math.hypot(a, b) < 5.8 ? D.gy + 0.9 : Math.hypot(a, b) < 7.8 ? D.gy + 0.5 : -99) + y, z); }
 
 function film(app, E, H, next) {
   const P = app.player, D = E.portal, T = E.tree, TH = E.heart, gem = TH.gem, h = gem.root, f = D.front, fx = app.fx, bus = app.bus, S = TH.S, hp = T.heartPos, talk = { t: 0, who: '' };
