@@ -24,7 +24,8 @@ Done:
 - [x] Over-the-shoulder camera that pulls back a little in a fight
 - [x] Melee combat: the Sproutblade combo, charged attack, dodge, Bramble Line, Dew Tonic, hit stop, knockback
 - [x] Four Gloom enemies (Gloomling, Thornback, Murkwisp, Gloomling Brute) in camps
-- [x] Mossbrook with 15 villagers who keep daily routines (10 of them with their own conversations), and a shop
+- [x] Mossbrook with 15 villagers who keep daily routines (10 of them with their own conversations), and a shop;
+      people a quest sends you to wait for you, and doors can be knocked on at night
 - [x] The Gloom in 9 zones, 9 Root Shrines, hidden Timeseeds, a planting film and a restoration wave that
       brings back colour, flowers, clear water and creatures
 - [x] Quests: 3 main ("A Sprout in Mossbrook", "Seeds in the Dark", "The Blighted Guardian") and 3 side quests

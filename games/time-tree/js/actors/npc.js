@@ -8,6 +8,7 @@ import { THREE, worldMat, glowMat, blobGeo, tubeGeo, tint, merge, clamp, lerp, d
 import { BeanRig, leafGeo } from './bean.js';
 import { rng } from '../core/noise.js';
 import { CITY_HATS, CITY_TOOLS } from './city_gear.js';
+import { GridNav } from './gridnav.js';
 
 const V3 = THREE.Vector3;
 const M = (c, o = {}) => worldMat(Object.assign({ color: c, wrap: 0.55, rim: 0.9 }, o));
@@ -147,90 +148,76 @@ export function flyingKite(c1, c2) {
 // ---------- the people of Mossbrook ----------
 // day: [hour, place, what they do there]; places are spots of the village (or 'home' = their own door,
 // 'in' = inside their house, 'square' = somewhere on the square, 'errand' = wherever they need to go)
+// post: where they wait, day and night, while a quest sends Sprig to them (if it is not where they work by day)
 export const CAST = [
   { id: 'rowan', name: 'Elder Rowan', title: 'Keeper of the Heartling', home: 'rowanDoor', speed: 1.05,
     look: { body: '#a9bf8e', belly: '#eef2dc', leaf: '#8fcf6a', boots: '#5a4636', scale: 1.04, noScarf: true, hat: 'leafhat', beard: '#f4f1e8', tool: 'staff' },
-    day: [[0, 'in'], [7, 'rowanDoor', 'staff'], [11, 'well', 'look'], [15, 'rowanDoor', 'staff'], [22, 'in']] },
+    day: [[0, 'rowanDoor', 'look'], [6, 'rowanDoor', 'staff'], [11, 'well', 'look'], [15, 'rowanDoor', 'staff'], [22, 'rowanDoor', 'look']], post: ['rowanDoor', 'staff'] },
   { id: 'juni', name: 'Juni', title: 'Scout of the Old Roads', home: 'house:N34+', speed: 1.9,
     look: { body: '#f6c08a', belly: '#fff3df', leaf: '#5fc04a', scarf: '#2fb5a8', boots: '#5a3a2a', scale: 0.92, hat: 'foxhood', hatC: { a: '#f08a3a' } },
-    day: [[0, 'in'], [7, 'gateN', 'scout'], [12, 'square', 'chat'], [14, 'gateN', 'scout'], [20, 'innDoor', 'chat'], [23, 'in']],
+    day: [[0, 'inn2', 'chat'], [1, 'gateN', 'scout'], [12, 'square', 'chat'], [14, 'gateN', 'scout'], [20, 'inn2', 'chat']], post: ['gateN', 'scout'],
     where: g => g.quests && g.quests.on('sprout', 'juni') ? ['gateW', 'scout'] : null },
   { id: 'bramble', name: 'Bramble', title: 'Smith', home: 'house:W66+', speed: 1.3,
     look: { body: '#c7865a', belly: '#f2d6b8', leaf: '#4f9a3a', boots: '#3a2a1a', scale: 1.22, noScarf: true, hat: 'bandana', apron: '#6a4630', tool: 'hammer', brows: true },
-    day: [[0, 'in'], [7, 'anvil', 'hammer'], [12, 'innDoor', 'chat'], [13, 'anvil', 'hammer'], [19, 'innDoor', 'chat'], [22, 'in']] },
+    day: [[0, 'anvil', 'idle'], [7, 'anvil', 'hammer'], [12, 'inn0', 'chat'], [13, 'anvil', 'hammer'], [19, 'inn0', 'chat'], [22, 'anvil', 'idle']], post: ['anvil', 'idle'] },
   { id: 'marigold', name: 'Marigold', title: 'Merchant', home: 'marigold', speed: 1.4,
     look: { body: '#ffd36b', belly: '#fff6d8', leaf: '#5fc04a', scarf: '#e8473f', boots: '#8a4a2a', scale: 0.98, hat: 'sunhat', apron: '#ffffff', tool: 'basket' },
-    day: [[0, 'in'], [7, 'stall', 'sell'], [19, 'marigold', 'idle'], [21, 'in']] },
+    day: [[0, 'marigold', 'idle'], [7, 'stall', 'sell'], [21, 'marigold', 'idle']] },
   { id: 'fennick', name: 'Old Fennick', title: 'Fisher', home: 'house:E50-', speed: 0.95,
     look: { body: '#8fb0c8', belly: '#e6f0f6', leaf: '#6fbf45', boots: '#3a4a5a', scale: 1.0, noScarf: true, hat: 'bucket', beard: '#dfe6ea', tool: 'rod' },
-    day: [[2, 'in'], [5, 'jettyEnd', 'fish'], [17, 'innDoor', 'chat'], [20, 'jettyEnd', 'fish']] },
+    day: [[0, 'jettyEnd', 'fish'], [17, 'inn4', 'chat'], [20, 'jettyEnd', 'fish']] },
   { id: 'thistle', name: 'Thistle', title: 'Farmer', home: 'house:S48-', speed: 1.3,
     look: { body: '#b48ad8', belly: '#efe2fb', leaf: '#7fcf5a', scarf: '#f0b02a', boots: '#5a3a2a', scale: 1.0, hat: 'straw', tool: 'hoe' },
-    day: [[0, 'in'], [6, 'field', 'farm'], [12, 'square', 'chat'], [13, 'field', 'farm'], [19, 'home', 'idle'], [21, 'in']] },
+    day: [[0, 'in'], [5, 'field', 'farm'], [12, 'square', 'chat'], [13, 'field', 'farm'], [19, 'inn1', 'chat'], [23, 'in']] },
   { id: 'hazel', name: 'Hazel', title: 'Keeper of the Sleepy Acorn', home: 'innDoor', speed: 1.3,
     look: { body: '#e8a8b8', belly: '#fff0f3', leaf: '#5fc04a', boots: '#6a3a3a', scale: 1.0, noScarf: true, hat: 'bonnet', apron: '#fff4e0', tool: 'broom' },
-    day: [[1, 'in'], [7, 'innDoor', 'sweep'], [10, 'innDoor', 'idle']] },
+    day: [[0, 'innDoor', 'idle'], [7, 'innDoor', 'sweep'], [10, 'innDoor', 'idle']], post: ['innDoor', 'idle'] },
   { id: 'oswin', name: 'Oswin', title: 'Miller', home: 'millDoor', speed: 1.2,
     look: { body: '#e2d2b0', belly: '#fbf6ea', leaf: '#6fbf45', boots: '#6a5a4a', scale: 1.08, noScarf: true, hat: 'cap', apron: '#d8d0c0', tool: 'sack' },
-    day: [[0, 'in'], [6, 'millDoor', 'idle'], [12, 'square', 'chat'], [13, 'millDoor', 'idle'], [20, 'in']] },
+    day: [[0, 'in'], [5, 'millDoor', 'idle'], [12, 'square', 'chat'], [13, 'millDoor', 'idle'], [20, 'square', 'chat'], [23, 'in']] },
   { id: 'pip', name: 'Pip', title: '', home: 'house:R50', speed: 3.6, kid: true,
     look: { body: '#7fd4f0', belly: '#e8f8ff', leaf: '#5fc04a', scarf: '#ffd23a', boots: '#3a5a8a', scale: 0.68, hat: 'beanie', hatC: { a: '#e8473f' }, tool: 'net' },
-    day: [[0, 'in'], [8, 'square', 'play'], [19, 'in']] },
+    day: [[0, 'in'], [7, 'square', 'play'], [20, 'in']], post: ['square', 'idle'] },
   { id: 'posy', name: 'Posy', title: '', home: 'house:R50', speed: 3.6, kid: true,
     look: { body: '#ffb0c8', belly: '#fff0f5', leaf: '#5fc04a', scarf: '#8fd0ff', boots: '#8a3a5a', scale: 0.64, hat: 'flowers' },
-    day: [[0, 'in'], [8, 'square', 'play'], [19, 'in']] },
+    day: [[0, 'in'], [7, 'square', 'play'], [20, 'in']], post: ['square', 'idle'] },
   // more neighbours going about their day
-  { id: 'basil', name: 'Basil', home: 'house:W52-', look: { body: '#9bd08a', scarf: '#8a5ad8', hat: 'beanie', hatC: { a: '#6a8a3a' }, tool: 'basket' }, day: [[0, 'in'], [8, 'errand'], [20, 'in']] },
-  { id: 'clover', name: 'Clover', home: 'house:N48+', look: { body: '#f0e08a', scarf: '#3f8ae8', hat: 'flowers', tool: 'book' }, day: [[0, 'in'], [9, 'errand'], [21, 'in']] },
-  { id: 'tansy', name: 'Tansy', home: 'house:S34+', look: { body: '#f4a070', scarf: '#2fb5a8', noScarf: false }, day: [[0, 'in'], [7, 'errand'], [19, 'in']] },
-  { id: 'moss', name: 'Moss', home: 'house:E36+', look: { body: '#7fb88a', noScarf: true, hat: 'cap', hatC: { a: '#5a7a4a' }, tool: 'sack', beard: '#e8e0d0' }, day: [[0, 'in'], [6, 'errand'], [18, 'innDoor', 'chat'], [22, 'in']] },
-  { id: 'peony', name: 'Peony', home: 'house:W36+', look: { body: '#d0a0e8', scarf: '#ffd23a', hat: 'sunhat', hatC: { a: '#ffffff', b: '#c86bff' }, tool: 'basket' }, day: [[0, 'in'], [8, 'errand'], [20, 'in']] }
+  { id: 'basil', name: 'Basil', home: 'house:W52-', look: { body: '#9bd08a', scarf: '#8a5ad8', hat: 'beanie', hatC: { a: '#6a8a3a' }, tool: 'basket' }, day: [[0, 'in'], [7, 'errand'], [22, 'in']] },
+  { id: 'clover', name: 'Clover', home: 'house:N48+', look: { body: '#f0e08a', scarf: '#3f8ae8', hat: 'flowers', tool: 'book' }, day: [[0, 'in'], [8, 'errand'], [23, 'in']] },
+  { id: 'tansy', name: 'Tansy', home: 'house:S34+', look: { body: '#f4a070', scarf: '#2fb5a8', noScarf: false }, day: [[0, 'in'], [6, 'errand'], [22, 'in']], post: ['shopSide', 'idle'] },
+  { id: 'moss', name: 'Moss', home: 'house:E36+', look: { body: '#7fb88a', noScarf: true, hat: 'cap', hatC: { a: '#5a7a4a' }, tool: 'sack', beard: '#e8e0d0' }, day: [[0, 'square', 'chat'], [2, 'in'], [6, 'errand'], [18, 'inn3', 'chat'], [23, 'square', 'chat']] },
+  { id: 'peony', name: 'Peony', home: 'house:W36+', look: { body: '#d0a0e8', scarf: '#ffd23a', hat: 'sunhat', hatC: { a: '#ffffff', b: '#c86bff' }, tool: 'basket' }, day: [[0, 'errand'], [3, 'in'], [8, 'errand']] }
 ];
 
 // a house's spot is its middle: people go to its door
 const doorOf = (s) => s && s.door ? { x: s.door.x, z: s.door.z, ry: s.ry } : s;
 
 // ---------- finding the way along the streets ----------
-class Nav {
-  constructor(plan, spots) {
-    this.N = [];
-    const add = (x, z) => (this.N.push({ x, z, e: [] }), this.N.length - 1);
-    const link = (a, b) => { const A = this.N[a], B = this.N[b], d = Math.hypot(A.x - B.x, A.z - B.z); A.e.push([b, d]); B.e.push([a, d]); };
-    const ring = []; for (let i = 0; i < 8; i++) ring.push(add(...plan.ring(i * 45 + 22.5, 11.3)));
-    for (let i = 0; i < 8; i++) link(ring[i], ring[(i + 1) % 8]);
-    this.ring = ring;
-    const LEN = { W: 92, N: 90, E: 64, S: 56 };
-    for (const st of ['W', 'N', 'E', 'S']) {
-      let prev = -1;
-      for (let s = 16; s <= LEN[st]; s += 12) {
-        const n = add(...plan.along(st, s, 0));
-        if (prev < 0) { const near = ring.slice().sort((a, b) => this.d(a, n) - this.d(b, n)); link(n, near[0]); link(n, near[1]); } else link(prev, n);
-        prev = n;
-      }
-      this['end' + st] = prev;
-    }
-    // the riverside path from the east street up to Fennick's jetty, and on to the farm from the lane
-    let p = this.endE; for (const [x, z] of [[214, 842], [217.5, 822], [220.5, 808.5]]) { const n = add(x, z); link(p, n); p = n; }
-    p = this.endS; for (const [x, z] of [[158.5, 966], [154, 978]]) { const n = add(x, z); link(p, n); p = n; }
-  }
-  d(a, b) { return Math.hypot(this.N[a].x - this.N[b].x, this.N[a].z - this.N[b].z); }
-  nearest(x, z) { let best = 0, bd = 1e9; this.N.forEach((n, i) => { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = i; } }); return best; }
-  // the way from one point to another: a list of [x, z]
-  route(x0, z0, x1, z1) {
-    if (Math.hypot(x1 - x0, z1 - z0) < 9) return [[x1, z1]];
-    const a = this.nearest(x0, z0), b = this.nearest(x1, z1), N = this.N, dist = new Float32Array(N.length).fill(1e9), from = new Int32Array(N.length).fill(-1), done = new Uint8Array(N.length);
-    dist[a] = 0;
-    for (;;) {
-      let u = -1, ud = 1e9; for (let i = 0; i < N.length; i++) if (!done[i] && dist[i] < ud) { ud = dist[i]; u = i; }
-      if (u < 0 || u === b) break; done[u] = 1;
-      for (const [v, w] of N[u].e) if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; from[v] = u; }
-    }
-    const path = []; for (let u = b; u >= 0; u = from[u]) { path.unshift([N[u].x, N[u].z]); if (u === a) break; }
-    // skip the first node if it is behind us on the way to the second
-    if (path.length > 1) { const [ax, az] = path[0], [bx, bz] = path[1]; if (Math.hypot(bx - x0, bz - z0) < Math.hypot(bx - ax, bz - az)) path.shift(); }
-    path.push([x1, z1]);
-    return path;
-  }
+// Mossbrook's streets as open ground to walk on: the square, the four streets, the way to every door and to every place
+// where somebody works (with walls, posts and stalls left out). GridNav finds the way over it, so nobody walks into a wall.
+function streets(town) {
+  const { CX, CZ, along } = town.plan, V = town.village, S = town.spots, cols = town.cols, era = town.era, tmp = [], L = [];
+  const foot = (x, z, [ax, az, bx, bz]) => { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); return [ax + dx * t, az + dz * t]; };
+  const off = (x, z, l) => { const [fx, fz] = foot(x, z, l); return Math.hypot(fx - x, fz - z); };
+  for (const [st, n] of [['W', 94], ['N', 92], ['E', 66], ['S', 64]]) L.push([CX, CZ, ...along(st, n, 0), 4.2]);
+  for (const w of V.ways || []) for (let i = 1; i < w.length; i++) L.push([...w[i - 1], ...w[i], 1.9]);
+  const main = L.slice();
+  const to = (p, w) => {    // from a door or a place to the nearest street (or straight to the square)
+    let best = null, bd = 1e9; for (const l of main) { const q = foot(p.x, p.z, l), d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < bd) { bd = d; best = q; } }
+    const dx = p.x - CX, dz = p.z - CZ, r = Math.hypot(dx, dz); if (r - 13 < bd) best = [CX + dx / r * 12, CZ + dz / r * 12];
+    L.push([p.x, p.z, ...best, w]);
+  };
+  for (const H of V.houses) to(H.door, 1.7);
+  for (const k in S) { const q = doorOf(S[k]); if (q && q.x !== undefined) to(q, 2.4); }
+  const free = (x, z) => {
+    if (Math.hypot(x - CX, z - CZ) > 17 && !L.some(l => off(x, z, l) < l[4])) return false;
+    const near = cols.near(x, z, tmp), g = era.groundAt(x, z); let y = g;
+    for (const c of near) if (!c.npc && !c.noStand && c.y1 > y && (c.y1 < g + 0.45 || c.deck || c.bridge) && cols.over(c, x, z, c.deck ? -0.3 : 0)) y = c.y1;     // a step up, a jetty, a bridge
+    if (y < town.waterY + 0.25) return false;
+    for (const c of near) if (!c.npc && !c.deck && !c.bridge && c.y1 > y + 0.45 && c.y0 < y + 1.6 && cols.over(c, x, z, 0.5)) return false;
+    return true;
+  };
+  return new GridNav(free, CX, CZ, 112, 1.6);
 }
 
 // ---------- one villager ----------
@@ -255,21 +242,25 @@ export class Villager {
       this.line.frustumCulled = false; this.bobber = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), M('#e8473f'));
     }
     this.pos = new V3(); this.yaw = 0; this.speed = 0; this.path = null; this.goal = null; this.act = 'idle'; this.inside = false; this.shown = false;
-    this.t = R() * 10; this.lookAt = 0; this.barkT = 5 + R() * 20; this.chase = R() * TAU; this.errandT = 0;
+    this.t = R() * 10; this.lookAt = 0; this.barkT = 5 + R() * 20; this.chase = R() * TAU; this.errandT = 0; this.stay = 0; this.stops = 0;
     this.col = { kind: 'cyl', x: 0, z: 0, r: 0.42, R: 0.42, y0: -1e4, y1: 1e4, noCam: true, noStand: true, npc: this };
     town.cols.dyn.push(this.col);
   }
   get talkable() { return !this.inside && this.shown; }
   place(x, z, yaw = this.yaw) { this.pos.set(x, this.town.ground(x, z), z); this.yaw = yaw; this.path = null; }
-  // where to go now, from the hour
+  // where they wait while a quest needs them: where they work by day
+  get post() { const D = this.def; if (!D.post) { const d = D.day.find(q => q[0] >= 4 && !['in', 'home', 'errand'].includes(q[1])); D.post = d ? [d[1], d[2] === 'play' ? 'idle' : d[2]] : ['home', 'idle']; } return D.post; }
+  // where to go now, from the hour. instant: true = be there at once, 'quiet' = be there at once if nobody is looking
   plan(hour, instant) {
     const day = this.def.day; let cur = day[day.length - 1];
     for (const d of day) if (hour >= d[0]) cur = d;
-    const over = (this.town.feast && this.town.feast(this)) || (this.def.where && this.def.where(this.town.app)); if (over) cur = [-1, ...over];   // the story needs them somewhere else (or it is Lantern Night)
+    // (the story needs them somewhere else, or it is Lantern Night; and whoever a quest sends Sprig to waits at their post, whatever the hour)
+    const over = (this.town.feast && this.town.feast(this)) || (this.def.where && this.def.where(this.town.app)) || (this.town.wanted(this.id) ? this.post : null); if (over) cur = [-1, ...over];
     const key = cur[0] + ':' + cur[1];
-    if (key === this.planKey && !instant) return;
+    if (key === this.planKey && instant !== true) return;
     this.planKey = key;
-    const [, place, act] = cur, S = this.town.spots;
+    const [, place, act] = cur, S = this.town.spots, now = instant === true;
+    if (!now && !this.inside && this.act !== 'in' && (place === 'errand' ? this.nextAct === 'errand' && (this.path || this.act === 'errand') : act === 'play' && this.act === 'play')) return;     // (busy with just that already)
     let spot = null;
     if (place === 'in' || place === 'home') spot = this.town.homeOf(this);
     else if (place === 'square') { const a = this.i * 1.7 + 0.4, r = this.def.kid ? 6 : 11.6; spot = { x: this.town.plan.CX + Math.cos(a) * r, z: this.town.plan.CZ + Math.sin(a) * r, ry: Math.atan2(-Math.cos(a), -Math.sin(a)) }; }
@@ -277,18 +268,31 @@ export class Villager {
     else spot = doorOf(S[place]);
     if (!spot) spot = this.town.homeOf(this);
     this.goInside = place === 'in'; this.nextAct = place === 'errand' ? 'errand' : (act || 'idle');
+    if (!now && !this.path && !this.inside && place !== 'errand' && Math.hypot(this.pos.x - spot.x, this.pos.z - spot.z) < 0.6) { this.goal = this.prevSpot = spot; this.arrive(); return; }
     this.goTo(spot, instant);
   }
-  goTo(spot, instant) {
-    this.goal = spot;
-    if (instant) { this.place(spot.x, spot.z, spot.ry ?? this.yaw); this.arrive(); this.prevSpot = spot; return; }
+  goTo(spot, instant, quiet = instant === 'quiet') {
+    const town = this.town; this.goal = spot; this.up = 0;
+    if (quiet) instant = (this.inside || !this.shown || !town.seen(this.pos.x, this.pos.z)) && !town.seen(spot.x, spot.z);
+    if (instant) { this.inside = false; this.place(spot.x, spot.z, spot.ry ?? this.yaw); this.arrive(); this.prevSpot = spot; return; }     // (arrive: indoors again only if that is where they are going)
     if (this.inside) { const h = this.town.homeOf(this); this.place(h.x, h.z, h.ry); this.inside = false; }
-    // some spots have a way in and out (behind a market counter): walk through that point first
+    // some spots have a way in and out (behind a market counter): walk through that point first (the 1: nothing stops them on that bit)
     const prev = this.prevSpot, pre = []; let sx = this.pos.x, sz = this.pos.z;
-    if (prev && prev.via && Math.hypot(prev.x - sx, prev.z - sz) < 2.5) { pre.push(prev.via.slice()); [sx, sz] = prev.via; }
+    if (prev && prev.via && Math.hypot(prev.x - sx, prev.z - sz) < 2.5) { pre.push([prev.via[0], prev.via[1], 1]); [sx, sz] = prev.via; }
     const path = this.town.nav.route(sx, sz, spot.via ? spot.via[0] : spot.x, spot.via ? spot.via[1] : spot.z);
-    if (spot.via) path.push([spot.x, spot.z]);
-    this.path = pre.concat(path); this.act = 'walk'; this.bestD = 1e9; this.stuckT = 0; this.prevSpot = spot;
+    if (spot.via) path.push([spot.x, spot.z, 1]);
+    this.path = pre.concat(path); if (quiet && !town.seen(this.pos.x, this.pos.z)) this.path = this.ahead(this.path);
+    this.act = 'walk'; this.bestD = 1e9; this.stuckT = 0; this.prevSpot = spot;
+  }
+  // (nobody is looking: start from the last place on the way that is out of sight)
+  ahead(path) {
+    const L = [[this.pos.x, this.pos.z], ...path]; let left = 0;
+    for (let i = L.length - 1; i > 0; i--) {
+      const [ax, az] = L[i], [bx, bz] = L[i - 1], d = Math.hypot(bx - ax, bz - az);
+      for (let q = 1; q < d; q += 2) { const x = ax + (bx - ax) * q / d, z = az + (bz - az) * q / d; if (left + q > 10 && !this.town.seen(x, z)) { this.place(x, z, Math.atan2(ax - bx, az - bz)); return L.slice(i); } }
+      left += d;
+    }
+    return path;
   }
   // look at something, wherever it is: turn to it, lean back when it is high up; one points, one has a hand over the eyes
   watch(G, dt) {
@@ -317,14 +321,25 @@ export class Villager {
     this.t += dt;
     const town = this.town, rig = this.rig, p = this.pos;
     let sp = 0, pose = null, mode = 'ground';
+    // whoever Sprig is talking to stands still (and a moment longer), and somebody on their way stops when Sprig walks up to them
+    const by = Math.hypot(hero.x - p.x, hero.z - p.z), A = town.app;
+    if (this.talking) { this.stay = 2.5; this.stops = 0; }
+    else {
+      this.stay -= dt;
+      if (by > 3.4) this.stops = Math.max(0, this.stops - dt * 0.6);
+      else if ((this.path || this.act === 'play') && A.state === 'play' && !A.player.ride && this.stops < (this.def.kid ? 5 : 8)) { this.stops += dt; this.stay = Math.max(this.stay, 0.7); }
+    }
+    const still = this.stay > 0;
     const G = town.gaze;      // (something that everybody stops to look at; a film sets it)
     // walking along the path
-    if (G) { /* everybody stands still */ } else if (this.path && this.path.length) {
+    if (G || still) { /* stands still */ } else if (this.path && this.path.length) {
       const [tx, tz] = this.path[0], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
       const v = this.def.speed || 1.35;
       if (d < (this.path.length === 1 ? 0.15 : 0.5)) { this.path.shift(); this.bestD = 1e9; this.stuckT = 0; if (!this.path.length) this.arrive(); }
       else {
         const k = Math.min(d, v * dt); p.x += dx / d * k; p.z += dz / d * k; this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), 8, dt); sp = v;
+        // (two who meet pass each other on the right)
+        for (const q of town.people) { if (q === this || q.inside) continue; const ex = q.pos.x - p.x, ez = q.pos.z - p.z, e = Math.hypot(ex, ez); if (e < 1.6 && ex * dx + ez * dz > 0.3 * e * d) { p.x -= dz / d * k * 0.9; p.z += dx / d * k * 0.9; break; } }
         // stuck against something: after 2.5 s without getting closer, step round it (one side, then the other);
         // when Sprig is far away and it still doesn't work, just be there
         if (d < (this.bestD ?? 1e9) - 0.25) { this.bestD = d; this.stuckT = 0; }
@@ -337,6 +352,8 @@ export class Villager {
       }
     } else if (this.act === 'errand') {
       this.errandT -= dt; if (this.errandT <= 0) this.goTo(town.errand(this));
+    } else if (this.up > 0) {      // (woken by a knock: back to bed after a while)
+      this.up -= dt; if (this.up <= 0 && this.goInside) { this.inside = true; this.act = 'in'; }
     } else if (this.act === 'play') {
       // tag round the well (or round whatever the spot says: a fountain, the middle of a street): run in a circle, now and then hop
       const pc = this.goal && this.goal.play, R0 = pc ? pc[2] : 6.2;
@@ -348,16 +365,18 @@ export class Villager {
     }
     if (this.hop > 0) { this.hop -= dt; mode = 'air'; }
     // keep out of walls, posts and each other
-    const cs = town.cols.near(p.x, p.z, this._n || (this._n = []));
-    for (const c of cs) { if (c === this.col || c.npc && c.npc.inside) continue; const y = p.y; const push = town.cols.push(c, p.x, p.z, c.npc ? 0.4 : 0.38, y + 0.2, y + 1.4); if (push) { p.x += push[0] * (c.npc ? 0.5 : 1); p.z += push[1] * (c.npc ? 0.5 : 1); } }
+    const cs = town.cols.near(p.x, p.z, this._n || (this._n = [])), through = !!(this.path && this.path.length && this.path[0][2]);
+    for (const c of cs) { if (c === this.col || (c.npc ? c.npc.inside : through)) continue; const y = p.y; const push = town.cols.push(c, p.x, p.z, c.npc ? 0.4 : 0.38, y + (c.npc ? 0.2 : 0.45), y + 1.4); if (push) { p.x += push[0] * (c.npc ? 0.5 : 1); p.z += push[1] * (c.npc ? 0.5 : 1); } }
     // (never off the edge of an island in the sky: back to the last good ground)
     let gy = town.ground(p.x, p.z);
     if (gy < -100 && this.lastX !== undefined) { p.x = this.lastX; p.z = this.lastZ; gy = town.ground(p.x, p.z); }
     else if (gy >= -100) { this.lastX = p.x; this.lastZ = p.z; }
     p.y = damp(p.y, gy, 14, dt);
+    // (and never out of the village)
+    { const ex = p.x - town.plan.CX, ez = p.z - town.plan.CZ, e = Math.hypot(ex, ez); if (e > town.reach) { p.x -= ex / e * (e - town.reach); p.z -= ez / e * (e - town.reach); if (this.path && this.goal) { this.path = null; this.goTo(this.goal); } } }
     // turn to look at Sprig when close, otherwise to what they are doing
     const hx = hero.x - p.x, hz = hero.z - p.z, hd = Math.hypot(hx, hz);
-    const busy = !G && (sp > 0.1 || this.act === 'play');
+    const busy = !G && !still && (sp > 0.1 || this.act === 'play');
     this.lookAt = damp(this.lookAt, !busy && hd < (this.talking ? 30 : 5.5) ? 1 : 0, 4, dt);
     if (!busy) { const want = this.lookAt > 0.5 ? Math.atan2(hx, hz) : (this.faceYaw ?? this.yaw); this.yaw = dampAngle(this.yaw, want, this.lookAt > 0.5 ? 5 : 3, dt); }
     rig.look.set(this.lookAt > 0.5 ? clamp(wrapAngle(Math.atan2(hx, hz) - this.yaw) * -1.5, -1, 1) : Math.sin(this.t * 0.4 + this.i) * 0.5, this.lookAt > 0.5 ? 0.2 : 0);
@@ -444,15 +463,18 @@ export class Villager {
 export class Town {
   constructor(app, village, era = app.era) {
     this.app = app; this.era = era; this.scene = era.scene; this.village = village; this.plan = village.plan; this.cols = era.cols; this.waterY = village.waterY || 22;
-    this.spots = village.spots; this.nav = village.nav || new Nav(village.plan, village.spots);
+    this.spots = village.spots; this.nav = village.nav || streets(this);
     this.people = (village.cast || CAST).map((d, i) => new Villager(this, d, i));
+    // how far from the middle anybody ever has to go: nobody walks further than that
+    this.reach = 5 + Math.max(...[...Object.values(this.spots).map(doorOf), ...this.people.map(v => this.homeOf(v))].filter(q => q && q.x !== undefined).map(q => Math.hypot(q.x - this.plan.CX, q.z - this.plan.CZ)));
     for (const v of this.people) v.rig.addTo(this.scene);
     this.bubbles = document.getElementById('bubbles');
     this.hour = -1;
     // things that are read rather than talked to
     const b = village.spots.board;
     this.things = b ? [{ id: 'board', name: 'Notice Board', verb: 'Read the', pos: new V3(b.x, era.groundAt(b.x, b.z) + 0.5, b.z), at: new V3(b.x, 0, b.z), talkable: true }] : [];
-    for (const ev of ['questStart', 'questStep', 'questDone']) app.bus.on(ev, () => { for (const v of this.people) { v.planKey = null; v.plan(this.hour < 0 ? 12 : this.hour, false); } });
+    // the quests have moved on: whoever is needed goes to their post (and is there at once, if nobody is looking)
+    for (const ev of ['questStart', 'questStep', 'questDone', 'runStart']) app.bus.on(ev, () => { if (this.hour >= 0) for (const v of this.people) { v.planKey = null; v.plan(this.hour, 'quiet'); } });
   }
   ground(x, z) {
     let h = this.era.groundAt(x, z);
@@ -460,9 +482,15 @@ export class Town {
     const near = this.cols.near(x, z, this._g || (this._g = []));
     for (let pass = 0, up = true; up && pass < 4; pass++) {
       up = false;
-      for (const c of near) if (!c.noStand && !c.npc && c.y1 > h + 0.01 && c.y1 < h + 2.2 && this.cols.over(c, x, z, -0.05)) { h = c.y1; up = true; }
+      for (const c of near) if (!c.noStand && !c.npc && c.y1 > h + 0.01 && (c.deck || c.y1 < h + 2.2) && this.cols.over(c, x, z, -0.05)) { h = c.y1; up = true; }
     }
     return h;
+  }
+  wanted(id) { const Q = this.app.quests; return !!(Q && Q.wanted && Q.wanted(id)); }
+  // would Sprig see it if somebody suddenly stood there?
+  seen(x, z) {
+    const c = this.app.camera, e = c.matrixWorld.elements, dx = x - c.position.x, dz = z - c.position.z, d = Math.hypot(dx, dz);
+    if (this.app.era !== this.era || d > 90) return false; return d < 9 || -(dx * e[8] + dz * e[10]) / (d * (Math.hypot(e[8], e[10]) || 1)) > 0.4;
   }
   // a villager's own front door
   homeOf(v) {
@@ -481,9 +509,14 @@ export class Town {
   }
   // somewhere to go on an errand: the market, the notice board, the well, a neighbour's door, the bakery…
   errand(v) {
-    const S = this.spots, list = this.village.errands ? this.village.errands.map(k => k === 'home' ? this.homeOf(v) : S[k]) : [S.shopFront, S.board, S.well, S.innDoor, this.homeOf(v), S.anvil, S.shopFront];
-    const pick = list[Math.floor(Math.random() * list.length)] || S.square, a = Math.random() * TAU;
-    return { x: pick.x + Math.cos(a) * 1.6, z: pick.z + Math.sin(a) * 1.6, ry: pick.ry };
+    const S = this.spots, list = this.village.errands ? this.village.errands.map(k => k === 'home' ? this.homeOf(v) : S[k]) : [S.shopFront, S.board, S.well, S.innFront, this.homeOf(v), S.forge, S.shopSide];
+    const pick = doorOf(list[Math.floor(Math.random() * list.length)]) || S.square, F = this.nav.free; let q = null;
+    // (a free place there, where nobody else is standing)
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * TAU, r = 1.1 + Math.random() * 1.3 + i * 0.08; q = { x: pick.x + Math.cos(a) * r, z: pick.z + Math.sin(a) * r, ry: pick.ry };
+      if ((!F || F(q.x, q.z)) && !this.people.some(o => o !== v && !o.inside && o.goal && Math.hypot(o.goal.x - q.x, o.goal.z - q.z) < 1.3)) break;
+    }
+    return q;
   }
   find(id) { return this.people.find(v => v.id === id); }
   // the villager Sprig can talk to (close, in front)
@@ -497,8 +530,15 @@ export class Town {
       if (off < 1.9 && score < bs) { bs = score; best = v; }
     }
     for (const t of this.things) { const d = Math.hypot(t.at.x - P.x, t.at.z - P.z); if (d < (t.r || 2.6) && d < bs) { bs = d; best = t; } }
+    // somebody is asleep behind this door
+    if (!best) for (const v of this.people) {
+      if (!v.inside || v.wake > 0 || v.def.home === 'inside') continue; const D = v.door || (v.door = { id: 'door', name: v.name + '\'s door', verb: 'Knock on', pos: new V3(), use: () => this.knock(v) }), h = this.homeOf(v);
+      if (Math.hypot(h.x - P.x, h.z - P.z) < 1.9) { D.pos.set(h.x, P.y, h.z); return D; }
+    }
     return best;
   }
+  // a knock on the door: whoever is asleep behind it comes out for a while
+  knock(v) { const h = this.homeOf(v); v.wake = 1; this.app.bus.emit('knock', { x: h.x, z: h.z }); }
   // a spark from Bramble's hammer, a clod of earth from Thistle's hoe
   strike(v) { const a = v.pos; this.app.fx.burst('spark', a.x + Math.sin(v.yaw) * 0.9, a.y + 1.15, a.z + Math.cos(v.yaw) * 0.9, 7, 2.6, { up: 1.5 }); this.app.bus.emit('anvil', { x: a.x, z: a.z }); }
   dig(v) { const fw = [Math.sin(v.yaw), Math.cos(v.yaw)]; this.app.fx.burst('dust', v.pos.x + fw[0] * 0.9, v.pos.y + 0.1, v.pos.z + fw[1] * 0.9, 5, 1.2, { up: 0.8 }); }
@@ -518,7 +558,12 @@ export class Town {
     for (const v of this.people) {
       if (v.film) { v.filmed(dt, v.film); continue; }
       const d = Math.hypot(v.pos.x - cam.position.x, v.pos.z - cam.position.z);
-      if (far && !v.shown) { v.col.off = v.inside; continue; }
+      if (v.talking && !this.app.dialogue.on) v.talking = false;
+      if (v.wake > 0 && (v.wake -= dt) <= 0 && v.inside) {      // (the door opens)
+        const h = this.homeOf(v); v.inside = false; v.act = 'idle'; v.place(h.x - Math.sin(h.ry) * 0.6, h.z - Math.cos(h.ry) * 0.6, h.ry); v.faceYaw = h.ry; v.up = 25;
+        if (this.app.state === 'play' && Math.hypot(hero.x - h.x, hero.z - h.z) < 4) { v.show ? v.show(true) : 0; this.app.dialogue.open(v); }
+      }
+      if (far && !v.shown) { if (v.path && v.goal) v.goTo(v.goal, true); v.col.off = v.inside; continue; }
       v.update(dt, hero, d < 95);
       // say something when Sprig walks past
       v.barkT -= dt;

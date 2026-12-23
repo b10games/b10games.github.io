@@ -13,37 +13,37 @@ import { GridNav } from '../actors/gridnav.js';
 const AERIE = [
   { id: 'wren', name: 'Elder Wren', title: 'Windkeeper of Aerie', home: 'h0', speed: 1.0,
     look: { body: '#c9d8f0', belly: '#f4f8ff', leaf: '#8fd0a0', boots: '#5a5a7a', scale: 1.02, noScarf: true, hat: 'hood', hatC: { a: '#8fc8f0', b: '#ffd23a' }, beard: '#f6f4ee', tool: 'staff' },
-    day: [[0, 'in'], [6, 'bell', 'staff'], [21, 'in']],
+    day: [[0, 'bell', 'look'], [6, 'bell', 'staff'], [21, 'bell', 'look']], post: ['bell', 'staff'],
     where: g => g.quests && (g.quests.on('silent', 'wren') || g.quests.on('eye', 'wren')) ? ['bell', 'staff'] : null },
   { id: 'lio', name: 'Lio', title: 'Kite-flyer', home: 'h2', speed: 2.2,
     look: { body: '#ffc58a', belly: '#fff3e0', leaf: '#6fd04a', scarf: '#2fb5e8', boots: '#6a4a2a', scale: 0.86, hat: 'goggles', hatC: { a: '#7a5638', b: '#8fe8ff' }, tool: 'kite', kiteC: '#ff6b5a', kiteC2: '#ffd23a' },
-    day: [[0, 'in'], [7, 'dock', 'kite'], [12, 'square', 'chat'], [13, 'dock', 'kite'], [19, 'bell', 'chat'], [21, 'in']],
+    day: [[0, 'dock', 'look'], [2, 'in'], [6, 'dock', 'kite'], [12, 'square', 'chat'], [13, 'dock', 'kite'], [19, 'bell1', 'chat'], [22, 'dock', 'look']], post: ['dock', 'kite'],
     where: g => g.quests && (g.quests.on('silent', 'lio') || g.quests.on('silent', 'wren')) && !g.prog.flags.lioCrystal ? ['dock', 'kite'] : null },
   { id: 'tamsin', name: 'Tamsin', title: 'Trader', home: 'h4', speed: 1.3,
     look: { body: '#ffd9a0', belly: '#fff6e4', leaf: '#5fc04a', scarf: '#e84a7f', boots: '#7a4a2a', scale: 0.98, hat: 'feather', hatC: { a: '#4fa8e8', f: '#ffd23a' }, apron: '#ffffff', tool: 'basket' },
-    day: [[0, 'in'], [7, 'stall0', 'sell'], [19, 'home', 'idle'], [21, 'in']] },
+    day: [[0, 'stall0', 'sell'], [2, 'in'], [6, 'stall0', 'sell'], [19, 'bell2', 'chat'], [21, 'stall0', 'sell']] },
   { id: 'corra', name: 'Corra', title: 'Kite Maker', home: 'h6', speed: 1.4,
     look: { body: '#f4b0c8', belly: '#fff0f4', leaf: '#5fc04a', scarf: '#8a5ad8', boots: '#6a3a5a', scale: 0.96, hat: 'goggles', hatC: { a: '#5a4a7a', b: '#ffd0f0' }, tool: 'kite', kiteC: '#8a5ad8', kiteC2: '#5fe0ff' },
-    day: [[0, 'in'], [8, 'stall1', 'sell'], [17, 'dock2', 'kite'], [20, 'in']] },
+    day: [[0, 'in'], [7, 'stall1', 'sell'], [17, 'dock2', 'kite'], [20, 'stall1', 'sell'], [23, 'in']] },
   { id: 'bo', name: 'Bo', title: 'Baker', home: 'h8', speed: 1.15,
     look: { body: '#f2dcb4', belly: '#fffaf0', leaf: '#6fbf45', boots: '#6a5a4a', scale: 1.12, noScarf: true, hat: 'cap', hatC: { a: '#fff8ec' }, apron: '#fff8ec', tool: 'basket', brows: true },
-    day: [[0, 'in'], [5, 'stall2', 'sell'], [15, 'home', 'idle'], [20, 'in']] },
+    day: [[0, 'in'], [4, 'stall2', 'sell'], [15, 'home', 'idle'], [18, 'stall2', 'sell'], [22, 'in']] },
   { id: 'mabbin', name: 'Mabbin', title: 'Weaver', home: 'h10', speed: 0.9,
     look: { body: '#d0c4f0', belly: '#f6f2ff', leaf: '#8fcf6a', scarf: '#ffd23a', boots: '#4a3a5a', scale: 0.94, hat: 'bonnet', hatC: { a: '#efe6ff', b: '#8a5ad8' }, tool: 'sack' },
-    day: [[0, 'in'], [8, 'home', 'idle'], [12, 'square', 'chat'], [14, 'home', 'idle'], [20, 'in']] },
+    day: [[0, 'in'], [7, 'home', 'idle'], [12, 'square', 'chat'], [14, 'home', 'idle'], [22, 'in']], post: ['home', 'idle'] },
   { id: 'hollis', name: 'Hollis', home: 'h12', speed: 1.2,
     look: { body: '#bfe8a0', belly: '#f4fff0', scarf: '#e8473f', scale: 1.04, hat: 'straw', hatC: { a: '#f0d890', b: '#4fa8e8' }, tool: 'basket' },
-    day: [[0, 'in'], [8, 'stall3', 'sell'], [18, 'errand'], [20, 'in']] },
+    day: [[0, 'in'], [7, 'stall3', 'sell'], [18, 'errand'], [22, 'in']] },
   { id: 'wick', name: 'Wick', home: 'h14', speed: 3.6, kid: true,
     look: { body: '#9fe0ff', belly: '#eefaff', scarf: '#ff8a3a', scale: 0.66, hat: 'goggles', hatC: { a: '#4a6a8a', b: '#ffe08a' } },
-    day: [[0, 'in'], [8, 'square', 'play'], [19, 'in']] },
+    day: [[0, 'in'], [7, 'square', 'play'], [20, 'in']] },
   { id: 'skye', name: 'Skye', home: 'h14', speed: 3.6, kid: true,
     look: { body: '#ffc0dc', belly: '#fff2f8', scarf: '#5fd0ff', scale: 0.62, hat: 'flowers' },
-    day: [[0, 'in'], [8, 'square', 'play'], [19, 'in']] },
-  { id: 'pell', name: 'Pell', home: 'h16', look: { body: '#c8e0ff', scarf: '#ffd23a', hat: 'feather', hatC: { a: '#e8473f', f: '#ffffff' }, tool: 'sack' }, day: [[0, 'in'], [7, 'errand'], [20, 'in']] },
-  { id: 'nim', name: 'Nim', home: 'h18', look: { body: '#ffe0c0', scarf: '#5fc04a', hat: 'beanie', hatC: { a: '#8fc8f0' }, tool: 'book' }, day: [[0, 'in'], [9, 'errand'], [21, 'in']] },
-  { id: 'dot', name: 'Dot', home: 'h20', look: { body: '#f0d0ff', scarf: '#2fb5a8', hat: 'sunhat', hatC: { a: '#fff4e0', b: '#8fd0ff' }, tool: 'basket' }, day: [[0, 'in'], [8, 'errand'], [19, 'in']] },
-  { id: 'arlo', name: 'Arlo', home: 'h22', look: { body: '#d0ffd8', noScarf: true, hat: 'cap', hatC: { a: '#7a9ab8' }, beard: '#f0ece0', tool: 'staff' }, day: [[0, 'in'], [6, 'errand'], [18, 'bell', 'chat'], [21, 'in']] }
+    day: [[0, 'in'], [7, 'square', 'play'], [20, 'in']] },
+  { id: 'pell', name: 'Pell', home: 'h16', look: { body: '#c8e0ff', scarf: '#ffd23a', hat: 'feather', hatC: { a: '#e8473f', f: '#ffffff' }, tool: 'sack' }, day: [[0, 'in'], [7, 'errand'], [22, 'in']] },
+  { id: 'nim', name: 'Nim', home: 'h18', look: { body: '#ffe0c0', scarf: '#5fc04a', hat: 'beanie', hatC: { a: '#8fc8f0' }, tool: 'book' }, day: [[0, 'errand'], [3, 'in'], [9, 'errand']] },
+  { id: 'dot', name: 'Dot', home: 'h20', look: { body: '#f0d0ff', scarf: '#2fb5a8', hat: 'sunhat', hatC: { a: '#fff4e0', b: '#8fd0ff' }, tool: 'basket' }, day: [[0, 'in'], [7, 'errand'], [23, 'in']] },
+  { id: 'arlo', name: 'Arlo', home: 'h22', look: { body: '#d0ffd8', noScarf: true, hat: 'cap', hatC: { a: '#7a9ab8' }, beard: '#f0ece0', tool: 'staff' }, day: [[0, 'bell3', 'chat'], [1, 'in'], [6, 'errand'], [18, 'bell3', 'chat']] }
 ];
 // (what they look like, for whoever goes on a journey)
 export const SKY_CAST = () => Object.fromEntries([...AERIE, ...TEMPLE].map(d => [d.id, d]));
@@ -53,11 +53,11 @@ const AERIE_ERRANDS = ['stall0f', 'stall1f', 'stall2f', 'stall3f', 'bell', 'dock
 const TEMPLE = [
   { id: 'vela', name: 'Sister Vela', title: 'Keeper of the First Light', home: 'cell', speed: 0.9,
     look: { body: '#f2ead8', belly: '#fffdf6', leaf: '#9fe0a0', boots: '#7a6a52', scale: 1.0, noScarf: true, hat: 'circlet', hatC: { a: '#8ff6ff' }, apron: '#dfe8ff', tool: 'lyre' },
-    day: [[0, 'in'], [6, 'altar', 'lyre'], [12, 'lyre', 'lyre'], [18, 'altar', 'idle'], [22, 'in']],
+    day: [[0, 'altar', 'idle'], [6, 'altar', 'lyre'], [12, 'lyre', 'lyre'], [18, 'altar', 'idle']], post: ['altar', 'idle'],
     where: g => g.quests && g.quests.on('light', 'vela') ? ['lyre', 'lyre'] : null },
   { id: 'orin', name: 'Orin', title: 'Apprentice of the Temple', home: 'cell2', speed: 1.5,
     look: { body: '#d8f0b8', belly: '#f8fff0', leaf: '#7fd45a', scarf: '#ffcf5a', boots: '#5a4a32', scale: 0.84, hat: 'sprigcrown', hatC: { a: '#7fd45a' }, tool: 'book', ribbon: true },
-    day: [[0, 'in'], [6, 'ledge', 'look'], [10, 'books', 'read'], [14, 'ledge', 'look'], [17, 'altar', 'idle'], [21, 'in']],
+    day: [[0, 'ledge', 'look'], [10, 'books', 'read'], [14, 'ledge', 'look'], [17, 'altar2', 'idle'], [21, 'ledge', 'look']], post: ['ledge', 'look'],
     where: g => !g.prog.flags.metOrin && g.quests && (g.quests.state('light') !== -1 || g.quests.state('silent') === 'done') ? ['ledge', 'look'] : null }
 ];
 
@@ -78,6 +78,8 @@ export function aerieTown(app, era) {
   const A = era.village, cx = A.x, cz = A.z, spots = {};
   // (Wren stands by the wind-bell, looking at it)
   { const x = cx + 4.2, z = cz - 3.0; spots.bell = { x, z, ry: face(x, z, cx, cz) }; }
+  // (three more places round the bell, for whoever comes to talk to Wren in the evening)
+  for (let k = 1; k <= 3; k++) { const a = Math.atan2(-3.0, 4.2) + k * 0.62, x = cx + Math.cos(a) * 5.6, z = cz + Math.sin(a) * 5.6; spots['bell' + k] = { x, z, ry: face(x, z, cx, cz) }; }
   A.stalls.forEach((s, i) => { spots['stall' + i] = { x: s.x, z: s.z, ry: s.ry }; spots['stall' + i + 'f'] = s.front; });
   // the kite dock: at its foot (on the island), looking out over the clouds; a second place a little to one side
   { const D = A.dock, x = D.x - Math.cos(D.a) * 1.5, z = D.z - Math.sin(D.a) * 1.5; spots.dock = { x, z, ry: D.ry }; spots.dock2 = { x: x + Math.sin(D.a) * 3.2, z: z - Math.cos(D.a) * 3.2, ry: D.ry }; }
@@ -95,7 +97,7 @@ export function aerieTown(app, era) {
 export function templeTown(app, era) {
   const T = era.temple, cx = T.x, cz = T.z, spots = {};
   const at = (a, r, look) => { const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; return { x, z, ry: look === 'out' ? Math.atan2(Math.cos(a), Math.sin(a)) : face(x, z, cx, cz) }; };
-  spots.altar = at(Math.PI / 2, 4.2);
+  spots.altar = at(Math.PI / 2, 4.2); spots.altar2 = at(Math.PI / 2 - 0.62, 4.4);
   spots.ledge = at(Math.PI / 2 + Math.PI / 12, 9.6, 'out');   // between two columns, over the steps
   spots.lyre = at(Math.PI + 0.5, 5.6);
   spots.books = at(-0.4, 5.8, 'out');

@@ -11,13 +11,13 @@ export const ARM_MIX = {
   bellToll: 0.72, holoSplit: 0.52, frostInhale: 0.5, iceGrow: 0.42, absoluteZero: 0.72, freezeUp: 0.5, iceShatter: 0.6, leapUp: 0.42, bassDrop: 0.68, beatSoft: 0.18, onBeat: 0.38, flipUp: 0.42, splat: 0.6, munch: 0.5,
   clockStart: 0.56, clockTick: 0.42, rewind: 0.42, timeEcho: 0.4, hushOn: 0.6, hushOff: 0.5, darkGrow: 0.48,
   weaponSwitch: 0.42, switchStrike: 0.5, awakened: 0.46, healSmall: 0.2,
-  armSleep: 0.3, trialStart: 0.66, trialWave: 0.6, trialWin: 0.66, trialLose: 0.5, armLift: 0.75, armUp: 0.66, armWake: 0.75, temperSet: 0.5, armSlot: 0.32,
+  armSleep: 0.3, trialStart: 0.66, trialWave: 0.6, trialWin: 0.66, trialLose: 0.5, armLift: 0.75, armUp: 0.66, armWake: 0.75, temperSet: 0.5, armSlot: 0.32, knockDoor: 0.62,
   bigTick: 0.34, clockStrike: 0.6, nightRise: 0.6, nightTake: 0.62, nightBlade: 0.6, duskFall: 0.5, bowlsUp: 0.5, bowlGive: 0.5, runWon: 0.6
 };
 export const ARM_WET = {
   anvilSong: 0.35, fireBurst: 0.25, gardenGrow: 0.4, bloom: 0.35, moonrise: 0.45, tideRise: 0.3, cyclone: 0.25, sunbeam: 0.35, dawnBurst: 0.4, bellToll: 0.5, holoSplit: 0.35, absoluteZero: 0.4, iceShatter: 0.3, onBeat: 0.3,
   clockStart: 0.3, timeEcho: 0.4, hushOn: 0.45, hushOff: 0.4, darkGrow: 0.35, awakened: 0.4, switchStrike: 0.35, bellDing: 0.35, panBong: 0.22,
-  armSleep: 0.45, trialStart: 0.4, trialWave: 0.35, trialWin: 0.4, trialLose: 0.3, armLift: 0.45, armUp: 0.25, armWake: 0.45, temperSet: 0.35, armSlot: 0.05, beatSoft: 0, weaponSwitch: 0.12,
+  armSleep: 0.45, trialStart: 0.4, trialWave: 0.35, trialWin: 0.4, trialLose: 0.3, armLift: 0.45, armUp: 0.25, armWake: 0.45, temperSet: 0.35, armSlot: 0.05, knockDoor: 0.14, beatSoft: 0, weaponSwitch: 0.12,
   bigTick: 0.3, clockStrike: 0.5, nightRise: 0.45, nightTake: 0.45, nightBlade: 0.35, duskFall: 0.45, bowlsUp: 0.15, bowlGive: 0.15, runWon: 0.35
 };
 export const ARM_JIT = {
@@ -86,6 +86,7 @@ export function hookArms(A, on) {
   on('hush', e => { play(e.on ? 'hushOn' : 'hushOff'); A.still(e.on ? 0.12 : 1, e.on ? 0.25 : 0.7); });
   on('darkGrow', e => play('darkGrow', { pitch: Math.min(7, (e.n || 1) - 1) * 0.7 }));
   on('switchStrike', () => play('switchStrike')); on('awakened', e => { play('awakened'); play(EL[e.el], { vol: 1.1, pitch: -3 }); }); on('healed', () => { if (gate('heal', 400)) play('healSmall'); });
+  on('knock', e => play('knockDoor', { at: { x: e.x, z: e.z } }));      // on somebody's door
   // changing weapons, taking them out and putting them away
   on('weaponSwitch', e => { gate('draw', 0); play('weaponSwitch'); play(el(e.id), { vol: 0.36, delay: 0.07 }); });
   on('draw', () => { if (gate('draw', 400)) play('weaponSwitch', { vol: 0.42, pitch: 2 }); }); on('sheathe', () => play('weaponSwitch', { vol: 0.24, pitch: -5 }));

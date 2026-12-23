@@ -16,7 +16,7 @@ import { RINGS, VESPER_BEST, fmtTime } from './skyrings.js';
 
 const Q = g => g.quests;
 const near = (g, x, z, r) => Math.hypot(g.player.pos.x - x, g.player.pos.z - z) < r;
-const npc = (id) => (g) => { const v = g.town && g.town.find && g.town.find(id); return v ? [v.pos.x, v.pos.z, v.pos.y + 2.3] : null; };
+const npc = (id) => Object.assign((g) => { const v = g.town && g.town.find && g.town.find(id); return v ? [v.pos.x, v.pos.z, v.pos.y + 2.3] : null; }, { who: id });      // (who: they wait there for Sprig, npc.js)
 const lit = g => RELAY_IDS.filter(id => g.prog.relays && g.prog.relays[id]).length;
 const relayAt = (id) => (g) => { const R = g.era.relays && g.era.relays[id]; return R ? [R.x, R.z, R.gy + 11] : null; };
 const campAt = (id) => (g) => { const c = g.spawner && g.spawner.camps.find(c => c.id === id); return c ? [c.x, c.z] : null; };
@@ -301,7 +301,7 @@ Object.assign(MORE_BARKS, {
 Object.assign(QUESTS, {
   cells: { kind: 'main', era: 'city', title: 'The Viridian Cells', desc: 'Dr. Vesper Kade built the Heartline Relays that once carried the Tree\'s light through the city. She caught the last of that light in glass before it died.',
     steps: [
-      { id: 'vesper', text: 'Talk to *Dr. Vesper Kade* outside *Kade Labs*', where: g => npc('vesper')(g) || [790, -600, 8] },
+      { id: 'vesper', text: 'Talk to *Dr. Vesper Kade* outside *Kade Labs*', who: 'vesper', where: g => npc('vesper')(g) || [790, -600, 8] },
       { id: 'drones', text: 'Drive the *Glitch Drones* away from the *Kade Labs Relay*', where: g => campAt('city-labs-a')(g) || relayAt('relaylabs')(g), check: g => cleared(g, 'city-labs-a') },
       { id: 'plug', text: 'Plug the *Viridian Cell* into the *Kade Labs Relay* (E)', where: relayAt('relaylabs'), check: g => !!(g.prog.relays && g.prog.relays.relaylabs) },
       { id: 'back', text: 'Tell *Vesper* the relay is lit', where: npc('vesper') }

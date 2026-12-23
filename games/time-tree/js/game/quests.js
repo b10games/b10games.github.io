@@ -6,7 +6,7 @@ import { ITEMS } from './items.js';
 
 // where things are (for the markers)
 const at = (x, z) => () => [x, z];
-const npc = (id) => (g) => { const v = g.town && g.town.find(id); return v ? [v.pos.x, v.pos.z, v.pos.y + 2.3] : null; };
+const npc = (id) => Object.assign((g) => { const v = g.town && g.town.find(id); return v ? [v.pos.x, v.pos.z, v.pos.y + 2.3] : null; }, { who: id });      // (who: they wait there for Sprig, npc.js)
 const GLADE = ['glade-a', 'glade-b'];
 const cleared = (g, ids) => ids.filter(id => g.prog.cleared && g.prog.cleared[id]).length;
 const seedAt = (g, id) => { const sd = g.restore && g.restore.seeds.find(s => s.id === id); return sd ? [sd.pos.x, sd.pos.z, sd.pos.y + 2.6] : null; };
@@ -31,7 +31,7 @@ export const QUESTS = {
     ], reward: { amber: 40, items: { dew: 1 } }, next: 'guardian' },
   guardian: { kind: 'main', title: 'The Blighted Guardian', desc: 'The great stag who guards the forest has been taken by the Gloom.',
     steps: [
-      { id: 'rowan', text: 'Tell *Elder Rowan* about the glade', where: npc('rowan') },
+      { id: 'rowan', text: 'Tell *Elder Rowan* at his hollow tree about the glade', where: npc('rowan') },
       { id: 'ring', text: 'Find the *Antler Ring* beyond Whisperwood', where: at(-905, 255), check: g => near(g, -905, 255, 70) },
       { id: 'boss', text: 'Free *Gloamhorn* from the Gloom', where: at(-905, 255), check: g => g.prog.flags.gloamhorn },
       { id: 'seed', text: 'Pick up the *Timeseed* Glimmerhorn gave you', where: g => seedAt(g, 'seed-arena'), check: g => g.prog.opened['seed-arena'] || g.prog.healed.arena },
@@ -39,7 +39,7 @@ export const QUESTS = {
     ], reward: { amber: 120, items: { dew: 2 } }, next: 'door' },
   door: { kind: 'main', title: 'The Green Door', desc: 'An old Keepers\' song says the Time Tree keeps a door at its foot, and that it wakes when the roots are healed.',
     steps: [
-      { id: 'rowan', text: 'Ask *Elder Rowan* what comes next', where: npc('rowan') },
+      { id: 'rowan', text: 'Ask *Elder Rowan* at his hollow tree what comes next', where: npc('rowan') },
       { id: 'seed', text: 'Find the *Timeseed* among the roots of the Time Tree', where: g => seedAt(g, 'seed-tree'), check: g => g.prog.opened['seed-tree'] || g.prog.healed.tree },
       { id: 'shrine', text: g => g.restore && g.restore.sealed('tree') ? 'Drive the Gloom creatures away from the *Root Shrine* by the Time Tree' : 'Plant the Timeseed in the *Root Shrine* by the Time Tree', where: g => g.restore && g.restore.sealed('tree') ? nearestCamp(g, ['tree']) || shrineAt(g, 'tree') : shrineAt(g, 'tree'), check: g => g.prog.healed.tree },
       { id: 'door', text: 'Go to the *Green Door* at the foot of the Time Tree', where: portalAt, check: g => g.prog.flags.doorOpen && g.era.portal && near(g, g.era.portal.x, g.era.portal.z, 16) },
@@ -120,6 +120,11 @@ export class Quests {
   }
   here() { return this.app.era ? this.app.era.id : 'forest'; }
   away(id) { const q = this.S[id], Q = QUESTS[id], st = q && !q.done && Q.steps[q.step]; if (!st) return false; const e = eraOf(Q, st); return e !== 'any' && e !== this.here(); }
+  // does a quest send Sprig to this person right now? (then they wait at their post, whatever the hour: npc.js)
+  wanted(id) {
+    const D = this.app.deliveries; if (D && D.wants && D.wants(id)) return true;
+    return this.active().some(q => { const st = QUESTS[q].steps[this.S[q].step]; return !!st && (st.who || (st.where && st.where.who)) === id; });
+  }
   // which quest the tracker shows
   tracked() {
     const t = this.app.prog.track; if (t && this.state(t) !== 'done' && this.state(t) !== -1) return t;

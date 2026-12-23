@@ -15,7 +15,7 @@ import { THREE, lerp, smooth } from '../core/engine.js';
 const HOLLOW = new THREE.Vector3(0, 24, -142);      // (the hollow in the Tree where the Heart should be)
 
 const Q = g => g.quests, F = g => g.prog.flags, S = g => g.prog.end || {}, K = g => g.era.sys && g.era.sys.keeping;
-const npc = (id) => (g) => { const v = g.town && g.town.find && g.town.find(id); return v ? [v.pos.x, v.pos.z, v.pos.y + 2.3] : null; };
+const npc = (id) => Object.assign((g) => { const v = g.town && g.town.find && g.town.find(id); return v ? [v.pos.x, v.pos.z, v.pos.y + 2.3] : null; }, { who: id });      // (who: they wait there for Sprig, npc.js)
 const portalAt = g => { const P = g.era && g.era.portal; return P ? [P.x, P.z, P.gy + 9] : null; };
 export const letGo = g => MOMENTS.filter(id => S(g)[id]).length;
 export const keptGone = g => THINGS.filter(q => (S(g).kept || {})[q.id]).length;
