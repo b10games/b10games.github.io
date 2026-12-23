@@ -114,9 +114,9 @@ export class Enemy {
     if (this.K.armor) dmg = Math.max(1, Math.round(this.K.armor(this, dmg)));
     this.lastDmg = dmg;
     this.hp -= dmg; this.flash = Math.max(this.flash, o.soft ? 0.05 : 0.13); this.sqV -= 3 + Math.min(4, dmg * 0.08); this.aggro = true; this.lastHit = this.t; if (this.prey) this.angry = 4;
-    const push = (o.knock ?? 4) / (this.kind === 'brute' ? 4 : this.kind === 'thornback' ? 2 : 1);
+    const push = (o.knock ?? 4) / (this.K.mass || (this.kind === 'brute' ? 4 : this.kind === 'thornback' ? 2 : 1));
     if (dir) { this.vel.x += dir.x * push; this.vel.z += dir.z * push; }
-    if (o.launch && this.kind !== 'brute') this.vel.y = o.launch;
+    if (o.launch && this.kind !== 'brute' && !(this.K.mass > 3)) this.vel.y = o.launch;
     this.poise -= o.stagger ?? dmg;
     if (this.poise <= 0 && this.state !== 'dying') { this.poise = this.K.poise; this.state = 'stagger'; this.st = 0; }
     if (this.hp <= 0) { this.state = 'dying'; this.st = 0; this.g.combat.onEnemyDown(this); }
@@ -213,7 +213,7 @@ export class Enemy {
     if (face !== null) this.yaw = dampAngle(this.yaw, face, this.state === 'attack' ? 3 : 8, dt);
     else if (Math.hypot(this.vel.x, this.vel.z) > 0.4) this.yaw = dampAngle(this.yaw, Math.atan2(this.vel.x, this.vel.z), 6, dt);
     this.puff = (this.puff || Math.random()) - dt;
-    if (this.puff <= 0 && this.state !== 'dying') { this.puff = this.kind === 'brute' ? 0.12 : 0.3; const s = this.kind === 'brute' ? 2.2 : this.kind === 'thornback' ? 1.6 : 1; g.fx.one('gloommote', this.pos.x + (Math.random() - 0.5) * s, this.pos.y + 0.4 * s + Math.random() * 0.6 * s, this.pos.z + (Math.random() - 0.5) * s, 0, 0.6, 0, { life: 1.4 }); }
+    if (this.K.puff) this.K.puff(this, dt); else if (this.puff <= 0 && this.state !== 'dying') { this.puff = this.kind === 'brute' ? 0.12 : 0.3; const s = this.kind === 'brute' ? 2.2 : this.kind === 'thornback' ? 1.6 : 1; g.fx.one('gloommote', this.pos.x + (Math.random() - 0.5) * s, this.pos.y + 0.4 * s + Math.random() * 0.6 * s, this.pos.z + (Math.random() - 0.5) * s, 0, 0.6, 0, { life: 1.4 }); }
     this.animate(dt);
   }
   // knocked off an island into the clouds: gone, and what it carried floats back up at the edge
@@ -264,6 +264,7 @@ export class Enemy {
     }
   }
   die() {
+    if (this.K.die) { this.K.die(this); this.g.bus && this.g.bus.emit('kill', this); return; }   // (creatures that are not of the Gloom end in a way of their own)
     const g = this.g, p = this.pos, big = this.kind === 'brute' ? 2.2 : this.kind === 'thornback' ? 1.5 : 1;
     g.fx.burst('gloom', p.x, p.y + 0.6 * big, p.z, Math.round(10 * big), 2.5 * big, { up: 0.6 });
     g.fx.burst('gloommote', p.x, p.y + 0.6 * big, p.z, Math.round(12 * big), 4 * big, { up: 0.4 });

@@ -64,10 +64,14 @@ export class EndEra {
   activate() { for (let i = 0; i < NCORR; i++) { U.uCorr.value[i].set(0, 0, 0, 0); U.uHeal.value[i].set(0, 0, 0, 0); } this.sync(); }
   // everything as the save says
   sync() { const E = this.app.prog.end || {}; for (const id in this.pages) if (this.pages[id].state !== 'going') this.pages[id].set(!E[id] && !E.done); for (const id in this.moments) if (this.moments[id].state !== 'playing') this.moments[id].set(E[id] ? 'gone' : 'kept'); this.kept.sync(E); }
-  corrAt() { return 0; } heal() {} isHealed() { return true; } applyHeal() {}
+  corrAt() { return 0; } heal() {} applyHeal() {}
+  // (a moment that has been let go is guarded no longer; once it is all over nothing here is)
+  isHealed(id) { const E = this.app.prog.end || {}; return !!(E.done || E[id]); }
   // ---------- questions the game asks ----------
-  groundAt(x, z) { return T.height(x, z); }
-  waterAt() { return -1e9; }
+  // (the court's three steps and its floor count as ground, and the sea is one hand deep: everything that lies down
+  // on the ground, from a ring of light to a drop of ink, lies on top of them)
+  groundAt(x, z) { const C = T.COURT, d = Math.hypot(x - C.x, z - C.z), h = T.height(x, z); return d < C.r + (C.steps - 1) * 2.6 ? Math.max(h, C.y + C.step * (C.steps - Math.max(0, Math.ceil((d - C.r) / 2.6)))) : h; }
+  waterAt(x, z) { return T.height(x, z) < 0 ? 0 : -1e9; }
   regionName(x, z) { return 'e-' + T.regionName(x, z); }
   regionTitle(id) { return T.REGION_NAMES[String(id).replace(/^e-/, '')] || ['', '']; }
   isSafe(x, z) { if (Math.hypot(x, z) > T.FAR) return false; const gy = T.height(x, z), L = this.cols.near(x, z, this._q || (this._q = [])); for (const c of L) if (!c.shelf && c.y1 > gy + 0.3 && c.y0 < gy + 2 && this.cols.over(c, x, z, 0.8)) return false; return true; }
@@ -91,7 +95,7 @@ export class EndEra {
     this.t += dt; const app = this.app, P = app.player, sky = app.sky; U.uWind.value = this.wind;
     this.tree.update(dt, app.state === 'play' || app.state === 'cine' ? P.pos : null); this.tree.light(sky); this.portal.update(dt, app.fx, Math.hypot(focus.x - this.portal.x, focus.z - this.portal.z) < 70);
     let gap = 1e9; for (const id in this.pages) { this.pages[id].update(dt, sky); gap = Math.min(gap, this.pages[id].gap(P.pos)); } this.gap = gap;
-    this.step('me', P.pos.x, P.pos.y, P.pos.z, P.sprinting ? 1.25 : 1); if (app.combat) for (const e of app.combat.enemies) if (e.hp > 0 && !e.floats) this.step(e, e.pos.x, e.pos.y, e.pos.z, e.K && e.K.heavy ? 1.8 : 0.9); if (this.feet.size > 40) this.feet.clear();
+    this.step('me', P.pos.x, P.pos.y, P.pos.z, P.sprinting ? 1.25 : 1); if (app.combat) for (const e of app.combat.enemies) if (e.hp > 0 && !(e.K && e.K.floats)) this.step(e, e.pos.x, e.pos.y, e.pos.z, e.K && e.K.heavy ? 1.8 : 0.9); if (this.feet.size > 40) this.feet.clear();
     for (const id in this.moments) { const M = this.moments[id]; if (M.state === 'playing' || Math.hypot(focus.x - M.x, focus.z - M.z) < 130) M.update(dt, cam); } this.kept.update(dt, cam, focus);
   }
 }

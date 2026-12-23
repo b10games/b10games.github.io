@@ -163,6 +163,7 @@ export class Player {
       if (this.sprinting) this.useSt(dt * 13);
       let target = (this.sprinting ? SPRINT : (ctl && I.held('AltLeft') ? WALK : RUN)) * Math.min(1, wl) * (this.spdK || 1) * this.armRun;
       if (busy) target *= this.action.moveK ?? 0.15;
+      if (this.slowT > 0) { this.slowT -= dt; target *= this.slowV; }   // (standing in ink, or written down: world/ink.js)
       if (this.mode === 'glide') {
         // rising air (an updraft) lifts the leaf, and gliding in it hardly tires
         const lift = Math.max(this.beatT > 0 ? 11 : 0, (this.era.liftAt ? this.era.liftAt(p.x, p.y, p.z) : 0) * (this.plume ? 1.3 : 1)); this.lift = lift;
