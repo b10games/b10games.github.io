@@ -105,7 +105,7 @@ export function buildTimeTree(scene, cols, x, z, gy) {
     }
     g.applyMatrix4(bm); parts.push(g);
   }
-  const bark = new THREE.Mesh(merge(parts), worldMat({ vc: true, wrap: 0.5, leaf: true }));
+  const bark = new THREE.Mesh(merge(parts), worldMat({ vc: true, wrap: 0.5, leaf: true, emissive: '#ffb23e', ei: 0, eshade: true }));      // (at night the whole Tree glows, when its Heart is home: heart.js)
   bark.position.set(x, gy, z); bark.castShadow = true; bark.receiveShadow = true; scene.add(bark);
   const sickM = sick.length ? new THREE.Mesh(merge(sick), worldMat({ vc: true, wrap: 0.6, emissive: '#3a0f5a', ei: 0.6 })) : null;
   if (sickM) { sickM.position.set(x, gy, z); sickM.castShadow = true; scene.add(sickM); }
@@ -302,6 +302,6 @@ export function buildVortex(scene, x, z, gy) {
   const g = new THREE.CylinderGeometry(160, 40, 520, 40, 12, true);
   const p = g.attributes.position; for (let k = 0; k < p.count; k++) { const y = p.getY(k), a = Math.atan2(p.getZ(k), p.getX(k)), r = Math.hypot(p.getX(k), p.getZ(k)), w = 1 + 0.12 * Math.sin(a * 3 + y * 0.02); p.setX(k, Math.cos(a + y * 0.004) * r * w); p.setZ(k, Math.sin(a + y * 0.004) * r * w); }
   const mat = new THREE.ShaderMaterial({ vertexShader: VORTEX_VS, fragmentShader: VORTEX_FS, uniforms: Object.assign({ k: { value: 1 } }, U), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-  const m = new THREE.Mesh(g, mat); m.position.set(x, gy + 260, z); m.renderOrder = 4; scene.add(m);
+  const m = new THREE.Mesh(g, mat); m.position.set(x, gy + 260, z); m.renderOrder = 4; scene.add(m); m.size = (k) => { m.scale.setScalar(k); m.position.y = gy + 260 * k; };      // (it stands on the fen, however big it is)
   return m;
 }

@@ -52,7 +52,7 @@ export class Party {
     // (AEGIS has left her lance and her shield at home: both hands are full)
     const M = this.aegis.m; M.lance.visible = false; this.aegis.pose('stand', { gone: 1, shieldUp: 0 }, true).at(0, 0, 0, 0).update(0.016); const hang = [M.armL.wr, M.armR.wr].map(w => { const q = M.body.worldToLocal(w.getWorldPosition(new V())); return [q.x, q.y - 0.7, q.z, 1.5]; });
     [...hang, [1.86, 5.74, 0.05, 1.05], [-1.86, 5.74, 0.05, 1.05], [1.3, 2.42, 1.28, 0.95], [-1.3, 2.42, 1.28, 0.95], [0, 2.38, 1.78, 0.95], [1.0, 2.56, -1.02, 0.85, 1], [-1.0, 2.56, -1.02, 0.85, 1], [1.46, 2.38, -0.3, 0.85, 1], [-1.46, 2.38, -0.3, 0.85, 1]].forEach(([x, y, z, s, top], i) => { const l = new Lantern({ color: PAPER[(i * 3 + 1) % 10], size: s }); l.root.position.set(x, y, z); l.light(1, true).update(0); (top ? M.head : M.body).add(l.root); if (top) (this.horn || (this.horn = [])).push(l); this.lights.push(l); });
-    this.sky = new LanternSky(sc, Math.round(clamp(app.cfg.fx, 0.4, 1.3) * 460)); this.fill(); this.ready = true; return this;
+    this.sky = new LanternSky(sc, Math.round(clamp(app.cfg.fx, 0.5, 1.3) * 640)); this.fill(); this.ready = true; return this;
   }
   // one more lantern, for somebody's hands (lit, or still dark)
   lantern(lit = 1, o = {}) { const l = new Lantern({ color: PAPER[(this.lights.length * 7 + 2) % 10], ...o }); l.light(lit, true).update(0); this.lights.push(l); return l; }
@@ -60,9 +60,9 @@ export class Party {
   at(x, z) { return this.E.groundAt(x, z) + (Math.hypot(x - 150, z - 880) < 14 ? 0.07 : 0); }
   // hundreds of lanterns: from the hands in the square (the first ones), from every house, and from every valley
   fill() {
-    const S = this.sky, E = this.E, H = E.village.houses, g = (x, z) => Math.max(E.groundAt(x, z), E.waterY || 0); S.count = 0; this.hands = Math.round(S.n * 0.15);
+    const S = this.sky, E = this.E, H = E.village.houses, g = (x, z) => Math.max(E.groundAt(x, z), E.waterY || 0); S.count = 0; this.hands = Math.round(S.n * 0.14);
     for (let i = 0; i < this.hands; i++) { const a = rand(0, TAU), r = 5 + Math.sqrt(Math.random()) * 9, x = 150 + Math.cos(a) * r, z = 882 + Math.sin(a) * r; S.add(x, g(x, z) + 1.25, z, 0.15 + i / this.hands * 2.4 + rand(0, 0.5), { size: rand(0.92, 1.15) }); }
-    while (S.count < S.n * 0.5) { const h = H[S.count % H.length], x = h.x + rand(-5, 5), z = h.z + rand(-5, 5); S.add(x, g(x, z) + 1.6, z, 1 + Math.pow(Math.random(), 0.8) * 13); }
+    while (S.count < S.n * 0.56) { const h = H[S.count % H.length], x = h.x + rand(-5, 5), z = h.z + rand(-5, 5); S.add(x, g(x, z) + 1.6, z, 0.6 + Math.pow(Math.random(), 1.3) * 12); }
     // (the farm, the mill, the glade, the lake, Oakwatch, the farms in the north, the foot of the Tree)
     const FAR = [[160, 985, 30], [254, 928, 16], [-215, 745, 60], [640, 700, 110], [880, 560, 70], [-500, 360, 60], [-620, -640, 120], [-40, 60, 130], [330, 500, 160], [-260, 380, 160], [500, 180, 200], [60, 560, 160]];
     while (S.count < S.n) { const q = FAR[Math.floor(Math.random() * FAR.length)], a = rand(0, TAU), r = Math.sqrt(Math.random()) * q[2], x = q[0] + Math.cos(a) * r, z = q[1] + Math.sin(a) * r; S.add(x, g(x, z) + 2, z, 2 + Math.random() * 38, { speed: rand(1.9, 3.3) }); }
@@ -73,8 +73,10 @@ export class Party {
     for (const v of this.list) if (!T.people.includes(v)) T.people.push(v); T.feast = v => SPOT[v.id] === null ? ['square', 'play'] : SPOT[v.id] ? ['ln_' + v.id, SPOT[v.id][4]] : null; T.hour = -1;
     this.byte.root.visible = true; for (const l of this.lights) l.root.visible = true; const A = this.aegis; A.show(true).at(AEGIS.x, this.at(AEGIS.x, AEGIS.z), AEGIS.z, AEGIS.yaw).pose('stand', { headPitch: 0.16, eye: 1.2, gone: 1, shieldUp: 0 }, true); this.bird.show(true).pose('glide', null, true);
     if (!this.col) { this.col = T.cols.cyl(AEGIS.x, AEGIS.z, 1.75, A.pos.y - 1, A.pos.y + 9, { noStand: true }) || null; this.seen = { id: 'aegis', name: 'AEGIS', verb: 'Talk to', pos: A.pos, at: A.pos, r: 4.4, talkable: true, cam: () => [new V(AEGIS.x + 6.6, A.pos.y + 1.5, AEGIS.z + 5.4), new V(AEGIS.x + 0.6, A.pos.y + 3.9, AEGIS.z + 0.3)] }; this.toy = { id: 'byte', name: 'Byte', pos: this.byte.pos, at: this.byte.pos, r: 2.4, talkable: true }; }
-    if (this.col) this.col.off = false; if (T.things.indexOf(this.seen) < 0) T.things.push(this.seen, this.toy); this.herd(true); if (this.nim) { this.nim.m.root.visible = true; this.nim.place(DRAGON.x, this.at(DRAGON.x, DRAGON.z), DRAGON.z, DRAGON.yaw); this.nim.mood = 'lie'; }
+    if (this.col) this.col.off = false; if (T.things.indexOf(this.seen) < 0) T.things.push(this.seen, this.toy); this.herd(true); if (this.nim) { this.nim.m.root.visible = true; this.nimHome(); }
   }
+  // Nimbus, where there is room for a dragon to lie
+  nimHome() { const n = this.nim; n.path = null; n.air = false; n.state = 'idle'; n.vel.set(0, 0, 0); n.place(DRAGON.x, this.at(DRAGON.x, DRAGON.z), DRAGON.z, DRAGON.yaw); n.mood = 'lie'; }
   // Glimmerhorn, where the children can reach him (the real one, if he is free)
   herd(on) {
     const B = this.E.sys.boss, y = this.at(STAG.x, STAG.z); if (this.stag) { this.stag.show(on).at(STAG.x, y, STAG.z, STAG.yaw).pose('bend', { neckPitch: 0.5 }, true); return; } if (!B || !B.freed || !on) return; const R = this.app.riding; if (R && (R.on || R.calling)) return; B.pos.set(STAG.x, y, STAG.z); B.yaw = STAG.yaw;
@@ -104,7 +106,7 @@ export class Party {
   // it is over (now: Sprig has left this age in the middle of the night)
   end(now) {
     this.on = false; const T = this.town, app = this.app; T.feast = null; delete app.prog.flags.lanternNight; for (const v of this.list.slice()) this.drop(v); for (const o of [this.seen, this.toy]) { const i = T.things.indexOf(o); if (i >= 0) T.things.splice(i, 1); }
-    for (const l of this.lights) l.dispose(); this.lights.length = 0; if (this.sky) { this.sky.dispose(); this.sky = null; } if (this.col) { this.col.off = true; } for (const g of [this.aegis, this.bird, this.stag]) if (g) g.root.removeFromParent(); this.byte.root.removeFromParent(); if (this.nim) { this.nim.m.root.removeFromParent(); this.nim.trails.forEach(q => q.dispose && q.dispose()); } T.hour = -1; if (app.party === this) app.party = null;
+    for (const l of this.lights) l.dispose(); this.lights.length = 0; if (this.sky) { this.sky.dispose(); this.sky = null; } if (this.stars) { this.stars.dispose(); this.stars = null; } if (this.col) { this.col.off = true; } for (const g of [this.aegis, this.bird, this.stag]) if (g) g.root.removeFromParent(); this.byte.root.removeFromParent(); if (this.nim) { this.nim.m.root.removeFromParent(); this.nim.trails.forEach(q => q.dispose && q.dispose()); } T.hour = -1; if (app.party === this) app.party = null;
   }
 }
 

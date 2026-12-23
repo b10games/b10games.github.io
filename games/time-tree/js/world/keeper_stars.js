@@ -23,7 +23,7 @@ export class KeeperStars {
   // k: how dark the sky is (0 day .. 1 night); one: how many of them are up
   update(dt, cam, k, n = 6) {
     this.t += dt; this.g.visible = k > 0.01; if (!this.g.visible) return; this.g.position.copy(cam.position);
-    this.s.forEach((s, i) => { const on = clamp(n - i, 0, 1) * k, tw = 1 + Math.sin(this.t * (1.7 + i * 0.23) + i * 1.9) * 0.14; s.visible = on > 0.01; s.scale.setScalar(FAR * 0.052 * tw * smooth(0, 1, on)); s.material.opacity = on; });
+    this.s.forEach((s, i) => { const on = clamp(n - i, 0, 1) * k, tw = 1 + Math.sin(this.t * (1.7 + i * 0.23) + i * 1.9) * 0.14; s.visible = on > 0.01; s.scale.setScalar(FAR * 0.052 * (this.big || 1) * tw * smooth(0, 1, on)); s.material.opacity = on; });
   }
   dispose() { this.g.removeFromParent(); for (const s of this.s) s.material.dispose(); }
 }

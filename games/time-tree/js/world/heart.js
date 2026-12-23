@@ -70,7 +70,7 @@ export class TreeHeart {
       for (let i = 0; i < n; i++) { const l = clamp((this.ill[i * 3] * 0.3 + this.ill[i * 3 + 1] * 0.59 + this.ill[i * 3 + 2] * 0.11) / 0.45, 0, 1); _c.copy(B).lerp(A, l); if (T.S) _c.setRGB(_c.r * 0.7, _c.g * 0.95, _c.b * 1.25 + 0.02); this.well.set([_c.r, _c.g, _c.b], i * 3); this.far[i] = Math.hypot(p.getX(i) * S - hx, p.getY(i) * S - hy, p.getZ(i) * S - hz) / S; }
       this.reach = this.far.reduce((a, b) => Math.max(a, b), 0);
     }
-    this.set(false);
+    this.lit = [[T.bark.material, 0, 1.15]]; if (T.gold) this.lit.push([T.gold.material, T.gold.material.emissiveIntensity, 1.5]); this.set(false);
   }
   show(on) { this.gem.root.visible = this.glow.visible = on; }
   light(a, b, edge = 0) { this.run.z = a; this.run.w = b; this.beat.w = edge; }
@@ -82,9 +82,11 @@ export class TreeHeart {
   }
   set(home) { this.home = home; this.k = home ? 1 : 0; this.show(home); this.gem.root.position.copy(this.T.heartPos); this.gem.root.scale.setScalar(1.6 * this.S); this.light(home ? -30 : 0, home ? 400 : 0); this.mouth(home ? 1 : 0); this.leaves(home ? 1e9 : 0); }
   update(dt, night = 0) {
-    if (!this.gem.root.visible) { this.beat.z = 0; if (this.T.heartline) this.T.heartline.gold = this.T.heartline.beat = 0; return; }
+    if (!this.gem.root.visible) { this.beat.z = 0; for (const [m, a] of this.lit) m.emissiveIntensity = a; if (this.T.heartline) this.T.heartline.gold = this.T.heartline.beat = 0; return; }
     this.gem.update(dt); const s = this.gem.since, b = Math.exp(-s * 2.2); this.beat.y = s * 62; this.beat.z = Math.exp(-s * 0.9) * this.k;
     if (this.T.heartline) { this.T.heartline.gold = this.k; this.T.heartline.beat = b * this.k; }
+    // (and when it is dark, the light of it goes out into every leaf)
+    this.shine = this.k * night * (this.shineK ?? 1); for (const [m, a, c] of this.lit) m.emissiveIntensity = a + c * this.shine * (0.86 + 0.24 * b);
     this.glow.scale.setScalar(this.S * (30 + 24 * b) * this.k); this.glow.material.opacity = (0.3 + 0.35 * night) * (0.6 + 0.4 * b);
   }
 }
@@ -92,7 +94,7 @@ export class TreeHeart {
 // An age with the Heart home (or not): its Tree, and the Gloom.
 export function heartIn(E, home) {
   if (!E.setDim) return;      // (the end of time has a morning of its own)
-  E.setDim(home ? SHADOW : 1);
+  E.setDim(home ? SHADOW : 1); if (E.vortex) E.vortex.size(home ? 0.3 : 1);
   if (E.id === 'sky') E.tree.calm = home; else if (home || E.heart) (E.heart || (E.heart = new TreeHeart(E.scene, E.tree))).set(home);
 }
 export function syncHearts(app) { const home = !!app.prog.flags.homecoming; for (const id in app.eras) heartIn(app.eras[id], home); }

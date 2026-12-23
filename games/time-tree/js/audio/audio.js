@@ -339,6 +339,8 @@ const KM = kingMusic(EVENING_TUNE, MORNING_TUNE), FM = finaleMusic(EVENING_TUNE,
 for (const X of [KM, FM]) { Object.assign(PROG, X.prog); Object.assign(MOODS, X.moods); for (const k in X.rhy) Object.assign(RHY[k], X.rhy[k]); }
 const BOSS_MOOD = { boss: 1, cityboss: 1, skyboss: 1, ...KM.fast }, FIGHT = { combat: 1, ink: 1 };
 const FLUTE = [[['i_flute', 'flute', 0, 0.36, 0], ['i_flute', 'flute', -12, 0.2, 4]]];
+// (M.env: { part, or all: [[bar, how much], …] }: it goes from one to the next)
+function envAt(L, bar) { if (!L) return 1; let a = L[0]; if (bar <= a[0]) return a[1]; for (const b of L) { if (bar < b[0]) return a[1] + (b[1] - a[1]) * (bar - a[0]) / (b[0] - a[0]); a = b; } return a[1]; }
 class Music {
   constructor(A) {
     this.A = A; const ctx = this.ctx = A.ctx;
@@ -352,7 +354,7 @@ class Music {
     for (const p of PARTS) this.parts[p].gain.setTargetAtTime(this.level(p, 0), t, fade / 3);
   }
   // how loud a part is in this bar. (M.grow: { part: [silent until this bar, all of it from this bar] }; M.ebb: [from this bar, everything so much])
-  level(p, bar) { const M = MOODS[this.mood], G = M.grow && M.grow[p], k = G ? Math.max(0, Math.min(1, (bar - G[0]) / (G[1] - G[0]))) : 1; return (M.mix[p] || 0) * 0.85 * k * (M.ebb && bar >= M.ebb[0] ? M.ebb[1] : 1); }
+  level(p, bar) { const M = MOODS[this.mood], G = M.grow && M.grow[p], k = G ? Math.max(0, Math.min(1, (bar - G[0]) / (G[1] - G[0]))) : 1; return (M.mix[p] || 0) * 0.85 * k * (M.ebb && bar >= M.ebb[0] ? M.ebb[1] : 1) * (M.env ? envAt(M.env[p] || M.env.all, bar) : 1); }
   // a film wants its music on the dot: a new mood starts at its first bar, now
   cue(m) { if (!MOODS[m] || this.mood === m) return; this.want = m; this.t = 0.5; this.step = Math.ceil(this.step / 16) * 16; this.next = this.ctx.currentTime + 0.06; this.quick = true; this.sting = false; }
   // how long this mood has been playing (seconds; null: it is not this one)
@@ -397,7 +399,7 @@ class Music {
         this.sting = this.quick = false;
         const M = MOODS[this.mood]; if (M.bpm !== this.bpm) this.bpm = M.bpm;
         this.bar = this.step / 16 - this.bar0;
-        if (this.bar && (M.grow || M.ebb)) for (const p of PARTS) if (M.mix[p]) this.parts[p].gain.setTargetAtTime(this.level(p, this.bar), this.next, 60 / this.bpm * 1.3);
+        if (this.bar && (M.grow || M.ebb || M.env)) for (const p of PARTS) if (M.mix[p]) this.parts[p].gain.setTargetAtTime(this.level(p, this.bar), this.next, 60 / this.bpm * 1.3);
       }
       this.tick(this.next, this.step % 16, this.bar);
       this.next += 60 / this.bpm / 4; this.step++;

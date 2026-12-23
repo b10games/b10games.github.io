@@ -19,6 +19,7 @@ class GoldWave {
   constructor(E) { this.E = E; this.ball = lightWave('#ffb43a'); E.scene.add(this.ball); this.zones = U.uCorr.value.map(v => v.w); this.ring = U.uHeal.value[NCORR - 1]; }
   set(R, k = 1) {
     const T = this.E.tree, on = R > 1 && k > 0.01; this.ball.visible = on; this.ball.position.copy(T.heartPos); this.ball.scale.setScalar(Math.max(1, R)); this.ball.material.uniforms.k.value = 0.62 * k; this.ring.set(T.x, T.z, on ? R : 0, on ? k : 0);
+    if (this.E.vortex) this.E.vortex.size(lerp(1, 0.3, smooth(0, 260, R - 990)));
     U.uCorr.value.forEach((v, i) => { v.w = this.zones[i] * (1 - smooth(-80, 40, R - Math.hypot(v.x - T.x, v.y - T.z) + v.z * 0.4)); });
   }
   dispose() { this.ring.set(0, 0, 0, 0); this.ball.removeFromParent(); this.ball.geometry.dispose(); this.ball.material.dispose(); this.E.setDim(0); }
