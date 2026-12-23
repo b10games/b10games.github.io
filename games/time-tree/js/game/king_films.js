@@ -4,13 +4,14 @@ import { THREE, clamp, lerp, damp, smooth, ease, TAU, rand } from '../core/engin
 import { Cinema, titleCard } from './cinema.js';
 import { inkOf, inkBurst, inkToGold } from '../world/ink.js';
 import * as T from '../world/end_terrain.js';
+import { KNEES } from '../actors/king_boss.js';
 
 const V = THREE.Vector3, PI = Math.PI, v3 = (x, y, z) => new V(x, y, z), $ = (id) => document.getElementById(id);
 
 // ---------- words in the middle of a fight ----------
 let sayT = 0;
-export function say(app, html, sec = 3) { const el = $('caption'); if (!el || (app.director && app.director.film)) return; if (!html) { el.className = ''; sayT = 0; return; } el.innerHTML = html; el.className = 'on story'; sayT = sec; }
-export function sayTick(app, dt) { if (sayT > 0 && (sayT -= dt) <= 0 && !(app.director && app.director.film)) { sayT = 0; const el = $('caption'); if (el) el.className = ''; } }
+export function say(app, html, sec = 3) { const el = $('caption'); if (!el || (app.director && app.director.film)) return; if (!html) { el.classList.remove('on'); sayT = 0; return; } el.innerHTML = html; el.className = 'on story'; sayT = sec; }
+export function sayTick(app, dt) { if (sayT > 0 && (sayT -= dt) <= 0 && !(app.director && app.director.film)) { sayT = 0; const el = $('caption'); if (el) el.classList.remove('on'); } }
 export const sayEnd = (app) => say(app, '');
 
 // a place seen from the King: a metres in front of him, b to his left, y up from the floor
@@ -25,20 +26,20 @@ const behind = (K) => { const P = K.app.player; P.yaw = look(P, K.pos.x, K.pos.z
 export function meetFilm(K) {
   const app = K.app, P = begin(K), C = K.C, s = C.seats[3], bus = app.bus, sit = { sit: 1, lx: 0.95, lz: 0.08, lh: 0.4, rx: 1.0, rz: 0.12, rh: 0.3, headP: 0.38, lean: 0.06 }; K.warm();
   // Sprig stops where they stand, and looks up at the high seat
-  const px = clamp(P.pos.x, C.x - 7, C.x + 7), pz = clamp(P.pos.z, C.z + 4, C.z + 22); P.place(px, pz, look({ pos: { x: px, z: pz } }, s.x, s.z)); const p = P.pos.clone(), fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), a = K.gy + K.alt; let up = 0, down = 0;
+  const px = clamp(P.pos.x, C.x - 7, C.x + 7), pz = clamp(P.pos.z, C.z + 4, C.z + 22); P.place(px, pz, look({ pos: { x: px, z: pz } }, s.x, s.z)); const p = P.pos.clone(), fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), a = K.gy + K.alt, kz = clamp(p.z - 11.5, C.z - 9, C.z + 5); let up = 0, down = 0;
   K.filmPose = (Q, dt = 1 / 60) => {
-    const t = film.t; Object.assign(K.w, sit); K.rate = 4; K.w.headP = lerp(0.38, -0.02, smooth(3.9, 5.0, t)); if (t > 2.4) K.penOn = false; if (t < 8.6) K.seat();
+    const t = film.t; Object.assign(K.w, sit); K.rate = 4; K.w.headP = lerp(0.38, 0.12, smooth(4.0, 5.2, t)); if (t > 2.4) { K.penOn = false; if (t < 9) K.quillAt = { p: v3(s.x + 1.9, a + 2.9 + Math.sin(t * 1.4) * 0.05, s.z + 1.5), d: v3(0.35, 1, 0.1).normalize(), k: 6 }; } if (t < 8.6) K.seat();
     else { // up out of the seat, and down to the middle of the court
-      up = smooth(8.7, 11.2, t); down = smooth(12.2, 15.6, t); K.w.sit = 1 - up; Object.assign(K.w, { lx: lerp(0.95, 0.35, up), lz: lerp(0.08, 1.2, up), rx: lerp(1, 0.35, up), rz: lerp(0.12, 1.2, up), lh: lerp(0.4, -0.3, up), rh: lerp(0.3, -0.3, up), headP: -0.05, ruffle: up * 0.5, lean: 0 }); K.alt = lerp(s.y - 0.36 - K.gy, 3.2, up) * (1 - down); K.pos.set(s.x, 0, lerp(s.z + 0.25 + up * 2.2, C.z - 9, down)); if (down > 0) { K.w.lz = K.w.rz = lerp(1.2, 0.5, down); }
+      up = smooth(8.7, 11.2, t); down = smooth(12.2, 15.6, t); K.w.sit = 1 - up; Object.assign(K.w, { lx: lerp(0.95, 0.35, up), lz: lerp(0.08, 1.2, up), rx: lerp(1, 0.35, up), rz: lerp(0.12, 1.2, up), lh: lerp(0.4, -0.3, up), rh: lerp(0.3, -0.3, up), headP: -0.05, ruffle: up * 0.5, lean: 0 }); K.alt = lerp(s.y - 0.36 - K.gy, 3.2, up) * (1 - down); K.pos.set(s.x, 0, lerp(s.z + 0.25 + up * 2.2, kz, down)); if (down > 0) { K.w.lz = K.w.rz = lerp(1.2, 0.5, down); }
     }
   };
   const seat = v3(s.x, a, s.z), film = new Cinema(app, {
     mood: 'evening', skipAfter: 1.4,
     shots: [
       { dur: 3.8, from: [v3(p.x - fx * 3.4 + fz * 0.9, p.y + 1.5, p.z - fz * 3.4 - fx * 0.9), v3(s.x, a + 2.6, s.z)], to: [v3(p.x - fx * 2.6 + fz * 0.8, p.y + 1.75, p.z - fz * 2.6 - fx * 0.8), v3(s.x, a + 3.1, s.z)], fov: 34 },
-      { dur: 4.9, from: [seat.clone().add(v3(2.1, 2.4, 7.4)), seat.clone().add(v3(-0.4, 3.5, 0.6))], to: [seat.clone().add(v3(1.3, 2.7, 5.9)), seat.clone().add(v3(-0.3, 3.7, 0.6))], fov: 42 },
+      { dur: 4.9, from: [seat.clone().add(v3(2.8, 2.7, 9.4)), seat.clone().add(v3(-0.5, 4.0, 0.6))], to: [seat.clone().add(v3(1.5, 3.1, 7.6)), seat.clone().add(v3(-0.4, 4.45, 0.6))], fov: 42 },
       { dur: 3.7, from: [seat.clone().add(v3(-6.5, 1.0, 9.5)), seat.clone().add(v3(0, 3.6, 0.5))], to: [seat.clone().add(v3(-5.2, 1.2, 12.5)), seat.clone().add(v3(0, 6.2, 1.5))] },
-      { dur: 4.8, from: [v3(C.x + 17, K.gy + 9.5, C.z + 24), v3(C.x, K.gy + 4.5, C.z - 16)], to: [v3(C.x + 8, K.gy + 6.5, C.z + 27), v3(C.x, K.gy + 3.4, C.z - 7)] }
+      { dur: 4.8, from: [v3(p.x + 7.5, K.gy + 5.2, p.z + 5.5), v3(C.x, K.gy + 9.5, kz - 9)], to: [v3(p.x + 2.7, K.gy + 2.0, p.z + 4.6), v3(C.x - 0.4, K.gy + 6.4, kz)], fov: 50 }
     ],
     captions: [{ at: 4.6, until: 8.5, cls: 'story', text: '"You let them go. The baker\'s morning. The kite. <b>The rain.</b>"' }, { at: 9.0, until: 12.2, cls: 'story', text: '"There is only this evening left."' }, { at: 12.7, until: 16.6, cls: 'story', text: '"I will <b>not</b> let you have it."' }],
     events: [
@@ -47,7 +48,7 @@ export function meetFilm(K) {
       { at: 12.2, must: true, fn: () => { K.setWall(1); bus.emit('kingWall', { p: K.c }); K.bookAt = 'read'; } },
       { at: 13.3, fn: () => titleCard('KEEPER OF THE LAST EVENING', 'THE DARK KING', 'who was afraid of the end', 3000) }
     ],
-    onEnd: () => { app.prog.flags.kingMet = 1; K.penOn = true; K.pos.set(C.x, 0, C.z - 9); K.alt = 0; over(K); behind(K); K.begin(); app.save(); }
+    onEnd: () => { app.prog.flags.kingMet = 1; K.penOn = true; K.pos.set(C.x, 0, kz); K.alt = 0; over(K); behind(K); K.begin(); app.save(); }
   });
   film.start();
 }
@@ -55,17 +56,17 @@ export function meetFilm(K) {
 // ---------- 2. he shuts the book ----------
 export function bookFilm(K) {
   const app = K.app, P = begin(K), C = K.C, bus = app.bus, G = K.era.guests; K.alt = 0; K.vel.set(0, 0, 0); K.pos.set(C.x, 0, C.z - 8); P.place(C.x + 0.8, C.z + 5, PI); K.yaw = 0; const at = near(K), o = {}; let n = 0;
-  K.filmPose = () => { const t = film.t; Object.assign(K.w, { lx: 1.15, lz: 0.05, lh: 0.5, rx: 1.2, rz: 0.12, rh: 0.3, headP: 0.3 }); if (t < 1.4) K.w.lean = Math.sin(t * 9) * 0.05 * (1 - t / 1.4) - 0.2 * (1 - smooth(0, 1.2, t)); if (t > 1.5) Object.assign(K.w, { lx: 0.35, lz: 0.55, rx: 0.35, rz: 0.3, headP: 0.02 }); if (t > 3.4) { const k = smooth(3.4, 5, t); Object.assign(K.w, { lx: lerp(0.35, 2.3, k), lz: 0.5, rx: lerp(0.35, 2.3, k), rz: 0.5, headP: -0.25 * k, ruffle: 0.5 * k }); } for (const g of Object.values(o)) { g.pos.y = K.gy - 9 * Math.pow(1 - smooth(g.at0, g.at0 + 1.6, t), 2); } };
+  K.filmPose = () => { const t = film.t; Object.assign(K.w, { lx: 1.15, lz: 0.05, lh: 0.5, rx: 1.2, rz: 0.12, rh: 0.3, headP: 0.3 }); if (t < 3.4) K.quillAt = { p: at(0.2, -1.9, 2.7 + smooth(1.2, 1.7, t) * 0.7), d: v3(-0.2, 1, 0).normalize(), k: 12 }; if (t < 1.4) K.w.lean = Math.sin(t * 9) * 0.05 * (1 - t / 1.4) - 0.2 * (1 - smooth(0, 1.2, t)); if (t > 1.5) Object.assign(K.w, { lx: 0.35, lz: 0.55, rx: 0.35, rz: 0.3, headP: 0.02 }); if (t > 3.4) { const k = smooth(3.4, 5, t); Object.assign(K.w, { lx: lerp(0.35, 2.3, k), lz: 0.5, rx: lerp(0.35, 2.3, k), rz: 0.5, headP: -0.25 * k, ruffle: 0.5 * k }); } for (const g of Object.values(o)) { g.pos.y = K.gy - 9 * Math.pow(1 - smooth(g.at0, g.at0 + 1.6, t), 2); } };
   const film = new Cinema(app, {
     mood: 'evening', skipAfter: 1.2,
     shots: [
-      { dur: 3.3, from: [at(6.4, 2.2, 2.2), at(0, 0, 3.4)], to: [at(5.2, 1.5, 2.6), at(0, 0, 3.7)], fov: 44 },
+      { dur: 3.3, from: [at(7.8, 2.6, 2.3), at(0, 0, 3.8)], to: [at(6.6, 1.8, 2.7), at(0, 0, 4.0)], fov: 44 },
       { dur: 5.0, from: [v3(C.x + 3.6, K.gy + 1.5, C.z + 9.5), v3(C.x, K.gy + 4.5, C.z - 8)], to: [v3(C.x + 2.6, K.gy + 1.9, C.z + 13), v3(C.x, K.gy + 6, C.z - 9)] }
     ],
     captions: [{ at: 0.5, until: 3.1, cls: 'story', text: '"I do not need the page."' }, { at: 3.7, until: 7.9, cls: 'story', text: '"I know every one of them <b>by heart</b>."' }],
     events: [
       { at: 1.35, must: true, fn: () => { K.book.want = 0; } }, { at: 1.6, fn: () => { bus.emit('kingShut', { p: K.pos }); const p = K.book.root.position; K.sheets.burst(p.x, p.y, p.z, 14, 5, { life: 2.4 }); film.shake = 0.5; } },
-      { at: 3.4, fn: () => { bus.emit('kingCall', { p: K.pos }); for (const [k, x, z, d, ps] of [['stag', -9, -5, 0, 'rear'], ['bird', 9.5, -6, 0.5, 'loom'], ['machine', 0.5, -14, 1, 'low']]) { const g = K.echo.start(k); g.at(C.x + x, K.gy - 9, C.z - 8 + z, Math.atan2(P.pos.x - C.x - x, P.pos.z - C.z + 8 - z)); g.root.scale.setScalar(1); g.pose(ps, null, true); g.hot = 0.4; g.at0 = 3.5 + d; o[k] = g; K.echo.pool(g.pos.x, g.pos.z, 3.6, { life: 3.4 }); } } },
+      { at: 3.4, fn: () => { bus.emit('kingCall', { p: K.pos }); for (const [k, x, z, d, ps] of [['stag', -8.5, -4, 0, 'rear', 0.75], ['bird', 9.5, -6, 0.5, 'loom', 0], ['machine', 1.5, -13, 1, 'guard', 0]]) { const g = K.echo.start(k); g.at(C.x + x, K.gy - 9, C.z - 8 + z, Math.atan2(P.pos.x - C.x - x, P.pos.z - C.z + 8 - z) + (k === 'stag' ? 0.8 : 0)); g.root.scale.setScalar(1); g.pose(ps, null, true); g.hot = 0.4; g.at0 = 3.5 + d; o[k] = g; K.echo.pool(g.pos.x, g.pos.z, 3.6, { life: 3.4 }); } } },
       ...[0, 1, 2].map(i => ({ at: 3.9 + i * 0.5, fn: () => { const k = ['stag', 'bird', 'machine'][i]; bus.emit('kingEcho', { k, s: 'up', p: G[k].pos }); } })),
       { at: 7.4, fn: () => { for (const g of Object.values(o)) g.kW = 0; bus.emit('kingSink', { p: K.pos }); } }
     ],
@@ -94,14 +95,14 @@ export function friendsFilm(K) {
     // over the water, all of them at once
     if (t > T1 && t < T3) {
       const r = (t - T1) * RUN, z = DOOR.z - 6 - r - (t > T2 ? 40 : 0); if (!S.root.visible) { S.pose('run', null, true); S.root.visible = true; B.pose('fly', null, true); B.root.visible = true; M.pose('fall', { lean: 0.5 }, true); M.root.visible = true; for (const g of [S, B, M]) g.root.scale.setScalar(1); if (D) { D.m.root.visible = true; } }
-      S.at(RX, Math.max(0, app.era.groundAt(RX, z)), z, PI); B.at(RX + 9, 12 + Math.sin(t * 2) * 1.2, z + 9, PI); M.at(RX - 11, 1.6 + Math.sin(t * 3) * 0.3, z + 14, PI); if (D) { if (!st.d) { st.d = 1; D.brain = q => { D.flightPose(q, { spd: RUN, pit: 0, yawRate: 0, sprint: true }); }; } D.pos.set(RX - 20, 17 + Math.sin(t * 1.6) * 1.5, z + 18); D.yaw = PI; }
+      S.at(RX, Math.max(0, app.era.groundAt(RX, z)), z, PI); B.at(RX + 13, 7.6 + Math.sin(t * 2) * 1.0, z + 12, PI); M.at(RX - 13, 1.6 + Math.sin(t * 3) * 0.3, z + 8, PI); if (D) { if (!st.d) { st.d = 1; D.brain = q => { D.flightPose(q, { spd: RUN, pit: 0, yawRate: 0, sprint: true }); }; } D.pos.set(RX - 3, 14 + Math.sin(t * 1.6) * 1.2, z + 27); D.yaw = PI; }
       if ((ripT -= dt) <= 0) { ripT = 0.13; if (sea && app.era.waterAt(RX, z) === 0) { sea.ring(RX, z, 0.8); } bus.emit('kingFriend', { k: 'stag', s: 'hoof', p: S.pos }); } for (let i = 0; i < 2; i++) { app.fx.one('splash', RX + rand(-1, 1), 0.2, z + rand(0, 2), rand(-3, 3), rand(2, 6), rand(1, 5), { life: 0.6, scale: 1.1, range: 500 }); app.fx.one('gold', RX + rand(-1, 1), rand(0.5, 4), z + rand(0, 3), 0, 0.6, 2, { life: 1, range: 500 }); }
     }
     // through the wall
     if (t >= T3) {
       { const q = st.stag, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, u = (t - H1) / 0.75; if (u < 0) { const k = clamp(1 + u, 0, 1); S.root.visible = u > -1; run(S, k, q.x + ux * 30, q.z + uz * 30, q.x + ux * 1.5, q.z + uz * 1.5); S.pos.y += Math.sin(clamp((k - 0.35) / 0.65, 0, 1) * PI) * 3.6; S.pose(k > 0.35 ? 'leap' : 'run'); } else { const k = smooth(0, 1.9, t - H1); S.at(lerp(q.x + ux * 1.5, fin.stag[0], k), K.gy, lerp(q.z + uz * 1.5, fin.stag[1], k), 0); S.yaw = lerpA(Math.atan2(-ux, -uz), to, smooth(0.6, 1.9, t - H1)); S.pose(k < 0.92 ? 'run' : 'stand', k < 0.92 ? { speed: 7, gallop: 0.4, neckPitch: 0 } : t > H3 + 3 && t < H3 + 4.4 ? { rear: 0.7, flail: 1, neckPitch: -0.2 } : { neckPitch: -0.1 }); if (S.rate) S.rate = 6; } }
       { const q = st.bird, u = (t - H2) / 0.7; if (u < 0) { const k = clamp(1 + u, 0, 1); B.root.visible = u > -1; B.at(lerp(q.x + 9, q.x, k), lerp(K.gy + 32, K.gy + 2.2, k * k), lerp(q.z + 14, q.z, k), Math.atan2(-9, -14)); B.pose('dive', { talon: 1, pitch: 0.4 }); B.rate = 12; } else { const k = smooth(0, 2.2, t - H2); B.at(lerp(q.x, fin.bird[0], k), K.gy + 2.2 * (1 - smooth(0.5, 2.1, t - H2)) + Math.sin(clamp((t - H2) / 2, 0, 1) * PI) * 2, lerp(q.z, fin.bird[1], k), lerpA(Math.atan2(-9, -14), to, smooth(0.2, 1.8, t - H2))); B.rate = 6; B.pose(t < H2 + 1.9 ? 'beat' : 'stand', t < H2 + 1.9 ? {} : { brow: -0.2, crest: 0.9, spreadL: 0.12, spreadR: 0.12 }); } }
-      { const q = st.machine, u = (t - H3) / 0.6; if (u < 0) { const k = clamp(1 + u, 0, 1); M.root.visible = u > -1; M.at(lerp(q.x - 6, q.x, k), lerp(K.gy + 50, K.gy, Math.pow(k, 1.5)), lerp(q.z + 6, q.z, k), Math.atan2(p.x - q.x, p.z - q.z)); M.pose('lance'); } else { const k = smooth(0.5, 2.6, t - H3); M.at(lerp(q.x, fin.machine[0], k), K.gy, lerp(q.z, fin.machine[1], k), lerpA(Math.atan2(p.x - q.x, p.z - q.z), to, k)); M.pose(t < H3 + 0.7 ? 'lance' : 'stand', t < H3 + 0.7 ? {} : { shieldUp: 1, eye: 1.4, glow: 1.4 }); M.rate = 5; } }
+      { const q = st.machine, u = (t - H3) / 0.6; if (u < 0) { const k = clamp(1 + u, 0, 1); M.root.visible = u > -1; M.at(lerp(q.x - 6, q.x, k), lerp(K.gy + 50, K.gy, Math.pow(k, 1.5)), lerp(q.z + 6, q.z, k), Math.atan2(p.x - q.x, p.z - q.z)); M.pose('lance'); } else { const k = smooth(0.55, 2.0, t - H3), air = k > 0 && k < 1; M.at(lerp(q.x, fin.machine[0], k), K.gy + Math.sin(k * PI) * 9, lerp(q.z, fin.machine[1], k), lerpA(Math.atan2(p.x - q.x, p.z - q.z), to, smooth(0.6, 1, k))); M.pose(t < H3 + 0.55 ? 'lance' : air ? 'fall' : 'stand', t < H3 + 0.55 ? {} : air ? { lean: 0.15 } : { shieldUp: 1, eye: 1.4, glow: 1.4 }); M.rate = 6; } }
       if (D) { const u = clamp((t - H3 - 0.2) / 2.4, 0, 1); if (u < 1) { const k = 1 - Math.pow(1 - u, 2); D.m.root.visible = u > 0; D.pos.set(lerp(p.x + 30, fin.dragon[0], k), lerp(K.gy + 26, K.gy, k), lerp(p.z + 50, fin.dragon[1], k)); D.yaw = lerpA(PI, to, k); } else if (!st.land) { st.land = 1; D.brain = null; D.place(fin.dragon[0], K.gy, fin.dragon[1], to); D.air = false; D.state = 'idle'; D.look = K.aimAt; } }
     }
     for (const g of [S, B, M]) if (g.root.visible) g.update(dt); if (D && D.m.root.visible) D.update(dt);
@@ -111,14 +112,15 @@ export function friendsFilm(K) {
   const film = new Cinema(app, {
     mood: 'evening', skipAfter: 1.2,
     shots: [
-      { dur: T1, from: [sv(2.6, 1.5, 1.2), mid], to: [sv(4.2, 2.6, 3.4), mid.clone().add(v3(0, 0.4, 0))], fov: 44 },
-      { dur: T2 - T1, cam: (k) => { const z = DOOR.z - 6 - k * (T2 - T1) * RUN; return [w(RX + 7 - k * 2, 1.5 + k * 0.6, z - lerp(26, 11, k)), w(RX - 1, 3.6, z)]; }, fov: 52 },
+      { dur: T1, from: [sv(2.9, 1.7, 1.15), mid], to: [sv(3.3, -0.4, 1.5), mid.clone().add(v3(0, 0.1, 0))], fov: 44 },
+      { dur: T2 - T1, cam: (k) => { const z = DOOR.z - 6 - k * (T2 - T1) * RUN; return [w(RX + 3.4 - k * 1.2, 1.5 + k * 0.5, z - lerp(26, 12.5, k)), w(RX, 4.6, z)]; }, fov: 54 },
       { dur: T3 - T2, cam: (k) => { const z = DOOR.z - 46 - (T2 - T1) * RUN - k * (T3 - T2) * RUN; return [w(RX - 17 + k * 3, 1.3, z - 5 + k * 9), w(RX, 3.4 + k * 1.2, z + 1)]; }, fov: 50 },
-      { dur: H1 + 0.75 - T3, cam: (k) => { const q = st.stag, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l; return [w(p.x - ux * 7 + uz * 5, K.gy + 1.1, p.z - uz * 7 - ux * 5), w(q.x + ux * 2, K.gy + 3.8, q.z + uz * 2)]; }, fov: 56 },
-      { dur: H2 + 0.6 - H1 - 0.75, cam: (k) => { const q = st.bird, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l; return [w(p.x - ux * 8 - uz * 4, K.gy + 1.2, p.z - uz * 8 + ux * 4), w(q.x, K.gy + 6.5 - k * 1.5, q.z)]; }, fov: 58 },
-      { dur: H3 + 0.8 - H2 - 0.6, cam: (k) => { const q = st.machine, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l; return [w(p.x - ux * 8.5 + uz * 5.5, K.gy + 1.4, p.z - uz * 8.5 - ux * 5.5), w(q.x, K.gy + 6 - k, q.z)]; }, fov: 56 },
+      { dur: H1 + 0.75 - T3, cam: (k) => { const q = st.stag, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l; return [w(p.x - ux * 7 - uz * 4.6, K.gy + 1.1, p.z - uz * 7 + ux * 4.6), w(q.x + ux * 2, K.gy + 3.6, q.z + uz * 2)]; }, fov: 54 },
+      { dur: H2 + 0.6 - H1 - 0.75, cam: (k) => { const q = st.bird, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l; return [w(p.x - ux * 8 + uz * 4, K.gy + 1.2, p.z - uz * 8 - ux * 4), w(q.x, K.gy + 6.0 - k * 1.5, q.z)]; }, fov: 58 },
+      { dur: H3 + 0.8 - H2 - 0.6, cam: (k) => { const q = st.machine, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l; return [w(p.x - ux * 8.6, K.gy + 1.5, p.z - uz * 8.6), w(q.x, K.gy + 5.2 - k, q.z)]; }, fov: 58 },
       { dur: 1.9, from: [sv(3.4, 1.7, 1.0), mid], to: [sv(4.6, 2.2, 1.5), mid.clone().add(v3(0, 0.6, 0))], fov: 46 },
-      { dur: END - H3 - 2.7, cam: (k) => { const e = k * k * (3 - 2 * k); return [sv(lerp(9, 15), lerp(5, -6.5, e), lerp(1.8, 3.4, e)), sv(-3, 0, 3.2)]; }, fov: 50 }
+      { dur: 3.4, cam: (k) => { const e = k * k * (3 - 2 * k); return [sv(lerp(8.2, 7.4, e), lerp(5.2, -3.6, e), lerp(1.3, 1.9, e)), sv(-3, 0.6, 3.5)]; }, fov: 63 },
+      { dur: END - H3 - 6.1, from: [sv(-6.2, 2.6, 1.5), sv(8.6, 0.4, 3.1)], to: [sv(-5.2, 1.9, 1.8), sv(8.6, 0.2, 3.3)], fov: 46 }
     ],
     captions: [{ at: 0.5, until: 2.9, cls: 'story', text: '"There is nobody left to hear you."' }, { at: H3 + 3.1, until: H3 + 6.0, cls: 'story', text: 'AEGIS: "The door was still open, small one. <b>You did not shut it behind you.</b>"' }, { at: H3 + 6.2, until: END - 0.2, cls: 'story', text: '"No. You are <b>over</b>. I wrote you down. I wrote you all <b>down</b>!"' }],
     events: [
@@ -135,7 +137,7 @@ const lerpA = (a, b, k) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d 
 
 // ---------- 4. he lets the book fall ----------
 export function heartFilm(K) {
-  const app = K.app, P = begin(K), C = K.C, bus = app.bus; K.alt = 0; K.vel.set(0, 0, 0); K.pos.set(C.x, 0, C.z - 3); K.yaw = 0; P.place(C.x + 1.2, C.z + 9, PI); K.friends_.stop(); const at = near(K), b0 = v3(0, 0, 0), q0 = new THREE.Quaternion(), F = K.fallen = { x: C.x + 3.4, z: C.z + 0.4, a: 0.6 }, q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, F.a, 0)); let fell = false, land = false;
+  const app = K.app, P = begin(K), C = K.C, bus = app.bus; K.alt = 0; K.vel.set(0, 0, 0); K.pos.set(C.x + 1.4, 0, C.z + 3.6); K.yaw = 0; P.place(C.x + 2.2, C.z + 14, PI); K.friends_.stop(); const at = near(K), b0 = v3(0, 0, 0), q0 = new THREE.Quaternion(), F = K.fallen = { x: C.x + 3.9, z: C.z + 4.4, a: 0.5 }, q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, F.a, 0)); let fell = false, land = false;
   K.filmPose = () => {
     const t = film.t; Object.assign(K.w, { lx: 0.35, lz: 0.4, rx: 0.3, rz: 0.2, headP: 0.35, lean: 0.12 }); if (t > 4.2) { const k = smooth(4.3, 5.8, t); Object.assign(K.w, { lx: lerp(0.35, 1.05, k), lz: lerp(0.4, -0.34, k), lh: 0.6 * k, rx: lerp(0.3, 1.05, k), rz: lerp(0.2, -0.34, k), rh: 0.6 * k, headP: 0.3, lean: 0.05 }); }
     // the book: out of his hand, turning over once, and open on the floor
@@ -144,9 +146,9 @@ export function heartFilm(K) {
   const film = new Cinema(app, {
     mood: 'evening', skipAfter: 1.2,
     shots: [
-      { dur: 4.2, from: [v3(F.x + 3.2, K.gy + 0.7, F.z + 3.6), at(0, 0.3, 2.6)], to: [v3(F.x + 2.2, K.gy + 0.9, F.z + 3.0), at(0, 0.2, 2.9)], fov: 46 },
-      { dur: 3.4, from: [at(5.4, -1.6, 2.6), at(0, 0, 3.4)], to: [at(4.1, -0.9, 2.9), at(0, 0, 3.4)], fov: 42 },
-      { dur: 4.2, from: [v3(C.x - 9, K.gy + 13, C.z + 16), v3(C.x, K.gy + 1, C.z - 3)], to: [v3(C.x - 4, K.gy + 9, C.z + 20), v3(C.x, K.gy + 2, C.z - 2)] }
+      { dur: 4.2, from: [v3(F.x + 3.4, K.gy + 0.8, F.z + 6.2), at(0, 0.5, 3.7)], to: [v3(F.x + 2.6, K.gy + 1.0, F.z + 5.4), at(0, 0.4, 3.9)], fov: 50 },
+      { dur: 3.4, from: [at(7.6, -2.4, 2.7), at(0, 0, 3.7)], to: [at(6.2, -1.6, 3.0), at(0, 0, 3.8)], fov: 42 },
+      { dur: 4.2, from: [v3(C.x - 9, K.gy + 13, C.z + 21), v3(C.x, K.gy - 1.5, C.z + 2)], to: [v3(C.x - 4, K.gy + 9, C.z + 25), v3(C.x, K.gy - 0.5, C.z + 3)] }
     ],
     captions: [{ at: 0.3, until: 2.1, cls: 'story', text: '"I called too, once."' }, { at: 2.3, until: 4.1, cls: 'story', text: '"<b>Nobody came.</b>"' }, { at: 4.7, until: 7.5, cls: 'story', text: '"This is all I have left."' }],
     events: [
@@ -159,7 +161,7 @@ export function heartFilm(K) {
 
 // ---------- 5. on his knees ----------
 export function kneesFilm(K) {
-  const app = K.app, P = begin(K), C = K.C, bus = app.bus, k0 = K.pos.clone(), kz = C.z - 3.4; K.friends_.stop(); K.alt = 0; K.vel.set(0, 0, 0); K.setWall(0); K.heartAt = 'hands'; bus.emit('kingFall', { p: K.pos }); P.place(C.x + 0.7, kz + 4.4, PI); K.yaw = 0; let drop = 0;
+  const app = K.app, P = begin(K), C = K.C, bus = app.bus, k0 = K.pos.clone(), kz = C.z + KNEES; K.friends_.stop(); K.keepers.clear(true); K.hands.home(); K.alt = 0; K.vel.set(0, 0, 0); K.setWall(0); K.heartAt = 'hands'; bus.emit('kingFall', { p: K.pos }); P.place(C.x + 0.7, kz + 4.4, PI); K.yaw = 0; let drop = 0;
   K.filmPose = () => {
     const t = film.t, k = smooth(0.2, 1.7, t); K.pos.set(lerp(k0.x, C.x, k), 0, lerp(k0.z, kz, k)); Object.assign(K.w, { lx: 1.0, lz: -0.42, lh: 0.9, rx: 1.0, rz: -0.42, rh: 0.9, lean: lerp(-0.3, 0.42, k), headP: lerp(-0.3, 0.6, k), sink: 1.5 * smooth(0.6, 1.7, t), flare: 0.4 * k, lid: 0.4 * k, ruffle: 0.6 * (1 - k) }); K.rate = 5;
     // the wall of writing comes down like rain, and it is light before it lands
@@ -168,9 +170,9 @@ export function kneesFilm(K) {
   const at = (a, b, y) => v3(C.x + b, K.gy + y, kz + a), film = new Cinema(app, {
     mood: 'solo', skipAfter: 1.4,
     shots: [
-      { dur: 3.6, from: [at(9.5, 5, 3.4), at(0, 0, 3)], to: [at(7.6, 3.8, 2.2), at(0, 0, 2.2)] },
-      { dur: 4.6, from: [at(4.6, -1.8, 1.5), at(0, 0, 2.6)], to: [at(3.7, -1.2, 1.7), at(0, 0, 2.7)], fov: 40 },
-      { dur: 3.6, from: [at(2.4, 4.6, 1.5), at(2.2, 0.3, 1.7)], to: [at(2.3, 3.5, 1.45), at(2.0, 0.3, 1.8)], fov: 44 }
+      { dur: 3.6, from: [at(11, 6.5, 4.2), at(0, 0, 3)], to: [at(9, 5, 2.4), at(0, 0, 2.2)] },
+      { dur: 4.6, from: [at(8.2, -2.8, 1.5), at(0.6, 0, 2.5)], to: [at(6.8, -2.0, 1.7), at(0.7, 0, 2.5)], fov: 40 },
+      { dur: 3.6, from: [at(2.9, 7.2, 1.7), at(2.5, 0.3, 1.9)], to: [at(2.7, 5.8, 1.55), at(2.4, 0.3, 1.9)], fov: 44 }
     ],
     captions: [{ at: 3.8, until: 8.0, cls: 'story', text: '"Take it, then. You will have to <b>take</b> it. I do not know how to let go."' }],
     events: [{ at: 1.5, fn: () => { bus.emit('kingKnees', { p: K.pos }); film.shake = 0.5; app.fx.ring('dust', K.pos.x, K.gy + 0.2, K.pos.z, 1, 20, 5, { vy: 0.4 }); } }, { at: 8.3, fn: () => bus.emit('lastDoor', { s: 'pull', p: P.pos.clone() }) }],

@@ -37,6 +37,9 @@ void main(){
   gl_FragColor = vec4(tt_fog(c, vWP), 1.); }`;
 export const inkMat = () => new THREE.ShaderMaterial({ vertexShader: IV, fragmentShader: IF, uniforms: Object.assign({}, U, { tS: { value: scriptSheet() }, uK: { value: 1 }, uHot: { value: 0 }, uGold: { value: 0 }, uPaper: { value: 0 }, uS: { value: 1.35 } }), side: THREE.DoubleSide, toneMapped: false });
 
+// (light and flames have no body: in ink they are not there)
+const NONE = new THREE.MeshBasicMaterial({ visible: false });
+
 // ---------- one of the three ----------
 const STAG = { speed: 0, gallop: 0, rear: 0, kneel: 0, neckPitch: 0, neckYaw: 0, neckRoll: 0, headPitch: 0, scrape: 0, flail: 0, lie: 0, tuck: 0 };
 export const POSES = {
@@ -51,7 +54,7 @@ export class Guest {
   }
   // its own colours, or ink ('echo')
   wear(as) {
-    this.k = this.kW = as === 'echo' ? 0 : 1; this.ink.uniforms.uGold.value = 0; if (this.as === as) return; this.as = as; for (const [o, mat, eye] of this.L) o.material = as === 'echo' ? (eye ? this.eye : this.ink) : mat;
+    this.k = this.kW = as === 'echo' ? 0 : 1; this.ink.uniforms.uGold.value = 0; if (this.as === as) return; this.as = as; for (const [o, mat, eye] of this.L) o.material = as === 'echo' ? (eye ? this.eye : mat.transparent && mat.blending === THREE.AdditiveBlending ? NONE : this.ink) : mat;
     const p = as === 'friend' ? 1 : 0; if (this.kind === 'machine') this.m.setCorrupt(1 - p); else this.m.setPure(p);
   }
   show(on) { this.root.visible = on; if (!on) this.use = null; return this; }
@@ -83,7 +86,7 @@ export class Echoes {
   stag(c, dt) {
     const K = this.K, g = c.g, P = K.app.player, C = K.C, gy = K.gy;
     if (c.s === 'rise') {
-      if (!c.did) { c.did = true; let a = rand(0, TAU), x = 0, z = 0; for (let i = 0; i < 24; i++) { a = i ? a + 0.7 : (c.n ? g.yaw + PI + rand(-0.8, 0.8) : K.toP + rand(-1.9, 1.9)); x = P.pos.x + Math.sin(a) * 15; z = P.pos.z + Math.cos(a) * 15; if (Math.hypot(x - C.x, z - C.z) < 25) break; } g.at(x, gy - 6, z, Math.atan2(P.pos.x - x, P.pos.z - z)); g.pose('rear', { rear: 0.5 }, true); c.pool = this.pool(x, z, 3.2); K.app.bus.emit('kingEcho', { k: 'stag', s: 'up', p: g.pos }); }
+      if (!c.did) { c.did = true; let a = 0, x = 0, z = 0; for (let i = 0; i < 24; i++) { a = i ? a + (i % 2 ? 0.5 : -0.5) * i : (c.n ? g.yaw + PI + rand(-0.8, 0.8) : K.toP + PI + c.side * rand(0.5, 1.3)); x = P.pos.x + Math.sin(a) * 15; z = P.pos.z + Math.cos(a) * 15; if (Math.hypot(x - C.x, z - C.z) < 25) break; } g.at(x, gy - 6, z, Math.atan2(P.pos.x - x, P.pos.z - z)); g.pose('rear', { rear: 0.5 }, true); c.pool = this.pool(x, z, 3.2); K.app.bus.emit('kingEcho', { k: 'stag', s: 'up', p: g.pos }); }
       const T = c.n ? 0.55 : 0.8; g.pos.y = gy - 6 * Math.pow(1 - clamp(c.t / T, 0, 1), 2); if (c.t > T) this.to('aim');
     } else if (c.s === 'aim') {
       const T = c.n ? 0.8 : 1.05, k = c.t / T; g.pose('scrape'); g.hot = 1; if (k < 0.68) { const l = 0.25; g.yaw = Math.atan2(P.pos.x + P.vel.x * l - g.pos.x, P.pos.z + P.vel.z * l - g.pos.z); c.L = rimAt(C, g.pos, g.yaw, 28.5); } K.st1(7, g.pos.x, g.pos.z, g.yaw, c.L, 3.5, k); if (k >= 1) { this.to('run'); K.strips[7].visible = false; c.r = 0; c.hit = false; inkOf(K.app).drop(c.pool, 0.7); c.pool = null; K.app.bus.emit('kingEcho', { k: 'stag', s: 'run', p: g.pos }); }

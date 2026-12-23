@@ -21,7 +21,7 @@ void main(){
   vec3 v = normalize(cameraPosition - vWP), n = normalize(vN); n = dot(n, v) < 0. ? -n : n; float d = dot(n, uSunDir);
   vec3 paper = mix(vec3(0.66, 0.46, 0.28), vec3(0.88, 0.7, 0.48), smoothstep(0.3, 1., s.r)), c = paper * (uSky * 0.62 + uSunCol * (max(0., d) * 0.36 + max(0., -d) * 0.3)); float ink = smoothstep(0.18, 0.7, s.g);
   c = mix(c, c * 0.1 + vec3(0.03, 0.015, 0.09) + uInk * vK.x * 1.6, ink); c += uInk * vK.x * 0.1;
-  c += vec3(2.4, 1.1, 0.35) * smoothstep(0.09, 0., n0 - g) * step(0.001, vK.y);
+  c += vec3(2.4, 1.1, 0.35) * (1. - smoothstep(0., 0.09, n0 - g)) * step(0.001, vK.y);
   gl_FragColor = vec4(tt_fog(c, vWP), 1.); }`;
 export const SKYC = { value: new THREE.Color(0.8, 0.6, 0.6) };
 export const paperMat = (inst, ink = '#a45bff') => new THREE.ShaderMaterial({ vertexShader: PV(inst), fragmentShader: PF, uniforms: Object.assign({}, U, { tPage: { value: pageAtlas() }, uInk: { value: new THREE.Color(ink) }, uSky: SKYC, uHot: { value: 0 }, uGone: { value: 0 } }), side: THREE.DoubleSide, toneMapped: false });

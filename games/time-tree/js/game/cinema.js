@@ -69,7 +69,7 @@ export class Cinema {
     if (cap !== this.capShown) {
       this.capShown = cap;
       if (cap) { this.cap.innerHTML = cap.text; this.cap.className = 'on' + (cap.cls ? ' ' + cap.cls : ''); }
-      else this.cap.className = '';
+      else this.cap.classList.remove('on');
     }
     if (this.t >= this.total) this.finish(false);
   }
@@ -77,7 +77,7 @@ export class Cinema {
     if (this.done) return; this.done = true;
     const app = this.app;
     for (const e of this.events) if (!e.fired && e.must) { e.fired = true; e.fn(this, true); }
-    if (this.cap) this.cap.className = '';
+    if (this.cap) this.cap.classList.remove('on');
     $('bars').classList.remove('on', 'skip'); app.hud.root.classList.remove('talking', 'cine');
     if (skipped) app.input.hit.delete('Escape');
     titleCard(null);
@@ -111,7 +111,7 @@ let cardT = 0;
 export function titleCard(small, big, sub, ms = 3600, cls = '') {
   const el = $('titlecard'); if (!el) return;
   clearTimeout(cardT);
-  if (!big) { el.className = ''; return; }
+  if (!big) { el.classList.remove('on'); return; }
   el.querySelector('small').textContent = small || ''; el.querySelector('b').textContent = big; el.querySelector('span').textContent = sub || '';
   el.className = 'on ' + cls;
   if (ms) cardT = setTimeout(() => { el.className = cls; }, ms);

@@ -67,10 +67,13 @@ export class Hands {
   constructor(K) { this.K = K; this.on = false; this.h = K.C.hands; this.k = 0; this.v = 0; this.tick = 0; this.mat0 = this.h[0].material; this.glow = worldMat({ color: '#ffc860', wrap: 0.5, rim: 1.8, emissive: '#ff9a30', ei: 0.2 }); this.hit = [0, 0]; }
   start() { if (this.on) return; this.on = true; this.v = 0; for (const h of this.h) h.material = this.glow; this.K.app.bus.emit('kingHand', { s: 'start', p: this.K.c }); }
   stop() { if (!this.on) { if (!this.k) return; } this.on = false; }
-  // straight back to where they have always stood
-  still() { this.on = false; this.k = 0; this.v = 0; this.h.forEach((h, i) => { h.material = this.mat0; h.position.y = this.K.gy + i * 0.03; }); this.K.C.time(12 - 1 / 60); }
+  // round to one minute to twelve, where they have always stood, and there they stop
+  home() { this.on = false; this.k = Math.max(this.k, 0.02); this.back = true; }
+  // (the same at once)
+  still() { this.on = false; this.back = false; this.k = 0; this.v = 0; this.h.forEach((h, i) => { h.material = this.mat0; h.position.y = this.K.gy + i * 0.03; }); this.K.C.time(12 - 1 / 60); }
   update(dt) {
     const K = this.K, P = K.app.player, C = K.C; if (!this.on && this.k <= 0) return; this.k = clamp(this.k + (this.on ? dt / 1.6 : -dt / 1.2), 0, 1); this.v = damp(this.v, this.on ? 1 : 0, this.on ? 0.7 : 3, dt); const e = smooth(0, 1, this.k); this.glow.emissiveIntensity = e * (0.75 + 0.25 * Math.sin(K.t * 5));
+    if (this.back) { this.k = Math.max(this.k, 0.02); let far = 0; const at = TAU / 60; this.h.forEach((h, i) => { const to = i ? at / 12 : at, d = wrapAngle(to - h.rotation.y); far = Math.max(far, Math.abs(d)); h.rotation.y += clamp(d * 3.4, -5, 5) * dt; h.position.y = K.gy + i * 0.03 + smooth(0, 1, this.k) * 0.28; }); if (far < 0.004) { K.app.bus.emit('kingHand', { s: 'stop', p: K.c }); this.still(); } return; }
     this.h.forEach((h, i) => {
       const was = h.rotation.y, w = SPIN[i] * this.v; h.rotation.y += w * dt; h.position.y = K.gy + i * 0.03 + e * 0.28; if (!this.on || this.k < 1 || P.mode === 'ko') return; const dx = P.pos.x - C.x, dz = P.pos.z - C.z, r = Math.hypot(dx, dz); if (r < 1.6 || r > LEN[i]) return;
       // (a hand lies along -z when it stands at 0)

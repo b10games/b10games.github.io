@@ -42,7 +42,7 @@ export const STATES = {
   // down into the ink, and up again somewhere closer
   slip(K, dt, s) {
     const T = 0.5, W = 0.2, I = inkOf(K.app); if (!K.did) { K.did = true; K.pool = I.add(K.pos.x, K.pos.z, 2, { grow: 0.3, life: Infinity }); K.app.bus.emit('kingSink', { p: K.pos.clone() }); } still(K, dt); as(K, POSE.wrap);
-    if (s < T) K.alt = -7.2 * Math.pow(s / T, 2); else if (K.n === 0) { K.alt = -9; if (s > T + W) { K.n = 1; I.drop(K.pool, 0.7); const P = K.app.player, a = P.yaw + PI + rand(-0.9, 0.9), to = K.spot(P.pos, K.next ? 4.4 : 6.8, a); K.pos.set(to.x, 0, to.z); K.vel.set(0, 0, 0); K.pool = I.add(to.x, to.z, 2, { grow: 0.35, life: Infinity, hot: 0.8 }); K.app.bus.emit('kingRise', { p: K.pos.clone() }); K.t1 = s + 0.38; } }
+    if (s < T) K.alt = -7.2 * Math.pow(s / T, 2); else if (K.n === 0) { K.alt = -9; if (s > T + W) { K.n = 1; I.drop(K.pool, 0.7); const P = K.app.player, a = K.app.cam.yaw + PI + rand(-1.05, 1.05), to = K.spot(P.pos, K.next ? 4.4 : 6.8, a); K.pos.set(to.x, 0, to.z); K.vel.set(0, 0, 0); K.pool = I.add(to.x, to.z, 2, { grow: 0.35, life: Infinity, hot: 0.8 }); K.app.bus.emit('kingRise', { p: K.pos.clone() }); K.t1 = s + 0.38; } }
     else { K.face(K.toP, 30, dt); K.alt = lerp(-7.2, 0, smooth(K.t1, K.t1 + 0.42, s)); if (s > K.t1 + 0.5) { K.alt = 0; I.drop(K.pool, 0.7); K.pool = null; const nx = K.next; K.next = null; if (nx) K.start(nx); else back(K, 0.2, 0.5); } }
   },
 

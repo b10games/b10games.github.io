@@ -30,7 +30,7 @@ void main(){
   // wet: the sky lies in it, brighter where it curves down at the edge towards the light
   vec2 out2 = vP / max(r, .001); float cs = cos(vT.z), sn = sin(vT.z); vec2 o3 = vec2(out2.x * cs + out2.y * sn, -out2.x * sn + out2.y * cs); vec3 v = normalize(cameraPosition - vWP);
   float edge = smoothstep(-.16, -.02, d), sun = max(0., dot(normalize(vec3(o3.x, .8, o3.y)), normalize(uSunDir + v))); float fr = pow(1. - max(v.y, 0.), 4.);
-  vec3 c = vec3(.016, .008, .05) + uSkyC * (.1 + .42 * fr) * (1. - edge * .5) + uSunCol * pow(sun, 26.) * edge * .5;
+  vec3 c = vec3(.016, .008, .05) + uSkyC * (.05 + .24 * fr) * (1. - edge * .5) + uSunCol * pow(sun, 26.) * edge * .5;
   c += vec3(.55, .2, 1.25) * rim * (.22 + vS.w * 2.4) + vec3(1.5, .32, 1.35) * vS.w * vS.w * (rim * .9 + wide * .35 + a * .10 * (.6 + .4 * sin(uTime * 34.)));
   c = mix(c, vec3(2.2, 1.45, .5) * (.4 + rim), vT.y);
   c = tt_fog(c, vWP); float al = clamp(max(a, wide * vS.w * .7), 0., 1.) * vS.z; if (al < .004) discard; gl_FragColor = vec4(c, al);

@@ -19,7 +19,7 @@ import { meetFilm, bookFilm, friendsFilm, heartFilm, kneesFilm, say, sayTick } f
 import { titleCard } from '../game/cinema.js';
 
 const V = THREE.Vector3, PI = Math.PI, _a = new V(), _b = new V(), _c = new V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new V(), _e = new THREE.Euler();
-export const HP = 6400, POISE = 460, SCALE = 1.1, HERO_R = 29.6, BOSS_R = 23, WAKE_R = 26;
+export const HP = 6400, POISE = 460, SCALE = 1.1, HERO_R = 29.6, BOSS_R = 23, WAKE_R = 26, KNEES = 7.2;
 export const WARN = '#ffb04a', INK = '#c06bff';
 const ATTACK = { stay: 15, nib: 18, page: 13, whirl: 20, swipe: 19, stag: 24, bird: 26, ring: 14, beam: 20, hand: 17, pull: 24, word: 16, wall: 6 };
 // while he is like this a blow counts for more
@@ -58,7 +58,7 @@ export class King {
   leave() { this.go('gone'); this.show(false); }
   show(on) { for (const o of [this.m.root, this.book.root, this.quill.root, this.heart.root]) o.visible = on; }
   toSeat() { this.show(true); this.go('sit'); this.phase = 1; this.hp = this.maxHp; this.poise = POISE; this.bookAt = 'lap'; this.heartAt = 'lamp'; this.book.want = 1; this.seat(); }
-  toKnees() { this.show(true); this.go('knees'); this.hp = 0; this.phase = 3; this.pos.set(this.C.x, 0, this.C.z - 3.4); this.yaw = 0; this.alt = 0; this.bookAt = 'floor'; this.heartAt = 'hands'; this.quill.root.visible = false; }
+  toKnees() { this.show(true); this.go('knees'); this.hp = 0; this.phase = 3; this.pos.set(this.C.x, 0, this.C.z + KNEES); this.yaw = 0; this.alt = 0; this.bookAt = 'floor'; this.heartAt = 'hands'; this.quill.root.visible = false; }
   seat() { const s = this.C.seats[3]; this.pos.set(s.x, 0, s.z + 0.25); this.alt = s.y - 0.36 - this.gy; this.yaw = 0; this.vel.set(0, 0, 0); }
   go(s) { this.state = s; this.st = 0; this.did = false; this.n = 0; this.hideMarks(); }
   rest(T) { this.go('tired'); this.T = T; }
@@ -142,7 +142,7 @@ export class King {
     const S = STATES[this.state]; if (S) S(this, dt, this.st); if (this.state === 'gone') return;
     if (this.awake && app.state === 'play') this.keepIn(P);
     if (this.pullK) { const k = this.pullK * dt; if (P.mode !== 'ko' && this.d > 1.5) { P.pos.x -= dx / this.d * k; P.pos.z -= dz / this.d * k; } }
-    this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; if (this.awake) { const d = this.dc(this.pos); if (d > BOSS_R) { this.pos.x = this.C.x + (this.pos.x - this.C.x) / d * BOSS_R; this.pos.z = this.C.z + (this.pos.z - this.C.z) / d * BOSS_R; } if (S && !S.safe && this.alt > -1) this.bump(P); }
+    this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; if (this.awake && this.state !== 'film') { const d = this.dc(this.pos); if (d > BOSS_R) { this.pos.x = this.C.x + (this.pos.x - this.C.x) / d * BOSS_R; this.pos.z = this.C.z + (this.pos.z - this.C.z) / d * BOSS_R; } if (S && !S.safe && this.alt > -1) this.bump(P); }
     this.updateWall(rdt || dt); this.updateRings(dt); this.updateSpikes(dt); this.updateDarts(dt); this.updateLines(dt); this.echo.update(dt, rdt); this.keepers.update(dt); this.hands.update(dt); this.friends_.update(rdt || dt); this.ease(this.rate, dt); this.place(dt); this.sheets.update(dt, this.gy);
     const bar = this.awake && this.state !== 'film'; if (bar || this.barOn) app.hud.boss(bar ? this : null); this.barOn = bar;
   }
@@ -160,11 +160,11 @@ export class King {
   // the book, the quill and the Heart: each where he has them just now
   carry(dt) {
     const m = this.m, B = this.book, b = B.root, hand = m.arms[0].hand, up = this._up || (this._up = new V()), t = this.t; const lap = this.bookAt === 'lap';
-    if (this.bookAt === 'floor') { const F = this.fallen || (this.fallen = { x: this.C.x + 7.5, z: this.C.z - 21, a: 0.7 }); _a.set(F.x, this.gy + 0.09, F.z); _q.setFromEuler(_e.set(0, F.a, 0)); }
+    if (this.bookAt === 'floor') { const F = this.fallen || (this.fallen = { x: this.C.x + 3.9, z: this.C.z + 4.4, a: 0.5 }); _a.set(F.x, this.gy + 0.09, F.z); _q.setFromEuler(_e.set(0, F.a, 0)); }
     else if (this.bookAt !== 'free') { const L = lap ? [0, 2.42, 1.15, 0.55, 0] : this.bookAt === 'read' ? [0, 2.62 + Math.sin(t * 1.4) * 0.06, 1.25, 0.72, 0] : [1.05, 2.5 + Math.sin(t * 1.4) * 0.08, 0.15, 0.2, 1.3]; m.body.localToWorld(_a.set(L[0], L[1], L[2])); _q.setFromEuler(_e.set(L[3], 0, L[4])).premultiply(m.root.quaternion); }
     if (this.bookAt !== 'free') { const e = this.bookSnap || dt <= 0 || lap ? 1 : 1 - Math.exp(-14 * dt); b.position.lerp(_a, e); b.quaternion.slerp(_q, e); b.scale.setScalar(SCALE * 0.98); this.bookSnap = false; } B.update(dt); b.updateMatrixWorld(true);
     // the quill writes by itself while he reads; otherwise it stands ready beside his hand
-    const q = this.quill, Q = this.quillAt; if (Q) q.to(Q.p, Q.d, Q.k || 16); else if (lap || this.bookAt === 'read' && this.penOn !== false) { const w = Math.sin(t * 0.9); b.localToWorld(_a.set(PAGE.w * (0.5 + w * 0.32), 0.24, -0.35 + Math.sin(t * 0.21) * 0.4 + Math.sin(t * 13) * 0.02)); up.set(0.25 + Math.sin(t * 13) * 0.05, 1, 0.35).applyQuaternion(b.quaternion); q.to(_a, up, 14); } else { hand.getWorldPosition(_a); _a.y -= 0.1; up.set(Math.sin(this.yaw) * 0.25, 1, Math.cos(this.yaw) * 0.25); q.to(_a.addScaledVector(up, 0.1), up, 12); } q.update(dt); this.quillAt = null;
+    const q = this.quill, Q = this.quillAt; if (Q) q.to(Q.p, Q.d, Q.k || 16); else if (this.heartAt === 'hands' || (this.state === 'film' && this.bookAt === 'side')) { m.body.localToWorld(_a.set(-1.75, 3.1 + Math.sin(t * 1.3) * 0.12, -0.9)); up.set(-Math.cos(this.yaw) * 0.18 - Math.sin(this.yaw) * 0.12, 1, Math.sin(this.yaw) * 0.18 - Math.cos(this.yaw) * 0.12).normalize(); q.to(_a, up, 9); } else if (lap || this.bookAt === 'read' && this.penOn !== false) { const w = Math.sin(t * 0.9); b.localToWorld(_a.set(PAGE.w * (0.5 + w * 0.32), 0.24, -0.35 + Math.sin(t * 0.21) * 0.4 + Math.sin(t * 13) * 0.02)); up.set(0.25 + Math.sin(t * 13) * 0.05, 1, 0.35).applyQuaternion(b.quaternion); q.to(_a, up, 14); } else { hand.getWorldPosition(_a); _a.y -= 0.1; up.set(Math.sin(this.yaw) * 0.25, 1, Math.cos(this.yaw) * 0.25); q.to(_a.addScaledVector(up, 0.1), up, 12); } q.update(dt); this.quillAt = null;
     // the Heart: a lamp over his book, a glow in his chest, or held in both hands
     const H = this.heart, h = this.heartP, o = this.heartAt; let sc = 0.34; if (o === 'lamp') { h.set(this.pos.x - 1.9, this.gy + this.alt + 5.6 + Math.sin(t * 0.8) * 0.12, this.pos.z + 0.9); } else if (o === 'chest') { m.body.localToWorld(h.set(0, 3.06, 0.5)); sc = 0.115; } else if (o === 'hands') { m.body.localToWorld(h.set(0, 2.75, 0.92)); sc = 0.3; } else sc = this.heartK;
     if (o !== 'free') { const e = this.heartSnap ? 1 : 1 - Math.exp(-(o === 'lamp' ? 4 : 20) * Math.max(dt, 1e-3)); H.root.position.lerp(h, e); this.heartSnap = false; } this.heartS = damp(this.heartS ?? sc, sc, 5, dt); H.root.scale.setScalar(this.heartS); H.update(dt);
