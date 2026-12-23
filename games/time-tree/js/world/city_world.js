@@ -160,7 +160,7 @@ export class CityEra {
       regions: [['plaza', P.plaza.x, P.plaza.z + 200], ['downtown', 260, -300], ['market', P.market.x, P.market.z + 60], ['bay', P.bay.x, P.bay.z + 160], ['park', P.park.x, P.park.z + 40],
         ['low', P.low.x, P.low.z], ['yards', P.yards.x, P.yards.z], ['labs', P.labs.x, P.labs.z + 120], ['station', P.station.x, P.station.z + 140], ['heights', 300, -1320], ['arena', P.arena.x, P.arena.z - 90]].map(([id, x, z]) => ['n-' + id, x, z]),
       places: [
-        F('tree', 'The ancient Time Tree', P.plaza.x, P.plaza.z, 'tree', { always: true, sub: 'Eleven thousand years old' }),
+        F('tree', 'The ancient Time Tree', P.plaza.x, P.plaza.z, 'tree', { always: true, sub: () => this.app.prog.flags.homecoming ? 'Eleven thousand years old, and wide awake' : 'Eleven thousand years old' }),
         F('portal', 'The Green Door', this.portal.x, this.portal.z, 'portal', { always: true, sub: 'Back to other ages' }),
         F('market', 'Lumen Row', P.market.x, P.market.z, 'village', { sub: 'The night market' }),
         F('stadium', 'Antler Stadium', P.arena.x, P.arena.z, 'boss', { sub: 'Home of the hover races' }),

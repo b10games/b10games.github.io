@@ -186,7 +186,7 @@ export class ForestEra {
       // places with a little picture
       places: [
         F('village', 'Mossbrook', P.village.x, P.village.z, 'village', { always: true, sub: 'Home' }),
-        F('tree', 'The Time Tree', P.tree.x, P.tree.z, 'tree', { always: true, sub: 'Where the Heart was taken' }),
+        F('tree', 'The Time Tree', P.tree.x, P.tree.z, 'tree', { always: true, sub: () => this.app.prog.flags.homecoming ? 'Its Heart is home' : 'Where the Heart was taken' }),
         F('portal', 'The Green Door', this.portal.x, this.portal.z, 'portal', { sub: () => this.portal.want ? 'To other ages' : 'Asleep' }),
         F('stump', 'The Hollow Stump', P.hollow.x, P.hollow.z, 'stump'),
         F('ring', 'The Antler Ring', P.arena.x, P.arena.z, 'boss', { sub: 'The guardian\'s stone circle' }),

@@ -78,10 +78,10 @@ export class NextMorning {
     const az = (203 - (h - 18) * 15) * D2R; F.ship.position.set(Math.sin(az) * 640, Math.sin(t * 0.7) * 0.5, -Math.cos(az) * 640); F.ship.quaternion.setFromEuler(_e.set(0.035 * Math.sin(t * 0.6), Math.atan2(-Math.cos(az), -Math.sin(az)), 0.05 * Math.sin(t * 0.83), 'YXZ')).multiply(SHIP);
     // the whale: up, over, and down again; and then somewhere else
     const W = this.wh, M = F.whale, B = F.splash; W.t += dt;
-    if (W.t > W.next) { W.t = 0; W.next = rand(30, 75); const a = (104 + rand(-40, 26)) * D2R, d = rand(730, 860); W.x = Math.sin(a) * d; W.z = -Math.cos(a) * d; W.a = Math.atan2(Math.cos(a), Math.sin(a)) + (Math.random() < 0.5 ? PI : 0) + rand(-0.4, 0.4); W.up = rand(20, 31); this.app.bus.emit('whale', { x: W.x, z: W.z }); }
-    const k = W.t / LEAP, s = k * 2 - 1; M.visible = k < 1 && W.x !== undefined; if (M.visible) { const go = s * 40; M.position.set(W.x + Math.sin(W.a) * go, lerp(-44, W.up, 1 - s * s), W.z + Math.cos(W.a) * go); M.quaternion.copy(quatOf(s * 1.05, W.a, s * 0.35)).multiply(WINV); }
+    if (W.t > W.next) { W.t = 0; W.next = rand(30, 75); const a = (104 + rand(-40, 26)) * D2R, d = rand(730, 860); W.x = Math.sin(a) * d; W.z = -Math.cos(a) * d; W.a = Math.atan2(Math.cos(a), Math.sin(a)) + (Math.random() < 0.5 ? PI : 0) + rand(-0.4, 0.4); W.up = rand(27, 38); this.app.bus.emit('whale', { x: W.x, z: W.z }); }
+    const k = W.t / LEAP, s = k * 2 - 1; M.visible = k < 1 && W.x !== undefined; if (M.visible) { const go = s * 54; M.scale.setScalar(1.4); M.position.set(W.x + Math.sin(W.a) * go, lerp(-44, W.up, 1 - s * s), W.z + Math.cos(W.a) * go); M.quaternion.copy(quatOf(s * 1.05, W.a, s * 0.35)).multiply(WINV); }
     // (the water comes up twice: a little when he comes out, and a great deal when he goes in)
-    const i = k > 0.72 ? 1 : 0, q = (k - (i ? 0.76 : 0.1)) * LEAP / (i ? 3.4 : 2.2); B.visible = q > 0 && q < 1 && W.x !== undefined; if (B.visible) { const go = (i ? 31 : -26); B.position.set(W.x + Math.sin(W.a) * go, -1, W.z + Math.cos(W.a) * go); const up = Math.sin(PI * Math.pow(q, 0.55)); B.scale.set((i ? 1 : 0.6) + q * 0.9, Math.max(0.01, up * (i ? 2.1 : 1.1)), (i ? 1 : 0.6) + q * 0.9); }
+    const i = k > 0.72 ? 1 : 0, q = (k - (i ? 0.76 : 0.1)) * LEAP / (i ? 3.4 : 2.2); B.visible = q > 0 && q < 1 && W.x !== undefined; if (B.visible) { const go = (i ? 43 : -37); B.position.set(W.x + Math.sin(W.a) * go, -1, W.z + Math.cos(W.a) * go); const up = Math.sin(PI * Math.pow(q, 0.55)); B.scale.set((i ? 1 : 0.6) + q * 0.9, Math.max(0.01, up * (i ? 2.1 : 1.1)), (i ? 1 : 0.6) + q * 0.9); }
   }
 }
 const quatOf = (x, y, z) => _q.setFromEuler(_e.set(x, y, z, 'YXZ'));

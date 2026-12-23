@@ -54,10 +54,10 @@ export function endSystems(app, era) {
     keeping, town: new EndTown(app, era, keeping, king), spawner, critters: new NoCritters(), restore: new NoRestore(), boss: king, riding: new EndRiding(app, king),
     mapMarks: () => keeping.marks(),
     enter() {
-      if (sys.prog !== app.prog) { if (sys.prog) for (const c of spawner.camps) { c.cleared = false; c.timer = 0; } sys.prog = app.prog; }
+      if (sys.seenProg !== app.prog) { if (sys.seenProg) for (const c of spawner.camps) { c.cleared = false; c.timer = 0; } sys.seenProg = app.prog; }
       keeping.sync();
     }
   };
-  sys.prog = app.prog;
+  sys.seenProg = app.prog;
   return sys;
 }

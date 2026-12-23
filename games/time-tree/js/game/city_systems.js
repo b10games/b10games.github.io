@@ -63,7 +63,7 @@ export function citySystems(app, era) {
     town: cityPeople(app, era), spawner, critters: new NoCritters(), restore: relays, boss: new Aegis(app, era), riding: new CityRides(app, era),
     // every time Sprig arrives: the relays and cells as the save says; a new game empties the camps
     enter() {
-      if (sys.prog !== app.prog) { if (sys.prog) for (const c of spawner.camps) { c.cleared = false; c.timer = 0; } sys.prog = app.prog; }
+      if (sys.seenProg !== app.prog) { if (sys.seenProg) for (const c of spawner.camps) { c.cleared = false; c.timer = 0; } sys.seenProg = app.prog; }
       relays.sync(false);
       // (a save from before the city's people came: the walk was done, so Vesper is next)
       const q = app.quests; if (q && q.state('neon') === 'done' && q.state('cells') === -1) q.start('cells');
@@ -74,6 +74,6 @@ export function citySystems(app, era) {
       sys.riding.sync();
     }
   };
-  sys.prog = app.prog;
+  sys.seenProg = app.prog;
   return sys;
 }

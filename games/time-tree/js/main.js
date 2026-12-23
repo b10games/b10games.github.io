@@ -490,6 +490,7 @@ class App {
   // move into its scene, and its people, creatures and shrines take over
   switchEra(era) {
     const from = this.era; if (from === era) return;
+    const M = this.eras.end && this.eras.end.morning; if (M && M.orin.seat && era.id !== 'end') M.orin.standUp(true);      // (somebody may still sit there)
     const P = this.player, sky = this.sky;
     if (P.ride) P.ride.dismount(true);
     // (the creatures of the age left behind go home: their camps are not won)
