@@ -45,6 +45,8 @@ const AERIE = [
   { id: 'dot', name: 'Dot', home: 'h20', look: { body: '#f0d0ff', scarf: '#2fb5a8', hat: 'sunhat', hatC: { a: '#fff4e0', b: '#8fd0ff' }, tool: 'basket' }, day: [[0, 'in'], [8, 'errand'], [19, 'in']] },
   { id: 'arlo', name: 'Arlo', home: 'h22', look: { body: '#d0ffd8', noScarf: true, hat: 'cap', hatC: { a: '#7a9ab8' }, beard: '#f0ece0', tool: 'staff' }, day: [[0, 'in'], [6, 'errand'], [18, 'bell', 'chat'], [21, 'in']] }
 ];
+// (what they look like, for whoever goes on a journey)
+export const SKY_CAST = () => Object.fromEntries([...AERIE, ...TEMPLE].map(d => [d.id, d]));
 const AERIE_ERRANDS = ['stall0f', 'stall1f', 'stall2f', 'stall3f', 'bell', 'dock', 'mill0', 'mill1', 'home', 'stall2f'];
 
 // ---------- the temple ----------

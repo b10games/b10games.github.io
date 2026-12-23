@@ -265,7 +265,7 @@ export class Villager {
   plan(hour, instant) {
     const day = this.def.day; let cur = day[day.length - 1];
     for (const d of day) if (hour >= d[0]) cur = d;
-    const over = this.def.where && this.def.where(this.town.app); if (over) cur = [-1, ...over];   // the story needs them somewhere else
+    const over = (this.town.feast && this.town.feast(this)) || (this.def.where && this.def.where(this.town.app)); if (over) cur = [-1, ...over];   // the story needs them somewhere else (or it is Lantern Night)
     const key = cur[0] + ':' + cur[1];
     if (key === this.planKey && !instant) return;
     this.planKey = key;
@@ -302,7 +302,18 @@ export class Villager {
     if (this.goInside) { this.inside = true; this.act = 'in'; }
     if (this.act === 'errand') this.errandT = 6 + Math.random() * 10;
   }
+  // a film tells them exactly where to be and what to do: film = { x, z, y, yaw, speed, pose, look: [x, y], mode }
+  filmed(dt, F) {
+    const rig = this.rig, p = this.pos; this.t += dt; p.set(F.x, F.y ?? this.town.ground(F.x, F.z), F.z); if (F.yaw !== undefined) this.yaw = F.yaw; this.inside = this.goInside = false; this.path = null; this.show(!F.hide); this.col.off = true; if (F.hide) return;
+    if (F.look) rig.look.set(F.look[0], F.look[1]); rig.root.position.copy(p); rig.root.rotation.y = this.yaw; rig.update(dt, { speed: F.speed || 0, ground: F.mode !== 'air', vy: 0, mode: F.mode || 'ground', pose: F.pose || null, turn: 0 });
+    if (this.brow) { const q = this.town.app && this.town.app.prog; this.brow.update(dt, !!(q && q.flags && q.flags.orinRibbon)); }
+  }
+  show(on) {
+    if (on === this.shown) return; const rig = this.rig, town = this.town; this.shown = on; rig.root.visible = on; rig.tailMesh.visible = on && !rig.o.noScarf;
+    if (this.line) { if (on) { town.scene.add(this.line); town.scene.add(this.bobber); } else { this.line.removeFromParent(); this.bobber.removeFromParent(); } }
+  }
   update(dt, hero, near) {
+    if (this.film) { this.filmed(dt, this.film); return; }
     this.t += dt;
     const town = this.town, rig = this.rig, p = this.pos;
     let sp = 0, pose = null, mode = 'ground';
@@ -386,6 +397,9 @@ export class Villager {
     } else if (!busy && a === 'kite') {   // flying a kite: the spool up high, the other hand on the line, a tug now and then
       const tug = Math.pow(Math.max(0, Math.sin(t * 1.7 + this.i)), 6);
       pose = { h0: new V3(-0.2, 0.98 + tug * 0.16, 0.42), h1: new V3(0.1, 1.08 + tug * 0.1, 0.46), lean: -0.18 - tug * 0.12 };
+    } else if (!busy && a === 'dance') {  // two steps this way, two steps that way, and round
+      const q = t * 4.82 + (this.i % 2) * Math.PI, s = Math.sin(q * 0.5), b = Math.abs(Math.sin(q)); pose = { h0: new V3(-0.4, 0.72 + s * 0.26, 0.16), h1: new V3(0.4, 0.72 - s * 0.26, 0.16), lean: -0.05, twist: s * 0.35, bob: b * 0.07 };
+      const F = this.faceYaw ?? this.yaw, turn = Math.floor(q / (Math.PI * 8)) % 2, u = (q / (Math.PI * 8)) % 1; if (this.lookAt < 0.5) this.yaw = F + (turn ? 0 : Math.sin(u * Math.PI * 2) * 0.5) + (turn ? Math.PI * 2 * clamp(u * 2 - 0.5, 0, 1) : 0);
     } else if (!busy && a === 'lyre') {   // playing the lyre: held at the chest, the other hand strumming
       pose = { h0: new V3(-0.12, 0.56, 0.36), h1: new V3(0.06 + Math.sin(t * 7) * 0.05, 0.62, 0.4), lean: 0.04 };
       if (this.tool) this.tool.rotation.set(-0.25, 0, 0.35);
@@ -415,8 +429,7 @@ export class Villager {
       }
     }
     // show or hide (inside at night, or too far away to matter)
-    const show = !this.inside && near;
-    if (show !== this.shown) { this.shown = show; rig.root.visible = show; rig.tailMesh.visible = show && !rig.o.noScarf; if (this.line) { if (show) { town.scene.add(this.line); town.scene.add(this.bobber); } else { this.line.removeFromParent(); this.bobber.removeFromParent(); } } }
+    const show = !this.inside && near; this.show(show);
     this.col.off = this.inside; this.col.x = p.x; this.col.z = p.z;
     if (!show) return;
     rig.root.position.copy(p); rig.root.rotation.y = this.yaw;
@@ -501,6 +514,7 @@ export class Town {
     if (first || Math.floor(hour * 4) !== Math.floor(this.hour * 4)) { for (const v of this.people) v.plan(hour, first || far && !v.shown); }
     this.hour = hour;
     for (const v of this.people) {
+      if (v.film) { v.filmed(dt, v.film); continue; }
       const d = Math.hypot(v.pos.x - cam.position.x, v.pos.z - cam.position.z);
       if (far && !v.shown) { v.col.off = v.inside; continue; }
       v.update(dt, hero, d < 95);

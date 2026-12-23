@@ -44,6 +44,7 @@ const ROW = [
   { id: 'cf3', name: 'Lumi', home: 'h6', look: { body: '#fff0c0', scarf: '#b48cff', hat: 'beanie', hatC: { a: '#5ee0ff' }, tool: 'tablet' }, day: [[0, 'errand'], [2, 'in'], [14, 'errand']] },
   { id: 'cf4', name: 'Odo', home: 'h7', look: { body: '#d8ffd0', noScarf: true, hat: 'cap', hatC: { a: '#ff6aa0' }, tool: 'sack' }, day: [[0, 'in'], [8, 'errand'], [21, 'in']] }
 ];
+export const CITY_CAST = () => Object.fromEntries([...ROW, ...LABS, ...PLAZA].map(d => [d.id, d]));
 const ROW_ERRANDS = ['stall0f', 'stall2f', 'stall4f', 'stall5f', 'stall6f', 'stall7f', 'lane0', 'lane2', 'stall0f', 'stall5f'];
 
 // ---------- Kade Labs ----------

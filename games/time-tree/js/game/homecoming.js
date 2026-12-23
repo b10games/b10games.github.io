@@ -108,21 +108,21 @@ function pastCity(app, H, then) {
   const sc = app.era.scene, lumi = puppet(app, { body: '#fff0c0', scarf: '#b48cff', hat: 'beanie', hatC: { a: '#5ee0ff' }, scale: 0.96 }, 31, LANE.x, 0, LANE.z + 0.5), odo = puppet(app, { body: '#d8ffd0', noScarf: true, hat: 'cap', hatC: { a: '#ff6aa0' }, tool: 'umbrella', umbC: '#dff2ff', scale: 0.98 }, 32, LANE.x + 0.12, 0, LANE.z - 0.42), rain = pastCity.rain || (pastCity.rain = new Rain(sc)); rain.set(1, 0);
   const F = flight([[0, 196, 64, 893], [1.6, 176, 34, 891.6], [2.9, 159.5, 9.5, 889.0], [3.45, 153.6, 2.5, 887.4], [3.9, 149.8, 0.7, 887.0], [5.2, 144, -8, 886.6]]);
   passing(app, H, { near: 3.4, F, reach: 13, bright: 2.6, words: [[0.35, 4.6, '', 'It fell past the last rain in Neon City…']],
-    shots: [{ dur: 5.0, from: [v3(146.5, 0.9, 890.4), v3(154, 3.2, 887.8)], to: [v3(146.9, 1.0, 890.2), v3(153.4, 1.75, 888.0)], fov: 60 }],
+    shots: [{ dur: 5.0, from: [v3(146.7, 0.72, 890.4), v3(154, 4.0, 888.7)], to: [v3(147.0, 0.86, 890.2), v3(153.4, 2.4, 888.7)], fov: 60 }],
     // (they look up; and when it is gone, they look at each other)
     update: (dt, t, p) => { const late = smooth(3.75, 4.25, t); for (const [v, s, h0, h1] of [[lumi, 1, v3(-0.36, 0.44, 0.14), v3(0.34, 0.6, 0.2)], [odo, -1, v3(-0.2, 0.74, 0.3), v3(0.36, 0.44, 0.16)]]) { const r = v.rig.root, dx = p.x - r.position.x, dz = p.z - r.position.z, up = Math.atan2(p.y - 1, Math.hypot(dx, dz)) * (1 - late); r.rotation.y = PI / 2 + s * lerp(0.12, 1.15, late); v.rig.look.set(clamp(Math.sin(Math.atan2(dx, dz) - r.rotation.y) * -1.4, -1, 1) * (1 - late), clamp(up * 1.3, -1, 1)); v.rig.update(dt, { speed: 0, ground: true, vy: 0, mode: 'ground', pose: { h0, h1, lean: clamp(-up * 0.35, -0.3, 0.16), twist: 0, bob: 0 }, turn: 0 }); } },
     end: () => { rain.set(0); for (const v of [lumi, odo]) v.rig.remove(); } }, then);
 }
-pastCity.set = (app) => { clock(app, 21.3); hero(app, 214, 905); camAt(app, v3(146.5, 0.9, 890.4), v3(154, 3.2, 887.8), 60); };
+pastCity.set = (app) => { clock(app, 21.3); hero(app, 214, 905); camAt(app, v3(146.7, 0.72, 890.4), v3(154, 4.0, 888.7), 60); };
 
 // Mossbrook, on an evening like any other: the children stop in the middle of their game
 const KIDS = [['pip', 154.9, 888.3], ['posy', 156.2, 887.1]];
 function pastMossbrook(app, H, then) {
   const g = app.era.groundAt(155, 890), F = flight([[0, 40, g + 150, 640], [1.7, 96, g + 78, 780], [2.9, 134, g + 23, 856], [3.55, 150.6, g + 5.4, 881], [4.0, 154.2, g + 1.4, 886.0], [5.2, 158, g - 8, 891]]);
   passing(app, H, { near: 3.7, F, reach: 20, bright: 1.9, scale: 1.2, far: 0.05, tail: { w: 0.2, len: 0.95 }, words: [[0.35, 4.8, '', '…and past a Tuesday in Mossbrook…']],
-    shots: [{ dur: 5.1, from: [v3(158.0, g + 0.95, 892.6), v3(140, g + 11.5, 856)], to: [v3(157.8, g + 1.05, 892.0), v3(143, g + 6.4, 864)], fov: 58 }] }, then);
+    shots: [{ dur: 5.1, from: [v3(157.4, g + 0.95, 891.4), v3(140, g + 11.5, 857)], to: [v3(157.2, g + 1.05, 890.9), v3(142, g + 6.4, 864)], fov: 58 }] }, then);
 }
-pastMossbrook.set = (app) => { clock(app, 18.45); hero(app, 176, 912); folk(app); for (const [id, x, z] of KIDS) stand(app, id, x, z, PI); const g = app.era.groundAt(155, 890); camAt(app, v3(158.0, g + 0.95, 892.6), v3(140, g + 11.5, 856), 58); };
+pastMossbrook.set = (app) => { clock(app, 18.45); hero(app, 176, 912); folk(app); for (const [id, x, z] of KIDS) stand(app, id, x, z, PI); const g = app.era.groundAt(155, 890); camAt(app, v3(157.4, g + 0.95, 891.4), v3(140, g + 11.5, 857), 58); };
 
 // The Temple of First Light, early in the morning. Somebody who will wonder about it all his life looks up
 function pastTemple(app, H, then) {
