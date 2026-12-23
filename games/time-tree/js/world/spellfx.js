@@ -136,7 +136,12 @@ export class SpellFX {
   get scene() { return this.app.scene; }
   // o: { m, life, tick(u, dt, o), end() }: something that lives for a while (life: Infinity until o.dead)
   add(o) { o.t = 0; if (o.m) this.scene.add(o.m); this.live.push(o); return o; }
-  update(dt) { this.F.update(dt); for (const o of this.live) { o.t += dt; const u = o.t / o.life; if (u >= 1 || o.dead) { o.dead = true; if (o.end) o.end(); if (o.m) o.m.removeFromParent(); if (o.free) o.free(); } else if (o.tick) o.tick(u, dt, o); } if (this.live.some(o => o.dead)) this.live = this.live.filter(o => !o.dead); }
+  // (one that ends itself in its own tick is cleared away as well, in the same step)
+  update(dt) {
+    this.F.update(dt); let gone = false;
+    for (const o of this.live) { if (!o.dead) { o.t += dt; const u = o.t / o.life; if (u >= 1) o.dead = true; else if (o.tick) o.tick(u, dt, o); } if (o.dead) { gone = true; if (o.end) o.end(); if (o.m) o.m.removeFromParent(); if (o.free) o.free(); } }
+    if (gone) this.live = this.live.filter(o => !o.dead);
+  }
   clear() { for (const o of this.live) { if (o.m) o.m.removeFromParent(); if (o.free) o.free(); } this.live.length = 0; this.F.L.length = 0; this.F.m.visible = false; }
   // ---------- light on the ground ----------
   ring(x, y, z, o = {}) {
