@@ -421,7 +421,7 @@ export class Combat {
   updateRoots(dt) {
     const g = this.g;
     for (let i = this.rootQ.length - 1; i >= 0; i--) {
-      const q = this.rootQ[i]; if (this.time < q.at) continue;
+      const q = this.rootQ[i]; if (!q || this.time < q.at) continue; // (a root that ends a fight clears them all)
       this.rootQ.splice(i, 1);
       const y = g.era.groundAt(q.x, q.z);
       if (g.era.waterAt(q.x, q.z) > y + 1.2 || (g.era.killY !== undefined && y < g.era.killY)) continue;

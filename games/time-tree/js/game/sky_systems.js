@@ -45,7 +45,7 @@ export function skySystems(app, era) {
     town, spawner, critters: new NoCritters(), restore: harps, boss: new Roc(app, era), riding: new DragonRiding(app, era),
     // every time Sprig arrives: the harps, crystals and bridges as the save says; a new game empties the camps
     enter() {
-      if (sys.prog !== app.prog) { if (sys.prog) for (const c of spawner.camps) { c.cleared = false; c.timer = 0; } sys.prog = app.prog; }
+      if (sys.seenProg !== app.prog) { if (sys.seenProg) for (const c of spawner.camps) { c.cleared = false; c.timer = 0; } sys.seenProg = app.prog; }
       harps.sync(false);
       const q = app.quests; if (q.state('dawn') === 'done' && q.state('silent') === -1) q.start('silent');
       // (a save from before the bird came: the harps all sing, so she is next)
@@ -53,6 +53,6 @@ export function skySystems(app, era) {
       sys.boss.sync(); sys.riding.enter();
     }
   };
-  sys.prog = app.prog;
+  sys.seenProg = app.prog;
   return sys;
 }
