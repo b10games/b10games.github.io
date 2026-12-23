@@ -81,7 +81,9 @@ export function buildPortal(root, cols, x, z, gy, face, o = {}) {
   // (uv stays a plain 0..1 square over the oval)
   const door = new THREE.Mesh(dg, new THREE.ShaderMaterial({ vertexShader: DOOR_VS, fragmentShader: DOOR_FS, uniforms: Object.assign({}, U, u), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
   door.renderOrder = 4; door.visible = false; group.add(door);
-  const halo = new THREE.Mesh(new THREE.RingGeometry(W * 0.9, W * 1.25, 48), glowMat('#5dff8f', { k: 0.7, add: true, opacity: 0.0, double: true }));
+  // (its light runs out softly round the edge)
+  const hg = new THREE.RingGeometry(W * 0.9, W * 1.4, 48, 5), hc = [], hp = hg.attributes.position; for (let i = 0; i < hp.count; i++) { const k = Math.pow(1 - Math.min(1, Math.max(0, (Math.hypot(hp.getX(i), hp.getY(i)) / W - 0.9) / 0.5)), 1.8); hc.push(k, k, k); } hg.setAttribute('color', new THREE.Float32BufferAttribute(hc, 3));
+  const halo = new THREE.Mesh(hg, glowMat('#5dff8f', { k: 0.8, add: true, opacity: 0.0, double: true, vc: true }));
   halo.scale.set(1, (H - 0.9) * 0.53 / W, 1); halo.position.y = 0.9 + (H - 0.9) * 0.5; halo.visible = false; group.add(halo);
   const front = new THREE.Vector3(Math.sin(face), 0, Math.cos(face));
   const centre = new THREE.Vector3(x, gy + 0.9 + (H - 0.9) * 0.5, z);

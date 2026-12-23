@@ -352,7 +352,7 @@ export class Villager {
     rig.look.set(this.lookAt > 0.5 ? clamp(wrapAngle(Math.atan2(hx, hz) - this.yaw) * -1.5, -1, 1) : Math.sin(this.t * 0.4 + this.i) * 0.5, this.lookAt > 0.5 ? 0.2 : 0);
     // what the hands do
     const a = this.act, t = this.t;
-    if (G) pose = this.watch(G, dt);
+    if (G) { pose = this.watch(G, dt); if (this.jump) { mode = 'cheer'; pose = null; } }      // (jump: too happy to stand still)
     else if (!busy && a === 'hammer') {
       const c = (t * 1.6) % 1, up = c < 0.6 ? Math.sin(c / 0.6 * Math.PI * 0.5) : 1 - (c - 0.6) / 0.4;
       pose = { h0: new V3(-0.18, 0.55 + up * 0.75, 0.42 - up * 0.1), h1: new V3(0.3, 0.42, 0.25), lean: 0.12 - up * 0.1, snap: true };

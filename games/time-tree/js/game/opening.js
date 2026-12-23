@@ -7,21 +7,9 @@
 import { THREE, U, clamp, lerp, ease, glowMat, rand } from '../core/engine.js';
 import { Cinema, titleCard } from './cinema.js';
 import { DarkKing, HeartGem } from '../actors/darkking.js';
-import { heartIn } from '../world/heart.js';
+import { heartIn, lightWave } from '../world/heart.js';
 
 const V = THREE.Vector3;
-
-// a bubble of dark light, bright at its edges (it grows out from the Tree when the Gloom bursts out)
-function gloomWave() {
-  const m = new THREE.ShaderMaterial({
-    uniforms: { col: { value: new THREE.Color('#9a3cff') }, k: { value: 1 } },
-    vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: 'uniform vec3 col; uniform float k; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1. - abs(dot(normalize(vN), vV)), 2.2); gl_FragColor = vec4(col * (f * 1.5 + 0.02) * k, 1.); }',
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
-  });
-  const s = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), m); s.visible = false; s.frustumCulled = false;
-  return s;
-}
 
 export function playOpening(app, onDone) {
   const E = app.era, T = E.tree, P = app.player, sky = app.sky, post = app.post;
@@ -73,7 +61,7 @@ export function playOpening(app, onDone) {
   const rift = new THREE.Group(); rift.visible = false; app.scene.add(rift);
   const rDisc = new THREE.Mesh(new THREE.CircleGeometry(3, 40), glowMat('#4a0f8a', { k: 1.4, add: true, opacity: 0.85, double: true })); rDisc.scale.set(0.7, 1.25, 1); rift.add(rDisc);
   const rRing = new THREE.Mesh(new THREE.TorusGeometry(3, 0.22, 8, 48), glowMat('#c060ff', { k: 3 })); rRing.scale.set(0.7, 1.25, 1); rift.add(rRing);
-  const wave = gloomWave(); app.scene.add(wave);
+  const wave = lightWave('#9a3cff'); app.scene.add(wave);
   // where the King comes up out of the dark, where he floats in front of the hollow, where he leaves
   const kStart = rel(16, -9, -44), kHover = rel(7.2, 0, -2.4), kOut = rel(12, 15, -1);
   let kingPos = kStart.clone(), kingYaw = yawOf(F.clone().negate()), gemTake = -1, gemFrom = null, riftK = 0, kingFade = 1, waveT = -1;

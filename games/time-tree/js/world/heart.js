@@ -28,6 +28,15 @@ export class HeartGem {
   }
 }
 
+// a bubble of light, bright at its edges, that grows out over the land (dark violet when the Gloom burst out, gold when the
+// Heart came home). uniforms: col, k (how strong)
+export function lightWave(color) {
+  const m = new THREE.ShaderMaterial({ uniforms: { col: { value: new THREE.Color(color) }, k: { value: 1 } },
+    vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: 'uniform vec3 col; uniform float k; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1. - abs(dot(normalize(vN), vV)), 2.2); gl_FragColor = vec4(col * (f * 1.5 + 0.02) * k, 1.); }', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const s = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), m); s.visible = false; s.frustumCulled = false; return s;
+}
+
 // The veins of light in the bark of the great Tree. `color` is what they look like while the Heart is gone; between two
 // heights (uRun.z and .w, metres above the foot) they are gold, and every beat of the Heart runs along them as a wave.
 export function veinMat(hex, k) {
@@ -73,8 +82,9 @@ export class TreeHeart {
   }
   set(home) { this.home = home; this.k = home ? 1 : 0; this.show(home); this.gem.root.position.copy(this.T.heartPos); this.gem.root.scale.setScalar(1.6 * this.S); this.light(home ? -30 : 0, home ? 400 : 0); this.mouth(home ? 1 : 0); this.leaves(home ? 1e9 : 0); }
   update(dt, night = 0) {
-    if (!this.gem.root.visible) { this.beat.z = 0; return; }
+    if (!this.gem.root.visible) { this.beat.z = 0; if (this.T.heartline) this.T.heartline.gold = this.T.heartline.beat = 0; return; }
     this.gem.update(dt); const s = this.gem.since, b = Math.exp(-s * 2.2); this.beat.y = s * 62; this.beat.z = Math.exp(-s * 0.9) * this.k;
+    if (this.T.heartline) { this.T.heartline.gold = this.k; this.T.heartline.beat = b * this.k; }
     this.glow.scale.setScalar(this.S * (30 + 24 * b) * this.k); this.glow.material.opacity = (0.3 + 0.35 * night) * (0.6 + 0.4 * b);
   }
 }

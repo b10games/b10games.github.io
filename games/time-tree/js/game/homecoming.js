@@ -15,7 +15,7 @@ import { words } from './film_words.js';
 import { Villager } from '../actors/npc.js';
 import { Rain } from '../world/rain.js';
 
-const V = THREE.Vector3, v3 = (x, y, z) => new V(x, y, z), _a = new V(), $ = (id) => document.getElementById(id);
+const V = THREE.Vector3, v3 = (x, y, z) => new V(x, y, z), $ = (id) => document.getElementById(id);
 export const due = (app) => !!(app.prog.end && app.prog.end.done && !app.prog.flags.homecoming);
 
 // (from: which of them it begins with; only the tests begin in the middle)
@@ -37,11 +37,22 @@ export function clock(app, h) { app.sky.time = h; app.sky.frozen = true; app.sky
 // everybody is where they are at this hour (after clock and hero), so that a film can put some of them somewhere else
 export function folk(app) { const t = app.town, P = app.player; if (t && t.update) t.update(1 / 60, P.pos, P.yaw, app.camera); }
 export function stand(app, id, x, z, yaw, act = 'idle') { const v = app.town && app.town.find(id); if (!v) return null; v.goal = null; v.path = null; v.inside = v.goInside = false; v.act = act; v.faceYaw = yaw; v.place(x, z, yaw); v.pos.y = v.town.ground(x, z); return v; }
+// somebody who is only there for a film, and is moved by hand: v.rig (.root, .look, .update(dt, …), .remove())
+export function puppet(app, look, i, x, y, z, yaw = 0) { const v = new Villager({ cols: { dyn: [] }, app, ground: () => 0 }, { id: 'film' + i, name: '', look, day: [] }, i); v.rig.addTo(app.era.scene); v.rig.root.position.set(x, y, z); v.rig.root.rotation.y = yaw; return v; }
+// where they look: at a point p (k: how much)
+export function eyes(v, p, k = 1) { const r = v.rig.root, dx = p.x - r.position.x, dz = p.z - r.position.z, up = Math.atan2(p.y - r.position.y - 0.9, Math.hypot(dx, dz)); v.rig.look.set(clamp(Math.sin(Math.atan2(dx, dz) - r.rotation.y) * -1.4, -1, 1) * k, clamp(up * 1.3, -1, 1) * k); return up; }
 // Sprig is somewhere near (so that the people are there), but not in the picture
 export function hero(app, x, z, yaw = 0, seen = false) { const P = app.player; P.place(x, z, yaw); P.vel.set(0, 0, 0); P.lock = 1; P.rig.root.visible = P.rig.tailMesh.visible = seen; return P; }
 // a film that is there from its first picture on (nothing of the old one is seen in between)
 export function roll(app, o) { const film = new Cinema(app, Object.assign({ skipAfter: 0.8 }, o)).start(); film.update(1e-4); return film; }
 export function camAt(app, e, l, fov) { const C = app.camera; C.position.copy(e); C.lookAt(l); if (fov) { C.fov = fov; C.updateProjectionMatrix(); } C.updateMatrixWorld(); const E = app.era; if (E.terrain && E.terrain.warm) E.terrain.warm(C, 60); for (let i = 0; i < 6; i++) { if (E.grass) E.grass.update(C); if (E.flora) E.flora.update(C); } }
+
+// an age is built while something else is shown, and there() is true as soon as it can be entered (one that cannot be built is left out)
+export function need(app, H, id, then) {
+  const M = H.missing || (H.missing = {}); if (app.eras[id] || M[id]) { if (then) then(); return; }
+  app.buildEra(id, (p, m) => { if (m) H.load = m; }).catch(e => { console.error(e); M[id] = true; }).then(() => { H.load = ''; if (then) then(); });
+}
+export const there = (app, H, id) => () => !!app.eras[id] || !!(H.missing && H.missing[id]);
 
 // ---------- down the tunnel ----------
 // o: from, to ({ year, name, last }), min (seconds), ready() (the next age is there), enter() (go there, out of sight), words, mood, what falls ahead
@@ -65,19 +76,16 @@ export const YEAR = { end: { year: 99999, name: 'After the last year', last: tru
 function fall(app, done, H) {
   const E = app.eras; H.skip = false; app.audio.cue && app.audio.cue('falling');
   // (the ages it passes are built while it falls: first the city, then the isles)
-  const need = (id, then) => { if (E[id]) { if (then) then(); return; } app.buildEra(id, (p, m) => { if (m) H.load = m; }).then(() => { H.load = ''; if (then) then(); }).catch(e => { console.error(e); H.skip = true; H.broken = id; }); };
-  need('city', () => need('sky'));
-  const at = (id) => () => !!E[id] || (H.broken && id !== 'sky');
+  need(app, H, 'city', () => need(app, H, 'sky')); const at = (id) => there(app, H, id), sky = () => { if (E.sky && app.era !== E.sky) app.switchEra(E.sky); };
   const to = (id, o) => () => { if (H.skip || !E[id]) return; app.switchEra(E[id]); o(); };
-  const skipTo = (f) => () => H.skip ? f() : 0;
-  const morning = () => { if (app.era.id !== 'sky') app.switchEra(E.sky); hero(app, 30, 20); app.sky.frozen = false; H.seed && H.seed.show(false); done(); };
-  const last = () => ride(app, H, { from: { year: 0.4, name: 'Sky Isles' }, to: { year: 0, name: 'The first day' }, min: 2.6, veil: '#fff3d2', ready: () => !!E.sky, enter: () => { if (app.era.id !== 'sky') app.switchEra(E.sky); }, light: '#fff8e0', words: [[0.5, 4.2, '', '…down to a morning that had never had a morning before it.']] }, morning);
-  const straight = () => ride(app, H, { from: YEAR.end, to: YEAR.sky, min: 0, ready: () => !!E.sky, enter: () => app.switchEra(E.sky) }, morning);      // (Escape: straight down)
-  const temple = () => H.skip ? straight() : pastTemple(app, H, last);
+  const morning = () => { sky(); hero(app, 30, 20); app.sky.frozen = false; H.seed && H.seed.show(false); done(); };
+  const last = () => ride(app, H, { from: { year: 0.4, name: 'Sky Isles' }, to: { year: 0, name: 'The first day' }, min: 2.6, veil: '#fff3d2', ready: at('sky'), enter: sky, light: '#fff8e0', words: [[0.5, 4.2, '', '…down to a morning that had never had a morning before it.']] }, morning);
+  const straight = () => ride(app, H, { from: YEAR.end, to: YEAR.sky, min: 0, ready: at('sky'), enter: sky }, morning);      // (Escape: straight down)
+  const temple = () => H.skip ? straight() : E.sky ? pastTemple(app, H, last) : morning();
   const toSky = () => ride(app, H, { from: YEAR.forest, to: YEAR.sky, min: 3.2, ready: at('sky'), enter: to('sky', () => pastTemple.set(app)) }, temple);
   const village = () => H.skip ? straight() : pastMossbrook(app, H, toSky);
   const toForest = () => ride(app, H, { from: YEAR.city, to: YEAR.forest, min: 2.8, ready: () => true, enter: to('forest', () => pastMossbrook.set(app)) }, village);
-  const city = () => H.skip ? straight() : pastCity(app, H, toForest);
+  const city = () => H.skip ? straight() : E.city ? pastCity(app, H, toForest) : toForest();
   ride(app, H, { first: true, from: YEAR.end, to: YEAR.city, min: 6.2, veil: '#fff0cc', ready: at('city'), enter: to('city', () => pastCity.set(app)), events: [{ at: 0.4, fn: () => app.bus.emit('seedFalls', {}) }], words: [[1.0, 3.6, '', 'There is nothing underneath the end of time.'], [3.9, 6.8, '', 'So the seed just went on falling.']] }, city);
 }
 
@@ -97,16 +105,15 @@ function passing(app, H, o, then) {
 // Neon City, in the rain: two under one umbrella
 const LANE = { x: 150.3, z: 889.3 }, PI = Math.PI;
 function pastCity(app, H, then) {
-  const E = app.era, sc = E.scene, stub = { cols: { dyn: [] }, app, ground: () => 0 }, bean = (look, i, x, z) => { const v = new Villager(stub, { id: 'pass' + i, name: '', look, day: [] }, i); v.rig.addTo(sc); v.rig.root.position.set(x, 0, z); return v; };
-  const lumi = bean({ body: '#fff0c0', scarf: '#b48cff', hat: 'beanie', hatC: { a: '#5ee0ff' }, scale: 0.96 }, 31, LANE.x, LANE.z + 0.5), odo = bean({ body: '#d8ffd0', noScarf: true, hat: 'cap', hatC: { a: '#ff6aa0' }, tool: 'umbrella', umbC: '#dff2ff', scale: 0.98 }, 32, LANE.x + 0.12, LANE.z - 0.42), rain = pastCity.rain || (pastCity.rain = new Rain(sc)); rain.set(1, 0);
+  const sc = app.era.scene, lumi = puppet(app, { body: '#fff0c0', scarf: '#b48cff', hat: 'beanie', hatC: { a: '#5ee0ff' }, scale: 0.96 }, 31, LANE.x, 0, LANE.z + 0.5), odo = puppet(app, { body: '#d8ffd0', noScarf: true, hat: 'cap', hatC: { a: '#ff6aa0' }, tool: 'umbrella', umbC: '#dff2ff', scale: 0.98 }, 32, LANE.x + 0.12, 0, LANE.z - 0.42), rain = pastCity.rain || (pastCity.rain = new Rain(sc)); rain.set(1, 0);
   const F = flight([[0, 196, 64, 893], [1.6, 176, 34, 891.6], [2.9, 159.5, 9.5, 889.0], [3.45, 153.6, 2.5, 887.4], [3.9, 149.8, 0.7, 887.0], [5.2, 144, -8, 886.6]]);
   passing(app, H, { near: 3.4, F, reach: 13, bright: 2.6, words: [[0.35, 4.6, '', 'It fell past the last rain in Neon City…']],
-    shots: [{ dur: 5.0, from: [v3(146.5, 0.9, 890.4), v3(154, 3.2, 888.7)], to: [v3(146.9, 1.0, 890.2), v3(153.4, 1.75, 888.7)], fov: 60 }],
+    shots: [{ dur: 5.0, from: [v3(146.5, 0.9, 890.4), v3(154, 3.2, 887.8)], to: [v3(146.9, 1.0, 890.2), v3(153.4, 1.75, 888.0)], fov: 60 }],
     // (they look up; and when it is gone, they look at each other)
     update: (dt, t, p) => { const late = smooth(3.75, 4.25, t); for (const [v, s, h0, h1] of [[lumi, 1, v3(-0.36, 0.44, 0.14), v3(0.34, 0.6, 0.2)], [odo, -1, v3(-0.2, 0.74, 0.3), v3(0.36, 0.44, 0.16)]]) { const r = v.rig.root, dx = p.x - r.position.x, dz = p.z - r.position.z, up = Math.atan2(p.y - 1, Math.hypot(dx, dz)) * (1 - late); r.rotation.y = PI / 2 + s * lerp(0.12, 1.15, late); v.rig.look.set(clamp(Math.sin(Math.atan2(dx, dz) - r.rotation.y) * -1.4, -1, 1) * (1 - late), clamp(up * 1.3, -1, 1)); v.rig.update(dt, { speed: 0, ground: true, vy: 0, mode: 'ground', pose: { h0, h1, lean: clamp(-up * 0.35, -0.3, 0.16), twist: 0, bob: 0 }, turn: 0 }); } },
     end: () => { rain.set(0); for (const v of [lumi, odo]) v.rig.remove(); } }, then);
 }
-pastCity.set = (app) => { clock(app, 21.3); hero(app, 214, 905); camAt(app, v3(146.5, 0.9, 890.4), v3(154, 3.2, 888.7), 60); };
+pastCity.set = (app) => { clock(app, 21.3); hero(app, 214, 905); camAt(app, v3(146.5, 0.9, 890.4), v3(154, 3.2, 887.8), 60); };
 
 // Mossbrook, on an evening like any other: the children stop in the middle of their game
 const KIDS = [['pip', 154.9, 888.3], ['posy', 156.2, 887.1]];

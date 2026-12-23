@@ -15,7 +15,7 @@ import { nightGlowMat, signMat } from './city_mats.js';
 const V3 = THREE.Vector3;
 const box = (w, h, d, x, y, z, c) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return tint(g, c); };
 const lerpC = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t);
-const VIOLET = new THREE.Color('#a24bff'), GREEN = new THREE.Color('#5dff8c');
+const VIOLET = new THREE.Color('#a24bff'), GREEN = new THREE.Color('#5dff8c'), HOME = new THREE.Color('#ffd45a');
 
 // ---------- the Time Tree, eleven thousand years on ----------
 export function buildAncientTree(scene, cols) {
@@ -53,7 +53,7 @@ export function buildAncientTree(scene, cols) {
   const band = new THREE.TorusGeometry(40, 0.5, 6, 72); band.rotateX(Math.PI / 2); band.translate(0, 18.2, 0);
   const bandMesh = new THREE.Mesh(band, lineMat); bandMesh.position.set(cx, 0, cz); scene.add(bandMesh);
   t.heartline = { ends, centre: [cx, cz], mat: lineMat, power: 0, setPower(k) { this.power = k; lineMat.color.copy(VIOLET).lerp(GREEN, k).multiplyScalar(1.6 + k * 0.8); } };
-  t.update = (time) => { const k = 0.85 + 0.15 * Math.sin(time * 2.1); lineMat.color.copy(VIOLET).lerp(GREEN, t.heartline.power).multiplyScalar((1.6 + t.heartline.power * 0.8) * k); };
+  t.update = (time) => { const k = 0.85 + 0.15 * Math.sin(time * 2.1); const L = t.heartline; lineMat.color.copy(VIOLET).lerp(GREEN, L.power).lerp(HOME, (L.gold || 0) * 0.62).multiplyScalar((1.6 + L.power * 0.8) * (k + (L.beat || 0) * 0.9)); };
   return t;
 }
 

@@ -44,12 +44,15 @@ export class Byte {
     const root = this.root = new THREE.Group(), body = this.body = new THREE.Group(); root.add(body);
     const shell = worldMat({ color: '#f2f4fa', wrap: 0.4, rim: 1.2 }), trim = worldMat({ color: '#3a3e4e', wrap: 0.4, rim: 1.4 });
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.34, 28, 18), shell); ball.castShadow = true; body.add(ball);
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.343, 0.028, 6, 40), glowMat('#5ee0ff', { k: 1.6 })); band.rotation.x = Math.PI / 2; band.position.y = -0.04; body.add(band);
+    // (the band of light runs round the back, from one side of the face to the other)
+    const bg = new THREE.TorusGeometry(0.343, 0.028, 6, 34, TAU - 1.72); bg.rotateZ(Math.PI / 2 + 0.86);
+    const band = new THREE.Mesh(bg, glowMat('#5ee0ff', { k: 1.6 })); band.rotation.x = Math.PI / 2; band.position.y = -0.04; body.add(band);
     // the screen
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 96; this.ctx = cv.getContext('2d');
     this.tex = new THREE.CanvasTexture(cv); this.tex.colorSpace = THREE.SRGBColorSpace;
     const scr = new THREE.Mesh(new THREE.SphereGeometry(0.345, 28, 16, -0.75, 1.5, 1.0, 1.05), new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false }));
-    scr.rotation.y = -Math.PI / 2; body.add(scr);
+    scr.rotation.y = Math.PI / 2; body.add(scr);
+    const visor = new THREE.Mesh(new THREE.SphereGeometry(0.3435, 28, 10, 0, TAU, 0, 0.82).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#06141c', toneMapped: false })); body.add(visor);
     // (the screen's map is wrapped round the front of the ball: u across, v down)
     const bez = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.022, 6, 40), trim); bez.position.set(0, 0.02, 0.245); body.add(bez);
     // the antenna, its tip blinking
@@ -87,7 +90,8 @@ export class Byte {
   update(dt, hero, heroYaw) {
     const app = this.app, E = this.era, t = (this.t += dt), cam = app.camera.position;
     let want;
-    if (this.talking) {
+    if (this.film) { want = this.film.at; this.setFace(this.film.face || 'happy'); }      // (in a film it is told where to be)
+    else if (this.talking) {
       want = this.pos.clone(); want.y = lerp(want.y, hero.y + 1.5, 0.05);
     } else if (this.mode === 'follow') {
       // beside Sprig, a little ahead and to the right, over the shoulder (out of the camera's way, which is
@@ -129,7 +133,7 @@ export class Byte {
     if (this.pos.y < gy + 0.6) { this.pos.y = gy + 0.6; this.vel.y = Math.max(0, this.vel.y); }
     // facing: towards Sprig when near (or talking), else the way it is going
     const dh = Math.hypot(hero.x - this.pos.x, hero.z - this.pos.z), sp = Math.hypot(this.vel.x, this.vel.z);
-    const face = this.talking || dh < 6 ? Math.atan2(hero.x - this.pos.x, hero.z - this.pos.z) : sp > 0.6 ? Math.atan2(this.vel.x, this.vel.z) : this.yaw;
+    const face = this.film ? this.film.yaw : this.talking || dh < 6 ? Math.atan2(hero.x - this.pos.x, hero.z - this.pos.z) : sp > 0.6 ? Math.atan2(this.vel.x, this.vel.z) : this.yaw;
     this.yaw += wrap(face - this.yaw) * Math.min(1, dt * 6);
     this.look = damp(this.look, clamp(wrap(face - this.yaw) * 2, -1, 1), 8, dt);
     // blinking

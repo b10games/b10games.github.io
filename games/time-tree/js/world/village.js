@@ -427,7 +427,7 @@ export function buildVillage(scene, era, fx) {
 
   // the square: cobbles, the well and the Heartling, benches, lantern posts with lanterns strung between them
   { const y = gy(CX, CZ);
-    k.at(CX, y - 0.12, CZ, 0);
+    k.at(CX, y - 0.03, CZ, 0); cols.cyl(CX, CZ, 14.2, y - 1, y + 0.07, { shelf: true, noCam: true });      // (the ground is level here: forest_terrain.js)
     const R = rng(55);
     for (let ring2 = 0; ring2 < 6; ring2++) { const n = 10 + ring2 * 7, r0 = 3.2 + ring2 * 2.0; for (let i = 0; i < n; i++) { const a = i / n * TAU + ring2 * 0.3; k.addAt('wall', box(1.7, 0.2, 1.75), R() < 0.5 ? '#bdb4a2' : '#aaa190', Math.cos(a) * r0, 0, Math.sin(a) * r0, 0, -a + (R() - 0.5) * 0.1, 0); } }
     k.at(CX, y - 0.1, CZ, 0); well(k);
