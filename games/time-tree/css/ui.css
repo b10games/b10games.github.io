@@ -184,6 +184,11 @@ kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); 
 .qMark i { width: 16px; height: 16px; background: #ffd66b; transform: rotate(45deg); border: 2px solid #fff7d8; border-radius: 3px; animation: qpulse 1.6s ease-in-out infinite; }
 .qMark span { font: 800 12px 'Nunito', system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; }
 .qMark.edge i { background: #ffb34a; }
+/* a step on the way there (Sky Isles): an open ring and a word */
+.qMark em { display: none; font: 800 13px 'Nunito', system-ui, sans-serif; color: #c9f6ff; text-shadow: 0 1px 2px #000, 0 0 6px rgba(0, 20, 60, .8); white-space: nowrap; }
+.qMark.way em { display: block; }
+.qMark.way i { background: rgba(140, 236, 255, .22); border: 3px solid #a8f1ff; border-radius: 50%; }
+.qMark.way.edge i { background: rgba(140, 236, 255, .5); }
 @keyframes qpulse { 50% { transform: rotate(45deg) scale(1.2); } }
 .qBanner { position: absolute; left: 50%; top: 13vh; transform: translateX(-50%); text-align: center; opacity: 0; pointer-events: none; }
 .qBanner small { display: block; font: 800 13px 'Nunito', system-ui, sans-serif; letter-spacing: .35em; color: #9bd768; text-shadow: 0 2px 6px rgba(0, 0, 0, .7); }

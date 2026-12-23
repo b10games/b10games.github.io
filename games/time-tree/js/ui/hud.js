@@ -34,7 +34,7 @@ export class HUD {
       <div class="track hidden" id="hTrack"><div class="tTitle" id="hTrackT"></div><div class="tStep" id="hTrackS"></div></div>
       <div class="toasts" id="hToasts"></div>
       <div class="prompt hidden" id="hPrompt"><kbd>E</kbd><span></span></div>
-      <div class="qMark hidden" id="hMark"><i></i><span></span></div>
+      <div class="qMark hidden" id="hMark"><i></i><em></em><span></span></div>
       <div class="qMark pin hidden" id="hPin"><i></i><span></span></div>
       <div class="qBanner" id="hQB"><small></small><b></b><span></span></div>
       <div class="bossBar hidden" id="hBoss"><b id="hBossN"></b><div class="bb"><i class="lag" id="hBossLag"></i><i class="fill" id="hBossHp"></i></div><span id="hBossT"></span></div>
@@ -80,10 +80,14 @@ export class HUD {
     const fin = /COMPLETE|DONE|TIED/.test(kind); el.classList.toggle('done', fin); el.classList.toggle('thread', /THREAD/.test(kind)); this.pop(el, 'show'); this.g.bus.emit(fin ? 'questFanfare' : 'questChime');
   }
   // the marker over where the quest wants you to go (and the pin dropped on the map)
-  marker(t, cam) { this.mark($('hMark'), t, cam); this.mark($('hPin'), this.g.prog.pin, cam, 12); }
+  // (t[3]: a step on the way there, in words: 'Bridge', 'Rising air' …; game/sky_guide.js)
+  marker(t, cam) {
+    const el = $('hMark'), w = (t && t[3]) || ''; if (w !== this.wayText) { this.wayText = w; el.children[1].textContent = w; el.classList.toggle('way', !!w); }
+    this.mark(el, t, cam, w ? 0 : 4); this.mark($('hPin'), this.g.prog.pin, cam, 12);
+  }
   mark(el, t, cam, near = 4) {
     if (!t || this.g.state !== 'play') { el.classList.add('hidden'); return; }
-    const P = this.g.player.pos, d = Math.hypot(t[0] - P.x, t[1] - P.z);
+    const P = this.g.player.pos, d = Math.hypot(t[0] - P.x, t[1] - P.z, t[3] ? t[2] - P.y : 0);
     if (d < near) { el.classList.add('hidden'); return; }
     const y = t[2] ?? (this.g.era.groundAt(t[0], t[1]) + 2.5);
     const q = this._q || (this._q = new cam.position.constructor()); q.set(t[0], y, t[1]).project(cam);

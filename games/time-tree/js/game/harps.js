@@ -161,7 +161,7 @@ export class Harps {
       if (S.info.draft) E.setDraftGloom && E.setDraftGloom(S.info.draft, on ? 0 : 1);
     }
     if (this.count() >= HARP_IDS.length) E.heal('rookery', T.BYID.rookery.x, T.BYID.rookery.z, true);
-    this.stormCalm = this.stormTarget(); E.storm.calm = this.stormCalm;
+    this.stormCalm = this.stormTarget(); E.storm.calm = this.stormCalm; this.stormAir();
     for (const c of this.crystals) c.remove(); this.crystals = []; this.seeds = this.crystals;
     for (const def of CRYSTALS) if (!P.opened[def.id]) { let [x, z, y, back] = def.at(E); if (back) { const a = Math.atan2(E.hollows.x - x, E.hollows.z - z); x += Math.sin(a) * back; z += Math.cos(a) * back; } if (y === null || y === undefined) y = E.groundAt(x, z); this.crystals.push(new Crystal(this, def, x, y, z)); }
     for (const k in (P.drops || {})) if (k.startsWith('aria-') && !P.opened[k]) { const [x, y, z] = P.drops[k]; this.crystals.push(new Crystal(this, { id: k, hint: '' }, x, y, z)); }
@@ -262,13 +262,16 @@ export class Harps {
       if (B.want !== undefined && B.grow < B.want) { this.setBridge(S, Math.min(B.want, B.grow + dt / Math.max(1.6, B.L / 45))); if (Math.random() < dt * 40) { const t = B.grow, x = lerp(B.ax, B.bx, t), z = lerp(B.az, B.bz, t); app.fx.burst('mote', x, this.era.groundAt(x, z) > -100 ? Math.max(this.era.groundAt(x, z), lerp(B.ya, B.yb, t)) + 0.5 : lerp(B.ya, B.yb, t) + 0.5, z, 2, 1.5, { up: 0.6 }); } }
     }
     // the storm grows quieter as the harps wake
-    const want = this.stormTarget(); this.stormCalm = damp(this.stormCalm, want, 0.35, dt); this.era.storm.calm = this.stormCalm;
+    const want = this.stormTarget(); this.stormCalm = damp(this.stormCalm, want, 0.35, dt); this.era.storm.calm = this.stormCalm; if (this.raging !== this.airShut) this.stormAir();
     this.stormWind(dt);
     if (this.cine) this.updateCine(dt);
   }
+  // does the storm still throw everybody back? (then the rising air behind the Storm Harp is choked too)
+  get raging() { return this.stormCalm < 0.45 && !this.healed('harpstorm'); }
+  stormAir() { this.airShut = this.raging; for (const i of T.STORMY) this.era.setDraftGloom && this.era.setDraftGloom(i, this.airShut ? 1 : 0); }
   // while the storm rages its winds throw Sprig back
   stormWind(dt) {
-    const app = this.app, P = app.player; if (app.state !== 'play' || this.stormCalm >= 0.45 || this.healed('harpstorm')) return;
+    const app = this.app, P = app.player; if (app.state !== 'play' || !this.raging) return;
     const dx = P.pos.x - STORM.x, dz = P.pos.z - STORM.z, d = Math.hypot(dx, dz); if (d > 245) return;
     const k = smooth(245, 170, d), f = 26 + k * 40;
     P.vel.x += dx / d * f * dt; P.vel.z += dz / d * f * dt; if (P.mode === 'glide' || !P.ground) P.vel.y = Math.min(P.vel.y, -2 * k);

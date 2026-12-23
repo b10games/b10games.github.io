@@ -1,0 +1,56 @@
+// The flights an ordinary Sprig can make on the leaf, isle by isle. Written by tools/skyways.mjs: run it again when an
+// island or a column of rising air moves (do not change this file by hand).
+// from isle, column of rising air (UPDRAFTS), to isle, metres to spare, stamina used, where to leave the edge, where to land
+export const AIR = [
+  ['heart', 0, 'windstep', 27, 68, 47, -177, 107, -383], ['heart', 0, 'harpdawn', 106, 54, 47, -177, 220, -175],
+  ['harpdawn', 0, 'heart', 192, 53, 215, -173, 48, -169], ['temple', 1, 'windstep', 145, 52, 200, -553, 145, -389],
+  ['windstep', 1, 'heart', 207, 74, 150, -390, 0, -197], ['windstep', 1, 'temple', 53, 54, 150, -390, 199, -558],
+  ['windstep', 1, 'harpdawn', 161, 66, 150, -390, 227, -189], ['heart', 2, 'hearthrock', 52, 68, -178, -110, -281, 97],
+  ['heart', 2, 'glimstone', 71, 66, -178, -110, -396, -170], ['cascade', 3, 'heart', 91, 68, -101, 368, -35, 186],
+  ['cascade', 3, 'sunfield', 107, 71, -101, 368, -323, 285], ['cascade', 3, 'cascade2', 97, 79, -101, 368, 103, 500],
+  ['cascade', 3, 'cascade3', 58, 43, -101, 368, -172, 490], ['cascade', 3, 'harpsun', 90, 80, -101, 368, -341, 514],
+  ['cascade3', 3, 'cascade', 118, 43, -173, 483, -88, 374], ['hollows', 4, 'glimstone', 59, 48, -520, -311, -434, -194],
+  ['glimstone', 4, 'hollows', 109, 53, -437, -199, -520, -358], ['sunfield', 5, 'rookgate', 67, 73, -760, 420, -848, 204],
+  ['aerie', 6, 'waystone', 87, 73, 428, 304, 298, 96], ['aerie', 6, 'pearl', 66, 83, 428, 304, 665, 305],
+  ['aerie', 7, 'pearl', 132, 74, 625, 45, 689, 273], ['aerie', 7, 'galewatch', 115, 53, 625, 45, 667, -118],
+  ['galewatch', 7, 'aerie', 177, 52, 667, -112, 624, 47], ['cascade', 8, 'cascade2', 87, 41, 68, 362, 152, 479],
+  ['cascade2', 8, 'heart', 5, 79, 145, 471, 66, 205], ['cascade2', 8, 'cascade', 19, 44, 145, 471, 16, 402],
+  ['hollows', 9, 'stair1', 18, 26, -718, -492, -776, -557], ['stair1', 9, 'hollows', 92, 23, -769, -555, -708, -492],
+  ['hollows', 10, 'stair1', 96, 50, -718, -492, -787, -571], ['hollows', 10, 'stair2', 17, 66, -718, -492, -819, -679],
+  ['stair1', 10, 'hollows', 130, 50, -787, -576, -747, -454], ['stair1', 10, 'stair2', 17, 32, -787, -576, -819, -679],
+  ['stair2', 10, 'hollows', 130, 63, -820, -673, -747, -454], ['stair2', 10, 'stair1', 96, 29, -820, -673, -787, -571],
+  ['stair1', 11, 'stair2', 102, 54, -787, -576, -832, -688], ['stair1', 11, 'stair3', 22, 68, -787, -576, -913, -746],
+  ['stair2', 11, 'hollows', 171, 84, -830, -696, -751, -447], ['stair2', 11, 'stair1', 135, 49, -830, -696, -786, -571],
+  ['stair2', 11, 'stair3', 22, 29, -830, -696, -913, -746], ['stair3', 11, 'stair1', 135, 60, -907, -744, -786, -571],
+  ['stair3', 11, 'stair2', 102, 26, -907, -744, -832, -688], ['roost', 12, 'stair1', 221, 82, -960, -813, -787, -569],
+  ['roost', 12, 'stair2', 187, 50, -960, -813, -836, -683], ['roost', 12, 'stair3', 147, 19, -960, -813, -922, -759],
+  ['stair2', 12, 'roost', 59, 59, -838, -690, -961, -819], ['stair2', 12, 'stair3', 147, 54, -838, -690, -922, -759],
+  ['stair3', 12, 'roost', 59, 23, -926, -763, -961, -819], ['stair3', 12, 'stair1', 221, 82, -926, -763, -787, -569],
+  ['stair3', 12, 'stair2', 187, 49, -926, -763, -836, -683], ['temple', 13, 'windstep', 143, 36, 177, -562, 146, -443],
+  ['temple', 13, 'dome', 31, 33, 177, -562, 224, -634], ['windstep', 13, 'temple', 111, 41, 148, -447, 185, -562],
+  ['windstep', 13, 'dome', 31, 63, 148, -447, 224, -634], ['glimstone', 14, 'heart', 59, 60, -391, -156, -194, -97],
+  ['glimstone', 14, 'sunfield', 69, 70, -391, -156, -413, 82], ['glimstone', 14, 'hollows', 112, 60, -391, -156, -542, -270],
+  ['glimstone', 14, 'hearthrock', 45, 80, -391, -156, -302, 106],
+  ['harpstorm', 15, 'galewatch', 104, 40, 722, -282, 680, -154], ['galewatch', 15, 'aerie', 77, 62, 682, -159, 537, -21],
+  ['galewatch', 15, 'storm', 11, 81, 682, -159, 888, -353], ['galewatch', 15, 'harpstorm', 62, 39, 682, -159, 726, -286],
+  ['storm', 16, 'harpstorm', 89, 30, 824, -398, 754, -320], ['storm', 16, 'galewatch', 58, 80, 824, -398, 683, -152],
+  ['harpstorm', 16, 'storm', 54, 29, 759, -324, 826, -400], ['harpstorm', 16, 'galewatch', 58, 58, 759, -324, 683, -152]
+];
+// from isle, to isle, metres to spare, stamina used, where to leave the edge, where to land
+export const GLIDES = [
+  ['aerie', 'heart', 12, 53, 377, 128, 181, 105], ['aerie', 'waystone', 21, 14, 366, 101, 309, 94],
+  ['aerie', 'pearl', 7, 18, 621, 235, 677, 276], ['cascade', 'heart', 14, 17, -7, 257, 15, 194],
+  ['cascade', 'cascade2', 9, 36, 53, 372, 111, 494], ['cascade3', 'sunfield', 50, 36, -261, 479, -383, 417],
+  ['cascade3', 'cascade', 11, 40, -190, 481, -84, 373], ['cascade3', 'cascade2', 15, 72, -167, 553, 99, 520],
+  ['cascade3', 'harpsun', 60, 19, -267, 534, -339, 515], ['temple', 'windstep', 31, 35, 175, -573, 145, -444],
+  ['rookery', 'sunfield', 73, 44, -952, 166, -786, 172], ['rookery', 'rookgate', 32, 15, -953, 175, -894, 179],
+  ['rookery', 'harpglass', 69, 71, -1011, 23, -801, -140], ['roost', 'stair1', 149, 83, -939, -839, -786, -570],
+  ['roost', 'stair2', 117, 52, -929, -858, -825, -692], ['roost', 'stair3', 75, 21, -945, -836, -925, -758],
+  ['waystone', 'heart', 12, 18, 252, 64, 185, 78], ['windstep', 'heart', 71, 55, 98, -384, 7, -199],
+  ['windstep', 'harpdawn', 23, 53, 149, -375, 239, -197], ['glimstone', 'hollows', 6, 36, -446, -175, -539, -273],
+  ['pearl', 'orchard', 15, 13, 715, 315, 753, 348], ['rookgate', 'sunfield', 65, 11, -828, 166, -784, 169],
+  ['rookgate', 'harpglass', 30, 76, -844, 147, -789, -132], ['harpdawn', 'heart', 40, 17, 222, -159, 158, -138],
+  ['stair1', 'hollows', 45, 27, -777, -555, -746, -455], ['stair2', 'hollows', 77, 64, -831, -675, -751, -449],
+  ['stair2', 'stair1', 42, 28, -820, -674, -785, -572], ['stair3', 'stair1', 83, 57, -914, -741, -783, -572],
+  ['stair3', 'stair2', 50, 24, -908, -745, -834, -687], ['cloudhall', 'hollows', 477, 46, -385, -574, -514, -457]
+];

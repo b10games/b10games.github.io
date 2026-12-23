@@ -185,7 +185,7 @@ export class Player {
           v.x = damp(v.x, fx * GLIDE_SPEED, 2.2, dt); v.z = damp(v.z, fz * GLIDE_SPEED, 2.2, dt);
         }
         v.y = damp(v.y, -GLIDE_FALL * (this.plume ? 0.7 : 1) + lift, lift > 0 ? 2.2 : 5, dt);
-        if (!this.useSt(dt * (lift > 1 ? 0.6 : 3.5) * (this.glideK || 1)) || !(ctl && I.held('Space'))) { this.mode = 'air'; this.rig.kick(0.12); }
+        if (!this.useSt(dt * (lift > 1 ? 0.6 : 2.6) * (this.glideK || 1)) || !(ctl && I.held('Space'))) { this.mode = 'air'; this.rig.kick(0.12); }
       } else {
         const accel = this.ground ? (target > this.speed ? 15 : 18) : 3.2;
         v.x = damp(v.x, wish.x * target, accel, dt); v.z = damp(v.z, wish.z * target, accel, dt);

@@ -153,8 +153,8 @@ Object.assign(LINES, {
   orin_4b: { t: 'Good. Good. I\'d hate for it to... end.', n: 'orin_5' },
   orin_5: { t: 'Things end up here, you know. Islands drift off into the clouds and never come back. My mother\'s island drifted away when I was small. I watched it go until I couldn\'t see it.', n: 'orin_6' },
   orin_6: { t: 'That\'s why I write everything down. *Everything.* What the wind smells like, how many leaves the Tree grew. So nothing is ever really gone.', n: 'orin_7' },
-  orin_7: { t: 'You\'re looking for a crystal, aren\'t you? There\'s one on the *golden dome*. I saw it fall there when the harps went quiet. I\'m not allowed up there. But you could glide down onto it from the rising air on Windstep.', do: g => { g.prog.flags.metOrin = 1; Q(g).advance('light', 'orin'); } },
-  orin_w: { t: 'The crystal\'s up on the very top of the dome, by the spire. Ride the rising air from *Windstep* high above the temple, then glide down onto it. Gently!' },
+  orin_7: { t: 'You\'re looking for a crystal, aren\'t you? There\'s one on the *golden dome*. I saw it fall there when the harps went quiet. I\'m not allowed up there. But you could glide down onto it! There\'s *rising air* right at the south edge of this island. It goes up and up.', do: g => { g.prog.flags.metOrin = 1; Q(g).advance('light', 'orin'); } },
+  orin_w: { t: 'The crystal\'s up on the very top of the dome, by the spire. Ride the *rising air* at the south edge of the island, high above the temple, then glide down onto it. Gently!' },
   orin_e: { t: 'The harps are singing! All of them! Sister Vela cried. I didn\'t. ...Maybe a bit.', n: 'orin_e2' },
   orin_e2: { t: 'Sprig... when you go back to your time, will you remember me?', c: [{ t: 'I promise.', n: 'orin_e3' }, { t: 'How could I forget the first Keeper?', n: 'orin_e3' }] },
   orin_e3: { t: 'Then I\'ll write it down. "Sprig came from when, and woke the harps." There. Now it can never be lost.', do: g => { g.prog.flags.orinPromise = 1; } },
@@ -219,9 +219,9 @@ Object.assign(QUESTS, {
     ], reward: { amber: 60, items: { dew: 2 } }, next: 'light' },
   light: { kind: 'main', era: 'sky', title: 'The First Light', desc: 'The Dawn Harp has cleared the Gloom from the rising air on Windstep. Above it, on the highest island, stands the Temple of First Light.',
     steps: [
-      { id: 'temple', text: 'Ride the rising air on *Windstep* up to the *Temple of First Light*', where: g => g.era.temple ? (near(g, 128, -405, 60) || g.player.pos.y > 300 ? [g.era.temple.x, g.era.temple.z, g.era.temple.floor + 26] : [150, -390, 300]) : null, check: g => g.era.temple && near(g, g.era.temple.x, g.era.temple.z, 48) && g.player.pos.y > g.era.temple.floor - 8 },
+      { id: 'temple', text: 'Ride the rising air on *Windstep* up to the *Temple of First Light*', where: g => g.era.temple ? [g.era.temple.x, g.era.temple.z + 12] : null, check: g => g.era.temple && near(g, g.era.temple.x, g.era.temple.z, 48) && g.player.pos.y > g.era.temple.floor - 8 },
       { id: 'orin', text: 'Talk to the young apprentice at the temple', where: npc('orin') },
-      { id: 'dome', text: 'Glide down onto the golden dome and take the *Aria Crystal*', where: g => crystalAt('aria-temple')(g) || (g.era.temple ? [g.era.temple.x, g.era.temple.z, g.era.temple.floor + 23] : null), check: g => !!(g.prog.opened && g.prog.opened['aria-temple']) },
+      { id: 'dome', text: 'Ride the rising air at the temple\'s south edge, glide down onto the *golden dome* and take the *Aria Crystal*', where: g => crystalAt('aria-temple')(g) || (g.era.temple ? [g.era.temple.x, g.era.temple.z, g.era.temple.floor + 23] : null), check: g => !!(g.prog.opened && g.prog.opened['aria-temple']) },
       { id: 'vela', text: 'Ask *Sister Vela* where the other crystals went', where: npc('vela') }
     ], reward: { amber: 60, items: { dew: 1 } }, next: 'songs' },
   songs: { kind: 'main', era: 'sky', title: 'Songs in the Dark', desc: 'Three Aria Crystals are lost in the dark places of the isles. Every harp that sings weakens the storm over Stormcrown.',
@@ -233,7 +233,7 @@ Object.assign(QUESTS, {
     ], reward: { amber: 100, items: { dew: 2 } }, next: 'eye' },
   eye: { kind: 'main', era: 'sky', title: 'The Eye of the Storm', desc: 'With four harps singing, the storm over Stormcrown has weakened. The last Aria Crystal waits in its eye.',
     steps: [
-      { id: 'storm', text: 'Fly into the eye of the storm over *Stormcrown* and take the last *Aria Crystal*', where: g => crystalAt('aria-storm')(g) || [940, -470], check: g => !!(g.prog.opened && g.prog.opened['aria-storm']) },
+      { id: 'storm', text: 'Glide from Aerie\'s north edge to *Galewatch* and the *Storm Harp*, into the eye of the storm over *Stormcrown*, and take the last *Aria Crystal*', where: g => crystalAt('aria-storm')(g) || [940, -470], check: g => !!(g.prog.opened && g.prog.opened['aria-storm']) },
       { id: 'song', text: 'Make all five Windharps sing', where: silentHarp, check: g => singing(g) >= 5 },
       { id: 'wren', text: 'Tell *Elder Wren* the isles are singing again', where: npc('wren') }
     ], reward: { amber: 150, items: { dew: 3 } }, next: 'future' },

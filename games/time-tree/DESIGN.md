@@ -57,6 +57,13 @@ About 3.2 by 3.2 km, ringed by mountains. Regions: **Mossbrook** (the village), 
 **Thistledown Farms**, **the Ruins of Aldermoor**, **Highcrag Peaks**, **the Hollow Stump**,
 **the Wilted Glade** and **the Echo Caverns**.
 
+**Walls that fit.** The trunks and roots of the Time Tree and the four Skyspires are as solid as they look and no
+wider: their walls are worked out from the bark itself (`js/world/bark.js`). Every giant tree has one root that is a
+way up, and the shelf fungus begins where that root ends.
+
+**Nights** are dark blue, not black: the moon gives enough light to find the way, dusk and dawn go through pink and
+violet, and the leaf on Sprig's head glows softly.
+
 Nine Root Shrines lie in the Gloom. Each needs a Timeseed: some are hidden, some come from quests, one from the
 first boss.
 
@@ -81,9 +88,9 @@ the mill and Thistle's field all lie at the edge of the village, and nobody ever
 
 ## The Sky Isles
 
-About 3 by 3 km of open sky: 49 floating islands over a sea of clouds, in 20 named places (Heartspring with the
+About 3 by 3 km of open sky: 54 floating islands over a sea of clouds, in 21 named places (Heartspring with the
 young Time Tree, Aerie, Sunfield Isle, the Cascades, the Temple of First Light, the Crystal Hollows, Stormcrown,
-the Orchard, the Old Rookery, the Wind Stair, Nimbus's Roost, the Sky Road, the five Windharp isles, and three that
+the Orchard, the Old Rookery, the Wind Stair, Nimbus's Roost, the Sky Road, Galewatch, the five Windharp isles, and three that
 only wings can reach: Dragonrest, the Moonwell and the Hall of Winds).
 
 Restoration: five **Windharps** stand on their own islands, silent since the Heart was stolen. Gloom crystals
@@ -94,6 +101,13 @@ weakens enough to fly into its eye. The fifth harp plays the **Song of the Isles
 
 The five Aria Crystals: Lio's, the one on the Temple dome, one deep in the Crystal Hollows, one carried by the
 Brute of the Old Rookery and one in the eye of the storm.
+
+**Finding the way.** The marker of a quest in the Sky Isles does not point across the open sky. It leads Sprig there
+one step at a time and says what the step is: *Bridge*, *Stepping stone*, *Rising air*, *Up*, *Glide*, *Jump off here*.
+Everything the story needs can be reached on foot and with the leaf, with an ordinary Sprig's stamina, and there is
+always a way home. Which flights are possible is worked out beforehand by `node tools/skyways.mjs` (run it again after
+moving an island, a stone or a column of rising air; `--check` tells whether that has been forgotten), and the way
+itself is found while playing (`js/game/sky_guide.js`).
 
 Creatures of the sky Gloom (in 15 camps):
 - **Stormling**: a little thundercloud. It marks the ground under Sprig with a ring of light, then strikes it
@@ -146,6 +160,9 @@ with all seven suns, and Old Silver with the thread "A Strip of Red". They are c
 - **Tamsin**, the trader (Cloud Bread, Dew Tonics). **Bo**, the baker. **Corra**, the kite maker.
   **Mabbin**, the weaver.
 - **Sister Vela**, Keeper of the First Light, and young **Orin**, her apprentice, in the Temple of First Light.
+- **Una**, the storm-watcher, alone on Galewatch with a telescope and thirty-two drawings of the same storm. She calls
+  it Gerald. She knows the way through it, lets Sprig look through the telescope, and when the storm is over she finds
+  that you can miss a thing and still be glad that it is gone.
 - Hollis, Wick, Skye, Pell, Nim, Dot and Arlo live in Aerie too. Like the folk of Mossbrook, they all have a
   daily routine and go home at night.
 
@@ -413,8 +430,10 @@ pieces only after a clear red warning and a second click.
 
 ## Bosses
 
-1. **Gloamhorn, the Blighted Guardian** (Antler Ring): a giant stag in three phases. Freed, he becomes
-   **Glimmerhorn**.
+Losing to a boss is not a long walk: Sprig wakes just outside the ring it was lost in.
+
+1. **Gloamhorn, the Blighted Guardian** (Antler Ring): a giant stag in three phases, on a round floor of old slabs
+   with his own likeness in the middle. Freed, he becomes **Glimmerhorn**.
 2. **Mournwing, the Storm that Weeps** (the crown of Stormcrown, Sky Isles): Halcyon, the first kingfisher, who taught
    the winds when to blow and when to sleep, as big as a house and drenched in somebody else's sorrow. A thorn from the
    Dark King's crown sits in her breast. While the harps are silent only her shadow circles in the storm; when all five

@@ -29,7 +29,7 @@ Done:
 - [x] The Gloom in 9 zones, 9 Root Shrines, hidden Timeseeds, a planting film and a restoration wave that
       brings back colour, flowers, clear water and creatures
 - [x] Quests: 3 main ("A Sprout in Mossbrook", "Seeds in the Dark", "The Blighted Guardian") and 3 side quests
-- [x] First boss: Gloamhorn, three phases, with films before and after
+- [x] First boss: Gloamhorn, three phases, with films before and after. Whoever loses to a boss wakes outside its ring
 - [x] First steed: Glimmerhorn (call with H, gallop, leap, Antler Sweep, trample, swim)
 - [x] Opening film: the Dark King takes the Heart
 - [x] Saving: automatic every 30 seconds and after every quest step
@@ -53,11 +53,15 @@ Done:
       while the new age is built, a white flash and the arrival title ("SKY ISLES / YEAR 0")
 - [x] A new main quest, "The Green Door" (Elder Rowan, a Timeseed by the roots, the shrine, the Door), and
       "Year Zero", the first quest in the Sky Isles
-- [x] Sky Isles (Year 0): 43 floating islands over a sea of clouds, about 3 by 3 km, in 16 named places (Heartspring
+- [x] Sky Isles (Year 0): 54 floating islands over a sea of clouds, about 3 by 3 km, in 21 named places (Heartspring
       with the young Time Tree, Aerie, Sunfield Isle, the Cascades, the Temple of First Light, the Crystal
       Hollows, Stormcrown, the Orchard, the Old Rookery, Nimbus's Roost, the Sky Road and the five Windharp
       isles). Rivers that run off the edges, bridges, updrafts to glide on, a storm that never ends, crystal caves.
       Fall off an island and you come back where you last stood, with a little less health.
+- [x] The way from isle to isle: the quest marker leads over bridges and stepping stones, into rising air and down again
+      (and says which), and everything in the story can be reached. Four places could not, at first: the golden dome,
+      the Golden Harp, the Storm Harp and Stormcrown
+- [x] Galewatch, the lookout on the way to the storm, with Una, her telescope and her drawings
 - [x] Each age keeps its own map (with its own fog of war), its own sky and light, music and wind
 - [x] The game saves which age you are in and starts there again
 - [x] Sky Isles restoration: five Windharps and five Aria Crystals. A singing harp clears the Gloom from its

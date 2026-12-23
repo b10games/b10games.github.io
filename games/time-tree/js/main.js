@@ -280,7 +280,8 @@ class App {
       if (this.party) this.party.update(dt);      // (Lantern Night)
       this.gear.update(dt); this.chests.update(dt); this.threads.update(dt); this.rests.update(dt, this.wdt); this.gather.update(dt); this.carriers.update(dt); this.deliveries.update(dt);
       this.updateHero(dt);
-      this.hud.marker((this.riding && this.riding.runs && this.riding.runs.mark()) || this.quests.target(), this.camera);
+      const mark = this.riding && this.riding.runs && this.riding.runs.mark(), goal = mark || this.quests.target();
+      this.hud.marker(this.era.guide && !mark ? this.era.guide.lead(goal, dt) : goal, this.camera);
       if (this.state === 'play') {
         this.cam.update(dt, this.input);
         const I = this.input, free = wasPlay && this.player.mode !== 'ko' && !this.travelling;
@@ -349,14 +350,15 @@ class App {
       }
     }
     // (the first time a glide finds rising air: how to ride it)
+    if (this.state === 'play' && this.hud.wayText && !S.flags.wayTip) { S.flags.wayTip = 1; this.hud.toast('The marker shows the <b>way</b> to your quest: over bridges, from stone to stone and up in the <b>rising air</b> (jump and hold <b>Space</b> to open your leaf).', '#bfe8ff'); }
     if (this.state === 'play' && P.mode === 'glide' && P.lift > 2 && !S.flags.draftTip) { S.flags.draftTip = 1; this.hud.toast('Rising air! <b>Let go of the movement keys</b> and it carries you up. Steer to glide away.', '#bfe8ff'); }
     if (this.state === 'play' && I.pressed('KeyR') && P.mode !== 'ko' && !this.combat.act) {
       if ((S.items.dew || 0) > 0 && P.hp < P.maxHp && !(P.healT > 0)) { S.items.dew--; P.healT = 0.9; P.healLeft = 45; this.bus.emit('drink'); this.fx.burst('heal', P.pos.x, P.pos.y + 0.8, P.pos.z, 18, 1.8, { up: 1 }); }
       else this.hud.pop(document.getElementById('hR'), 'shake');
     }
     if (P.healT > 0) { const k = Math.min(P.healT, dt) / 0.9 * 45; P.hp = Math.min(P.maxHp, P.hp + k); P.healT -= dt; if (Math.random() < dt * 20) this.fx.one('heal', P.pos.x + (Math.random() - 0.5) * 0.8, P.pos.y + Math.random() * 1.2, P.pos.z + (Math.random() - 0.5) * 0.8, 0, 1.2, 0, { life: 0.8 }); }
-    // Sprig's leaf glows softly in the dark
-    this.leafK = damp(this.leafK || 0, this.sky.night, 2, dt); if (this.leafK > 0.03) lamp({ x: P.pos.x, y: P.pos.y + 2.1, z: P.pos.z }, 12, '#d2eeb8', 1.1 * this.leafK);
+    // Sprig's leaf glows softly in the dark (not in films: they have their own light)
+    this.leafK = damp(this.leafK || 0, this.director ? 0 : this.sky.night, 2, dt); if (this.leafK > 0.03) lamp({ x: P.pos.x, y: P.pos.y + 2.1, z: P.pos.z }, 12, '#d2eeb8', 1.1 * this.leafK);
     // knocked out: fade to black and wake up not far away with full health (wake.js)
     this.wayBack.update(dt);
     if (P.mode === 'ko') {
