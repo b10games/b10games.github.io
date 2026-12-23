@@ -1,7 +1,7 @@
 // TIME TREE: The Stolen Heart. The app: the renderer, the main loop, loading an era, the title screen and
 // (for now) a free-flying camera to look around the world. The hero, fighting, the village, quests and the
 // rest are added on top of this.
-import { THREE, QUALITY, defaultQuality, createRenderer, U, clamp, damp, lerp, smooth, dampAngle, bus } from './core/engine.js';
+import { THREE, QUALITY, defaultQuality, createRenderer, U, clamp, damp, lerp, smooth, dampAngle, bus, lampOff } from './core/engine.js';
 import { Post } from './core/post.js';
 import { Input } from './core/input.js';
 import { Sky, KEYS_FOREST, KEYS_SKY, KEYS_CITY, KEYS_END } from './world/sky.js';
@@ -238,7 +238,7 @@ class App {
     if (I.pressed('Escape') || (!I.locked && I.pressed('KeyP'))) { this.state = 'title'; this.input.wantLock = false; this.input.unlock(); this.showTitle(); }
   }
   update(dt) {
-    this.t += dt; U.uTime.value += dt;
+    this.t += dt; U.uTime.value += dt; lampOff();
     this.audio.update(dt);
     if (this.state === 'title') this.titleCam(this.t);
     else if (this.state === 'fly') this.updateFly(dt);

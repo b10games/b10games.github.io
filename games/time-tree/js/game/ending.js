@@ -3,7 +3,7 @@
 // does), and what is on it is not an end (pageFilm). Then he can say the word he never could, six times (goodbyeFilm), and
 // the two of them sit on the shore by the Last Door and watch the sun go down for the first time (sunsetFilm). What
 // happens after that is homecoming.js.
-import { THREE, clamp, lerp, damp, smooth, TAU, rand, tubeGeo, glowMat, merge } from '../core/engine.js';
+import { THREE, clamp, lerp, damp, smooth, TAU, rand, tubeGeo, glowMat, merge, lamp } from '../core/engine.js';
 import { Cinema } from './cinema.js';
 import * as T from '../world/end_terrain.js';
 import { OldOrin, OLD } from '../actors/orin_old.js';
@@ -292,7 +292,9 @@ export class Ending {
       onEnd: () => { six.dispose(); this.given = false; K.S.done = 1; delete K.S.small; O.show(false); seed.show(false); sky.hold = null; E.wind = 0; K.sync(); E.sync(); app.quests.refresh && app.quests.refresh(); app.save(); homecoming(app); }
     }, (dt, t) => {
       // ----- the hour: held until they sit, then all the way down in time with the song, and on into the night
-      const s = t - T0, h = s < 0 ? lerp(18, 18.06, clamp(t / T0, 0, 1)) : s < SUN ? 18.06 + 2.27 * Math.pow(s / SUN, 1.12) : t < N + 6 ? lerp(20.33, 22.6, smooth(T0 + SUN + 1.2, N + 6.4, t)) : 22.6; sky.hold = h; E.wind = 0.55 * smooth(0.3, 3, t);
+      const s = t - T0, song = s > 0 && s < SUN + 1 && app.audio && app.audio.since ? app.audio.since('sunset') : null, late = song === null ? 0 : song - s;
+      if (late && Math.abs(late) < 2) film.t += clamp(late, -0.02, 0.02);      // (the last of the sun and the last note belong together, also on a slow computer)
+      const h = s < 0 ? lerp(18, 18.06, clamp(t / T0, 0, 1)) : s < SUN ? 18.06 + 2.27 * Math.pow(s / SUN, 1.12) : t < N + 6 ? lerp(20.33, 22.6, smooth(T0 + SUN + 1.2, N + 6.4, t)) : 22.6; sky.hold = h; E.wind = 0.55 * smooth(0.3, 3, t);
       six.update(dt, app.camera, smooth(20.4, 21.8, h));
       const go = (i, f) => { if (part !== i) { part = i; f && f(); } }, sit = (o) => { O.do('hold', o); O.at(A.x, gA, A.z, yaw); };
       if (t < W1) { // side by side over the mirror
@@ -309,7 +311,7 @@ export class Ending {
         else { O.watch(_a.set(P.pos.x, P.pos.y + 0.75, P.pos.z)); const see = smooth(GV + 7.4, GV + 8.4, t); O.yaw = yaw - 0.75 * (1 - see) - 0.1 * see; P.yaw = yaw + 0.8 - 0.3 * see; if (see > 0.5) { O.watch(null); O.look(0.1, 0.55 + Math.sin(t * 0.7) * 0.1); } w.smile = 0.7 + see * 0.25; w.brow = 0.1 + see * 0.5; w.lid = 0.18 - see * 0.1; O.P = t < GV + 2.4 && t > GV + 0.5 ? GIVE : t < GV + 2.4 ? OLD.hold : EMPTY; if (t > GV + 2.2) P.pose = Object.assign(carryS, { f0: sitM.f0, f1: sitM.f1 }); }
         P.gaze = _b.set(0, gz, 0);
       } else { // at the Door with the Heart, and somebody small by his chair
-        go(3, () => { O.do('stand', { smile: 0.8, brow: 0.2, lid: 0.1 }).at(BYE.x, T.height(BYE.x, BYE.z), BYE.z, Math.atan2(st.x - BYE.x, st.z - BYE.z)).snap(); P.place(st.x, st.z - 0.4, Math.atan2(BYE.x - st.x, BYE.z - st.z)); }); const k = t - BY; O.watch(_a.set(P.pos.x, P.pos.y + 0.8, P.pos.z)); O.speed = 0; if (k > 1.0) O.P = OLD.wave; P.pose = carry; P.gaze = null;
+        go(3, () => { O.do('stand', { smile: 0.8, brow: 0.2, lid: 0.1 }).at(BYE.x, T.height(BYE.x, BYE.z), BYE.z, Math.atan2(st.x - BYE.x, st.z - BYE.z)).snap(); P.place(st.x, st.z - 0.4, Math.atan2(BYE.x - st.x, BYE.z - st.z)); }); const k = t - BY; O.watch(_a.set(P.pos.x, P.pos.y + 0.8, P.pos.z)); O.speed = 0; if (k > 1.0) O.P = OLD.wave; P.pose = carry; P.gaze = null; lamp(_c.set(D.x, 3.4, D.z - 1.3), 19, '#ffbf78', 1.6);      // (the open Door shines on him)
         if (k < 7.6) { P.vel.set(0, 0, 0); this.put(st.x, P.pos.y, st.z - 0.4); } else this.walk({ x: st.x, z: st.z - 0.4 }, { x: D.x, z: D.z - 0.2 }, smooth(7.6, 9.6, k), dt, 0); P.rig.root.visible = !(k > 9.0);
       }
       O.update(dt);

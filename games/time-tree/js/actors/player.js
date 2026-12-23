@@ -292,7 +292,7 @@ export class Player {
       g.fx && g.fx.burst('magic', p.x, p.y + 0.8, p.z, 6, 1.2, { scale: 0.7 }); g.bus && g.bus.emit(where === 'hand' ? 'draw' : 'sheathe', { id: this.weaponId });
     }
     W.hold(dt, { pose: this.pose, speed: this.speed, ground: this.ground, fight: this.inCombat });
-    rig.look.set(0, 0);
+    if (this.gaze) rig.look.set(this.gaze.x, this.gaze.y); else rig.look.set(0, 0);   // (in a film somebody may look at something)
     this.cheerT = Math.max(0, (this.cheerT || 0) - dt);
     const cheer = this.cheerT > 0 && this.ground && this.speed < 0.6 && !this.action && this.mode === 'ground';
     rig.update(dt, { speed: this.forceMode ? 0 : this.speed, ground: this.ground, vy: this.vel.y, mode: this.forceMode || (cheer ? 'cheer' : this.mode === 'air' ? 'air' : this.mode), turn: (this.turnRate || 0) * 0.15, pose: this.pose, ride: this.rideAnim });
