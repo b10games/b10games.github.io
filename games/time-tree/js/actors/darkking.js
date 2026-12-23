@@ -56,7 +56,7 @@ export class DarkKing {
     this.eyes = [];
     for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), M.eye); e.scale.set(1.5, 0.75, 0.5); e.position.set(s * 0.12, 0.42, 0.46); e.rotation.z = -s * 0.18; head.add(e); this.eyes.push(e); }
     // the crown: dead branches growing up out of the hood, with thorny twigs
-    const cr = [];
+    const cr = [], parts = (L, k) => { const n = L.map(g => g.index ? g.index.count : g.attributes.position.count), o = []; for (let i = 0; i < n.length; i += k) o.push(n.slice(i, i + k).reduce((a, b) => a + b, 0)); return o; };   // (which corners belong to which branch and which leaf: they can come loose)
     for (let i = 0; i < 7; i++) {
       const a = (i - 3) * 0.42, lean = 0.35 + Math.abs(i - 3) * 0.12, h = 0.95 - Math.abs(i - 3) * 0.12 + R() * 0.15;
       const bx = Math.sin(a) * 0.38, bz = -Math.cos(a) * 0.38 * 0.5 + 0.05, pts = [];
@@ -64,7 +64,7 @@ export class DarkKing {
       cr.push(tubeGeo(pts, 5));
       for (let k = 2; k <= 4; k++) { const p = pts[k], s2 = (k % 2 ? 1 : -1), tw = []; for (let q = 0; q <= 3; q++) { const t = q / 3; tw.push([p[0] + s2 * 0.16 * t + Math.sin(a) * 0.05 * t, p[1] + 0.2 * t, p[2] + 0.04 * t, 0.025 * (1 - t * 0.8)]); } cr.push(tubeGeo(tw, 4)); }
     }
-    const crown = merge(cr.map(g => g.toNonIndexed()));
+    this.crownParts = parts(cr, 4); const crown = merge(cr.map(g => g.toNonIndexed()));
     { const p = crown.attributes.position, col = new Float32Array(p.count * 3), a = new THREE.Color('#1a0f22'), b = new THREE.Color('#5a3a6a'), c = new THREE.Color(); for (let i = 0; i < p.count; i++) { c.copy(a).lerp(b, clamp((p.getY(i) - 0.8) / 1.1, 0, 1)); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; } crown.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
     this.crown = new THREE.Mesh(crown, M.crown); head.add(this.crown);
     // the one thing on him that is not black
@@ -77,7 +77,7 @@ export class DarkKing {
       const c = new THREE.Color().setHSL(0.06 + R() * 0.05, 0.45, 0.16 + R() * 0.1); if (R() < 0.35) c.setHSL(0.78, 0.35, 0.22);
       lv.push(tint(g, c));
     }
-    this.collar = new THREE.Mesh(merge(lv), M.leaf); this.body.add(this.collar);
+    this.collarParts = parts(lv, 1); this.collar = new THREE.Mesh(merge(lv), M.leaf); this.body.add(this.collar);
     // arms: long sleeves from the shoulders, thin twig fingers
     this.arms = [];
     for (const s of [-1, 1]) {
@@ -112,7 +112,7 @@ export class DarkKing {
   // where his hands meet when he holds something to his chest
   holdWorld(out) { return this.body.localToWorld(out.set(0, 2.85 + this.cur.lift * 0.9, 0.75 + this.cur.reach * 0.4)); }
   update(dt) {
-    this.t += dt; const t = this.t, A = this.a, C = this.cur;
+    this.t += dt; const t = this.t, A = this.a, C = this.cur; if (this.fallen) { this.fallen.tick(dt); return; }   // (actors/king_fall.js)
     for (const k in A) C[k] = damp(C[k], A[k], 3, dt);
     // floating, the cloak swaying
     this.body.position.y = 0.25 + Math.sin(t * 1.1) * 0.12;

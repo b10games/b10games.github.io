@@ -58,7 +58,7 @@ export class BrowRibbon {
     const b = new THREE.Mesh(band, ribbonMat()); b.castShadow = true; g.add(b, knot(0.345, 0.94, -0.03, 1.35)); rig.body.add(g); this.half = false;
     this.ends = new RibbonEnds(g, [{ p: [0.355, 0.945, -0.02], out: [1, 0.2, 0.25], len: 0.46, w: 0.06 }, { p: [0.355, 0.935, -0.045], out: [1, 0, -0.5], len: 0.38, w: 0.06 }]);
   }
-  update(dt, half) { if (half !== this.half) { this.half = half; this.ends.k = half ? 0.42 : 1; } this.ends.update(dt); }
+  update(dt, half, pull) { if (half !== this.half) { this.half = half; this.ends.k = half ? 0.42 : 1; } this.ends.update(dt, pull ? pull.p : null, pull ? pull.k : 0); }
 }
 
 // ---------- the other half, across the brow of a hood (r: half its width and half its depth at that height) ----------

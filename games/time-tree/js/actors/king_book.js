@@ -28,7 +28,7 @@ export const paperMat = (inst, ink = '#a45bff') => new THREE.ShaderMaterial({ ve
 
 // ---------- the book ----------
 // lying open: x across it (the spine at 0), y up out of the pages, z towards the reader's side (the foot of the page)
-const W = PAGE.w, H = PAGE.h, hump = (u) => 0.05 + 0.2 * Math.pow(1 - u, 0.55) * smooth(0, 0.16, u);
+const W = PAGE.w, H = PAGE.h; export const hump = (u) => 0.05 + 0.2 * Math.pow(1 - u, 0.55) * smooth(0, 0.16, u);
 function coverTex() {
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 640; const c = cv.getContext('2d'); let sd = 9; const R = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
   c.fillStyle = '#2c1746'; c.fillRect(0, 0, 1024, 640); for (let i = 0; i < 2600; i++) { c.fillStyle = R() < 0.5 ? 'rgba(120,70,170,.10)' : 'rgba(8,2,20,.14)'; c.beginPath(); c.ellipse(R() * 1024, R() * 640, 2 + R() * 9, 1 + R() * 5, R() * 3, 0, TAU); c.fill(); }
@@ -42,6 +42,8 @@ function coverTex() {
 export class KingBook {
   constructor() {
     const G = this.root = new THREE.Group(); this.lid = [-1, 1].map(s => { const g = new THREE.Group(); G.add(g); return g; }); this.t = 0; this.open = 1; this.want = 1; this.flips = []; this.hot = 0;
+    // (the back of it, that holds the two halves together, and the valley between the pages)
+    this.spine = new THREE.Mesh(new THREE.BoxGeometry(1, 0.05, H + 0.16), worldMat({ color: '#241039', wrap: 0.5, rim: 0.6 })); this.spine.position.y = -0.004; this.gut = new THREE.Mesh(new THREE.PlaneGeometry(0.15, H).rotateX(-PI / 2), worldMat({ color: '#8a6440', wrap: 0.6 })); this.gut.position.y = 0.058; G.add(this.spine, this.gut);
     const map = coverTex(), cm = worldMat({ map, wrap: 0.5, rim: 0.8, bounce: 0.3 }), side = worldMat({ color: '#d8b98c', wrap: 0.6 }), paper = this.paper = paperMat(false); this.halves = [];
     [-1, 1].forEach((s, i) => {
       const g = this.lid[i], b = new THREE.BoxGeometry(W + 0.12, 0.055, H + 0.16, 1, 1, 1), uv = b.attributes.uv, p = b.attributes.position;
@@ -62,7 +64,7 @@ export class KingBook {
   flip(n = 1, gap = 0.12, dur = 0.5) { for (let i = 0; i < n; i++) this.flips.push({ t: -i * gap, dur }); }
   get busy() { return this.flips.length; }
   update(dt) {
-    this.t += dt; this.open = damp(this.open, this.want, 5, dt); const o = this.open; this.lid[0].rotation.z = -(1 - o) * PI / 2; this.lid[1].rotation.z = (1 - o) * PI / 2; this.lid[0].position.x = -0.03 * o - 0.2 * (1 - o); this.lid[1].position.x = 0.03 * o + 0.2 * (1 - o);
+    this.t += dt; this.open = damp(this.open, this.want, 5, dt); const o = this.open; this.lid[0].rotation.z = -(1 - o) * PI / 2; this.lid[1].rotation.z = (1 - o) * PI / 2; this.lid[0].position.x = -0.03 * o - 0.2 * (1 - o); this.lid[1].position.x = 0.03 * o + 0.2 * (1 - o); this.spine.scale.x = lerp(0.46, 0.14, o); this.gut.visible = o > 0.9;
     this.paper.uniforms.uHot.value = this.hot; for (const f of this.flips) f.t += dt; this.flips = this.flips.filter(f => f.t < f.dur);
     const L = this.flips.filter(f => f.t >= 0).slice(0, this.NP), n = this.nx, P = this.fp, N = this.fn; let q = 0; this.turning.visible = L.length > 0 && o > 0.8; if (!this.turning.visible) return; P.fill(0);
     for (const f of L) { const k = f.t / f.dur, e = k * k * (3 - 2 * k), th = e * PI, bend = -Math.sin(th) * 1.5; let x = 0, y = 0.2; for (let i = 0; i <= n; i++) { const a = th + bend * (i / n - 0.35); if (i) { x += Math.cos(a) * W / n; y += Math.max(-0.02, Math.sin(a)) * W / n; } for (const z of [-1, 1]) { P[q] = x; P[q + 1] = Math.max(0.05, y); P[q + 2] = z * H / 2; N[q] = -Math.sin(a); N[q + 1] = Math.cos(a); N[q + 2] = 0; q += 3; } } }

@@ -19,9 +19,11 @@ export function leafGeo(len, wid, fold = 0.25, curl = 0.2, segs = 8) {
 }
 
 // the bean's body: a lathe of a bean outline, the back slightly hollow (kidney shaped), a lighter belly
-function bodyGeo(c1, c2) {
-  const pr = [[0, 0.07], [0.2, 0.1], [0.33, 0.18], [0.405, 0.32], [0.43, 0.5], [0.42, 0.68], [0.385, 0.84], [0.315, 0.97], [0.21, 1.06], [0.1, 1.105], [0, 1.115]];
-  const g = new THREE.LatheGeometry(pr.map(p => new THREE.Vector2(p[0], p[1])), 28);
+// (fine: for the ones a film looks at from close by)
+function bodyGeo(c1, c2, fine) {
+  let pr = [[0, 0.07], [0.2, 0.1], [0.33, 0.18], [0.405, 0.32], [0.43, 0.5], [0.42, 0.68], [0.385, 0.84], [0.315, 0.97], [0.21, 1.06], [0.1, 1.105], [0, 1.115]];
+  if (fine) pr = new THREE.CatmullRomCurve3(pr.map(p => new V(p[0], p[1], 0)), false, 'centripetal').getPoints(36).map(p => [Math.max(0, p.x), p.y]);
+  const g = new THREE.LatheGeometry(pr.map(p => new THREE.Vector2(p[0], p[1])), fine ? 56 : 28);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i), z = p.getZ(i);
@@ -50,7 +52,7 @@ export class BeanRig {
     const mat = (c, ex = {}) => worldMat(Object.assign({ color: c, wrap: 0.55, rim: 1.2 }, ex));
     // body
     this.bodyMat = worldMat({ vc: true, wrap: 0.55, rim: 1.3 });
-    this.body = new THREE.Mesh(bodyGeo(o.body || '#9bd768', o.belly || '#e9f8c0'), this.bodyMat);
+    this.body = new THREE.Mesh(bodyGeo(o.body || '#9bd768', o.belly || '#e9f8c0', o.fine), this.bodyMat);
     this.body.castShadow = true; this.body.receiveShadow = true;
     this.pivot.add(this.body);
     this.face = new THREE.Group(); this.body.add(this.face);
@@ -91,7 +93,7 @@ export class BeanRig {
     this.tailInit = false;
     // hands and boots
     const handM = mat(o.hand || o.body || '#9bd768'), bootM = mat(o.boots || '#7a5236');
-    this.hands = [-1, 1].map(s => { const h = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), handM); h.scale.set(1, 0.92, 1); h.castShadow = true; this.pivot.add(h); return h; });
+    this.hands = [-1, 1].map(s => { const h = new THREE.Mesh(new THREE.SphereGeometry(0.1, o.fine ? 24 : 14, o.fine ? 16 : 10), handM); h.scale.set(1, 0.92, 1); h.castShadow = true; this.pivot.add(h); return h; });
     this.feet = [-1, 1].map(s => { const f = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), bootM); f.scale.set(1, 0.62, 1.38); f.castShadow = true; this.root.add(f); return f; });
     // where things are held: the right hand (weapon), the back (sheathed weapon), the head (hats)
     this.handSlot = new THREE.Group(); this.hands[0].add(this.handSlot);   // the right hand (the hero looks along +z, so right is -x)
@@ -221,7 +223,7 @@ export class BeanRig {
     const closed = ko || this.blink > 0 || mode === 'cheer' && Math.sin(t * 7) > 0.7;
     if (this.blink > 0) this.blink -= dt;
     for (const e of this.eyes) {
-      e.lid.visible = closed;
+      e.lid.visible = closed; e.pupil.visible = !closed;   // (or the light in his eye would shine through the lid)
       e.pupil.position.x = damp(e.pupil.position.x, clamp(this.look.x, -1, 1) * 0.03, 6, dt);
       e.pupil.position.y = damp(e.pupil.position.y, clamp(this.look.y, -1, 1) * 0.03 - 0.005, 6, dt);
     }

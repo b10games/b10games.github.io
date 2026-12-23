@@ -18,7 +18,7 @@ export class Player {
     this.maxHp = 100; this.hp = 100; this.maxSt = 100; this.st = 100; this.stWait = 0; this.tired = 0;
     this.coyote = 0; this.jumpBuf = 0; this.jumps = 0; this.dashT = 0; this.dashCd = 0; this.iframes = 0; this.airDash = true;
     this.inCombat = false; this.combatT = 0; this.sprinting = false; this.mounted = false; this.lock = 0; this.airT = 0;
-    this.rig = new BeanRig({ hero: true }).addTo(game.scene); this.rig.root.rotation.order = 'YXZ';
+    this.rig = new BeanRig({ hero: true, fine: true }).addTo(game.scene); this.rig.root.rotation.order = 'YXZ';
     // the weapon in hand (or on the back), and how it is held
     this.wield = new Wield(this.rig, game.scene); this.weaponId = 'sproutblade'; this.wield.set(this.weaponId, WEAPONS[this.weaponId].color); this.wield.put('back'); this.weaponIn = 'back'; this.drawWant = 0;
     this.sinceDash = 9; this.armGuard = 1; this.armRun = 1;
