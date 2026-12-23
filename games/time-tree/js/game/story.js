@@ -28,7 +28,7 @@ function buy(g, id, price) {
   g.prog.amber -= price; g.prog.items[id] = (g.prog.items[id] || 0) + 1; g.hud.item(id, 1); g.bus.emit('buy');
   g.shopMsg = ['Pleasure doing business! Anything else?', 'A fine choice. Anything else, sweetpea?', 'There you go! What else?'][Math.floor(Math.random() * 3)];
 }
-const PRICE = { gloomdust: 2, thornhide: 4, wispglass: 5, gloomheart: 20 };
+const PRICE = { gloomdust: 2, thornhide: 4, wispglass: 5, gloomheart: 20, eveink: 9 };
 function sellAll(g) {
   let n = 0, keep = Q(g).state('hides') !== -1 && Q(g).state('hides') !== 'done' ? 3 : 0;
   for (const id in PRICE) { let k = g.prog.items[id] || 0; if (id === 'thornhide') k = Math.max(0, k - keep); if (k > 0) { n += k * PRICE[id]; g.prog.items[id] -= k; } }

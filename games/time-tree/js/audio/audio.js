@@ -345,6 +345,7 @@ class Music {
     if (fight) this.combatT = 6; if (this.combatT > 0) return 'combat';
     // on Nimbus's back in the air (and a while after: it lands and takes off all the time)
     const Rd = app.player.ride; if (Rd && Rd.icon === 'dragon') { if (Rd.n.air && Rd.airT > 2) this.flyT = 7; } else this.flyT = 0; if (this.flyT > 0) { this.flyT -= 0.5; return 'flight'; }
+    if (app.era.id === 'end') return app.prog.end && app.prog.end.done ? 'firstmorning' : 'evening';
     const E = app.era, sky = E.id === 'sky', city = E.id === 'city', v = E.musicVillage || (E.T && E.T.P ? E.T.P.village : null);
     const gloom = E.corrAt(P.x, P.z); if (gloom > (city ? 0.6 : 0.45)) return city ? 'citygloom' : 'gloom';
     const night = app.sky.night || 0;

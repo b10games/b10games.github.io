@@ -9,7 +9,7 @@ import { rng } from '../core/noise.js';
 const LEN = 640, R = 7.5;
 const TUBE_VS = `varying vec2 vUv; varying float vDepth;
 void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.); vDepth = -mv.z; gl_Position = projectionMatrix * mv; }`;
-const TUBE_FS = `uniform float uTime; uniform float uFlow; uniform vec3 uAccent; uniform float uExit; varying vec2 vUv; varying float vDepth;
+const TUBE_FS = `uniform float uTime; uniform float uFlow; uniform vec3 uAccent; uniform float uExit; uniform float uGold; varying vec2 vUv; varying float vDepth;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
@@ -20,8 +20,8 @@ void main(){
   vec2 q = vec2(a * 2.2, s * .035);
   float f = fbm(q + vec2(0., uTime * .2));
   float streak = pow(smoothstep(.5, .95, fbm(vec2(a * 5., s * .012) + f * 1.3)), 2.2);
-  vec3 deep = mix(vec3(.01, .07, .04), vec3(.03, .2, .12), f);
-  vec3 col = deep + vec3(.15, 1., .48) * streak * 1.6 + vec3(.5, 1., .7) * pow(f, 6.) * .9;
+  vec3 deep = mix(mix(vec3(.01, .07, .04), vec3(.03, .2, .12), f), mix(vec3(.09, .02, .08), vec3(.3, .1, .13), f), uGold);
+  vec3 col = deep + mix(vec3(.15, 1., .48), vec3(1.15, .5, .16), uGold) * streak * 1.6 + mix(vec3(.5, 1., .7), vec3(1., .74, .46), uGold) * pow(f, 6.) * .9;
   // golden sparks that twinkle
   vec2 g = vec2(a * 9., s * .25); vec2 gi = floor(g); float r = h21(gi);
   float spark = step(.93, r) * smoothstep(.22, 0., length(fract(g) - .5)) * (.5 + .5 * sin(uTime * 9. + r * 60.));
@@ -29,15 +29,15 @@ void main(){
   // bands of the destination's colour, more of them towards the end
   col += uAccent * pow(smoothstep(.6, 1., n2(vec2(a * 1.5, s * .02 - uTime))), 3.) * (.25 + uExit * 1.2);
   // the far end glows (the mouth of the tunnel)
-  col = mix(col, vec3(.8, 1., .85) * 1.6, smoothstep(120., 520., vDepth) * .85);
+  col = mix(col, mix(vec3(.8, 1., .85), vec3(1.05, .82, .55), uGold) * 1.6, smoothstep(120., 520., vDepth) * .85);
   gl_FragColor = vec4(col, 1.);
 }`;
 const GLOW_VS = `attribute vec3 color; varying vec3 vC; varying float vDepth; uniform float uSize;
 void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position, 1.); vDepth = -mv.z; gl_PointSize = uSize * 300. / max(1., vDepth); gl_Position = projectionMatrix * mv; }`;
-const GLOW_FS = `varying vec3 vC; varying float vDepth;
-void main(){ vec2 d = gl_PointCoord - .5; float k = smoothstep(.5, 0., length(d)); k *= k; float f = smoothstep(2., 10., vDepth) * (1. - smoothstep(300., 600., vDepth)); gl_FragColor = vec4(vC * k * f, 1.); }`;
+const GLOW_FS = `varying vec3 vC; varying float vDepth; uniform float uGold;
+void main(){ vec2 d = gl_PointCoord - .5; float k = smoothstep(.5, 0., length(d)); k *= k; float f = smoothstep(2., 10., vDepth) * (1. - smoothstep(300., 600., vDepth)); gl_FragColor = vec4(mix(vC, vec3(vC.g, vC.g * .62, vC.g * .3), uGold) * k * f, 1.); }`;
 const LINE_VS = `attribute vec3 color; varying vec3 vC; varying float vDepth; void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position, 1.); vDepth = -mv.z; gl_Position = projectionMatrix * mv; }`;
-const LINE_FS = `varying vec3 vC; varying float vDepth; void main(){ float f = smoothstep(1., 12., vDepth) * (1. - smoothstep(260., 560., vDepth)); gl_FragColor = vec4(vC * f, 1.); }`;
+const LINE_FS = `varying vec3 vC; varying float vDepth; uniform float uGold; void main(){ float f = smoothstep(1., 12., vDepth) * (1. - smoothstep(260., 560., vDepth)); gl_FragColor = vec4(mix(vC, vec3(vC.g, vC.g * .6, vC.g * .3), uGold) * f, 1.); }`;
 const RING_FS = `uniform vec3 uCol; uniform float uK; varying float vDepth; void main(){ float f = smoothstep(2., 16., vDepth) * (1. - smoothstep(300., 600., vDepth)); gl_FragColor = vec4(uCol * uK * f, 1.); }`;
 const RING_VS = `varying float vDepth; void main(){ vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.); vDepth = -mv.z; gl_Position = projectionMatrix * mv; }`;
 const add = (o) => Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }, o);
@@ -55,13 +55,14 @@ function dialGeo(r) {
   return g;
 }
 
+const _gold = new THREE.Color('#ffb45a'), _leaf = new THREE.Color('#ffa66a');
 export class Tunnel {
   constructor(app) {
     this.app = app; this.on = false;
     const S = this.scene = new THREE.Scene(); S.background = new THREE.Color('#020a06');
     this.camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 1500);
     addEventListener('resize', () => { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); });
-    this.u = { uTime: { value: 0 }, uFlow: { value: 0 }, uAccent: { value: new THREE.Color('#ffd36b') }, uExit: { value: 0 }, uSize: { value: 0.5 } };
+    this.u = { uTime: { value: 0 }, uFlow: { value: 0 }, uAccent: { value: new THREE.Color('#ffd36b') }, uExit: { value: 0 }, uSize: { value: 0.5 }, uGold: { value: 0 } };
     // the walls
     const tg = new THREE.CylinderGeometry(R, R, LEN, 72, 1, true); tg.rotateX(-Math.PI / 2); tg.translate(0, 0, -LEN / 2 + 4);
     this.tube = new THREE.Mesh(tg, new THREE.ShaderMaterial({ vertexShader: TUBE_VS, fragmentShader: TUBE_FS, uniforms: this.u, side: THREE.BackSide, toneMapped: false, depthWrite: false }));
@@ -89,7 +90,7 @@ export class Tunnel {
       const c = r() < 0.3 ? [1, 0.85, 0.45] : [0.5, 1, 0.7]; lc.set(c, i * 6); lc.set(c.map(v => v * 0.1), i * 6 + 3);
     }
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(lp, 3)); lg.setAttribute('color', new THREE.BufferAttribute(lc, 3));
-    this.lines = new THREE.LineSegments(lg, new THREE.ShaderMaterial(add({ vertexShader: LINE_VS, fragmentShader: LINE_FS }))); this.lines.frustumCulled = false; S.add(this.lines);
+    this.lines = new THREE.LineSegments(lg, new THREE.ShaderMaterial(add({ vertexShader: LINE_VS, fragmentShader: LINE_FS, uniforms: this.u }))); this.lines.frustumCulled = false; S.add(this.lines);
     // leaves and seeds, tumbling past
     const leaf = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, -0.5), new THREE.Vector2(0.28, -0.1), new THREE.Vector2(0.22, 0.25), new THREE.Vector2(0, 0.55), new THREE.Vector2(-0.22, 0.25), new THREE.Vector2(-0.28, -0.1)]));
     this.leaves = new THREE.InstancedMesh(leaf, new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, toneMapped: false, transparent: true, opacity: 0.95 }), 70);
@@ -110,18 +111,21 @@ export class Tunnel {
   // from, to: { year, name } of the two ages
   begin(from, to) {
     this.on = true; this.t = 0; this.speed = 0; this.flow = 0; this.phase = 'go'; this.exitK = 0; this.from = from; this.to = to;
-    this.u.uAccent.value.set(to.year < from.year ? '#ffd36b' : '#6ff6ff');   // gold into the past, cyan into the future
+    this.u.uAccent.value.set(to.last ? '#ff9a5a' : to.year < from.year ? '#ffd36b' : '#6ff6ff');   // gold into the past, cyan into the future
+    this.gold(from.last ? 1 : 0);
     this.u.uExit.value = 0; this.exit.material.uniforms.uK.value = 0; this.exit.position.z = -420;
     this.camera.fov = 70; this.camera.updateProjectionMatrix(); this.camera.position.set(0, 0, 0); this.camera.rotation.set(0, 0, 0);
-    this.yearT = 0; this.showYear(from.year, '');
+    this.yearT = 0; this.showYear(from.last ? null : from.year, '');
     if (this.yearEl) this.yearEl.classList.add('on');
   }
+  // behind the last year there is no more green: the walls turn to the colour of a late sun
+  gold(k) { if (this.goldK === k) return; this.goldK = k; this.u.uGold.value = k; this.rings.material.uniforms.uCol.value.set('#5dffa8').lerp(_gold, k); this.leaves.material.color.set('#ffffff').lerp(_leaf, k); }
   // start the way out (when the next age is ready)
   leave() { if (this.phase === 'go') { this.phase = 'out'; this.outT = 0; } }
   end() { this.on = false; if (this.yearEl) this.yearEl.classList.remove('on'); }
   showYear(y, sub) {
     if (!this.yearEl) return;
-    const s = 'YEAR ' + Math.round(y).toLocaleString('en-US');
+    const s = y === null ? 'AFTER THE LAST YEAR' : 'YEAR ' + Math.round(y).toLocaleString('en-US');
     if (s !== this.lastYear) { this.lastYear = s; this.yearEl.querySelector('b').textContent = s; }
     if (sub !== undefined && sub !== this.lastSub) { this.lastSub = sub; this.yearEl.querySelector('span').textContent = sub; }
   }
@@ -137,7 +141,9 @@ export class Tunnel {
     const span = this.to.year - this.from.year;
     if (this.phase === 'go') this.yearT = Math.min(0.94, this.yearT + dt / 6.5); else this.yearT = Math.min(1, this.yearT + dt * 0.9);
     const k = this.yearT < 0.5 ? 2 * this.yearT * this.yearT : 1 - Math.pow(-2 * this.yearT + 2, 2) / 2;
-    this.showYear(this.from.year + span * k, this.to.name);
+    // (the counter only has five digits. Behind 99,999 it has nothing more to say)
+    if (this.to.last) this.gold(smooth(0.25, 0.8, this.yearT)); else if (this.from.last) this.gold(1 - smooth(0.12, 0.6, this.yearT));
+    this.showYear((this.to.last && this.yearT > 0.97) || (this.from.last && this.yearT < 0.05) ? null : this.from.year + span * k, this.to.name);
     // rings and dials
     const ph = this.flow % this.gap;
     for (let i = 0; i < 24; i++) {

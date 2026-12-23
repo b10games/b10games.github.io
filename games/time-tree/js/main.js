@@ -4,11 +4,12 @@
 import { THREE, QUALITY, defaultQuality, createRenderer, U, clamp, damp, lerp, smooth, dampAngle, bus } from './core/engine.js';
 import { Post } from './core/post.js';
 import { Input } from './core/input.js';
-import { Sky, KEYS_FOREST, KEYS_SKY, KEYS_CITY } from './world/sky.js';
+import { Sky, KEYS_FOREST, KEYS_SKY, KEYS_CITY, KEYS_END } from './world/sky.js';
 import { FX } from './world/fx.js';
 import { ForestEra, CAMPS } from './world/forest_world.js';
 import { SkyEra } from './world/sky_world.js';
 import { CityEra } from './world/city_world.js';
+import { EndEra } from './world/end_world.js';
 import { Player } from './actors/player.js';
 import { CamRig } from './actors/camera.js';
 import { Spawner } from './actors/enemies.js';
@@ -43,15 +44,19 @@ import { Tunnel } from './game/tunnel.js';
 import { noSystems } from './game/stubs.js';
 import { skySystems } from './game/sky_systems.js';
 import { citySystems } from './game/city_systems.js';
+import { endSystems } from './game/end_systems.js';
 import './game/city_story.js';
 import './game/sky_story.js';
+import { hookEndTalk } from './game/end_story.js';
 import { Cinema, titleCard } from './game/cinema.js';
 
-// the three ages, in time order. The Green Door can take Sprig to any age it has opened.
+// the three ages, in time order, and what lies behind the last of them. The Green Door can take Sprig to any age it has
+// opened. (hidden: nobody knows about it until the story gets there)
 const AGES = [
   { id: 'sky', name: 'SKY ISLES', year: 0, yearText: 'YEAR 0', sub: 'The first days: islands above the clouds', color: '#8fdcff', make: (app) => new SkyEra(app), keys: KEYS_SKY },
   { id: 'forest', name: 'MAGIC FOREST', year: 1024, yearText: 'YEAR 1,024', sub: 'Mossbrook, Whisperwood and the Time Tree', color: '#8dff7a', keys: KEYS_FOREST },
-  { id: 'city', name: 'NEON CITY', year: 12000, yearText: 'YEAR 12,000', sub: 'The far future: towers, neon and an ancient Tree', color: '#ff6ad5', make: (app) => new CityEra(app), keys: KEYS_CITY }
+  { id: 'city', name: 'NEON CITY', year: 12000, yearText: 'YEAR 12,000', sub: 'The far future: towers, neon and an ancient Tree', color: '#ff6ad5', make: (app) => new CityEra(app), keys: KEYS_CITY },
+  { id: 'end', name: 'THE LAST EVENING', year: 99999, yearText: 'AFTER THE LAST YEAR', sub: 'Behind the last year: a sea like a mirror, and a sun that never sets', color: '#ffc35a', make: (app) => new EndEra(app), keys: KEYS_END, last: true, hidden: (app) => app.quests.state('lastdoor') === -1 && !app.prog.flags.lastOpen }
 ];
 const AGE = Object.fromEntries(AGES.map(a => [a.id, a]));
 
@@ -122,7 +127,7 @@ class App {
     this.restore = new Restoration(this);
     this.boss = new Gloamhorn(this, this.era.ring);
     this.riding = new Riding(this);
-    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.rests = new Rests(this); this.gather = new Gather(this); this.carriers = new Carriers(this); this.deliveries = new Deliveries(this); hookArmsTalk(); hookRocTalk(); hookNimbusTalk(); hookPearlTalk(); hookRunTalk();
+    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.rests = new Rests(this); this.gather = new Gather(this); this.carriers = new Carriers(this); this.deliveries = new Deliveries(this); hookArmsTalk(); hookRocTalk(); hookNimbusTalk(); hookPearlTalk(); hookRunTalk(); hookEndTalk();
     this.eras.forest.sys = { town: this.town, spawner: this.spawner, critters: this.critters, restore: this.restore, boss: this.boss, riding: this.riding };
     this.journal = new Journal(this);
     this.tunnel = new Tunnel(this);
@@ -201,6 +206,8 @@ class App {
     if (this.quests.state('guardian') === 'done' && this.quests.state('door') === -1) setTimeout(() => { if (this.quests.state('door') === -1) this.quests.start('door'); }, 2600);
     // (and one saved after the isles sang, before the way to the far future opened)
     if (this.quests.state('eye') === 'done' && this.quests.state('future') === -1) setTimeout(() => { if (this.quests.state('future') === -1) this.quests.start('future'); }, 2600);
+    // (and one saved after AEGIS was free, before there was a way to the last evening)
+    if (this.quests.state('aegis') === 'done' && this.quests.state('lastdoor') === -1) setTimeout(() => { if (this.quests.state('lastdoor') === -1) this.quests.start('lastdoor'); }, 2600);
     this.quests.refresh();
     this.cam.snap(this.player.pos, this.player.yaw + Math.PI);
     this.input.wantLock = true; this.input.lock();
@@ -310,7 +317,7 @@ class App {
         const t = free ? this.town.talkTarget(P.pos, P.yaw) : null, sh = free && !t ? this.restore.near(P.pos) : null, ch = free && !t && !sh ? this.chests.near(P) : null, th = free && !t && !sh && !ch ? this.threads.near(P) : null, rs = free && !t && !sh && !ch && !th ? this.rests.near(P) : null, ga = free && !t && !sh && !ch && !th && !rs ? this.gather.near(P) : null, mt = free && !t && !sh && !ch && !th && !rs && !ga && !this.rests.on && R.canMount();
         const door = free && !t && !sh && !ch && !th && !rs && !ga && !mt ? this.nearDoor() : null;
         if (door) {
-          if (door.want) { this.hud.prompt('Step through the <b>Green Door</b>'); if (I.pressed('KeyE') && !this.deliveries.noRide()) this.openAges(); }
+          if (door.want) { this.hud.prompt('Step through the <b>' + (this.era.doorName || 'Green Door') + '</b>'); if (I.pressed('KeyE') && !this.deliveries.noRide()) this.openAges(); }
           else this.hud.prompt('The <b>Green Door</b> is asleep · heal the roots of the Time Tree', null);
         }
         else if (t) { this.hud.prompt(this.deliveries.promptFor(t) || (t.verb ? t.verb + ' <b>' + t.name + '</b>' : 'Talk to <b>' + t.name + '</b>')); if (I.pressed('KeyE')) { if (t.use) t.use(); else this.dialogue.open(t); } }
@@ -409,6 +416,7 @@ class App {
     if (P.mode === 'ko') return 'Sprig is knocked out.';
     if (this.travelling) return 'Sprig is already on the way.';
     if (this.rests.on) return 'The sleeping weapon will not let go. Win its trial first.';
+    if (this.era.sys && this.era.sys.keeping && this.era.sys.keeping.on) return 'The ink will not let go!';
     if (this.deliveries.on) return 'Not now! There are three bowls of stew on your head.';
     if (this.boss && this.boss.awake) return 'Not now: ' + (this.boss.title || 'Gloamhorn') + ' is fighting you!';
     const near = this.combat.enemies.some(e => e.alive && e.state !== 'dying' && (e.aggro || e.state === 'chase' || e.state === 'attack') && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 45);
@@ -459,7 +467,7 @@ class App {
     if (this.eras[id]) return Promise.resolve(this.eras[id]);
     if (this.building && this.building.id === id) return this.building.p;
     const e = AGE[id].make(this);
-    const p = e.build(progress).then(() => { e.sys = id === 'sky' ? skySystems(this, e) : id === 'city' ? citySystems(this, e) : noSystems(); this.eras[id] = e; this.building = null; return e; });
+    const p = e.build(progress).then(() => { e.sys = id === 'sky' ? skySystems(this, e) : id === 'city' ? citySystems(this, e) : id === 'end' ? endSystems(this, e) : noSystems(); this.eras[id] = e; this.building = null; return e; });
     this.building = { id, p };
     return p;
   }
@@ -477,7 +485,7 @@ class App {
     Object.assign(this, era.sys);
     if (era.sys.enter) era.sys.enter();
     this.fx.eraNow = era.id; this.fx.flush();
-    sky.setEra(AGE[era.id].keys || KEYS_FOREST, era.sky || {});
+    sky.setEra(AGE[era.id].keys || KEYS_FOREST, era.sky || {}); U.uWind.value = era.wind ?? 1;      // (at the end of time there is no wind)
     era.activate();
     this.hud.setEra(era);
     if (!this.explores[era.id]) { const X = this.explores[era.id] = new Explore(); X.load((this.prog.seenAt || {})[era.id] || ''); }
@@ -486,13 +494,15 @@ class App {
     this.quests.refresh();
     this.bus.emit('era', { id: era.id });
   }
-  ageOpen(id) { const F = this.prog.flags; return id === 'forest' || (id === 'sky' && !!F.doorOpen) || (id === 'city' && (!!F.cityOpen || this.quests.state('future') !== -1)); }
+  ageOpen(id) { const F = this.prog.flags; return id === 'forest' || (id === 'sky' && !!F.doorOpen) || (id === 'city' && (!!F.cityOpen || this.quests.state('future') !== -1)) || (id === 'end' && !!F.lastOpen); }
   // the forest's Green Door sleeps until the roots of the Time Tree are healed
   syncDoor() {
     const open = !!(this.prog.healed && this.prog.healed.tree);
     if (open) this.prog.flags.doorOpen = 1;
-    this.eras.forest.portal.setOpen(!!this.prog.flags.doorOpen, true);
+    this.eras.forest.portal.setOpen(!!this.prog.flags.doorOpen, true); this.goldDoor();
   }
+  // once Orin's Ribbon has shown it the way, a little of the last evening's gold stays in the Green Door
+  goldDoor() { const k = this.prog.flags.lastOpen ? 0.42 : 0; for (const id in this.eras) if (id !== 'end' && this.eras[id].portal && this.eras[id].portal.gold) this.eras[id].portal.gold(k); }
   nearDoor() { const D = this.era.portal, p = this.player.pos; return D && Math.hypot(p.x - D.x, p.z - D.z) < 8.5 && p.y > D.gy - 1.5 ? D : null; }
   // a short film: the runes turn green and the Door fills with light
   wakeDoor() {
@@ -517,10 +527,10 @@ class App {
     const here = this.era.id, list = $('agesList'), el = $('ages'); list.innerHTML = '';
     this.state = 'ages'; this.input.wantLock = false; this.input.unlock();
     this.hud.prompt(null); this.hud.root.classList.add('cine');
-    this.agesBtns = AGES.map((A, i) => {
+    this.agesBtns = AGES.filter(A => !A.hidden || !A.hidden(this)).map((A, i) => {
       const b = document.createElement('button'), open = this.ageOpen(A.id), cur = A.id === here;
       b.className = 'age' + (cur ? ' here' : ''); b.disabled = cur || !open || !this.canTravelTo(A.id);
-      b.innerHTML = `<i class="ageNum" style="--c:${A.color}">${i + 1}</i><div class="ageTxt"><b>${A.name}</b><span>${A.yearText} · ${cur ? 'You are here' : open ? A.sub : 'The way there is still closed'}</span></div><em>${cur ? 'HERE' : open ? 'TRAVEL' : 'LOCKED'}</em>`;
+      b.innerHTML = `<i class="ageNum" style="--c:${A.color}">${i + 1}</i><div class="ageTxt"><b>${A.last && !open ? '?  ?  ?' : A.name}</b><span>${A.yearText} · ${cur ? 'You are here' : open ? A.sub : A.last ? 'A door that has no number' : 'The way there is still closed'}</span></div><em>${cur ? 'HERE' : open ? 'TRAVEL' : 'LOCKED'}</em>`;
       b.onclick = () => { if (b.disabled) return; this.closeAges(false); this.timeTravel(A.id); };
       list.appendChild(b); return b;
     });
@@ -584,10 +594,10 @@ class App {
         this.camera.position.lerpVectors(camFrom, cp, e); this.camera.lookAt(new V3().lerpVectors(lookFrom, c, e));
         this.camera.fov = fov0 + smooth(0.6, 1.7, t) * 22; this.camera.updateProjectionMatrix();
         D.u.uPull.value = smooth(0.2, 1.6, t);
-        if (t > 1.05 && fade.style.opacity !== '1') { fade.style.transition = 'opacity .55s'; fade.style.background = '#d8ffe4'; fade.style.opacity = 1; }
+        if (t > 1.05 && fade.style.opacity !== '1') { fade.style.transition = 'opacity .55s'; fade.style.background = A1.last || A0.last ? '#fff0cc' : '#d8ffe4'; fade.style.opacity = 1; }
         if (t > 1.75) {
           phase = 'tunnel'; tt = 0;
-          this.tunnel.begin({ year: A0.year, name: A0.name }, { year: A1.year, name: A1.name });
+          this.tunnel.begin({ year: A0.year, name: A0.name, last: A0.last }, { year: A1.year, name: A1.name, last: A1.last });
           this.tunnelView = true; P.rig.root.visible = false; D.u.uPull.value = 0;
           this.camera.fov = fov0; this.camera.updateProjectionMatrix();
           fade.style.transition = 'opacity .7s'; fade.style.opacity = 0;
@@ -608,7 +618,7 @@ class App {
           P.vel.set(f2.x * 1.5, 5.5, f2.z * 1.5); P.ground = false; P.mode = 'air';
           this.fx.burst('magic', D2.centre.x + f2.x, D2.centre.y - 2, D2.centre.z + f2.z, 40, 4, { up: 1 }); this.fx.burst('gold', P.pos.x, P.pos.y + 1, P.pos.z, 24, 2.6, { up: 1.2 });
           this.bus.emit('timeTravel', { phase: 'arrive', to: E.id });
-          titleCard(A1.yearText, A1.name, E.id === 'sky' ? 'The first days' : E.id === 'city' ? 'The far future' : 'Home again', 4400, 'era ' + E.id);
+          titleCard(A1.yearText, A1.name, E.id === 'sky' ? 'The first days' : E.id === 'city' ? 'The far future' : E.id === 'end' ? 'Where nothing is ever over' : 'Home again', 4400, 'era ' + E.id);
         }
         return;
       }
@@ -636,7 +646,7 @@ class App {
   }
   render() {
     if (this.tunnelView) this.post.render(this.tunnel.scene, this.tunnel.camera);
-    else this.post.render(this.scene, this.camera);
+    else { if (this.era.preRender) this.era.preRender(this.renderer, this.camera); this.post.render(this.scene, this.camera); }
   }
   loop(now) {
     const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;

@@ -126,7 +126,7 @@ export class Moment {
   set(s) {
     this.state = s; this.t = s === 'gone' ? this.T : 0; this.live.visible = s === 'playing'; this.kept.visible = s === 'kept'; this.both.visible = s !== 'gone'; this.after.visible = s === 'gone'; for (const c of this.cs) c.off = s !== 'kept';
     if (s !== 'playing') for (const f of this.people) f.remove(); if (s === 'kept') { for (const e of this.events) e.done = false; for (const q of this.stills) { q.done = false; q.g.scale.setScalar(1); q.g.visible = true; q.g.position.y = q.y; } for (const f of this.things) f(0, 0); for (const f of this.people) f.gone = false; }
-    if (this.reset) this.reset(s);
+    if (this.desk) this.desk.empty(s !== 'kept'); if (this.reset) this.reset(s);
   }
   go() { if (this.state !== 'kept') return; const P = this.app.player; if (P) { const q = this.toL(P.pos.x, P.pos.z); if (Math.hypot(...q) < 60) this.guest = q; } this.set('playing'); for (const f of this.people) f.pose(0, 1 / 60); this.app.bus && this.app.bus.emit('momentGo', this); }
   // somebody (or something) becomes light, at a place on the isle

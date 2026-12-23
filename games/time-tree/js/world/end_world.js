@@ -24,7 +24,7 @@ const RES = { low: 0.3, medium: 0.45, high: 0.6, ultra: 1 };
 export class EndEra {
   constructor(app) {
     this.app = app; this.cfg = app.cfg; this.scene = new THREE.Scene();
-    this.id = 'end'; this.name = 'THE LAST EVENING'; this.year = 'AFTER THE LAST YEAR'; this.yearN = 99999; this.home = 'The Last Door';
+    this.id = 'end'; this.name = 'THE LAST EVENING'; this.year = 'AFTER THE LAST YEAR'; this.yearN = 99999; this.home = 'the Last Door'; this.doorName = 'Last Door';
     this.T = T; this.cols = new Colliders(); this.t = 0; this.healed = {}; this.shrines = {}; this.wind = 0;
     this.sky = { lift: 60, fog: [0.00034, 0.006, 0, 0.88], hold: EVENING, sunAt: endSun, still: true, clouds: [2.3, 0.2, 0.8, 0.35], big: h => (h > 12.5 ? [9.4, 1.35, 0.26, 0.8] : [4.4, 1.5, 0.3, 0]) };
     this.musicVillage = { x: 0, z: -9999 }; this.flora = { collidersNear: (x, z, out = []) => { out.length = 0; return out; } };

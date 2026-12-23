@@ -39,7 +39,7 @@ Object.assign(NAMES, {
 });
 
 // ---------- helpers for lines that do things ----------
-const SKY_PRICE = { stormwool: 4, galefeather: 4, shardscale: 6, gloomdust: 2, thornhide: 4, wispglass: 5, gloomheart: 20 };
+const SKY_PRICE = { stormwool: 4, galefeather: 4, shardscale: 6, gloomdust: 2, thornhide: 4, wispglass: 5, gloomheart: 20, eveink: 9 };
 // (things a job still needs are kept back)
 const KEEP = { galefeather: ['kites', 3], stormwool: ['wool', 4], shardscale: ['glass', 4], thornhide: ['hides', 3] };
 function buy(g, id, price) {
