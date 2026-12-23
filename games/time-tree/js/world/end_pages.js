@@ -38,10 +38,10 @@ export function pageAtlas() {
   atlas = new THREE.CanvasTexture(cv); atlas.anisotropy = 4; atlas.generateMipmaps = true; atlas.minFilter = THREE.LinearMipmapLinearFilter; return atlas;
 }
 
-const VS = `attribute vec4 aS; uniform float uGo; uniform vec3 uTo; uniform vec3 uFrom; varying vec2 vUv; varying vec3 vN; varying vec3 vWP; varying float vG; varying float vFar;
+const VS = `attribute vec4 aS; uniform float uGo; uniform vec3 uTo; uniform vec3 uFrom; varying vec2 vUv; varying vec3 vN; varying vec3 vWP; varying float vG; varying float vFar; varying float vK;
 ${GLSL_COMMON}
 void main(){
-  vec3 o = instanceMatrix[3].xyz; mat3 M = mat3(instanceMatrix); vec3 q = position, n = normal; float ph = aS.x * 60.;
+  vK = 0.72 + aS.z * 0.42; vec3 o = instanceMatrix[3].xyz; mat3 M = mat3(instanceMatrix); vec3 q = position, n = normal; float ph = aS.x * 60.;
   float t = uGo - aS.y, near = 1. - smoothstep(2., 11., length(o - uPlayer)); vG = near;
   // where Sprig stands close, the sheets stir: they want to go
   q.z += sin(q.y * 5. + uTime * 7. + ph) * 0.05 * near;
@@ -56,15 +56,15 @@ void main(){
   } else { q = M * q; n = M * n; }
   vec4 w = modelMatrix * vec4(o + q * life, 1.); vWP = w.xyz; vN = normalize(mat3(modelMatrix) * n); vUv = (uv + vec2(mod(aS.w, 4.), floor(aS.w / 4.))) * 0.25; vFar = smoothstep(0., 2.5, t);
   gl_Position = projectionMatrix * viewMatrix * w; }`;
-const FS = `uniform sampler2D tPage; uniform vec3 uInk; uniform vec3 uSky; varying vec2 vUv; varying vec3 vN; varying vec3 vWP; varying float vG; varying float vFar;
+const FS = `uniform sampler2D tPage; uniform vec3 uInk; uniform vec3 uSky; varying vec2 vUv; varying vec3 vN; varying vec3 vWP; varying float vG; varying float vFar; varying float vK;
 ${GLSL_COMMON}
 void main(){
   vec4 s = texture2D(tPage, vUv); if (s.r < 0.32) discard;
   vec3 v = normalize(cameraPosition - vWP), n = normalize(vN); n = dot(n, v) < 0. ? -n : n; float d = dot(n, uSunDir), look = pow(max(dot(-v, uSunDir), 0.), 3.);
-  vec3 paper = vec3(1., 0.93, 0.8) * (0.72 + s.r * 0.3), c = paper * (uSky * 0.55 + uSunCol * (max(0., d) * 0.3 + max(0., -d) * 0.3 + look * 0.16));
+  vec3 paper = mix(vec3(0.6, 0.4, 0.22), vec3(0.82, 0.62, 0.4), s.r) * vK, c = paper * (uSky * 0.5 + uSunCol * (max(0., d) * 0.3 + max(0., -d) * 0.34 + look * 0.2));
   float ink = smoothstep(0.18, 0.7, s.g);
-  c = mix(c, c * 0.16 + uInk * (0.34 + vG * 1.9 + vFar * 0.8), ink);
-  c += uInk * vG * 0.07;
+  c = mix(c, c * 0.12 + uInk * (0.2 + vG * 1.7 + vFar * 0.6), ink);
+  c += uInk * vG * 0.05;
   c = tt_fog(c, vWP); gl_FragColor = vec4(c, 1.); }`;
 
 export const INK = { moss: '#3fd06a', kite: '#58b4ff', rain: '#ff4fb8' };

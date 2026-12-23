@@ -27,8 +27,8 @@ function face() {
   c.fillStyle = G2; c.beginPath(); for (let i = 0; i < 24; i++) { const r = i % 2 ? 46 : 132, a = i / 24 * TAU; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.fill(); c.fillStyle = '#6e4a4c'; c.beginPath(); c.arc(0, 0, 40, 0, TAU); c.fill();
   // the oath, letter by letter round the rim
   const text = 'WE WILL KEEP IT UNTIL THE END  ·  WE WILL KEEP IT UNTIL THE END  ·  '; c.font = '600 62px Georgia, "Times New Roman", serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  for (let i = 0; i < text.length; i++) { const a = i / text.length * TAU + Math.PI * 0.5; c.save(); c.rotate(a); c.translate(0, -910); c.fillStyle = '#6a4650'; c.fillText(text[i], 0, 2); c.restore(); }
-  for (const f of [26, 60]) { const a0 = (f - 0.6) / text.length * TAU + Math.PI * 0.5, a1 = (f + 2.6) / text.length * TAU + Math.PI * 0.5; for (let k = 0; k < 16; k++) { c.strokeStyle = k % 3 ? 'rgba(30,14,40,.8)' : 'rgba(240,215,205,.5)'; c.lineWidth = 3 + R() * 6; const A = a0 + (a1 - a0) * R() * 0.3, B = a1 - (a1 - a0) * R() * 0.3, r0 = 880 + R() * 60, r1 = 880 + R() * 60; c.beginPath(); c.moveTo(Math.sin(A) * r0, -Math.cos(A) * r0); c.lineTo(Math.sin(B) * r1, -Math.cos(B) * r1); c.stroke(); } }
+  for (let i = 0; i < text.length; i++) { const a = -i / text.length * TAU + Math.PI * 0.5; c.save(); c.rotate(a); c.translate(0, -910); c.rotate(Math.PI); c.fillStyle = '#6a4650'; c.fillText(text[i], 0, 2); c.restore(); }   // (their feet point outwards: read them from outside)
+  for (const f of [26, 60]) { const a0 = -(f + 2.6) / text.length * TAU + Math.PI * 0.5, a1 = -(f - 0.6) / text.length * TAU + Math.PI * 0.5; for (let k = 0; k < 16; k++) { c.strokeStyle = k % 3 ? 'rgba(30,14,40,.8)' : 'rgba(240,215,205,.5)'; c.lineWidth = 3 + R() * 6; const A = a0 + (a1 - a0) * R() * 0.3, B = a1 - (a1 - a0) * R() * 0.3, r0 = 880 + R() * 60, r1 = 880 + R() * 60; c.beginPath(); c.moveTo(Math.sin(A) * r0, -Math.cos(A) * r0); c.lineTo(Math.sin(B) * r1, -Math.cos(B) * r1); c.stroke(); } }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
@@ -43,7 +43,7 @@ function seat(R, broken) {
   const p = [], A = '#b79c9c', B = '#8b7078', put = (w, h, d, x, y, z, rx = 0, rz = 0) => p.push(paint(place(new THREE.BoxGeometry(w, h, d), x, y, z, rx, 0, rz), A, B, 1.1, x + y + 3));
   put(3.4, 0.5, 2.9, 0, 0.25, 0); put(2.7, 0.9, 2.1, 0, 0.95, 0.1); put(0.5, 1.9, 2.1, -1.35, 1.45, 0.1); put(0.5, 1.9, 2.1, 1.35, 1.45, 0.1);
   if (broken) { put(3.2, 2.6, 0.55, 0, 2.7, -1.05, -0.06); put(1.4, 1.5, 0.5, -0.9, 0.7, 2.3, 1.35, 0.3); put(1.1, 1.0, 0.5, 1.3, 0.62, 2.7, 1.5, -0.5); }
-  else { put(3.2, 5.0, 0.55, 0, 3.9, -1.05, -0.06); p.push(paint(place(new THREE.CylinderGeometry(1.6, 1.6, 0.55, 20, 1, false, 0, Math.PI), 0, 6.4, -1.2, Math.PI / 2 - 0.06, 0, Math.PI / 2, 1, 1, 1), A, B, 1.1, 4)); }
+  else { put(3.2, 5.0, 0.55, 0, 3.9, -1.05, -0.06); const h = new THREE.CylinderGeometry(1.6, 1.6, 0.55, 24, 1, false, Math.PI / 2, Math.PI); h.rotateX(Math.PI / 2); p.push(paint(place(h, 0, 6.38, -1.2, -0.06), A, B, 1.1, 4)); }
   return p;
 }
 

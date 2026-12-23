@@ -64,11 +64,11 @@ export class BeanRig {
       const hl = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 6), shine); hl.position.set(0.022, 0.035, 0.07);
       const hl2 = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 4), shine); hl2.position.set(-0.02, -0.03, 0.07);
       pu.add(hl); pu.add(hl2); e.add(sc); e.add(pu);
-      // the eyelid that closes when blinking (same colour as the body)
-      const lid = new THREE.Mesh(new THREE.SphereGeometry(0.104, 18, 10, 0, TAU, 0, Math.PI / 2), mat(o.body || '#9bd768'));
-      lid.scale.set(1.03, 1.3, 0.62); lid.rotation.x = -Math.PI; lid.position.z = 0.002; lid.visible = false;
+      // the eyelid that closes when blinking (same colour as the body), with the line of its lashes
+      const lid = new THREE.Group(), cover = new THREE.Mesh(new THREE.SphereGeometry(0.104, 18, 12), mat(o.body || '#9bd768')), line = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.012, 5, 14, Math.PI), dark);
+      cover.scale.set(1.03, 1.3, 0.93); line.rotation.z = Math.PI; line.position.set(0, 0.015, 0.085); lid.add(cover, line); lid.visible = false;
       e.add(lid);
-      this.face.add(e); this.eyes.push({ g: e, pupil: pu, lid, s });
+      this.face.add(e); this.eyes.push({ g: e, pupil: pu, lid, line, s });
     }
     // mouth and cheeks
     const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.013, 6, 14, Math.PI), new THREE.MeshBasicMaterial({ color: '#4a1f2a' }));

@@ -132,8 +132,9 @@ function tool(kind, L = {}) {
   return g;
 }
 
+export { hat as hatOf, tool as toolOf };
 // a kite: a diamond of cloth on two spars, with a tail of little bows
-function flyingKite(c1, c2) {
+export function flyingKite(c1, c2) {
   const g = new THREE.Group(), tri = (pts, c) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); q.computeVertexNormals(); const m = new THREE.Mesh(q, M(c, { double: true })); g.add(m); return m; };
   tri([0, 0.9, 0, -0.65, 0.15, 0, 0, 0.15, 0.04, 0, 0.9, 0, 0, 0.15, 0.04, 0.65, 0.15, 0], c1);
   tri([-0.65, 0.15, 0, 0, -1.0, 0, 0, 0.15, 0.04, 0, 0.15, 0.04, 0, -1.0, 0, 0.65, 0.15, 0], c2);
@@ -241,7 +242,7 @@ export class Villager {
     if (L.hat) { rig.headSlot.add(hat(L.hat, L.hatC)); if (!['flowers', 'bandana', 'visor', 'headphones'].includes(L.hat)) rig.sprout.visible = false; }
     if (L.beard) { const b = new THREE.Mesh(blobGeo(0.2, i + 3, 1, 0.18, 1), M(L.beard)); b.position.set(0, 0.5, 0.3); b.scale.set(1.35, 1.25, 0.75); b.castShadow = true; rig.body.add(b); rig.mouth.visible = false; }
     if (L.brows) for (const s of [-1, 1]) { const br = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.03, 0.03), M(L.beard || '#4a2f1d')); br.position.set(s * 0.14, 0.9, 0.37); br.rotation.set(-0.2, s * 0.3, s * -0.15); rig.body.add(br); }
-    if (L.apron) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.47, 0.5, 18, 1, true, -0.95, 1.9), M(L.apron, { double: true })); a.position.y = 0.36; rig.body.add(a); }
+    if (L.apron) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.442, 0.47, 0.44, 18, 1, true, -0.95, 1.9), M(L.apron, { double: true })); a.position.y = 0.33; rig.body.add(a); }
     if (L.tool) { this.tool = tool(L.tool, L); rig.handSlot.add(this.tool); }
     if (L.tool === 'kite') {  // a kite of their own, flown on a long line from the spool
       this.kite = flyingKite(L.kiteC || '#ff6b5a', L.kiteC2 || '#ffd23a');

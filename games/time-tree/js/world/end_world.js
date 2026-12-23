@@ -13,6 +13,7 @@ import { buildBareTree } from './end_tree.js';
 import { PageRing } from './end_pages.js';
 import { buildCourt } from './end_court.js';
 import { buildPortal } from './portal.js';
+import { buildMoments } from './end_scenes.js';
 
 const V3 = THREE.Vector3;
 export const MOMENTS = ['moss', 'kite', 'rain'];
@@ -24,7 +25,7 @@ export class EndEra {
     this.app = app; this.cfg = app.cfg; this.scene = new THREE.Scene();
     this.id = 'end'; this.name = 'THE LAST EVENING'; this.year = 'AFTER THE LAST YEAR'; this.yearN = 99999; this.home = 'The Last Door';
     this.T = T; this.cols = new Colliders(); this.t = 0; this.healed = {}; this.shrines = {}; this.wind = 0;
-    this.sky = { lift: 60, fog: [0.00042, 0.006, 0, 0.9], hold: EVENING, sunAt: endSun, still: true, big: h => (h > 12.5 ? [9.4, 1.55, 0.42, 0.85] : [4.4, 1.7, 0.3, 0]) };
+    this.sky = { lift: 60, fog: [0.00034, 0.006, 0, 0.88], hold: EVENING, sunAt: endSun, still: true, clouds: [2.3, 0.2, 0.8, 0.35], big: h => (h > 12.5 ? [9.4, 1.35, 0.26, 0.8] : [4.4, 1.5, 0.3, 0]) };
     this.musicVillage = { x: 0, z: -9999 }; this.flora = { collidersNear: (x, z, out = []) => { out.length = 0; return out; } };
     this.terrain = { pendingCount: 0, warm() {}, update() {} }; this.built = false; this.walk = 0; this.feet = new Map(); this.wall = 0;
   }
@@ -37,7 +38,7 @@ export class EndEra {
     progress(0.6, 'Stopping the clock'); this.court = buildCourt(scene, cols, T); await frame();
     const D = T.DOOR, gy = T.height(D.x, D.z); this.portal = buildPortal(scene, cols, D.x, D.z, gy, Math.PI, { stone: '#c9aca6', stone2: '#dcc0b4', bark: '#6d4c54', barkDark: '#452f3e', leafA: '#c88a4a', leafB: '#ffcf6a', gold: 1, seed: 12 }); this.portal.setOpen(true, true);
     this.spawn = { x: this.portal.stand.x, z: this.portal.stand.z - 3, a: Math.PI };
-    progress(0.7, 'Dusting off one of everything'); if (this.more) await this.more(progress);
+    progress(0.7, 'Stopping the rain'); this.moments = buildMoments(scene, cols, this.app); await frame(); progress(0.85, 'Dusting off one of everything'); if (this.more) await this.more(progress);
     progress(0.95, 'Drawing the last map'); this.bakeMap(); this.built = true; progress(1, 'Ready');
   }
   // ---------- the map ----------
@@ -61,7 +62,7 @@ export class EndEra {
   // ---------- switching to this age ----------
   activate() { for (let i = 0; i < NCORR; i++) { U.uCorr.value[i].set(0, 0, 0, 0); U.uHeal.value[i].set(0, 0, 0, 0); } this.sync(); }
   // everything as the save says
-  sync() { const E = this.app.prog.end || {}; for (const id in this.pages) if (this.pages[id].state !== 'going') this.pages[id].set(!E[id] && !E.done); if (this.syncMore) this.syncMore(E); }
+  sync() { const E = this.app.prog.end || {}; for (const id in this.pages) if (this.pages[id].state !== 'going') this.pages[id].set(!E[id] && !E.done); for (const id in this.moments) if (this.moments[id].state !== 'playing') this.moments[id].set(E[id] ? 'gone' : 'kept'); if (this.syncMore) this.syncMore(E); }
   corrAt() { return 0; } heal() {} isHealed() { return true; } applyHeal() {}
   // ---------- questions the game asks ----------
   groundAt(x, z) { return T.height(x, z); }
@@ -90,9 +91,11 @@ export class EndEra {
     this.tree.update(dt, app.state === 'play' || app.state === 'cine' ? P.pos : null); this.tree.light(sky); this.portal.update(dt, app.fx, Math.hypot(focus.x - this.portal.x, focus.z - this.portal.z) < 70);
     let gap = 1e9; for (const id in this.pages) { this.pages[id].update(dt, sky); gap = Math.min(gap, this.pages[id].gap(P.pos)); } this.gap = gap;
     this.step('me', P.pos.x, P.pos.y, P.pos.z, P.sprinting ? 1.25 : 1); if (app.combat) for (const e of app.combat.enemies) if (e.hp > 0 && !e.floats) this.step(e, e.pos.x, e.pos.y, e.pos.z, e.K && e.K.heavy ? 1.8 : 0.9); if (this.feet.size > 40) this.feet.clear();
-    if (this.updateMore) this.updateMore(dt, cam, focus);
+    for (const id in this.moments) { const M = this.moments[id]; if (M.state === 'playing' || Math.hypot(focus.x - M.x, focus.z - M.z) < 130) M.update(dt, cam); } if (this.updateMore) this.updateMore(dt, cam, focus);
   }
 }
+// which way the grass lies on the isle where the wind stopped (as W in end_scenes.js)
+const GUST = (() => { const I = T.ISLE.kite, a = Math.atan2(T.DOOR.x - I.x, T.DOOR.z - I.z), c = Math.cos(a), s = Math.sin(a), W = [0.92, -0.39]; return Math.atan2(W[0] * c + W[1] * s, W[0] * s - W[1] * c); })();
 // the ground of the isles: a round net for each, finer towards the shore, in the colours of end_terrain.js, with tufts of
 // dry or fresh grass that no wind moves
 function buildIsles(scene) {
@@ -103,13 +106,13 @@ function buildIsles(scene) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('rock', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3), 1)); g.setIndex(Q); g.computeVertexNormals(); list.push(g.toNonIndexed());
   }
   const m = new THREE.Mesh(merge(list), worldMat({ vc: true, wrap: 0.6, terrain: true, bounce: 0.25 })); m.receiveShadow = true; m.castShadow = false; scene.add(m); out.ground = m;
-  const R = rng(313), bl = [], GR = { dry: [['#c9964c', '#8a5a34'], 760], cobble: [['#8fae58', '#4f7038'], 380], sky: [['#a6d858', '#4c8a3c'], 1100], root: [['#b8804a', '#6e4638'], 420] }, up = new V3(0, 1, 0);
-  for (const I of T.ISLES) { const g = GR[I.look]; if (!g) continue; for (let k = 0; k < g[1]; k++) { const a = R() * TAU, d = Math.sqrt(R()) * I.r * 1.05, x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d, h = T.height(x, z); if (h < 0.3 || keepOff(I, x, z)) continue; const s = 0.7 + R() * 0.8; for (let b = 0; b < 4; b++) bl.push([x + (R() - 0.5) * 0.34, h - 0.03, z + (R() - 0.5) * 0.34, R() * TAU, (0.24 + R() * 0.26) * s, 0.035 * s, (R() - 0.5) * 0.24 * s, g[0]]); } }
+  const R = rng(313), bl = [], GR = { dry: [['#c9964c', '#8a5a34'], 760], cobble: [['#9cc85a', '#4a7a36'], 1500], sky: [['#a4e05a', '#46963c'], 2600], root: [['#b8804a', '#6e4638'], 420] }, up = new V3(0, 1, 0);
+  for (const I of T.ISLES) { const g = GR[I.look]; if (!g) continue; for (let k = 0; k < g[1]; k++) { const a = R() * TAU, d = Math.sqrt(R()) * I.r * 1.05, x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d, h = T.height(x, z); if (h < 0.3 || keepOff(I, x, z)) continue; const s = 0.7 + R() * 0.8, blown = I.id === 'kite'; for (let b = 0; b < 4; b++) { const q = (0.24 + R() * 0.26) * s; bl.push([x + (R() - 0.5) * 0.34, h - 0.03, z + (R() - 0.5) * 0.34, blown ? GUST + (R() - 0.5) * 0.7 : R() * TAU, blown ? q * 0.8 : q, 0.035 * s, blown ? q * (0.75 + R() * 0.4) : (R() - 0.5) * 0.24 * s, g[0]]); } } }
   const n = bl.length, P = new Float32Array(n * 9), N = new Float32Array(n * 9), C = new Float32Array(n * 9), A = new THREE.Color(), B = new THREE.Color();
   bl.forEach(([x, y, z, a, h, w, l, c], i) => { const cx = Math.cos(a), sz = Math.sin(a); P.set([x - cx * w, y, z - sz * w, x + cx * w, y, z + sz * w, x + sz * l, y + h, z - cx * l], i * 9); for (let q = 0; q < 3; q++) N.set([0, 1, 0], i * 9 + q * 3); A.set(c[0]); B.set(c[1]); C.set([B.r, B.g, B.b, B.r, B.g, B.b, A.r, A.g, A.b], i * 9); });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); const t = new THREE.Mesh(g, worldMat({ vc: true, wrap: 0.7, double: true, leaf: true })); t.receiveShadow = true; scene.add(t); out.tufts = t;
   return out;
 }
 // where no grass grows: under the Door, on the paths and squares of the moments
-function keepOff(I, x, z) { const d = Math.hypot(x - I.x, z - I.z); return I.id === 'door' ? Math.hypot(x - T.DOOR.x, z - T.DOOR.z) < 9 : I.id === 'moss' ? d < 17 : I.id === 'kite' ? d < 3 : I.id === 'tree' ? Math.hypot(x - T.COURT.x, z - T.COURT.z) < T.COURT.r + 7 : false; }
+function keepOff(I, x, z) { const d = Math.hypot(x - I.x, z - I.z); return I.id === 'door' ? Math.hypot(x - T.DOOR.x, z - T.DOOR.z) < 9 : I.id === 'moss' ? d < 12.5 : I.id === 'kite' ? d < 3 : I.id === 'tree' ? Math.hypot(x - T.COURT.x, z - T.COURT.z) < T.COURT.r + 7 : false; }
 function frame() { return new Promise(r => setTimeout(r, 0)); }

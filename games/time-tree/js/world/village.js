@@ -32,6 +32,8 @@ class Kit {
   w(x, y, z) { return new V3(x, y, z).applyMatrix4(this.m); }
 }
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+// (some of the village's parts are used again at the end of time: end_scenes.js)
+export const PARTS = { Kit, well, stall, barrel, crate, roundHouse, lanternPost, stringLights, mats: () => ({ wall: worldMat({ vc: true, wrap: 0.45, rim: 0.3 }), roof: worldMat({ vc: true, wrap: 0.5, leaf: true }), glass: worldMat({ vc: true, glow: true, wrap: 0.5 }), cloth: worldMat({ vc: true, wrap: 0.6, double: true }) }) };
 const cyl = (r0, r1, h, s = 12, open = false) => new THREE.CylinderGeometry(r0, r1, h, s, 1, open);
 const sph = (r, a = 10, b = 8) => new THREE.SphereGeometry(r, a, b);
 // shade a part from bottom to top (walls darker at the foot, roofs darker at the eaves)

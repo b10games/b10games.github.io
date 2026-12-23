@@ -83,8 +83,8 @@ export function buildBareTree(scene, cols, T, cfg) {
   }
   grow(R, parts, tips, new V3(...at(0.985).slice(0, 3)), new V3(0.1, 1, 0.1).normalize(), 74, at(1)[3] * 0.92, 0);
   // the hollow where the Heart was, high enough to be seen from the court
-  const HY = 25, axis = at((HY + 8) / 176), F = new V3(0, 0, 1), P0 = new V3(axis[0], HY, axis[2] + axis[3] * 0.98), SIDE = new V3().crossVectors(F, UP), bm = new THREE.Matrix4().makeBasis(SIDE, F, UP.clone().multiplyScalar(1.35)).setPosition(P0);
-  { const prof = [[9.6, -9], [8.6, -4], [7.4, -1], [6.3, 1.1], [5.4, 2.0], [4.6, 2.1], [4.0, 1.5], [3.6, 0.4], [3.2, -0.8], [2.5, -1.8], [1.5, -2.4], [0.01, -2.6]], g = new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r, h)), 40); paint(g, BARK_A, BARK_B, 0.35, 7);
+  const HY = 25, axis = at((HY + 8) / 176), F = new V3(0, 0, 1), P0 = new V3(axis[0], HY, axis[2] + axis[3] * 1.12 + 2.2), SIDE = new V3().crossVectors(F, UP), bm = new THREE.Matrix4().makeBasis(SIDE, F, UP.clone().multiplyScalar(1.35)).setPosition(P0);
+  { const prof = [[11.5, -13], [9.4, -6], [7.4, -1], [6.3, 1.1], [5.4, 2.0], [4.6, 2.1], [4.0, 1.5], [3.6, 0.4], [3.2, -0.8], [2.5, -1.8], [1.5, -2.4], [0.01, -2.6]], g = new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r, h)), 40); paint(g, BARK_A, BARK_B, 0.35, 7);
     const p = g.attributes.position, c = g.attributes.color, D = new THREE.Color('#1c0f22'), LIP = new THREE.Color('#b08478'), k = new THREE.Color();
     for (let i = 0; i < p.count; i++) { const r = Math.hypot(p.getX(i), p.getZ(i)), h = p.getY(i); k.setRGB(c.getX(i), c.getY(i), c.getZ(i)); if (r < 4.1) k.lerp(D, Math.pow(clamp((1.8 - h) / 4, 0, 1), 0.55)); else k.lerp(LIP, clamp(1 - Math.abs(h - 2) / 1.2, 0, 1) * 0.5); c.setXYZ(i, k.r, k.g, k.b); }
     g.applyMatrix4(bm); parts.push(g); }

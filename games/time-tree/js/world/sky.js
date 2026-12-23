@@ -61,7 +61,7 @@ export const KEYS_END = [
   { h: 5.6,  zen: L('#3e5cb8'), hor: L('#ffb08c'), sunHaze: L('#ffc096'), sun: L('#ffc090'), sunK: 1.3,  sky: L('#a0b0e4'), gnd: L('#d4a898'), hemiK: 1.05, cLit: L('#ffd4b4'), cShade: L('#9490c8') },
   { h: 7.4,  zen: L('#2f80ea'), hor: L('#d4e8fa'), sunHaze: L('#fff0c8'), sun: L('#fff0d2'), sunK: 2.45, sky: L('#b0d4fa'), gnd: L('#cfd6dc'), hemiK: 1.3,  cLit: L('#ffffff', 1.05), cShade: L('#b8c8ee') },
   { h: 13,   zen: L('#4a68c0'), hor: L('#ffd0a0'), sunHaze: L('#ffe0b0'), sun: L('#ffe0b0'), sunK: 2.3,  sky: L('#b4b4ea'), gnd: L('#e0b8a4'), hemiK: 1.2,  cLit: L('#fff0dc'), cShade: L('#a8a0d4') },
-  { h: 18,   zen: L('#43419e'), hor: L('#ffb27c'), sunHaze: L('#ffc888'), sun: L('#ffb468'), sunK: 2.15, sky: L('#b6a0e0'), gnd: L('#eaa698'), hemiK: 1.28, cLit: L('#ffd2ae'), cShade: L('#9a7cc0') },
+  { h: 18,   zen: L('#34358f'), hor: L('#f98d5c'), sunHaze: L('#ff9c58'), sun: L('#ffad5e'), sunK: 2.0,  sky: L('#ac97dc'), gnd: L('#e09a8c'), hemiK: 1.18, cLit: L('#ffb48c'), cShade: L('#8a5c9c') },
   { h: 19,   zen: L('#2e2c84'), hor: L('#ff7e58'), sunHaze: L('#ff8c56'), sun: L('#ff7c4c'), sunK: 1.4,  sky: L('#9474c8'), gnd: L('#c47078'), hemiK: 1.08, cLit: L('#ff9e80'), cShade: L('#6e4e9e') },
   { h: 20,   zen: L('#151758'), hor: L('#b44c80'), sunHaze: L('#d86074'), sun: L('#ff6c5c'), sunK: 0.45, sky: L('#6e60bc'), gnd: L('#5e3e70'), hemiK: 0.92, cLit: L('#b06496'), cShade: L('#40306e') },
   { h: 21.6, zen: L('#0a0c34'), hor: L('#46306e'), sunHaze: L('#603878'), sun: L('#aab6ff'), sunK: 0.36, sky: L('#5e5cb8'), gnd: L('#43366e'), hemiK: 0.85, cLit: L('#6060a8'), cShade: L('#27255a') },
@@ -207,7 +207,7 @@ export class Sky {
     this.keys = keys;
     for (const im of this.clouds) for (const c of im.userData.list) c.y = c.y0 + (o.lift || 0);
     const f = o.fog || [0.00034, 0.0052, 0, 0.86]; U.uFog.value.set(f[0], f[1], f[2], f[3]);
-    this.hold = o.hold ?? null; this.sunAt = o.sunAt || null; this.big = o.big || null; this.still = !!o.still;
+    this.hold = o.hold ?? null; this.sunAt = o.sunAt || null; this.big = o.big || null; this.still = !!o.still; this.shape = o.clouds || null;
     this.apply();
   }
   // the colours at an hour (blended between the key moments)
@@ -232,7 +232,7 @@ export class Sky {
     this.u.zen.value.copy(S.zen); this.u.hor.value.copy(S.hor); this.u.gnd.value.copy(S.gnd).lerp(S.hor, 0.4); this.u.sunHaze.value.copy(S.sunHaze);
     this.u.sunC.value.copy(S.sun); this.u.sunD.value.copy(sd); this.u.moonD.value.copy(md);
     this.u.night.value = 1 - smooth(-0.15, 0.08, sd.y); this.u.sunVis.value = day;
-    const B = this.big && this.big(h); if (B) { this.u.big.value.set(B[0] * Math.PI / 180, B[1], B[2], B[3]); this.u.bigA.value.copy(S.sun).lerp(WHITE, 0.62); this.u.bigB.value.copy(S.sun).lerp(S.hor, 0.35); this.u.sunVis.value = 0; } else this.u.big.value.x = 0;
+    const B = this.big && this.big(h); if (B) { this.u.big.value.set(B[0] * Math.PI / 180, B[1], B[2], B[3]); this.u.bigA.value.copy(S.sun).lerp(WHITE, 0.42); this.u.bigB.value.copy(S.sun).lerp(S.hor, 0.55); this.u.sunVis.value = 0; } else this.u.big.value.x = 0;
     // the light comes from the moon at night
     const ld = day > 0.02 ? sd : md;
     this.lightDir = ld.clone();
@@ -265,13 +265,14 @@ export class Sky {
     this.sun.target.updateMatrixWorld();
     // clouds drift and wrap around the world
     const wx = this.still ? 0 : this.windDir.x * dt * 4, wz = this.still ? 0 : this.windDir.y * dt * 4;
+    const sh = this.shape;      // (some skies have clouds of another shape: [length, height, depth, which way they lie])
     for (const im of this.clouds) {
       const list = im.userData.list;
       for (let i = 0; i < list.length; i++) {
         const c = list[i]; c.x += wx * c.sp; c.z += wz * c.sp;
         if (c.x > 5200) c.x -= 10400; if (c.x < -5200) c.x += 10400; if (c.z > 5200) c.z -= 10400; if (c.z < -5200) c.z += 10400;
-        this.q.setFromAxisAngle(this.v.set(0, 1, 0), c.r);
-        this.m4.compose(this.v.set(c.x, c.y, c.z), this.q, this.sv.set(c.s, c.s * 0.62, c.s));
+        this.q.setFromAxisAngle(this.v.set(0, 1, 0), sh ? sh[3] + (c.r - Math.PI) * 0.06 : c.r);
+        this.m4.compose(this.v.set(c.x, c.y, c.z), this.q, (sh ? this.sv.set(c.s * sh[0], c.s * sh[1], c.s * sh[2]) : this.sv.set(c.s, c.s * 0.62, c.s)));
         im.setMatrixAt(i, this.m4);
       }
       im.instanceMatrix.needsUpdate = true;

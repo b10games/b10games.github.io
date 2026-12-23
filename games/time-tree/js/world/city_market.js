@@ -47,7 +47,7 @@ function signGeo(i, w, h) {
 
 // ---------- one stall, in its own frame (its front, the counter's side, looking down +z) ----------
 // kind: which sign and what is on show. Returns the solid parts, the glowing parts, the cloth and the sign.
-function stallParts(kind, col) {
+export function stallParts(kind, col) {
   const solid = [], glow = [], cloth = [], soft = [], R = Math.random;   // (soft: the tent's cloth, with little rim light so it stays dim inside)
   const wood = '#5a4a52', metal = '#3c3e4c';
   if (kind === 3) {
@@ -176,7 +176,7 @@ export function buildLumenRow(scene, cols) {
 }
 
 // a soft round puff of steam
-function puffTex() {
+export function puffTex() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
