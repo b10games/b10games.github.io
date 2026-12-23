@@ -4,7 +4,7 @@
 //   and one of them who still holds on to his. He lets it go, and it goes higher than all the others
 import { THREE, clamp, lerp, damp, smooth, lamp, rand } from '../core/engine.js';
 import { words, speak } from './film_words.js';
-import { roll, hero, camAt, clock, veil } from './homecoming.js';
+import { roll, hero, camAt, veil } from './homecoming.js';
 import { KeeperStars, glowMatOf } from '../world/keeper_stars.js';
 import { PAPER } from '../world/lanterns.js';
 import { aside, clean, armsOf, setArms, setLan } from './party_film.js';
@@ -31,7 +31,7 @@ export function letGo(app, party, next, H) {
   // (the light goes along the first row, and from there to those behind)
   const first = ROWS[0][1].map(r => r[0]).filter(id => C[id]); first.forEach((id, i) => { C[id].at = id === 'me' ? LIT : id === 'posy' ? ROW + 1.4 : ROW + (i - 1) * STEP; }); for (const c of list) if (c.row) c.at = ROW + 1.2 + (c.x - 146.5) * 0.42 + c.row * 0.75 + (c.i % 3) * 0.12;
   // the first ones in the air are the ones they hold
-  S.fill0 = true; party.fill(); list.forEach((c, i) => { if (c.id !== 'orin') { c.go = c.row * 0.16 + (c.i % 5) * 0.13 + (c.me ? 0.15 : 0.05); } });
+  party.fill(); list.forEach((c, i) => { if (c.id !== 'orin') { c.go = c.row * 0.16 + (c.i % 5) * 0.13 + (c.me ? 0.15 : 0.05); } });
   const aloft = () => {      // (now they are let go: from where the hands are)
     list.forEach((c, i) => { const k = i * 4; if (c.id === 'orin') { S.S.set([0, -500, 0, 9e8], k); return; } c.l.root.getWorldPosition(_p); S.S.set([_p.x, _p.y, _p.z, c.go], k); S.W[k] = 1.55 + (c.i % 4) * 0.2; S.W[k + 2] = 0; S.C.set([0, 0, 0], i * 3); const m = c.l.mat.uniforms.uCol.value; S.C.set([m.r, m.g, m.b], i * 3); });
     for (let i = list.length; i < party.hands; i++) { const k = i * 4, a = Math.random(); S.S[k] = 150 + (a < 0.5 ? rand(-13, 13) : rand(-4, 4)); S.S[k + 2] = a < 0.5 ? rand(895, 897) : rand(897, 912); S.S[k + 1] = party.at(S.S[k], S.S[k + 2]) + 1.3; S.S[k + 3] = rand(0.2, 2.6); }
@@ -55,7 +55,7 @@ export function letGo(app, party, next, H) {
     if (t < STARS) { const u = (t - HIGH) / (STARS - HIGH), cam = app.camera; cam.getWorldDirection(fw); side.set(-fw.z, 0, fw.x).normalize(); return out.copy(cam.position).addScaledVector(fw, 2.7 + u * 0.8).addScaledVector(side, lerp(-1.35, -0.75, u) + Math.sin(t * 0.9) * 0.05).add(_q.set(0, lerp(-0.85, 0.72, u) + Math.sin(t * 0.7) * 0.04, 0)); }
     const u = clamp((t - STARS) / (SEVEN - STARS), 0, 1), far = u < 0.4 ? lerp(3.1, 6.5, u / 0.4) : 6.5 * Math.pow(2400 / 6.5, Math.pow((u - 0.4) / 0.6, 1.25)), a = lerp(-14, KEEP7[0], smooth(0, 0.85, u)) * D2R, e = lerp(-2.5, KEEP7[1], Math.pow(u, 0.85)) * D2R; _q.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); return out.copy(eyeS).addScaledVector(_q, far);
   };
-  let was = -1, first7 = false; const lampAt = v3(0, 0, 0), lampK = { k: 0 };
+  const lampAt = v3(0, 0, 0);
   P.gaze = P.gaze || new THREE.Vector3(); P.pose = me.pose; app.sky.time = 20.9; app.sky.apply(); hero(app, me.x, me.z, PI, true); camAt(app, q(150.1, 1.06, 886.5), q(148.35, 0.74, 889.3), 44); veil('#1a1030', { out: 0.9 });
   T.gaze = null; party.byte.film = { at: q(157.6, 2.2, 888.4), yaw: PI, face: 'happy' };
 
@@ -137,7 +137,7 @@ export function letGo(app, party, next, H) {
       else if (t < HOLD) { const u = now; lampAt.set(150.5, g + 3.2 + u * 1.7, 888 - u * 0.4); k = (6.5 + u * 3.2) * (1 - smooth(6, 15, u) * 0.55); r = 24 + u * 3; }
       else if (t < HIGH) { if (or) { or.l.root.getWorldPosition(lampAt); lampAt.z -= 0.55; } k = t < LOOK ? 2.1 : t < FACE ? 1.7 : 1.9; r = 9; }
       if (k > 0) { const fl = 1 + Math.sin(t * 8.1) * 0.03 + Math.sin(t * 13) * 0.025; lamp(lampAt, r, '#ffb257', k * fl); }
-      if (P.gaze && t > HIGH) P.gaze.set(0, 0, 0); was = t;
+      if (P.gaze && t > HIGH) P.gaze.set(0, 0, 0);
     },
     onEnd: (skipped) => {
       for (const c of list) { if (c.v) { c.v.film = null; c.v.aside = false; if (c.v.tool) c.v.tool.visible = true; c.v.rig.talk = 0; } c.l.dispose(); const i = party.lights.indexOf(c.l); if (i >= 0) party.lights.splice(i, 1); }

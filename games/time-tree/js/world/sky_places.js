@@ -6,6 +6,7 @@
 import { THREE, worldMat, glowMat, blobGeo, tubeGeo, merge, tint, TAU, clamp, U, GLSL_COMMON } from '../core/engine.js';
 import { rng, smooth } from '../core/noise.js';
 import { paint, barkTrunk } from './landmarks.js';
+import { fitTrunk, fitRoot } from './bark.js';
 import { HeartGem } from './heart.js';
 import { glowMatOf } from './keeper_stars.js';
 import * as T from './sky_terrain.js';
@@ -62,12 +63,12 @@ export function buildYoungTree(scene, cols, x, z) {
     for (let i = 0; i <= 26; i++) { const t = i / 26, a = a0 + t * WIND, off = 2.8 * (1 - t) + 0.75 + part(t); tp.push([Math.cos(a) * off, -3 + t * 40, Math.sin(a) * off, 2.5 * (1 - t * 0.68) * (1 + 0.7 * Math.pow(1 - t, 5))]); }
     bark.push(paint(barkTrunk(tp, 30, 7, 0.24, 0.16, true), A, B, 0.22, s + 1)); stems.push(tp);
   }
-  cols.cyl(x, z, 5.4, gy - 4, gy + 40);
+  const stemG = bark.slice(), rootG = [], rough = cols.cyl(x, z, 5.4, gy - 4, gy + 40);      // (a rough shape for now, see walls() below)
   // roots spreading over the hilltop
   for (let i = 0; i < 9; i++) {
     const a = i / 9 * TAU + R() * 0.4, L = 13 + R() * 12, pts = [];
     for (let k = 0; k <= 6; k++) { const t = k / 6, d = 3 + t * L, px = Math.cos(a + t * 0.3) * d, pz = Math.sin(a + t * 0.3) * d; pts.push([px, gyAt(x + px, z + pz) - gy - 0.6 + 2.4 * Math.pow(1 - t, 2), pz, 1.9 * (1 - t) + 0.35]); }
-    bark.push(paint(tubeGeo(pts, 8), A, B, 0.3, i + 5));
+    const g = tubeGeo(pts, 8); bark.push(paint(g, A, B, 0.3, i + 5)); rootG.push([g, pts]);
   }
   // branches up and out, each ending in a cloud of young leaves
   const tips = [];
@@ -99,8 +100,10 @@ export function buildYoungTree(scene, cols, x, z) {
   // the Heart: still beating in Year 0, between the three stems
   const gem = new HeartGem(), heart = gem.root; heart.position.set(x, gy + 16, z); scene.add(heart);
   const halo = new THREE.Sprite(glowMatOf(0.95, 1.05, 0.42)); halo.position.copy(heart.position); halo.scale.setScalar(15); scene.add(halo); let t0 = 0;
+  // walls that fit the bark (when the whole world has its place)
+  const walls = (cols, ground) => { rough.off = true; let n = fitTrunk(cols, stemG, [x, gy, z], () => [0, 0], { from: -2.9, low: 9, top: 36.5, thin: 1.4, thick: 4 }); for (const [g, pts] of rootG) n += fitRoot(cols, g, pts, [x, gy, z], ground, { seg: 8 }); return n; };
   return {
-    x, z, gy, crown, gem, heart, halo, veinMat, leafM, goldM, barkM, veinM, top: gy + 52, calm: false, asleep: false,
+    walls, x, z, gy, crown, gem, heart, halo, veinMat, leafM, goldM, barkM, veinM, top: gy + 52, calm: false, asleep: false,
     parts: [barkM, leafM, goldM, veinM, heart, halo],
     grow: growing(barkM, veinM, [[leafM, tufts[0]], [goldM, tufts[1]]]),
     update(t) {

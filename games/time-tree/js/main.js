@@ -1,7 +1,7 @@
 // TIME TREE: The Stolen Heart. The app: the renderer, the main loop, loading an era, the title screen and
 // (for now) a free-flying camera to look around the world. The hero, fighting, the village, quests and the
 // rest are added on top of this.
-import { THREE, QUALITY, defaultQuality, createRenderer, U, clamp, damp, lerp, smooth, dampAngle, bus, lampOff } from './core/engine.js';
+import { THREE, QUALITY, defaultQuality, createRenderer, U, clamp, damp, lerp, smooth, dampAngle, bus, lamp, lampOff } from './core/engine.js';
 import { Post } from './core/post.js';
 import { Input } from './core/input.js';
 import { Sky, KEYS_FOREST, KEYS_SKY, KEYS_CITY, KEYS_END } from './world/sky.js';
@@ -29,6 +29,7 @@ import { Riding } from './actors/riding.js';
 import { Gear } from './game/gear.js';
 import { Chests } from './game/chests.js';
 import { Gather, Carriers } from './game/gather.js';
+import { WayBack } from './game/wake.js';
 import { Rests } from './game/rests.js';
 import { Deliveries } from './game/deliveries.js';
 import { hookArmsTalk } from './game/arms_story.js';
@@ -128,6 +129,7 @@ class App {
     this.combat = new Combat(this);
     this.spawner = new Spawner(this, CAMPS);
     this.hud = new HUD(this); this.hud.setEra(this.era);
+    this.wayBack = new WayBack(this);
     this.town = new Town(this, this.era.village);
     this.quests = new Quests(this);
     this.dialogue = new Dialogue(this);
@@ -353,18 +355,21 @@ class App {
       else this.hud.pop(document.getElementById('hR'), 'shake');
     }
     if (P.healT > 0) { const k = Math.min(P.healT, dt) / 0.9 * 45; P.hp = Math.min(P.maxHp, P.hp + k); P.healT -= dt; if (Math.random() < dt * 20) this.fx.one('heal', P.pos.x + (Math.random() - 0.5) * 0.8, P.pos.y + Math.random() * 1.2, P.pos.z + (Math.random() - 0.5) * 0.8, 0, 1.2, 0, { life: 0.8 }); }
-    // knocked out: fade to black, wake up in Mossbrook (or at the last shrine) with full health
+    // Sprig's leaf glows softly in the dark
+    this.leafK = damp(this.leafK || 0, this.sky.night, 2, dt); if (this.leafK > 0.03) lamp({ x: P.pos.x, y: P.pos.y + 2.1, z: P.pos.z }, 12, '#d2eeb8', 1.1 * this.leafK);
+    // knocked out: fade to black and wake up not far away with full health (wake.js)
+    this.wayBack.update(dt);
     if (P.mode === 'ko') {
       this.koT = (this.koT || 0) + dt;
       if (this.koT > 1.5 && !this.koFade) { this.koFade = true; document.getElementById('fade').style.opacity = 1; }
       if (this.koT > 2.4) {
         // (whoever loses a weapon's trial wakes up beside it)
-        const cp = this.prog.checkpoint, ks = this.koSpot, sp = ks || (cp && (cp.era || 'forest') === this.era.id ? cp : this.era.spawn); this.koSpot = null;
+        const sp = this.koSpot || this.wayBack.spot(); this.koSpot = null;
         this.combat.clear(); this.spawner.reset(); this.boss.reset();
-        P.place(sp.x, sp.z, sp.a ?? 0); P.hp = P.maxHp; P.st = P.maxSt; P.mode = 'ground'; P.iframes = 2;
+        P.place(sp.x, sp.z, sp.a ?? 0, sp.y); P.hp = P.maxHp; P.st = P.maxSt; P.mode = 'ground'; P.iframes = 2;
         this.cam.snap(P.pos, P.yaw + Math.PI);
         this.koT = 0; this.koFade = false; document.getElementById('fade').style.opacity = 0;
-        if (ks) this.hud.toast(ks.text, '#ffd66b'); else this.hud.toast('Sprig woke up ' + (sp.harp ? 'by <b>' + sp.name.replace(/^The /, 'the ') + '</b>' : sp.name ? 'at the shrine in <b>' + sp.name + '</b>' : this.era.id === 'forest' ? 'in <b>Mossbrook</b>' : 'by <b>' + this.era.home + '</b>'), '#ffd66b'); this.bus.emit('wake');
+        this.hud.toast(sp.text, '#ffd66b'); this.wayBack.woke(sp); this.bus.emit('wake');
       }
     }
     // the map uncovers what Sprig has seen

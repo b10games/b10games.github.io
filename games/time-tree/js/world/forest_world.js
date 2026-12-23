@@ -140,6 +140,8 @@ export class ForestEra {
     const sp = new THREE.Vector3(this.spawn.x, 0, this.spawn.z);
     await this.flora.prebuild(sp, p => progress(0.36 + p * 0.5, 'Planting the forest'));
     this.grass = new Grass(scene, T, rules, cfg);
+    // (everything has its place now: walls that follow the bark of the great trees)
+    for (const t of [this.tree, ...this.spires]) t.walls(cols, gy);
     progress(0.9, 'Waking the fireflies');
     // the Gloom
     this.activate();

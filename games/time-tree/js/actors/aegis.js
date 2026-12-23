@@ -49,7 +49,7 @@ export class Aegis {
     const S = era.stadium; this.c = new V(S.x, era.groundAt(S.x, S.z), S.z); this.gy = this.c.y;
     // where it sleeps under the field (and rises), between the relay in the middle and the stands
     this.home = new V(S.x + Math.cos(0.9) * 20, this.gy, S.z + Math.sin(0.9) * 20);
-    this.name = 'AEGIS'; this.title = 'Guardian of Neon City'; this.kind = 'boss';
+    this.id = 'aegis'; this.name = 'AEGIS'; this.title = 'Guardian of Neon City'; this.kind = 'boss';
     this.maxHp = HP; this.hp = HP; this.r = BODY_R; this.top = 5; this.K = { dmg: ATTACK.mine, name: 'AEGIS', elite: true };
     this.pos = this.home.clone(); this.vel = new V(); this.alt = 0; this.yaw = Math.atan2(this.c.x - this.home.x, this.c.z - this.home.z);
     this.state = 'dormant'; this.st = 0; this.t = 0; this.alive = true; this.awake = false; this.phase = 1; this.cool = 2;

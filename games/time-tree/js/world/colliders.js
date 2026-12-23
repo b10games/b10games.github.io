@@ -1,6 +1,9 @@
 // What the player bumps into and stands on besides the ground: upright cylinders (trunks, pillars, stones,
 // shelf-fungus steps up the giant trees) and boxes that can be turned (walls, houses, platforms). Their top
 // faces can be walked on. Kept in a coarse grid so only nearby shapes are checked.
+// A cylinder can have a rim: its edge in every direction (a grooved trunk: world/bark.js), and a slope (sx, sz): a top
+// that is not level, so that a row of them makes a ramp (a great root).
+import { edgeOf } from './bark.js';
 const CELL = 32;
 export class Colliders {
   constructor() { this.grid = new Map(); this.all = []; this.dyn = []; }
@@ -28,15 +31,18 @@ export class Colliders {
   local(c, x, z) { const dx = x - c.x, dz = z - c.z; return [dx * c.cs + dz * c.sn, -dx * c.sn + dz * c.cs]; }
   // is (x, z) over the top of this shape (with an extra margin)?
   over(c, x, z, m = 0) {
-    if (c.kind === 'cyl') return Math.hypot(x - c.x, z - c.z) < c.r + m;
+    if (c.kind === 'cyl') { const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz); return d < c.r + m && (!c.rim || d < edgeOf(c.rim, dx, dz) + m); }
     const [lx, lz] = this.local(c, x, z); return Math.abs(lx) < c.hx + m && Math.abs(lz) < c.hz + m;
   }
+  // the height of the top at (x, z)
+  topAt(c, x, z) { if (c.sx === undefined) return c.y1; const m = Math.hypot(c.sx, c.sz) * (c.r + 0.5), h = c.sx * (x - c.x) + c.sz * (z - c.z); return c.y1 + Math.max(-m, Math.min(m, h)); }
   // push a circle (radius r, standing from y0 to y1) out of a shape; returns the push or null
   push(c, x, z, r, y0, y1) {
-    if (y1 <= c.y0 || y0 >= c.y1 - 0.05) return null;
+    if (y1 <= c.y0 || y0 >= (c.sx === undefined ? c.y1 : this.topAt(c, x, z)) - 0.05) return null;
     if (c.kind === 'cyl') {
-      const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), m = c.r + r;
+      const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz); let m = c.r + r;
       if (d >= m) return null;
+      if (c.rim) { m = edgeOf(c.rim, dx, dz) + r; if (d >= m) return null; }
       if (d < 1e-5) return [m, 0];
       return [dx / d * (m - d), dz / d * (m - d)];
     }

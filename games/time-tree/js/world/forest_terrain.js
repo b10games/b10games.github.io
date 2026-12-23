@@ -182,9 +182,10 @@ export function height(x, z) {
     if (n && n.d < 14) { const k = smooth(14, ROAD_W, n.d); h = lerp(h, roadY(R, n), k * 0.75); }
   }
   // small bumps everywhere (except on water)
-  // (none under the Keepers' tower, whose floor lies level with the ground, and none under the cobbles of Mossbrook's square)
-  const kx = x - P.keep.x, kz = z - P.keep.z, kd = kx * kx + kz * kz, qx = x - P.village.x, qz = z - P.village.z, qd = qx * qx + qz * qz;
-  h += (N3(x / 23, z / 23) * 0.55 + N6(x / 7.3, z / 7.3) * 0.18) * (kd < 900 ? smooth(11, 28, Math.sqrt(kd)) : qd < 1024 ? smooth(15.5, 31, Math.sqrt(qd)) : 1);
+  // (none under the Keepers' tower, whose floor lies level with the ground, none under the cobbles of Mossbrook's
+  // square and none in the Antler Ring, where the guardian's warnings are drawn on the floor)
+  const kx = x - P.keep.x, kz = z - P.keep.z, kd = kx * kx + kz * kz, qx = x - P.village.x, qz = z - P.village.z, qd = qx * qx + qz * qz, ax = x - P.arena.x, az = z - P.arena.z, ad = ax * ax + az * az;
+  h += (N3(x / 23, z / 23) * 0.55 + N6(x / 7.3, z / 7.3) * 0.18) * (kd < 900 ? smooth(11, 28, Math.sqrt(kd)) : qd < 1024 ? smooth(15.5, 31, Math.sqrt(qd)) : ad < 5184 ? smooth(50, 72, Math.sqrt(ad)) : 1);
   return h;
 }
 // the ground before roads are laid and small bumps added

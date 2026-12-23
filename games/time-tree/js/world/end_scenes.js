@@ -10,6 +10,7 @@ import { Moment, Bits, ACT, kf, facing, decal, canvasTex } from './end_moments.j
 import { PARTS } from './village.js';
 import { stallParts, puffTex } from './city_market.js';
 import { flyingKite, hatOf } from '../actors/npc.js';
+import { RIBBON } from '../actors/ribbonwear.js';
 import { Kit } from './rest_props.js';
 import { endSun } from './sky.js';
 
@@ -195,7 +196,9 @@ export function kiteMoment(scene, cols, app) {
     b.yaw = turn(b.yaw, facing(O0.x, O0.z, 2, 9), (t - 5.4) / 0.5); if (f > 0) { const s = Math.sin(t * 15), r = t < 8.4 ? Math.sin(t * 7) * 0.12 : 0; return { ...b, face: 'laugh', rx: -1.45 * f, rz: r * f, y: 0.3 * f + Math.sin(f * PI) * 0.22, f0: [-0.15, 0.14, 0.14 + s * 0.17], f1: [0.15, 0.14, 0.14 - s * 0.17], h0: [-0.18, 0.46, 0.42], h1: [0.2, 0.48, 0.42] }; }
     b.yaw = turn(b.yaw, facing(O0.x, O0.z, ...M.guest), (t - 8.9) / 0.4); return { ...b, ...ACT.wave(t, 2), face: 'laugh' };
   }, { id: 'orin', seed: 23 });
-  { const B = '#3f8fe8', g = new THREE.Group(), b = new THREE.Group(); g.add(solid([bit(new THREE.TorusGeometry(0.352, 0.03, 6, 28), B, 0, -0.105, 0, PI / 2)])); b.add(solid([...[-1, 1].flatMap(s => [bit(sph(0.1, 10, 8), B, s * 0.11, 0.035, 0, 0, 0, s * 0.35, 1.05, 0.62, 0.42), tint(tubeGeo([[s * 0.02, 0, 0, 0.016], [s * 0.06, -0.1, 0.03, 0.03], [s * 0.1, -0.22, 0.05, 0.028]], 5), B)]), bit(sph(0.042, 8, 6), '#2f78d0', 0, 0.01, 0.025)])); b.position.set(0.3, -0.1, 0.215); b.rotation.set(-0.12, 0.95, 0); g.add(b); orin.rig.headSlot.add(g); }   // (his blue ribbon, in one piece)
+  // (his blue ribbon, in one piece: round the brow, knotted at the side, its two ends out on the wind)
+  { const end = (len, w, up, ph) => { const P = [], N = 10; let x = 0.352, y = -0.06, z = -0.03; const q = []; for (let i = 0; i <= N; i++) { const u = i / N, a = Math.sin(u * 6.2 + ph) * 0.5 * (0.35 + u); q.push([x, y, z, w * 0.5 * (i ? 1 : 0.6)]); const l = len / N; x += l * 0.82; y += l * (up - u * 0.25 + a); z -= l * 0.35; } for (let i = 0; i < N; i++) { const [a, b] = [q[i], q[i + 1]]; P.push(a[0], a[1] + a[3], a[2], a[0], a[1] - a[3], a[2], b[0], b[1] + b[3], b[2], b[0], b[1] + b[3], b[2], a[0], a[1] - a[3], a[2], b[0], b[1] - b[3], b[2]); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return tint(g, RIBBON); };
+    const band = new THREE.LatheGeometry([[0.358, -0.088], [0.34, -0.054], [0.319, -0.022]].map(([r, y]) => new THREE.Vector2(r, y)), 30); orin.rig.headSlot.add(solid([bit(band, RIBBON), bit(sph(0.033, 10, 8), RIBBON, 0.347, -0.06, -0.03, 0, 0, 0, 1, 1.25, 1), end(0.46, 0.06, 0.3, 0.4), end(0.38, 0.06, -0.15, 2.1)])); }
   // the sheep
   const sh = M.thing(sheep(), (t, dt, o) => {
     const k = smooth(3.45, 4.5, t), u = clamp((t - 11.7) / 1.0, 0, 1), x = lerp(S0.x, L0.x + 0.72, k), z = lerp(S0.z, L0.z + 0.28, k), go = t > 3.45 && t < 4.5, w = go ? Math.sin(t * 17) : 0, y1 = facing(S0.x, S0.z, L0.x, L0.z), sh_ = smooth(2.45, 2.6, t) * (1 - smooth(3.1, 3.3, t));

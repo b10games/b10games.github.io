@@ -3,7 +3,7 @@
 // does), and what is on it is not an end (pageFilm). Then he can say the word he never could, six times (goodbyeFilm), and
 // the two of them sit on the shore by the Last Door and watch the sun go down for the first time (sunsetFilm). What
 // happens after that is homecoming.js.
-import { THREE, clamp, lerp, damp, smooth, rand, lamp } from '../core/engine.js';
+import { THREE, clamp, lerp, damp, smooth, rand, lamp, TAU } from '../core/engine.js';
 import { Cinema } from './cinema.js';
 import * as T from '../world/end_terrain.js';
 import { OldOrin, OLD } from '../actors/orin_old.js';
@@ -51,7 +51,8 @@ export class Ending {
   get target() {
     const K = this.K; if (!this.O || this.app.state !== 'play') return null;
     if (this.db < 2.3) { const w = this.wp || (this.wp = { id: 'lastpage', name: 'the last page', verb: 'Turn', pos: new V(), use: () => this.pageFilm() }); w.pos.copy(this.bk(0.4, 0.3, 0)); return w; }
-    if (this.dO < 3) { const w = this.who || (this.who = { id: 'endorin', name: 'Orin', pos: new V(), cam: () => [v3(this.O.pos.x + 1.0, this.O.pos.y + 1.05, this.O.pos.z + 2.5), v3(this.O.pos.x - 0.15, this.O.pos.y + 0.7, this.O.pos.z)] }); w.pos.copy(this.O.pos); return w; }
+    // (the camera looks past Sprig, from the side where his face is)
+    if (this.dO < 3) { const w = this.who || (this.who = { id: 'endorin', name: 'Orin', pos: new V(), cam: g => { const o = this.O.pos, a = Math.atan2(g.player.pos.x - o.x, g.player.pos.z - o.z), b = a + (Math.sin(a) > 0.05 ? -0.8 : 0.8), l = a + (Math.sin(a) > 0.05 ? -0.8 : 0.8) * 0.12; return [v3(o.x + Math.sin(b) * 2.25, o.y + 1.12, o.z + Math.cos(b) * 2.25), v3(o.x + Math.sin(l) * 0.3, o.y + 0.7, o.z + Math.cos(l) * 0.3)]; } }); w.pos.copy(this.O.pos); return w; }
     return null;
   }
 
