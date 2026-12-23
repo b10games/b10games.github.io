@@ -40,6 +40,8 @@ export const STATS = {
   glitch: { name: 'Glitch resistance', unit: '%', roll: [4, 8], era: 'city' }
 };
 export const RES_OF = { forest: 'gloom', sky: 'storm', city: 'glitch' };
+// (at the end of time all the ages come together: the one that Sprig is best protected against is the one that counts)
+export const resOf = (t, era) => RES_OF[era] || ['gloom', 'storm', 'glitch'].reduce((a, b) => ((t[b] || 0) > (t[a] || 0) ? b : a));
 export const fmtStat = (k, v) => (STATS[k].unit === '%' && STATS[k].era ? v + '% ' : '+' + v + STATS[k].unit + ' ') + STATS[k].name.toLowerCase();
 
 // ---------- the sets ----------
@@ -151,7 +153,7 @@ export function totals(S) {
   return t;
 }
 // how much of a blow gets through
-export function damageK(t, era) { const res = t[RES_OF[era]] || 0; return (100 / (100 + 1.6 * t.armor)) * (1 - res / 100); }
+export function damageK(t, era) { const res = t[resOf(t, era)] || 0; return (100 / (100 + 1.6 * t.armor)) * (1 - res / 100); }
 
 // ---------- fusion ----------
 // ids: the picked pieces, the base first. Returns what would happen (and why not, when it cannot).

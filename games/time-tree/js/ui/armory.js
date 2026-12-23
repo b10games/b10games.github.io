@@ -69,7 +69,7 @@ export class Armory {
   }
   renderStats() {
     const t = A.totals(this.S), era = this.app.era ? this.app.era.id : 'forest', P = this.app.player;
-    const took = Math.round((1 - A.damageK(t, era)) * 100), res = A.RES_OF[era];
+    const took = Math.round((1 - A.damageK(t, era)) * 100), res = A.resOf(t, era);
     const row = (n, v, hi) => `<div class="${hi ? 'hi' : ''}"><span>${n}</span><b>${v}</b></div>`;
     const bon = [];
     for (const id in t.sets) { const n = t.sets[id], D = A.SETS[id]; if (n >= 2) bon.push(D.two.text); if (n >= 4) bon.push(D.four.text); }
@@ -77,7 +77,7 @@ export class Armory {
       ${row('Armour', t.armor, t.armor > 0)}${row('Damage taken', took ? '−' + took + '%' : 'full', took > 0)}
       ${row('Health', P ? Math.round(P.maxHp) : 100, t.hp > 0)}${row('Stamina', 100 + t.st, t.st > 0)}
       ${row('Attack', '+' + t.atk + '%', t.atk > 0)}${row('Speed', '+' + t.spd + '%', t.spd > 0)}
-      ${row(A.STATS[res].name, t[res] + '%', t[res] > 0)}</div>
+      ${row(A.STATS[res].name, (t[res] || 0) + '%', t[res] > 0)}</div>${era === 'end' ? '<p class="arHint">All ages meet at the end of time: your best resistance is the one that counts here.</p>' : ''}
       ${bon.length ? `<div class="arBonus"><small>Set bonuses</small>${bon.map(b => `<p>✦ ${esc(b)}</p>`).join('')}</div>` : '<p class="arHint">Wear two pieces of one set to wake its bonus, four for its best.</p>'}`;
   }
   list() {

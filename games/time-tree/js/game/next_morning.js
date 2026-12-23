@@ -62,7 +62,7 @@ export class OrinAtHome {
   hush() { const w = this.word; this.word = null; if (w && w.on && !this.app.director) $('caption').classList.remove('on'); this.talk.t = 0; }
   // ---------- sitting there ----------
   sitDown() {
-    const app = this.app, P = app.player, C = app.cam, q = this.ch(...SEAT); app.hud.prompt(null); this.seat = { t: 0, line: 5, yaw: this.sit.a - 0.42, pitch: 0.13, idle: 0, r: 5.0, from: app.camera.position.clone(), said: [] }; P.place(q.x, q.z, this.sit.a, q.y); P.lock = 1; P.pose = SIT(); app.bus.emit('sitDown', { p: q }); app.hud.root.classList.add('sit'); this.arm(false); this.E.portal.setOpen(false);
+    const app = this.app, P = app.player, C = app.cam, q = this.ch(...SEAT); app.hud.prompt(null); this.seat = { t: 0, line: this.F.sitTip ? 5 : 9, yaw: this.sit.a - 0.42, pitch: 0.13, idle: 0, r: 5.0, from: app.camera.position.clone(), said: [] }; P.place(q.x, q.z, this.sit.a, q.y); P.lock = 1; P.pose = SIT(); app.bus.emit('sitDown', { p: q }); app.hud.root.classList.add('sit'); this.arm(false); this.E.portal.setOpen(false);
     C.over = (dt, I) => this.look(dt, I); if (!this.F.sitTip) { this.F.sitTip = 1; setTimeout(() => { if (this.seat) app.hud.toast('Look around with the <b>mouse</b> · <b>W A S D</b> to get up', '#ffd9a0'); }, 1800); }
   }
   standUp(quiet) {

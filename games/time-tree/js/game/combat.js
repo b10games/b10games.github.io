@@ -165,7 +165,7 @@ export class Combat {
       else if (I.pressed('KeyQ') && this.cd.special <= 0 && P.ground) this.start('special');
       else if (I.pressed('KeyQ') && this.cd.special > 0) g.bus.emit('notReady', { kind: 'special' });
     }
-    P.action = this.act; P.pose = this.act ? this.act.pose : null;
+    P.action = this.act; P.pose = this.act ? this.act.pose : P.lock ? P.pose : null;      // (whoever holds Sprig still also says how Sprig sits)
   }
   // (only the Sproutblade has to be woken by Bramble first)
   get locked() { return this.arm.id === 'sproutblade' && !this.g.prog.flags.bramble; }

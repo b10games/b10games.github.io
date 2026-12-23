@@ -62,6 +62,8 @@ export function hookFinale(A, on, app) {
     if (A.saying && film !== app.director) hush(A);      // (a film that is skipped takes its words with it)
     t -= dt; if (t > 0) return; t = 1; const g = app.prog, E = g && g.end; if (app.era && (app.era.id === 'end' || (E && E.done && (!g.flags.homecoming || g.flags.lanternNight)))) A.need('finale');
   });
+  // (and on the way there, so that they are ready when the Door opens)
+  on('timeTravel', e => { if (e.to !== 'end') return; const E = app.prog && app.prog.end; for (const n of E && E.done ? ['finale', 'end'] : ['end', 'finale']) A.need(n); });
   // what somebody says in a film
   on('filmSays', e => { film = app.director; babble(A, e); });
   on('knotKnows', () => play('knotKnows')); on('kingUnwrites', e => play('kingUnwrites', wide(e.p))); on('cloakFalls', e => play('cloakFalls', wide(e.p, 1, 0.85))); on('twig', e => play('twig', { ...wide(e.p, 0.9), v: (e.i || 0) % 4 }));
