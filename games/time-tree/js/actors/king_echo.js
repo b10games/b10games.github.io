@@ -50,7 +50,7 @@ export const POSES = {
 export class Guest {
   constructor(kind, m, scene) {
     this.kind = kind; this.m = m; this.root = m.root; this.root.rotation.order = 'YXZ'; scene.add(m.root); this.ink = inkMat(); this.eye = new THREE.MeshBasicMaterial({ color: new THREE.Color('#d08cff').multiplyScalar(2.8), fog: false }); const M = m.mats, eyes = new Set([M.eye, M.iris, M.core, M.light].filter(Boolean));
-    this.L = []; m.root.traverse(o => { if (o.isMesh && o.material) this.L.push([o, o.material, eyes.has(o.material)]); }); this.def = kind === 'stag' ? { ...STAG } : { ...m.a }; this.w = { ...this.def }; this.use = null; this.as = 'friend'; this.k = 1; this.kW = 1; this.hot = 0; this.pos = new V(); this.yaw = 0; this.rate = 7; this.root.visible = false;
+    this.L = []; m.root.traverse(o => { if (o.isMesh && o.material) this.L.push([o, o.material, eyes.has(o.material)]); }); this.def = kind === 'stag' ? { ...STAG } : { ...m.a }; this.w = { ...this.def }; this.use = null; this.as = ''; this.k = 1; this.kW = 1; this.hot = 0; this.pos = new V(); this.yaw = 0; this.rate = 7; this.root.visible = false; this.wear('friend');
   }
   // its own colours, or ink ('echo')
   wear(as) {
@@ -163,9 +163,9 @@ export class Friends {
   }
   // two beats of her wings, and there is not a word left on the floor
   bird(c, dt) {
-    const K = this.K, g = this.G.bird, app = K.app, C = K.C; if (!c.s) { c.s = 'in'; const cy = app.cam.yaw; c.a = cy; g.show(true); g.use = 'friend'; g.pose('glide', null, true); c.p0 = new V(C.x + Math.sin(cy + 0.5) * 70, K.gy + 34, C.z + Math.cos(cy + 0.5) * 70); c.p1 = new V(C.x + Math.sin(cy) * 13, K.gy + 8.5, C.z + Math.cos(cy) * 13); }
-    const T = 1.2, D = 1.7; if (c.t < T) { const k = 1 - Math.pow(1 - c.t / T, 2); g.pos.lerpVectors(c.p0, c.p1, k); g.yaw = Math.atan2(C.x - g.pos.x, C.z - g.pos.z); g.pose(c.t > T - 0.45 ? 'beat' : 'glide'); }
-    else if (c.t < T + D) { g.pose('beat'); g.pos.y = c.p1.y + Math.sin((c.t - T) * 5) * 0.8; g.yaw = Math.atan2(C.x - g.pos.x, C.z - g.pos.z); const w = c.t - T; if (Math.floor(w / 0.75) + 1 > c.n && c.n < 2) { c.n++; this.gust(g, c.n); } }
+    const K = this.K, g = this.G.bird, app = K.app, C = K.C; if (!c.s) { c.s = 'in'; const P = app.player.pos, cy = app.cam.yaw + PI, fx = Math.sin(cy), fz = Math.cos(cy), sd = Math.random() < 0.5 ? 1 : -1, at = (f, s, y) => new V(P.x + fx * f + fz * s * sd, K.gy + y, P.z + fz * f - fx * s * sd); g.show(true); g.use = 'friend'; g.pose('glide', null, true); c.p0 = at(-24, 62, 36); c.p1 = at(9.5, 9, 4.4); }
+    const T = 1.2, D = 1.7; if (c.t < T) { const k = 1 - Math.pow(1 - c.t / T, 2); g.pos.lerpVectors(c.p0, c.p1, k); g.yaw = Math.atan2(K.pos.x - g.pos.x, K.pos.z - g.pos.z); g.pose(c.t > T - 0.45 ? 'beat' : 'glide'); }
+    else if (c.t < T + D) { g.pose('beat'); g.pos.y = c.p1.y + Math.sin((c.t - T) * 5) * 0.8; g.yaw = Math.atan2(K.pos.x - g.pos.x, K.pos.z - g.pos.z); const w = c.t - T; if (Math.floor(w / 0.75) + 1 > c.n && c.n < 2) { c.n++; this.gust(g, c.n); } }
     else { g.pose('fly', { rate: 6, flap: 1 }); const k = c.t - T - D; g.pos.y += dt * (6 + k * 26); g.pos.x += Math.sin(g.yaw) * dt * k * 40; g.pos.z += Math.cos(g.yaw) * dt * k * 40; if (k > 1.7) this.done(g); }
   }
   gust(g, n) {
@@ -174,7 +174,7 @@ export class Friends {
   }
   // down like a stone, and nothing gets past its shield
   machine(c, dt) {
-    const K = this.K, g = this.G.machine, app = K.app, P = app.player, T = 0.75, D = 6; if (!c.s) { c.s = 'fall'; const a = app.cam.yaw + (Math.random() < 0.5 ? 1 : -1) * 1.15; c.x = P.pos.x; c.z = P.pos.z; let x = c.x + Math.sin(a) * 6.6, z = c.z + Math.cos(a) * 6.6; const d = Math.hypot(x - K.C.x, z - K.C.z); if (d > 28) { x = c.x * 2 - x; z = c.z * 2 - z; } g.show(true); g.use = 'friend'; g.pose('fall', null, true); g.at(x, K.gy + 45, z, K.toP + PI); }
+    const K = this.K, g = this.G.machine, app = K.app, P = app.player, T = 0.75, D = 6; if (!c.s) { c.s = 'fall'; const a = app.cam.yaw + PI + (Math.random() < 0.5 ? 1 : -1) * 0.8; c.x = P.pos.x; c.z = P.pos.z; let x = c.x + Math.sin(a) * 6.6, z = c.z + Math.cos(a) * 6.6; const d = Math.hypot(x - K.C.x, z - K.C.z); if (d > 28) { x = c.x * 2 - x; z = c.z * 2 - z; } g.show(true); g.use = 'friend'; g.pose('fall', null, true); g.at(x, K.gy + 45, z, K.toP + PI); }
     if (c.t < T) { g.pos.y = K.gy + 45 * Math.pow(1 - c.t / T, 1.4); g.yaw = Math.atan2(K.pos.x - g.pos.x, K.pos.z - g.pos.z); }
     else if (c.t < T + D) {
       if (c.s === 'fall') { c.s = 'guard'; g.pos.y = K.gy; g.pose('guard'); app.cam.shake(0.45); app.combat.sfx.ring(g.pos.x, K.gy + 0.1, g.pos.z, { r: 8, color: '#5af0ff', life: 0.5 }); app.fx.ring('dust', g.pos.x, K.gy + 0.2, g.pos.z, 2, 24, 9, { vy: 0.8 }); const L = this.domeL = app.combat.sfx.dome(5.4, '#46d8ff'); L.m.position.set(c.x, K.gy - 0.2, c.z); L.m.scale.setScalar(0.1); app.bus.emit('kingFriend', { k: 'machine', s: 'land', p: g.pos }); for (const e of app.combat.near(c.x, c.z, 6)) if (e.kind !== 'boss') e.hit(90, null, { knock: 6, stagger: 100 }); }
@@ -184,7 +184,7 @@ export class Friends {
   }
   // a long breath of cloud, and he can hardly find his place on the page
   dragon(c, dt) {
-    const K = this.K, n = this.nim, app = K.app, a = c.a ?? (c.a = app.cam.yaw + (Math.random() < 0.5 ? 1 : -1) * 1.25), C = K.pos; if (!c.s) { c.s = 'in'; n.m.root.visible = true; const p = (r, h, d = 0) => new V(C.x + Math.sin(a + d) * r, K.gy + h, C.z + Math.cos(a + d) * r); const P0 = p(80, 40), P1 = p(38, 16), P2 = p(16, 6), P3 = p(11, 6.5); n.place(P0.x, P0.y, P0.z, a + PI); n.fly([P0, P1, P2, P3], { dur: 1.7, ease: 1.6, yaw: a + PI, state: 'help' }); n.voice('call'); }
+    const K = this.K, n = this.nim, app = K.app, a = c.a ?? (c.a = app.cam.yaw + PI + (Math.random() < 0.5 ? 1 : -1) * 0.85), C = K.pos; if (!c.s) { c.s = 'in'; n.m.root.visible = true; const p = (r, h, d = 0) => new V(C.x + Math.sin(a + d) * r, K.gy + h, C.z + Math.cos(a + d) * r); const P0 = p(80, 40), P1 = p(38, 16), P2 = p(16, 6), P3 = p(11, 6.5); n.place(P0.x, P0.y, P0.z, a + PI); n.fly([P0, P1, P2, P3], { dur: 1.7, ease: 1.6, yaw: a + PI, state: 'help' }); n.voice('call'); }
     if (c.s === 'in' && !n.path) { c.s = 'blow'; c.b = 0; n.voice('roar'); app.bus.emit('kingFriend', { k: 'dragon', s: 'blow', p: n.pos }); n.brain = q => { n.yaw = Math.atan2(K.pos.x - n.pos.x, K.pos.z - n.pos.z); n.flightPose ? n.flightPose(q, { spd: 3, pit: 0, yawRate: 0, hover: 1, flare: 0, up: 0 }) : 0; n.k.jaw = 1; }; }
     if (c.s === 'blow') { c.b += dt; const m = n.m.mouth(_a), to = K.aimAt; for (let i = 0; i < 4; i++) { _b.subVectors(to, m).normalize().multiplyScalar(rand(20, 28)); app.fx.one(i % 3 ? 'mist' : 'gold', m.x, m.y, m.z, _b.x + rand(-3, 3), _b.y + rand(-2.4, 2.4), _b.z + rand(-3, 3), { life: rand(0.45, 0.8), scale: rand(0.3, 0.6), a: 0.6 }); } if (c.b > 0.25 + c.n * 0.3 && c.n < 5) { c.n++; K.friendHit(40, { stagger: 40 }); K.slowT = 4; } if (c.b > 1.9) { c.s = 'out'; n.brain = null; const P0 = n.pos.clone(), f = n.fwd, r = 1; n.fly([P0, new V(P0.x - f.z * 14 * r, P0.y + 6, P0.z + f.x * 14 * r), new V(P0.x - f.x * 20 - f.z * 40, P0.y + 22, P0.z - f.z * 20 + f.x * 40), new V(P0.x - f.x * 80, P0.y + 44, P0.z - f.z * 80)], { dur: 2.4, ease: 1 }); } }
     n.update(dt); if (c.s === 'out' && !n.path) { n.m.root.visible = false; this.cur = null; }
