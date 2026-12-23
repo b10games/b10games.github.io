@@ -215,7 +215,7 @@ function fence(k, pts, era, colls) {
 }
 // ---------- the mill, the jetty, the bridge, the farm ----------
 function mill(k, smoke) {
-  k.addAt('wall', box(7.6, 1.6, 6.6), C.stone, 0, -0.2, 0);
+  k.addAt('wall', box(7.6, 4.6, 6.6), C.stone, 0, -1.7, 0);      // (its feet stand in the river)
   grade(k.addAt('wall', box(7, 3.6, 6), C.stone, 0, 2.2, 0), 0, 4, 0.8, 1.0);
   grade(k.addAt('wall', box(7.2, 3.0, 6.2), C.plaster[1], 0, 5.5, 0), 4, 7, 0.9, 1.04);
   for (const x of [-3.5, 0, 3.5]) k.addAt('wall', box(0.2, 3.0, 6.3), C.dark, x, 5.5, 0);
@@ -228,7 +228,7 @@ function mill(k, smoke) {
   squareWindow(k, -2, 2.4, 3.02, 0); squareWindow(k, 0, 8.2, 3.12, 0, 0.6, 0.6);
   chimney(k, -2.5, 7.4, -1.5, 2.6, 0, smoke);
   // the wheel's axle housing on the river side
-  k.addAt('wall', box(1.0, 1.0, 1.0), C.dark, 3.9, 3.0, 0);
+  k.addAt('wall', box(1.0, 1.0, 1.0), C.dark, -3.9, 1.7, 0);
 }
 function wheelMesh() {
   const parts = [], R = 3.6, wood = '#7a5236';
@@ -242,10 +242,10 @@ function wheelMesh() {
 function jetty(k, era, colls, x0, z0, ry, L) {
   k.at(x0, 0, z0, ry);
   const y = era.waterY + 0.7;
-  for (let i = 0; i <= L; i += 2.2) for (const s of [-1, 1]) { const p = k.w(s * 1.1, 0, i); const gy = era.gy(p.x, p.z); const h = y - gy + 1.5; k.at(p.x, gy - 1, p.z, ry); k.addAt('wall', cyl(0.14, 0.16, h, 7), C.wood2, 0, h / 2, 0); }
+  for (let i = 0.4; i <= L; i += 2.4) for (const s of [-1, 1]) { k.at(x0, 0, z0, ry); const p = k.w(s * 1.3, 0, i); const gy = era.gy(p.x, p.z); const h = y - gy + 1.5; k.at(p.x, gy - 1, p.z, ry); k.addAt('wall', cyl(0.14, 0.16, h, 7), C.wood2, 0, h / 2, 0); }
   k.at(x0, y, z0, ry);
   for (let i = 0; i < L / 0.5; i++) k.addAt('wall', box(2.6, 0.1, 0.44), i % 3 ? '#9a6a3a' : '#8a5a30', (i % 2) * 0.04, 0, 0.25 + i * 0.5);
-  const c = k.w(0, 0, L / 2); colls.box(c.x, c.z, 1.3, L / 2, -ry, y - 3, y + 0.05, { noCam: true });
+  const c = k.w(0, 0, L / 2); colls.box(c.x, c.z, 1.3, L / 2, -ry, y - 3, y + 0.05, { noCam: true, deck: true });
   // a fishing chair and a bucket at the end
   k.addAt('wall', box(0.8, 0.5, 0.8), C.wood, 0.6, 0.3, L - 0.8); k.addAt('wall', cyl(0.25, 0.2, 0.45, 10), '#6a8a9a', -0.5, 0.27, L - 0.6);
 }
@@ -421,11 +421,12 @@ export function buildVillage(scene, era, fx) {
     const tr = rng(31); for (let i = 0; i < 9; i++) { const a = tr() * TAU, d = i ? 3 + tr() * 3 : 0, g = blobGeo(3.4 + tr() * 1.5, 300 + i, 1, 0.35, 0.8); g.translate(Math.cos(a) * d, 15.5 + tr() * 3, Math.sin(a) * d); k.add('roof', g, i % 4 ? '#6fc24a' : '#8fd85a'); }
     k.addAt('wall', tubeGeo([[0, 8, 0, 2.2], [0.4, 11, 0.2, 1.6], [0, 14, 0, 1.0]], 12), '#8a6444', 0, 0, 0);
     cols.cyl(x, z, 5.8, y - 1, y + 12, { noStand: true }); clearGrass(x, z, 8); placed.push([x, z, 12]);
+    { const lx = x + Math.sin(ry) * 6.6 + Math.cos(ry) * 2.3, lz = z + Math.cos(ry) * 6.6 - Math.sin(ry) * 2.3; lanternPost(k, lx, lz, gy(lx, lz)); cols.cyl(lx, lz, 0.15, gy(lx, lz) - 1, gy(lx, lz) + 2.8, { noStand: true }); }
     out.spots.rowan = { x, z, ry, door: new V3(x + Math.sin(ry) * 7, 0, z + Math.cos(ry) * 7) }; }
 
   // the square: cobbles, the well and the Heartling, benches, lantern posts with lanterns strung between them
   { const y = gy(CX, CZ);
-    k.at(CX, y - 0.12, CZ, 0);
+    k.at(CX, y - 0.03, CZ, 0); cols.cyl(CX, CZ, 14.2, y - 1, y + 0.07, { shelf: true, noCam: true });      // (the ground is level here: forest_terrain.js)
     const R = rng(55);
     for (let ring2 = 0; ring2 < 6; ring2++) { const n = 10 + ring2 * 7, r0 = 3.2 + ring2 * 2.0; for (let i = 0; i < n; i++) { const a = i / n * TAU + ring2 * 0.3; k.addAt('wall', box(1.7, 0.2, 1.75), R() < 0.5 ? '#bdb4a2' : '#aaa190', Math.cos(a) * r0, 0, Math.sin(a) * r0, 0, -a + (R() - 0.5) * 0.1, 0); } }
     k.at(CX, y - 0.1, CZ, 0); well(k);
@@ -464,22 +465,24 @@ export function buildVillage(scene, era, fx) {
     fx && fx.emitter({ kind: 'ember', x: fp.x, y: fp.y, z: fp.z, rate: 6, r: 0.5, speed: 1, up: 1.4, out: 0.3, range: 120 });
     out.spots.smithy = { x, z, ry, door: new V3(x + Math.sin(ry) * 3.4, 0, z + Math.cos(ry) * 3.4), anvil: new V3(x, y, z).add(new V3(1.0, 0, 1.5).applyAxisAngle(UP, ry)) }; }
   // the mill by the river with its wheel turning in the water
-  const millP = { x: 254, z: 928 };
-  { const ry = Math.atan2(-0.86, 0.5), y = Math.max(gy(millP.x, millP.z), era.waterY + 1.5) - 0.3; k.at(millP.x, y, millP.z, ry); mill(k, smoke);
+  const millP = { x: 237.9, z: 886.7 };
+  { const ry = Math.atan2(-0.447, -0.894), y = Math.max(gy(millP.x, millP.z), era.waterY + 1.5) - 0.3; k.at(millP.x, y, millP.z, ry); mill(k, smoke);
     cols.box(millP.x, millP.z, 3.8, 3.3, -ry, y - 3, y + 9, { noStand: true }); clearGrass(millP.x, millP.z, 6); placed.push([millP.x, millP.z, 9]);
-    const wheel = wheelMesh(); const wp = new V3(millP.x, y, millP.z).add(new V3(5.0, 3.0, 0).applyAxisAngle(UP, ry));
+    const wheel = wheelMesh(); const wp = new V3(millP.x, y, millP.z).add(new V3(-5.0, 0, 0).applyAxisAngle(UP, ry)); wp.y = era.waterY + 2.75;
     wheel.position.copy(wp); wheel.rotation.y = ry + Math.PI / 2; scene.add(wheel); out.wheel = wheel;
     fx && fx.emitter({ kind: 'splash', x: wp.x, y: era.waterY + 0.2, z: wp.z, rate: 14, r: 1.4, speed: 1.4, up: 1, out: 0.5, range: 120 });
     out.spots.mill = { x: millP.x, z: millP.z, ry, door: new V3(millP.x + Math.sin(ry) * 4.4, 0, millP.z + Math.cos(ry) * 4.4) }; }
-  // Fennick's jetty, north of the bridge
-  jetty(k, era, cols, 220, 806, Math.atan2(1, 0.12), 12); out.spots.jetty = { x: 226, z: 806.7, ry: Math.atan2(1, 0.12) }; placed.push([226, 806, 9]);
+  // Fennick's jetty, just north of the bridge
+  jetty(k, era, cols, 224.5, 846.2, Math.atan2(1, 0.12), 8); out.spots.jetty = { x: 223, z: 846, ry: Math.atan2(1, 0.12) }; placed.push([226, 846, 9]);
   // the bridge on the road to Lake Glimmer
   bridge(k, era, cols, new V3(222, 0, 860), new V3(256, 0, 850.5));
-  // Thistle's plots south of the village, with a scarecrow and a fence
-  farm(k, era, 150, 990, 0.1, 7, 16); farm(k, era, 185, 985, -0.15, 5, 12);
-  scarecrow(k, 167, 992, gy(167, 992), 0.3); cols.cyl(167, 992, 0.3, gy(167, 992) - 1, gy(167, 992) + 2.5, { noStand: true });
-  fence(k, [[132, 975], [132, 1004], [200, 1002], [200, 972]], era, cols);
-  clearGrass(150, 990, 12); clearGrass(185, 985, 9); out.spots.farm = { x: 160, z: 978, ry: Math.PI };
+  // Thistle's plots at the end of the south lane, one on each side of it, with a scarecrow and a fence
+  farm(k, era, 141, 950, 0.1, 7, 16); farm(k, era, 176, 947, -0.15, 5, 12);
+  scarecrow(k, 168, 956, gy(168, 956), -0.5); cols.cyl(168, 956, 0.3, gy(168, 956) - 1, gy(168, 956) + 2.5, { noStand: true });
+  fence(k, [[130.5, 941], [131.5, 961], [153, 963]], era, cols); fence(k, [[166, 960], [185, 957.5], [185, 939]], era, cols);
+  clearGrass(141, 950, 12); clearGrass(176, 947, 9); out.spots.farm = { x: 157.5, z: 943, ry: Math.PI };
+  // (the ways that are not streets: along the river to the jetty and to the mill, and into the field)
+  out.ways = [[along('E', 64, 0), [217, 853], [222.6, 846.1], [231.6, 847.1]], [along('E', 64, 0), [221, 871.5], [230, 879.5], [235.9, 882.8]], [along('S', 58, 0), [150, 941], [143, 946]]];
   // lanterns along the streets, and strings of lanterns across them on poles
   for (const [st, s, side] of [['W', 29, 5.8], ['W', 58, -5.8], ['W', 74, 5.8], ['N', 29, -5.8], ['N', 56, 5.8], ['E', 29, 5.8], ['E', 57, -5.8], ['S', 28, -5.8], ['S', 41, 5.8]]) {
     const [x, z] = along(st, s, side); lanternPost(k, x, z, gy(x, z)); cols.cyl(x, z, 0.15, gy(x, z) - 1, gy(x, z) + 2.8, { noStand: true }); }
@@ -495,7 +498,7 @@ export function buildVillage(scene, era, fx) {
     for (let tries = 0; tries < 400 && trees.length < 30; tries++) {
       const a = R() * TAU, r = 30 + Math.sqrt(R()) * 72, x = CX + Math.cos(a) * r, z = CZ + Math.sin(a) * r;
       if (nearStreet(x, z) < 6.5 || gy(x, z) < era.waterY + 1.6) continue;
-      if (x > 128 && x < 204 && z > 968 && z < 1008) continue;   // the farm
+      if (x > 126 && x < 190 && z > 935 && z < 968) continue;   // the farm
       if (placed.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < pr + 3.2)) continue;
       if (trees.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 7)) continue;
       trees.push([x, z]); fruitTree(k, x, z, gy(x, z), Math.floor(R() * 1e4), trees.length % 4);
@@ -516,9 +519,13 @@ export function buildVillage(scene, era, fx) {
     const [wx, wz] = ring(205, 4.3); S.well = at(wx, wz, faceTo(wx, wz));
     const [nx, nz] = along('N', 84, -3.6), [nx2, nz2] = along('N', 120, 0); S.gateN = at(nx, nz, faceTo(nx, nz, nx2, nz2));
     const [gx, gz] = along('W', 88, 3.6), [gx2, gz2] = along('W', 120, 0); S.gateW = at(gx, gz, faceTo(gx, gz, gx2, gz2));
-    const jr = Math.atan2(1, 0.12); S.jettyEnd = at(220 + Math.sin(jr) * 10.8, 806 + Math.cos(jr) * 10.8, jr);
+    const jr = Math.atan2(1, 0.12); S.jettyEnd = at(224.5 + Math.sin(jr) * 6.8, 846.2 + Math.cos(jr) * 6.8, jr);
     S.innDoor = at(S.inn.door.x, S.inn.door.z, S.inn.ry); S.millDoor = at(S.mill.door.x, S.mill.door.z, S.mill.ry);
     S.anvil = at(S.smithy.anvil.x + Math.sin(S.smithy.ry + Math.PI) * 0.1, S.smithy.anvil.z, S.smithy.ry + Math.PI);
-    S.field = at(152, 986, 0); S.rowanDoor = at(S.rowan.door.x, S.rowan.door.z, S.rowan.ry); }
+    // in front of the smithy, beside Marigold's stall, and a ring of five who stand and talk in front of the inn
+    S.forge = at(S.smithy.x + Math.sin(S.smithy.ry) * 5.2, S.smithy.z + Math.cos(S.smithy.ry) * 5.2, S.smithy.ry + Math.PI);
+    { const [px, pz] = ring(24, 15.6); S.shopSide = at(px, pz, faceTo(px, pz)); }
+    { const ix = S.innDoor.x + Math.sin(S.inn.ry) * 3.3, iz = S.innDoor.z + Math.cos(S.inn.ry) * 3.3; S.innFront = at(ix, iz, S.inn.ry + Math.PI); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + 0.5, x = ix + Math.cos(a) * 1.45, z = iz + Math.sin(a) * 1.45; S['inn' + i] = at(x, z, Math.atan2(ix - x, iz - z)); } }
+    S.field = at(143, 946, 0); S.rowanDoor = at(S.rowan.door.x, S.rowan.door.z, S.rowan.ry); }
   return out;
 }

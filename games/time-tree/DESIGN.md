@@ -62,14 +62,22 @@ first boss.
 
 ## People of Mossbrook
 
-- **Elder Rowan**, Keeper of the Heartling. Lives in a hollow tree.
-- **Juni**, scout of the old roads, waits at the west gate.
+- **Elder Rowan**, Keeper of the Heartling. Lives in a hollow tree on the road north of the square.
+- **Juni**, scout of the old roads, keeps watch at the north gate.
 - **Bramble**, the smith, who wakes the Sproutblade.
 - **Marigold**, the merchant (honey bread, Dew Tonics; buys Gloom Dust and other finds).
 - **Old Fennick**, the fisher. **Thistle**, the farmer. **Hazel**, keeper of the Sleepy Acorn inn.
 - **Oswin**, the miller. **Pip and Posy**, two children who run all over the village.
 
-The villagers have daily routines: they go to work, visit each other and go home at night.
+The villagers have daily routines: they go to work, visit each other and, most of them, go home at night. The jetty,
+the mill and Thistle's field all lie at the edge of the village, and nobody ever leaves it.
+
+**Finding people.** This holds in every age:
+
+- Whoever a quest sends Sprig to waits at one fixed place, by day and by night, until Sprig has been there.
+- The people Sprig needs most (Rowan, Juni, Bramble, Marigold, Hazel) never sleep behind a closed door.
+- Everybody else who is indoors can be woken: knock on their door with E.
+- People stop when Sprig walks up to them, and stand still while they talk.
 
 ## The Sky Isles
 

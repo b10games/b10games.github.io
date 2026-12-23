@@ -10,7 +10,7 @@ import { acornTalk } from './threads_story.js';
 
 const Q = g => g.quests;
 const near = (g, x, z, r) => Math.hypot(g.player.pos.x - x, g.player.pos.z - z) < r;
-const npc = (id) => (g) => { const v = g.town && g.town.find && g.town.find(id); return v ? [v.pos.x, v.pos.z, v.pos.y + 2.3] : null; };
+const npc = (id) => Object.assign((g) => { const v = g.town && g.town.find && g.town.find(id); return v ? [v.pos.x, v.pos.z, v.pos.y + 2.3] : null; }, { who: id });      // (who: they wait there for Sprig, npc.js)
 const singing = g => HARP_IDS.filter(id => g.prog.harps && g.prog.harps[id]).length;
 const harpAt = (id) => (g) => { const h = g.era.harps && g.era.harps[id]; return h ? [h.x, h.z, h.gy + 8] : null; };
 const crystalAt = (id) => (g) => { const c = g.restore && g.restore.crystals && g.restore.crystals.find(c => c.id === id && !c.got); return c ? [c.pos.x, c.pos.z, c.pos.y + 3] : null; };

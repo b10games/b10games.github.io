@@ -9,7 +9,7 @@ import { ITEMS } from './items.js';
 import { ARMS, owns, giveArm } from './arms.js';
 
 const Q = g => g.quests, F = g => g.prog.flags, hour = g => g.sky.time % 24;
-const npc = (id) => (g) => { const v = g.town && g.town.find(id); return v ? [v.pos.x, v.pos.z, v.pos.y + 2.3] : null; };
+const npc = (id) => Object.assign((g) => { const v = g.town && g.town.find(id); return v ? [v.pos.x, v.pos.z, v.pos.y + 2.3] : null; }, { who: id });      // (who: they wait there for Sprig, npc.js)
 export const AGES = ['forest', 'sky', 'city'];
 export const shards = g => AGES.filter(e => F(g)['shard_' + e]).length;
 
@@ -125,7 +125,7 @@ const poolAt = g => { const K = g.rests && g.rests.list().find(K => K.w === 'hus
 Object.assign(QUESTS, {
   stew: { kind: 'side', era: 'forest', title: 'While It\'s Hot', giver: 'tansy', desc: 'Tansy\'s stew is perfect for exactly ninety seconds. Old Fennick, Thistle and Juni have worked since sunrise and had nothing to eat.',
     steps: [
-      { id: 'run', text: g => g.deliveries && g.deliveries.on ? `Bring them the stew while it is hot (${g.deliveries.given}/3)` : 'Ask *Tansy* for three bowls of stew' + (day(g) ? '' : ', in the *morning*'), where: g => g.deliveries && g.deliveries.on ? g.deliveries.target() : npc('tansy')(g), check: g => !!F(g).stewDone },
+      { id: 'run', who: 'tansy', text: g => g.deliveries && g.deliveries.on ? `Bring them the stew while it is hot (${g.deliveries.given}/3)` : 'Ask *Tansy* for three bowls of stew' + (day(g) ? '' : ', in the *morning*'), where: g => g.deliveries && g.deliveries.on ? g.deliveries.target() : npc('tansy')(g), check: g => !!F(g).stewDone },
       { id: 'back', text: 'Tell *Tansy* that everybody has eaten', where: npc('tansy') }
     ], reward: { amber: 40, items: { honeybread: 2 } } },
   hush: { kind: 'thread', era: 'forest', title: 'A Piece of the Night', desc: 'Somebody broke a piece out of the night, and hid the splinters where it is darkest: one in every age, at the bottom of a pool of black water. They only come up when the sun is gone.',
