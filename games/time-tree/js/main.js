@@ -174,7 +174,10 @@ class App {
   // where the hero stands at the start: the saved place, or Sprig's doorstep
   placeHero() {
     const S = this.prog, sp = this.era.spawn, P = this.player;
-    if (S.pos && S.playTime > 5 && S.era === this.era.id) { P.place(S.pos[0], S.pos[2], S.yaw || 0); if (S.hp) P.hp = Math.max(1, Math.min(P.maxHp, S.hp)); if (S.time !== undefined) this.sky.time = S.time; }
+    if (S.pos && S.playTime > 5 && S.era === this.era.id) {
+      // (a place in mid-air over the clouds: the last checkpoint instead)
+      const y = P.footing(S.pos[0], S.pos[2], S.pos[1]), c = y !== null ? { x: S.pos[0], z: S.pos[2], a: S.yaw } : S.checkpoint && S.checkpoint.era === S.era ? S.checkpoint : sp;
+      P.place(c.x, c.z, c.a || 0, y ?? undefined); if (S.hp) P.hp = Math.max(1, Math.min(P.maxHp, S.hp)); if (S.time !== undefined) this.sky.time = S.time; }
     else P.place(sp.x, sp.z, sp.a);
     this.quests && this.quests.refresh();
   }
@@ -388,7 +391,8 @@ class App {
   }
   save() {
     const P = this.player, S = this.prog;
-    S.pos = [P.pos.x, P.pos.y, P.pos.z]; S.yaw = P.yaw; S.hp = P.hp; S.time = this.sky.time; S.era = this.era.id;
+    // (in mid-air over the clouds there is nothing to begin on again: the last good ground instead)
+    const at = P.footing(P.pos.x, P.pos.z, P.pos.y) === null && P.safe ? P.safe : P.pos; S.pos = [at.x, at.y, at.z]; S.yaw = P.yaw; S.hp = P.hp; S.time = this.sky.time; S.era = this.era.id;
     // what has been seen of each age's map
     S.seen = this.explores.forest.save(); S.seenAt = S.seenAt || {}; for (const id in this.explores) if (id !== 'forest') S.seenAt[id] = this.explores[id].save();
     saveState(S);
