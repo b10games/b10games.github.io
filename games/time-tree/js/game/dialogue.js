@@ -56,8 +56,10 @@ export class Dialogue {
     this.textEl.innerHTML = '';
     this.choices = (L.c || []).filter(c => !c.if || c.if(g)); this.sel = 0;
     this.choiceEl.innerHTML = ''; this.choiceEl.classList.remove('on'); this.nextEl.classList.remove('on');
-    if (this.app.bus) this.app.bus.emit('talkLine', { who: sp });
+    if (this.app.bus) this.app.bus.emit('talkLine', { who: sp }); this.room();
   }
+  // (little messages stand above the box, however tall its answers make it)
+  room() { const r = this.app.hud.root; if (r.style) r.style.setProperty('--dlgH', (this.el.offsetHeight || 146) + 'px'); }
   finishTyping() {
     this.typing = false; this.textEl.innerHTML = this.full;
     if (this.choices.length) {
@@ -65,6 +67,7 @@ export class Dialogue {
       this.choiceEl.classList.add('on');
       for (const el of this.choiceEl.children) { el.onmouseenter = () => this.select(+el.dataset.i); el.onclick = () => this.pick(+el.dataset.i); }
     } else this.nextEl.classList.add('on');
+    this.room();
   }
   select(i) { this.sel = (i + this.choices.length) % this.choices.length; [...this.choiceEl.children].forEach((el, j) => el.classList.toggle('sel', j === this.sel)); }
   pick(i) {

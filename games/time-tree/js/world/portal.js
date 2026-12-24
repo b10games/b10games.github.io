@@ -5,7 +5,7 @@ import { THREE, U, GLSL_COMMON, worldMat, glowMat, tubeGeo, merge, tint, TAU, cl
 import { rng } from '../core/noise.js';
 
 const DOOR_VS = `varying vec2 vUv; varying vec3 vWP; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const DOOR_FS = `uniform float uOpen; uniform float uPull; uniform vec3 uTint; varying vec2 vUv; varying vec3 vWP;
+const DOOR_FS = `uniform float uOpen; uniform float uPull; uniform float uGold; uniform vec3 uTint; varying vec2 vUv; varying vec3 vWP;
 ${GLSL_COMMON}
 float fb(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 4; i++){ v += a * tt_noise(p); p = p * 2.07 + 3.1; a *= .5; } return v; }
 void main(){
@@ -18,8 +18,9 @@ void main(){
   float f = fb(p * 1.3 + vec2(0., t * 0.2));
   float arms = pow(0.5 + 0.5 * sin(sw * 3. + f * 4.), 3.);
   vec3 deep = mix(vec3(0.02, 0.16, 0.08), vec3(0.06, 0.45, 0.2), f);
-  vec3 c = deep + uTint * arms * (0.7 + f) * 1.3;
-  c += vec3(0.85, 1., 0.75) * pow(1. - r, 3.) * (1.8 + uPull * 4.);            // the bright heart of the door
+  deep = mix(deep, mix(vec3(0.17, 0.05, 0.05), vec3(0.62, 0.24, 0.08), f), uGold);   // (gold: the evening shines through it)
+  vec3 c = deep + mix(uTint, vec3(1., 0.66, 0.26), uGold) * arms * (0.7 + f) * 1.3;
+  c += mix(vec3(0.85, 1., 0.75), vec3(1., 0.9, 0.7), uGold) * pow(1. - r, 3.) * (1.8 + uPull * 4.);            // the bright heart of the door
   c += vec3(1., 0.85, 0.45) * smoothstep(0.82, 0.98, r) * (0.6 + 0.4 * sin(a * 9. + uTime * 3.)) * 1.4;  // a golden rim
   float spark = step(0.985, tt_hash(floor(vec2(a * 30., r * 18. - t * 3.)))) * (1. - r);
   c += vec3(1.) * spark * 3.;
@@ -28,6 +29,7 @@ void main(){
   gl_FragColor = vec4(c, alpha);
 }`;
 
+const GREEN = new THREE.Color('#5dff8f'), GOLD = new THREE.Color('#ffc050');
 // x, z: where it stands; gy: the ground; face: the angle it faces (0 = towards +z); o: { scale, stone, bark }
 export function buildPortal(root, cols, x, z, gy, face, o = {}) {
   const S = o.scale || 1, R = rng(o.seed || 7), parts = [], stone = [];
@@ -64,7 +66,7 @@ export function buildPortal(root, cols, x, z, gy, face, o = {}) {
   for (let q = 0; q < 26; q++) {
     const side = q % 2 ? 1 : -1, t = R() * 0.95, a = t * Math.PI / 2, px = side * W * Math.cos(a), py = 0.8 + (H - 0.8) * Math.sin(a);
     const g = new THREE.SphereGeometry((0.28 + R() * 0.25) * S, 6, 4); g.scale(1.6, 0.5, 1); g.rotateZ(R() * TAU); g.translate(px + (R() - 0.5) * 0.8, py + (R() - 0.5) * 0.6, (R() - 0.5) * 0.9);
-    parts.push(tint(g, R() < 0.3 ? '#ffd86b' : '#7fd85a'));
+    parts.push(tint(g, R() < 0.3 ? (o.leafB || '#ffd86b') : (o.leafA || '#7fd85a')));
   }
   const group = new THREE.Group(); group.position.set(x, gy, z); group.rotation.y = face; root.add(group);
   const wood = new THREE.Mesh(merge(parts), worldMat({ vc: true, wrap: 0.5, leaf: true })); wood.castShadow = true; group.add(wood);
@@ -74,24 +76,27 @@ export function buildPortal(root, cols, x, z, gy, face, o = {}) {
   for (let q = 0; q < 12; q++) { const a = q / 12 * TAU, g = new THREE.BoxGeometry(0.16 * S, 0.06, 0.7 * S); g.rotateY(-a); g.translate(Math.cos(a) * 6.6 * S, 0.52, Math.sin(a) * 6.6 * S); rg.push(g.toNonIndexed()); }
   const runeMat = glowMat('#8a4dff', { k: 1.4 }), runes = new THREE.Mesh(merge(rg), runeMat); group.add(runes);
   // the door of light
-  const u = { uOpen: { value: 0 }, uPull: { value: 0 }, uTint: { value: new THREE.Color(o.tint || '#5dff8f') } };
+  const u = { uOpen: { value: 0 }, uPull: { value: 0 }, uGold: { value: o.gold || 0 }, uTint: { value: new THREE.Color(o.tint || '#5dff8f') } };
   const dg = new THREE.CircleGeometry(1, 64); dg.scale(W * 0.93, (H - 0.9) * 0.53, 1); dg.translate(0, 0.9 + (H - 0.9) * 0.5, 0);
   // (uv stays a plain 0..1 square over the oval)
   const door = new THREE.Mesh(dg, new THREE.ShaderMaterial({ vertexShader: DOOR_VS, fragmentShader: DOOR_FS, uniforms: Object.assign({}, U, u), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
   door.renderOrder = 4; door.visible = false; group.add(door);
-  const halo = new THREE.Mesh(new THREE.RingGeometry(W * 0.9, W * 1.25, 48), glowMat('#5dff8f', { k: 0.7, add: true, opacity: 0.0, double: true }));
+  // (its light runs out softly round the edge)
+  const hg = new THREE.RingGeometry(W * 0.9, W * 1.4, 48, 5), hc = [], hp = hg.attributes.position; for (let i = 0; i < hp.count; i++) { const k = Math.pow(1 - Math.min(1, Math.max(0, (Math.hypot(hp.getX(i), hp.getY(i)) / W - 0.9) / 0.5)), 1.8); hc.push(k, k, k); } hg.setAttribute('color', new THREE.Float32BufferAttribute(hc, 3));
+  const halo = new THREE.Mesh(hg, glowMat('#5dff8f', { k: 0.8, add: true, opacity: 0.0, double: true, vc: true }));
   halo.scale.set(1, (H - 0.9) * 0.53 / W, 1); halo.position.y = 0.9 + (H - 0.9) * 0.5; halo.visible = false; group.add(halo);
   const front = new THREE.Vector3(Math.sin(face), 0, Math.cos(face));
   const centre = new THREE.Vector3(x, gy + 0.9 + (H - 0.9) * 0.5, z);
   const P = {
-    x, z, gy, face, front, centre, group, door, runes, u, open: 0, want: 0, t: 0, H, W, S,
+    x, z, gy, face, front, centre, group, door, halo, runes, u, open: 0, want: 0, t: 0, H, W, S,
     // where to stand to use it (in front of it, on the dais)
     stand: { x: x + front.x * 3.2 * S, z: z + front.z * 3.2 * S },
+    gold(k) { u.uGold.value = k; this.apply(); },
     setOpen(on, instant) { this.want = on ? 1 : 0; if (instant) { this.open = this.want; this.apply(); } },
     apply() {
       const k = this.open; u.uOpen.value = k; door.visible = halo.visible = k > 0.01;
       halo.material.opacity = k * 0.35;
-      runeMat.color.set(k > 0.5 ? '#6dff9a' : '#8a4dff').multiplyScalar(1.2 + k * 1.6);
+      runeMat.color.set(k > 0.5 ? '#6dff9a' : o.sleep || '#8a4dff').lerp(GOLD, k * u.uGold.value).multiplyScalar(1.2 + k * 1.6); halo.material.color.copy(GREEN).lerp(GOLD, u.uGold.value).multiplyScalar(0.7);
     },
     update(dt, fx, near) {
       this.t += dt;

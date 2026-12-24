@@ -5,6 +5,7 @@ import { THREE, worldMat, glowMat, blobGeo, tubeGeo, merge, place, tint, col, TA
 import { ringFloor } from './ring_floor.js';
 import { rng } from '../core/noise.js';
 import { fitTrunk, fitRoot, outline, edgeOf, through } from './bark.js';
+import { veinMat } from './heart.js';
 
 const V3 = THREE.Vector3;
 // paint a geometry with a colour that varies by noise (bark, stone)
@@ -15,8 +16,9 @@ export function paint(g, a, b, f = 0.3, seed = 1) {
   return g;
 }
 // a trunk with deep vertical grooves and a twist
-export function barkTrunk(pts, seg, grooves, depth, twist) {
-  const g = tubeGeo(pts, seg), p = g.attributes.position;
+// (roll: for one that bends this way and that)
+export function barkTrunk(pts, seg, grooves, depth, twist, roll) {
+  const g = tubeGeo(pts, seg, roll), p = g.attributes.position;
   const n = pts.length, ring = seg + 1;
   for (let i = 0; i < n; i++) {
     const c = new V3(pts[i][0], pts[i][1], pts[i][2]);
@@ -106,11 +108,11 @@ export function buildTimeTree(scene, cols, x, z, gy) {
     }
     g.applyMatrix4(bm); parts.push(g);
   }
-  const bark = new THREE.Mesh(merge(parts), worldMat({ vc: true, wrap: 0.5, leaf: true }));
+  const bark = new THREE.Mesh(merge(parts), worldMat({ vc: true, wrap: 0.5, leaf: true, emissive: '#ffb23e', ei: 0, eshade: true }));      // (at night the whole Tree glows, when its Heart is home: heart.js)
   bark.position.set(x, gy, z); bark.castShadow = true; bark.receiveShadow = true; scene.add(bark);
   const sickM = sick.length ? new THREE.Mesh(merge(sick), worldMat({ vc: true, wrap: 0.6, emissive: '#3a0f5a', ei: 0.6 })) : null;
   if (sickM) { sickM.position.set(x, gy, z); sickM.castShadow = true; scene.add(sickM); }
-  const goldM = gold.length ? new THREE.Mesh(merge(gold), worldMat({ vc: true, wrap: 0.6, leaf: true, emissive: '#ffb020', ei: 0.35 })) : null;
+  const goldM = gold.length ? new THREE.Mesh(merge(gold), worldMat({ vc: true, wrap: 0.6, leaf: true, emissive: '#ffd070', ei: 0.4, eshade: true })) : null;
   if (goldM) { goldM.position.set(x, gy, z); goldM.castShadow = true; scene.add(goldM); }
   // the hollow's glow: a ring of light round the mouth and a soft light deep inside (violet while the Heart is gone)
   const rg = new THREE.TorusGeometry(6.3, 0.42, 8, 56); rg.rotateX(-Math.PI / 2); rg.translate(0, 2.75, 0); rg.applyMatrix4(bm);
@@ -121,11 +123,11 @@ export function buildTimeTree(scene, cols, x, z, gy) {
   hg.rotateX(-Math.PI / 2); hg.translate(0, -3.3, 0); hg.applyMatrix4(bm);
   const hollow = new THREE.Mesh(hg, glowMat('#9a35ff', { k: 1.6, add: true, opacity: 0.9, vc: true })); hollow.position.set(x, gy, z); scene.add(hollow);
   // veins of light winding up the bark (violet while the Heart is gone)
-  const veinMat = glowMat('#a34bff', { k: 1.15 });
+  const veins = veinMat('#a34bff', 1.15);
   for (let v = 0; v < 6; v++) {
     const pts = [], a0 = v / 6 * TAU;
-    for (let k = 0; k <= 30; k++) { const t = k / 30, y = 4 + t * 150, tr = tp[Math.min(14, Math.round(t * 150 / 235 * 14))]; const a = a0 + t * 3.2, rr = tr[3] * 1.06 + 0.4; pts.push([tr[0] + Math.cos(a) * rr, y, tr[2] + Math.sin(a) * rr, 0.38]); }
-    const m = new THREE.Mesh(tubeGeo(pts, 5), veinMat); m.position.set(x, gy, z); scene.add(m);
+    for (let k = 0; k <= 30; k++) { const t = k / 30, y = 4 + t * 150, q = clamp((y + 8) / 235 * 14, 0, 13.999), i = Math.floor(q), f = q - i, A = tp[i], B = tp[i + 1], at = (j) => A[j] + (B[j] - A[j]) * f; const a = a0 + t * 3.2, rr = at(3) * 1.06 + 0.4; pts.push([at(0) + Math.cos(a) * rr, y, at(2) + Math.sin(a) * rr, 0.38]); }
+    const m = new THREE.Mesh(tubeGeo(pts, 5), veins); m.position.set(x, gy, z); scene.add(m);
   }
   const mouth = P0.clone().add(new V3(x, gy, z));
   // walls that fit the bark (when the whole world has its place). S: how much bigger the Tree has grown since
@@ -136,7 +138,7 @@ export function buildTimeTree(scene, cols, x, z, gy) {
     for (const [g, pts] of rootG) n += fitRoot(cols, g, pts, [x, gy, z], ground, { S, seg: 14 });
     return n;
   };
-  return { walls, bark, sick: sickM, gold: goldM, rim, veinMat, hollow, x, z, gy, face: FA, crown: mapCrown, out: F.clone(), mouth, heartPos: mouth.clone().addScaledVector(F, -0.9) };
+  return { walls, bark, sick: sickM, gold: goldM, rim, veinMat: veins, hollow, x, z, gy, face: FA, crown: mapCrown, out: F.clone(), mouth, heartPos: mouth.clone().addScaledVector(F, -0.9) };
 }
 
 // ---------- a Skyspire tree of Whisperwood, with shelf fungus spiralling up the trunk ----------
@@ -193,14 +195,15 @@ export function buildSkyspire(scene, cols, x, z, gy, H, seed, shelvesTo) {
   sm.push(paint(plat, '#7a5a43', '#5a3f2e', 0.3, 7));
   cols.cyl(x + tx, z + tz, 6.6, gy + topY - 0.6, gy + topY + 0.6, { shelf: true });
   // crown
-  const mapCrown = [];
-  for (let i = 0; i < 16; i++) { const aa = R() * TAU, d = R() * 26, rr = 12 + R() * 9; const g = blobGeo(rr, seed * 7 + i, 1, 0.35, 0.7, 1.5); g.translate(Math.cos(aa) * d + tp[10][0], H + R() * 14 - d * 0.25, Math.sin(aa) * d + tp[10][2]); tint(g, '#fff');
+  const mapCrown = []; let lid = H + 10;      // (lid: how high the leaves stand over its middle: the cup at the very top looks out over them, treetops.js)
+  for (let i = 0; i < 16; i++) { const aa = R() * TAU, d = R() * 26, rr = 12 + R() * 9; const g = blobGeo(rr, seed * 7 + i, 1, 0.35, 0.7, 1.5), by = H + R() * 14 - d * 0.25; g.translate(Math.cos(aa) * d + tp[10][0], by, Math.sin(aa) * d + tp[10][2]); tint(g, '#fff');
+    { const e = Math.max(0, d - 7); if (e < rr) lid = Math.max(lid, by + 0.76 * Math.sqrt(rr * rr - e * e)); }
     mapCrown.push([x + Math.cos(aa) * d + tp[10][0], z + Math.sin(aa) * d + tp[10][2], rr, 0]);
     const p = g.attributes.position, c = g.attributes.color, A = new THREE.Color('#6fd15a'), B = new THREE.Color('#1b5a32'), t = new THREE.Color(); const cy = H + 8;
     for (let k = 0; k < p.count; k++) { const kk = THREE.MathUtils.clamp((p.getY(k) - (cy - 22)) / 44, 0, 1); t.copy(B).lerp(A, kk); c.setXYZ(k, t.r, t.g, t.b); }
     crown.push(g); }
   const trunkM = new THREE.Mesh(merge(parts), worldMat({ vc: true, wrap: 0.45 })); trunkM.position.set(x, gy, z); trunkM.castShadow = trunkM.receiveShadow = true; scene.add(trunkM);
-  const shelfM = new THREE.Mesh(merge(sm), worldMat({ vc: true, wrap: 0.5, emissive: '#3a2010', ei: 0.4 })); shelfM.position.set(x, gy, z); shelfM.castShadow = shelfM.receiveShadow = true; scene.add(shelfM);
+  const shelfM = new THREE.Mesh(merge(sm), folding(worldMat({ vc: true, wrap: 0.5, emissive: '#3a2010', ei: 0.4 }), { base: new V3(x, gy, z), H, seed, r0, topY })); shelfM.position.set(x, gy, z); shelfM.castShadow = shelfM.receiveShadow = true; scene.add(shelfM);
   const crownM = new THREE.Mesh(merge(crown), worldMat({ vc: true, wrap: 0.6, leaf: true, see: true, wind: 1.2, windH: H + 20 })); crownM.position.set(x, gy, z); crownM.castShadow = true; scene.add(crownM);
   // walls that fit the bark, all the way up (the trunk bends, and the shelves wind round it)
   const walls = (cols, ground) => {
@@ -209,7 +212,19 @@ export function buildSkyspire(scene, cols, x, z, gy, H, seed, shelvesTo) {
     for (const [g, pts] of rootG) n += fitRoot(cols, g, pts, [x, gy, z], ground, { seg: 10 });
     return n;
   };
-  return { walls, top: new V3(x + tx, gy + topY + 0.6, z + tz), crown: mapCrown, way: { foot: [x + foot[0], z + foot[2]], end: [x + ramp.x, gy + ramp.y, z + ramp.z] } };
+  return { walls, top: new V3(x + tx, gy + topY + 0.6, z + tz), crown: mapCrown, way: { foot: [x + foot[0], z + foot[2]], end: [x + ramp.x, gy + ramp.y, z + ramp.z] }, stem: { x: x + tp[10][0], z: z + tp[10][2], r: tp[10][3], y0: gy + H - 4, lid: gy + lid } };
+}
+// the shelves are soft: they fold flat against the bark where something big climbs past (U.uFold: where it is, and 1 while it
+// climbs), and spring out again behind it. The trunk's middle and its thickness are the ones it was built with (tp)
+function folding(m, { base, H, seed, r0, topY }) {
+  const first = m.onBeforeCompile, key = m.customProgramCacheKey, f = v => v.toFixed(4); m.customProgramCacheKey = () => key() + '|fold' + seed + '|' + H;
+  m.onBeforeCompile = (sh, rd) => {
+    first(sh, rd); sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    if (uFold.w > 0.) { float ft = (transformed.y + 4.) / ${f(H)}; vec2 ax = vec2(sin(ft * 3. + ${f(seed)}), cos(ft * 2.4 + ${f(seed)})) * 3., rv = transformed.xz - ax; float rl = max(length(rv), 0.01), rb = ${f(r0)} * (1. - ft * 0.55) * (1. + 0.5 * pow(max(0., 1. - ft), 8.));
+      float fk = uFold.w * (1. - smoothstep(3.4, 6.2, distance(transformed + vec3(${f(base.x)}, ${f(base.y)}, ${f(base.z)}), uFold.xyz))) * step(0.75, abs(transformed.y - ${f(topY)})), ov = max(0., rl - rb);
+      transformed.xz = ax + rv / rl * (min(rl, rb) + ov * (1. - fk * 0.93)); transformed.y -= ov * fk * 0.8; }`);
+  };
+  return m;
 }
 
 // ---------- a Root Shrine: a stone ring around a plinth where a Timeseed is planted ----------
@@ -338,6 +353,6 @@ export function buildVortex(scene, x, z, gy) {
   const g = new THREE.CylinderGeometry(160, 40, 520, 40, 12, true);
   const p = g.attributes.position; for (let k = 0; k < p.count; k++) { const y = p.getY(k), a = Math.atan2(p.getZ(k), p.getX(k)), r = Math.hypot(p.getX(k), p.getZ(k)), w = 1 + 0.12 * Math.sin(a * 3 + y * 0.02); p.setX(k, Math.cos(a + y * 0.004) * r * w); p.setZ(k, Math.sin(a + y * 0.004) * r * w); }
   const mat = new THREE.ShaderMaterial({ vertexShader: VORTEX_VS, fragmentShader: VORTEX_FS, uniforms: Object.assign({ k: { value: 1 } }, U), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-  const m = new THREE.Mesh(g, mat); m.position.set(x, gy + 260, z); m.renderOrder = 4; scene.add(m);
+  const m = new THREE.Mesh(g, mat); m.position.set(x, gy + 260, z); m.renderOrder = 4; scene.add(m); m.size = (k) => { m.scale.setScalar(k); m.position.y = gy + 260 * k; };      // (it stands on the fen, however big it is)
   return m;
 }

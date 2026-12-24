@@ -46,6 +46,8 @@ const AERIE = [
   { id: 'dot', name: 'Dot', home: 'h20', look: { body: '#f0d0ff', scarf: '#2fb5a8', hat: 'sunhat', hatC: { a: '#fff4e0', b: '#8fd0ff' }, tool: 'basket' }, day: [[0, 'in'], [7, 'errand'], [23, 'in']] },
   { id: 'arlo', name: 'Arlo', home: 'h22', look: { body: '#d0ffd8', noScarf: true, hat: 'cap', hatC: { a: '#7a9ab8' }, beard: '#f0ece0', tool: 'staff' }, day: [[0, 'bell3', 'chat'], [1, 'in'], [6, 'errand'], [18, 'bell3', 'chat']] }
 ];
+// (what they look like, for whoever goes on a journey)
+export const SKY_CAST = () => Object.fromEntries([...AERIE, ...TEMPLE, ...GALEWATCH].map(d => [d.id, d]));
 const AERIE_ERRANDS = ['stall0f', 'stall1f', 'stall2f', 'stall3f', 'bell', 'dock', 'mill0', 'mill1', 'home', 'stall2f'];
 
 // ---------- the temple ----------
@@ -55,7 +57,7 @@ const TEMPLE = [
     day: [[0, 'altar', 'idle'], [6, 'altar', 'lyre'], [12, 'lyre', 'lyre'], [18, 'altar', 'idle']], post: ['altar', 'idle'],
     where: g => g.quests && g.quests.on('light', 'vela') ? ['lyre', 'lyre'] : null },
   { id: 'orin', name: 'Orin', title: 'Apprentice of the Temple', home: 'cell2', speed: 1.5,
-    look: { body: '#d8f0b8', belly: '#f8fff0', leaf: '#7fd45a', scarf: '#ffcf5a', boots: '#5a4a32', scale: 0.84, hat: 'sprigcrown', hatC: { a: '#7fd45a' }, tool: 'book' },
+    look: { body: '#d8f0b8', belly: '#f8fff0', leaf: '#7fd45a', scarf: '#ffcf5a', boots: '#5a4a32', scale: 0.84, hat: 'sprigcrown', hatC: { a: '#7fd45a' }, tool: 'book', ribbon: true },
     day: [[0, 'ledge', 'look'], [10, 'books', 'read'], [14, 'ledge', 'look'], [17, 'altar2', 'idle'], [21, 'ledge', 'look']], post: ['ledge', 'look'],
     where: g => !g.prog.flags.metOrin && g.quests && (g.quests.state('light') !== -1 || g.quests.state('silent') === 'done') ? ['ledge', 'look'] : null }
 ];

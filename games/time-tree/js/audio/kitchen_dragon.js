@@ -2,6 +2,7 @@
 // cloud, breath that comes out as weather, and the pearly knocks of eggs that are thinking about hatching. Made from
 // maths like everything else: kitchen.js hands over its tools (K) and gets recipes back.
 import { islesSounds, ISLES_VERSIONS } from './kitchen_isles.js';
+import { endSounds, END_VERSIONS, FINALE_VERSIONS, TEA_VERSIONS } from './kitchen_end.js';
 const TAU = Math.PI * 2;
 
 export function dragonSounds(K) {
@@ -22,7 +23,7 @@ export function dragonSounds(K) {
   const peep = (r, d, f, k = 1.5) => mul(mix(d, [[osc(d, glide(f, f * k, d * 0.7), 'sine'), 0, 1], [osc(d, t => glide(f, f * k, d * 0.7)(t) * 2, 'sine'), 0, 0.3]]), ahr(0.012, d * 0.35, d * 0.5));
 
   return {
-    ...islesSounds(K, { voice, poof, knock, peep }),
+    ...islesSounds(K, { voice, poof, knock, peep }), ...endSounds(K, { voice, poof, knock, peep }),
     // ---------- its voice ----------
     // the song nobody has answered: it asks, waits, asks lower, and lets go
     drSong: (r) => { const d = 9.2, out = phrase(r, d, [[62, 0.1, 0.55], [69, 0.7, 0.55], [71, 1.3, 1.3], [69, 2.8, 0.45], [64, 3.3, 1.5], [62, 5.2, 0.5], [66, 5.75, 0.5], [64, 6.3, 0.6, 0.9], [57, 7.0, 1.6, 0.9]]); add(out, twinkle(r, d - 1, 12, 2200, 5200, 6), 0.8, 0.05); return out; },
@@ -68,5 +69,7 @@ export function dragonSounds(K) {
     sunpearl: (r) => { const d = 3.4, out = buf(d); [[69, 0], [74, 0.1], [78, 0.2], [81, 0.32], [86, 0.46], [90, 0.62]].forEach(([m, at], i) => { add(out, bell(2.6, midi(m), 1.9), at, 0.26); add(out, pluck(1.6, midi(m), r, { t60: 1.3, bright: 0.5 }), at, 0.2); }); add(out, mul(mix(d, [[osc(d, midi(62)), 0, 0.5], [osc(d, midi(69)), 0, 0.4], [osc(d, midi(78)), 0, 0.3]]), swell(0.8, d, 1.4)), 0, 0.35); add(out, twinkle(r, 2.8, 30, 2600, 8400, 1.6), 0.15, 0.16); return out; }
   };
 }
-export const DRAGON_VERSIONS = { ...ISLES_VERSIONS, drSong: 1, drJoy: 1, drNote: 1, beanNote: 1, drYawn: 1, drChirp: 3, drCoo: 3, drPurr: 1, drSniff: 1, drSneeze: 1, drHuff: 2, drGrowl: 1, drRoar: 1, drFlap: 3, drStep: 3, drLeap: 1, drLand: 1, drRoll: 1, drSkim: 2, drBreath: 2, drBonk: 1, drCatch: 1, drWind: 1, nestBite: 3, eggKnock: 2, eggCrack: 2, eggHatch: 1, babyPeep: 3, babyTrill: 2, dragonBond: 1, sunpearl: 1 };
+export const DRAGON_VERSIONS = { ...ISLES_VERSIONS, ...END_VERSIONS, ...FINALE_VERSIONS, ...TEA_VERSIONS, drSong: 1, drJoy: 1, drNote: 1, beanNote: 1, drYawn: 1, drChirp: 3, drCoo: 3, drPurr: 1, drSniff: 1, drSneeze: 1, drHuff: 2, drGrowl: 1, drRoar: 1, drFlap: 3, drStep: 3, drLeap: 1, drLand: 1, drRoll: 1, drSkim: 2, drBreath: 2, drBonk: 1, drCatch: 1, drWind: 1, nestBite: 3, eggKnock: 2, eggCrack: 2, eggHatch: 1, babyPeep: 3, babyTrill: 2, dragonBond: 1, sunpearl: 1 };
 export const DRAGON_LOOPS = ['drWind'];
+// (sounds that are only needed at the end of the world: audio.js asks for them when it gets that far)
+export const LATER = { end: Object.keys(END_VERSIONS), finale: Object.keys(FINALE_VERSIONS) };

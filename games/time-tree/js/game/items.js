@@ -1,7 +1,7 @@
 // Everything the hero can carry: what it is called, which bag it goes in and what it says when you look
 // at it. Weapons and armour have their own lists (weapons.js, armor.js).
-export const CATS = ['weapons', 'armor', 'materials', 'seeds', 'neon', 'sky', 'consumables', 'quest', 'mount', 'collectibles'];
-export const CAT_NAMES = { weapons: 'Weapons', armor: 'Armor', materials: 'Materials', seeds: 'Seeds', neon: 'Neon Tech', sky: 'Sky Relics', consumables: 'Consumables', quest: 'Quest Items', mount: 'Mount Gear', collectibles: 'Collectibles' };
+export const CATS = ['weapons', 'armor', 'materials', 'seeds', 'neon', 'sky', 'end', 'consumables', 'quest', 'mount', 'collectibles'];
+export const CAT_NAMES = { weapons: 'Weapons', armor: 'Armor', materials: 'Materials', seeds: 'Seeds', neon: 'Neon Tech', sky: 'Sky Relics', end: 'Last Evening', consumables: 'Consumables', quest: 'Quest Items', mount: 'Mount Gear', collectibles: 'Collectibles' };
 export const ITEMS = {
   // things to use
   dew: { name: 'Dew Tonic', cat: 'consumables', icon: 'drop', color: '#7fe3ff', desc: 'Morning dew from the Sunpetal Meadows, bottled with a sprig of mint. Heals 45 health (R).' },

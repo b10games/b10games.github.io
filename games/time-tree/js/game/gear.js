@@ -27,7 +27,8 @@ export const QUEST_ARMOR = {
   zippy: [{ set: 'runner', slot: 'head', rarity: 'rare' }],
   fortune: [{ set: 'runner', slot: 'chest', rarity: 'rare' }],
   patrol: [{ set: 'runner', slot: 'legs', rarity: 'rare' }],
-  beneath: [{ set: 'wanderer', slot: 'feet', rarity: 'epic' }]
+  beneath: [{ set: 'wanderer', slot: 'feet', rarity: 'epic' }],
+  guests: [{ set: 'firstlight', slot: 'chest', rarity: 'legendary' }]
 };
 // beating Vesper's time over the Sky Rings
 const RINGS_GIFT = { set: 'runner', slot: 'head', rarity: 'epic' };
@@ -178,7 +179,7 @@ export class Gear {
 
   // ---------- armour lying in the world ----------
   onKill(e) {
-    const K = e.K || {}, tier = K.elite || K.hp >= 150 ? 2 : K.hp >= 65 ? 1 : 0, era = this.app.era.id;
+    const K = e.K || {}, tier = K.elite || K.hp >= 150 ? 2 : K.hp >= 65 ? 1 : 0, era = this.app.era.id === 'end' ? ['forest', 'sky', 'city'][Math.floor(Math.random() * 3)] : this.app.era.id;      // (at the end of time things from every age have washed up)
     const boss = tier >= 2 && Math.random() < 0.2 && this.bossSetFreed(era);
     const p = A.enemyDrop(this.S, era, tier, Math.random, boss ? this.bossSetFreed(era) : null);
     if (p) this.spawnDrop(p, e.pos.x, e.pos.z, e.pos.y);

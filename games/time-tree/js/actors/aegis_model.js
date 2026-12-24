@@ -63,7 +63,7 @@ export class AegisModel {
       gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
       const tex = new THREE.CanvasTexture(cv);
       this.pool = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 5.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-      this.pool.position.y = 0.06; this.pool.renderOrder = 2; root.add(this.pool);
+      this.poolMat = this.pool.material; this.pool.position.y = 0.06; this.pool.renderOrder = 2; root.add(this.pool);
     }
 
     // ---------- the waist and the chest ----------
@@ -203,7 +203,7 @@ export class AegisModel {
     this.mats.rim.color.copy(_c).multiplyScalar(2.4);
     this.mats.face.color.copy(_c).multiplyScalar(0.55);
     this.mats.jet.color.copy(_c).multiplyScalar(0.9);
-    this.pool.material.color.copy(_c).multiplyScalar(0.55);
+    this.poolMat.color.copy(_c).multiplyScalar(0.55);
     this.mats.core.color.copy(CORE_FREE).lerp(CORE_GLOOM, k).multiplyScalar(2.4 + Math.sin(this.t * 5) * 0.4);
   }
 
@@ -217,7 +217,7 @@ export class AegisModel {
     // the jet under the skirt flickers
     const jk = a.jet * (0.85 + Math.sin(this.t * 31) * 0.08 + Math.sin(this.t * 17.3) * 0.07);
     this.jet.visible = jk > 0.05; this.jet.scale.set(jk, 0.6 + jk * 0.6, jk);
-    this.pool.material.opacity = clamp(0.35 + jk * 0.6 - this.body.position.y * 0.1, 0, 1);
+    this.poolMat.opacity = clamp(0.35 + jk * 0.6 - this.body.position.y * 0.1, 0, 1);
     for (const j of this.thrusters) { const k = a.thrust * (0.9 + Math.sin(this.t * 37 + j.position.x) * 0.1); j.visible = k > 0.03; j.scale.set(k, k, k); }
     // the eye
     const ek = a.eye, es = clamp(0.85 + ek * 0.15, 0.85, 1.3); this.eye.scale.set(es, es, 1); this.pupil.scale.setScalar(clamp(1.6 - ek * 0.6, 0.5, 1.4));

@@ -79,7 +79,7 @@ export const QUESTS = {
 };
 // which age a step happens in (the quest's, unless the step says; 'any' = wherever Sprig is)
 const eraOf = (Q, st) => st.era || Q.era || 'forest';
-export const ERA_NAMES = { forest: 'Magic Forest', sky: 'Sky Isles', city: 'Neon City' };
+export const ERA_NAMES = { forest: 'Magic Forest', sky: 'Sky Isles', city: 'Neon City', get end() { const A = window.__app; return A && A.prog && A.prog.flags.homecoming ? 'Next Morning' : 'Last Evening'; } };
 function near(g, x, z, r) { const p = g.player.pos; return Math.hypot(p.x - x, p.z - z) < r; }
 function nearestCamp(g, ids) { const p = g.player.pos; let best = null, bd = 1e9; for (const id of ids) { const c = g.spawner.camps.find(c => c.id === id); if (!c || c.cleared || (g.prog.cleared && g.prog.cleared[id])) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = [c.x, c.z]; } } return best; }
 
@@ -151,7 +151,7 @@ export class Quests {
     return st.where ? st.where(this.app) : null;
   }
   update(dt) {
-    this.t -= dt; if (this.t > 0) return; this.t = 0.4;
+    this.t -= dt; if (this.t > 0 || this.app.homing) return; this.t = 0.4;      // (nothing is written across the way home)
     // the quest that follows a finished one begins a moment later (also when the game was closed in between)
     for (const id in this.S) { const n = this.S[id].done && QUESTS[id] && QUESTS[id].next; if (!n || this.S[n]) continue; this.soon[n] = (this.soon[n] ?? 2.8) - 0.4; if (this.soon[n] <= 0) { delete this.soon[n]; this.start(n); } }
     for (const id of this.active()) {

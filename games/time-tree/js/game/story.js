@@ -28,7 +28,7 @@ function buy(g, id, price) {
   g.prog.amber -= price; g.prog.items[id] = (g.prog.items[id] || 0) + 1; g.hud.item(id, 1); g.bus.emit('buy');
   g.shopMsg = ['Pleasure doing business! Anything else?', 'A fine choice. Anything else, sweetpea?', 'There you go! What else?'][Math.floor(Math.random() * 3)];
 }
-const PRICE = { gloomdust: 2, thornhide: 4, wispglass: 5, gloomheart: 20 };
+const PRICE = { gloomdust: 2, thornhide: 4, wispglass: 5, gloomheart: 20, eveink: 9 };
 function sellAll(g) {
   let n = 0, keep = Q(g).state('hides') !== -1 && Q(g).state('hides') !== 'done' ? 3 : 0;
   for (const id in PRICE) { let k = g.prog.items[id] || 0; if (id === 'thornhide') k = Math.max(0, k - keep); if (k > 0) { n += k * PRICE[id]; g.prog.items[id] -= k; } }
@@ -183,8 +183,8 @@ export const MORE_BARKS = {};
 // a little something to say when Sprig walks past (or null)
 export function bark(g, v) {
   const q = Q(g), id = v.id, r = Math.random();
-  const more = MORE_BARKS[id] || (g.era && g.era.id !== 'forest' && r < 0.5 ? MORE_BARKS['_' + g.era.id] : null);
-  if (more) { const L = more(g); return L && L.length ? L[Math.floor(Math.random() * L.length)] : null; }
+  const more = MORE_BARKS[id] || (g.era && r < 0.5 ? MORE_BARKS['_' + g.era.id] : null), L = more ? more(g) : null;
+  if (L) return L.length ? L[Math.floor(Math.random() * L.length)] : null;
   if (g.era && g.era.id !== 'forest') return null;
   const by = {
     rowan: q.on('sprout', 'rowan') ? ['Sprig! Come, I must talk to you.', 'Little sprout, over here.'] : ['Mind the Gloom, little sprout.'],

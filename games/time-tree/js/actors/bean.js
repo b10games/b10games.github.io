@@ -19,9 +19,11 @@ export function leafGeo(len, wid, fold = 0.25, curl = 0.2, segs = 8) {
 }
 
 // the bean's body: a lathe of a bean outline, the back slightly hollow (kidney shaped), a lighter belly
-function bodyGeo(c1, c2) {
-  const pr = [[0, 0.07], [0.2, 0.1], [0.33, 0.18], [0.405, 0.32], [0.43, 0.5], [0.42, 0.68], [0.385, 0.84], [0.315, 0.97], [0.21, 1.06], [0.1, 1.105], [0, 1.115]];
-  const g = new THREE.LatheGeometry(pr.map(p => new THREE.Vector2(p[0], p[1])), 28);
+// (fine: for the ones a film looks at from close by)
+function bodyGeo(c1, c2, fine) {
+  let pr = [[0, 0.07], [0.2, 0.1], [0.33, 0.18], [0.405, 0.32], [0.43, 0.5], [0.42, 0.68], [0.385, 0.84], [0.315, 0.97], [0.21, 1.06], [0.1, 1.105], [0, 1.115]];
+  if (fine) pr = new THREE.CatmullRomCurve3(pr.map(p => new V(p[0], p[1], 0)), false, 'centripetal').getPoints(36).map(p => [Math.max(0, p.x), p.y]);
+  const g = new THREE.LatheGeometry(pr.map(p => new THREE.Vector2(p[0], p[1])), fine ? 56 : 28);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i), z = p.getZ(i);
@@ -39,6 +41,13 @@ function bodyGeo(c1, c2) {
   return g;
 }
 
+// an open mouth, with a tongue in it (one shape for everybody; it is as big as 1, and lies flat against the face)
+let GAPE = null;
+function gape() {
+  if (!GAPE) { const lip = new THREE.CircleGeometry(1, 20, Math.PI, Math.PI), T = new THREE.Shape(), a = 0.5; T.absarc(0, 0, 0.9, Math.PI + a, TAU - a, false); T.quadraticCurveTo(0, -0.14, -0.9 * Math.cos(a), -0.9 * Math.sin(a)); const tongue = new THREE.ShapeGeometry(T, 12); tongue.translate(0, 0, 0.004); GAPE = { geo: merge([tint(lip, '#571427'), tint(tongue, '#f0697c')]), mat: worldMat({ vc: true, wrap: 0.7 }) }; GAPE.geo.userData.keep = true; }
+  const m = new THREE.Mesh(GAPE.geo, GAPE.mat); m.position.set(0, 0.645, 0.429); m.rotation.x = -0.045; m.visible = false; return m;
+}
+
 // o: { body, belly, scarf, boots, leaf, eye, scale, hero }
 export class BeanRig {
   constructor(o = {}) {
@@ -50,7 +59,7 @@ export class BeanRig {
     const mat = (c, ex = {}) => worldMat(Object.assign({ color: c, wrap: 0.55, rim: 1.2 }, ex));
     // body
     this.bodyMat = worldMat({ vc: true, wrap: 0.55, rim: 1.3 });
-    this.body = new THREE.Mesh(bodyGeo(o.body || '#9bd768', o.belly || '#e9f8c0'), this.bodyMat);
+    this.body = new THREE.Mesh(bodyGeo(o.body || '#9bd768', o.belly || '#e9f8c0', o.fine), this.bodyMat);
     this.body.castShadow = true; this.body.receiveShadow = true;
     this.pivot.add(this.body);
     this.face = new THREE.Group(); this.body.add(this.face);
@@ -64,22 +73,22 @@ export class BeanRig {
       const hl = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 6), shine); hl.position.set(0.022, 0.035, 0.07);
       const hl2 = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 4), shine); hl2.position.set(-0.02, -0.03, 0.07);
       pu.add(hl); pu.add(hl2); e.add(sc); e.add(pu);
-      // the eyelid that closes when blinking (same colour as the body)
-      const lid = new THREE.Mesh(new THREE.SphereGeometry(0.104, 18, 10, 0, TAU, 0, Math.PI / 2), mat(o.body || '#9bd768'));
-      lid.scale.set(1.03, 1.3, 0.62); lid.rotation.x = -Math.PI; lid.position.z = 0.002; lid.visible = false;
+      // the eyelid that closes when blinking (same colour as the body), with the line of its lashes
+      const lid = new THREE.Group(), cover = new THREE.Mesh(new THREE.SphereGeometry(0.104, 18, 12), mat(o.body || '#9bd768')), line = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.012, 5, 14, Math.PI), dark);
+      cover.scale.set(1.03, 1.3, 0.93); line.rotation.z = Math.PI; line.position.set(0, 0.015, 0.085); lid.add(cover, line); lid.visible = false;
       e.add(lid);
-      this.face.add(e); this.eyes.push({ g: e, pupil: pu, lid, s });
+      this.face.add(e); this.eyes.push({ g: e, pupil: pu, lid, line, s });
     }
     // mouth and cheeks
     const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.013, 6, 14, Math.PI), new THREE.MeshBasicMaterial({ color: '#4a1f2a' }));
-    mouth.position.set(0, 0.63, 0.405); mouth.rotation.set(-0.25, 0, Math.PI); this.face.add(mouth); this.mouth = mouth;
+    mouth.position.set(0, 0.63, 0.405); mouth.rotation.set(-0.25, 0, Math.PI); this.face.add(mouth); this.mouth = mouth; this.gape = gape(); this.face.add(this.gape); this.laugh = 0;
     const cheekM = new THREE.MeshBasicMaterial({ color: '#ff8fa3', transparent: true, opacity: 0.55, depthWrite: false });
     for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CircleGeometry(0.05, 14), cheekM); c.position.set(s * 0.255, 0.665, 0.33); c.rotation.y = s * 0.62; c.scale.set(1.2, 0.8, 1); this.face.add(c); }
     // the leaf sprout
     this.sprout = new THREE.Group(); this.sprout.position.set(0, 1.09, -0.01); this.body.add(this.sprout);
     const leafM = worldMat({ color: o.leaf || '#5fc04a', double: true, wrap: 0.6, leaf: true, rim: 0.6 });
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.02, 0.16, 6), leafM); stem.position.y = 0.07; this.sprout.add(stem);
-    for (const s of [-1, 1]) { const l = new THREE.Mesh(leafGeo(0.22, 0.075, 0.3, 0.15), leafM); l.position.y = 0.14; l.rotation.set(0.15, s > 0 ? 0 : Math.PI, s * -0.95); l.castShadow = true; this.sprout.add(l); }
+    for (const s of [-1, 1]) { const l = new THREE.Mesh(leafGeo(0.22, 0.075, 0.3, 0.15), leafM); l.position.y = 0.14; l.rotation.set(0.15, 0, s * -0.95); l.castShadow = true; this.sprout.add(l); }
     // scarf: a ring round the middle and a tail that swings behind (simulated as a little chain)
     const scarfM = worldMat({ color: o.scarf || '#e8473f', double: true, wrap: 0.6, rim: 0.8 });
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.405, 0.055, 8, 28), scarfM); ring.rotation.x = Math.PI / 2; ring.position.y = 0.52; ring.scale.set(1.02, 1.0, 1.2); ring.castShadow = true;
@@ -91,7 +100,7 @@ export class BeanRig {
     this.tailInit = false;
     // hands and boots
     const handM = mat(o.hand || o.body || '#9bd768'), bootM = mat(o.boots || '#7a5236');
-    this.hands = [-1, 1].map(s => { const h = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), handM); h.scale.set(1, 0.92, 1); h.castShadow = true; this.pivot.add(h); return h; });
+    this.hands = [-1, 1].map(s => { const h = new THREE.Mesh(new THREE.SphereGeometry(0.1, o.fine ? 24 : 14, o.fine ? 16 : 10), handM); h.scale.set(1, 0.92, 1); h.castShadow = true; this.pivot.add(h); return h; });
     this.feet = [-1, 1].map(s => { const f = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), bootM); f.scale.set(1, 0.62, 1.38); f.castShadow = true; this.root.add(f); return f; });
     // where things are held: the right hand (weapon), the back (sheathed weapon), the head (hats)
     this.handSlot = new THREE.Group(); this.hands[0].add(this.handSlot);   // the right hand (the hero looks along +z, so right is -x)
@@ -132,7 +141,7 @@ export class BeanRig {
     if (mode === 'ground' || mode === 'plant' || mode === 'cheer') {
       const moving = clamp(sp / 1.5, 0, 1);
       bob = moving * Math.abs(st) * (0.05 + run * 0.06) + (1 - moving) * Math.sin(t * 2.1) * 0.012;
-      leanX = run * 0.22;
+      leanX = run * 0.22; if (this.talk > 0) { bob += Math.abs(Math.sin(t * 5.2)) * 0.022 * this.talk; leanX += Math.sin(t * 3.1) * 0.05 * this.talk; }
       for (let i = 0; i < 2; i++) {
         const sd = i ? 1 : -1, sw = (i ? st : -st);
         F[i].set(sd * 0.15, 0.065 + moving * Math.max(0, i ? ct : -ct) * (0.1 + run * 0.1), sw * moving * (0.2 + run * 0.14));
@@ -221,11 +230,15 @@ export class BeanRig {
     const closed = ko || this.blink > 0 || mode === 'cheer' && Math.sin(t * 7) > 0.7;
     if (this.blink > 0) this.blink -= dt;
     for (const e of this.eyes) {
-      e.lid.visible = closed;
+      e.lid.visible = closed; e.pupil.visible = !closed;   // (or the light in his eye would shine through the lid)
       e.pupil.position.x = damp(e.pupil.position.x, clamp(this.look.x, -1, 1) * 0.03, 6, dt);
       e.pupil.position.y = damp(e.pupil.position.y, clamp(this.look.y, -1, 1) * 0.03 - 0.005, 6, dt);
     }
-    this.mouth.scale.y = mode === 'cheer' ? 1.8 : (mode === 'dash' || this.flash > 0) ? -0.6 : 1;
+    // (talk: 0 .. 1, somebody who is saying something right now: the mouth goes, and the whole bean with it)
+    const tk = this.talk > 0 ? this.talk * (0.35 + 0.65 * Math.abs(Math.sin(t * 10.3) * Math.sin(t * 6.1 + 1))) : 0;
+    this.mouth.scale.y = mode === 'cheer' ? 1.8 : (mode === 'dash' || this.flash > 0) ? -0.6 : 1 + tk * 1.7; this.mouth.scale.x = 1 - tk * 0.22;
+    // (laugh: 0 .. 1. Whoever talks, laughs or cheers really opens it)
+    const op = Math.max(tk > 0.12 ? tk : 0, this.laugh, mode === 'cheer' ? 0.7 + 0.2 * Math.sin(t * 9) : 0); this.gape.visible = op > 0.05; this.mouth.visible = op <= 0.05; if (this.gape.visible) this.gape.scale.set(0.05 + 0.024 * op, 0.022 + 0.082 * op, 1);
     // a red flash when hurt
     if (this.flash > 0) { this.flash -= dt; this.bodyMat.emissive.setRGB(1.2 * this.flash / 0.3, 0.1, 0.1); } else this.bodyMat.emissive.setRGB(0, 0, 0);
     this.root.updateMatrixWorld(true);

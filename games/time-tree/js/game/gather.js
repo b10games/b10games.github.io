@@ -70,6 +70,7 @@ export class Gather {
     this.settle(); this.scan = 0; if (this.byEra[id]) return;
     const E = this.app.eras[id]; if (!E) return; const L = this.byEra[id] = (E.glowcaps || []).map(s => Object.assign({ grow: -1 }, s));
     // a branch beside every healed place…
+    if (id === 'end') return;      // (nothing grows there)
     const healed = id === 'forest' ? k => this.S.healed[k] : id === 'sky' ? k => this.S.harps && this.S.harps[k] : k => this.S.relays && this.S.relays[k];
     const places = id === 'forest' ? E.shrines : id === 'sky' ? E.harps : E.relays; let n = 0;
     const put = (key, x, z, o) => { const s = this.app.chests.spot(E, { x, z, top: E.groundAt(x, z) + 1.2 }); if (s) L.push(Object.assign({ id: 'hw-' + key, kind: 'heartwood', x: s.x, y: s.y, z: s.z, ry: (n * 2.4) % TAU, s: 1, grow: -1 }, o)); n++; };

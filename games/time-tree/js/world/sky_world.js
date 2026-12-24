@@ -7,7 +7,8 @@
 // It offers the game the same things as the Magic Forest (see forest_world.js), plus what islands need:
 // floorAt (ground under a point, not above a height), pushSolid (keep out of the rock), camFloor and solidAt
 // (for the camera), liftAt (rising air), killY (falling into the clouds) and safe ground to come back to.
-import { THREE, U, NCORR, clamp, smooth, TAU, GLSL_COMMON, blobGeo, merge, tint, worldMat, glowMat } from '../core/engine.js';
+import { THREE, U, clamp, smooth, TAU, GLSL_COMMON, blobGeo, merge, tint, worldMat, glowMat } from '../core/engine.js';
+import { gloomOf } from './gloom.js';
 import { rng, makeNoise } from '../core/noise.js';
 import * as T from './sky_terrain.js';
 import { skyRules, clearAt, clearGrass } from './sky_layout.js';
@@ -26,6 +27,7 @@ import { buildHidden, DOCK } from './hidden_isles.js';
 import { buildPortal } from './portal.js';
 import { buildYoungTree, buildTemple, buildStair, buildWindharp, buildBridges, buildAerie, buildRookery, buildHollows, buildStorm, buildOrchard, buildCloudRays } from './sky_places.js';
 import { buildGalewatch, GALE } from './galewatch.js';
+import { LittleCloud } from './little_cloud.js';
 
 // patches of Gloom in the first days: the storm, the crystal caves, the ruins, and round each silent windharp
 export const ZONES = {
@@ -38,7 +40,6 @@ export const ZONES = {
   gale: [735, -310, 65, 0.8],
   gold: [760, 620, 65, 0.7]
 };
-const ZONE_IDS = Object.keys(ZONES);
 // the young Time Tree on Heartspring's hill, the Green Door at its foot (facing out over the Sky Road)
 const TREE = { x: -10, z: -40 }, DOOR = { x: T.FLATS.portal[0], z: T.FLATS.portal[1], face: Math.PI * 0.25 };
 // each windharp: the islet it stands on (its crystal brings that region back)
@@ -147,6 +148,7 @@ export class SkyEra {
     await frame();
     // the places
     progress(0.46, 'Growing the young Time Tree');
+    this.wild = scene.children.slice();      // (what was here before anybody was: stone, water and sky. game/first_morning.js)
     this.tree = buildYoungTree(scene, cols, TREE.x, TREE.z);
     { const h = this.tree.top - this.tree.gy; this.titleView = { r: 230, y: h * 0.8 + 24, look: h * 0.55 }; }
     this.portal = buildPortal(scene, cols, DOOR.x, DOOR.z, T.height(DOOR.x, DOOR.z) - 0.25, DOOR.face, { stone: '#e2dccb', stone2: '#f2ecdc', bark: '#a88a6a', barkDark: '#7a5e44' });
@@ -177,7 +179,7 @@ export class SkyEra {
     progress(0.56, 'Planting the islands');
     this.flora = new Flora(scene, T, skyRules, cfg, { kinds: SKY_KINDS });
     await this.flora.prebuild(new THREE.Vector3(this.spawn.x, 0, this.spawn.z), p => progress(0.56 + p * 0.3, 'Planting the islands'));
-    this.grass = new Grass(scene, T, skyRules, cfg);
+    this.grass = new Grass(scene, T, skyRules, cfg); this.wild.push(this.grass.short, this.grass.tall); for (const k in this.flora.meshes) { const M = this.flora.meshes[k]; this.wild.push(M.near); if (M.far) this.wild.push(M.far); }
     this.tree.walls(cols, T.height);      // (everything has its place now: walls that follow the bark)
     // the map's picture of the heights and colours (worked out a slice at a time)
     progress(0.88, 'Drawing the sky charts');
@@ -199,8 +201,8 @@ export class SkyEra {
       // round crowns of trees on top
       for (let k = 0; k < Math.round(r / 12); k++) { const aa = R() * TAU, uu = Math.sqrt(R()) * 0.8, x = I.x + Math.cos(aa) * I.r * uu, z = I.z + Math.sin(aa) * I.r * uu, h = T.topOf(I, x, z, uu), s = 4 + R() * 6; const g = blobGeo(s, k + i * 31, 0, 0.3, 0.8, 1.4); g.translate(x, h + s * 0.9, z); tint(g, R() < 0.25 ? '#ffe6a0' : R() < 0.4 ? '#ffd3ea' : '#5fb04c'); tree.push(g); }
     }
-    const top = new THREE.Mesh(merge(tops), worldMat({ vc: true, terrain: false, wrap: 0.3 })), under = new THREE.Mesh(merge(unders), worldMat({ vc: true, wrap: 0.45 })), crowns = new THREE.Mesh(merge(tree), worldMat({ vc: true, wrap: 0.6, leaf: true }));
-    for (const m of [top, under, crowns]) { m.frustumCulled = false; this.scene.add(m); }
+    const top = new THREE.Mesh(merge(tops), worldMat({ vc: true, terrain: false, wrap: 0.3, dawn: true })), under = new THREE.Mesh(merge(unders), worldMat({ vc: true, wrap: 0.45 })), crowns = new THREE.Mesh(merge(tree), worldMat({ vc: true, wrap: 0.6, leaf: true }));
+    for (const m of [top, under, crowns]) { m.frustumCulled = false; this.scene.add(m); } this.farWoods = crowns;
   }
   // the columns of rising air: a faint spiral, and motes drifting up
   buildDrafts(fx) {
@@ -288,31 +290,6 @@ export class SkyEra {
   healStat() { const n = Object.values(this.harps).filter(h => h.singing).length; return { label: 'Windharps singing', text: `${n} / ${HARPS.length}`, carry: 'Aria Crystals carried', n: this.app.prog.items.aria || 0 }; }
   // the nearest waterfall (for its sound)
   fallNear(x, z) { let best = null, bd = 1e9; for (const S of T.STREAMS) if (S.fall) { const d = Math.hypot(x - S.fall.x, z - S.fall.z); if (d < bd) { bd = d; best = S.fall; } } return best; }
-  // ---------- switching to this age and away ----------
-  activate() {
-    ZONE_IDS.forEach((id, i) => { const z = ZONES[id]; U.uCorr.value[i].set(z[0], z[1], z[2], z[3]); });
-    for (let i = ZONE_IDS.length; i < NCORR; i++) U.uCorr.value[i].set(0, 0, 0, 0);
-    this.applyHeal();
-  }
-  // ---------- the Gloom ----------
-  corrAt(x, z) {
-    let c = 0;
-    for (const id of ZONE_IDS) {
-      const Z = ZONES[id], d = Math.hypot(x - Z[0], z - Z[1]);
-      let k = Z[3] * (1 - smooth(Z[2] * 0.6, Z[2], d));
-      const h = this.healed[id]; if (h && h.r > 0) k *= smooth(h.r - 9, h.r, Math.hypot(x - h.x, z - h.z));
-      c = Math.max(c, k);
-    }
-    return c;
-  }
-  heal(id, x, z, instant) {
-    const Z = ZONES[id]; if (!Z) return;
-    const reach = Math.hypot(Z[0] - x, Z[1] - z) + Z[2] + 30;
-    this.healed[id] = { x, z, r: instant ? reach : 0.1, target: reach, glow: instant ? 0 : 1, speed: 26 };
-    this.applyHeal();
-  }
-  isHealed(id) { const h = this.healed[id]; return !!h && h.r >= h.target - 1; }
-  applyHeal() { ZONE_IDS.forEach((id, i) => { const h = this.healed[id], v = U.uHeal.value[i]; if (h) v.set(h.x, h.z, h.r, h.glow); else v.set(0, 0, 0, 0); }); }
   // ---------- questions the game asks ----------
   groundAt(x, z) { return T.height(x, z); }
   waterAt(x, z) { return T.waterAt(x, z); }
@@ -368,6 +345,7 @@ export class SkyEra {
   isSafe(x, z) { const h = T.islandAt(x, z); return !!h && h.u < 0.86; }
   // what drifts in the air here
   ambience(x, z, night) {
+    if (this.quiet) return { motes: 0, fireflies: 0, leaves: 0, petals: 0, gloom: 0, autumn: false, quiet: true, windX: 1.2, windZ: 0.3 };      // (the first morning: nothing lives here yet)
     const h = T.islandAt(x, z), id = h ? h.I.region : 'sky', gloom = this.corrAt(x, z);
     const g = h ? T.growth(x, z, T.topOf(h.I, x, z, h.u), 1) : null;
     return {
@@ -389,17 +367,12 @@ export class SkyEra {
     this.tree.update(t); this.temple.update(t); this.village.update(t); this.life.update(t); this.storm.update(t, dt, cam, this.app.fx); this.stormnest.update(t, dt, cam);
     for (const id in this.harps) this.harps[id].update(t);
     this.gale.update(t, dt, cam, this.storm.calm);
+    if (this.app.prog && this.app.prog.flags.homecoming) (this.little = this.little || new LittleCloud(this.scene)).update(this.app, t, dt);
     this.portal.update(dt, this.app.fx, Math.hypot(focus.x - this.portal.x, focus.z - this.portal.z) < 120); this.hidden.update(t, dt, cam);
-    // healing waves roll outwards, then their glow fades
-    let changed = false;
-    for (const id in this.healed) {
-      const h = this.healed[id];
-      if (h.r < h.target) { h.speed = Math.min(h.speed + dt * 10, 60); h.r = Math.min(h.target, h.r + h.speed * dt); changed = true; }
-      else if (h.glow > 0) { h.glow = Math.max(0, h.glow - dt * 0.6); changed = true; }
-    }
-    if (changed) this.applyHeal();
+    this.healWaves(dt);
   }
   // (so the loading code can wait for the plants near the camera the same way as for the forest's ground)
   get terrain() { const I = this.islands; return { warm: (cam) => I.warm(cam), pendingCount: 0, heightAt: (x, z) => T.height(x, z) }; }
 }
+Object.assign(SkyEra.prototype, gloomOf(ZONES));   // (where the Gloom is, and its healing)
 function frame() { return new Promise(r => setTimeout(r, 0)); }

@@ -47,7 +47,7 @@ Object.assign(LINES, {
   mural3_1: { t: 'He holds the light very close, with both arms, as if somebody might come and take that too.' },
   mural4_0: { do: g => { F(g).mural4 = 1; }, t: 'This one has been painted over in black, in great furious strokes. Where the black has cracked, something looks out: a crown like broken branches. One violet eye. A hand, closed round a golden light.', n: 'mural4_1' },
   mural4_1: { t: 'And across his brow, a strip of *blue ribbon*. Words are scratched into the wall below: *"If it cannot end, it cannot be lost. — O."*', c: [{ t: 'That ribbon. That\'s *Orin\'s* ribbon.', n: 'mural4_2', if: g => !!F(g).metOrin }, { t: 'O. Who is O?', n: 'mural4_2b' }], after: g => { g.threads.vault.want = 'eye'; } },
-  mural4_2: { s: 'me', t: 'A boy who was afraid of endings. Who wrote everything down so nothing would ever be gone... No. *No.* He laughed so hard about the oak. It can\'t be him.', after: g => { g.threads.vault.want = 'eye'; } },
+  mural4_2: { s: 'me', t: g => 'A boy who was afraid of endings. Who wrote everything down so nothing would ever be gone... No. *No.* ' + (F(g).orinOakTold ? 'He laughed so hard about the oak.' : 'He was counting *clouds*.') + ' It can\'t be him.', after: g => { g.threads.vault.want = 'eye'; } },
   mural4_2b: { s: 'me', t: 'You were happy once. You had six friends, and a ribbon. ...What happened to you?', after: g => { g.threads.vault.want = 'eye'; } },
   // ---------- Elder Rowan, afterwards ----------
   rowan_v0: { t: 'You opened the *Keepers\' Door*. ...No, don\'t say anything yet. I can see it in your face. What was behind it?', c: [{ t: 'Paintings. A boy with a blue ribbon, who grew old.', n: 'rowan_v1' }, { t: 'The Dark King. He had a *name*.', n: 'rowan_v1' }] },

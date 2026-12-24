@@ -26,6 +26,7 @@ export class HUD {
         <div class="skills">
           <div class="skill byte hidden" id="hB" title="Ask Byte">${ICON.byte}<kbd>B</kbd></div>
           <div class="skill steed hidden" id="hH" title="Call your steed">${ICON.stag}<kbd>H</kbd></div>
+          <div class="steedRow hidden" id="hSteeds"></div>
           <div class="skill car hidden" id="hC" title="Call the Lark">${ICON.car}<kbd>C</kbd></div>
           <div class="skill" id="hR">${ICON.drop}<span class="cnt" id="hRn">0</span><kbd>R</kbd></div>
           <div class="skill big" id="hQ"><span class="qi" id="hQi">${ICON.roots}</span><i class="cd" id="hQcd"></i><span class="cdn" id="hQn"></span><kbd>Q</kbd></div>
@@ -63,6 +64,11 @@ export class HUD {
     while (box.children.length > 5) box.firstChild.remove();
   }
   item(id, n = 1) { const I = ITEMS[id]; if (!I) return; this.toast(`<b>+${n}</b> ${I.name}`, I.color); }
+  // everybody who would come, in a row over the H button (game/forest_rides.js); L: null puts the row away
+  steeds(L, i) {
+    const el = $('hSteeds'); el.classList.toggle('hidden', !L); if (!L) return;
+    el.innerHTML = L.map((a, k) => `<div class="skill steed ${a.icon} ${k === i ? 'sel' : ''}">${ICON[a.icon]}<kbd>${k + 1}</kbd></div>`).join('') + `<span><b>${L[i].name}</b>let go to call</span>`;
+  }
   setEra(era) { $('hEra').textContent = era.name; $('hYear').textContent = era.year; }
   setRegion(name) { const el = $('hRegion'); if (el.textContent !== name) { el.textContent = name; this.pop(el, 'fadein'); } }
   setTrack(title, step, kind) {
@@ -134,9 +140,9 @@ export class HUD {
       const on = !!P.ride; if (on !== this.rideShown) { this.rideShown = on; $('hRide').classList.toggle('hidden', !on); $('hStRow').classList.toggle('hidden', on); }
       // (H: the stag, or Sparrow the hoverboard in Neon City; the panel shows whatever Sprig rides now)
       const ic = Rd.icon || 'stag';
-      if (ic !== this.hIcon) { this.hIcon = ic; $('hH').innerHTML = (ICON[ic] || ICON.stag) + '<kbd>H</kbd>'; $('hH').title = ic === 'stag' ? 'Call your steed' : 'Ride ' + (Rd.name || ''); $('hH').classList.toggle('board', ic === 'board'); $('hH').classList.toggle('dragon', ic === 'dragon'); }
+      if (ic !== this.hIcon) { this.hIcon = ic; $('hH').innerHTML = (ICON[ic] || ICON.stag) + '<kbd>H</kbd>'; $('hH').title = Rd.calls ? 'Call ' + (Rd.name || '') : ic === 'stag' ? 'Call your steed' : 'Ride ' + (Rd.name || ''); $('hH').classList.toggle('board', ic === 'board'); $('hH').classList.toggle('dragon', ic === 'dragon'); $('hH').classList.toggle('beetle', ic === 'beetle'); }
       const Ri = P.ride || Rd, pi = Ri.icon || 'stag';
-      if (on && pi !== this.pIcon) { this.pIcon = pi; $('hRideI').innerHTML = ICON[pi] || ICON.stag; $('hRide').classList.toggle('board', pi === 'board'); $('hRide').classList.toggle('car', pi === 'car'); $('hRide').classList.toggle('dragon', pi === 'dragon'); }
+      if (on && pi !== this.pIcon) { this.pIcon = pi; $('hRideI').innerHTML = ICON[pi] || ICON.stag; $('hRide').classList.toggle('board', pi === 'board'); $('hRide').classList.toggle('car', pi === 'car'); $('hRide').classList.toggle('dragon', pi === 'dragon'); $('hRide').classList.toggle('beetle', pi === 'beetle'); }
       if (on) { const nm = Ri.name || 'Glimmerhorn', hp = Ri.help || 'Shift gallop · Space leap · LMB Antler Sweep · E climb down'; if (nm !== this.rideN || hp !== this.rideHp) { this.rideN = nm; this.rideHp = hp; $('hRideN').textContent = nm; $('hRideH').textContent = hp; } }
       if (on && (Ri.bar !== undefined || Ri.D)) { const b = Ri.bar !== undefined ? Ri.bar : Ri.spirit / Ri.D.spirit; $('hSpirit').style.width = (clamp(b, 0, 1) * 100).toFixed(1) + '%'; $('hSpirit').classList.toggle('tired', Ri.tired !== undefined ? Ri.tired : Ri.winded > 0); }
     }

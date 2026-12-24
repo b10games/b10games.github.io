@@ -14,6 +14,8 @@ export class Cinema {
     this.captions = o.captions || []; this.onEnd = o.onEnd; this.skipAfter = o.skipAfter ?? 1.2; this.update0 = o.update;
     this.total = this.shots.reduce((s, x) => s + x.dur, 0); this.t = 0; this.i = -1; this.done = false; this.keepHud = !!o.keepHud;
     this.bars = o.bars !== false; this.noSkip = !!o.noSkip; this.bound = o.bound;
+    // (o.begin: only the end of it is shown, from this second on)
+    this.begin = o.begin || 0; if (this.begin) { this.t = this.begin; for (const e of this.events) if (e.at < this.begin - 1e-6) e.fired = true; }
     // the music follows the film: o.mood is one of the music's moods (an event can change it as the film goes on)
     this.film = true; this.mood = o.mood || 'film'; this.see = !!o.see;   // (see: strings and leaves right in front of the camera dissolve, as they do in play)
   }
@@ -35,8 +37,8 @@ export class Cinema {
     const app = this.app, cam = app.camera;
     this.t += dt;
     // skip
-    if (!this.noSkip && this.t > this.skipAfter && app.input.pressed('Escape')) { this.finish(true); return; }
-    if (!this.noSkip && this.t > this.skipAfter && !this.hinted) { this.hinted = true; $('bars').classList.add('skip'); }
+    if (!this.noSkip && this.t - this.begin > this.skipAfter && app.input.pressed('Escape')) { this.finish(true); return; }
+    if (!this.noSkip && this.t - this.begin > this.skipAfter && !this.hinted) { this.hinted = true; $('bars').classList.add('skip'); }
     // events
     for (const e of this.events) if (!e.fired && this.t >= e.at) { e.fired = true; e.fn(this); }
     if (this.update0) this.update0(dt, this.t, this);
@@ -69,7 +71,7 @@ export class Cinema {
     if (cap !== this.capShown) {
       this.capShown = cap;
       if (cap) { this.cap.innerHTML = cap.text; this.cap.className = 'on' + (cap.cls ? ' ' + cap.cls : ''); }
-      else this.cap.className = '';
+      else this.cap.classList.remove('on');
     }
     if (this.t >= this.total) this.finish(false);
   }
@@ -77,7 +79,7 @@ export class Cinema {
     if (this.done) return; this.done = true;
     const app = this.app;
     for (const e of this.events) if (!e.fired && e.must) { e.fired = true; e.fn(this, true); }
-    if (this.cap) this.cap.className = '';
+    if (this.cap) this.cap.classList.remove('on');
     $('bars').classList.remove('on', 'skip'); app.hud.root.classList.remove('talking', 'cine');
     if (skipped) app.input.hit.delete('Escape');
     titleCard(null);
@@ -111,7 +113,8 @@ let cardT = 0;
 export function titleCard(small, big, sub, ms = 3600, cls = '') {
   const el = $('titlecard'); if (!el) return;
   clearTimeout(cardT);
-  if (!big) { el.className = ''; return; }
+  if (!big) { el.classList.remove('on'); return; }
+  const bn = $('banner'); if (bn) bn.classList.remove('on');   // (they share the same place on the screen: one at a time)
   el.querySelector('small').textContent = small || ''; el.querySelector('b').textContent = big; el.querySelector('span').textContent = sub || '';
   el.className = 'on ' + cls;
   if (ms) cardT = setTimeout(() => { el.className = cls; }, ms);

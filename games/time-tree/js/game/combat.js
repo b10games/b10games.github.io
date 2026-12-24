@@ -151,7 +151,7 @@ export class Combat {
     if (ctl && I.mhit[2]) this.rbuf = 0.4; else this.rbuf = Math.max(0, this.rbuf - dt);
     if (P.ground) this.airUsed = false;
     if (P.mode === 'swim' || P.mode === 'ko' || P.ride) { if (this.act) this.end(); }
-    if (ctl) { for (let i = 0; i < 3; i++) if (I.pressed('Digit' + (i + 1))) this.toSlot(i); if (I.wheel) this.nextSlot(I.wheel > 0 ? 1 : -1); }
+    if (ctl && !(this.g.riding && this.g.riding.picking)) { for (let i = 0; i < 3; i++) if (I.pressed('Digit' + (i + 1))) this.toSlot(i); if (I.wheel) this.nextSlot(I.wheel > 0 ? 1 : -1); }
     if (this.act) this.step(this.act, dt, ctl);
     if (!this.act && ctl && P.mode !== 'dash') {
       const above = P.pos.y - P.groundHeight(P.pos.x, P.pos.z, P.pos.y + 0.1);
@@ -165,7 +165,7 @@ export class Combat {
       else if (I.pressed('KeyQ') && this.cd.special <= 0 && P.ground) this.start('special');
       else if (I.pressed('KeyQ') && this.cd.special > 0) g.bus.emit('notReady', { kind: 'special' });
     }
-    P.action = this.act; P.pose = this.act ? this.act.pose : null;
+    P.action = this.act; P.pose = this.act ? this.act.pose : P.lock ? P.pose : null;      // (whoever holds Sprig still also says how Sprig sits)
   }
   // (only the Sproutblade has to be woken by Bramble first)
   get locked() { return this.arm.id === 'sproutblade' && !this.g.prog.flags.bramble; }

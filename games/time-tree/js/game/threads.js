@@ -26,6 +26,7 @@ export class Threads {
   planted() { return !!this.F.oakPlanted; }
   // build an age's site the first time it is played (before its chests: one of them sits up in the oak)
   build(id) {
+    if (id === 'end') return;      // (no oak has ever grown behind the last year)
     if (this.sites[id]) { this.sync(id); return; }
     const E = this.app.eras[id]; if (!E) return;
     const s = this.sites[id] = new OakSite(E, id); E.oak = s;

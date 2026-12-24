@@ -1,6 +1,7 @@
 // Sprig, moved by you: running (and sprinting), jumping and a second jump with a flip, gliding on a big
 // leaf, a quick dash you can't be hit during, swimming, standing on rocks, roots and fungus shelves, and
 // bumping softly off trunks and walls. Stamina pays for sprinting, dashing and gliding.
+import { WristRibbon } from './ribbonwear.js';
 import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, TAU } from '../core/engine.js';
 import { BeanRig } from './bean.js';
 import { WEAPONS } from './weapons.js';
@@ -17,12 +18,13 @@ export class Player {
     this.maxHp = 100; this.hp = 100; this.maxSt = 100; this.st = 100; this.stWait = 0; this.tired = 0;
     this.coyote = 0; this.jumpBuf = 0; this.jumps = 0; this.dashT = 0; this.dashCd = 0; this.iframes = 0; this.airDash = true;
     this.inCombat = false; this.combatT = 0; this.sprinting = false; this.mounted = false; this.lock = 0; this.airT = 0;
-    this.rig = new BeanRig({ hero: true }).addTo(game.scene); this.rig.root.rotation.order = 'YXZ';
+    this.rig = new BeanRig({ hero: true, fine: true }).addTo(game.scene); this.rig.root.rotation.order = 'YXZ';
     // the weapon in hand (or on the back), and how it is held
     this.wield = new Wield(this.rig, game.scene); this.weaponId = 'sproutblade'; this.wield.set(this.weaponId, WEAPONS[this.weaponId].color); this.wield.put('back'); this.weaponIn = 'back'; this.drawWant = 0;
     this.sinceDash = 9; this.armGuard = 1; this.armRun = 1;
     this._c = []; this._f = []; this.stepT = 0; this.lastGround = 0; this.splashT = 0;
     this.pose = null; this.action = null;          // set by the combat system
+    this.band = new WristRibbon(this.rig);         // Orin's half of the ribbon (from the day he ties it there)
   }
   // (the age being played: it changes when Sprig travels through time)
   get era() { return this.g.era; }
@@ -81,6 +83,7 @@ export class Player {
   hurt(dmg, from, knock = 6) {
     if (this.mode === 'dash' && this.iframes > 0 && this.g.combat) { this.g.combat.timeSlip(from); return false; }
     if (this.iframes > 0 || this.mode === 'ko' || this.g.god) return false;
+    if (this.ride && this.ride.guard) dmg = Math.max(1, Math.round(dmg * this.ride.guard));      // (behind Burdock's shell)
     if (this.armorK || this.armGuard !== 1) dmg = Math.max(1, Math.round(dmg * (this.armorK || 1) * this.armGuard));
     // (Guardian armour: a shield of hard light takes the whole blow)
     const G = this.g.gear; if (G && G.beforeHurt(dmg) === 0) { this.iframes = 0.5; return false; }
@@ -166,6 +169,7 @@ export class Player {
       if (this.sprinting) this.useSt(dt * 13);
       let target = (this.sprinting ? SPRINT : (ctl && I.held('AltLeft') ? WALK : RUN)) * Math.min(1, wl) * (this.spdK || 1) * this.armRun;
       if (busy) target *= this.action.moveK ?? 0.15;
+      if (this.slowT > 0) { this.slowT -= dt; target *= this.slowV; }   // (standing in ink, or written down: world/ink.js)
       if (this.mode === 'glide') {
         // rising air (an updraft) lifts the leaf, and gliding in it hardly tires
         const lift = Math.max(this.beatT > 0 ? 11 : 0, (this.era.liftAt ? this.era.liftAt(p.x, p.y, p.z) : 0) * (this.plume ? 1.3 : 1)); this.lift = lift;
@@ -293,10 +297,11 @@ export class Player {
       g.fx && g.fx.burst('magic', p.x, p.y + 0.8, p.z, 6, 1.2, { scale: 0.7 }); g.bus && g.bus.emit(where === 'hand' ? 'draw' : 'sheathe', { id: this.weaponId });
     }
     W.hold(dt, { pose: this.pose, speed: this.speed, ground: this.ground, fight: this.inCombat });
-    rig.look.set(0, 0);
+    if (this.gaze) rig.look.set(this.gaze.x, this.gaze.y); else rig.look.set(0, 0);   // (in a film somebody may look at something)
     this.cheerT = Math.max(0, (this.cheerT || 0) - dt);
     const cheer = this.cheerT > 0 && this.ground && this.speed < 0.6 && !this.action && this.mode === 'ground';
     rig.update(dt, { speed: this.forceMode ? 0 : this.speed, ground: this.ground, vy: this.vel.y, mode: this.forceMode || (cheer ? 'cheer' : this.mode === 'air' ? 'air' : this.mode), turn: (this.turnRate || 0) * 0.15, pose: this.pose, ride: this.rideAnim });
+    this.band.update(dt, !!(g.prog && g.prog.flags && g.prog.flags.orinRibbon), g.ribbonPull);
     // where the blade is now, and its trail
     W.after(dt, this.pose ? (this.pose.trail === true ? 3 : this.pose.trail || 0) : 0, this.action && this.action.swinging);
     this.tipW = W.tip; this.baseW = W.base;

@@ -52,8 +52,14 @@ export const GLYPH = {
   noodles: G('<path d="M5 15 L 27 15 C 27 22 22 27 16 27 C 10 27 5 22 5 15 Z" fill="#fff4f0" stroke="#7a3a5a" stroke-width="1.6"/><path d="M5.5 15.5 L 26.5 15.5" stroke="#ff6aa0" stroke-width="2.4"/><path d="M9 15 C 10 11 12 15 13 11 C 14 15 16 11 17 15 C 18 11 20 15 21 11" fill="none" stroke="#ffc84a" stroke-width="1.7"/><path d="M19 3 L 14 13.5 M24 4 L 17.5 13.5" stroke="#8a5a34" stroke-width="1.7" stroke-linecap="round"/>'),
   cloudbread: G('<path d="M6 20 C 3 20 3 14 7 14 C 7 9 13 8 15 11 C 17 7 24 8 24 13 C 29 13 29 20 25 20 Z" fill="#fff4dc" stroke="#9a7a4a" stroke-width="1.6"/><path d="M10 17 C 12 16 14 16 16 17 M18 15 C 20 14 22 14 23 15" stroke="#e8c48a" stroke-width="1.4" fill="none" stroke-linecap="round"/>'),
   wool: G('<circle cx="11" cy="18" r="6" fill="#c8d8ff" stroke="#4a5a8a" stroke-width="1.5"/><circle cx="20" cy="15" r="7" fill="#dde6ff" stroke="#4a5a8a" stroke-width="1.5"/><path d="M17 23 L 20 19 L 18 18 L 22 13" stroke="#ffe86a" stroke-width="1.8" fill="none" stroke-linejoin="round"/>'),
+  quill: G('<path d="M26 3 C 15 5 9 12 8 21 C 15 20 25 14 26 3 Z" fill="#6f9ae0" stroke="#1c3a7a" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 6 C 17 10 12 15 6 28" stroke="#e8f0ff" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M7.6 24.5 L 5 29.5 L 9.4 26" fill="#2c3560" stroke="#1c2440" stroke-width="1" stroke-linejoin="round"/><path d="M22 11 L 18.5 10.5 M19 15 L 15 14.5" stroke="#1c3a7a" stroke-width="1.2" stroke-linecap="round"/>'),
+  umbrella: G('<path d="M16 5 C 24 5 29 11 29.5 17 C 27.5 15 25 15 23 17 C 21 15 18 15 16 17 C 14 15 11 15 9 17 C 7 15 4.5 15 2.5 17 C 3 11 8 5 16 5 Z" fill="#ff8ac0" fill-opacity=".85" stroke="#8a2a5a" stroke-width="1.6" stroke-linejoin="round"/><path d="M16 5 L 16 2.6 M16 5 C 12 8 9.5 12 9 17 M16 5 C 20 8 22.5 12 23 17" stroke="#8a2a5a" stroke-width="1.2" fill="none"/><path d="M16 17 L 16 26 C 16 29.5 21 29.5 21 26" stroke="#5a3a4a" stroke-width="2" fill="none" stroke-linecap="round"/>'),
+  ladle: G('<path d="M24.5 3 C 28 3 28 7 25 7 L 17.5 18" stroke="#8a6a3a" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 17 L 20 17 C 20 24 17 28 12 28 C 7 28 4 24 4 17 Z" fill="#d8dce6" stroke="#4a4e5e" stroke-width="1.6" stroke-linejoin="round"/><ellipse cx="12" cy="17" rx="8" ry="2.4" fill="#ffc46a" stroke="#4a4e5e" stroke-width="1.4"/><path d="M8 22 C 8.6 24 9.6 25 11 25.4" stroke="#fff" stroke-width="1.4" fill="none" stroke-linecap="round"/>'),
   feather: G('<path d="M24 4 C 14 8 8 16 7 26 C 15 24 23 16 24 4 Z" fill="#9fe0ff" stroke="#1a5a8a" stroke-width="1.6"/><path d="M7 27 L 21 9 M11 22 L 9 18 M14 18 L 12 13 M15 20 L 19 20 M18 15 L 22 15" stroke="#1a5a8a" stroke-width="1.2" fill="none" stroke-linecap="round"/>'),
   scale: G('<path d="M16 4 C 24 9 26 16 22 24 C 19 28 13 28 10 24 C 6 16 8 9 16 4 Z" fill="#bff8ff" stroke="#2a7a9a" stroke-width="1.6"/><path d="M16 7 L 16 25 M11 14 L 21 14 M10 19 L 22 19" stroke="#fff" stroke-opacity=".7" stroke-width="1.2"/>'),
+  eveink: G('<path d="M12.5 3 L 19.5 3 L 19.5 8 C 25.5 10.5 27.5 16 26.5 21.5 C 25.5 27.5 20.5 29 16 29 C 11.5 29 6.5 27.5 5.5 21.5 C 4.5 16 6.5 10.5 12.5 8 Z" fill="#e9e2ff" fill-opacity=".9" stroke="#3a2a6a" stroke-width="1.6" stroke-linejoin="round"/><path d="M6.8 18 C 11 15.5 13.5 20 18 17.6 C 21 16 23.5 16.6 25.4 18 C 25.8 25 21.5 27.4 16 27.4 C 10.5 27.4 6.2 25 6.8 18 Z" fill="#3b2096"/><path d="M9.5 21 C 10 23.6 11.6 25 13.6 25.4" stroke="#b79cff" stroke-width="1.7" fill="none" stroke-linecap="round"/><rect x="11.5" y="1.8" width="9" height="3.4" rx="1.4" fill="#ffc35a" stroke="#7a4a18" stroke-width="1.2"/>'),
+  emptybook: G('<path d="M5 6 L 23 4 L 27 25 L 9 28.5 Z" fill="#33468a" stroke="#1a2450" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 28.5 L 27 25 L 26.5 21.8 L 8.4 25.2 Z" fill="#f6ecd2" stroke="#1a2450" stroke-width="1.2" stroke-linejoin="round"/><path d="M8.6 9 L 20.6 7.6 L 22.4 18.4 L 10.6 20.4 Z" fill="none" stroke="#d8a24a" stroke-width="1.4" stroke-linejoin="round"/>'),
+  keptpage: G('<path d="M6 5.5 L 23 3 L 27 25 L 10 29 Z" fill="#fff3d6" stroke="#8a6236" stroke-width="1.6" stroke-linejoin="round"/><path d="M23 3 L 23.8 8 L 19.5 8.6 Z" fill="#e6c891" stroke="#8a6236" stroke-width="1.2" stroke-linejoin="round"/><path d="M9.5 10.6 L 18 9.3 M10.3 14.4 L 22.6 12.4 M11 18.2 L 23.3 16.2 M11.7 22 L 24 20 M12.4 25.4 L 18 24.4" stroke="#4a2a8a" stroke-width="1.5" stroke-linecap="round"/>'),
   plume: G('<path d="M26 3 C 13 5 6 14 5 28 C 12 26 25 18 26 3 Z" fill="#2ab4d8" stroke="#0e4a6a" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 6 C 16 9 11 16 9 24 C 14 21 22 15 24 6 Z" fill="#ff9a3c"/><path d="M4 30 C 9 21 15 13 24 5" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/>'),
   kite: G('<path d="M18 3 L 27 12 L 15 22 L 8 9 Z" fill="#ffc83a" stroke="#8a3a16" stroke-width="1.6" stroke-linejoin="round"/><path d="M18 3 L 15 22 L 8 9 Z" fill="#ff5a3c"/><path d="M15 22 C 11 24 16 27 11 29" stroke="#4a90e8" stroke-width="2" fill="none" stroke-linecap="round"/>'),
   sun: G('<circle cx="16" cy="16" r="10" fill="#ffc46a" stroke="#a8561a" stroke-width="1.6"/><path d="M7 18 C 12 15 20 15 25 18 C 24 23 20 26 16 26 C 12 26 8 23 7 18 Z" fill="#ff8a7a"/><path d="M11 17 A 5 5 0 0 1 21 17" fill="#fff6d8"/><path d="M10.5 11.5 C 12 9.5 13.5 8.8 15 8.6" stroke="#fff" stroke-width="1.8" stroke-linecap="round" fill="none"/>'),
@@ -81,7 +87,7 @@ export class Journal {
               </div>
               <div class="msQuest" id="jmQuest"></div>
               <div class="msLegend" id="jmLegend"></div>
-              <div class="msHelp">Scroll to zoom · drag to move<br>Click a <b>healed shrine</b> to travel there<br>Right-click to drop a pin</div>
+              <div class="msHelp">Scroll to zoom · drag to move<br><span id="jmGo">Click a <b>healed shrine</b> to travel there</span><br>Right-click to drop a pin</div>
               <button class="jBtn" id="jmCentre">Centre on Sprig</button>
             </aside>
           </section>
@@ -197,11 +203,12 @@ export class Journal {
     const id = app.quests.tracked();
     $('jmQuest').innerHTML = id ? `<small>${QUESTS[id].kind === 'main' ? 'Following' : QUESTS[id].kind === 'thread' ? 'A thread of time' : 'Job'}</small><b>${esc(QUESTS[id].title)}</b><span>${fmt(app.quests.stepText(id))}</span>` : '<small>No quest followed</small>';
     // (each age's own legend)
-    const old = E.id !== 'sky' && app.threads.ribbon.mapMarks()[0], stone = old ? [['dragon', old.name]] : [];      // (the old dragon of game/ribbon.js)
-    const lg = E.id + (E.id === 'sky' && app.riding.has ? '+' : '') + (E.id === 'sky' && S.flags.pearls ? '*' : '') + (old ? old.name : '');
+    const old = E.id !== 'sky' && E.id !== 'end' && app.threads.ribbon.mapMarks()[0], stone = old ? [['dragon', old.name]] : [];      // (the old dragon of game/ribbon.js)
+    const lg = E.id + (E.id === 'end' && S.end && S.end.done ? '!' : '') + (E.id === 'sky' && app.riding.has ? '+' : '') + (E.id === 'sky' && S.flags.pearls ? '*' : '') + (old ? old.name : '');
     if (this.legendDone !== lg) {
-      this.legendDone = lg;
+      this.legendDone = lg; $('jmGo').innerHTML = { sky: 'Click a <b>singing harp</b> to travel there', city: 'Click a <b>lit relay</b> to travel there', end: 'The <b>Last Door</b> leads to the other ages' }[E.id] || 'Click a <b>healed shrine</b> to travel there';
       const L = E.id === 'sky' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['harpOn', 'Singing harp (travel)'], ['harp', 'Silent Windharp'], ['camp', 'Gloom creatures'], ...(app.riding.has ? [['dragon', 'Nimbus']] : []), ...(S.flags.pearls ? [['pearl', 'A small sun (a riddle)']] : []), ...(S.flags.nimFly ? [['rings', 'A run for Nimbus']] : []), ['arm', 'Sleeping weapon'], ['pin', 'Your pin']]
+        : E.id === 'end' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Last Door'], ['page', S.end && S.end.done ? 'A moment he kept' : 'A moment he keeps'], ['keep', 'One of everything'], ['pin', 'Your pin']]
         : E.id === 'city' ? [['hero', 'Sprig'], ['quest', 'Quest'], ['portal', 'The Green Door'], ['relayOn', 'Lit relay (travel)'], ['relay', 'Dead Heartline Relay'], ['camp', 'Glitched machines'], ['lift', 'Grav-lift (up to a roof)'], ['car', 'The Lark'], ['rings', 'Sky Rings'], ...stone, ['arm', 'Sleeping weapon'], ['pin', 'Your pin']]
         : [['hero', 'Sprig'], ['quest', 'Quest'], ['shrineHealed', 'Healed shrine (travel)'], ['shrine', 'Shrine in the Gloom'], ['camp', 'Gloom creatures'], ['steed', 'Glimmerhorn'], ...stone, ['arm', 'Sleeping weapon'], ['pin', 'Your pin']];
       $('jmLegend').innerHTML = L.map(([k, n]) => `<div><canvas data-g="${k}" width="44" height="44"></canvas><span>${n}</span></div>`).join('');
@@ -237,7 +244,11 @@ export class Journal {
     cv.addEventListener('contextmenu', (e) => { e.preventDefault(); const [x, y] = pos(e); this.pin(x, y); });
   }
   minZoom() { return Math.min(this.W, this.H) / ((this.info ? this.info.half : 1600) * 2.05); }
-  clampView() { const h = this.info ? this.info.half : 1600; this.view.cx = clamp(this.view.cx, -h, h); this.view.cz = clamp(this.view.cz, -h, h); }
+  // the map can't be pushed off the table: its edge stops at the edge of the window (and a map that fits lies in the middle)
+  clampView() {
+    const V = this.view, h = this.info ? this.info.half + 40 : 1640, f = (c, px) => { const r = Math.max(0, h - px / 2 / V.zoom); return clamp(c, -r, r); };
+    V.cx = f(V.cx, this.W || 800); V.cz = f(V.cz, this.H || 560);
+  }
   toScreen(x, z) { const V = this.view; return [this.W / 2 + (x - V.cx) * V.zoom, this.H / 2 + (z - V.cz) * V.zoom]; }
   toWorld(sx, sy) { const V = this.view; return [V.cx + (sx - this.W / 2) / V.zoom, V.cz + (sy - this.H / 2) / V.zoom]; }
   // everything that has a marker on the map right now
@@ -262,6 +273,7 @@ export class Journal {
     for (const c of app.spawner.camps) {
       const kept = c.keeps && !(S.opened && S.opened[c.keeps]) && !(S.drops && S.drops[c.keeps]);
       if (!kept && (c.cleared || (c.zone && ((S.cleared && S.cleared[c.id]) || E.isHealed(c.zone)))) || !X.seen(c.x, c.z)) continue;
+      if (E.id === 'end') continue;      // (what walks on the still water is nobody's camp)
       const KN = { drone: 'Glitch Drone', hound: 'Scrap Hound', holo: 'Holo-Wisp', sentinel: 'Sentinel' };
       out.push({ kind: 'camp', x: c.x, z: c.z, r: 8, name: E.id === 'city' ? 'Glitched machines' : 'Gloom creatures', sub: (E.id === 'city' ? 'A pack of ' : 'A camp of ') + c.list.map(([k, n]) => n + ' ' + (KN[k] || k) + (n > 1 ? 's' : '')).join(', ') });
     }
@@ -272,14 +284,15 @@ export class Journal {
       out.push({ kind: 'quest', side: QUESTS[id].kind !== 'main', tracked: id === tr, x: w[0], z: w[1], r: id === tr ? 13 : 10, name: QUESTS[id].title, sub: fmt(app.quests.stepText(id)), quest: id });
     }
     if (S.pin) out.push({ kind: 'pin', x: S.pin[0], z: S.pin[1], r: 10, name: 'Your pin', sub: 'Right-click it to take it away' });
-    const m = app.riding && app.riding.mount;
+    if (E.sys && E.sys.mapMarks) for (const k of E.sys.mapMarks()) out.push(k);
+    const m = app.riding && (app.riding.stag || app.riding).mount;
     if (app.riding && app.riding.mapMarks) for (const k of app.riding.mapMarks()) out.push(k);
     if (app.chests) for (const k of app.chests.mapMarks()) out.push(k);
     if (app.threads) for (const k of app.threads.mapMarks()) out.push(k);
     if (app.gear) for (const k of app.gear.mapMarks()) out.push(k);
     if (app.rests) for (const k of app.rests.mapMarks()) out.push(k);
     if (m && !m.noMap && !app.player.ride) out.push({ kind: 'steed', x: m.pos.x, z: m.pos.z, r: 10, name: 'Glimmerhorn', sub: 'Press H to call him' });
-    out.push({ kind: 'hero', x: app.player.pos.x, z: app.player.pos.z, r: 12, rot: Math.PI - app.player.yaw, name: 'Sprig', sub: app.player.ride ? (app.player.ride.icon === 'dragon' ? 'Riding Nimbus' : app.player.ride.icon === 'car' ? 'Flying the Lark' : app.player.ride.icon === 'board' ? 'Riding Sparrow' : 'Riding Glimmerhorn') : 'You are here' });
+    out.push({ kind: 'hero', x: app.player.pos.x, z: app.player.pos.z, r: 12, rot: Math.PI - app.player.yaw, name: 'Sprig', sub: app.player.ride ? ({ dragon: 'Riding Nimbus', car: 'Flying the Lark', board: 'Riding Sparrow', beetle: 'Riding Burdock' }[app.player.ride.icon] || 'Riding Glimmerhorn') : 'You are here' });
     return out;
   }
   drawMap() {
@@ -289,6 +302,7 @@ export class Journal {
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     if (!this.zoomSet) { this.zoomSet = true; this.view.zoom = Math.max(this.minZoom(), W / 1500); }
     this.view.zoom = Math.max(this.view.zoom, this.minZoom());
+    this.clampView();
     const ctx = this.ctx, info = this.info, app = this.app; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#d6c49e'; ctx.fillRect(0, 0, W, H);
     const { x0, size } = info.box, [ax, ay] = this.toScreen(x0, x0), sz = size * this.view.zoom;
@@ -409,7 +423,7 @@ export class Journal {
     $('jbArms').onclick = () => { app.bus.emit('uiClick'); this.arms.sel = S.weapon; this.setTab('arms'); };
     // the bags
     const have = Object.keys(S.items).filter(k => S.items[k] > 0 && ITEMS[k]);
-    const cats = ['all', ...['consumables', 'materials', 'seeds', 'sky', 'quest', 'collectibles'].filter(c => have.some(k => ITEMS[k].cat === c))];
+    const cats = ['all', ...['consumables', 'materials', 'seeds', 'neon', 'sky', 'end', 'quest', 'collectibles'].filter(c => have.some(k => ITEMS[k].cat === c))];
     if (!cats.includes(this.bagCat)) this.bagCat = 'all';
     $('jbCats').innerHTML = cats.map(c => `<button class="bCat ${c === this.bagCat ? 'on' : ''}" data-c="${c}">${c === 'all' ? 'Everything' : CAT_NAMES[c]}</button>`).join('');
     $('jbCats').querySelectorAll('.bCat').forEach(b => b.onclick = () => { this.bagCat = b.dataset.c; app.bus.emit('uiClick'); this.renderBag(); });
@@ -539,10 +553,29 @@ export function glyph(ctx, kind, x, y, s, o = {}) {
       break;
     }
     // a small sun, just coming up over a cloud
+    case 'page': {
+      // a page out of his book (empty once its moment has been let go)
+      token(ctx, s, o.done ? '#fff6e2' : '#ffd9a0'); ctx.shadowColor = 'transparent'; ctx.rotate(-0.12); ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#6a4a22'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.rect(-s * 0.42, -s * 0.55, s * 0.84, s * 1.1); ctx.fill(); ctx.stroke();
+      if (!o.done) { ctx.strokeStyle = '#4a2a8a'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let i = 0; i < 4; i++) { const y = -s * 0.32 + i * s * 0.22; ctx.moveTo(-s * 0.27, y); ctx.lineTo(s * (i === 3 ? 0.02 : 0.27), y); } ctx.stroke(); }
+      break;
+    }
+    case 'keep': {
+      // a stone with one of everything on it
+      ctx.fillStyle = o.done ? '#d9c6b4' : '#ffce7a'; ctx.strokeStyle = '#5a3a1c'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, -s * 0.72); ctx.lineTo(s * 0.62, 0); ctx.lineTo(0, s * 0.72); ctx.lineTo(-s * 0.62, 0); ctx.closePath(); ctx.fill(); ctx.shadowColor = 'transparent'; ctx.stroke(); if (!o.done) { ctx.fillStyle = '#fff6da'; ctx.beginPath(); ctx.arc(0, 0, s * 0.2, 0, TAU); ctx.fill(); }
+      break;
+    }
     case 'pearl': {
       token(ctx, s, '#3a2a5a', '#ffc46a'); ctx.shadowColor = 'transparent'; ctx.strokeStyle = '#ffc46a'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.2, s * 0.11);
       for (let i = 0; i < 7; i++) { const a = Math.PI * (1 + i / 6); ctx.beginPath(); ctx.moveTo(Math.cos(a) * s * 0.44, s * 0.16 + Math.sin(a) * s * 0.44); ctx.lineTo(Math.cos(a) * s * 0.66, s * 0.16 + Math.sin(a) * s * 0.66); ctx.stroke(); }
       ctx.fillStyle = '#ffe2a0'; ctx.beginPath(); ctx.arc(0, s * 0.16, s * 0.3, Math.PI, TAU); ctx.fill(); ctx.strokeStyle = '#bfe0ff'; ctx.beginPath(); ctx.moveTo(-s * 0.56, s * 0.3); ctx.lineTo(s * 0.56, s * 0.3); ctx.stroke();
+      break;
+    }
+    case 'beetle': {
+      // a green hill with a horn, seen from the side
+      token(ctx, s, '#eaf7c8', '#2f6a3a'); ctx.shadowColor = 'transparent'; ctx.strokeStyle = '#2b6a5e'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.2, s * 0.11);
+      for (const k of [-0.34, 0, 0.34]) { ctx.beginPath(); ctx.moveTo(k * s, s * 0.2); ctx.lineTo((k * 1.15 - 0.03) * s, s * 0.52); ctx.stroke(); }
+      ctx.fillStyle = '#5da845'; ctx.beginPath(); ctx.ellipse(s * 0.08, s * 0.22, s * 0.54, s * 0.5, 0, Math.PI, TAU); ctx.fill(); ctx.fillStyle = '#1f7f78'; ctx.beginPath(); ctx.ellipse(-s * 0.5, s * 0.12, s * 0.17, s * 0.15, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#8a5a2a'; ctx.lineWidth = Math.max(1.2, s * 0.12); ctx.beginPath(); ctx.moveTo(-s * 0.58, s * 0.02); ctx.quadraticCurveTo(-s * 0.76, -s * 0.24, -s * 0.52, -s * 0.5); ctx.stroke();
       break;
     }
     case 'steed': token(ctx, s, '#fff4d6', '#6a4010'); ctx.shadowColor = 'transparent'; antlers(ctx, s, '#8a5a1a'); break;

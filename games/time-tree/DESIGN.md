@@ -36,7 +36,14 @@ move on: Sprig wins the Heart back and Orin gets the chance to let go.
    Heartline is cut. Flying cars and the hoverboard.
 7. **Threads of time.** What is done in one age changes the others (a seed planted in Year 0 grows into a tree
    that is a landmark in the forest; a relay fixed in the city lights the forest's old ruins).
-8. **The Dark King.** The last climb, the truth about Orin, the final battle, the Heart put back.
+8. **The Last Evening.** AEGIS remembers a door without a number: behind the last year. Orin's half of a blue ribbon
+   opens the Green Door a fourth time. Sprig lets go of the three moments the Dark King would not let end, meets him
+   in the Court of the Clock, and no weapon ends the fight: the ribbon does. Behind the page he never turned there is
+   not an end but a beginning.
+9. **The way home.** The last seed falls down through all the ages on to the first morning of all; the Heart beats again
+   in every Tree; and everybody Sprig has met comes to Mossbrook for **Lantern Night**.
+10. **The next morning.** The story goes on after the story: the end of time has mornings now, and somebody to sit
+   beside.
 
 ## The three ages
 
@@ -271,6 +278,38 @@ is free: **Small Things Fly Best** (bring its gravity core to Rook, who builds S
 the whole city is lit: **The Lark Flies Again** (Vesper gives Sprig the key to her old flying car; wake it on its
 pad, fly it through her six Sky Rings over Glimmer Bay, and tell her the time: beat her 34 seconds and she pays).
 
+## The Last Evening (after the last year)
+
+The fourth way in the Green Door leads to the end of time, where the Dark King has kept one evening for nine thousand
+years. A sea like a mirror under a sun that never sets, a bare Time Tree with every leaf it ever had hanging in the
+air, three rings of pages that turn round it, and the **Court of the Clock**, whose hands stand at one minute to
+twelve. No wind, no birds, no night.
+
+**The way in** (*Behind the Last Year*): AEGIS, the paintings behind the Keepers' Door, Elder Rowan, young Orin and his
+ribbon, and then the Green Door, which opens for something that was *his*, once.
+
+**The Keeping** (*The Last Evening*). Three isles hold one stopped moment each: a sack of flour over Mossbrook, a hat
+over Aerie, the last rain in Neon City. Beside each lies the page he wrote about it. Whoever lets a moment go fights the
+ink it was held with, and then it simply goes on: people laugh, the rain lands, she hears his answer. On stones in the
+water stand twelve small things (an apple that has not landed, a bell about to ring, a dog and a ball) that can be let go
+as well: *One of Everything*. The thirteenth stone is empty, until there is a goodbye on it.
+
+- **Inkling**: a drop of ink with a quill for a tail; it glides in under Sprig as a puddle and stabs up.
+- **Scribe**: a ghost in a robe of pages. Its lines run along the ground: jump over, dash through or cut them. Whoever is
+  touched is *written down* and can hardly move, until a dash or a blow shakes the words off.
+- **The Inkwell**: pours, lobs and stamps; its ink sticks.
+
+**Afterwards** (*homecoming.js* and the files it calls) one chain of films without a gap, each of which can be skipped,
+and which begins again if the game is closed on the way: the seed that falls through all the ages, the first morning in
+Year 0, the Heart home in the forest, the city that finds out what it has been measuring, Lantern Night with everybody
+from every age, the lanterns let go, the names, and one last lantern that has been on its way for ninety-eight thousand years.
+
+**When the story is over** the free evening of Lantern Night lasts until dawn (say good evening to everybody; Byte takes
+a picture with the player's Sprig in it, which hangs on the notice board afterwards). The Gloom stays gone from the sky
+of every age, everybody has new words, Hazel can be talked into another Lantern Night, things left under her tables go
+back to their owners (*Lost and Found*), and behind the Last Door it is morning: old Orin sits in his chair and writes
+down everything he sees, and Sprig can sit beside him while a day goes by.
+
 ## Threads of time
 
 What Sprig does in one age is still there in the ages after it. Each thread is a small story told across all
@@ -480,7 +519,15 @@ Losing to a boss is not a long walk: Sprig wakes just outside the ring it was lo
    Freed, its lights turn cyan. It shows Sprig the last thing its eye recorded, the Dark King stepping out of the
    Time Tree a hundred years ago ("If time stops, nothing ever has to end"), and gives Sprig its spare
    **Gravity Core**.
-4. Planned: a corrupted giant beetle in the Echo Caverns, and the **Dark King** at the end.
+4. **The Dark King** (the Court of the Clock, at the end of time). He is not cruel, and he is not a monster: he has held
+   on for so long that there is nobody left to hold on with. **He Reads**: rings of writing that close (jump or dash
+   through), pens out of the floor, pages like knives that a good blow sends back at him. **He Remembers**: he shuts the
+   book, and the stag, the storm bird and the machine climb out of his ink, one after the other; and then somebody
+   whistles, and the real ones come, on Sprig's side. **He Holds On**: the hands of the great clock begin to sweep over the
+   floor, and his six old friends stand in the way, asleep, made of paper: three good blows wake each of them, and each
+   has something to say to him. His ink does not mind the dark, and evening light hurts it. When he is on his knees no
+   weapon is any use: walk up to him and show him the ribbon (E).
+5. Planned: a corrupted giant beetle in the Echo Caverns.
 
 ## Steeds
 
@@ -536,6 +583,7 @@ Losing to a boss is not a long walk: Sprig wakes just outside the ring it was lo
 every file is the newest, so that a reload right after an update never runs old files. Run `node tools/stamp.mjs` before
 every release to write it. Folders: `js/core` (renderer, post effects, input,
 noise), `js/world` (terrain, sky, water, plants, village, landmarks; each age has its own files: `forest_*`,
-`sky_*`, `city_*`), `js/actors` (hero, camera, enemies,
-villagers, bosses, steeds), `js/game` (combat, quests, dialogue, story, restoration, films, save) and `js/ui`
-(HUD, icons).
+`sky_*`, `city_*`, `end_*`), `js/actors` (hero, camera, enemies,
+villagers, bosses, steeds; the Dark King is `king_*`), `js/game` (combat, quests, dialogue, story, restoration, films, save) and `js/ui`
+(HUD, icons). The end of the story: `end_story.js` (words), `keeping.js`, `king_films.js`, `ending.js`, `homecoming.js`,
+`lantern_*.js`, `credits.js`, `morning_one.js`, and what goes on afterwards in `next_morning.js` and `after_talk.js`.

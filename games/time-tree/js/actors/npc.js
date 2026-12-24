@@ -3,6 +3,7 @@
 // selling at the market, fishing off the jetty, hoeing the field, sweeping the inn's step, children
 // playing tag round the well). They walk there along the streets, turn to look at Sprig when Sprig comes
 // close, now and then say something (a little bubble over the head) and can be talked to with E.
+import { BrowRibbon } from './ribbonwear.js';
 import { THREE, worldMat, glowMat, blobGeo, tubeGeo, tint, merge, clamp, lerp, damp, dampAngle, wrapAngle, TAU } from '../core/engine.js';
 import { BeanRig, leafGeo } from './bean.js';
 import { rng } from '../core/noise.js';
@@ -133,8 +134,9 @@ function tool(kind, L = {}) {
   return g;
 }
 
+export { hat as hatOf, tool as toolOf };
 // a kite: a diamond of cloth on two spars, with a tail of little bows
-function flyingKite(c1, c2) {
+export function flyingKite(c1, c2) {
   const g = new THREE.Group(), tri = (pts, c) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); q.computeVertexNormals(); const m = new THREE.Mesh(q, M(c, { double: true })); g.add(m); return m; };
   tri([0, 0.9, 0, -0.65, 0.15, 0, 0, 0.15, 0.04, 0, 0.9, 0, 0, 0.15, 0.04, 0.65, 0.15, 0], c1);
   tri([-0.65, 0.15, 0, 0, -1.0, 0, 0, 0.15, 0.04, 0, 0.15, 0.04, 0, -1.0, 0, 0.65, 0.15, 0], c2);
@@ -228,7 +230,8 @@ export class Villager {
     if (L.hat) { rig.headSlot.add(hat(L.hat, L.hatC)); if (!['flowers', 'bandana', 'visor', 'headphones'].includes(L.hat)) rig.sprout.visible = false; }
     if (L.beard) { const b = new THREE.Mesh(blobGeo(0.2, i + 3, 1, 0.18, 1), M(L.beard)); b.position.set(0, 0.5, 0.3); b.scale.set(1.35, 1.25, 0.75); b.castShadow = true; rig.body.add(b); rig.mouth.visible = false; }
     if (L.brows) for (const s of [-1, 1]) { const br = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.03, 0.03), M(L.beard || '#4a2f1d')); br.position.set(s * 0.14, 0.9, 0.37); br.rotation.set(-0.2, s * 0.3, s * -0.15); rig.body.add(br); }
-    if (L.apron) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.47, 0.5, 18, 1, true, -0.95, 1.9), M(L.apron, { double: true })); a.position.y = 0.36; rig.body.add(a); }
+    if (L.apron) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.442, 0.47, 0.44, 18, 1, true, -0.95, 1.9), M(L.apron, { double: true })); a.position.y = 0.33; rig.body.add(a); }
+    if (L.ribbon) this.brow = new BrowRibbon(rig);
     if (L.tool) { this.tool = tool(L.tool, L); rig.handSlot.add(this.tool); }
     if (L.tool === 'kite') {  // a kite of their own, flown on a long line from the spool
       this.kite = flyingKite(L.kiteC || '#ff6b5a', L.kiteC2 || '#ffd23a');
@@ -251,8 +254,8 @@ export class Villager {
   plan(hour, instant) {
     const day = this.def.day; let cur = day[day.length - 1];
     for (const d of day) if (hour >= d[0]) cur = d;
-    // (the story needs them somewhere else; and whoever a quest sends Sprig to waits at their post, whatever the hour)
-    const over = (this.def.where && this.def.where(this.town.app)) || (this.town.wanted(this.id) ? this.post : null); if (over) cur = [-1, ...over];
+    // (the story needs them somewhere else, or it is Lantern Night; and whoever a quest sends Sprig to waits at their post, whatever the hour)
+    const over = (this.town.feast && this.town.feast(this)) || (this.def.where && this.def.where(this.town.app)) || (this.town.wanted(this.id) ? this.post : null); if (over) cur = [-1, ...over];
     const key = cur[0] + ':' + cur[1];
     if (key === this.planKey && instant !== true) return;
     this.planKey = key;
@@ -291,13 +294,30 @@ export class Villager {
     }
     return path;
   }
+  // look at something, wherever it is: turn to it, lean back when it is high up; one points, one has a hand over the eyes
+  watch(G, dt) {
+    const p = this.pos, q = G.p, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz), up = Math.atan2(q.y - p.y - 1, d), k = this.i % 5; this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), G.quick || 5, dt);
+    this.rig.look.set(clamp(wrapAngle(Math.atan2(dx, dz) - this.yaw) * -1.5, -1, 1), clamp(up * 1.4, -1, 1)); const lean = clamp(-up * 0.42, -0.36, 0.2);
+    return k === 1 && !this.tool ? { h0: new V3(-0.16, 0.98 + up * 0.25, 0.46), h1: new V3(0.42, 0.42, 0.06), lean } : k === 3 && !this.tool ? { h0: new V3(-0.2, 0.94, 0.32), h1: new V3(0.4, 0.4, 0.1), lean } : { h0: new V3(-0.4, 0.42, 0.12), h1: new V3(0.4, 0.42, 0.12), lean };
+  }
   arrive() {
     this.path = null; this.tries = 0; this.act = this.nextAct || 'idle'; this.actT = 0;
     if (this.goal && this.goal.ry !== undefined) this.faceYaw = this.goal.ry;
     if (this.goInside) { this.inside = true; this.act = 'in'; }
     if (this.act === 'errand') this.errandT = 6 + Math.random() * 10;
   }
+  // a film tells them exactly where to be and what to do: film = { x, z, y, yaw, speed, pose, look: [x, y], mode }
+  filmed(dt, F) {
+    const rig = this.rig, p = this.pos; this.t += dt; p.set(F.x, F.y ?? this.town.ground(F.x, F.z), F.z); if (F.yaw !== undefined) this.yaw = F.yaw; this.inside = this.goInside = false; this.path = null; this.show(!F.hide); this.col.off = true; if (F.hide) return;
+    if (F.look) rig.look.set(F.look[0], F.look[1]); rig.root.position.copy(p); rig.root.rotation.y = this.yaw; rig.update(dt, { speed: F.speed || 0, ground: F.mode !== 'air', vy: 0, mode: F.mode || 'ground', pose: F.pose || null, turn: 0 });
+    if (this.brow) { const q = this.town.app && this.town.app.prog; this.brow.update(dt, !!(q && q.flags && q.flags.orinRibbon)); }
+  }
+  show(on) {
+    if (on === this.shown) return; const rig = this.rig, town = this.town; this.shown = on; rig.root.visible = on; rig.tailMesh.visible = on && !rig.o.noScarf;
+    if (this.line) { if (on) { town.scene.add(this.line); town.scene.add(this.bobber); } else { this.line.removeFromParent(); this.bobber.removeFromParent(); } }
+  }
   update(dt, hero, near) {
+    if (this.film) { this.filmed(dt, this.film); return; }
     this.t += dt;
     const town = this.town, rig = this.rig, p = this.pos;
     let sp = 0, pose = null, mode = 'ground';
@@ -310,8 +330,9 @@ export class Villager {
       else if ((this.path || this.act === 'play') && A.state === 'play' && !A.player.ride && this.stops < (this.def.kid ? 5 : 8)) { this.stops += dt; this.stay = Math.max(this.stay, 0.7); }
     }
     const still = this.stay > 0;
+    const G = town.gaze;      // (something that everybody stops to look at; a film sets it)
     // walking along the path
-    if (still) { /* waits for Sprig */ } else if (this.path && this.path.length) {
+    if (G || still) { /* stands still */ } else if (this.path && this.path.length) {
       const [tx, tz] = this.path[0], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
       const v = this.def.speed || 1.35;
       if (d < (this.path.length === 1 ? 0.15 : 0.5)) { this.path.shift(); this.bestD = 1e9; this.stuckT = 0; if (!this.path.length) this.arrive(); }
@@ -355,13 +376,14 @@ export class Villager {
     { const ex = p.x - town.plan.CX, ez = p.z - town.plan.CZ, e = Math.hypot(ex, ez); if (e > town.reach) { p.x -= ex / e * (e - town.reach); p.z -= ez / e * (e - town.reach); if (this.path && this.goal) { this.path = null; this.goTo(this.goal); } } }
     // turn to look at Sprig when close, otherwise to what they are doing
     const hx = hero.x - p.x, hz = hero.z - p.z, hd = Math.hypot(hx, hz);
-    const busy = !still && (sp > 0.1 || this.act === 'play');
+    const busy = !G && !still && (sp > 0.1 || this.act === 'play');
     this.lookAt = damp(this.lookAt, !busy && hd < (this.talking ? 30 : 5.5) ? 1 : 0, 4, dt);
     if (!busy) { const want = this.lookAt > 0.5 ? Math.atan2(hx, hz) : (this.faceYaw ?? this.yaw); this.yaw = dampAngle(this.yaw, want, this.lookAt > 0.5 ? 5 : 3, dt); }
     rig.look.set(this.lookAt > 0.5 ? clamp(wrapAngle(Math.atan2(hx, hz) - this.yaw) * -1.5, -1, 1) : Math.sin(this.t * 0.4 + this.i) * 0.5, this.lookAt > 0.5 ? 0.2 : 0);
     // what the hands do
     const a = this.act, t = this.t;
-    if (!busy && a === 'hammer') {
+    if (G) { pose = this.watch(G, dt); if (this.jump) { mode = 'cheer'; pose = null; } }      // (jump: too happy to stand still)
+    else if (!busy && a === 'hammer') {
       const c = (t * 1.6) % 1, up = c < 0.6 ? Math.sin(c / 0.6 * Math.PI * 0.5) : 1 - (c - 0.6) / 0.4;
       pose = { h0: new V3(-0.18, 0.55 + up * 0.75, 0.42 - up * 0.1), h1: new V3(0.3, 0.42, 0.25), lean: 0.12 - up * 0.1, snap: true };
       this.tool.rotation.x = -0.4 + up * -0.9;
@@ -394,6 +416,9 @@ export class Villager {
     } else if (!busy && a === 'kite') {   // flying a kite: the spool up high, the other hand on the line, a tug now and then
       const tug = Math.pow(Math.max(0, Math.sin(t * 1.7 + this.i)), 6);
       pose = { h0: new V3(-0.2, 0.98 + tug * 0.16, 0.42), h1: new V3(0.1, 1.08 + tug * 0.1, 0.46), lean: -0.18 - tug * 0.12 };
+    } else if (!busy && a === 'dance') {  // two steps this way, two steps that way, and round
+      const q = t * 4.82 + (this.i % 2) * Math.PI, s = Math.sin(q * 0.5), b = Math.abs(Math.sin(q)); pose = { h0: new V3(-0.4, 0.72 + s * 0.26, 0.16), h1: new V3(0.4, 0.72 - s * 0.26, 0.16), lean: -0.05, twist: s * 0.35, bob: b * 0.07 };
+      const F = this.faceYaw ?? this.yaw, turn = Math.floor(q / (Math.PI * 8)) % 2, u = (q / (Math.PI * 8)) % 1; if (this.lookAt < 0.5) this.yaw = F + (turn ? 0 : Math.sin(u * Math.PI * 2) * 0.5) + (turn ? Math.PI * 2 * clamp(u * 2 - 0.5, 0, 1) : 0);
     } else if (!busy && a === 'lyre') {   // playing the lyre: held at the chest, the other hand strumming
       pose = { h0: new V3(-0.12, 0.56, 0.36), h1: new V3(0.06 + Math.sin(t * 7) * 0.05, 0.62, 0.4), lean: 0.04 };
       if (this.tool) this.tool.rotation.set(-0.25, 0, 0.35);
@@ -401,6 +426,8 @@ export class Villager {
       pose = { h0: new V3(-0.12, 0.6, 0.42), h1: new V3(0.13, 0.6 + Math.sin(t * 3) * 0.02, 0.42), lean: 0.12 };
       if (this.tool) this.tool.rotation.set(-0.9, 0, 0);
     }
+    // (something a film gives them to do, or to hold; and where it wants them to look)
+    if (this.do && !busy) pose = this.do(t, dt) || pose; if (this.eyes) rig.look.set(this.eyes[0], this.eyes[1]);
     // a kite up on its line
     if (this.kite) {
       const flying = a === 'kite' && !busy && this.shown;
@@ -423,12 +450,12 @@ export class Villager {
       }
     }
     // show or hide (inside at night, or too far away to matter)
-    const show = !this.inside && near;
-    if (show !== this.shown) { this.shown = show; rig.root.visible = show; rig.tailMesh.visible = show && !rig.o.noScarf; if (this.line) { if (show) { town.scene.add(this.line); town.scene.add(this.bobber); } else { this.line.removeFromParent(); this.bobber.removeFromParent(); } } }
+    const show = !this.inside && near; this.show(show);
     this.col.off = this.inside; this.col.x = p.x; this.col.z = p.z;
     if (!show) return;
     rig.root.position.copy(p); rig.root.rotation.y = this.yaw;
     rig.update(dt, { speed: sp, ground: mode !== 'air', vy: 0, mode, pose, turn: 0 });
+    if (this.brow) { const q = town.app && town.app.prog; this.brow.update(dt, !!(q && q.flags && q.flags.orinRibbon)); }
   }
 }
 
@@ -502,7 +529,7 @@ export class Town {
       const off = Math.abs(wrapAngle(Math.atan2(dx, dz) - yaw)), score = d + off * 1.2;
       if (off < 1.9 && score < bs) { bs = score; best = v; }
     }
-    for (const t of this.things) { const d = Math.hypot(t.at.x - P.x, t.at.z - P.z); if (d < 2.6 && d < bs) { bs = d; best = t; } }
+    for (const t of this.things) { const d = Math.hypot(t.at.x - P.x, t.at.z - P.z); if (d < (t.r || 2.6) && d < bs) { bs = d; best = t; } }
     // somebody is asleep behind this door
     if (!best) for (const v of this.people) {
       if (!v.inside || v.wake > 0 || v.def.home === 'inside') continue; const D = v.door || (v.door = { id: 'door', name: v.name + '\'s door', verb: 'Knock on', pos: new V3(), use: () => this.knock(v) }), h = this.homeOf(v);
@@ -519,7 +546,7 @@ export class Town {
   say(v, text, ms = 3600) {
     if (!this.bubbles) return;
     if (v.bubble) v.bubble.remove();
-    const el = document.createElement('div'); el.className = 'bubble'; el.innerHTML = '<b>' + v.name + '</b>' + text; this.bubbles.appendChild(el);
+    const el = document.createElement('div'); el.className = 'bubble'; el.innerHTML = '<b>' + v.name + '</b>' + text.replace(/\*(.+?)\*/g, '<em>$1</em>'); this.bubbles.appendChild(el);
     v.bubble = el; v.bubbleT = ms / 1000;
   }
   update(dt, hero, heroYaw, cam, barks) {
@@ -529,6 +556,7 @@ export class Town {
     if (first || Math.floor(hour * 4) !== Math.floor(this.hour * 4)) { for (const v of this.people) v.plan(hour, first || far && !v.shown); }
     this.hour = hour;
     for (const v of this.people) {
+      if (v.film) { v.filmed(dt, v.film); continue; }
       const d = Math.hypot(v.pos.x - cam.position.x, v.pos.z - cam.position.z);
       if (v.talking && !this.app.dialogue.on) v.talking = false;
       if (v.wake > 0 && (v.wake -= dt) <= 0 && v.inside) {      // (the door opens)

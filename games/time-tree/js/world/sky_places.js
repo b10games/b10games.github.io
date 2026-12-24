@@ -4,9 +4,11 @@
 // with the cloud dragons' eggs, the crystal spires of the Hollows, the never-ending storm over Stormcrown,
 // the Orchard's beehives, and the creatures of the open sky (cloud rays and flocks of swifts).
 import { THREE, worldMat, glowMat, blobGeo, tubeGeo, merge, tint, TAU, clamp, U, GLSL_COMMON } from '../core/engine.js';
-import { rng } from '../core/noise.js';
+import { rng, smooth } from '../core/noise.js';
 import { paint, barkTrunk } from './landmarks.js';
 import { fitTrunk, fitRoot } from './bark.js';
+import { HeartGem } from './heart.js';
+import { glowMatOf } from './keeper_stars.js';
 import * as T from './sky_terrain.js';
 
 const V3 = THREE.Vector3;
@@ -24,15 +26,42 @@ const cyl = (r0, r1, h, seg = 16, open = false) => new THREE.CylinderGeometry(r0
 const at = (g, x, y, z, ry = 0) => { if (ry) g.rotateY(ry); g.translate(x, y, z); return g; };
 
 // ---------- the young Time Tree ----------
+// All the years it took to grow this tall, in a few seconds (game/first_morning.js): the stems wind up out of the ground,
+// thin at first; the roots and the branches reach out; and the leaves open, every tuft at its own moment. 0 is nothing yet,
+// 1 is the Tree as it is. (Everything is worked out from the full-grown shape, and that is what is left at the end.)
+// (its three stems wind round each other, and half-way up they part, like hands round something: that is where the Heart is)
+const TURN0 = 0.884, WIND = 2.6, PART = 2.7, part = (t) => PART * Math.exp(-(((t - 0.475) / 0.105) ** 2));
+function growing(barkM, veinM, leaves) {
+  const TOP = 46, R0 = 3.2, keep = new Map(), o = [0, 0, 0];
+  const src = (m) => { let a = keep.get(m); if (!a) { a = m.geometry.attributes.position.array.slice(); keep.set(m, a); } return a; };
+  // g: 0 … 1; open: how far the stems have parted
+  return (g, open = 1) => {
+    const h = smooth(0, 1, g) * 0.6 + g * 0.4, br = h * (0.68 + 0.32 * smooth(0.35, 1, g)), ro = smooth(0.04, 0.8, g), deep = Math.min(1, g * 4), shut = 1 - open;
+    const wood = (x, y, z) => {
+      if (shut && y > 2 && y < 32 && x * x + z * z < 90) { const t = (y + 3) / 40, p = part(t) * shut; if (p > 0.02 || p < -0.02) { const w = TURN0 + t * WIND, n = Math.round((Math.atan2(z, x) - w) / TAU * 3), b = w + n * TAU / 3; x -= Math.cos(b) * p; z -= Math.sin(b) * p; } }
+      const u = clamp(y / TOP, 0, 1), th = clamp(g * 1.35 - u * 0.35, 0, 1), rr = Math.hypot(x, z), k = rr > R0 ? (R0 * th + (rr - R0) * (y > 9 ? br : ro)) / rr : th; o[0] = x * k; o[1] = y > 0 ? y * h : y * deep; o[2] = z * k; };
+    for (const m of [barkM, veinM]) { const a = src(m), P = m.geometry.attributes.position, b = P.array; for (let i = 0; i < a.length; i += 3) { wood(a[i], a[i + 1], a[i + 2]); b[i] = o[0]; b[i + 1] = o[1]; b[i + 2] = o[2]; } P.needsUpdate = true; m.visible = g > 0.001; }
+    leaves.forEach(([m, L], gold) => {
+      const a = src(m), P = m.geometry.attributes.position, b = P.array; let i = 0;
+      L.forEach(([n, ax, ay, az], q) => {
+        wood(ax, ay, az); const X = o[0], Y = o[1], Z = o[2], late = ((q * 0.618) % 1) * 0.24 + gold * 0.24, e = clamp((g - 0.02 - late) / 0.3, 0, 1), over = 1 + 2.4 * Math.pow(e - 1, 3) + 1.4 * Math.pow(e - 1, 2), s = over * (0.07 + 0.93 * h) * (1 + 0.07 * Math.sin(g * 44 + q * 2.4) * Math.min(1, (1 - g) * 3));
+        for (let k = 0; k < n; k++, i += 3) { b[i] = X + (a[i] - ax) * s; b[i + 1] = Y + (a[i + 1] - ay) * s; b[i + 2] = Z + (a[i + 2] - az) * s; }
+      });
+      P.needsUpdate = true; m.visible = g > 0.02;
+    });
+    if (g >= 1 && open >= 1) { for (const [m, a] of keep) { m.geometry.attributes.position.array.set(a); m.geometry.attributes.position.needsUpdate = true; m.visible = true; } keep.clear(); }
+    return h;
+  };
+}
 export function buildYoungTree(scene, cols, x, z) {
-  const gy = gyAt(x, z) - 1.2, R = rng(1), bark = [], leaf = [], gold = [], crown = [];
+  const gy = gyAt(x, z) - 1.2, R = rng(1), bark = [], leaf = [], gold = [], crown = [], tufts = [[], []];
   const A = '#c9ae8a', B = '#8e7058';
   // three young stems twisting round each other into one trunk
   const stems = [];
   for (let s = 0; s < 3; s++) {
-    const a0 = s / 3 * TAU, tp = [];
-    for (let i = 0; i <= 12; i++) { const t = i / 12, a = a0 + t * 2.6, off = 2.8 * (1 - t) + 0.75; tp.push([Math.cos(a) * off, -3 + t * 40, Math.sin(a) * off, 2.5 * (1 - t * 0.68) * (1 + 0.7 * Math.pow(1 - t, 5))]); }
-    bark.push(paint(barkTrunk(tp, 14, 5, 0.14, 0.45), A, B, 0.22, s + 1)); stems.push(tp);
+    const a0 = TURN0 + s / 3 * TAU, tp = [];
+    for (let i = 0; i <= 26; i++) { const t = i / 26, a = a0 + t * WIND, off = 2.8 * (1 - t) + 0.75 + part(t); tp.push([Math.cos(a) * off, -3 + t * 40, Math.sin(a) * off, 2.5 * (1 - t * 0.68) * (1 + 0.7 * Math.pow(1 - t, 5))]); }
+    bark.push(paint(barkTrunk(tp, 30, 7, 0.24, 0.16, true), A, B, 0.22, s + 1)); stems.push(tp);
   }
   const stemG = bark.slice(), rootG = [], rough = cols.cyl(x, z, 5.4, gy - 4, gy + 40);      // (a rough shape for now, see walls() below)
   // roots spreading over the hilltop
@@ -55,32 +84,33 @@ export function buildYoungTree(scene, cols, x, z) {
     const big = t[1] > 43, r = (big ? 9.5 : 6.2) + R() * 3.5, lx = t[0] + (R() - 0.5) * 7, ly = t[1] + 2.5 + R() * 3.5, lz = t[2] + (R() - 0.5) * 7;
     const isGold = R() < 0.28, g = blobGeo(r, 40 + q, 1, 0.34, 0.78, 1.5); g.translate(lx, ly, lz);
     shadeY(g, ly, r, isGold ? '#fff4b0' : '#e4f79a', isGold ? '#e09a30' : '#5aa848');
-    (isGold ? gold : leaf).push(g); crown.push([x + lx, z + lz, r, isGold ? 1 : 0]);
+    (isGold ? gold : leaf).push(g); crown.push([x + lx, z + lz, r, isGold ? 1 : 0]); tufts[isGold ? 1 : 0].push([g.index ? g.index.count : g.attributes.position.count, lx, ly, lz]);
   }
-  const barkM = add(scene, merge(bark), worldMat({ vc: true, wrap: 0.5, corr: 'vert' }), x, gy, z);
+  const barkM = add(scene, merge(bark), worldMat({ vc: true, wrap: 0.5, corr: 'vert', leaf: true }), x, gy, z);
   const leafM = add(scene, merge(leaf), worldMat({ vc: true, wrap: 0.6, leaf: true, see: true, wind: 0.7, windH: 55, corr: 'vert' }), x, gy, z);
-  const goldM = add(scene, merge(gold), worldMat({ vc: true, wrap: 0.6, leaf: true, see: true, wind: 0.7, windH: 55, emissive: '#ffb020', ei: 0.4 }), x, gy, z);
+  const goldM = add(scene, merge(gold), worldMat({ vc: true, wrap: 0.6, leaf: true, see: true, wind: 0.7, windH: 55, emissive: '#ffd070', ei: 0.4, eshade: true }), x, gy, z);
   // veins of golden light winding up the stems: the Tree's light, still bright in the first days
   const veinMat = glowMat('#ffd76a', { k: 1.5 }), vg = [];
   for (const tp of stems) for (let v = 0; v < 2; v++) {
     const pts = [], a0 = v * Math.PI;
-    for (let k = 0; k <= 24; k++) { const t = k / 24, f = t * 11, i = Math.min(11, Math.floor(f)), u = f - i, P = tp[i], Q = tp[i + 1], cx = P[0] + (Q[0] - P[0]) * u, cy = P[1] + (Q[1] - P[1]) * u, cz = P[2] + (Q[2] - P[2]) * u, rr = (P[3] + (Q[3] - P[3]) * u) * 1.04 + 0.08, a = a0 + t * 5; pts.push([cx + Math.cos(a) * rr, cy, cz + Math.sin(a) * rr, 0.16]); }
+    for (let k = 0; k <= 32; k++) { const t = k / 32, f = t * 25, i = Math.min(25, Math.floor(f)), u = f - i, P = tp[i], Q = tp[i + 1], cx = P[0] + (Q[0] - P[0]) * u, cy = P[1] + (Q[1] - P[1]) * u, cz = P[2] + (Q[2] - P[2]) * u, rr = (P[3] + (Q[3] - P[3]) * u) * 1.04 + 0.08, a = a0 + t * 5; pts.push([cx + Math.cos(a) * rr, cy, cz + Math.sin(a) * rr, 0.16]); }
     vg.push(tubeGeo(pts, 4));
   }
-  add(scene, merge(vg), veinMat, x, gy, z, false);
-  // the Heart: still beating in Year 0, a warm light deep between the stems
-  const heart = new THREE.Mesh(new THREE.IcosahedronGeometry(1.3, 3), glowMat('#ffe7a0', { k: 3 }));
-  heart.position.set(x, gy + 16, z); scene.add(heart);
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(3.2, 20, 12), glowMat('#ffcf6a', { k: 0.9, add: true, opacity: 0.35 }));
-  halo.position.copy(heart.position); scene.add(halo);
+  const veinM = add(scene, merge(vg), veinMat, x, gy, z, false);
+  // the Heart: still beating in Year 0, between the three stems
+  const gem = new HeartGem(), heart = gem.root; heart.position.set(x, gy + 16, z); scene.add(heart);
+  const halo = new THREE.Sprite(glowMatOf(0.95, 1.05, 0.42)); halo.position.copy(heart.position); halo.scale.setScalar(15); scene.add(halo); let t0 = 0;
   // walls that fit the bark (when the whole world has its place)
   const walls = (cols, ground) => { rough.off = true; let n = fitTrunk(cols, stemG, [x, gy, z], () => [0, 0], { from: -2.9, low: 9, top: 36.5, thin: 1.4, thick: 4 }); for (const [g, pts] of rootG) n += fitRoot(cols, g, pts, [x, gy, z], ground, { seg: 8 }); return n; };
   return {
-    walls, x, z, gy, crown, heart, halo, veinMat, leafM, goldM, barkM, top: gy + 52,
+    walls, x, z, gy, crown, gem, heart, halo, veinMat, leafM, goldM, barkM, veinM, top: gy + 52, calm: false, asleep: false,
+    parts: [barkM, leafM, goldM, veinM, heart, halo],
+    grow: growing(barkM, veinM, [[leafM, tufts[0]], [goldM, tufts[1]]]),
     update(t) {
-      // it beats slowly, and flickers now and then as if something were pulling at it from far away in time
-      const beat = Math.pow(0.5 + 0.5 * Math.sin(t * 1.6), 6), flick = Math.sin(t * 13.7) * Math.sin(t * 3.1) > 0.82 ? 0.45 : 1;
-      heart.scale.setScalar((1 + beat * 0.16) * (0.85 + 0.15 * flick)); halo.material.opacity = (0.22 + beat * 0.22) * flick;
+      if (this.asleep) return;      // (a film has it)
+      // it beats slowly, and flickers now and then as if something were pulling at it from far away in time (until that is over)
+      const beat = Math.pow(0.5 + 0.5 * Math.sin(t * 1.6), 6), flick = !this.calm && Math.sin(t * 13.7) * Math.sin(t * 3.1) > 0.82 ? 0.45 : 1;
+      gem.update(clamp(t - t0, 0, 0.1)); t0 = t; heart.scale.setScalar((1 + beat * 0.14) * (0.85 + 0.15 * flick)); halo.scale.setScalar(14 + beat * 7); halo.material.opacity = (0.55 + beat * 0.45) * flick;
       veinMat.color.set('#ffd76a').multiplyScalar((1.1 + beat * 0.8) * (0.7 + 0.3 * flick));
     }
   };

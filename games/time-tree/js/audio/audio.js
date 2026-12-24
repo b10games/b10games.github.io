@@ -8,6 +8,9 @@ import { clamp } from '../core/engine.js';
 import { ARM_MIX, ARM_WET, ARM_JIT, ARM_CAP, ARM_DUCK, hookArms } from './arms_audio.js';
 import { ROC_MIX, ROC_WET, ROC_JIT, ROC_CAP, ROC_DUCK, hookRoc } from './roc_audio.js';
 import { DRAGON_MIX, DRAGON_WET, DRAGON_JIT, DRAGON_CAP, DRAGON_DUCK, FLIGHT_TUNE, hookDragon } from './dragon_audio.js';
+import { END_MIX, END_WET, END_JIT, END_CAP, END_DUCK, EVENING_TUNE, EVENING_BY, MORNING_TUNE, MORNING_BY, hookEnd } from './end_audio.js';
+import { kingMusic, kingMood } from './king_audio.js';
+import { finaleMusic } from './finale_audio.js';
 
 const SR = 32000;
 // how loud each sound sits in the mix
@@ -42,7 +45,7 @@ const CAP = { hexThrow: 3, hexBurst: 4, shieldBlock: 2, eyeBeam: 1, clank: 3, gl
 // big sounds make the music step back for a moment: [how low, for how long]
 const DUCK = { relayOn: [0.3, 4], cityLit: [0.2, 6.5], cellSet: [0.6, 1.2], harpSing: [0.3, 4.2], songOfIsles: [0.2, 6.2], bolt: [0.6, 1.2], ariaSet: [0.6, 1.4], restore: [0.35, 3.2], gloomBurst: [0.3, 2.6], roar: [0.55, 1.6], crash: [0.6, 1.1], heartTaken: [0.45, 2], seedFound: [0.5, 2], questDone: [0.35, 2.4],
   choir: [0.4, 3.4], kingDrone: [0.55, 3], collapse: [0.5, 1.6], questStart: [0.6, 1.4], discover: [0.6, 1.8], bladeWake: [0.5, 2], portalWake: [0.5, 2.6], timeRush: [0.3, 3], timeArrive: [0.45, 2.6] };
-Object.assign(MIX, ARM_MIX, ROC_MIX, DRAGON_MIX); Object.assign(WET, ARM_WET, ROC_WET, DRAGON_WET); Object.assign(JIT, ARM_JIT, ROC_JIT, DRAGON_JIT); Object.assign(CAP, ARM_CAP, ROC_CAP, DRAGON_CAP); Object.assign(DUCK, ARM_DUCK, ROC_DUCK, DRAGON_DUCK);
+Object.assign(MIX, ARM_MIX, ROC_MIX, DRAGON_MIX, END_MIX); Object.assign(WET, ARM_WET, ROC_WET, DRAGON_WET, END_WET); Object.assign(JIT, ARM_JIT, ROC_JIT, DRAGON_JIT, END_JIT); Object.assign(CAP, ARM_CAP, ROC_CAP, DRAGON_CAP, END_CAP); Object.assign(DUCK, ARM_DUCK, ROC_DUCK, DRAGON_DUCK, END_DUCK);
 // cook the sounds needed first, first
 const FIRST = ['click', 'tab', 'book', 'step', 'swing', 'hit', 'jump', 'land', 'i_harp', 'i_pad', 'i_flute', 'i_bass', 'i_bell', 'amb_wind', 'amb_leaves', 'bird', 'questStart', 'blip'];
 
@@ -53,6 +56,7 @@ const chord = (s) => { const m = s.match(/^([A-G][b#]?)(m?)$/); return { r: ROOT
 const PROG = {
   title: ['D', 'Bm', 'G', 'A'], day: ['D', 'E', 'Bm', 'G'], night: ['Bm', 'G', 'D', 'A'], village: ['D', 'G', 'A', 'D'],
   gloom: ['Dm', 'Bb', 'Dm', 'A'], combat: ['Dm', 'Bb', 'C', 'A'], boss: ['Dm', 'Bb', 'Gm', 'A'], dark: ['Dm', 'Eb', 'Dm', 'A'], film: ['D', 'Bm', 'G', 'A'],
+  evening: ['D', 'Bm', 'G', 'A', 'D', 'Bm', 'G', 'A'], firstmorning: ['D', 'Bm', 'G', 'A', 'D', 'Bm', 'A', 'D'], ink: ['Dm', 'Bb', 'Gm', 'A'],
   flight: ['D', 'G', 'Bm', 'A', 'D', 'G', 'Em', 'A'], skyboss: ['Bm', 'G', 'Em', 'F#'], sky: ['G', 'A', 'D', 'Bm'], skynight: ['Bm', 'G', 'D', 'A'], aerie: ['D', 'A', 'G', 'D'], tunnel: ['D', 'G', 'E', 'A'],
   city: ['Bm', 'G', 'D', 'A'], citynight: ['Dm', 'Bb', 'F', 'C'], market: ['G', 'A', 'F#m', 'Bm'], citygloom: ['Dm', 'Eb', 'Dm', 'A'], cityboss: ['Dm', 'Bb', 'Gm', 'A']
 };
@@ -60,7 +64,7 @@ const D_MAJ = [0, 2, 4, 6, 7, 9, 11], D_MIN = [0, 2, 3, 5, 7, 8, 10];
 const D_PENTA = [0, 2, 4, 7, 9, 12, 14];   // (the Sky Isles: open, airy, nothing that clashes)
 const _ = null;
 // each mood: its speed, chords, scale, and how loud each part plays
-const MOODS = {
+export const MOODS = {
   title:   { bpm: 72, scale: D_MAJ, mix: { pad: 0.7, harp: 0.75, flute: 0.55, bell: 0.25, bass: 0.45 }, harp: [0, _, _, _, 2, _, _, _, 4, _, _, _, 3, _, _, _] },
   day:     { bpm: 80, scale: D_MAJ, mix: { pad: 0.5, harp: 0.75, flute: 0.5, bass: 0.45, bell: 0.12 }, harp: [0, _, 1, _, 2, _, 3, _, 4, _, 3, _, 2, _, 1, _] },
   night:   { bpm: 68, scale: D_MAJ, mix: { pad: 0.5, harp: 0.35, bell: 0.6, bass: 0.4, flute: 0.15 }, harp: [0, _, _, _, _, _, 2, _, _, _, _, _, 4, _, _, _] },
@@ -79,6 +83,11 @@ const MOODS = {
   skyboss: { bpm: 124, scale: D_MAJ, mix: { harp: 0.7, choir: 0.62, strings: 0.62, taiko: 0.82, kick: 0.4, frame: 0.4, brass: 0.34, pad: 0.4, bass: 0.6, cymbal: 0.5, flute: 0.5, bell: 0.2 }, harp: [0, 2, 4, 1, 3, 5, 2, 4, 6, 4, 3, 1, 5, 3, 2, 1] },
   // on a dragon's back: harps that never stand still, strings under them, and Nimbus's song grown into a tune
   flight:  { bpm: 106, scale: D_MAJ, tune: FLIGHT_TUNE, mix: { pad: 0.5, harp: 0.6, flute: 0.8, strings: 0.34, choir: 0.36, brass: 0.2, bass: 0.5, frame: 0.3, taiko: 0.3, shaker: 0.22, bell: 0.2, cymbal: 0.3 }, harp: [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 4, 5, 4, 3, 1] },
+  // the Last Evening: hardly anything moves, and somebody sings a song that stops one note too soon. (On the first
+  // morning it does not stop.) When the ink comes: old men's voices, drums, and strings that never find the way out
+  evening: { bpm: 58, scale: D_MAJ, tune: EVENING_TUNE, by: EVENING_BY, mix: { pad: 0.38, harp: 0.48, flute: 0.55, solo: 0.6, box: 0.6, bell: 0.3, choir: 0.14, bass: 0.28 }, harp: [0, _, _, _, 2, _, _, _, 4, _, _, _, _, _, 3, _] },
+  firstmorning: { bpm: 74, scale: D_MAJ, tune: MORNING_TUNE, by: MORNING_BY, mix: { pad: 0.5, harp: 0.75, flute: 0.6, solo: 0.6, box: 0.5, bell: 0.25, choir: 0.14, bass: 0.42 }, harp: [0, _, 1, _, 2, _, 3, _, 4, _, 3, _, 2, _, 1, _] },
+  ink:     { bpm: 116, scale: D_MIN, mix: { strings: 0.62, low: 0.55, taiko: 0.6, frame: 0.5, harp: 0.34, bell: 0.3, bass: 0.55, pad: 0.3, shaker: 0.2 }, harp: [0, _, 3, _, 1, _, 4, _, 2, _, 4, _, 1, _, 3, _] },
   // the time tunnel: a rush of arpeggios and voices
   tunnel:  { bpm: 100, scale: D_MAJ, mix: { pad: 0.75, harp: 0.6, choir: 0.4, bell: 0.45, strings: 0.35, bass: 0.4, cymbal: 0.3 }, harp: [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 5, 4, 3] },
   // Neon City: synths and a drum machine (by day bright arpeggios, at night a slower tune, the night market dances)
@@ -89,22 +98,22 @@ const MOODS = {
   // AEGIS: the city's boss fight (a fast drum machine, a driving sub, arpeggios, strings and brass over it)
   cityboss: { bpm: 132, scale: D_MIN, mix: { arp: 0.6, sub: 0.72, dkick: 0.78, clap: 0.5, hat: 0.42, strings: 0.5, brass: 0.45, pad: 0.3, cymbal: 0.35, lead: 0.3 }, arp: [0, 2, 4, 2, 1, 3, 4, 3, 0, 2, 4, 5, 4, 3, 2, 1] }
 };
-const PARTS = ['pad', 'harp', 'flute', 'bell', 'bass', 'lute', 'frame', 'shaker', 'kick', 'taiko', 'strings', 'brass', 'choir', 'cymbal', 'arp', 'lead', 'sub', 'dkick', 'clap', 'hat'];
+const PARTS = ['solo', 'low', 'box', 'pad', 'harp', 'flute', 'bell', 'bass', 'lute', 'frame', 'shaker', 'kick', 'taiko', 'strings', 'brass', 'choir', 'cymbal', 'arp', 'lead', 'sub', 'dkick', 'clap', 'hat'];
 // rhythms (16 steps a bar)
 const RHY = {
-  bass: { day: [[0, 'r', 8], [8, 'f', 8]], title: [[0, 'r', 16]], night: [[0, 'r', 16]], village: [[0, 'r', 4], [6, 'f', 2], [8, 'r', 4], [12, 'o', 4]], gloom: [[0, 'r', 16]],
+  bass: { evening: [[0, 'r', 16]], firstmorning: [[0, 'r', 8], [8, 'f', 8]], ink: [[0, 'r', 3], [3, 'r', 3], [6, 'r', 2], [8, 'r', 3], [11, 'r', 3], [14, 'f', 2]], day: [[0, 'r', 8], [8, 'f', 8]], title: [[0, 'r', 16]], night: [[0, 'r', 16]], village: [[0, 'r', 4], [6, 'f', 2], [8, 'r', 4], [12, 'o', 4]], gloom: [[0, 'r', 16]],
     combat: [[0, 'r', 2], [2, 'r', 2], [4, 'r', 2], [6, 'f', 2], [8, 'r', 2], [10, 'r', 2], [12, 'o', 2], [14, 'f', 2]], boss: [[0, 'r', 3], [3, 'r', 3], [6, 'r', 2], [8, 'r', 3], [11, 'f', 3], [14, 'o', 2]], dark: [[0, 'r', 16]], film: [[0, 'r', 16]],
     flight: [[0, 'r', 6], [6, 'r', 2], [8, 'f', 4], [12, 'o', 4]], skyboss: [[0, 'r', 3], [3, 'r', 3], [6, 'o', 3], [9, 'r', 3], [12, 'f', 2], [14, 'o', 2]], sky: [[0, 'r', 8], [8, 'f', 8]], skynight: [[0, 'r', 16]], aerie: [[0, 'r', 4], [6, 'f', 2], [8, 'r', 4], [12, 'o', 4]], tunnel: [[0, 'r', 8], [8, 'f', 8]] },
-  frame: { flight: [[0, 0.9], [4, 0.45], [6, 0.6], [10, 0.6], [12, 0.45], [14, 0.4]], skyboss: [[0, 0.9], [3, 0.6], [6, 0.8], [9, 0.6], [12, 0.8], [14, 0.6]], village: [[0, 0.8], [6, 0.5], [8, 0.7], [14, 0.4]], aerie: [[0, 0.7], [8, 0.6], [12, 0.35]], combat: [[0, 1], [3, 0.6], [6, 0.7], [8, 0.9], [11, 0.6], [14, 0.7]], boss: [[0, 1], [2, 0.5], [4, 0.7], [6, 0.5], [8, 0.9], [10, 0.5], [12, 0.7], [14, 0.6]] },
+  frame: { ink: [[0, 0.9], [3, 0.5], [6, 0.7], [10, 0.5], [12, 0.7], [14, 0.4]], flight: [[0, 0.9], [4, 0.45], [6, 0.6], [10, 0.6], [12, 0.45], [14, 0.4]], skyboss: [[0, 0.9], [3, 0.6], [6, 0.8], [9, 0.6], [12, 0.8], [14, 0.6]], village: [[0, 0.8], [6, 0.5], [8, 0.7], [14, 0.4]], aerie: [[0, 0.7], [8, 0.6], [12, 0.35]], combat: [[0, 1], [3, 0.6], [6, 0.7], [8, 0.9], [11, 0.6], [14, 0.7]], boss: [[0, 1], [2, 0.5], [4, 0.7], [6, 0.5], [8, 0.9], [10, 0.5], [12, 0.7], [14, 0.6]] },
   kick: { skyboss: [[0, 1], [6, 0.7], [12, 0.8]], combat: [[0, 1], [8, 0.8]], boss: [[0, 1], [6, 0.6], [8, 0.9], [14, 0.5]] },
   sub: { cityboss: [[0, 'r', 1], [1, 'r', 1], [2, 'o', 1], [3, 'r', 1], [4, 'r', 1], [5, 'r', 1], [6, 'o', 1], [7, 'r', 1], [8, 'r', 1], [9, 'r', 1], [10, 'o', 1], [11, 'r', 1], [12, 'f', 1], [13, 'f', 1], [14, 'o', 1], [15, 'f', 1]], city: [[0, 'r', 2], [2, 'r', 2], [4, 'o', 2], [6, 'r', 2], [8, 'r', 2], [10, 'r', 2], [12, 'o', 2], [14, 'f', 2]], citynight: [[0, 'r', 6], [6, 'r', 2], [8, 'r', 6], [14, 'f', 2]],
     market: [[0, 'r', 2], [2, 'o', 2], [4, 'r', 2], [6, 'o', 2], [8, 'r', 2], [10, 'o', 2], [12, 'f', 2], [14, 'o', 2]], citygloom: [[0, 'r', 16]] },
   dkick: { cityboss: [[0, 1], [4, 0.9], [8, 1], [12, 0.9], [14, 0.5]], city: [[0, 1], [8, 0.85]], citynight: [[0, 1], [10, 0.6]], market: [[0, 1], [4, 0.85], [8, 1], [12, 0.85]] },
   clap: { cityboss: [[4, 0.9], [12, 0.9], [15, 0.4]], city: [[4, 0.8], [12, 0.8]], citynight: [[12, 0.8]], market: [[4, 0.8], [12, 0.8]] },
   hat: { cityboss: [0, 2, 3, 4, 6, 8, 10, 11, 12, 14], city: [2, 6, 10, 14], citynight: [2, 6, 10, 14], market: [0, 2, 4, 6, 8, 10, 12, 14] },
-  taiko: { flight: [[0, 0.8], [10, 0.45]], skyboss: [[0, 1], [3, 0.5], [6, 0.8], [12, 0.75], [14, 0.5]], boss: [[0, 1], [3, 0.55], [8, 0.85], [11, 0.55]], dark: [[0, 0.8]] },
-  shaker: { flight: [0, 2, 4, 6, 8, 10, 12, 14], village: [0, 2, 4, 6, 8, 10, 12, 14], aerie: [2, 6, 10, 14], combat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
-  strings: { flight: [0, 2, 3, 2, 0, 2, 3, 2, 1, 2, 4, 2, 1, 2, 3, 2], skyboss: [0, 2, 1, 0, 2, 1, 3, 2, 1, 3, 2, 1, 4, 3, 2, 1], cityboss: [0, 0, 3, 0, 0, 2, 0, 3, 0, 0, 3, 0, 4, 3, 2, 1], tunnel: [0, 0, 1, 0, 2, 0, 1, 0, 3, 0, 2, 0, 1, 0, 2, 0], combat: [0, 0, 2, 0, 3, 0, 2, 0, 0, 0, 2, 0, 3, 2, 1, 0], boss: [0, 0, 3, 0, 0, 2, 0, 3, 0, 0, 3, 0, 4, 3, 2, 1] }
+  taiko: { ink: [[0, 0.9], [6, 0.5], [11, 0.6]], flight: [[0, 0.8], [10, 0.45]], skyboss: [[0, 1], [3, 0.5], [6, 0.8], [12, 0.75], [14, 0.5]], boss: [[0, 1], [3, 0.55], [8, 0.85], [11, 0.55]], dark: [[0, 0.8]] },
+  shaker: { ink: [2, 6, 10, 14], flight: [0, 2, 4, 6, 8, 10, 12, 14], village: [0, 2, 4, 6, 8, 10, 12, 14], aerie: [2, 6, 10, 14], combat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
+  strings: { ink: [0, 1, 2, 1, 0, 1, 2, 1, 0, 1, 3, 1, 0, 1, 2, 1], flight: [0, 2, 3, 2, 0, 2, 3, 2, 1, 2, 4, 2, 1, 2, 3, 2], skyboss: [0, 2, 1, 0, 2, 1, 3, 2, 1, 3, 2, 1, 4, 3, 2, 1], cityboss: [0, 0, 3, 0, 0, 2, 0, 3, 0, 0, 3, 0, 4, 3, 2, 1], tunnel: [0, 0, 1, 0, 2, 0, 1, 0, 3, 0, 2, 0, 1, 0, 2, 0], combat: [0, 0, 2, 0, 3, 0, 2, 0, 0, 0, 2, 0, 3, 2, 1, 0], boss: [0, 0, 3, 0, 0, 2, 0, 3, 0, 0, 3, 0, 4, 3, 2, 1] }
 };
 // flute tunes: [step, length] per two bars; the notes are picked to fit the chords
 const TUNES = [
@@ -114,7 +123,7 @@ const TUNES = [
   [[2, 2], [4, 2], [6, 2], [8, 8], [18, 2], [20, 2], [22, 2], [24, 8]]
 ];
 const midiRate = (m, base) => Math.pow(2, (m - base) / 12);
-const BASES = { i_arp: [62, 74], i_lead: [62, 74, 86], i_sub: [38, 50], i_harp: [50, 62, 74], i_lute: [50, 62, 74], i_bass: [38, 50], i_flute: [62, 74, 86], i_pad: [50, 62], i_choir: [57, 69], i_bell: [74, 86], i_strings: [38, 50], i_brass: [50, 62] };
+const BASES = { i_solo: [57, 64, 71, 78], i_low: [38, 45, 50], i_box: [62, 74, 86], i_arp: [62, 74], i_lead: [62, 74, 86], i_sub: [38, 50], i_harp: [50, 62, 74], i_lute: [50, 62, 74], i_bass: [38, 50], i_flute: [62, 74, 86], i_pad: [50, 62], i_choir: [57, 69], i_bell: [74, 86], i_strings: [38, 50], i_brass: [50, 62] };
 function rng(seed) { let s = (seed | 0) || 0x2545f491; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
 
 export class AudioSys {
@@ -124,7 +133,7 @@ export class AudioSys {
     try {
       this.worker = new Worker(new URL('./kitchen.js', import.meta.url), { type: 'module' });
       this.worker.onmessage = (e) => { const d = e.data; if (d.done) { this.cooked = true; return; } this.raw[d.name] = d.v; if (this.ctx) this.makeBufs(d.name); };
-      import('./kitchen.js').then(K => { const rest = K.NAMES.filter(n => !FIRST.includes(n)); this.worker.postMessage({ list: [...FIRST, ...rest], sr: SR }); });
+      import('./kitchen.js').then(K => { const rest = K.NAMES.filter(n => !FIRST.includes(n)); this.worker.postMessage({ list: [...FIRST, ...rest], sr: SR }); this.later = { ...K.LATER }; });
     } catch (e) { console.warn('no sound', e); }
     // a browser lets sound start only after a click or a key
     const go = () => this.start();
@@ -133,6 +142,8 @@ export class AudioSys {
     document.addEventListener('visibilitychange', () => { if (!this.ctx) return; if (document.hidden) this.ctx.suspend().catch(() => {}); else this.ctx.resume().catch(() => {}); });
     this.hook(app.bus);
   }
+  // sounds that wait until the story needs them (a whole age's worth)
+  need(what) { if (!this.later || !this.later[what] || !this.worker) return; const list = this.later[what]; delete this.later[what]; this.worker.postMessage({ list, sr: SR }); }
   start() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -184,7 +195,7 @@ export class AudioSys {
   }
   play(name, o = {}) {
     const ctx = this.ctx, B = this.bufs[name]; if (!ctx || !B || ctx.state !== 'running') return null;
-    let gain = (o.vol ?? 1) * (MIX[name] ?? 0.5), pan = o.pan ?? 0, wet = WET[name] ?? 0.14;
+    let gain = (o.vol ?? 1) * (MIX[name] ?? 0.5), pan = o.pan ?? 0, wet = o.wet ?? WET[name] ?? 0.14;
     if (o.at) { const s = this.space(o.at); if (s.g < 0.02) return null; gain *= s.g; pan = s.pan; wet = Math.min(0.85, wet + s.far * 0.4); }
     const src = ctx.createBufferSource(); src.buffer = B[o.v ?? Math.floor(Math.random() * B.length)];
     const det = (o.pitch || 0) + (JIT[name] ? (Math.random() * 2 - 1) * JIT[name] : 0); if (det) src.detune.value = det * 100;
@@ -205,6 +216,8 @@ export class AudioSys {
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(level, t + 0.08); g.setTargetAtTime(1, t + time, 0.6);
   }
   // the music and the land go quiet (level 0..1) and come back
+  cue(m) { if (this.music) this.music.cue(m); }
+  since(m) { return this.music ? this.music.since(m) : null; }
   still(level, tau = 0.4) { if (!this.ctx) return; const t = this.ctx.currentTime; for (const g of [this.stillM.gain, this.stillA.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(level, t, tau); } }
   update(dt) {
     if (!this.ctx || this.ctx.state !== 'running') return;
@@ -215,12 +228,13 @@ export class AudioSys {
   // ---------- the game's events, as sounds ----------
   hook(bus) {
     const app = this.app, on = (ev, fn) => bus.on(ev, (e) => { if (this.ctx) fn(e || {}); });
-    const P = () => app.player.pos, steed = () => (app.riding && app.riding.mount ? app.riding.mount.pos : P()), boss = () => (app.boss ? app.boss.pos : P());
+    const P = () => app.player.pos, steed = () => { const R = app.riding, m = R && (R.stag || R).mount; return m && m.pos ? m.pos : P(); }, boss = () => (app.boss ? app.boss.pos : P());
     const play = (n, o) => this.play(n, o);
     const ROBOT = { drone: 1, hound: 1, holo: 1, sentinel: 1 };
     hookArms(this, on);   // (every weapon: swings, blows, special moves, finding and improving them)
     hookRoc(this, on, boss);   // (Mournwing, the storm bird of the Sky Isles)
     hookDragon(this, on, app);   // (Nimbus, the cloud dragon)
+    hookEnd(this, on, app);      // (the Last Evening)
     on('kill', e => play('poof', { at: e.pos }));
     on('step', e => { if (!app.player.ride) play('step', { vol: e.sprint ? 1.3 : 1 }); });
     on('jump', () => play('jump')); on('land', e => play(e.hard ? 'landHard' : 'land')); on('dash', () => play('dash')); on('glide', () => play('glide'));
@@ -275,10 +289,10 @@ export class AudioSys {
     on('ringPass', e => play('ringPass', { pitch: Math.min(12, (e.i || 0) * 2) })); on('ringFail', () => play('nope', { vol: 0.6 }));
     on('ringsDone', e => { play('ringsDone'); if (e.beat) play('choir', { delay: 0.6, vol: 0.6 }); });
     on('antlerSweepWind', () => play('windUp')); on('antlerSweep', () => play('bigSweep'));
-    on('bossStir', () => play('growl', { at: boss() })); on('bossWake', e => { if (!e || (e.id !== 'aegis' && e.id !== 'mournwing')) play('roar', { at: boss() }); }); on('bossRoar', e => play('roar', { at: boss(), pitch: (e.phase || 1) > 2 ? -2 : 0 }));
+    on('bossStir', () => play('growl', { at: boss() })); on('bossWake', e => { if (!e || (e.id !== 'aegis' && e.id !== 'mournwing' && e.id !== 'king')) play('roar', { at: boss() }); }); on('bossRoar', e => play('roar', { at: boss(), pitch: (e.phase || 1) > 2 ? -2 : 0 }));
     on('bossWind', () => play('growl', { at: boss(), vol: 0.6, pitch: 2 })); on('bossCharge', () => play('stampede', { at: boss() })); on('bossCrash', () => play('crash', { at: boss() }));
     on('bossSweep', () => play('bigSweep', { at: boss(), pitch: -5, vol: 1.2 })); on('bossThorns', () => play('thorns', { at: boss() })); on('thornBurst', () => play('thorns', { vol: 0.7 }));
-    on('bossSkid', () => play('skid', { at: boss() })); on('bossBreak', () => play('shatter', { at: boss() })); on('bossDown', e => { if (!e || e.id !== 'mournwing') play(e && e.id === 'aegis' ? 'powerDown' : 'collapse', { at: boss() }); });
+    on('bossSkid', () => play('skid', { at: boss() })); on('bossBreak', e => play(e && e.id === 'king' ? 'keepersRise' : 'shatter', { at: boss() })); on('bossDown', e => { if (!e || (e.id !== 'mournwing' && e.id !== 'king')) play(e && e.id === 'aegis' ? 'powerDown' : 'collapse', { at: boss() }); });
     on('bossFreed', () => play('choir')); on('purify', () => play('sparkle')); on('crystalsBreak', () => { play('shatter', { at: boss(), pitch: 4 }); play('sparkle', { at: boss() }); });
     on('kingAppear', () => play('kingDrone')); on('heartTaken', () => play('heartTaken')); on('gloomBurst', () => play('gloomBurst')); on('rift', () => play('rift'));
     on('timeslip', () => play('timeslip')); on('bladeWake', () => play('bladeWake')); on('anvil', e => play('anvil', { at: { x: e.x, y: app.era.groundAt(e.x, e.z) + 1, z: e.z } }));
@@ -321,33 +335,46 @@ export class AudioSys {
 }
 
 // ---------- the music player ----------
-const BOSS_MOOD = { boss: 1, cityboss: 1, skyboss: 1 };
+const KM = kingMusic(EVENING_TUNE, MORNING_TUNE), FM = finaleMusic(EVENING_TUNE, MORNING_TUNE);   // (the last fight's music: king_audio.js; the ending's: finale_audio.js)
+for (const X of [KM, FM]) { Object.assign(PROG, X.prog); Object.assign(MOODS, X.moods); for (const k in X.rhy) Object.assign(RHY[k], X.rhy[k]); }
+const BOSS_MOOD = { boss: 1, cityboss: 1, skyboss: 1, ...KM.fast }, FIGHT = { combat: 1, ink: 1 };
+const FLUTE = [[['i_flute', 'flute', 0, 0.36, 0], ['i_flute', 'flute', -12, 0.2, 4]]];
+// (M.env: { part, or all: [[bar, how much], …] }: it goes from one to the next)
+function envAt(L, bar) { if (!L) return 1; let a = L[0]; if (bar <= a[0]) return a[1]; for (const b of L) { if (bar < b[0]) return a[1] + (b[1] - a[1]) * (bar - a[0]) / (b[0] - a[0]); a = b; } return a[1]; }
 class Music {
   constructor(A) {
     this.A = A; const ctx = this.ctx = A.ctx;
     this.parts = {}; for (const p of PARTS) { const g = ctx.createGain(); g.gain.value = 0; g.connect(A.mus); this.parts[p] = g; }
-    this.mood = null; this.want = 'title'; this.bpm = 72; this.step = 0; this.bar = 0; this.next = ctx.currentTime + 0.15; this.held = {}; this.t = 0; this.combatT = 0;
+    this.mood = null; this.want = 'title'; this.bpm = 72; this.step = 0; this.bar = 0; this.bar0 = 0; this.next = ctx.currentTime + 0.15; this.held = {}; this.t = 0; this.combatT = 0;
     this.setMood('title', 0.1);
   }
   setMood(m, fade = 2.2) {
     if (this.mood === m) return; this.mood = m;
     const M = MOODS[m], t = this.ctx.currentTime;
-    for (const p of PARTS) this.parts[p].gain.setTargetAtTime((M.mix[p] || 0) * 0.85, t, fade / 3);
+    for (const p of PARTS) this.parts[p].gain.setTargetAtTime(this.level(p, 0), t, fade / 3);
   }
+  // how loud a part is in this bar. (M.grow: { part: [silent until this bar, all of it from this bar] }; M.ebb: [from this bar, everything so much])
+  level(p, bar) { const M = MOODS[this.mood], G = M.grow && M.grow[p], k = G ? Math.max(0, Math.min(1, (bar - G[0]) / (G[1] - G[0]))) : 1; return (M.mix[p] || 0) * 0.85 * k * (M.ebb && bar >= M.ebb[0] ? M.ebb[1] : 1) * (M.env ? envAt(M.env[p] || M.env.all, bar) : 1); }
+  // a film wants its music on the dot: a new mood starts at its first bar, now
+  cue(m) { if (!MOODS[m] || this.mood === m) return; this.want = m; this.t = 0.5; this.step = Math.ceil(this.step / 16) * 16; this.next = this.ctx.currentTime + 0.06; this.quick = true; this.sting = false; }
+  // how long this mood has been playing (seconds; null: it is not this one)
+  since(m) { return this.mood === m && this.at0 !== undefined ? this.ctx.currentTime - this.at0 : null; }
   // what the music should be right now
   pick() {
     const app = this.A.app, st = app.state;
     if (st === 'title' || st === 'loading' || (st === 'menu' && app.journal && app.journal.from === 'title')) return 'title';
     if (app.director && app.director.film) return app.director.mood || 'film';
+    const king = app.era.id === 'end' && kingMood(app.boss); if (king) return king;
     if (app.boss && app.boss.awake) return app.era.id === 'city' ? 'cityboss' : app.era.id === 'sky' ? 'skyboss' : 'boss';
     const P = app.player.pos;
     const fight = app.combat && app.combat.enemies.some(e => e.alive && e.aggro && e.state !== 'dying' && Math.hypot(e.pos.x - P.x, e.pos.z - P.z) < 45);
-    if (fight) this.combatT = 6; if (this.combatT > 0) return 'combat';
+    if (fight) this.combatT = 6; if (this.combatT > 0) return app.era.id === 'end' ? 'ink' : 'combat';
     // on Nimbus's back in the air (and a while after: it lands and takes off all the time)
     const Rd = app.player.ride; if (Rd && Rd.icon === 'dragon') { if (Rd.n.air && Rd.airT > 2) this.flyT = 7; } else this.flyT = 0; if (this.flyT > 0) { this.flyT -= 0.5; return 'flight'; }
+    if (app.era.id === 'end') return app.era.free && app.sky.night > 0.6 ? 'starlight' : app.prog.end && app.prog.end.done ? 'firstmorning' : 'evening';
     const E = app.era, sky = E.id === 'sky', city = E.id === 'city', v = E.musicVillage || (E.T && E.T.P ? E.T.P.village : null);
     const gloom = E.corrAt(P.x, P.z); if (gloom > (city ? 0.6 : 0.45)) return city ? 'citygloom' : 'gloom';
-    const night = app.sky.night || 0;
+    const night = app.sky.night || 0, Y = app.party; if (Y && Y.on && !Y.leaving && Math.hypot(P.x - 150, P.z - 880) < 150) return 'lanterns';
     if (city) return v && Math.hypot(P.x - v.x, P.z - v.z) < 170 ? 'market' : night > 0.55 ? 'citynight' : 'city';
     if (v && Math.hypot(P.x - v.x, P.z - v.z) < 150 && night < 0.5) return sky ? 'aerie' : 'village';
     return night > 0.55 ? (sky ? 'skynight' : 'night') : (sky ? 'sky' : 'day');
@@ -359,19 +386,20 @@ class Music {
     // (after a long pause, don't play every missed note at once)
     if (this.next < now - 0.2) { this.next = now + 0.05; }
     while (this.next < now + 0.3) {
-      const urgent = this.want !== this.mood && (this.want === 'combat' || BOSS_MOOD[this.want] || this.want === 'dark' || this.mood === 'title');
+      const urgent = this.want !== this.mood && (FIGHT[this.want] || BOSS_MOOD[this.want] || this.want === 'dark' || this.mood === 'title');
       if (urgent && this.step % 4 === 0 && this.step % 16 !== 0) { this.step = Math.ceil(this.step / 16) * 16; this.sting = true; }
       if (this.step % 16 === 0) {
         // moods change at the start of a bar
         if (this.want !== this.mood) {
-          const fast = BOSS_MOOD[this.want] || this.want === 'combat' || BOSS_MOOD[this.mood];
+          const fast = BOSS_MOOD[this.want] || FIGHT[this.want] || BOSS_MOOD[this.mood];
           // into a fight: one big drum on the change
-          if (fast && this.sting && (BOSS_MOOD[this.want] || this.want === 'combat')) this.hit(this.want === 'cityboss' ? 'i_dkick' : 'i_taiko', this.next, this.want === 'combat' ? 0.6 : 0.9, null, -2);
-          this.setMood(this.want, fast ? 1.2 : 3);
+          if (fast && this.sting && (BOSS_MOOD[this.want] || FIGHT[this.want])) this.hit(this.want === 'cityboss' ? 'i_dkick' : 'i_taiko', this.next, FIGHT[this.want] ? 0.6 : 0.9, null, -2);
+          this.setMood(this.want, this.quick ? 0.2 : fast ? 1.2 : 3); this.bar0 = this.step / 16; this.at0 = this.next;   // (every mood starts at its own first bar, so a tune starts at the beginning)
         }
-        this.sting = false;
+        this.sting = this.quick = false;
         const M = MOODS[this.mood]; if (M.bpm !== this.bpm) this.bpm = M.bpm;
-        this.bar = this.step / 16;
+        this.bar = this.step / 16 - this.bar0;
+        if (this.bar && (M.grow || M.ebb || M.env)) for (const p of PARTS) if (M.mix[p]) this.parts[p].gain.setTargetAtTime(this.level(p, this.bar), this.next, 60 / this.bpm * 1.3);
       }
       this.tick(this.next, this.step % 16, this.bar);
       this.next += 60 / this.bpm / 4; this.step++;
@@ -392,16 +420,17 @@ class Music {
     const g = this.ctx.createGain(); g.gain.value = vol; src.connect(g); g.connect(part ? this.parts[part] : this.A.mus); src.start(t);
   }
   tick(t, s, bar) {
-    const mood = this.mood, M = MOODS[mood], prog = PROG[mood] || PROG.day, mix = M.mix;
-    const C = chord(prog[bar % prog.length]), NC = chord(prog[(bar + 1) % prog.length]), sp = 60 / this.bpm / 4, barLen = sp * 16;
+    const mood = this.mood, M = MOODS[mood], prog = PROG[mood] || PROG.day, mix = M.mix; if (M.stop !== undefined && bar * 16 + s > M.stop) return;      // (M.stop: this is its last note)
+    // (M.from: the song starts in this bar. 'G|A' in the chords: half a bar of each)
+    const tb = bar - (M.from || 0), names = prog[tb < 0 ? 0 : tb % prog.length].split('|'), two = names.length > 1, C = chord(names[two && s >= 8 ? 1 : 0]), sp = 60 / this.bpm / 4, barLen = sp * 16, hold = two ? barLen / 2 : barLen;
     const on = (p) => (mix[p] || 0) > 0.01;
     // chord tones, from D3 up, in a little range
     const tones = (base, lo, hi) => { const out = []; for (let o = -2; o <= 3; o++) for (const x of C.t) { const m = base + C.r + x + o * 12; if (m >= lo && m <= hi) out.push(m); } return out.sort((a, b) => a - b); };
-    if (s === 0) {
-      if (on('pad')) for (const m of tones(50, 57, 69).slice(0, 4)) this.note('i_pad', m, t, barLen + 0.3, 0.32, 'pad');
-      if (on('choir') && bar % 2 === 0) for (const m of tones(50, 62, 74).slice(0, 3)) this.note('i_choir', m, t, barLen * 2, 0.3, 'choir');
-      if (on('brass') && (bar % 2 === 1 || mood === 'boss' || mood === 'cityboss')) for (const m of tones(50, 55, 69).slice(0, 3)) this.note('i_brass', m, t, sp * (mood === 'boss' || mood === 'cityboss' ? 6 : 10), 0.35, 'brass');
-      if (on('cymbal') && bar % 4 === 3) this.hit('i_cymbal', t + barLen - 1.6, 0.5, 'cymbal');   // (a swell that peaks on the next bar)
+    if (s === 0 || (two && s === 8)) {
+      if (on('pad')) for (const m of tones(50, 57, 69).slice(0, 4)) this.note('i_pad', m, t, hold + 0.3, 0.32, 'pad');
+      if (on('choir') && (M.each || bar % 2 === 0)) for (const m of tones(50, 62, 74).slice(0, 3)) this.note('i_choir', m, t, M.each ? hold + 0.1 : barLen * 2, 0.3, 'choir');
+      if (on('brass') && !M.each && (bar % 2 === 1 || M.stabs || mood === 'boss' || mood === 'cityboss')) for (const m of tones(50, 55, 69).slice(0, 3)) this.note('i_brass', m, t, sp * (M.stabs || mood === 'boss' || mood === 'cityboss' ? 6 : 10), 0.35, 'brass');
+      if (s === 0 && on('cymbal') && (M.swell ? M.swell.includes(tb % 8) : bar % 4 === 3)) this.hit('i_cymbal', t + barLen - 1.6, 0.5, 'cymbal');   // (a swell that peaks on the next bar)
     }
     // bass
     const BR = RHY.bass[mood]; if (BR && on('bass')) for (const [st, kind, len] of BR) if (st === s) { const r = 38 + ((C.r % 12) + 12) % 12, m = kind === 'f' ? r + 7 : kind === 'o' ? r + 12 : r; this.note('i_bass', m > 49 ? m - 12 : m, t, sp * len, 0.6, 'bass'); }
@@ -416,8 +445,8 @@ class Music {
     if (on('bell')) { const R = rng(bar * 31 + s * 7 + 3); if ((s === 0 || s === 6 || s === 10) && R() < (mood === 'night' ? 0.7 : 0.4)) { const T = tones(50, 74, 88); this.note('i_bell', T[Math.floor(R() * T.length)], t, 0, 0.3, 'bell'); } }
     // the flute's tune: two bars on, two bars off
     const lead = on('lead');
-    // (a mood with a tune of its own: eight bars of it, then eight without)
-    if (M.tune) { if (on('flute') && bar % 16 < 8) for (const [b, st, len, m] of M.tune) if (b === bar % 8 && st === s) { this.note('i_flute', m, t, sp * len * 0.97, 0.36, 'flute'); if (b > 3) this.note('i_flute', m - 12, t, sp * len * 0.97, 0.2, 'flute'); } }
+    // (a mood with a tune of its own: eight bars of it, then eight without (M.every: 8 = again at once); M.by says who plays it each time round)
+    if (M.tune) { const by = M.by || FLUTE, ev = M.every || 16; if (tb >= 0 && tb % ev < 8) for (const [b, st, len, m] of M.tune) if (b === tb % 8 && st === s) for (const [inst, part, up, vol, from] of by[Math.floor(tb / ev) % by.length]) if (on(part) && b >= from) this.note(inst, m + up, t, sp * len * 0.97, vol, part); }
     else if ((on('flute') || lead) && bar % 4 < 2) {
       const tune = TUNES[Math.floor(bar / 4) % TUNES.length], at = (bar % 2) * 16 + s;
       for (const [st, len] of tune) if (st === at) {
@@ -428,9 +457,12 @@ class Music {
         this.lastFlute = m; this.note(lead ? 'i_lead' : 'i_flute', m, t, sp * len * 0.95, lead ? 0.26 : 0.32, lead ? 'lead' : 'flute');
       }
     }
+    // the old men's choir: the root and the fifth, held
+    if (on('low') && s === 0) { const r = 38 + ((C.r % 12) + 12) % 12; for (const m of [r, r + 7]) this.note('i_low', m > 52 ? m - 12 : m, t, barLen * 0.96, 0.4, 'low'); }
     // drums
     for (const [inst, part] of [['i_frame', 'frame'], ['i_kick', 'kick'], ['i_taiko', 'taiko'], ['i_dkick', 'dkick'], ['i_clap', 'clap']]) { const R = RHY[part] && RHY[part][mood]; if (R && on(part)) for (const [st, v] of R) if (st === s && (part !== 'taiko' || mood !== 'dark' || bar % 2 === 0)) this.hit(inst, t, v * 0.7, part); }
     const SH = RHY.shaker[mood]; if (SH && on('shaker') && SH.includes(s)) this.hit('i_shaker', t, s % 4 === 2 ? 0.5 : 0.3, 'shaker');
+    if (M.clock) for (const [st, v] of M.clock) if (st === s) this.hit(st % 8 ? 'clockTick' : 'woodTok', t, v, 'hat', st === 8 ? -3 : 0);
     const HT = RHY.hat[mood]; if (HT && on('hat') && HT.includes(s)) this.hit('i_hat', t, s % 4 === 2 ? 0.55 : 0.32, 'hat');
     // the strings' running figure (fights)
     const ST = RHY.strings[mood]; if (ST && on('strings')) { const T = tones(38, 38, 57); const m = T[Math.min(T.length - 1, ST[s])]; this.note('i_strings', m, t, 0, s % 4 === 0 ? 0.42 : 0.3, 'strings'); }
@@ -466,14 +498,14 @@ class Ambience {
       for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r = i % 2 ? 28 : 12, x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r; if (E.waterAt(x, z) > E.T.height(x, z) + 0.2) { wN += i % 2 ? 0.6 : 1; wx += Math.cos(a); wz += Math.sin(a); } }
       if (E.waterAt(P.x, P.z) > gy + 0.2) wN += 2;
       const F = E.fallNear ? E.fallNear(P.x, P.z) : E.T.FALL, fd = F ? Math.hypot(P.x - F.x, P.z - F.z) : 1e9;
-      const k = title ? 0.6 : film ? 0.5 : 1;
-      this.level('amb_wind', k * (0.16 + alt * 0.4 + peaks * 0.35 + (E.id === 'sky' ? 0.1 : 0)) * (1 - (env.leaves || 0) * 0.3));
+      const k = title ? 0.6 : film ? 0.5 : 1, end = E.id === 'end', still = end && !(app.prog.end && app.prog.end.done);   // (in the evening that never ends no wind blows, and the water does not move)
+      this.level('amb_wind', k * (0.16 + alt * 0.4 + peaks * 0.35 + (E.id === 'sky' ? 0.1 : 0)) * (1 - (env.leaves || 0) * 0.3) * (still ? 0.22 : 1));
       this.level('amb_leaves', k * (env.leaves || 0) * 0.3 * (1 - (env.gloom || 0) * 0.6));
       const pan = (wx || wz) ? this.panOf(P.x + wx, P.z + wz) : 0;
-      this.level('amb_water', k * clamp(wN / 6, 0, 1) * 0.5, pan);
+      this.level('amb_water', k * clamp(wN / 6, 0, 1) * (still ? 0.03 : end ? 0.2 : 0.5), pan);
       this.level('amb_fall', k * clamp(1 - fd / 260, 0, 1) * 0.8, F ? this.panOf(F.x, F.z) : 0);
       const city = E.id === 'city';
-      this.level('amb_crickets', k * night * (1 - (env.gloom || 0)) * 0.13 * (city ? clamp((env.leaves || 0) * 2, 0, 1) : 1));
+      this.level('amb_crickets', E.quiet ? 0 : k * night * (1 - (env.gloom || 0)) * 0.13 * (city ? clamp((env.leaves || 0) * 2, 0, 1) : 1));
       this.level('amb_city', city ? k * (0.32 + alt * 0.12) * (1 - (env.leaves || 0) * 0.8) : 0);
       this.city = city;
       this.level('amb_gloom', k * clamp((env.gloom || 0) * 1.3, 0, 1) * 0.55);
@@ -483,7 +515,7 @@ class Ambience {
     // birds by day, the odd owl at night (somewhere around, not too close)
     if (this.birdT <= 0) {
       this.birdT = 1.5 + Math.random() * 4.5;
-      if ((this.night || 0) < 0.4 && (this.gloom || 0) < 0.3 && (!this.city || (this.leaves || 0) > 0.2)) { const a = Math.random() * Math.PI * 2, r = 18 + Math.random() * 40; A.play('bird', { at: { x: P.x + Math.cos(a) * r, y: Math.max(E.T.height(P.x, P.z), P.y - 6) + 8 + Math.random() * 10, z: P.z + Math.sin(a) * r }, vol: (this.k || 1) * (0.6 + (this.leaves || 0) * 0.6), bus: A.amb }); }
+      if (!(E.id === 'end' && !(app.prog.end && app.prog.end.done)) && !E.quiet && (this.night || 0) < 0.4 && (this.gloom || 0) < 0.3 && (!this.city || (this.leaves || 0) > 0.2)) { const a = Math.random() * Math.PI * 2, r = 18 + Math.random() * 40; A.play('bird', { at: { x: P.x + Math.cos(a) * r, y: Math.max(E.T.height(P.x, P.z), P.y - 6) + 8 + Math.random() * 10, z: P.z + Math.sin(a) * r }, vol: (this.k || 1) * (0.6 + (this.leaves || 0) * 0.6), bus: A.amb }); }
     }
     // flying cars going over (Neon City)
     this.carT -= dt;
