@@ -176,8 +176,8 @@ export function buildBay(scene, cols, root) {
     for (const sd of [-1, 1]) { const r = new THREE.BoxGeometry(0.15, 1, L); r.translate(sd * 3.9, deckY + 0.5, 0); r.rotateY(deckRot); r.translate(mx, 0, mz); parts.push(tint(r, '#5c6070'));
       const gl = new THREE.BoxGeometry(0.09, 0.07, L); gl.translate(sd * 3.9, deckY + 1.03, 0); gl.rotateY(deckRot); gl.translate(mx, 0, mz); glows.push(gl); }
     for (let s = 0; s < L; s += 9) { for (const sd of [-1, 1]) { const px = mx + bx * (s - L / 2) + (-bz) * sd * 3.4, pz = mz + bz * (s - L / 2) + bx * sd * 3.4; const p = new THREE.CylinderGeometry(0.3, 0.3, 7, 6); p.translate(px, deckY - 3.6, pz); parts.push(tint(p, '#4e3c32')); } }
-    cols.box(mx, mz, 4, L / 2, deckRot, deckY - 0.6, deckY, { bridge: true });
-    for (const sd of [-1, 1]) cols.box(mx + (-bz) * sd * 3.9, mz + bx * sd * 3.9, 0.12, L / 2, deckRot, deckY, deckY + 1, { noCam: true });
+    cols.box(mx, mz, 4, L / 2, -deckRot, deckY - 0.6, deckY, { bridge: true });
+    for (const sd of [-1, 1]) cols.box(mx + (-bz) * sd * 3.9, mz + bx * sd * 3.9, 0.12, L / 2, -deckRot, deckY, deckY + 1, { noCam: true });
   }
   // the round pier: a deck on many posts, a rail round it, booths of the arcade
   { const d = new THREE.CylinderGeometry(PI.r, PI.r, 0.6, 64); d.translate(PI.x, deckY - 0.3, PI.z); parts.push(tint(d, '#8a6a52'));
@@ -191,7 +191,7 @@ export function buildBay(scene, cols, root) {
       const g = new THREE.BoxGeometry(6, 4, 4.5); g.translate(0, deckY + 2, 0); g.rotateY(ry); g.translate(x, 0, z); parts.push(tint(g, c));
       const rf = new THREE.BoxGeometry(7, 0.5, 5.6); rf.translate(0, deckY + 4.2, 0.4); rf.rotateY(ry); rf.translate(x, 0, z); parts.push(tint(rf, '#f4f0f8'));
       const sg = new THREE.BoxGeometry(5, 0.6, 0.12); sg.translate(0, deckY + 3.4, 2.32); sg.rotateY(ry); sg.translate(x, 0, z); glows.push(sg);
-      cols.box(x, z, 3, 2.25, ry, deckY, deckY + 4.5);
+      cols.box(x, z, 3, 2.25, -ry, deckY, deckY + 4.5);
     }
   }
   const mesh = new THREE.Mesh(merge(parts), worldMat({ vc: true, wrap: 0.45, corr: 'vert' })); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
@@ -261,13 +261,13 @@ export function buildStadium(scene, cols) {
     const a0 = i / N * TAU, a1 = (i + 1) / N * TAU, am = (a0 + a1) / 2, len = 2 * (r + 7) * Math.sin(Math.PI / N) + 0.3;
     const wx = x + Math.cos(am) * (r + 7), wz = z + Math.sin(am) * (r + 7);
     const g = new THREE.BoxGeometry(len, H, 2.2); g.translate(0, H / 2, 0); g.rotateY(-am + Math.PI / 2); g.translate(wx, 0, wz); parts.push(tint(g, i % 2 ? '#e6e2ee' : '#dcd8e6'));
-    cols.box(wx, wz, len / 2, 1.1, -am + Math.PI / 2, 0, H);
+    cols.box(wx, wz, len / 2, 1.1, am - Math.PI / 2, 0, H);
     // the stands: steps rising towards the wall
     for (let s = 0; s < 6; s++) {
       const rr = r + 0.2 + s * 1.1, sy = 0.9 + s * 1.5, sl = 2 * rr * Math.sin(Math.PI / N) + 0.3;
       const st = new THREE.BoxGeometry(sl, sy, 1.2); st.translate(0, sy / 2, 0); st.rotateY(-am + Math.PI / 2); st.translate(x + Math.cos(am) * rr, 0, z + Math.sin(am) * rr);
       parts.push(tint(st, s % 2 ? '#6a5a9a' : '#7a6aaa'));
-      cols.box(x + Math.cos(am) * rr, z + Math.sin(am) * rr, sl / 2, 0.6, -am + Math.PI / 2, 0, sy);
+      cols.box(x + Math.cos(am) * rr, z + Math.sin(am) * rr, sl / 2, 0.6, am - Math.PI / 2, 0, sy);
     }
     // bands of light round the outside
     for (const by of [6, 18]) { const b = new THREE.BoxGeometry(len, 0.4, 0.2); b.translate(0, by, 1.2); b.rotateY(-am + Math.PI / 2); b.translate(wx, 0, wz); lit.push(b); }

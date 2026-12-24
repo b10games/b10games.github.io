@@ -142,13 +142,18 @@ export class Relays {
   onCampCleared(c) {
     if (this.app.era !== this.era) return;
     const P = this.prog; P.cleared = P.cleared || {}; const first = !P.cleared[c.id]; P.cleared[c.id] = 1;
+    // the Sentinel of Amber Yards was carrying a Viridian Cell
+    if (c.id === 'city-yards-b' && !P.opened['cell-yards'] && !(P.drops && P.drops['cell-yards'])) this.drop('cell-yards', c.x, c.z);
     if (!first) return;
     for (const id of RELAY_IDS) {
       const S = this.shrines[id];
       if (S.camps.includes(c.id) && S.shards && !this.sealed(id)) { S.crack = 0; this.app.bus.emit('shardsBreak', { id }); setTimeout(() => this.app.hud.toast(`The Gloom crystals on <b>${S.name.replace(/^The /, 'the ')}</b> crack and fall away`, '#c9ffd8'), 600); }
     }
-    // the Sentinel of Amber Yards was carrying a Viridian Cell
-    if (c.id === 'city-yards-b' && !P.opened['cell-yards'] && !(P.drops && P.drops['cell-yards'])) this.drop('cell-yards', c.x, c.z);
+  }
+  // where the Sentinel of Amber Yards walks about with its Viridian Cell (null once somebody has stopped it)
+  carried() {
+    const P = this.prog, c = this.app.spawner && this.app.spawner.camps && this.app.spawner.camps.find(c => c.keeps === 'cell-yards'); if (!c || (P.opened && P.opened['cell-yards']) || (P.drops && P.drops['cell-yards'])) return null;
+    const e = c.alive.find(e => e.alive && e.kind === 'sentinel'), q = e ? e.pos : c; return { x: q.x, z: q.z, y: this.era.groundAt(q.x, q.z) };
   }
   drop(id, x, z) {
     const E = this.era, y = E.groundAt(x, z);

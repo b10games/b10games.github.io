@@ -4,12 +4,14 @@
 // To ride there is Nimbus, the young cloud dragon (actors/dragon.js), once it is a friend (nimbus_story.js).
 import { KINDS, Spawner } from '../actors/enemies.js';
 import { SKY_CAMPS } from '../world/sky_camps.js';
+import { SkyGuide } from './sky_guide.js';
 import { SKY_ENEMIES } from '../actors/sky_enemies.js';
 import { Harps, HARP_IDS } from './harps.js';
-import { aerieTown, templeTown, TownGroup } from './sky_people.js';
+import { aerieTown, templeTown, galeTown, TownGroup } from './sky_people.js';
 import { NoCritters } from './stubs.js';
 import { Roc } from '../actors/roc.js';
 import { DragonRiding } from '../actors/dragon.js';
+import './gale_story.js';
 import './roc_story.js';
 import './nimbus_story.js';
 import './pearl_story.js';
@@ -40,13 +42,14 @@ export function skySystems(app, era) {
   const spawner = new Spawner(app, SKY_CAMPS);
   const harps = new Harps(app, era);
   era.shrines = {}; for (const id of HARP_IDS) era.shrines[id] = harps.shrines[id].s;
-  const town = new TownGroup([aerieTown(app, era), templeTown(app, era), new BirdTalk(app), new DragonTalk(app)]);
+  era.guide = new SkyGuide(app, era);      // (the quest marker leads from isle to isle)
+  const town = new TownGroup([aerieTown(app, era), templeTown(app, era), galeTown(app, era), new BirdTalk(app), new DragonTalk(app)]);
   const sys = {
     town, spawner, critters: new NoCritters(), restore: harps, boss: new Roc(app, era), riding: new DragonRiding(app, era),
     // every time Sprig arrives: the harps, crystals and bridges as the save says; a new game empties the camps
     enter() {
       if (sys.seenProg !== app.prog) { if (sys.seenProg) for (const c of spawner.camps) { c.cleared = false; c.timer = 0; } sys.seenProg = app.prog; }
-      harps.sync(false);
+      harps.sync(false); era.guide.reset();
       const q = app.quests; if (q.state('dawn') === 'done' && q.state('silent') === -1) q.start('silent');
       // (a save from before the bird came: the harps all sing, so she is next)
       if (q.state('eye') === 'done' && q.state('roc') === -1 && !app.prog.flags.roc) q.start('roc');

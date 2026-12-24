@@ -107,7 +107,9 @@ export function buildTemple(scene, cols, x, z) {
   const dome = new THREE.SphereGeometry(11.2, 40, 16, 0, TAU, 0, Math.PI / 2); dome.scale(1, 0.78, 1);
   gold.push(at(dome, 0, floor + 11.6, 0));
   gold.push(at(cyl(0.5, 1.4, 3.2, 12), 0, floor + 21.6, 0));
-  for (const r of [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]) cols.cyl(x, z, r, gy + floor + 10.3, gy + floor + 11.6 + 0.78 * Math.sqrt(11.2 * 11.2 - r * r) + 0.05);
+  // (one can stand on its stone edge and walk up over it; the camera has a stack of rings instead)
+  cols.cyl(x, z, 12.3, gy + floor + 10.3, gy + floor + 11.7, { shelf: true }); cols.cyl(x, z, 11.1, gy + floor + 10.3, gy + floor + 11.6, { noCam: true, sx: 0, sz: 0, dome: [11.2, 0.78] });
+  for (const r of [10, 8.5, 7, 5, 3]) cols.cyl(x, z, r - 0.6, gy + floor + 10.3, gy + floor + 11.6 + 0.78 * Math.sqrt(11.2 * 11.2 - r * r), { noStand: true });
   cols.cyl(x, z, 1.4, gy + floor + 19.9, gy + floor + 23.2, { noStand: true });
   // the First Light: a crystal floating over the altar, and another over the dome
   stone.push(at(paint(cyl(1.8, 2.2, 2.2, 20), W, BL, 1, 2), 0, floor + 1.1, 0)); cols.cyl(x, z, 2.1, gy, gy + floor + 2.2);
@@ -116,12 +118,6 @@ export function buildTemple(scene, cols, x, z) {
   // lanterns floating in a ring around it
   const lanterns = [];
   for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + 0.2, m = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), glowMat(i % 2 ? '#ffd27a' : '#9fe8ff', { k: 2.4 })); m.position.set(x + Math.cos(a) * 19, gy + floor + 6, z + Math.sin(a) * 19); scene.add(m); lanterns.push({ m, a, y: m.position.y }); }
-  // steps down to the south
-  for (let s = 0; s < 6; s++) {
-    const d = 16.8 + s * 1.3, ty = Math.max(gyAt(x, z + d) - gy, -0.2 - s * 0.8);
-    const g = new THREE.BoxGeometry(6, 0.6, 1.4); stone.push(at(paint(g, W, W2, 0.6, s), 0, ty + 0.1, d));
-    cols.box(x, z + d, 3, 0.7, 0, gy + ty - 2, gy + ty + 0.4);
-  }
   add(scene, merge(stone), worldMat({ vc: true, wrap: 0.35, rim: 0.4 }), x, gy, z);
   add(scene, merge(gold.map(g => tint(g, GD))), worldMat({ vc: true, wrap: 0.4, rim: 1.1, emissive: '#ffb030', ei: 0.28 }), x, gy, z);
   void glow;
@@ -129,6 +125,74 @@ export function buildTemple(scene, cols, x, z) {
     crystal.rotation.y = t * 0.6; crystal.position.y = gy + floor + 5.4 + Math.sin(t * 1.3) * 0.4; spark.rotation.y = -t * 0.8;
     for (const L of lanterns) { L.m.position.y = L.y + Math.sin(t * 0.9 + L.a * 3) * 0.6; }
   } };
+}
+
+// ---------- the Keepers' Stair, up the side of the temple's rock ----------
+// (where it runs, and the cut in the rock for it: sky_terrain.js KEEPERS)
+export function buildStair(scene, cols) {
+  const K = T.KEEPERS, W = K.W, stone = [], gold = [], blue = [], R = rng(8), C1 = '#f3ecdc', C2 = '#cfc4ac', [B, D] = K.discs, X0 = K.x, Z0 = K.z;
+  // a point s metres up and d metres to the side (on the way round the rock: outwards)
+  const P = (s, d) => { const [x, z, y, tx, tz] = T.stairAt(s); return [x + tz * d, y, z - tx * d]; };
+  const steps = (s0, s1, w) => {
+    const a = T.stairAt(s0)[2], b = T.stairAt(s1 - 0.001)[2], n = Math.max(1, Math.round(Math.abs(b - a) / 0.26)), ds = (s1 - s0) / n;
+    for (let i = 0; i < n; i++) { const [x, z, y, tx, tz] = T.stairAt(s0 + (i + 0.5) * ds), g = new THREE.BoxGeometry(w * 2, 0.8, ds * 1.32); stone.push(at(paint(g, C1, C2, 0.25, i * 1.7), x, y - 0.36, z, Math.atan2(tx, tz))); }
+  };
+  // what one stands on: sloping boxes, one after the other
+  const walk = (s0, s1, w) => {
+    const n = Math.max(1, Math.round((s1 - s0) / 3));
+    for (let i = 0; i < n; i++) { const a = P(s0 + (s1 - s0) * i / n, 0), b = P(s0 + (s1 - s0) * (i + 1) / n, 0), dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz), k = (b[1] - a[1]) / L; cols.box((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, w, L / 2 + 0.12, Math.atan2(-dx, dz), Math.min(a[1], b[1]) - 1.5, (a[1] + b[1]) / 2, { shelf: true, sx: k * dx / L, sz: k * dz / L }); }
+  };
+  // a wall along it, between d0 and d1 metres to the side, from lo to hi metres over the steps
+  const wall = (s0, s1, d0, d1, lo, hi) => {
+    const n = Math.max(2, Math.round((s1 - s0) / 1.3)), pos = [], idx = []; let q = null;
+    for (let i = 0; i <= n; i++) { const s = s0 + (s1 - s0) * i / n, a = P(s, d0), b = P(s, d1); pos.push(a[0], a[1] + lo, a[2], a[0], a[1] + hi, a[2], b[0], b[1] + hi, b[2], b[0], b[1] + lo, b[2]); if (i) { const o = (i - 1) * 4; for (let k = 0; k < 4; k++) { const u = o + k, v = o + (k + 1) % 4; idx.push(u, u + 4, v, v, u + 4, v + 4); } } }
+    idx.push(0, 1, 2, 0, 2, 3); const e = n * 4; idx.push(e, e + 2, e + 1, e, e + 3, e + 2);
+    stone.push(solid(pos, idx));
+    for (let i = 0; i < n; i += 2) { const j = Math.min(n, i + 2), a = P(s0 + (s1 - s0) * i / n, (d0 + d1) / 2), b = P(s0 + (s1 - s0) * j / n, (d0 + d1) / 2), dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1, k = (b[1] - a[1]) / L; q = cols.box((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, Math.abs(d1 - d0) / 2, L / 2 + 0.05, Math.atan2(-dx, dz), Math.min(a[1], b[1]) + lo, (a[1] + b[1]) / 2 + hi, { noCam: true, sx: k * dx / L, sz: k * dz / L }); }
+    return q;
+  };
+  // a round wall about a landing, from angle b0 to b1
+  const round = ([x, z, y], r0, r1, b0, b1, lo, hi) => {
+    const n = Math.max(3, Math.round(Math.abs(b1 - b0) * r0 / 0.8)), pos = [], idx = [];
+    for (let i = 0; i <= n; i++) { const a = b0 + (b1 - b0) * i / n, c = Math.cos(a), s = Math.sin(a); pos.push(x + c * r0, y + lo, z + s * r0, x + c * r0, y + hi, z + s * r0, x + c * r1, y + hi, z + s * r1, x + c * r1, y + lo, z + s * r1); if (i) { const o = (i - 1) * 4; for (let k = 0; k < 4; k++) { const u = o + k, v = o + (k + 1) % 4; idx.push(u, u + 4, v, v, u + 4, v + 4); } } }
+    idx.push(0, 1, 2, 0, 2, 3); const e = n * 4; idx.push(e, e + 2, e + 1, e, e + 3, e + 2); stone.push(solid(pos, idx));
+    for (let i = 0; i < n; i++) { const a = b0 + (b1 - b0) * (i + 0.5) / n, m = (r0 + r1) / 2; cols.box(x + Math.cos(a) * m, z + Math.sin(a) * m, Math.abs(r1 - r0) / 2, m * Math.abs(b1 - b0) / n / 2 + 0.05, a, y + lo, y + hi, { noCam: true }); }
+  };
+  // (whichever way its corners were listed, the faces look outwards)
+  function solid(pos, idx) {
+    let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); let v = 0;
+    for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = [idx[i] * 3, idx[i + 1] * 3, idx[i + 2] * 3], ox = pos[0], oy = pos[1], oz = pos[2], ax = pos[a] - ox, ay = pos[a + 1] - oy, az = pos[a + 2] - oz, bx = pos[b] - ox, by = pos[b + 1] - oy, bz = pos[b + 2] - oz, cx = pos[c] - ox, cy = pos[c + 1] - oy, cz = pos[c + 2] - oz; v += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx); }
+    if (v < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } g.setIndex(idx); }
+    g = g.toNonIndexed(); g.computeVertexNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return paint(g, C1, C2, 0.3, 2);
+  }
+  // a post with a ball of light on it
+  let nb = 0; const light = (x, y, z, h = 0.9) => { stone.push(at(paint(cyl(0.2, 0.27, h, 10), C1, C2, 0.5, nb), x, y + h / 2, z)); (nb++ % 2 ? blue : gold).push(at(new THREE.SphereGeometry(0.3, 12, 9), x, y + h + 0.24, z)); };
+  // the first flight, straight up the slope to the turn
+  const s1 = K.pts[1][3]; steps(0, s1, W); walk(0, s1 + 0.2, W); wall(0, s1 + 0.5, W, W + 0.45, -2.2, 0.6); wall(0, s1 + 0.5, -W, -W - 0.45, -2.2, 0.6);
+  for (const d of [-1, 1]) { const p = P(0, d * (W + 0.25)); light(p[0], p[1] + 0.5, p[2], 1.3); }
+  // the turn, and the long way round the rock
+  for (const [x, z, y, r] of [B, D]) { stone.push(at(paint(cyl(r, r + 0.15, 0.7, 36), C1, C2, 0.3, r), x, y - 0.33, z)); cols.cyl(x, z, r, y - 1.5, y + 0.03, { shelf: true }); }
+  const A = Math.atan2(B[1] - Z0, B[0] - X0); round(B, 2.75, 3.5, A - 0.9, A - Math.PI - 0.62, -1, 1.1);
+  steps(K.from, K.to, W); walk(K.from - 0.1, K.to, W);
+  // (the last metre before the landing is level)
+  { const e = K.total - 3.2, [x, z, y, tx, tz] = T.stairAt((K.to + e) / 2); stone.push(at(paint(new THREE.BoxGeometry(W * 2, 0.7, (e - K.to) * 1.3), C1, C2, 0.25, 3), x, y - 0.33, z, Math.atan2(tx, tz))); walk(K.to, e, W); }
+  wall(K.turn + 1.9, K.total - 1.9, -W, -W - 1.35, -1.2, 0.65); wall(K.turn + 2.2, K.total - 2.1, W, W + 0.45, -8, 0.7);
+  { const p = P(K.turn + 2.2, W + 0.22); light(p[0], p[1] + 0.6, p[2], 1.1); }
+  for (let s = K.from + 7; s < K.to - 3; s += 7.2) { const p = P(s, W + 0.22); light(p[0], p[1] + 0.6, p[2]); }
+  // the landing at the top, and the last steps up to the temple's floor between two of its columns
+  round(D, 3.5, 3.95, K.end - 1.05, K.end + 1.5, -5, 0.7); for (const b of [-1.05, 0.2, 1.5]) light(D[0] + Math.cos(K.end + b) * 3.72, D[2] + 0.6, D[1] + Math.sin(K.end + b) * 3.72);
+  const ca = Math.cos(K.end), sa = Math.sin(K.end), r0 = 19.3, r1 = 12.85, hi = 3.1, n = 12, w = 2.1;
+  for (let i = 0; i < n; i++) { const r = r0 + (r1 - r0) * (i + 0.5) / n, g = new THREE.BoxGeometry(w * 2, 1.2, (r0 - r1) / n * 1.3); stone.push(at(paint(g, C1, C2, 0.25, i * 1.3), X0 + ca * r, D[2] + hi * (i + 0.5) / n - 0.54, Z0 + sa * r, Math.atan2(ca, sa))); }
+  { const r = (r0 + r1) / 2, k = hi / (r0 - r1); cols.box(X0 + ca * r, Z0 + sa * r, w, (r0 - r1) / 2 + 0.05, Math.atan2(-ca, sa), D[2] - 1, D[2] + hi / 2, { shelf: true, sx: -k * ca, sz: -k * sa }); }
+  for (const d of [-1, 1]) {
+    const o = d * (w + 0.25), pos = [], q = (r, u, y) => [X0 + ca * r - sa * u, y, Z0 + sa * r + ca * u];
+    for (const [r, y] of [[r0 + 0.2, D[2]], [r1 + 0.4, D[2] + hi]]) for (const [u, v] of [[o - 0.22, -1.5], [o - 0.22, 0.5], [o + 0.22, 0.5], [o + 0.22, -1.5]]) pos.push(...q(r, u, y + v));
+    stone.push(solid(pos, [0, 4, 1, 1, 4, 5, 1, 5, 2, 2, 5, 6, 2, 6, 3, 3, 6, 7, 3, 7, 0, 0, 7, 4, 0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6]));
+    const r = (r0 + r1) / 2 + 0.3, k = hi / (r0 - r1), m = q(r, o, 0); cols.box(m[0], m[2], 0.22, (r0 - r1) / 2 - 0.1, Math.atan2(-ca, sa), D[2] - 1.5, D[2] + hi / 2 + 0.4, { noCam: true, sx: -k * ca, sz: -k * sa });
+    const f = q(r0 + 0.2, o, D[2]); light(f[0], f[1] + 0.3, f[2], 1.2);
+  }
+  add(scene, merge(stone), worldMat({ vc: true, wrap: 0.35, rim: 0.4 }), 0, 0, 0);
+  for (const [L, c] of [[gold, '#ffd27a'], [blue, '#9fe8ff']]) { const m = new THREE.Mesh(merge(L), glowMat(c, { k: 2.2 })); scene.add(m); }
 }
 
 // ---------- a Windharp (silent until an Aria Crystal is set in its socket) ----------
@@ -198,6 +262,29 @@ export function buildBridges(scene, cols) {
       }
     }
     out.push({ ax, az, bx, bz, ya, yb, ia, ib, L });
+  }
+  // the bridge that broke: a stub at each end to jump off from, and the rest of it hanging down on what is left of the ropes
+  for (const [x0, z0, x1, z1] of T.BROKEN) for (const [ax, az, bx, bz, hang] of [[x0, z0, x1, z1, 10], [x1, z1, x0, z0, 25]]) {
+    const ya = gyAt(ax, az), L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L, px = -dz, pz = dx, rot = Math.atan2(dx, dz), S0 = 5.2, bend = 1.3, quarter = bend * Math.PI / 2;
+    // s metres along it -> [how far out, how far down, how steep]
+    const at2 = s => { if (s < S0) return [s, s * 0.05, 0.05]; const u = s - S0, a = Math.min(u / bend, Math.PI / 2 - 0.06); return [S0 + bend * Math.sin(a), S0 * 0.05 + bend * (1 - Math.cos(a)) + Math.max(0, u - quarter), a]; };
+    for (let s = 0; s < S0 + hang; s += 0.82) {
+      const gone = s > S0 + 1 && R() < 0.3; if (gone) continue; const [o, d, a] = at2(s), loose = s > S0 ? (R() - 0.5) * 0.5 : 0;
+      const g = new THREE.BoxGeometry(2.7 + (R() - 0.5) * 0.3, 0.14, 0.62); g.rotateZ(loose * 0.6); g.rotateX(a + (s > S0 ? (R() - 0.5) * 0.7 : 0)); g.rotateY(rot + (R() - 0.5) * 0.06); g.translate(ax + dx * o, ya - d - 0.07, az + dz * o);
+      planks.push(tint(g, new THREE.Color('#98704c').multiplyScalar(0.75 + R() * 0.35)));
+    }
+    cols.box(ax + dx * S0 / 2, az + dz * S0 / 2, 1.4, S0 / 2 + 0.2, -rot, ya - 0.9, ya - S0 * 0.025, { bridge: true });
+    for (const sd of [-1, 1]) {
+      const end = S0 + hang * (sd > 0 ? 1 : 0.72) + 1.2, line = []; for (let s = 0; s <= end; s += 0.7) { const [o, d] = at2(s), w = 1.32 + Math.sin(s * 0.9 + sd) * 0.05; line.push([ax + dx * o + px * sd * w, ya - d + 0.02, az + dz * o + pz * sd * w, 0.06]); } ropes.push(tubeGeo(line, 4));
+      // the rail, cut through: from the post out over the edge and down
+      const cut = 5 + R() * 5, rail = []; for (let i = 0; i <= 12; i++) { const s = i / 12 * cut, u = Math.max(0, s - 1.2); rail.push([ax + dx * Math.min(s, 2.2 + u * 0.35) + px * sd * (1.5 + u * 0.02), ya + 1.15 - u * u * 0.16, az + dz * Math.min(s, 2.2 + u * 0.35) + pz * sd * (1.5 + u * 0.02), 0.07]); } ropes.push(tubeGeo(rail, 4));
+      const x = ax + px * sd * 1.55 - dx * 0.3, z = az + pz * sd * 1.55 - dz * 0.3, g = cyl(0.22, 0.3, 2.6, 8); g.rotateZ(sd * 0.06 + (R() - 0.5) * 0.1); posts.push(at(g, x, ya + 0.6, z)); cols.cyl(x, z, 0.32, ya - 2, ya + 1.9);
+    }
+    // an arrow on a crooked post: up!
+    if (hang < 20) {
+      const s = new THREE.Shape([[-0.17, -0.55], [0.17, -0.55], [0.17, 0.12], [0.42, 0.12], [0, 0.62], [-0.42, 0.12], [-0.17, 0.12]].map(p => new THREE.Vector2(...p))), g = new THREE.ExtrudeGeometry(s, { depth: 0.09, bevelEnabled: false }); g.rotateZ(-0.13); g.translate(0, 2.05, 0.09); g.rotateY(rot + Math.PI);
+      const x = ax + px * 3.4 - dx * 1.5, z = az + pz * 3.4 - dz * 1.5, y = gyAt(x, z), q = g.index ? g.toNonIndexed() : g; q.translate(x, y, z); planks.push(tint(q, '#ffd98a')); const k = cyl(0.09, 0.12, 2.9, 7); k.rotateZ(0.05); posts.push(at(k, x, y + 1.1, z)); cols.cyl(x, z, 0.2, y - 1, y + 2.4);
+    }
   }
   add(scene, merge(planks), worldMat({ vc: true, wrap: 0.4 }), 0, 0, 0);
   add(scene, merge(ropes.map(g => tint(g, '#d9c08e'))), worldMat({ vc: true, wrap: 0.5 }), 0, 0, 0, false);

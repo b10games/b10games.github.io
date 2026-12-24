@@ -1,12 +1,13 @@
 // The people of the first days. Aerie, the village above the clouds: Elder Wren the Windkeeper by the
 // wind-bell, Lio flying kites off the dock, Tamsin, Corra, Bo and Hollis at the market stalls, Mabbin the
 // weaver, the children Wick and Skye playing tag round the bell, and neighbours going about their day.
-// High above on the temple island, Sister Vela plays her lyre by the altar of the First Light and her pupil
+// Out on Galewatch, half way to the storm, Una watches it (gale_story.js). High above on the temple island, Sister Vela plays her lyre by the altar of the First Light and her pupil
 // Orin watches the clouds from the ledge, or writes in his book.
 // They are the same villagers as Mossbrook's (npc.js); their paths are found on a grid over the island
 // (gridnav.js), so they walk round houses, stalls and lamp posts and never off the edge.
 import { Town } from '../actors/npc.js';
 import { GridNav } from '../actors/gridnav.js';
+import { GALE, inFront } from '../world/galewatch.js';
 
 // ---------- who lives in Aerie ----------
 // home 'hN' = the Nth house of the village (round white houses on rings round the plaza)
@@ -59,6 +60,13 @@ const TEMPLE = [
     where: g => !g.prog.flags.metOrin && g.quests && (g.quests.state('light') !== -1 || g.quests.state('silent') === 'done') ? ['ledge', 'look'] : null }
 ];
 
+// ---------- Galewatch ----------
+const GALEWATCH = [
+  { id: 'una', name: 'Una', title: 'Storm-watcher', home: 'step', speed: 1.3,
+    look: { body: '#a9c8ea', belly: '#f4f9ff', leaf: '#6fc04a', scarf: '#ff8436', boots: '#3a4a6a', scale: 0.92, hat: 'hood', hatC: { a: '#ffc93a', b: '#3f74b8' }, tool: 'book' },
+    day: [[0, 'bench', 'look'], [5, 'scope', 'look'], [11, 'drawings', 'read'], [13, 'scope', 'look'], [19, 'bench', 'look']], post: ['scope', 'look'] }
+];
+
 // can someone stand at a point: on the island (not near its edge), not inside a wall, a stall or a lamp post
 function freeOn(era, inside) {
   const cols = era.cols, tmp = [];
@@ -102,6 +110,20 @@ export function templeTown(app, era) {
   spots.cell = at(-Math.PI / 2, 8.2); spots.cell2 = at(-Math.PI / 2 + 0.5, 8.2);
   const nav = new GridNav(freeOn(era, (x, z) => { const d = Math.hypot(x - cx, z - cz); return d < 9.9 && d > 2.9; }), cx, cz, 10, 2);
   const village = { plan: { CX: cx, CZ: cz }, spots, houses: [], nav, cast: TEMPLE, errands: ['altar', 'lyre', 'books'], farR: 160 };
+  return new Town(app, village, era);
+}
+
+// Galewatch: one person, a telescope and a storm
+export function galeTown(app, era) {
+  const L = GALE.LOOK, B = GALE.BOARD, H = GALE.HOUSE, to = (p, x, z) => ({ ...p, ry: face(p.x, p.z, x, z) }), spots = {};
+  spots.scope = { ...inFront(L, 0.5, 0.75), ry: L.ry }; spots.bench = { ...inFront(L, -0.6, -1.25), ry: L.ry }; spots.drawings = to(inFront(B, 0.4, 1.7), B.x, B.z); spots.step = { ...inFront(H, 0, 3.2), ry: H.ry };
+  spots.square = to(inFront(L, -0.8, -4.6), L.x, L.z);
+  // (she walks up on the lookout as well: its two low steps are no wall to her)
+  const cols = era.cols, tmp = [], free = (x, z) => {
+    if (Math.hypot(x - GALE.x, z - GALE.z) > 21 || !era.isSafe(x, z)) return false; const g = Math.hypot(x - L.x, z - L.z) < 3 ? era.gale.floor : era.groundAt(x, z);
+    for (const c of cols.near(x, z, tmp)) if (!c.off && !c.npc && !c.shelf && c.y1 > g + 0.3 && c.y0 < g + 1.6 && cols.over(c, x, z, 0.42)) return false; return true;
+  };
+  const nav = new GridNav(free, GALE.x, GALE.z, 23, 2), village = { plan: { CX: GALE.x, CZ: GALE.z }, spots, houses: [], nav, cast: GALEWATCH, errands: ['scope', 'drawings', 'step'], farR: 170 };
   return new Town(app, village, era);
 }
 

@@ -67,7 +67,7 @@ export function buildPlaza(scene, cols, tree, door) {
     const back = new THREE.BoxGeometry(2.6, 0.5, 0.09); back.translate(0, 0.86, 0.3); parts.push(tint(back, '#b98a5e'));
     for (const sx of [-1.1, 1.1]) { const l = new THREE.BoxGeometry(0.1, 0.48, 0.56); l.translate(sx, 0.24, 0); parts.push(tint(l, '#4c4e5c')); }
     const g = merge(parts); g.rotateY(ry); g.translate(x, 0, z); stone.push(g);
-    cols.box(x, z, 1.3, 0.35, ry, 0, 0.54);
+    cols.box(x, z, 1.3, 0.35, -ry, 0, 0.54);
     benches.push({ x, z, ry, front: { x: x - Math.sin(ry) * 0.95, z: z - Math.cos(ry) * 0.95, ry: ry + Math.PI } });
   }
   // kiosks under glowing awnings
@@ -81,7 +81,7 @@ export function buildPlaza(scene, cols, tree, door) {
     const g = merge(parts); g.rotateY(ry); g.translate(x, 0, z); stone.push(g);
     const aw = new THREE.BoxGeometry(3.6, 0.14, 1.4); aw.rotateX(-0.28); aw.translate(0, 2.7, -1.6);
     tint(aw, AWN[i % AWN.length]); aw.rotateY(ry); aw.translate(x, 0, z); awn.push(aw);
-    cols.box(x, z, 1.6, 1.2, ry, 0, 2.6);
+    cols.box(x, z, 1.6, 1.2, -ry, 0, 2.6);
     kiosks.push({ x, z, ry, front: { x: x - Math.sin(ry) * 2.4, z: z - Math.cos(ry) * 2.4, ry } });
   }
   // pillars where the Heartlines leave the plaza

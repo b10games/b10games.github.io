@@ -144,7 +144,7 @@ export class DragonRiding {
   rescue() {
     const app = this.app, P = app.player, n = this.n; if (!this.has || this.busy() || this.on) return false; const fade = document.getElementById('fade'); P.falling = true; if (fade) { fade.style.background = '#f4fbff'; fade.style.opacity = 1; } app.bus.emit('dragonRescue');
     setTimeout(() => {
-      P.falling = false; if (P.mode === 'ko' || app.state !== 'play') { if (fade) fade.style.opacity = 0; if (P.mode !== 'ko') P.place(P.safe.x, P.safe.z, P.safe.yaw || 0); return; }
+      P.falling = false; if (P.mode === 'ko' || app.state !== 'play') { if (fade) fade.style.opacity = 0; if (P.mode !== 'ko') P.place(P.safe.x, P.safe.z, P.safe.yaw || 0, P.safe.y); return; }
       // (the way out with the most open sky, near where the camera looks)
       const E = this.era, c0 = app.cam.yaw + Math.PI; let best = c0, bs = -1e9; for (let i = 0; i < 16; i++) { const a = c0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) / 16 * TAU; let free = 0; for (let d = 8; d <= 150; d += 8) { const y = Math.min(d * 0.95, 160); if (E.solidAt && (E.solidAt(P.pos.x + Math.sin(a) * d, y + 3, P.pos.z + Math.cos(a) * d) || E.solidAt(P.pos.x + Math.sin(a) * d, y + 12, P.pos.z + Math.cos(a) * d))) break; free = d; } const s = free - Math.abs(wrapAngle(a - c0)) * 12; if (s > bs) { bs = s; best = a; } }
       n.m.root.visible = true; n.place(P.pos.x, (E.seaY ?? 0) - 7, P.pos.z, best); this.c = null; P.pos.y = n.pos.y + FLY.seat; P.vel.set(0, 0, 0); this.getOn(true); this.hop = null; this.pit = 0.85; this.spd = 38; this.vUp = 6; app.cam.snap(P.pos, best + Math.PI); app.cam.pitch = 0.05;

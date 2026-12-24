@@ -39,8 +39,11 @@ export class Player {
     const gy = y ?? this.groundHeight(x, z, 999);
     this.pos.set(x, gy, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.ground = true; this.mode = 'ground';
     this.rig.root.position.copy(this.pos); this.rig.root.rotation.set(0, yaw, 0); this.tiltX = this.tiltZ = 0;
-    this.safe = { x, z, yaw };
+    if (gy > (this.era.killY ?? -1e8)) this.safe = { x, z, yaw, y: gy };
   }
+  // the height of what one can stand on at (x, z), for somebody who was about y high (inside a temple: its floor, not its
+  // roof), or null: there is only open sky
+  footing(x, z, y = 900) { for (const top of [y + 1, 999]) { const h = this.groundHeight(x, z, top); if (h > (this.era.killY ?? -1e8)) return h; } return null; }
   // the highest thing to stand on under (x, z) that is not above 'top' (the ground, rock tops, shelves, roofs)
   groundHeight(x, z, top) {
     // (an age of floating islands only counts ground under the feet, not an island overhead)
@@ -51,8 +54,8 @@ export class Player {
     for (let q = 0; q < F.length; q += 5) if (F[q + 4] && F[q + 3] > h && F[q + 3] <= top && Math.hypot(x - F[q], z - F[q + 1]) < F[q + 2] * 0.85) h = F[q + 3];
     return h;
   }
-  // bump out of trunks, stones and walls (only the parts at the hero's height)
-  pushOut() {
+  // bump out of trunks, stones and walls (only the parts at the hero's height); o: where he was before this step
+  pushOut(o) {
     const p = this.pos, y0 = p.y + 0.25, y1 = p.y + HGT;
     for (let it = 0; it < 2; it++) {
       const L = this.era.cols.near(p.x, p.z, this._c);
@@ -65,7 +68,7 @@ export class Player {
       }
     }
     // the rock of a floating island (from the side or from below)
-    if (this.era.pushSolid) this.era.pushSolid(p, HGT, this.vel);
+    if (this.era.pushSolid) this.era.pushSolid(p, HGT, this.vel, o);
   }
   // lose the speed going into a wall (keep the speed along it)
   slide(d) {
@@ -125,8 +128,8 @@ export class Player {
         if (wl > 0.1) this.yaw = dampAngle(this.yaw, Math.atan2(wish.x, wish.z), 6, dt);
         this.splashT -= dt * (this.speed > 1 ? 1 : 0.2);
         if (this.splashT <= 0 && g.fx) { this.splashT = 0.12; g.fx.ring('splash', p.x, water + 0.05, p.z, 0.45, 4, 0.6, { vy: 1.2 }); }
-        p.addScaledVector(v, dt);
-        this.pushOut();
+        const o = (this._o || (this._o = new V())).copy(p); p.addScaledVector(v, dt);
+        this.pushOut(o);
         const gy = this.groundHeight(p.x, p.z, p.y + 0.6);
         if (p.y < gy) p.y = gy;
         this.finish(dt, wl, 0);
@@ -182,7 +185,7 @@ export class Player {
           v.x = damp(v.x, fx * GLIDE_SPEED, 2.2, dt); v.z = damp(v.z, fz * GLIDE_SPEED, 2.2, dt);
         }
         v.y = damp(v.y, -GLIDE_FALL * (this.plume ? 0.7 : 1) + lift, lift > 0 ? 2.2 : 5, dt);
-        if (!this.useSt(dt * (lift > 1 ? 0.6 : 3.5) * (this.glideK || 1)) || !(ctl && I.held('Space'))) { this.mode = 'air'; this.rig.kick(0.12); }
+        if (!this.useSt(dt * (lift > 1 ? 0.6 : 2.6) * (this.glideK || 1)) || !(ctl && I.held('Space'))) { this.mode = 'air'; this.rig.kick(0.12); }
       } else {
         const accel = this.ground ? (target > this.speed ? 15 : 18) : 3.2;
         v.x = damp(v.x, wish.x * target, accel, dt); v.z = damp(v.z, wish.z * target, accel, dt);
@@ -225,9 +228,9 @@ export class Player {
       if (g.fx && Math.random() < dt * 24) g.fx.one('magic', p.x + (Math.random() - 0.5) * 1.6, p.y - 0.5, p.z + (Math.random() - 0.5) * 1.6, 0, 6, 0, { col: [0.8, 3, 2.2], life: 0.8 });
     } else if (this.carried) { this.carried = false; g.bus && g.bus.emit('liftOut'); }
     // ---------- move ----------
-    const oldY = p.y;
+    const o = (this._o || (this._o = new V())).copy(p), oldY = p.y;
     p.addScaledVector(v, dt);
-    this.pushOut();
+    this.pushOut(o);
     // the edge of the world (the mountains should stop you long before)
     const LIM = this.era.T.HALF + 150; p.x = clamp(p.x, -LIM, LIM); p.z = clamp(p.z, -LIM, LIM);
     // fallen off an island, down into the sea of clouds: back on the last safe ground
@@ -250,7 +253,7 @@ export class Player {
       }
       p.y = gy; v.y = 0; this.ground = true; this.airT = 0;
       // remember good ground to come back to (away from an island's edge)
-      if (this.era.isSafe && !steep && (this.safeT = (this.safeT || 0) - dt) <= 0 && this.era.isSafe(p.x, p.z)) { this.safeT = 0.5; this.safe = { x: p.x, z: p.z, yaw: this.yaw }; }
+      if (this.era.isSafe && !steep && (this.safeT = (this.safeT || 0) - dt) <= 0 && this.era.isSafe(p.x, p.z)) { this.safeT = 0.5; this.safe = { x: p.x, z: p.z, yaw: this.yaw, y: p.y }; }
       if (steep) { v.x += -hx / (2 * e) * 30 * dt; v.z += -hz / (2 * e) * 30 * dt; }
     } else {
       // walking off an edge keeps you on the ground for small steps down (no hopping down slopes)
@@ -268,7 +271,8 @@ export class Player {
     setTimeout(() => {
       this.falling = false;
       if (this.mode === 'ko') { fade.style.opacity = 0; return; }
-      this.place(sf.x, sf.z, sf.yaw ?? sf.a ?? 0); this.iframes = 1.5;
+      const y = this.footing(sf.x, sf.z, sf.y), C = g.prog && g.prog.checkpoint, to = y !== null ? sf : C && C.era === g.era.id ? C : g.era.spawn;
+      this.place(to.x, to.z, to.yaw ?? to.a ?? 0, y ?? undefined); this.iframes = 1.5; this.st = Math.max(this.st, this.maxSt * 0.8); this.tired = 0;
       this.hp = Math.max(1, this.hp - Math.round(this.maxHp * 0.1));
       g.cam && g.cam.snap(this.pos, this.yaw + Math.PI);
       fade.style.opacity = 0; setTimeout(() => { fade.style.background = ''; }, 700);

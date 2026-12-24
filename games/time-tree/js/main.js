@@ -174,7 +174,10 @@ class App {
   // where the hero stands at the start: the saved place, or Sprig's doorstep
   placeHero() {
     const S = this.prog, sp = this.era.spawn, P = this.player;
-    if (S.pos && S.playTime > 5 && S.era === this.era.id) { P.place(S.pos[0], S.pos[2], S.yaw || 0); if (S.hp) P.hp = Math.max(1, Math.min(P.maxHp, S.hp)); if (S.time !== undefined) this.sky.time = S.time; }
+    if (S.pos && S.playTime > 5 && S.era === this.era.id) {
+      // (a place in mid-air over the clouds: the last checkpoint instead)
+      const y = P.footing(S.pos[0], S.pos[2], S.pos[1]), c = y !== null ? { x: S.pos[0], z: S.pos[2], a: S.yaw } : S.checkpoint && S.checkpoint.era === S.era ? S.checkpoint : sp;
+      P.place(c.x, c.z, c.a || 0, y ?? undefined); if (S.hp) P.hp = Math.max(1, Math.min(P.maxHp, S.hp)); if (S.time !== undefined) this.sky.time = S.time; }
     else P.place(sp.x, sp.z, sp.a);
     this.quests && this.quests.refresh();
   }
@@ -263,7 +266,8 @@ class App {
       this.critters.update(dt);
       this.gear.update(dt); this.chests.update(dt); this.threads.update(dt); this.rests.update(dt, this.wdt); this.gather.update(dt); this.carriers.update(dt); this.deliveries.update(dt);
       this.updateHero(dt);
-      this.hud.marker((this.riding && this.riding.runs && this.riding.runs.mark()) || this.quests.target(), this.camera);
+      const mark = this.riding && this.riding.runs && this.riding.runs.mark(), goal = mark || this.quests.target();
+      this.hud.marker(this.era.guide && !mark ? this.era.guide.lead(goal, dt) : goal, this.camera);
       if (this.state === 'play') {
         this.cam.update(dt, this.input);
         const I = this.input, free = wasPlay && this.player.mode !== 'ko' && !this.travelling;
@@ -331,6 +335,7 @@ class App {
       }
     }
     // (the first time a glide finds rising air: how to ride it)
+    if (this.state === 'play' && this.era.id === 'sky' && this.hud.wayText && !S.flags.wayTip) { S.flags.wayTip = 1; this.hud.toast('The marker shows the <b>way</b> to your quest: over bridges, from stone to stone and up in the <b>rising air</b> (jump and hold <b>Space</b> to open your leaf).', '#bfe8ff'); }
     if (this.state === 'play' && P.mode === 'glide' && P.lift > 2 && !S.flags.draftTip) { S.flags.draftTip = 1; this.hud.toast('Rising air! <b>Let go of the movement keys</b> and it carries you up. Steer to glide away.', '#bfe8ff'); }
     if (this.state === 'play' && I.pressed('KeyR') && P.mode !== 'ko' && !this.combat.act) {
       if ((S.items.dew || 0) > 0 && P.hp < P.maxHp && !(P.healT > 0)) { S.items.dew--; P.healT = 0.9; P.healLeft = 45; this.bus.emit('drink'); this.fx.burst('heal', P.pos.x, P.pos.y + 0.8, P.pos.z, 18, 1.8, { up: 1 }); }
@@ -386,7 +391,8 @@ class App {
   }
   save() {
     const P = this.player, S = this.prog;
-    S.pos = [P.pos.x, P.pos.y, P.pos.z]; S.yaw = P.yaw; S.hp = P.hp; S.time = this.sky.time; S.era = this.era.id;
+    // (in mid-air over the clouds there is nothing to begin on again: the last good ground instead)
+    const at = P.footing(P.pos.x, P.pos.z, P.pos.y) === null && P.safe ? P.safe : P.pos; S.pos = [at.x, at.y, at.z]; S.yaw = P.yaw; S.hp = P.hp; S.time = this.sky.time; S.era = this.era.id;
     // what has been seen of each age's map
     S.seen = this.explores.forest.save(); S.seenAt = S.seenAt || {}; for (const id in this.explores) if (id !== 'forest') S.seenAt[id] = this.explores[id].save();
     saveState(S);

@@ -4,8 +4,8 @@
 // Everything here is added to the game's lists (story.js and quests.js) when the game starts, so the sky's
 // quests show in the journal even while Sprig is back in the forest.
 import { NAMES, LINES, TALK, MORE_BARKS, has, take } from './story.js';
-import { QUESTS } from './quests.js';
-import { HARP_IDS } from './harps.js';
+import { QUESTS, campWith } from './quests.js';
+import { HARP_IDS, HARP_INFO } from './harps.js';
 import { acornTalk } from './threads_story.js';
 
 const Q = g => g.quests;
@@ -153,8 +153,8 @@ Object.assign(LINES, {
   orin_4b: { t: 'Good. Good. I\'d hate for it to... end.', n: 'orin_5' },
   orin_5: { t: 'Things end up here, you know. Islands drift off into the clouds and never come back. My mother\'s island drifted away when I was small. I watched it go until I couldn\'t see it.', n: 'orin_6' },
   orin_6: { t: 'That\'s why I write everything down. *Everything.* What the wind smells like, how many leaves the Tree grew. So nothing is ever really gone.', n: 'orin_7' },
-  orin_7: { t: 'You\'re looking for a crystal, aren\'t you? There\'s one on the *golden dome*. I saw it fall there when the harps went quiet. I\'m not allowed up there. But you could glide down onto it from the rising air on Windstep.', do: g => { g.prog.flags.metOrin = 1; Q(g).advance('light', 'orin'); } },
-  orin_w: { t: 'The crystal\'s up on the very top of the dome, by the spire. Ride the rising air from *Windstep* high above the temple, then glide down onto it. Gently!' },
+  orin_7: { t: 'You\'re looking for a crystal, aren\'t you? There\'s one on the *golden dome*. I saw it fall there when the harps went quiet. I\'m not allowed up there. But you could glide down onto it! There\'s *rising air* right at the south edge of this island. It goes up and up.', do: g => { g.prog.flags.metOrin = 1; Q(g).advance('light', 'orin'); } },
+  orin_w: { t: 'The crystal\'s up on the very top of the dome, by the spire. Ride the *rising air* at the south edge of the island, high above the temple, then glide down onto it. Gently!' },
   orin_e: { t: 'The harps are singing! All of them! Sister Vela cried. I didn\'t. ...Maybe a bit.', n: 'orin_e2' },
   orin_e2: { t: 'Sprig... when you go back to your time, will you remember me?', c: [{ t: 'I promise.', n: 'orin_e3' }, { t: 'How could I forget the first Keeper?', n: 'orin_e3' }] },
   orin_e3: { t: 'Then I\'ll write it down. "Sprig came from when, and woke the harps." There. Now it can never be lost.', do: g => { g.prog.flags.orinPromise = 1; } },
@@ -219,9 +219,9 @@ Object.assign(QUESTS, {
     ], reward: { amber: 60, items: { dew: 2 } }, next: 'light' },
   light: { kind: 'main', era: 'sky', title: 'The First Light', desc: 'The Dawn Harp has cleared the Gloom from the rising air on Windstep. Above it, on the highest island, stands the Temple of First Light.',
     steps: [
-      { id: 'temple', text: 'Ride the rising air on *Windstep* up to the *Temple of First Light*', where: g => g.era.temple ? (near(g, 128, -405, 60) || g.player.pos.y > 300 ? [g.era.temple.x, g.era.temple.z, g.era.temple.floor + 26] : [150, -390, 300]) : null, check: g => g.era.temple && near(g, g.era.temple.x, g.era.temple.z, 48) && g.player.pos.y > g.era.temple.floor - 8 },
+      { id: 'temple', text: 'Ride the rising air on *Windstep* up to the *Temple of First Light*', where: g => g.era.temple ? [g.era.temple.x, g.era.temple.z + 12] : null, check: g => g.era.temple && near(g, g.era.temple.x, g.era.temple.z, 48) && g.player.pos.y > g.era.temple.floor - 8 },
       { id: 'orin', text: 'Talk to the young apprentice at the temple', where: npc('orin') },
-      { id: 'dome', text: 'Glide down onto the golden dome and take the *Aria Crystal*', where: g => crystalAt('aria-temple')(g) || (g.era.temple ? [g.era.temple.x, g.era.temple.z, g.era.temple.floor + 23] : null), check: g => !!(g.prog.opened && g.prog.opened['aria-temple']) },
+      { id: 'dome', text: 'Ride the rising air at the temple\'s south edge, glide down onto the *golden dome* and take the *Aria Crystal*', where: g => crystalAt('aria-temple')(g) || (g.era.temple ? [g.era.temple.x, g.era.temple.z, g.era.temple.floor + 23] : null), check: g => !!(g.prog.opened && g.prog.opened['aria-temple']) },
       { id: 'vela', text: 'Ask *Sister Vela* where the other crystals went', where: npc('vela') }
     ], reward: { amber: 60, items: { dew: 1 } }, next: 'songs' },
   songs: { kind: 'main', era: 'sky', title: 'Songs in the Dark', desc: 'Three Aria Crystals are lost in the dark places of the isles. Every harp that sings weakens the storm over Stormcrown.',
@@ -233,24 +233,24 @@ Object.assign(QUESTS, {
     ], reward: { amber: 100, items: { dew: 2 } }, next: 'eye' },
   eye: { kind: 'main', era: 'sky', title: 'The Eye of the Storm', desc: 'With four harps singing, the storm over Stormcrown has weakened. The last Aria Crystal waits in its eye.',
     steps: [
-      { id: 'storm', text: 'Fly into the eye of the storm over *Stormcrown* and take the last *Aria Crystal*', where: g => crystalAt('aria-storm')(g) || [940, -470], check: g => !!(g.prog.opened && g.prog.opened['aria-storm']) },
-      { id: 'song', text: 'Make all five Windharps sing', where: silentHarp, check: g => singing(g) >= 5 },
+      { id: 'storm', text: 'Glide from Aerie\'s north edge to *Galewatch* and the *Storm Harp*, into the eye of the storm over *Stormcrown*, and take the last *Aria Crystal*', where: g => crystalAt('aria-storm')(g) || [940, -470], check: g => !!(g.prog.opened && g.prog.opened['aria-storm']) },
+      { id: 'song', text: g => { const L = HARP_IDS.filter(id => !(g.prog.harps && g.prog.harps[id])); return 'Make all five Windharps sing' + (L.length === 1 ? `: only *${HARP_INFO[L[0]].name.replace(/^The /, 'the ')}* is still silent` : ''); }, where: silentHarp, check: g => singing(g) >= 5 },
       { id: 'wren', text: 'Tell *Elder Wren* the isles are singing again', where: npc('wren') }
     ], reward: { amber: 150, items: { dew: 3 } }, next: 'future' },
   // ---------- jobs ----------
   kites: { kind: 'side', era: 'sky', title: 'Tails for Kites', giver: 'corra', desc: 'Corra the kite maker needs Gale Feathers for her kites\' tails.',
     steps: [
-      { id: 'find', text: g => `Collect Gale Feathers from Gale Harriers (${Math.min(3, g.prog.items.galefeather || 0)}/3)`, where: () => [-560, 300], check: g => (g.prog.items.galefeather || 0) >= 3 },
+      { id: 'find', text: g => `Collect Gale Feathers from Gale Harriers (${Math.min(3, g.prog.items.galefeather || 0)}/3)`, where: campWith('harrier'), check: g => (g.prog.items.galefeather || 0) >= 3 },
       { id: 'back', text: 'Bring the feathers to *Corra* at the market', where: npc('corra') }
     ], reward: { amber: 30, items: { cloudbread: 2 } } },
   wool: { kind: 'side', era: 'sky', title: 'Warm Wool', giver: 'mabbin', desc: 'Since the harps went quiet the wind over Aerie has turned cold. Mabbin the weaver needs Stormwool for blankets.',
     steps: [
-      { id: 'find', text: g => `Collect Stormwool from Stormlings (${Math.min(4, g.prog.items.stormwool || 0)}/4)`, where: () => [735, -310], check: g => (g.prog.items.stormwool || 0) >= 4 },
+      { id: 'find', text: g => `Collect Stormwool from Stormlings (${Math.min(4, g.prog.items.stormwool || 0)}/4)`, where: campWith('stormling'), check: g => (g.prog.items.stormwool || 0) >= 4 },
       { id: 'back', text: 'Bring the wool to *Mabbin*', where: npc('mabbin') }
     ], reward: { amber: 35, items: { dew: 1 } } },
   glass: { kind: 'side', era: 'sky', title: 'Windows of Light', giver: 'vela', desc: 'The temple\'s windows of light cracked when the Gloom came. Sister Vela can mend them with Shardscales.',
     steps: [
-      { id: 'find', text: g => `Collect Shardscales from Shardlings (${Math.min(4, g.prog.items.shardscale || 0)}/4)`, where: () => [-700, -300], check: g => (g.prog.items.shardscale || 0) >= 4 },
+      { id: 'find', text: g => `Collect Shardscales from Shardlings (${Math.min(4, g.prog.items.shardscale || 0)}/4)`, where: campWith('shardling'), check: g => (g.prog.items.shardscale || 0) >= 4 },
       { id: 'back', text: 'Bring the Shardscales to *Sister Vela*', where: npc('vela') }
     ], reward: { amber: 40, items: { dew: 2 } } }
 });

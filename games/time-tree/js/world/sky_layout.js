@@ -1,6 +1,6 @@
 // Where things grow on the Sky Isles, and the spots kept clear for places (the young Time Tree, the Green Door,
 // Aerie's houses, the temple, the windharps, the bridges' ends).
-import { islandAt, growth, BRIDGES, PONDS } from './sky_terrain.js';
+import { islandAt, growth, BRIDGES, BROKEN, PONDS } from './sky_terrain.js';
 import { makeNoise, smooth } from '../core/noise.js';
 
 const NP = makeNoise(611), NQ = makeNoise(612), NO = makeNoise(613);
@@ -16,7 +16,7 @@ export function clearGrass(x, z, r) {
     }
 }
 // the bridges' ends and the ponds stay clear
-for (const [ax, az, bx, bz] of BRIDGES) { clearAt(ax, az, 9); clearAt(bx, bz, 9); clearGrass(ax, az, 3.5); clearGrass(bx, bz, 3.5); }
+for (const [ax, az, bx, bz] of [...BRIDGES, ...BROKEN]) { clearAt(ax, az, 9); clearAt(bx, bz, 9); clearGrass(ax, az, 3.5); clearGrass(bx, bz, 3.5); }
 for (const [x, z, r] of PONDS) clearAt(x, z, r + 3);
 
 export const skyRules = {

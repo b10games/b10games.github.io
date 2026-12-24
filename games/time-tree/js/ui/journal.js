@@ -260,7 +260,8 @@ export class Journal {
         sub: healed ? 'Healed · click to travel here' : sealed ? 'Black thorns: drive the Gloom creatures away first' : 'Plant a Timeseed here to heal it', travel: healed });
     }
     for (const c of app.spawner.camps) {
-      if (c.cleared || (S.cleared && S.cleared[c.id]) || (c.zone && E.isHealed(c.zone)) || !X.seen(c.x, c.z)) continue;
+      const kept = c.keeps && !(S.opened && S.opened[c.keeps]) && !(S.drops && S.drops[c.keeps]);
+      if (!kept && (c.cleared || (c.zone && ((S.cleared && S.cleared[c.id]) || E.isHealed(c.zone)))) || !X.seen(c.x, c.z)) continue;
       const KN = { drone: 'Glitch Drone', hound: 'Scrap Hound', holo: 'Holo-Wisp', sentinel: 'Sentinel' };
       out.push({ kind: 'camp', x: c.x, z: c.z, r: 8, name: E.id === 'city' ? 'Glitched machines' : 'Gloom creatures', sub: (E.id === 'city' ? 'A pack of ' : 'A camp of ') + c.list.map(([k, n]) => n + ' ' + (KN[k] || k) + (n > 1 ? 's' : '')).join(', ') });
     }
@@ -305,6 +306,14 @@ export class Journal {
       if (!app.prog.found[id]) continue;
       const [sx, sy] = this.toScreen(x, z), fs = clamp(11 + this.view.zoom * 9, 11, 22);
       label(ctx, app.era.regionTitle(id)[0].toUpperCase(), sx, sy, fs, 'rgba(255, 250, 235, .92)');
+    }
+    // the way to the quest, from isle to isle (Year 0): a row of dots that walk there, and an arrow where the air rises
+    const way = app.era.guide ? app.era.guide.points(app.quests.target()).map(([x, z, k]) => [...this.toScreen(x, z), k]) : [];
+    if (way.length > 1) {
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); way.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.setLineDash([0.1, 11]); ctx.lineDashOffset = -this.pulse * 12; ctx.strokeStyle = 'rgba(14, 40, 78, .75)'; ctx.lineWidth = 7.5; ctx.stroke(); ctx.strokeStyle = '#c4efff'; ctx.lineWidth = 4.2; ctx.stroke();
+      ctx.setLineDash([]); for (const [x, y, k] of way) if (k === 'air') { ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.fillStyle = 'rgba(14, 40, 78, .8)'; ctx.fill(); ctx.strokeStyle = '#c4efff'; ctx.lineWidth = 1.6; ctx.stroke(); ctx.lineWidth = 2.4; ctx.beginPath(); for (const o of [-2.5, 2.5]) { ctx.moveTo(x - 4, y + o + 2); ctx.lineTo(x, y + o - 2); ctx.lineTo(x + 4, y + o + 2); } ctx.stroke(); }
+      ctx.restore();
     }
     // markers
     this.hits = [];
