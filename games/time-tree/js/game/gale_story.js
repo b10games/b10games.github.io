@@ -2,6 +2,7 @@
 // lets him look through her telescope at what is shining in the middle of it, and when it is over she finds out that you
 // can miss a thing and still be glad that it is gone. (Nobody has to talk to her: she stands on the way, that is all.)
 import { NAMES, LINES, TALK, MORE_BARKS } from './story.js';
+import { THREE } from '../core/engine.js';
 import { Cinema } from './cinema.js';
 import { HARP_IDS } from './harps.js';
 
@@ -16,8 +17,8 @@ Object.assign(NAMES, { una: { name: 'Una', title: 'Storm-watcher', color: '#ffc4
 // through the telescope: the storm close by, and in the middle of it something that shines
 export function lookThrough(g) {
   const E = g.era, S = E && E.gale, st = E && E.storm; if (!S || !st || g.state !== 'play') return;
-  const eye = [S.sight.x, S.sight.y + 0.02, S.sight.z], fx = g.post && g.post.fx, v0 = fx ? fx.vign : 0, clear = gone(g);
-  const to = (x, y, z) => [eye, [x, y, z]], P = g.player.rig, was = P.root ? P.root.visible : true;
+  const eye = new THREE.Vector3(S.sight.x, S.sight.y + 0.02, S.sight.z), fx = g.post && g.post.fx, v0 = fx ? fx.vign : 0, clear = gone(g);
+  const to = (x, y, z) => [eye, new THREE.Vector3(x, y, z)], P = g.player.rig, was = P.root ? P.root.visible : true;
   const show = (on) => { if (P.root) P.root.visible = on; const u = g.town && g.town.find && g.town.find('una'); if (u && u.rig) u.rig.root.visible = on; };
   const end = () => { if (fx) fx.vign = v0; show(was); };
   new Cinema(g, {
@@ -26,8 +27,8 @@ export function lookThrough(g) {
       { dur: 3.4, from: to(905, 300, -430), to: to(938, 268, -478), fov: 15, ease: 'inOut' },
       { dur: 3.6, from: to(938, 262, -478), to: to(940, 256, -480), fov: clear ? 8 : 7, ease: 'inOut' }
     ],
-    captions: clear ? [{ at: 0.9, until: 3.6, text: 'Nothing but sky. Miles and miles of it.' }, { at: 4.2, until: 7.2, text: 'So *that* is what was behind him.' }]
-      : [{ at: 0.9, until: 3.7, text: 'He goes round and round, and never gets anywhere.' }, { at: 4.2, until: 7.2, text: 'But right in the middle, where nothing moves, something is *shining*.' }],
+    captions: clear ? [{ at: 0.9, until: 3.6, text: 'Nothing but sky. Miles and miles of it.' }, { at: 4.2, until: 7.2, text: 'So <b>that</b> is what was behind him.' }]
+      : [{ at: 0.9, until: 3.7, text: 'He goes round and round, and never gets anywhere.' }, { at: 4.2, until: 7.2, text: 'But right in the middle, where nothing moves, something is <b>shining</b>.' }],
     events: [{ at: 0, fn: () => { if (fx) fx.vign = 1.25; show(false); g.bus.emit('scopeLook'); } }],
     onEnd: end
   }).start();

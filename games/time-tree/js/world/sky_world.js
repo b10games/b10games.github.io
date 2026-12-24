@@ -25,7 +25,7 @@ import { cloudCluster } from './sky.js';
 import { buildRoost, NEST } from './roost_nest.js';
 import { buildHidden, DOCK } from './hidden_isles.js';
 import { buildPortal } from './portal.js';
-import { buildYoungTree, buildTemple, buildWindharp, buildBridges, buildAerie, buildRookery, buildHollows, buildStorm, buildOrchard, buildCloudRays } from './sky_places.js';
+import { buildYoungTree, buildTemple, buildStair, buildWindharp, buildBridges, buildAerie, buildRookery, buildHollows, buildStorm, buildOrchard, buildCloudRays } from './sky_places.js';
 import { buildGalewatch, GALE } from './galewatch.js';
 import { LittleCloud } from './little_cloud.js';
 
@@ -94,7 +94,7 @@ export class SkyEra {
     clearAt(TREE.x, TREE.z, 16, true); clearGrass(TREE.x, TREE.z, 7);
     clearAt(DOOR.x, DOOR.z, 12, true); clearGrass(DOOR.x, DOOR.z, 8.5);
     { const [x, z] = T.FLATS.plaza; clearAt(x, z, 118, false); clearAt(x, z, 22, true); }
-    { const [x, z] = T.FLATS.temple; clearAt(x, z, 24, true); clearGrass(x, z, 16.5); }
+    { const [x, z] = T.FLATS.temple; clearAt(x, z, 24, true); clearGrass(x, z, 16.5); for (let s = -4; s <= T.KEEPERS.total; s += 2.5) { const p = T.stairAt(s), k = Math.min(0, s); clearAt(p[0] + p[3] * k, p[1] + p[4] * k, 5.5, true); clearGrass(p[0] + p[3] * k, p[1] + p[4] * k, 3.6); } }
     // (the broad top of the Roost stays open grass, for a dragon to play on; the nest itself is all cloud wool)
     { const [x, z] = T.FLATS.roost; clearAt(x, z, 42, true); clearGrass(NEST.x, NEST.z, 14.6); }
     { const [x, z] = T.FLATS.rookery; clearAt(x, z, 32, false); }
@@ -156,7 +156,7 @@ export class SkyEra {
     this.spawn = { x: this.portal.stand.x + Math.sin(DOOR.face) * 3, z: this.portal.stand.z + Math.cos(DOOR.face) * 3, a: DOOR.face };
     await frame();
     progress(0.5, 'Building Aerie');
-    this.temple = buildTemple(scene, cols, T.FLATS.temple[0], T.FLATS.temple[1]);
+    this.temple = buildTemple(scene, cols, T.FLATS.temple[0], T.FLATS.temple[1]); buildStair(scene, cols);
     this.village = buildAerie(scene, cols, fx);
     this.musicVillage = { x: this.village.x, z: this.village.z };
     await frame();
@@ -302,9 +302,23 @@ export class SkyEra {
     return g <= top + 1.1 ? g : T.VOID;
   }
   // inside an island's rock (below the top, above the bottom): out sideways, or down if just bumped from below
-  pushSolid(p, hgt, v) {
-    const h = T.islandAt(p.x, p.z); if (!h) return false;
+  // (o: where he was a step ago. Somebody who was on or over this isle has not come in from the side: he has run into a
+  // slope too steep to climb, or landed hard. With few pictures a second a step is long, so that happens easily)
+  pushSolid(p, hgt, v, o) {
+    let h = T.islandAt(p.x, p.z); if (!h) return false;
     const I = h.I, top = T.topOf(I, p.x, p.z, h.u); if (p.y >= top - 1.1) return false;
+    if (o) {
+      const y = Math.max(p.y, o.y), high = (x, z) => { const q = T.islandAt(x, z); return !q || q.I !== I ? null : T.topOf(I, x, z, q.u) - 1.1; }, h0 = high(o.x, o.z);
+      if (h0 !== null && o.y >= h0) {
+        if (y >= top - 1.1) return false;
+        // back along the step to where the slope begins, and on along the slope, not up it
+        let a = 0, b = 1; for (let k = 0; k < 6; k++) { const m = (a + b) / 2, q = high(o.x + (p.x - o.x) * m, o.z + (p.z - o.z) * m); if (q === null || y >= q) a = m; else b = m; }
+        p.x = o.x + (p.x - o.x) * a; p.z = o.z + (p.z - o.z) * a;
+        if (v) { const e = 0.4, gx = T.height(p.x + e, p.z) - T.height(p.x - e, p.z), gz = T.height(p.x, p.z + e) - T.height(p.x, p.z - e), l = Math.hypot(gx, gz); if (l > 1e-4 && l < 50) { const vn = (v.x * gx + v.z * gz) / l; if (vn > 0) { v.x -= vn * gx / l; v.z -= vn * gz / l; } } }
+        return true;
+      }
+      h = T.islandAt(p.x, p.z);
+    }
     const bot = T.bottomOf(I, h.u); if (p.y + hgt <= bot) return false;
     if (v && v.y > 0 && p.y + hgt - bot < 1.2) { p.y = bot - hgt; v.y = Math.min(v.y, 0); return true; }
     // out towards the edge, to where the rock above is clear of the head

@@ -43,8 +43,8 @@ export const ISLANDS = [
   L('rookgate', -860, 175, 34, 204, { amp: 2, look: 'ruin', region: 'skyroad' }),
   // little islands for the windharps
   L('harpdawn', 238, -175, 26, 196, { amp: 1, look: 'harp', region: 'harpdawn' }),
-  L('harpsun', -360, 520, 26, 136, { amp: 1, look: 'harp', region: 'harpsun' }),
-  L('harpglass', -780, -150, 26, 100, { amp: 1, look: 'harp', region: 'harpglass' }),
+  L('harpsun', -360, 520, 26, 134, { amp: 1, look: 'harp', region: 'harpsun' }),
+  L('harpglass', -780, -150, 26, 96, { amp: 1, look: 'harp', region: 'harpglass' }),
   L('harpstorm', 735, -310, 28, 228, { amp: 1, look: 'harp', region: 'harpstorm' }),
   L('harpgold', 760, 620, 26, 150, { amp: 1, look: 'harp', region: 'harpgold' }),
   // half way out to the storm: somebody has to keep an eye on it
@@ -112,14 +112,14 @@ let CARVE = false;      // (true once the ponds and streams below are known)
 // the point on an island's edge facing another point, pulled in by 'inset' metres
 function edgeToward(I, x, z, inset) { const a = Math.atan2(z - I.z, x - I.x), r = rimAtRaw(I, a) - inset; return [I.x + Math.cos(a) * r, I.z + Math.sin(a) * r, a]; }
 for (const [a, b] of HOPS) {
-  // stones about 11 m across, with jumps of 5 to 7 m between them (and to the islands' edges). They run 14 m beside
+  // stones about 12 m across, with jumps of 4 to 5 m between them (and to the islands' edges). They run 14 m beside
   // the straight line, where a bridge of wind may grow later (game/harps.js)
   const A = BY[a], B = BY[b], beside = (I, J, m) => { const w = Math.atan2(J.z - I.z, J.x - I.x) + m / rimAtRaw(I, Math.atan2(J.z - I.z, J.x - I.x)), r = rimAtRaw(I, w); return [I.x + Math.cos(w) * r, I.z + Math.sin(w) * r]; };
   const [ax, az] = beside(A, B, 14), [bx, bz] = beside(B, A, -14), G = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / G, uz = (bz - az) / G;
-  const n = Math.max(1, Math.round((G - 6) / 17)), R = i => 5 + (i % 2), sum = Array.from({ length: n }, (_, i) => 2 * R(i + 1)).reduce((p, c) => p + c, 0), gap = (G - sum) / (n + 1);
+  const n = Math.max(1, Math.round((G - 6) / 17)), R = i => 5.5 + (i % 2), sum = Array.from({ length: n }, (_, i) => 2 * R(i + 1)).reduce((p, c) => p + c, 0), gap = (G - sum) / (n + 1);
   const at = (I, x, z) => topOf(I, x, z, uOf(I, x, z)), ya = at(A, ax - ux * 2, az - uz * 2), yb = at(B, bx + ux * 2, bz + uz * 2);
   for (let i = 1, d = 0; i <= n; i++) {
-    d += gap + R(i); const t = d / G, w = i % 2 ? 1.2 : -1.2, x = ax + ux * d - uz * w, z = az + uz * d + ux * w, y = ya + (yb - ya) * t + (i % 2 ? 0.5 : 0) + 0.6; d += R(i);
+    d += gap + R(i); const t = d / G, w = i % 2 ? 1.2 : -1.2, x = ax + ux * d - uz * w, z = az + uz * d + ux * w, y = ya + (yb - ya) * t + (i % 2 ? 0.2 : 0) + 0.6; d += R(i);
     const S = L('stone' + a + i, x, z, R(i), y, { amp: 0.3, look: 'stone', region: 'skyroad', depth: 1.6, small: true }); seedIsland(S); ISLANDS.push(S);
   }
 }
@@ -170,6 +170,7 @@ export function topOf(I, x, z, u) {
   h -= e * e * Math.min(6, 1.5 + I.r * 0.03);
   if (CARVE && I.flats) for (const F of I.flats) { const d = Math.hypot(x - F.x, z - F.z); if (d < F.r2) h = lerp(F.y, h, smooth(F.r, F.r2, d)); }
   if (CARVE && I.water) h = carve(I, x, z, h);
+  if (I.stair) h = stairCut(x, z, h);
   return h;
 }
 // ponds and stream beds dug into an island's top
@@ -372,3 +373,40 @@ for (const D of STREAM_DEFS) {
   STREAMS.push(S); (I.water || (I.water = [])).push(S);
 }
 CARVE = true;
+
+// ---------- the Keepers' Stair: from the meadow in the south, round the west side of the temple's rock, up to the temple ----------
+// Its middle line: [x, z, y, metres from its foot]. (The ground is cut to it here, a little lower than the steps; the steps
+// and walls themselves are built in sky_places.js.) Two landings are round: [x, z, y, radius]: at the turn, and at the top.
+export const KEEPERS = { x: FLATS.temple[0], z: FLATS.temple[1], pts: [], discs: [], W: 2, turn: 0, top: 0, total: 0, end: 3.927 };
+{
+  const K = KEEPERS, I = islandOf(K.x, K.z), A = 1.745, pol = (a, r) => [K.x + Math.cos(a) * r, K.z + Math.sin(a) * r], ground = p => topOf(I, p[0], p[1], uOf(I, p[0], p[1]));
+  const foot = pol(A, 41), y0 = ground(foot) + 0.05, y1 = ground(pol(A, 29.3)), y2 = I.flats.find(f => f.id === 'temple').y, P = K.pts;
+  P.push([...foot, y0]); P.push([...pol(A, 30.3), y1]); P.push([...pol(A, 27.8), y1]);
+  const a0 = A + 0.09, a1 = K.end - 0.17, n = 32; for (let i = 0; i <= n; i++) { const t = i / n; P.push([...pol(a0 + (a1 - a0) * t, 20.9 + 6.9 * Math.pow(1 - t, 1.35)), 0]); }
+  P.push([...pol(K.end, 20.9), y2]);
+  P.forEach((p, i) => { p.push(i ? P[i - 1][3] + Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0); });
+  K.turn = P[2][3]; K.total = P[P.length - 1][3]; const s0 = K.turn + 2.4, s1 = K.total - 4.3; for (let i = 3; i < P.length - 1; i++) P[i][2] = y1 + (y2 - y1) * clamp((P[i][3] - s0) / (s1 - s0), 0, 1);
+  K.from = s0; K.to = s1; K.slope = (y2 - y1) / (s1 - s0); K.top = y2; K.discs.push([P[2][0], P[2][1], y1, 2.75], [P[P.length - 1][0], P[P.length - 1][1], y2, 3.5]);
+  I.stair = true;
+}
+// a point of it, s metres from its foot: [x, z, y, and which way it runs there]
+export function stairAt(s) {
+  const P = KEEPERS.pts; let i = 0; while (i < P.length - 2 && P[i + 1][3] < s) i++;
+  const a = P[i], b = P[i + 1], L = b[3] - a[3], t = clamp((s - a[3]) / L, 0, 1); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, (b[0] - a[0]) / L, (b[1] - a[1]) / L];
+}
+// the nearest place on it: d metres away, s metres from its foot (null: nowhere near)
+const _near = { d: 0, s: 0, y: 0, inner: false };
+export function stairNear(x, z) {
+  const K = KEEPERS, P = K.pts, r = Math.hypot(x - K.x, z - K.z); if (r > 47 || r < 13) return null; let best = 1e9;
+  for (let i = 0; i + 1 < P.length; i++) {
+    const a = P[i], b = P[i + 1], ux = b[0] - a[0], uz = b[1] - a[1], t = clamp(((x - a[0]) * ux + (z - a[1]) * uz) / (ux * ux + uz * uz), 0, 1), px = a[0] + ux * t, pz = a[1] + uz * t, d = Math.hypot(x - px, z - pz);
+    if (d < best) { best = d; _near.d = d; _near.s = a[3] + (b[3] - a[3]) * t; _near.y = a[2] + (b[2] - a[2]) * t; _near.inner = i > 1 && r < Math.hypot(px - K.x, pz - K.z); }
+  }
+  return _near;
+}
+function stairCut(x, z, h) {
+  const N = stairNear(x, z); if (!N) return h;
+  let e = Math.max(0, N.d - (N.inner ? 3.35 : 2.45)), y = N.y - 0.6;
+  for (const [X, Z, Y, R] of KEEPERS.discs) { const q = Math.max(0, Math.hypot(x - X, z - Z) - R - 0.3); if (q < e || (q === 0 && e === 0)) { e = q; y = Y - 0.35; } }
+  return clamp(h, y - e * 4, y + e * 4.5);
+}

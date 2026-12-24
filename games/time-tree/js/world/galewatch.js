@@ -49,7 +49,7 @@ export function buildGalewatch(scene, cols, fx) {
     K.put(new THREE.LatheGeometry([[0.01, 0], [0.09, 0.01], [0.1, 0.1], [0.05, 0.2], [0.05, 0.24], [0.01, 0.24]].map(([r, h]) => new THREE.Vector2(r, h)), 12), '#bfe8ff', -1.66, GALE.FLOOR + 0.62, 2.28);
     K.cyl(0.02, 0.1, 0.12, 12, BRASS, -1.12, GALE.FLOOR + 0.8, 2.6).ball(0.03, BRASS, -1.12, GALE.FLOOR + 0.88, 2.6);
     // the telescope on its three legs, and the stool she forgets to sit on
-    const sx = 0.55, sz = 1.55, sy = GALE.FLOOR; K.sight = [sx, sy + 1.02, sz];
+    const sx = 0.55, sz = 1.55, sy = GALE.FLOOR; K.sight = [sx, sy + 1.14, sz + 0.96];
     for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.52; K.limb([[sx, sy + 0.92, sz], [sx + Math.sin(a) * 0.42, sy, sz + Math.cos(a) * 0.42]], 0.032, 0.026, WOOD2, 6, 2); }
     K.ball(0.09, BRASS, sx, sy + 0.95, sz); const tilt = Math.PI / 2 - 0.07;
     K.cyl(0.115, 0.125, 0.62, 16, BLUE, sx, sy + 1.075, sz + 0.42, tilt, 0, 0).cyl(0.085, 0.095, 0.62, 16, BRASS, sx, sy + 1.03, sz - 0.14, tilt, 0, 0).cyl(0.145, 0.145, 0.07, 16, BRASS, sx, sy + 1.096, sz + 0.73, tilt, 0, 0).cyl(0.055, 0.075, 0.14, 12, WOOD2, sx, sy + 1.004, sz - 0.5, tilt, 0, 0);

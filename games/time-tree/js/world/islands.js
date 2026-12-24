@@ -117,11 +117,19 @@ export function undersideGeo(I) {
     const w = P.length; for (let m = 0; m < F; m++) for (let k = 0; k < w - 1; k++) { const a = m * w + k, b = a + 1, c2 = a + w, d = c2 + 1; li.push(a, c2, b, b, c2, d); }
     const L = new THREE.BufferGeometry(); L.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); L.setAttribute('color', new THREE.Float32BufferAttribute(lc, 3)); L.setIndex(li); L.computeVertexNormals(); parts.push(L.toNonIndexed());
   }
+  // how high up a point of rock has to begin, so that no part of its flat top looks out of the island's rock
+  const rockAt = (x, z, r0) => {
+    let top = -1e9; for (let q = 0; q < 12; q++) {
+      const X = x + Math.cos(q / 12 * TAU) * r0 * 1.15, Z = z + Math.sin(q / 12 * TAU) * r0 * 1.15; let y = I.y - 5;
+      for (let t = 0.98; t > 0.02; t -= 0.02) { const dx = X - I.x - tx * t * t, dz = Z - I.z - tz * t * t; if (Math.hypot(dx, dz) < T.rimAt(I, Math.atan2(dz, dx)) * 1.02 * Math.pow(1 - t, 0.72) * 0.86) { y = I.y - 3 - I.D * Math.pow(t, 1.15); break; } }
+      top = Math.max(top, y); }
+    return Math.min(top + I.D * 0.03, I.y - 5);
+  };
   // more points of rock hanging down under big islands
   if (!I.small && !cloud) {
     const extra = I.r > 120 ? 4 : I.r > 60 ? 2 : 1;
     for (let q = 0; q < extra; q++) {
-      const a = R() * TAU, u = 0.35 + R() * 0.3, x = I.x + Math.cos(a) * I.r * u, z = I.z + Math.sin(a) * I.r * u, y0 = T.bottomOf(I, u) + 6, L = I.D * (0.25 + R() * 0.35), r0 = I.r * (0.1 + R() * 0.08);
+      const a = R() * TAU, u = 0.35 + R() * 0.3, x = I.x + Math.cos(a) * I.r * u, z = I.z + Math.sin(a) * I.r * u, L = I.D * (0.25 + R() * 0.35), r0 = I.r * (0.1 + R() * 0.08), y0 = Math.max(T.bottomOf(I, u) + 6, rockAt(x, z, r0));
       const tube = tubeGeo([[x, y0, z, r0], [x + (R() - 0.5) * 4, y0 - L * 0.45, z + (R() - 0.5) * 4, r0 * 0.6], [x + (R() - 0.5) * 6, y0 - L * 0.8, z + (R() - 0.5) * 6, r0 * 0.25], [x, y0 - L, z, 0.2]], 9);
       tint(tube, STRATA[q % STRATA.length].clone().lerp(DEEP, 0.5)); parts.push(tube);
     }
