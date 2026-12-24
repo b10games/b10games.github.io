@@ -182,13 +182,13 @@ export class Harps {
   onCampCleared(c) {
     if (this.app.era !== this.era) return;
     const P = this.prog; P.cleared = P.cleared || {}; const first = !P.cleared[c.id]; P.cleared[c.id] = 1;
+    // the Brute of the Old Rookery was carrying an Aria Crystal
+    if (c.id === 'sky-rook-b' && !P.opened['aria-rookery'] && !(P.drops && P.drops['aria-rookery'])) this.drop('aria-rookery', c.x, c.z);
     if (!first) return;
     for (const id of HARP_IDS) {
       const S = this.shrines[id];
       if (S.camps.includes(c.id) && S.shards && !this.sealed(id)) { S.crack = 0; this.app.bus.emit('shardsBreak', { id }); setTimeout(() => this.app.hud.toast(`The Gloom crystals round <b>${S.name.replace(/^The /, 'the ')}</b> crack and fall away`, '#9ff4ff'), 900); }
     }
-    // the Brute of the Old Rookery was carrying an Aria Crystal
-    if (c.id === 'sky-rook-b' && !P.opened['aria-rookery'] && !(P.drops && P.drops['aria-rookery'])) this.drop('aria-rookery', c.x, c.z);
   }
   drop(id, x, z) {
     const E = this.era, y = E.groundAt(x, z);

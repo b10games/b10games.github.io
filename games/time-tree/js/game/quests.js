@@ -14,6 +14,16 @@ const shrineAt = (g, id) => { const s = g.era.shrines[id]; return s ? [s.x, s.z,
 const portalAt = (g) => { const P = g.era && g.era.portal; return P ? [P.x, P.z, P.gy + 9] : null; };
 const campsDone = (g, ids) => ids.every(id => { const c = g.spawner.camps.find(c => c.id === id); return !c || c.cleared || !c.alive || (c.on && c.alive.every(e => !e.alive)); });
 
+// the nearest place where creatures of a kind live (a healed land is quiet; places they are away from just now come last)
+export const campWith = (kind) => (g) => {
+  const P = g.player.pos; let best = null, bd = 1e9;
+  for (const c of (g.spawner && g.spawner.camps) || []) {
+    if (!c.list.some(([k]) => k === kind) || (c.zone && g.era.isHealed(c.zone))) continue;
+    const d = Math.hypot(c.x - P.x, c.z - P.z) + (c.cleared ? 1500 : 0); if (d < bd) { bd = d; best = c; }
+  }
+  return best ? [best.x, best.z] : null;
+};
+
 export const QUESTS = {
   // ---------- main story ----------
   sprout: { kind: 'main', title: 'A Sprout in Mossbrook', desc: 'The Heartling in the village square is turning violet, and last night the Time Tree went dark.',
@@ -63,7 +73,7 @@ export const QUESTS = {
     ], reward: { amber: 25, items: { starshell: 1 } } },
   hides: { kind: 'side', title: 'Bramble\'s Bellows', giver: 'bramble', desc: 'The smithy\'s bellows are torn. Thornback hide would patch them.',
     steps: [
-      { id: 'find', text: g => `Collect thornhide from Thornbacks (${Math.min(3, g.prog.items.thornhide || 0)}/3)`, where: at(-438, 902), check: g => (g.prog.items.thornhide || 0) >= 3 },
+      { id: 'find', text: g => `Collect thornhide from Thornbacks (${Math.min(3, g.prog.items.thornhide || 0)}/3)`, where: campWith('thornback'), check: g => (g.prog.items.thornhide || 0) >= 3 },
       { id: 'back', text: 'Bring the thornhide to *Bramble*', where: npc('bramble') }
     ], reward: { amber: 35, items: { dew: 1 } } }
 };
@@ -74,7 +84,7 @@ function near(g, x, z, r) { const p = g.player.pos; return Math.hypot(p.x - x, p
 function nearestCamp(g, ids) { const p = g.player.pos; let best = null, bd = 1e9; for (const id of ids) { const c = g.spawner.camps.find(c => c.id === id); if (!c || c.cleared || (g.prog.cleared && g.prog.cleared[id])) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = [c.x, c.z]; } } return best; }
 
 export class Quests {
-  constructor(app) { this.app = app; this.t = 0; }
+  constructor(app) { this.soon = {}; this.app = app; this.t = 0; }
   get S() { return this.app.prog.quests; }
   // -1 = not started, a number = the step it is on, 'done'
   state(id) { const q = this.S[id]; return !q ? -1 : q.done ? 'done' : q.step; }
@@ -109,7 +119,6 @@ export class Quests {
     g.hud.questBanner(Q.kind === 'main' ? 'QUEST COMPLETE' : Q.kind === 'thread' ? 'THE THREAD IS TIED' : 'JOB DONE', Q.title, bits.join(' · '));
     g.bus.emit('questDone', { id });
     if (g.prog.track === id) g.prog.track = null;
-    if (Q.next) setTimeout(() => this.start(Q.next), 2600);
     this.refresh();
   }
   stepText(id) {
@@ -143,6 +152,8 @@ export class Quests {
   }
   update(dt) {
     this.t -= dt; if (this.t > 0) return; this.t = 0.4;
+    // the quest that follows a finished one begins a moment later (also when the game was closed in between)
+    for (const id in this.S) { const n = this.S[id].done && QUESTS[id] && QUESTS[id].next; if (!n || this.S[n]) continue; this.soon[n] = (this.soon[n] ?? 2.8) - 0.4; if (this.soon[n] <= 0) { delete this.soon[n]; this.start(n); } }
     for (const id of this.active()) {
       const Q = QUESTS[id], st = Q.steps[this.S[id].step], e = st && eraOf(Q, st);
       if (st && st.check && (e === 'any' || e === this.here()) && st.check(this.app)) this.advance(id, st.id);

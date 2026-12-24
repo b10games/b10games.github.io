@@ -164,7 +164,8 @@ export function topOf(I, x, z, u) {
     const [ph, pw, ox, oz] = I.peak, d = Math.hypot(x - I.x - (ox || 0), z - I.z - (oz || 0)) / (I.r * pw);
     h += ph * Math.pow(Math.max(0, 1 - d * d), 2) * (0.85 + 0.15 * ridged(N3, x / 40, z / 40, 2));
   }
-  if (I.terrace) h = h * 0.4 + (I.y + Math.round((h - I.y) / 4) * 4) * 0.6;
+  // (soft steps in the meadow, each one gentle enough to walk up)
+  if (I.terrace) { const t = (h - I.y) / 4 + 0.5, k = Math.floor(t), f = t - k; h = h * 0.4 + (I.y + (k - 1 + smooth(-0.3, 0.3, f) + smooth(0.7, 1.3, f)) * 4) * 0.6; }
   // the edge rounds off
   const e = smooth(0.84, 1.0, u);
   h -= e * e * Math.min(6, 1.5 + I.r * 0.03);
