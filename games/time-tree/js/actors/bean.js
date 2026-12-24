@@ -160,7 +160,7 @@ export class BeanRig {
       for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1, a = t * (4 + run * 3) + i * Math.PI; H[i].set(sd * (0.45 + Math.cos(a) * 0.12), 0.55 + Math.sin(a) * 0.12, 0.25 + Math.cos(a) * 0.2); F[i].set(sd * 0.14, 0.05, -0.15 + Math.sin(a * 1.3) * 0.12); }
     } else if (mode === 'dive') {
       // under water: stretched out along the way he swims (s.pitch: up or down), long strokes with both hands and little kicks
-      const go = clamp(sp / 3, 0, 1), a = t * (2.4 + run * 3.6), out = Math.max(0, Math.sin(a)), back = Math.max(0, -Math.sin(a)); leanX = lerp(0.4 + Math.sin(t * 1.5) * 0.08, (1.36 - (s.pitch || 0)) / 0.6, go); rollZ = clamp(-(s.turn || 0) * 0.7, -0.5, 0.5);
+      const go = clamp(sp / 3, 0, 1), a = t * (2.4 + run * 3.6), out = Math.max(0, Math.sin(a)), back = Math.max(0, -Math.sin(a)); leanX = lerp(0.4 + Math.sin(t * 1.5) * 0.08, (1.08 - (s.pitch || 0) * 0.9) / 0.6, go); rollZ = clamp(-(s.turn || 0) * 0.7, -0.5, 0.5);
       for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1; H[i].set(sd * lerp(0.5, 0.15 + 0.48 * out, go), lerp(0.55 + Math.sin(t * 1.9 + i * 2) * 0.1, 0.74 + 0.42 * Math.cos(a), go), lerp(0.1, 0.1 + back * 0.2, go)); F[i].set(sd * 0.15, 0.02, -0.03 + Math.sin(a * 2 + i * Math.PI) * (0.06 + go * 0.13)); }
     } else if (mode === 'dash') {
       leanX = 0.75;

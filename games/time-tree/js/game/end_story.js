@@ -72,6 +72,10 @@ Object.assign(TALK, {
 export function hookEndTalk() {
   if (TALK._end) return; TALK._end = () => null; const aegis = TALK.aegis;
   TALK.aegis = g => { const id = aegis(g); return id === 'aegis_idle' && Q(g).on('lastdoor', 'ask') ? 'aegis_e0' : id; };
+  // (sent to Rowan and to young Orin: that comes first, whatever else they have on their minds)
+  const rowan = TALK.rowan, orin = TALK.orin;
+  TALK.rowan = g => Q(g).on('lastdoor', 'rowan') && F(g).vaultEye && !F(g).rowanVault ? 'rowan_v0' : rowan(g);
+  TALK.orin = g => Q(g).on('lastdoor', 'orin') && F(g).vaultEye && !F(g).orinRibbon ? 'orin_v0' : orin(g);
 }
 
 // ---------- the quests ----------

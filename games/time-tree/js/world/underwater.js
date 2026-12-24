@@ -4,33 +4,45 @@
 // An age that has such waters lists them in "deeps": [{ y (the surface), has(x, z), under (the sheet from below) }].
 import { THREE, U, GLSL_COMMON, clamp, damp, smooth } from '../core/engine.js';
 
-const DAY = new THREE.Color('#0f7f99'), NIGHT = new THREE.Color('#0a3560'), GLOOM = new THREE.Color('#3c1a5e');
+const DAY = new THREE.Color('#0f7f99'), NIGHT = new THREE.Color('#0f4a82'), GLOOM = new THREE.Color('#3c1a5e');
 const DAY_SUN = new THREE.Color('#93f2e0'), NIGHT_SUN = new THREE.Color('#4a78c8'), GLOOM_SUN = new THREE.Color('#a05ad8'), WHITE = new THREE.Color(1, 1, 1);
 export class Under {
   constructor(app) { this.app = app; this.on = false; this.k = 0; this.t = 0; this.at = null; this.airT = 0; }
+  // where nothing is drawn, far away, it is all water: a dome in the water's own colour in every direction
+  water() {
+    if (this.dome) return this.dome; this.dome = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 14), new THREE.ShaderMaterial({ uniforms: U, side: THREE.BackSide, depthWrite: false, toneMapped: false,
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }',
+      fragmentShader: `varying vec3 vDir;\n${GLSL_COMMON}\nvoid main(){ gl_FragColor = vec4(tt_deep(vec3(0.), cameraPosition + normalize(vDir) * 420.), 1.); }` }));
+    this.dome.frustumCulled = false; this.dome.renderOrder = -10; this.app.scene.add(this.dome); return this.dome;
+  }
+  // the bubble of air the camera is in (or the nearest one)
+  pocket(c) { const L = this.app.era.pockets; let best = null, bd = 90; if (L) for (const q of L) { const d = Math.hypot(c.x - q.x, c.y - q.y, c.z - q.z) - q.r; if (d < bd) { bd = d; best = q; } } this.dry = !!best && bd < 0; return best; }
   // the water the camera is in, if it is in one
   find() { const D = this.app.era && this.app.era.deeps, c = this.app.camera.position; return D && !this.app.tunnelView && D.find(d => c.y < d.y && d.has(c.x, c.z)) || null; }
   update(dt) {
     const app = this.app, D = this.find(), on = !!D, u = U.uUnder.value, sky = app.sky; this.t += dt;
     if (on !== this.on || D !== this.at) {
       if (this.at && this.at.under) this.at.under.visible = false; if (D && D.under) D.under.visible = true;
-      this.on = on; this.at = D; sky.dome.visible = !on; for (const c of sky.clouds) c.visible = !on;
-      if (app.audio && app.audio.under) app.audio.under(on); app.bus.emit('under', { on });
+      this.on = on; this.at = D; sky.dome.visible = !on; for (const c of sky.clouds) c.visible = !on; this.water().visible = on;
+      app.bus.emit('under', { on });
     }
-    this.k = damp(this.k, on ? 1 : 0, on ? 4 : 9, dt); if (app.post) app.post.fx.wob = this.k > 0.01 ? this.k : 0;
+    const Q = on ? this.pocket(app.camera.position) : null, W = U.uPocket.value; if (Q) W.set(Q.x, Q.y, Q.z, Q.r); else W.w = 0; if (!on) this.dry = false;
+    const wet = on && !this.dry; if (wet !== this.wet) { this.wet = wet; if (app.audio && app.audio.under) app.audio.under(wet); }
+    this.k = damp(this.k, wet ? 1 : 0, wet ? 4 : 9, dt); if (app.post) app.post.fx.wob = this.k > 0.01 ? this.k : 0;
     if (!on) { u.x = 0; return; }
     const cam = app.camera.position, night = sky.night, S = sky.S, gl = app.era.corrAt ? app.era.corrAt(cam.x, cam.z) : 0;
-    u.set(1, D.y, 1 - night * 0.72, app.cfg.rays ? 1 : 0);
+    u.set(1, D.y, 1 - night * 0.52, app.cfg.rays ? 1 : 0);
     // (by day blue-green, at night deep blue, a little of the evening's colours in between, and violet in the Gloom)
     const C = U.uDeepCol.value.copy(DAY).lerp(NIGHT, night), L = U.uDeepSun.value.copy(DAY_SUN).lerp(NIGHT_SUN, night); if (S) L.lerp(_c.copy(S.sun).multiply(DAY_SUN), 0.35 * (1 - night));
-    const br = 0.35 + 0.65 * (1 - night); C.multiplyScalar(0.55 + 0.45 * (1 - night)); L.multiplyScalar(br * 0.85); C.lerp(GLOOM, gl * 0.7); L.lerp(GLOOM_SUN, gl * 0.6);
+    const br = 0.48 + 0.52 * (1 - night); C.multiplyScalar(0.72 + 0.28 * (1 - night)); L.multiplyScalar(br * 0.85); C.lerp(GLOOM, gl * 0.7); L.lerp(GLOOM_SUN, gl * 0.6);
+    this.dome.position.copy(cam);
     // the bed breathes: a string of little bubbles here and there
     this.airT -= dt; if (this.airT <= 0) { this.airT = 0.5 + Math.random() * 0.7; const a = Math.random() * 6.283, r = 4 + Math.random() * 18, x = cam.x + Math.cos(a) * r, z = cam.z + Math.sin(a) * r, g = app.era.groundAt(x, z); if (g < D.y - 3) { const n = 3 + Math.random() * 5 | 0; for (let i = 0; i < n; i++) bubble(app.fx, x + Math.random() * 0.2, g + 0.1 + i * 0.12, z + Math.random() * 0.2, D.y, 0.7 + Math.random() * 0.7); } }
   }
   // the clear round in the surface when the camera is still above it and the hero is already below (0 none … 1)
   window(dt, p, k) {
     const app = this.app, W = U.uDive.value, D = !this.on && app.era.deeps && app.era.deeps.find(d => p.y + 1 < d.y && d.has(p.x, p.z)), want = D ? k : 0; this.win = damp(this.win || 0, want, want ? 3 : 6, dt);
-    if (this.win < 0.01) { W.z = 0; return; } W.z = this.win * 0.82; if (!D) return;
+    if (this.win < 0.01) { W.z = 0; return; } W.z = this.win; if (!D) return;
     const c = app.camera.position, y = p.y + 1, t = clamp((c.y - D.y) / Math.max(0.1, c.y - y), 0, 1); W.x = c.x + (p.x - c.x) * t; W.y = c.z + (p.z - c.z) * t; W.w = 6.5;
   }
 }

@@ -57,7 +57,8 @@ void main(){
   c += vec3(0.55, 1., 0.42) * tt_rim(p) * 1.4;
   c = tt_fog(c, vWP);
   float a = smoothstep(-0.05, 0.35, depth);
-  if (uDive.z > 0.) a *= 1. - uDive.z * (1. - smoothstep(uDive.w * 0.45, uDive.w, length(p - uDive.xy) + (fn - 0.5) * 1.6)) * (1. - foam);   // (one sees Burdock down there)
+  // (one sees Burdock down there: through clear water, so the further down the more of its colour stays)
+  if (uDive.z > 0.) { float cl = uDive.z * (1. - smoothstep(uDive.w * 0.45, uDive.w, length(p - uDive.xy) + (fn - 0.5) * 1.6)) * (1. - foam); c = mix(c, mix(shallow, deep, 0.35) * (0.35 + 0.65 * (1. - uNight)) + sky * fres * 0.6, cl); a *= 1. - cl * (0.72 - 0.3 * smoothstep(3., 16., depth)); }
   if (a < 0.004) discard;   // (over dry ground: nothing, not even depth)
   gl_FragColor = vec4(c, a);
 }`;

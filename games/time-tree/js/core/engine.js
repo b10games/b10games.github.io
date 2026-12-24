@@ -64,6 +64,7 @@ export const U = {
   uLampCol: { value: new THREE.Color(0, 0, 0) },
   uUnder: { value: new THREE.Vector4(0, 0, 1, 0) },       // the camera is under water (1), the surface's height there, how much daylight comes down, shafts of light (world/underwater.js)
   uDeepCol: { value: new THREE.Color('#0f7a94') }, uDeepSun: { value: new THREE.Color('#8ff0e2') },   // the water's own colour, and the light that comes down through it
+  uPocket: { value: new THREE.Vector4(0, 0, 0, 0) },      // a big bubble of air down there (x, y, z, radius; 0 = none near): what one sees through it is clear
   uDive: { value: new THREE.Vector4(0, 0, 0, 7) },        // a clear round in the surface through which one sees somebody who walks below it: x, z, how clear, how wide
   uDawn: { value: new THREE.Vector4(0, 0, 0, 0) }         // the first morning of all: green from here (x, z) out to this far; w 1 = beyond that nothing has ever grown (0: an ordinary day)
 };
@@ -76,7 +77,7 @@ export function lamp(p, reach, color, k = 1) { if (k <= 0 || k < lampK) return; 
 // GLSL shared by world shaders: noise, the Gloom, the healing waves and the haze
 export const GLSL_COMMON = /* glsl */`
 uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uFogCol; uniform vec3 uFogSun; uniform vec4 uFog;
-uniform vec4 uCorr[${NCORR}]; uniform vec4 uHeal[${NCORR}]; uniform vec3 uPlayer; uniform float uSee; uniform vec4 uFold; uniform float uWind; uniform float uNight; uniform vec4 uLod; uniform vec4 uLamp; uniform vec3 uLampCol; uniform vec4 uDawn; uniform vec4 uUnder; uniform vec3 uDeepCol; uniform vec3 uDeepSun; uniform vec4 uDive;
+uniform vec4 uCorr[${NCORR}]; uniform vec4 uPocket; uniform vec4 uHeal[${NCORR}]; uniform vec3 uPlayer; uniform float uSee; uniform vec4 uFold; uniform float uWind; uniform float uNight; uniform vec4 uLod; uniform vec4 uLamp; uniform vec3 uLampCol; uniform vec4 uDawn; uniform vec4 uUnder; uniform vec3 uDeepCol; uniform vec3 uDeepSun; uniform vec4 uDive;
 float tt_hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float tt_noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
   return mix(mix(tt_hash(i), tt_hash(i + vec2(1., 0.)), u.x), mix(tt_hash(i + vec2(0., 1.)), tt_hash(i + vec2(1., 1.)), u.x), u.y); }
@@ -129,6 +130,7 @@ vec3 tt_deepcol(vec3 d, float y){
 // (on the better settings) shafts of light that come down and wander
 vec3 tt_deep(vec3 col, vec3 wp){
   vec3 d = wp - cameraPosition, s = tt_down(); float dist = length(d), below = max(uUnder.y - wp.y, 0.); d /= max(dist, 1e-3);
+  if (uPocket.w > 0.) { vec3 o = cameraPosition - uPocket.xyz; float b = dot(o, d), h = b * b - dot(o, o) + uPocket.w * uPocket.w; if (h > 0.) { h = sqrt(h); dist -= max(min(h - b, dist) - max(-b - h, 0.), 0.); } if (distance(wp, uPocket.xyz) < uPocket.w) below *= 0.35; }
   col *= 1. + (tt_net(wp.xz + s.xz / s.y * below) * 2.1 - 0.28) * exp(-below * 0.07) * uUnder.z;
   col *= exp(-dist * vec3(0.06, 0.02, 0.017) - below * vec3(0.05, 0.012, 0.008));
   vec3 w = tt_deepcol(d, cameraPosition.y);

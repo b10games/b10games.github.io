@@ -553,6 +553,7 @@ class App {
   }
   // the Door's menu: the ages, in time order
   openAges() {
+    if (this.era.id === 'forest' && this.quests.on('lastdoor', 'door') && this.prog.flags.orinRibbon && !this.prog.flags.lastOpen && !this.player.inCombat) return;   // (the last door opens by itself: game/end_story.js)
     const here = this.era.id, list = $('agesList'), el = $('ages'); list.innerHTML = '';
     this.state = 'ages'; this.input.wantLock = false; this.input.unlock();
     this.hud.prompt(null); this.hud.root.classList.add('cine');
@@ -679,9 +680,16 @@ class App {
     else { if (this.era.preRender) this.era.preRender(this.renderer, this.camera); this.post.render(this.scene, this.camera); }
   }
   loop(now) {
-    const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
-    if (!this.manual) { this.update(dt); this.render(); this.post.adapt(now); }
+    // (asked for first: one mistake in one frame must never stop the whole game)
     requestAnimationFrame(t => this.loop(t));
+    const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; if (this.manual) return;
+    try { this.update(dt); this.render(); this.post.adapt(now); this.slips = Math.max(0, (this.slips || 0) - 0.05); }
+    catch (e) { this.slip(e); }
+  }
+  // something went wrong in this frame: write it down and go on; if it goes on going wrong, say so (the game is saved)
+  slip(e) {
+    this.slips = (this.slips || 0) + 1; if (this.slips < 4) console.error(e); try { this.input.endFrame(); } catch (_) {}
+    if (this.slips > 150 && !this.slipTold) { this.slipTold = true; this.hud && this.hud.toast('Something got stuck. Your journey is saved: <b>load the page again</b> to go on.', '#ffb0a0'); }
   }
   // ---------- for tests ----------
   tick(dt = 1 / 60, draw = false) { this.manual = true; this.update(dt); if (draw) this.render(); }
