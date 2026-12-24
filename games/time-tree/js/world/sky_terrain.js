@@ -35,18 +35,20 @@ export const ISLANDS = [
   L('rookery', -1050, 130, 112, 232, { amp: 8, look: 'ruin', region: 'rookery', depth: 1 }),
   L('roost', -985, -905, 88, 372, { amp: 5, peak: [24, 0.8, 6, 10], look: 'roost', region: 'roost', depth: 1.3 }),
   // islets on the way between the big islands (rope bridges and gliding stops)
-  L('waystone', 285, 70, 36, 168, { amp: 1.5, look: 'meadow', region: 'skyroad' }),
+  L('waystone', 285, 70, 36, 174, { amp: 1.5, look: 'meadow', region: 'skyroad' }),
   L('hearthrock', -282, 128, 32, 141, { amp: 1.5, look: 'meadow', region: 'skyroad' }),
   L('windstep', 128, -405, 40, 262, { amp: 2, look: 'temple', region: 'skyroad' }),
   L('glimstone', -420, -170, 30, 124, { amp: 2, look: 'crystal', region: 'skyroad' }),
-  L('pearl', 690, 300, 30, 178, { amp: 1.5, look: 'orchard', region: 'skyroad' }),
-  L('rookgate', -860, 175, 34, 196, { amp: 2, look: 'ruin', region: 'skyroad' }),
+  L('pearl', 690, 300, 30, 172, { amp: 1.5, look: 'orchard', region: 'skyroad' }),
+  L('rookgate', -860, 175, 34, 204, { amp: 2, look: 'ruin', region: 'skyroad' }),
   // little islands for the windharps
   L('harpdawn', 238, -175, 26, 196, { amp: 1, look: 'harp', region: 'harpdawn' }),
   L('harpsun', -360, 520, 26, 136, { amp: 1, look: 'harp', region: 'harpsun' }),
   L('harpglass', -780, -150, 26, 100, { amp: 1, look: 'harp', region: 'harpglass' }),
   L('harpstorm', 735, -310, 28, 228, { amp: 1, look: 'harp', region: 'harpstorm' }),
   L('harpgold', 760, 620, 26, 150, { amp: 1, look: 'harp', region: 'harpgold' }),
+  // half way out to the storm: somebody has to keep an eye on it
+  L('galewatch', 672, -138, 24, 214, { amp: 1, look: 'temple', region: 'galewatch', depth: 1.2 }),
   // the Wind Stair: islets from the Crystal Hollows up to the Highest Roost, each with a column of rising air
   L('stair1', -778, -566, 13, 150, { amp: 0.8, look: 'roost', region: 'windstair', depth: 1.5 }),
   L('stair2', -826, -684, 12, 214, { amp: 0.8, look: 'roost', region: 'windstair', depth: 1.5 }),
@@ -56,17 +58,19 @@ export const ISLANDS = [
   L('moonwell', 1290, 150, 46, 86, { amp: 1.4, look: 'night', region: 'moonwell', depth: 1.2 }),
   L('cloudhall', -330, -640, 80, 604, { amp: 0.8, look: 'cloud', region: 'cloudhall', depth: 0.3 })
 ];
-// stepping stones between two islands: [from, to, how many] (put evenly across the gap, at heights in between)
-const HOPS = [['cascade', 'cascade2'], ['sunfield', 'harpsun'], ['hollows', 'harpglass'], ['orchard', 'harpgold']];
+// stepping stones between two islands: [from, to] (all the gaps alike, at heights between the two edges)
+export const HOPS = [['cascade', 'cascade2'], ['sunfield', 'harpsun'], ['hollows', 'harpglass'], ['orchard', 'harpgold']];
 // rope bridges between islands: [from, to] (each end stands a few metres in on the grass)
 const BRIDGE_PAIRS = [['heart', 'waystone'], ['waystone', 'aerie'], ['heart', 'hearthrock'], ['hearthrock', 'sunfield'], ['heart', 'cascade'],
-  ['aerie', 'pearl'], ['pearl', 'orchard'], ['sunfield', 'rookgate'], ['rookgate', 'rookery']];
+  ['aerie', 'pearl'], ['pearl', 'orchard'], ['rookgate', 'rookery']];
 export const BRIDGES = [];
+// a bridge that broke long ago (it would have been as steep as a ladder): only its two ends still hang there
+export const BROKEN = [];
 // an island that is only scenery (far off, beyond where Sprig can go): the same shapes, not in the lookup grid
 export function sceneryIsland(id, x, z, r, y, o = {}) { const I = L(id, x, z, r, y, o); seedIsland(I); I.rmax = I.r * 1.26; I.D = I.r * I.depth + 26; return I; }
 // rising air: [x, z, radius, top height] (gliding in it lifts you)
 export const UPDRAFTS = [
-  [60, -178, 11, 330],      // Heartspring's north edge: up and over to Windstep and the Temple
+  [60, -178, 11, 350],      // Heartspring's north edge: up and over to Windstep and the Temple
   [150, -390, 9, 420],      // Windstep -> the Temple of First Light
   [-178, -110, 11, 260],    // Heartspring's west side -> Crystal Hollows
   [-120, 380, 9, 300],      // the Cascades -> the high cascade
@@ -76,9 +80,16 @@ export const UPDRAFTS = [
   [630, 40, 11, 380],       // Aerie's north edge (towards the storm; the storm winds stop you until it calms)
   [150, 470, 9, 230],       // the low cascade, back up
   // the Wind Stair (it only carries somebody the winds know: the one with Halcyon's Plume)
-  [-722, -506, 10, 196], [-792, -598, 9, 262], [-846, -708, 9, 332], [-934, -783, 10, 446]
+  [-722, -506, 10, 196], [-792, -598, 9, 262], [-846, -708, 9, 332], [-934, -783, 10, 446],
+  [172, -551, 9, 440],      // the Temple's south edge -> high over the golden dome
+  [-384, -150, 9, 262],     // Glimstone -> home to Heartspring
+  [683, -169, 9, 330],      // Galewatch -> the Storm Harp
+  [763, -333, 9, 330],      // the Storm Harp -> Stormcrown (choked while the storm still throws everybody back)
+  [-809.5, 191.5, 9, 290]   // where the bridge to the Rook Gate broke: up to it, or straight on to the Old Rookery
 ];
-export const STAIR = [9, 10, 11, 12];
+export const STAIR = [9, 10, 11, 12], STORMY = [16];
+// the golden dome of the temple: a place to land that is no island [x, z, radius, height of its top]
+export const DOME = [225, -635, 11, 373];
 // ponds on the islands: [x, z, radius, water height (worked out below from the ground around it)]
 export const PONDS = [[-30, 40, 26, 0], [-20, 318, 14, 0], [-600, 300, 30, 0], [845, 450, 16, 0], [1290, 150, 15, 0]];
 // little streams that run from a pond (or a spring) to an island's edge and pour off it into the sky
@@ -97,21 +108,26 @@ const cells = new Array(GN * GN);
 function seedIsland(I) { I.n1 = I.seed * 0.37; I.n2 = I.seed * 0.71; }
 for (const I of ISLANDS) seedIsland(I);
 const BY = {}; for (const I of ISLANDS) BY[I.id] = I;
+let CARVE = false;      // (true once the ponds and streams below are known)
 // the point on an island's edge facing another point, pulled in by 'inset' metres
 function edgeToward(I, x, z, inset) { const a = Math.atan2(z - I.z, x - I.x), r = rimAtRaw(I, a) - inset; return [I.x + Math.cos(a) * r, I.z + Math.sin(a) * r, a]; }
 for (const [a, b] of HOPS) {
-  const A = BY[a], B = BY[b], [ax, az] = edgeToward(A, B.x, B.z, -2), [bx, bz] = edgeToward(B, A.x, A.z, -2);
-  // stones about 11 m across with jumps of about 7 m between them
-  const G = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round((G - 7) / 18)), px = -(bz - az) / G, pz = (bx - ax) / G;
-  for (let i = 1; i <= n; i++) {
-    const t = i / (n + 1), w = (i % 2 ? 1.5 : -1.5), x = ax + (bx - ax) * t + px * w, z = az + (bz - az) * t + pz * w, y = A.y + (B.y - A.y) * t + (i % 2 ? 0.5 : -0.3);
-    const S = L('stone' + a + i, x, z, 5 + (i % 2), y, { amp: 0.3, look: 'stone', region: 'skyroad', depth: 1.6, small: true }); seedIsland(S); ISLANDS.push(S);
+  // stones about 11 m across, with jumps of 5 to 7 m between them (and to the islands' edges). They run 14 m beside
+  // the straight line, where a bridge of wind may grow later (game/harps.js)
+  const A = BY[a], B = BY[b], beside = (I, J, m) => { const w = Math.atan2(J.z - I.z, J.x - I.x) + m / rimAtRaw(I, Math.atan2(J.z - I.z, J.x - I.x)), r = rimAtRaw(I, w); return [I.x + Math.cos(w) * r, I.z + Math.sin(w) * r]; };
+  const [ax, az] = beside(A, B, 14), [bx, bz] = beside(B, A, -14), G = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / G, uz = (bz - az) / G;
+  const n = Math.max(1, Math.round((G - 6) / 17)), R = i => 5 + (i % 2), sum = Array.from({ length: n }, (_, i) => 2 * R(i + 1)).reduce((p, c) => p + c, 0), gap = (G - sum) / (n + 1);
+  const at = (I, x, z) => topOf(I, x, z, uOf(I, x, z)), ya = at(A, ax - ux * 2, az - uz * 2), yb = at(B, bx + ux * 2, bz + uz * 2);
+  for (let i = 1, d = 0; i <= n; i++) {
+    d += gap + R(i); const t = d / G, w = i % 2 ? 1.2 : -1.2, x = ax + ux * d - uz * w, z = az + uz * d + ux * w, y = ya + (yb - ya) * t + (i % 2 ? 0.5 : 0) + 0.6; d += R(i);
+    const S = L('stone' + a + i, x, z, R(i), y, { amp: 0.3, look: 'stone', region: 'skyroad', depth: 1.6, small: true }); seedIsland(S); ISLANDS.push(S);
   }
 }
 for (const [a, b] of BRIDGE_PAIRS) {
   const A = BY[a], B = BY[b], [ax, az] = edgeToward(A, B.x, B.z, 4), [bx, bz] = edgeToward(B, A.x, A.z, 4);
   BRIDGES.push([ax, az, bx, bz, a, b]);
 }
+{ const A = BY.sunfield, B = BY.rookgate, [ax, az] = edgeToward(A, B.x, B.z, 4), [bx, bz] = edgeToward(B, A.x, A.z, 4); BROKEN.push([ax, az, bx, bz, 'sunfield', 'rookgate']); }
 for (const I of ISLANDS) {
   I.rmax = I.r * 1.26;
   I.D = I.r * I.depth + (I.small ? 4 : 26);
@@ -157,7 +173,6 @@ export function topOf(I, x, z, u) {
   return h;
 }
 // ponds and stream beds dug into an island's top
-let CARVE = false;
 function carve(I, x, z, h) {
   for (const P of I.water) {
     if (P.pond) {
@@ -195,6 +210,7 @@ export const REGION_NAMES = {
   rookery: ['The Old Rookery', 'Ruins older than time'],
   roost: ['Nimbus\'s Roost', 'The cloud dragons\' nest'],
   windstair: ['The Wind Stair', 'Every wind here belongs to a young dragon'],
+  galewatch: ['Galewatch', 'Somebody has to keep an eye on the storm'],
   skyroad: ['The Sky Road', 'Bridges, stones and open air'],
   dragonrest: ['Dragonrest', 'Where the first dragon lay down'],
   moonwell: ['The Moonwell', 'A piece of the night that fell into a pond'],
@@ -262,7 +278,7 @@ function pathAt(I, x, z) {
   return smooth(3.4, 1.6, best + N5(x / 5, z / 5) * 0.6);
 }
 // the bridges' ends get a path to the island's middle
-for (const [ax, az, bx, bz] of BRIDGES) {
+for (const [ax, az, bx, bz] of [...BRIDGES, ...BROKEN]) {
   for (const [x, z] of [[ax, az], [bx, bz]]) { const h = islandAt(x, z); if (h && !h.I.small && h.I.r > 45) addPath(h.I.id, [[x, z], [h.I.x * 0.7 + x * 0.3, h.I.z * 0.7 + z * 0.3], [h.I.x, h.I.z]]); }
 }
 

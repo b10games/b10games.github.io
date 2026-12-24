@@ -25,6 +25,7 @@ import { buildRoost, NEST } from './roost_nest.js';
 import { buildHidden, DOCK } from './hidden_isles.js';
 import { buildPortal } from './portal.js';
 import { buildYoungTree, buildTemple, buildWindharp, buildBridges, buildAerie, buildRookery, buildHollows, buildStorm, buildOrchard, buildCloudRays } from './sky_places.js';
+import { buildGalewatch, GALE } from './galewatch.js';
 
 // patches of Gloom in the first days: the storm, the crystal caves, the ruins, and round each silent windharp
 export const ZONES = {
@@ -98,6 +99,7 @@ export class SkyEra {
     { const [x, z] = T.FLATS.rookery; clearAt(x, z, 32, false); }
     { const [x, z] = T.FLATS.orchard; clearAt(x, z, 8, true); clearAt(x + 13, z - 6, 8, true); }
     for (const [id] of HARPS) { const I = T.BYID[id]; clearAt(I.x, I.z, 7, true); clearGrass(I.x, I.z, 4); }
+    { const G = GALE; clearAt(G.x, G.z, 22, true); clearGrass(G.LOOK.x, G.LOOK.z, 3.9); clearGrass(G.HOUSE.x, G.HOUSE.z, 2.6); }      // Galewatch: nothing taller than grass, or it would blow away
     { const [x, z] = T.FLATS.cradle; clearAt(x, z, 12, true); clearGrass(x, z, 6.5); }   // the Cradle (world/oak.js)
     { const N = CROWN.nest; clearAt(CROWN.x, CROWN.z, 47, true); clearGrass(CROWN.x, CROWN.z, 30); clearAt(N.x, N.z, 15, true); clearGrass(N.x, N.z, 10); }   // the crown of Stormcrown
     progress(0.03, 'Raising the islands');
@@ -165,6 +167,7 @@ export class SkyEra {
     this.storm = buildStorm(scene, this.cloudGeo, app.sky.cloudMat);
     this.stormnest = buildStormnest(scene, cols, cfg);
     this.orchard = buildOrchard(scene, cols, fx);
+    this.gale = buildGalewatch(scene, cols, fx);
     this.life = buildCloudRays(scene);
     this.buildDrafts(fx);
     await frame();
@@ -263,6 +266,7 @@ export class SkyEra {
         F('hollows', 'Crystal Hollows', B.hollows.x, B.hollows.z, 'cave', { sub: 'Where the glass grows' }),
         F('storm', 'Stormcrown', B.storm.x + 30, B.storm.z + 40, 'vortex', { sub: () => this.storm.calm > 0.9 ? 'The sky over it is clear at last' : 'A storm that never ends' }),
         F('nest', 'The Crown of Stormcrown', CROWN.x, CROWN.z, 'boss'),
+        F('galewatch', 'Galewatch', B.galewatch.x, B.galewatch.z, 'lamp', { sub: () => this.storm.calm > 0.9 ? 'Somebody keeps an eye on the sky' : 'Somebody has to keep an eye on the storm' }),
         F('orchard', 'The Orchard', B.orchard.x, B.orchard.z, 'farm'),
         F('cascade', 'The Cascades', B.cascade.x, B.cascade.z, 'fall')
       ]
@@ -370,6 +374,7 @@ export class SkyEra {
     this.sea.position.x = cam.position.x; this.sea.position.z = cam.position.z;
     this.tree.update(t); this.temple.update(t); this.village.update(t); this.life.update(t); this.storm.update(t, dt, cam, this.app.fx); this.stormnest.update(t, dt, cam);
     for (const id in this.harps) this.harps[id].update(t);
+    this.gale.update(t, dt, cam, this.storm.calm);
     this.portal.update(dt, this.app.fx, Math.hypot(focus.x - this.portal.x, focus.z - this.portal.z) < 120); this.hidden.update(t, dt, cam);
     // healing waves roll outwards, then their glow fades
     let changed = false;

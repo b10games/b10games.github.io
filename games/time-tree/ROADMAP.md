@@ -53,11 +53,16 @@ Done:
       while the new age is built, a white flash and the arrival title ("SKY ISLES / YEAR 0")
 - [x] A new main quest, "The Green Door" (Elder Rowan, a Timeseed by the roots, the shrine, the Door), and
       "Year Zero", the first quest in the Sky Isles
-- [x] Sky Isles (Year 0): 43 floating islands over a sea of clouds, about 3 by 3 km, in 16 named places (Heartspring
+- [x] Sky Isles (Year 0): 54 floating islands over a sea of clouds, about 3 by 3 km, in 21 named places (Heartspring
       with the young Time Tree, Aerie, Sunfield Isle, the Cascades, the Temple of First Light, the Crystal
       Hollows, Stormcrown, the Orchard, the Old Rookery, Nimbus's Roost, the Sky Road and the five Windharp
       isles). Rivers that run off the edges, bridges, updrafts to glide on, a storm that never ends, crystal caves.
       Fall off an island and you come back where you last stood, with a little less health.
+- [x] The way from isle to isle: the quest marker leads over bridges and stepping stones, into rising air and down again
+      (and says which), the map draws the way, and everything in the story can be reached. Five places could not, at
+      first: the golden dome, the Golden Harp, the Storm Harp, Stormcrown and the Rook Gate
+- [x] Rope bridges that can simply be walked: they were invisible stairs with their railings across
+- [x] Galewatch, the lookout on the way to the storm, with Una, her telescope and her drawings
 - [x] Each age keeps its own map (with its own fog of war), its own sky and light, music and wind
 - [x] The game saves which age you are in and starts there again
 - [x] Sky Isles restoration: five Windharps and five Aria Crystals. A singing harp clears the Gloom from its

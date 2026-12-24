@@ -48,7 +48,7 @@ export const QUESTS = {
   dawn: { kind: 'main', era: 'sky', title: 'Year Zero', desc: 'The Green Door opened onto the first days: islands floating over a sea of clouds, and a young Time Tree.',
     steps: [
       { id: 'tree', text: 'Look at the young *Time Tree* on Heartspring', where: g => g.era.tree ? [g.era.tree.x, g.era.tree.z, g.era.tree.gy + 30] : null, check: g => g.era.tree && near(g, g.era.tree.x, g.era.tree.z, 34) },
-      { id: 'aerie', text: 'Follow the *Sky Road* east to the village of *Aerie*', where: g => g.era.village ? [g.era.village.x, g.era.village.z, g.era.village.gy + 6] : null, check: g => g.era.village && near(g, g.era.village.x, g.era.village.z, 55) }
+      { id: 'aerie', text: 'Follow the *Sky Road* east to the village of *Aerie*', where: g => g.era.village ? [g.era.village.x, g.era.village.z, g.era.village.gy + 6] : null, check: g => g.era.village && near(g, g.era.village.x, g.era.village.z, 55) && g.player.pos.y > g.era.village.gy - 12 }
     ], reward: { amber: 40, items: { dew: 1 } }, next: null },
   // ---------- jobs around the village ----------
   lanterns: { kind: 'side', title: 'Lantern Lights', giver: 'hazel', desc: 'Hazel needs fresh glowcaps for the Sleepy Acorn\'s lanterns before Lantern Night.',

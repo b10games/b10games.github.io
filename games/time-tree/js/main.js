@@ -263,7 +263,8 @@ class App {
       this.critters.update(dt);
       this.gear.update(dt); this.chests.update(dt); this.threads.update(dt); this.rests.update(dt, this.wdt); this.gather.update(dt); this.carriers.update(dt); this.deliveries.update(dt);
       this.updateHero(dt);
-      this.hud.marker((this.riding && this.riding.runs && this.riding.runs.mark()) || this.quests.target(), this.camera);
+      const mark = this.riding && this.riding.runs && this.riding.runs.mark(), goal = mark || this.quests.target();
+      this.hud.marker(this.era.guide && !mark ? this.era.guide.lead(goal, dt) : goal, this.camera);
       if (this.state === 'play') {
         this.cam.update(dt, this.input);
         const I = this.input, free = wasPlay && this.player.mode !== 'ko' && !this.travelling;
@@ -331,6 +332,7 @@ class App {
       }
     }
     // (the first time a glide finds rising air: how to ride it)
+    if (this.state === 'play' && this.hud.wayText && !S.flags.wayTip) { S.flags.wayTip = 1; this.hud.toast('The marker shows the <b>way</b> to your quest: over bridges, from stone to stone and up in the <b>rising air</b> (jump and hold <b>Space</b> to open your leaf).', '#bfe8ff'); }
     if (this.state === 'play' && P.mode === 'glide' && P.lift > 2 && !S.flags.draftTip) { S.flags.draftTip = 1; this.hud.toast('Rising air! <b>Let go of the movement keys</b> and it carries you up. Steer to glide away.', '#bfe8ff'); }
     if (this.state === 'play' && I.pressed('KeyR') && P.mode !== 'ko' && !this.combat.act) {
       if ((S.items.dew || 0) > 0 && P.hp < P.maxHp && !(P.healT > 0)) { S.items.dew--; P.healT = 0.9; P.healLeft = 45; this.bus.emit('drink'); this.fx.burst('heal', P.pos.x, P.pos.y + 0.8, P.pos.z, 18, 1.8, { up: 1 }); }

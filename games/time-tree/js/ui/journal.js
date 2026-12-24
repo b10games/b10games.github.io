@@ -306,6 +306,14 @@ export class Journal {
       const [sx, sy] = this.toScreen(x, z), fs = clamp(11 + this.view.zoom * 9, 11, 22);
       label(ctx, app.era.regionTitle(id)[0].toUpperCase(), sx, sy, fs, 'rgba(255, 250, 235, .92)');
     }
+    // the way to the quest, from isle to isle (Year 0): a row of dots that walk there, and an arrow where the air rises
+    const way = app.era.guide ? app.era.guide.points(app.quests.target()).map(([x, z, k]) => [...this.toScreen(x, z), k]) : [];
+    if (way.length > 1) {
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); way.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.setLineDash([0.1, 11]); ctx.lineDashOffset = -this.pulse * 12; ctx.strokeStyle = 'rgba(14, 40, 78, .75)'; ctx.lineWidth = 7.5; ctx.stroke(); ctx.strokeStyle = '#c4efff'; ctx.lineWidth = 4.2; ctx.stroke();
+      ctx.setLineDash([]); for (const [x, y, k] of way) if (k === 'air') { ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.fillStyle = 'rgba(14, 40, 78, .8)'; ctx.fill(); ctx.strokeStyle = '#c4efff'; ctx.lineWidth = 1.6; ctx.stroke(); ctx.lineWidth = 2.4; ctx.beginPath(); for (const o of [-2.5, 2.5]) { ctx.moveTo(x - 4, y + o + 2); ctx.lineTo(x, y + o - 2); ctx.lineTo(x + 4, y + o + 2); } ctx.stroke(); }
+      ctx.restore();
+    }
     // markers
     this.hits = [];
     const list = this.markers(), pz = 0.75 + Math.sin(this.pulse * 4) * 0.12;
