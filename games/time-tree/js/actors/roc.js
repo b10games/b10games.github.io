@@ -404,6 +404,7 @@ export class Roc {
   updateSpears(dt) {
     const L = this.spears; if (!L.length) { this.vanes.count = this.shafts.count = 0; return; } const app = this.app, P = app.player; let n = 0;
     for (const S of L) {
+      if (this.spears !== L) return;   // (her own feather ended this part of the fight: they are all gone already)
       S.t += dt; let sc = 1;
       if (S.state === 'fly') {
         // up out of the wing, over, and point first into the ground
@@ -417,6 +418,7 @@ export class Roc {
       } else if (S.state === 'gone') { sc = 1 - clamp(S.t / 0.5, 0, 1); if (S.t >= 0.5) S.state = 'dead'; }
       if (S.state === 'dead') continue; _m.compose(S.p, S.q, _s.setScalar(Math.max(0.01, sc))); this.vanes.setMatrixAt(n, _m); this.shafts.setMatrixAt(n, _m); n++;
     }
+    if (this.spears !== L) return;
     this.spears = L.filter(S => { if (S.state === 'dead') { this.drop(S); return false; } return true; }); this.vanes.count = this.shafts.count = n; this.vanes.instanceMatrix.needsUpdate = this.shafts.instanceMatrix.needsUpdate = true; this.shaftMat.color.set(VIOLET).multiplyScalar(1.7 + Math.sin(this.t * 9) * 0.5);
     if (this.linkT && this.t > this.linkT) { this.linkT = 0; if (this.awake) this.makeLinks(); }
   }

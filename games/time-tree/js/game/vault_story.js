@@ -84,7 +84,9 @@ function sleeper(g) {
   return best;
 }
 const doorAt = g => { const s = site(g); return s && g.era.id === 'forest' ? [s.doorPos.x, s.doorPos.z, s.gy + 6.4] : null; };
-const muralAt = g => { const s = site(g), p = g.player.pos; if (!s || g.era.id !== 'forest') return null; if (!s.inside(p)) return doorAt(g); let best = null, bd = 1e9; for (const M of s.murals) { if (F(g)[M.id]) continue; const d = Math.hypot(M.pos.x - p.x, M.pos.z - p.z); if (d < bd) { bd = d; best = [M.pos.x, M.pos.z, M.pos.y + 0.6]; } } return best; };
+// (outside: the door; in front of the open door: a few steps into the hall)
+const stepIn = (g, s, p) => { const D = s.doorPos, dx = s.x - D.x, dz = s.z - D.z, d = Math.hypot(dx, dz) || 1; return F(g).vaultOpen && Math.hypot(p.x - D.x, p.z - D.z) < 7 ? [s.x - dx / d * 3.4, s.z - dz / d * 3.4, s.gy + 4.2] : doorAt(g); };
+const muralAt = g => { const s = site(g), p = g.player.pos; if (!s || g.era.id !== 'forest') return null; if (!s.inside(p)) return stepIn(g, s, p); let best = null, bd = 1e9; for (const M of s.murals) { if (F(g)[M.id]) continue; const d = Math.hypot(M.pos.x - p.x, M.pos.z - p.z); if (d < bd) { bd = d; best = [M.pos.x, M.pos.z, M.pos.y + 0.6]; } } return best; };
 Object.assign(QUESTS, {
   vault: { kind: 'thread', era: 'forest', title: 'The Keepers\' Door', desc: 'The old tower in the Ruins of Aldermoor has a door with no handle and thirteen gems. Five standing stones ring it, each with a harp cut into it, and eight dead roots run out from under it. The first Keepers closed it for a day that had not come yet.',
     steps: [
