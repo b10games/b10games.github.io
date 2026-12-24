@@ -18,6 +18,8 @@ for (const [a, b] of T.HOPS) {
 // (the easy ways first: bridges, rising air close by, short flights)
 const far = st => Math.max(0, st - 55) * 4;
 for (const [a, i, b, m, st, x0, z0, x1, z1] of AIR) add(a, b, 'air', 90 + st * 1.3 + far(st) + Math.hypot(x0 - T.UPDRAFTS[i][0], z0 - T.UPDRAFTS[i][1]) * 0.8 + (m < 10 ? 60 : 0), { i, m, st, x0, z0, x1, z1 });
+// (down from the golden dome: off its south side, and land in front of the temple's steps)
+add('dome', 'temple', 'down', 30, { x0: DX, z0: DZ + 8.5, x1: DX, z1: DZ + 28 });
 for (const [a, b, m, st, x0, z0, x1, z1] of GLIDES) add(a, b, 'glide', 70 + st * 1.6 + far(st) + (m < 8 ? 80 : 0), { m, st, x0, z0, x1, z1 });
 
 export class SkyGuide {
@@ -58,7 +60,7 @@ export class SkyGuide {
     const goal = this.nodeOf(t[0], t[1], t[2]); if (!goal) return t;
     let h = P.ground ? T.islandAt(p.x, p.z) : null; if (h && h.I.small && Math.abs(p.y - T.height(p.x, p.z)) > 1.6) h = null;      // (on a bridge over a stone)
     if (!P.ground && P.mode !== 'glide' && this.at) { const k = T.islandAt(p.x, p.z); if (k && k.I.id === this.at && p.y - T.height(p.x, p.z) < 5) h = k; }      // (a hop on his own isle is not a flight)
-    const here = !P.ground && !h ? null : p.y > DY - 5 && Math.hypot(p.x - DX, p.z - DZ) < DR + 1 ? 'dome' : h ? h.I.id : null;
+    const here = !P.ground && !h ? null : p.y > DY - 10 && Math.hypot(p.x - DX, p.z - DZ) < DR + 1.5 ? 'dome' : h ? h.I.id : null;
     if (here) { this.at = here; this.over = false; } else if (!this.at) this.at = this.nodeOf(p.x, p.z, p.y);
     if (!this.at) return t;
     // think again when he has come to another isle, when the quest's place has moved, and now and then
@@ -86,6 +88,7 @@ export class SkyGuide {
     if (!here || (p.y + 2.9 - d / SPEED * FALL - ground > 3 && d / SPEED * COST < 84)) return [e.x1, e.z1, ground + 2, 'Glide', 'glide'];
     return [e.x0, e.z0, (yAt(e.x0, e.z0) ?? p.y) + 2.5, this.breath(e, P, here && Math.hypot(p.x - e.x0, p.z - e.z0) < 16) || 'Jump off here', 'edge'];
   }
+  down(e, p, P, here) { return here ? [e.x0, e.z0, DY - 1, 'Jump off here', 'edge'] : [e.x1, e.z1, (yAt(e.x1, e.z1) ?? p.y) + 2, 'Glide', 'glide']; }
   // out of breath, right before a long flight
   breath(e, P, near) { return near && P.st < Math.min(e.st + 6, P.maxSt * 0.95) ? 'Catch your breath' : ''; }
   // the whole way for the map: a list of [x, z, 'air' where a column of rising air carries him up]

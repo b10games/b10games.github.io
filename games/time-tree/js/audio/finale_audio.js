@@ -76,5 +76,6 @@ export function hookFinale(A, on, app) {
   // the mornings after it. (The whale is a long way off: one sees him first, and hears him then)
   on('whale', e => { const o = wide({ x: e.x, y: 0, z: e.z }, 1, 0.8), late = 0.9; if (Math.random() < 0.6) play('whaleCall', { ...o, delay: 0.2 }); play('whaleSplash', { ...o, vol: o.vol * 0.3, delay: 0.74 + late, pitch: 3 }); play('whaleSplash', { ...o, delay: 5.6 + late }); });
   on('lanternNudge', e => play('lanternNudge', { at: e.p })); on('sitDown', e => play('chairSit', { at: e.p })); on('blot', e => play(e.s === 'off' ? 'blotOff' : 'blotGlad', { at: e.p, v: (e.i || 0) % 3 })); on('penLine', e => play('penLine', { at: e.p }));
+  on('littleThunder', e => play('bolt', { at: e.p, vol: 0.09, pitch: 17 }));
   on('newMorning', () => { if (app.era && app.era.id === 'end' && !app.director) play('newMorning'); }); on('teaBird', e => play(e.s === 'go' ? 'teaGo' : 'teaCome', { at: e.p }));
 }

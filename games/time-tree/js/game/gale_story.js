@@ -17,7 +17,7 @@ Object.assign(NAMES, { una: { name: 'Una', title: 'Storm-watcher', color: '#ffc4
 export function lookThrough(g) {
   const E = g.era, S = E && E.gale, st = E && E.storm; if (!S || !st || g.state !== 'play') return;
   const eye = [S.sight.x, S.sight.y + 0.02, S.sight.z], fx = g.post && g.post.fx, v0 = fx ? fx.vign : 0, clear = gone(g);
-  const to = (x, y, z) => [eye, [x, y, z]], P = g.player, was = P.root ? P.root.visible : true;
+  const to = (x, y, z) => [eye, [x, y, z]], P = g.player.rig, was = P.root ? P.root.visible : true;
   const show = (on) => { if (P.root) P.root.visible = on; const u = g.town && g.town.find && g.town.find('una'); if (u && u.rig) u.rig.root.visible = on; };
   const end = () => { if (fx) fx.vign = v0; show(was); };
   new Cinema(g, {

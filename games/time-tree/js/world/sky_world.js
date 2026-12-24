@@ -27,6 +27,7 @@ import { buildHidden, DOCK } from './hidden_isles.js';
 import { buildPortal } from './portal.js';
 import { buildYoungTree, buildTemple, buildWindharp, buildBridges, buildAerie, buildRookery, buildHollows, buildStorm, buildOrchard, buildCloudRays } from './sky_places.js';
 import { buildGalewatch, GALE } from './galewatch.js';
+import { LittleCloud } from './little_cloud.js';
 
 // patches of Gloom in the first days: the storm, the crystal caves, the ruins, and round each silent windharp
 export const ZONES = {
@@ -352,6 +353,7 @@ export class SkyEra {
     this.tree.update(t); this.temple.update(t); this.village.update(t); this.life.update(t); this.storm.update(t, dt, cam, this.app.fx); this.stormnest.update(t, dt, cam);
     for (const id in this.harps) this.harps[id].update(t);
     this.gale.update(t, dt, cam, this.storm.calm);
+    if (this.app.prog && this.app.prog.flags.homecoming) (this.little = this.little || new LittleCloud(this.scene)).update(this.app, t, dt);
     this.portal.update(dt, this.app.fx, Math.hypot(focus.x - this.portal.x, focus.z - this.portal.z) < 120); this.hidden.update(t, dt, cam);
     this.healWaves(dt);
   }

@@ -10,8 +10,9 @@ Heartline Relays, people, quests, its boss, the hoverboard and Vesper's flying c
 in too: Orin's acorn, planted in Year 0, is the Firstday Oak of the forest and of Neon City; the Keepers' Door in the
 forest opens for the harps of Year 0 and the relays of Year 12,000; and a strip of red, tied to a young dragon's
 horn, is still there a thousand and twelve thousand years later. Of Phase 3 the armor, the sixteen weapons,
-Mournwing, the boss of the Sky Isles, and Nimbus the cloud dragon are done. Every age has its boss now; the last one,
-the Dark King, is still to come.
+Mournwing, the boss of the Sky Isles, and Nimbus the cloud dragon are done. Every age has its boss, and the story can be
+played to its end: the Last Evening, the Dark King, the way home and Lantern Night. Still to come: two more steeds,
+crafting and building, dungeons and time puzzles, more villages and races, and the polish of Phase 4.
 
 ## Phase 1: the foundation (Magic Forest)
 
@@ -127,7 +128,7 @@ Done:
       Windharps of Year 0, eight roots of light glow for the Heartline Relays of Year 12,000, and when all thirteen
       burn the tower's door opens (a film). Inside: the names of the first Keepers, four paintings that tell what
       became of Orin, a Legendary chest, and something in the last picture that looks back. Its own quest, new talks
-      with Elder Rowan and young Orin, and Orin's Ribbon (to be used in the last fight, which is still to come)
+      with Elder Rowan and young Orin, and Orin's Ribbon (which opens the last door, and ends the last fight)
 
 - [x] Things to pick up by hand (E): 46 patches of glowcaps in the forest (most of them in Whisperwood; they shine at
       night and grow back), golden branches of heartwood under the Time Tree in every age and beside each shrine,
@@ -143,7 +144,18 @@ Done:
       tears that call lightning, and the eye of the storm), two films, her own sounds and music, the main quest The
       Storm that Weeps between the last harp and Neon City, and what she says when she is free. She gives Halcyon's
       Plume (gliding sinks slower, costs half, and rising air lifts higher) and the ninth armor set
-- [ ] More regions, enemies and bosses (a corrupted beetle, the Dark King)
+- [x] The Last Evening, a fourth place at the end of time: a mirror sea, a sun that never sets, the bare Time Tree, the
+      Court of the Clock, three stopped moments that can be let go (each with its waves of ink and its own film), twelve
+      small stopped things, three new creatures (Inkling, Scribe, Inkwell) and two main quests
+- [x] The Dark King: a fight in three parts with five films, echoes of the three guardians, the friends who come to help, the
+      hands of the great clock, six Keepers to wake, his own music, and an end that no weapon can bring
+- [x] The ending: the ribbon, the last page (Sprig turns it), six goodbyes, the first sunset; the way home through all the
+      ages; Lantern Night with guests from every age, the lanterns, the curtain call and the last lantern. All of it is
+      played in the game's own world, and every part can be skipped
+- [x] After the story: the free evening of Lantern Night and a picture of everybody, new words for everybody in every age,
+      the Heart in every Tree and no Gloom in the skies, Lost and Found, more Lantern Nights, and the mornings at the end
+      of time with old Orin
+- [ ] More regions, enemies and bosses (a corrupted beetle)
 - [x] Sixteen weapons in nine kinds (sword, greatblade, hammer, staff, scythe, spear, twin blades, gauntlets, chain
       bell), each with its own model, combo, charged blow, air blows, sounds and special move. Fourteen have an
       element (fire, ice, storm, nature, air, water, earth, light, sound, time, dark), two are plain, and two are
