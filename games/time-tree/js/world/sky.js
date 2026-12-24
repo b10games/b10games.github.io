@@ -9,46 +9,46 @@ const L = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k);
 // key moments of the day: hour, zenith, horizon (= haze), haze towards the sun, sun colour & strength,
 // sky light, ground light, lit cloud, shaded cloud
 export const KEYS_FOREST = [
-  { h: 0,    zen: L('#050a22'), hor: L('#18244f'), sunHaze: L('#26305e'), sun: L('#8ea6ff'), sunK: 0.28, sky: L('#3a4a8a'), gnd: L('#141a2c'), hemiK: 0.55, cLit: L('#3b4a7e'), cShade: L('#151b3a') },
-  { h: 4.8,  zen: L('#0b1436'), hor: L('#2a2f62'), sunHaze: L('#5d4a7c'), sun: L('#8ea6ff'), sunK: 0.25, sky: L('#3d4a86'), gnd: L('#161a2a'), hemiK: 0.55, cLit: L('#4a4d84'), cShade: L('#1d2042') },
+  { h: 0,    zen: L('#0a1334'), hor: L('#2a3d7a'), sunHaze: L('#34447e'), sun: L('#bccdff'), sunK: 0.6, sky: L('#7d94e6'), gnd: L('#46588e'), hemiK: 1.0, cLit: L('#4a5c96'), cShade: L('#1c2448') },
+  { h: 4.8,  zen: L('#101c48'), hor: L('#3a4484'), sunHaze: L('#6a5688'), sun: L('#bccaff'), sunK: 0.5, sky: L('#7c8cde'), gnd: L('#4a5688'), hemiK: 0.98, cLit: L('#4a4d84'), cShade: L('#1d2042') },
   { h: 6,    zen: L('#3a5aa8'), hor: L('#f4a77a'), sunHaze: L('#ffb27a'), sun: L('#ffad6b'), sunK: 1.2,  sky: L('#90a6d8'), gnd: L('#5a4a3a'), hemiK: 0.85, cLit: L('#ffcaa0'), cShade: L('#8b7fb0') },
   { h: 8,    zen: L('#2f7be2'), hor: L('#b9dcf6'), sunHaze: L('#ffe1b5'), sun: L('#fff0d8'), sunK: 2.45, sky: L('#a6cdf2'), gnd: L('#6b7a46'), hemiK: 1.25, cLit: L('#ffffff', 1.12), cShade: L('#aebedf') },
   { h: 12.5, zen: L('#1f6fe0'), hor: L('#c4e3fa'), sunHaze: L('#fff0d2'), sun: L('#fffaf0'), sunK: 2.75, sky: L('#a9d2f6'), gnd: L('#6e8048'), hemiK: 1.3,  cLit: L('#ffffff', 1.18), cShade: L('#b3c4e6') },
   { h: 16.5, zen: L('#2a72d8'), hor: L('#cde3f3'), sunHaze: L('#ffe0a8'), sun: L('#ffe9c4'), sunK: 2.5,  sky: L('#a6c8ee'), gnd: L('#72784a'), hemiK: 1.2,  cLit: L('#fff6e8', 1.1), cShade: L('#aab6d8') },
   { h: 18.6, zen: L('#36569e'), hor: L('#ff9a66'), sunHaze: L('#ff8f52'), sun: L('#ff8f4a'), sunK: 1.6,  sky: L('#8e94c8'), gnd: L('#5a4636'), hemiK: 0.95, cLit: L('#ffb489'), cShade: L('#7a6ea4') },
-  { h: 19.8, zen: L('#1c2460'), hor: L('#8a4f86'), sunHaze: L('#c25a6a'), sun: L('#ff6a4a'), sunK: 0.5,  sky: L('#5a5a96'), gnd: L('#2a2230'), hemiK: 0.7,  cLit: L('#a06a96'), cShade: L('#3a3060') },
-  { h: 21,   zen: L('#070d2a'), hor: L('#1f2b5c'), sunHaze: L('#2b3366'), sun: L('#8ea6ff'), sunK: 0.28, sky: L('#3a4a8a'), gnd: L('#141a2c'), hemiK: 0.55, cLit: L('#3b4a7e'), cShade: L('#151b3a') },
-  { h: 24,   zen: L('#050a22'), hor: L('#18244f'), sunHaze: L('#26305e'), sun: L('#8ea6ff'), sunK: 0.28, sky: L('#3a4a8a'), gnd: L('#141a2c'), hemiK: 0.55, cLit: L('#3b4a7e'), cShade: L('#151b3a') }
+  { h: 19.8, zen: L('#1c2460'), hor: L('#8a4f86'), sunHaze: L('#c25a6a'), sun: L('#ff6a4a'), sunK: 0.5,  sky: L('#8684cc'), gnd: L('#5a4c74'), hemiK: 0.92,  cLit: L('#a06a96'), cShade: L('#3a3060') },
+  { h: 21,   zen: L('#0a1334'), hor: L('#2a3d7a'), sunHaze: L('#34447e'), sun: L('#bccdff'), sunK: 0.6, sky: L('#7d94e6'), gnd: L('#46588e'), hemiK: 1.0, cLit: L('#4a5c96'), cShade: L('#1c2448') },
+  { h: 24,   zen: L('#0a1334'), hor: L('#2a3d7a'), sunHaze: L('#34447e'), sun: L('#bccdff'), sunK: 0.6, sky: L('#7d94e6'), gnd: L('#46588e'), hemiK: 1.0, cLit: L('#4a5c96'), cShade: L('#1c2448') }
 ];
 // the Sky Isles in the first days: deeper blue above, brighter haze, a white sea of clouds below that lights
 // the islands from underneath, and warmer, pinker mornings and evenings
-const N0 = { h: 0, zen: L('#060c2a'), hor: L('#22306a'), sunHaze: L('#2c3a78'), sun: L('#9ab0ff'), sunK: 0.32, sky: L('#4256a0'), gnd: L('#2a3466'), hemiK: 0.62, cLit: L('#4a5a96'), cShade: L('#1e2650') };
+const N0 = { h: 0, zen: L('#0b163c'), hor: L('#30468c'), sunHaze: L('#3c4c8e'), sun: L('#c2d2ff'), sunK: 0.62, sky: L('#8299ea'), gnd: L('#5a6eae'), hemiK: 1.02, cLit: L('#5a6cac'), cShade: L('#263060') };
 export const KEYS_SKY = [
   N0,
-  { h: 4.8,  zen: L('#101a44'), hor: L('#3c3c7c'), sunHaze: L('#7a5a94'), sun: L('#9ab0ff'), sunK: 0.3,  sky: L('#4652a0'), gnd: L('#30305e'), hemiK: 0.62, cLit: L('#5c5c9c'), cShade: L('#262a58') },
+  { h: 4.8,  zen: L('#16225a'), hor: L('#48509a'), sunHaze: L('#7a5a94'), sun: L('#c2ceff'), sunK: 0.52,  sky: L('#8492e2'), gnd: L('#5c66a4'), hemiK: 1.0, cLit: L('#5c5c9c'), cShade: L('#262a58') },
   { h: 6,    zen: L('#4a6cc0'), hor: L('#ffb58a'), sunHaze: L('#ffc08a'), sun: L('#ffb878'), sunK: 1.35, sky: L('#a0b4e8'), gnd: L('#e8b8a8'), hemiK: 0.95, cLit: L('#ffd6b0'), cShade: L('#a092c8') },
   { h: 8,    zen: L('#2280f0'), hor: L('#a8daff'), sunHaze: L('#fff0c8'), sun: L('#fff4e0'), sunK: 2.55, sky: L('#b0d8fa'), gnd: L('#d4e2ee'), hemiK: 1.35, cLit: L('#ffffff', 0.98), cShade: L('#b8cbeb') },
   { h: 12.5, zen: L('#186ee8'), hor: L('#a6dcff'), sunHaze: L('#fff6dc'), sun: L('#fffcf2'), sunK: 2.8,  sky: L('#a8d6fc'), gnd: L('#dce8f2'), hemiK: 1.4,  cLit: L('#ffffff', 1.0), cShade: L('#bcd0f0') },
   { h: 16.5, zen: L('#2276e4'), hor: L('#b2def8'), sunHaze: L('#ffe8b8'), sun: L('#ffefd0'), sunK: 2.6,  sky: L('#b0d2f4'), gnd: L('#e0dcd6'), hemiK: 1.3,  cLit: L('#fff8ec', 0.98), cShade: L('#b4bee2') },
   { h: 18.6, zen: L('#3c60b0'), hor: L('#ffa676'), sunHaze: L('#ff9c5e'), sun: L('#ff9a52'), sunK: 1.7,  sky: L('#9aa0d4'), gnd: L('#f0b498'), hemiK: 1.0,  cLit: L('#ffc09a'), cShade: L('#8a7cb4') },
-  { h: 19.8, zen: L('#222c70'), hor: L('#9a5a96'), sunHaze: L('#d0647a'), sun: L('#ff7250'), sunK: 0.55, sky: L('#6262a6'), gnd: L('#6a4a7a'), hemiK: 0.75, cLit: L('#b078a6'), cShade: L('#423870') },
-  { h: 21,   zen: L('#08102e'), hor: L('#26346c'), sunHaze: L('#303c74'), sun: L('#9ab0ff'), sunK: 0.32, sky: L('#4256a0'), gnd: L('#2a3466'), hemiK: 0.62, cLit: L('#4a5a96'), cShade: L('#1e2650') },
+  { h: 19.8, zen: L('#222c70'), hor: L('#9a5a96'), sunHaze: L('#d0647a'), sun: L('#ff7250'), sunK: 0.55, sky: L('#8c8cd2'), gnd: L('#7c6296'), hemiK: 0.95, cLit: L('#b078a6'), cShade: L('#423870') },
+  { h: 21,   zen: L('#0b163c'), hor: L('#30468c'), sunHaze: L('#3c4c8e'), sun: L('#c2d2ff'), sunK: 0.62, sky: L('#8299ea'), gnd: L('#5a6eae'), hemiK: 1.02, cLit: L('#5a6cac'), cShade: L('#263060') },
   Object.assign({}, N0, { h: 24 })
 ];
 
 // Neon City in the far future: clear blue days over the towers, pink and magenta sunsets, and nights of deep
 // violet with the city's own glow on the horizon (it lights the clouds from below)
-const C0 = { h: 0, zen: L('#0c0828'), hor: L('#3c1c5e'), sunHaze: L('#4c2a6c'), sun: L('#a4acff'), sunK: 0.34, sky: L('#4c3c9c'), gnd: L('#3c2254'), hemiK: 0.72, cLit: L('#6c4c9c'), cShade: L('#2c1c4c') };
+const C0 = { h: 0, zen: L('#100c36'), hor: L('#48246e'), sunHaze: L('#56327a'), sun: L('#c6caff'), sunK: 0.5, sky: L('#8878d8'), gnd: L('#6a4c8e'), hemiK: 0.95, cLit: L('#7656a8'), cShade: L('#322058') };
 export const KEYS_CITY = [
   C0,
-  { h: 4.8,  zen: L('#140e3c'), hor: L('#4c2c70'), sunHaze: L('#8c4c8c'), sun: L('#a4acff'), sunK: 0.3,  sky: L('#4c4098'), gnd: L('#3c2654'), hemiK: 0.68, cLit: L('#6c4e98'), cShade: L('#2c2050') },
+  { h: 4.8,  zen: L('#181246'), hor: L('#583480'), sunHaze: L('#8c4c8c'), sun: L('#c4c8ff'), sunK: 0.44,  sky: L('#8676d2'), gnd: L('#684c8a'), hemiK: 0.92, cLit: L('#6c4e98'), cShade: L('#2c2050') },
   { h: 6,    zen: L('#4c56b2'), hor: L('#ff9cb2'), sunHaze: L('#ffb2a2'), sun: L('#ffb28c'), sunK: 1.3,  sky: L('#a2aae2'), gnd: L('#c2a2ba'), hemiK: 0.95, cLit: L('#ffcaca'), cShade: L('#9c8aca') },
   { h: 8,    zen: L('#2a7aee'), hor: L('#b6d6ff'), sunHaze: L('#ffe6d2'), sun: L('#fff4e6'), sunK: 2.45, sky: L('#aacef8'), gnd: L('#a0a6b8'), hemiK: 1.25, cLit: L('#ffffff', 1.12), cShade: L('#b2bee6') },
   { h: 12.5, zen: L('#1e6ee8'), hor: L('#bedeff'), sunHaze: L('#fff4e2'), sun: L('#fffaf4'), sunK: 2.7,  sky: L('#aad2fa'), gnd: L('#a4a8ba'), hemiK: 1.3,  cLit: L('#ffffff', 1.18), cShade: L('#b8c8ee') },
   { h: 16.5, zen: L('#2a6ce0'), hor: L('#cadaf8'), sunHaze: L('#ffdac2'), sun: L('#ffecce'), sunK: 2.5,  sky: L('#aac6f0'), gnd: L('#aca4b2'), hemiK: 1.2,  cLit: L('#fff4ee', 1.1), cShade: L('#b0b4de') },
   { h: 18.6, zen: L('#3c4caa'), hor: L('#ff8cb6'), sunHaze: L('#ff7c9c'), sun: L('#ff8c6c'), sunK: 1.6,  sky: L('#9c8cd2'), gnd: L('#b27c9a'), hemiK: 0.95, cLit: L('#ffaac2'), cShade: L('#8c6cb2') },
-  { h: 19.8, zen: L('#201c66'), hor: L('#b24c9c'), sunHaze: L('#e2528c'), sun: L('#ff5c7c'), sunK: 0.5,  sky: L('#6c4cac'), gnd: L('#6c3c7c'), hemiK: 0.78, cLit: L('#b26cb0'), cShade: L('#4c2e7a') },
-  { h: 21,   zen: L('#0c0a32'), hor: L('#4c2068'), sunHaze: L('#5c2c7c'), sun: L('#a4acff'), sunK: 0.34, sky: L('#4c3c9c'), gnd: L('#3c2254'), hemiK: 0.72, cLit: L('#6c4c9c'), cShade: L('#2c1c4c') },
+  { h: 19.8, zen: L('#201c66'), hor: L('#b24c9c'), sunHaze: L('#e2528c'), sun: L('#ff5c7c'), sunK: 0.5,  sky: L('#9070cc'), gnd: L('#7c4e92'), hemiK: 0.94, cLit: L('#b26cb0'), cShade: L('#4c2e7a') },
+  { h: 21,   zen: L('#100c36'), hor: L('#48246e'), sunHaze: L('#56327a'), sun: L('#c6caff'), sunK: 0.5, sky: L('#8878d8'), gnd: L('#6a4c8e'), hemiK: 0.95, cLit: L('#7656a8'), cShade: L('#322058') },
   Object.assign({}, C0, { h: 24 })
 ];
 
@@ -197,14 +197,15 @@ export class Sky {
     this.u.sunC.value.copy(S.sun); this.u.sunD.value.copy(sd); this.u.moonD.value.copy(md);
     this.u.night.value = 1 - smooth(-0.15, 0.08, sd.y); this.u.sunVis.value = day;
     // the light comes from the moon at night
-    const ld = day > 0.02 ? sd : md;
-    this.lightDir = ld.clone();
-    U.uSunDir.value.copy(day > 0.02 ? sd : md);
-    U.uSunCol.value.copy(S.sun).multiplyScalar(S.sunK);
+    // (when the sun has gone down its light fades out, and only then the moon's fades in: never a jump from the one to the other)
+    const sy = sd.y, up = sy > -0.063, ld = up ? sd : md, sunK = S.sunK * (up ? smooth(-0.063, 0.045, sy) : smooth(-0.063, -0.17, sy));
+    this.lightDir = ld.clone(); if (up) { this.lightDir.y = Math.max(0.05, ld.y); this.lightDir.normalize(); }
+    U.uSunDir.value.copy(this.lightDir);
+    U.uSunCol.value.copy(S.sun).multiplyScalar(sunK);
     U.uFogCol.value.copy(S.hor).lerp(S.zen, 0.22); U.uFogSun.value.copy(S.sunHaze);
     U.uNight.value = this.u.night.value;
-    this.sun.color.copy(S.sun); this.sun.intensity = S.sunK;
-    this.hemi.color.copy(S.sky); this.hemi.groundColor.copy(S.gnd); this.hemi.intensity = S.hemiK;
+    this.sun.color.copy(S.sun); this.sun.intensity = sunK;
+    this.hemi.color.copy(S.sky); this.hemi.groundColor.copy(S.gnd); this.hemi.intensity = S.hemiK + 0.3 * (S.sunK - sunK);
     this.cloudU.cLit.value.copy(S.cLit); this.cloudU.cShade.value.copy(S.cShade);
     this.S = S;
   }

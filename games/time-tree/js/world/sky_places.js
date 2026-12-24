@@ -6,6 +6,7 @@
 import { THREE, worldMat, glowMat, blobGeo, tubeGeo, merge, tint, TAU, clamp, U, GLSL_COMMON } from '../core/engine.js';
 import { rng } from '../core/noise.js';
 import { paint, barkTrunk } from './landmarks.js';
+import { fitTrunk, fitRoot } from './bark.js';
 import * as T from './sky_terrain.js';
 
 const V3 = THREE.Vector3;
@@ -33,12 +34,12 @@ export function buildYoungTree(scene, cols, x, z) {
     for (let i = 0; i <= 12; i++) { const t = i / 12, a = a0 + t * 2.6, off = 2.8 * (1 - t) + 0.75; tp.push([Math.cos(a) * off, -3 + t * 40, Math.sin(a) * off, 2.5 * (1 - t * 0.68) * (1 + 0.7 * Math.pow(1 - t, 5))]); }
     bark.push(paint(barkTrunk(tp, 14, 5, 0.14, 0.45), A, B, 0.22, s + 1)); stems.push(tp);
   }
-  cols.cyl(x, z, 5.4, gy - 4, gy + 40);
+  const stemG = bark.slice(), rootG = [], rough = cols.cyl(x, z, 5.4, gy - 4, gy + 40);      // (a rough shape for now, see walls() below)
   // roots spreading over the hilltop
   for (let i = 0; i < 9; i++) {
     const a = i / 9 * TAU + R() * 0.4, L = 13 + R() * 12, pts = [];
     for (let k = 0; k <= 6; k++) { const t = k / 6, d = 3 + t * L, px = Math.cos(a + t * 0.3) * d, pz = Math.sin(a + t * 0.3) * d; pts.push([px, gyAt(x + px, z + pz) - gy - 0.6 + 2.4 * Math.pow(1 - t, 2), pz, 1.9 * (1 - t) + 0.35]); }
-    bark.push(paint(tubeGeo(pts, 8), A, B, 0.3, i + 5));
+    const g = tubeGeo(pts, 8); bark.push(paint(g, A, B, 0.3, i + 5)); rootG.push([g, pts]);
   }
   // branches up and out, each ending in a cloud of young leaves
   const tips = [];
@@ -72,8 +73,10 @@ export function buildYoungTree(scene, cols, x, z) {
   heart.position.set(x, gy + 16, z); scene.add(heart);
   const halo = new THREE.Mesh(new THREE.SphereGeometry(3.2, 20, 12), glowMat('#ffcf6a', { k: 0.9, add: true, opacity: 0.35 }));
   halo.position.copy(heart.position); scene.add(halo);
+  // walls that fit the bark (when the whole world has its place)
+  const walls = (cols, ground) => { rough.off = true; let n = fitTrunk(cols, stemG, [x, gy, z], () => [0, 0], { from: -2.9, low: 9, top: 36.5, thin: 1.4, thick: 4 }); for (const [g, pts] of rootG) n += fitRoot(cols, g, pts, [x, gy, z], ground, { seg: 8 }); return n; };
   return {
-    x, z, gy, crown, heart, halo, veinMat, leafM, goldM, barkM, top: gy + 52,
+    walls, x, z, gy, crown, heart, halo, veinMat, leafM, goldM, barkM, top: gy + 52,
     update(t) {
       // it beats slowly, and flickers now and then as if something were pulling at it from far away in time
       const beat = Math.pow(0.5 + 0.5 * Math.sin(t * 1.6), 6), flick = Math.sin(t * 13.7) * Math.sin(t * 3.1) > 0.82 ? 0.45 : 1;
@@ -167,20 +170,22 @@ export function buildBridges(scene, cols) {
   const planks = [], ropes = [], posts = [], R = rng(9), out = [];
   for (const [ax, az, bx, bz, ia, ib] of T.BRIDGES) {
     const ya = gyAt(ax, az), yb = gyAt(bx, bz), L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L, px = -dz, pz = dx;
-    const sag = L * 0.045, rot = Math.atan2(dx, dz);
-    const yAt = (t) => ya + (yb - ya) * t - sag * 4 * t * (1 - t);
+    // level over the grass at both ends, and hanging a little in between (a steep one hangs less)
+    const E0 = Math.min(4.2, L * 0.2), sag = Math.max(0.3, L * 0.045 - Math.abs(yb - ya) * 0.05), rot = Math.atan2(dx, dz);
+    const yAt = (t) => { const k = Math.max(0, Math.min(1, (t * L - E0) / (L - 2 * E0))); return ya + 0.03 + (yb - ya) * k - sag * 4 * k * (1 - k); };
     const n = Math.round(L / 0.82);
     for (let i = 0; i <= n; i++) {
       const t = i / n, x = ax + dx * L * t, z = az + dz * L * t, y = yAt(t);
       const g = new THREE.BoxGeometry(2.7 + (R() - 0.5) * 0.3, 0.14, 0.62); g.rotateY(rot + (R() - 0.5) * 0.06); g.translate(x, y - 0.07, z);
       planks.push(tint(g, new THREE.Color('#a87a52').multiplyScalar(0.8 + R() * 0.35)));
     }
-    // walkable pieces (the deck), with low rope sides you can still jump over
-    const seg = Math.max(2, Math.round(L / 2.4));
+    // walkable pieces (the deck: each slopes the way the bridge does, so that nobody has to jump up it like a stair), with
+    // low rope sides you can still jump over
+    const seg = Math.max(4, 2 + Math.round((L - 2 * E0) / 2.4)), tAt = i => (i <= 0 ? 0 : i >= seg ? 1 : (E0 + (L - 2 * E0) * (i - 1) / (seg - 2)) / L);
     for (let i = 0; i < seg; i++) {
-      const t0 = i / seg, t1 = (i + 1) / seg, tm = (t0 + t1) / 2, x = ax + dx * L * tm, z = az + dz * L * tm, y = Math.max(yAt(t0), yAt(t1)) - 0.02;
-      cols.box(x, z, 1.4, L / seg * 0.5 + 0.05, rot, y - 0.6, y, { bridge: true });
-      for (const sd of [-1, 1]) cols.box(x + px * sd * 1.55, z + pz * sd * 1.55, 0.12, L / seg * 0.5 + 0.05, rot, y - 0.4, y + 1.15, { noStand: true, noCam: true });
+      const t0 = tAt(i), t1 = tAt(i + 1), tm = (t0 + t1) / 2, hl = (t1 - t0) * L / 2 + 0.05, x = ax + dx * L * tm, z = az + dz * L * tm, h0 = yAt(t0), h1 = yAt(t1), y = (h0 + h1) / 2, k = (h1 - h0) / ((t1 - t0) * L);
+      cols.box(x, z, 1.4, hl, -rot, Math.min(h0, h1) - 0.6, y, { bridge: true, sx: k * dx, sz: k * dz });
+      for (const sd of [-1, 1]) cols.box(x + px * sd * 1.55, z + pz * sd * 1.55, 0.12, hl, -rot, Math.min(h0, h1) - 0.4, Math.max(h0, h1) + 1.15, { noStand: true, noCam: true });
     }
     // the rope rails, hanging ropes down to the planks, and a pair of posts at each end
     for (const sd of [-1, 1]) {
@@ -262,7 +267,7 @@ export function buildAerie(scene, cols, fx) {
     for (const sx of [-1.5, 1.5]) for (const sz of [-0.6, 0.6]) { const p = cyl(0.07, 0.07, 2.6, 6); p.translate(sx, 1.3, sz); p.rotateY(ry); p.translate(lx, 0, lz); wood.push(p); }
     for (let s = 0; s < 5; s++) { const g = new THREE.BoxGeometry(0.72, 0.08, 1.9); g.rotateX(-0.25); g.translate(-1.44 + s * 0.72, 2.65, 0); g.rotateY(ry); g.translate(lx, 0, lz); cloth.push(tint(g, s % 2 ? '#fff4e0' : ROOFS[i])); }
     for (let k = 0; k < 4; k++) { const g = new THREE.SphereGeometry(0.16, 6, 5); g.translate(-1 + k * 0.6, 1.12, 0.1); g.rotateY(ry); g.translate(lx, 0, lz); cloth.push(tint(g, k % 2 ? '#ff5a4a' : '#ffd24a')); }
-    cols.box(cx + lx, cz + lz, 1.7, 0.8, ry, plazaY - 1, plazaY + 1.05);
+    cols.box(cx + lx, cz + lz, 1.7, 0.8, -ry, plazaY - 1, plazaY + 1.05);
     // (the seller stands behind the counter, a customer in front of it)
     stalls.push({ x: cx + Math.cos(a) * 17.3, z: cz + Math.sin(a) * 17.3, ry, front: { x: cx + Math.cos(a) * 13.4, z: cz + Math.sin(a) * 13.4, ry: ry + Math.PI } });
   }
@@ -288,7 +293,7 @@ export function buildAerie(scene, cols, fx) {
   { const a = Math.atan2(0 - cz, 0 - cx), rim = T.rimAt(I, a), x0 = cx + Math.cos(a) * (rim - 6), z0 = cz + Math.sin(a) * (rim - 6), gy = gyAt(x0, z0) + 0.1, ry = Math.atan2(Math.cos(a), Math.sin(a));
     const deck = new THREE.BoxGeometry(5, 0.35, 16); deck.translate(0, 0, 6); deck.rotateY(ry); deck.translate(x0 - cx, gy - plazaY, z0 - cz); wood.push(deck);
     for (let k = 0; k < 6; k++) { const p = cyl(0.18, 0.18, 6, 6); p.translate(k % 2 ? 2.2 : -2.2, -2.8, Math.floor(k / 2) * 6); p.rotateY(ry); p.translate(x0 - cx, gy - plazaY, z0 - cz); wood.push(p); }
-    cols.box(x0 + Math.cos(a) * 6, z0 + Math.sin(a) * 6, 2.5, 8, ry, gy - 1, gy + 0.17, { bridge: true });
+    cols.box(x0 + Math.cos(a) * 6, z0 + Math.sin(a) * 6, 2.5, 8, -ry, gy - 1, gy + 0.17, { bridge: true });
     dock = { x: x0, z: z0, a, gy, ry, tip: { x: x0 + Math.cos(a) * 11, z: z0 + Math.sin(a) * 11, ry } };
     for (let k = 0; k < 3; k++) {
       const kite = new THREE.Group(); scene.add(kite);

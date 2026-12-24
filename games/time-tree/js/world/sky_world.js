@@ -175,6 +175,7 @@ export class SkyEra {
     this.flora = new Flora(scene, T, skyRules, cfg, { kinds: SKY_KINDS });
     await this.flora.prebuild(new THREE.Vector3(this.spawn.x, 0, this.spawn.z), p => progress(0.56 + p * 0.3, 'Planting the islands'));
     this.grass = new Grass(scene, T, skyRules, cfg);
+    this.tree.walls(cols, T.height);      // (everything has its place now: walls that follow the bark)
     // the map's picture of the heights and colours (worked out a slice at a time)
     progress(0.88, 'Drawing the sky charts');
     await this.bakeMap();

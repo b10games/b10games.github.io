@@ -2,7 +2,9 @@
 // Whisperwood (shelf fungus spirals up their trunks), Root Shrines, the Antler Ring, the Hollow Stump,
 // the Ruins of Aldermoor with a floating stone above them, and the Gloom's dark whirl over Gloomfen.
 import { THREE, worldMat, glowMat, blobGeo, tubeGeo, merge, place, tint, col, TAU, U, GLSL_COMMON, clamp } from '../core/engine.js';
+import { ringFloor } from './ring_floor.js';
 import { rng } from '../core/noise.js';
+import { fitTrunk, fitRoot, outline, edgeOf, through } from './bark.js';
 
 const V3 = THREE.Vector3;
 // paint a geometry with a colour that varies by noise (bark, stone)
@@ -36,7 +38,8 @@ export function buildTimeTree(scene, cols, x, z, gy) {
   const tp = [];
   for (let i = 0; i <= 14; i++) { const t = i / 14, y = -8 + t * 235; tp.push([Math.sin(t * 2.2) * 9, y, Math.cos(t * 1.7) * 6 - 3, 31 * (1 - t * 0.58) * (1 + 0.25 * Math.pow(1 - t, 6))]); }
   parts.push(paint(barkTrunk(tp, 40, 18, 0.16, 0.35), BARK_A, BARK_B, 0.08, 3));
-  cols.cyl(x, z, 30, gy - 10, gy + 240);
+  // (rough shapes for now: other things look for their places round them. walls() below puts the real ones in)
+  const trunkG = parts[0], rootG = [], rough = [cols.cyl(x, z, 30, gy - 10, gy + 240)];
   // roots arching out into the hill
   for (let i = 0; i < 9; i++) {
     const a = i / 9 * TAU + R() * 0.3, L = 70 + R() * 40, pts = [];
@@ -44,8 +47,8 @@ export function buildTimeTree(scene, cols, x, z, gy) {
       const t = k / 8, d = 20 + t * L, y = 26 * Math.pow(1 - t, 1.6) - 6 * t + 3;
       pts.push([Math.cos(a + t * 0.25) * d, y, Math.sin(a + t * 0.25) * d, 10 * (1 - t) + 1.8]);
     }
-    parts.push(paint(barkTrunk(pts, 14, 6, 0.18, 0.5), BARK_A, BARK_B, 0.1, i));
-    for (let k = 1; k < 8; k++) { const p = pts[k]; if (p[1] + p[3] > 1) cols.cyl(x + p[0], z + p[2], p[3] * 0.9, gy - 5, gy + p[1] + p[3] * 0.8); }
+    const g = barkTrunk(pts, 14, 6, 0.18, 0.5); parts.push(paint(g, BARK_A, BARK_B, 0.1, i)); rootG.push([g, pts]);
+    for (let k = 1; k < 8; k++) { const p = pts[k]; if (p[1] + p[3] > 1) rough.push(cols.cyl(x + p[0], z + p[2], p[3] * 0.9, gy - 5, gy + p[1] + p[3] * 0.8)); }
   }
   // great branches reaching out under the canopy
   const top = new V3(Math.sin(2.2) * 9, 225, Math.cos(1.7) * 6 - 3), ends = [];
@@ -125,7 +128,15 @@ export function buildTimeTree(scene, cols, x, z, gy) {
     const m = new THREE.Mesh(tubeGeo(pts, 5), veinMat); m.position.set(x, gy, z); scene.add(m);
   }
   const mouth = P0.clone().add(new V3(x, gy, z));
-  return { bark, sick: sickM, gold: goldM, rim, veinMat, hollow, x, z, gy, face: FA, crown: mapCrown, out: F.clone(), mouth, heartPos: mouth.clone().addScaledVector(F, -0.9) };
+  // walls that fit the bark (when the whole world has its place). S: how much bigger the Tree has grown since
+  const walls = (cols, ground, S = 1) => {
+    for (const c of rough) c.off = true;
+    const axis = (y) => { const f = clamp((y + 8) / 235 * 14, 0, 13.999), i = Math.floor(f), k = f - i, A = tp[i], B = tp[i + 1]; return [A[0] + (B[0] - A[0]) * k, A[2] + (B[2] - A[2]) * k]; };
+    let n = fitTrunk(cols, [trunkG], [x, gy, z], axis, { from: -8, low: 30, top: 226, thin: 1.6, thick: 7, S });
+    for (const [g, pts] of rootG) n += fitRoot(cols, g, pts, [x, gy, z], ground, { S, seg: 14 });
+    return n;
+  };
+  return { walls, bark, sick: sickM, gold: goldM, rim, veinMat, hollow, x, z, gy, face: FA, crown: mapCrown, out: F.clone(), mouth, heartPos: mouth.clone().addScaledVector(F, -0.9) };
 }
 
 // ---------- a Skyspire tree of Whisperwood, with shelf fungus spiralling up the trunk ----------
@@ -134,32 +145,53 @@ export function buildSkyspire(scene, cols, x, z, gy, H, seed, shelvesTo) {
   const r0 = 7 + H * 0.02;
   const tp = []; for (let i = 0; i <= 10; i++) { const t = i / 10; tp.push([Math.sin(t * 3 + seed) * 3, -4 + t * H, Math.cos(t * 2.4 + seed) * 3, r0 * (1 - t * 0.55) * (1 + 0.5 * Math.pow(1 - t, 8))]); }
   parts.push(paint(barkTrunk(tp, 24, 10, 0.2, 0.45), '#6b4b36', '#3f2b20', 0.12, seed));
-  cols.cyl(x, z, r0 * 0.95, gy - 5, gy + H);
+  const trunkG = parts[0], rootG = [], rough = [cols.cyl(x, z, r0 * 0.95, gy - 5, gy + H)];      // (rough shapes for now, see walls() below)
+  // (the root on the side towards Mossbrook is the way up: long and gentle, with an even back to run on)
+  const home = Math.atan2(880 - z, 150 - x), wayUp = ((Math.round((home - 0.2) / TAU * 6) % 6) + 6) % 6;
   for (let i = 0; i < 6; i++) {
-    const a = i / 6 * TAU + R() * 0.4, pts = [];
-    for (let k = 0; k <= 5; k++) { const t = k / 5, d = r0 * 0.7 + t * (14 + R() * 6); pts.push([Math.cos(a) * d, 9 * Math.pow(1 - t, 1.5) - 1.5 * t, Math.sin(a) * d, 3.2 * (1 - t) + 0.6]); }
-    parts.push(paint(barkTrunk(pts, 10, 4, 0.2, 0.5), '#6b4b36', '#3f2b20', 0.15, i));
-    for (let k = 1; k < 5; k++) { const p = pts[k]; cols.cyl(x + p[0], z + p[2], p[3] * 0.9, gy - 3, gy + p[1] + p[3] * 0.7); }
+    const a = i / 6 * TAU + R() * 0.4, up = i === wayUp; let pts = [];
+    for (let k = 0; k <= 5; k++) { const t = k / 5, d = r0 * 0.7 + t * (14 + R() * 6); pts.push([Math.cos(a) * d, 7.4 * Math.pow(1 - t, 1.5) - 1.5 * t, Math.sin(a) * d, 3.2 * (1 - t) + 0.6]); }
+    if (up) { pts = []; for (let k = 0; k <= 9; k++) { const t = k / 9, d = r0 * 0.7 + t * 25; pts.push([Math.cos(a + t * 0.12) * d, 9.9 * Math.pow(1 - t, 1.12) - 1.9 * t, Math.sin(a + t * 0.12) * d, 2.7 * (1 - t) + 0.75]); } }
+    const g = barkTrunk(pts, 10, 4, up ? 0.08 : 0.2, up ? 0.1 : 0.5); parts.push(paint(g, '#6b4b36', '#3f2b20', 0.15, i)); rootG.push([g, pts]);
+    for (let k = 1; k < 5; k++) { const p = pts[k]; rough.push(cols.cyl(x + p[0], z + p[2], p[3] * 0.9, gy - 3, gy + p[1] + p[3] * 0.7)); }
   }
+  // the middle of the trunk at a height, and how far the bark reaches from there in a direction (it bends, and flares)
+  const axis = (y) => { const f = clamp((y + 4) / H * 10, 0, 9.999), i = Math.floor(f), k = f - i, A = tp[i], B = tp[i + 1]; return [A[0] + (B[0] - A[0]) * k, A[2] + (B[2] - A[2]) * k]; };
+  const bark = (y, a) => { const [cx, cz] = axis(y); return [cx, cz, edgeOf(outline([trunkG], y, cx, cz), Math.cos(a), Math.sin(a))]; };
   // the shelves: a spiral of half-discs you can jump up
   const sm = [];
   let a = R() * TAU;
-  const steps = Math.floor((shelvesTo - 3) / 1.75);
+  // the way up begins with that root: run up its back. Where it meets the trunk the shelves start,
+  // above all the roots (how high the back of a root is where it comes out of the bark:)
+  const back = ([g, pts]) => {
+    const p = g.attributes.position.array, tris = []; for (let t = 0; t < p.length / 3; t += 3) tris.push(t);
+    for (let u = 0; u < pts.length - 2; u += 0.04) {
+      const i = Math.floor(u), k = u - i, A = pts[i], B = pts[i + 1], x = A[0] + (B[0] - A[0]) * k, z = A[2] + (B[2] - A[2]) * k, H = through(p, null, tris, x, z); if (!H) continue;
+      const [cx, cz] = axis(H[1] + 0.6), aa = Math.atan2(z - cz, x - cx); if (Math.hypot(x - cx, z - cz) > bark(H[1] + 0.6, aa)[2] + 0.6) return { aa, y: H[1], x, z };
+    }
+    return { aa: 0, y: 9, x: 0, z: 0 };
+  };
+  const ways = rootG.map(back), ramp = ways[wayUp], foot = rootG[wayUp][1].at(-1);
+  // (every step is one jump up, and so is the last one onto the platform; the gaps are jumps too, also round the wide foot)
+  const topY = shelvesTo + 1, Y0 = Math.min(Math.max(...ways.map(w => w.y)) + 0.95, ramp.y + 1.35), Y1 = topY + 0.38 - 1.75, steps = Math.ceil((Y1 - Y0) / 1.75) + 1;
+  let last = null; a = ramp.aa + 0.4;
   for (let s = 0; s < steps; s++) {
-    const y = 2.6 + s * 1.75, t = (y + 4) / H, tr = r0 * (1 - Math.min(1, t) * 0.55);
-    const sr = 2.4 + R() * 0.7, cx = tp[Math.min(10, Math.round(t * 10))][0], cz = tp[Math.min(10, Math.round(t * 10))][2];
+    const y = Y0 + (Y1 - Y0) * s / (steps - 1), [cx, cz, tr] = bark(y, a), sr = 2.4 + R() * 0.7;
     const px = cx + Math.cos(a) * (tr + sr * 0.55), pz = cz + Math.sin(a) * (tr + sr * 0.55);
     const g = new THREE.CylinderGeometry(sr, sr * 0.8, 0.45, 14, 1, false, 0, Math.PI); g.rotateY(-a + Math.PI / 2 + Math.PI); g.translate(px, y, pz);
     const gg = paint(g, s % 7 === 3 ? '#9ed8ff' : '#f0b46a', s % 7 === 3 ? '#5aa0e0' : '#c9783e', 0.5, s);
     sm.push(gg);
     cols.cyl(x + px, z + pz, sr * 0.75, gy + y - 0.5, gy + y + 0.22, { shelf: true });
-    a += 0.68 + R() * 0.1;
+    last = [px, pz, sr * 0.75, tr + sr * 0.55];
+    a += Math.min(0.68 + R() * 0.1, 6.7 / (tr + sr * 0.55));
   }
   // a broad branch platform at the top of the spiral (a viewpoint)
-  const topY = shelvesTo + 1;
-  const plat = new THREE.CylinderGeometry(7, 6, 1.2, 18); plat.translate(Math.cos(a) * (r0 * 0.55 + 6), topY, Math.sin(a) * (r0 * 0.55 + 6));
+  // (just far enough round the trunk that the last shelf ends at its edge, and is not under it)
+  let tx = 0, tz = 0;
+  a = Math.atan2(last[1], last[0]); for (let k = 0; k < 80; k++, a += 0.03) { const [tcx, tcz, ttr] = bark(topY, a); tx = tcx + Math.cos(a) * (ttr + 5.6); tz = tcz + Math.sin(a) * (ttr + 5.6); if (Math.hypot(tx - last[0], tz - last[1]) > 6.6 + last[2] - 0.25) break; }
+  const plat = new THREE.CylinderGeometry(7, 6, 1.2, 18); plat.translate(tx, topY, tz);
   sm.push(paint(plat, '#7a5a43', '#5a3f2e', 0.3, 7));
-  cols.cyl(x + Math.cos(a) * (r0 * 0.55 + 6), z + Math.sin(a) * (r0 * 0.55 + 6), 6.6, gy + topY - 0.6, gy + topY + 0.6, { shelf: true });
+  cols.cyl(x + tx, z + tz, 6.6, gy + topY - 0.6, gy + topY + 0.6, { shelf: true });
   // crown
   const mapCrown = [];
   for (let i = 0; i < 16; i++) { const aa = R() * TAU, d = R() * 26, rr = 12 + R() * 9; const g = blobGeo(rr, seed * 7 + i, 1, 0.35, 0.7, 1.5); g.translate(Math.cos(aa) * d + tp[10][0], H + R() * 14 - d * 0.25, Math.sin(aa) * d + tp[10][2]); tint(g, '#fff');
@@ -170,7 +202,14 @@ export function buildSkyspire(scene, cols, x, z, gy, H, seed, shelvesTo) {
   const trunkM = new THREE.Mesh(merge(parts), worldMat({ vc: true, wrap: 0.45 })); trunkM.position.set(x, gy, z); trunkM.castShadow = trunkM.receiveShadow = true; scene.add(trunkM);
   const shelfM = new THREE.Mesh(merge(sm), worldMat({ vc: true, wrap: 0.5, emissive: '#3a2010', ei: 0.4 })); shelfM.position.set(x, gy, z); shelfM.castShadow = shelfM.receiveShadow = true; scene.add(shelfM);
   const crownM = new THREE.Mesh(merge(crown), worldMat({ vc: true, wrap: 0.6, leaf: true, see: true, wind: 1.2, windH: H + 20 })); crownM.position.set(x, gy, z); crownM.castShadow = true; scene.add(crownM);
-  return { top: new V3(x + Math.cos(a) * (r0 * 0.55 + 6), gy + topY + 0.6, z + Math.sin(a) * (r0 * 0.55 + 6)), crown: mapCrown };
+  // walls that fit the bark, all the way up (the trunk bends, and the shelves wind round it)
+  const walls = (cols, ground) => {
+    for (const c of rough) c.off = true;
+    let n = fitTrunk(cols, [trunkG], [x, gy, z], axis, { from: -4, low: 13, top: H - 4.1, thin: 1.5, thick: 2.6 });
+    for (const [g, pts] of rootG) n += fitRoot(cols, g, pts, [x, gy, z], ground, { seg: 10 });
+    return n;
+  };
+  return { walls, top: new V3(x + tx, gy + topY + 0.6, z + tz), crown: mapCrown, way: { foot: [x + foot[0], z + foot[2]], end: [x + ramp.x, gy + ramp.y, z + ramp.z] } };
 }
 
 // ---------- a Root Shrine: a stone ring around a plinth where a Timeseed is planted ----------
@@ -213,8 +252,6 @@ export function buildShrine(scene, cols, x, z, gy, seed = 1) {
 // ---------- the Antler Ring: the guardian stag's circle of standing stones ----------
 export function buildAntlerRing(scene, cols, x, z, gy, r) {
   const R = rng(77), stone = [];
-  const floor = new THREE.CylinderGeometry(r + 2, r + 4, 1.2, 64); floor.translate(0, -0.5, 0); stone.push(paint(floor, '#8d8a7d', '#6b685e', 0.12, 3));
-  for (let i = 0; i < 3; i++) { const g = new THREE.TorusGeometry(r * (0.35 + i * 0.25), 0.35, 4, 64); g.rotateX(Math.PI / 2); g.translate(0, 0.12, 0); stone.push(paint(g, '#a8a394', '#7b776b', 0.4, i)); }
   const stones = [];
   for (let i = 0; i < 10; i++) {
     const a = i / 10 * TAU + 0.15, h = 6 + R() * 3, w = 2.4, d = 1.6, sx = Math.cos(a) * (r - 4), sz = Math.sin(a) * (r - 4);
@@ -228,6 +265,7 @@ export function buildAntlerRing(scene, cols, x, z, gy, r) {
     stones.push({ x: x + sx, z: z + sz, a, h, col: c, i });
   }
   const m = new THREE.Mesh(merge(stone), worldMat({ vc: true, wrap: 0.3, corr: 'vert' })); m.position.set(x, gy, z); m.castShadow = m.receiveShadow = true; scene.add(m);
+  scene.add(ringFloor(x, gy, z, r));
   return { x, z, gy, r, stones, mesh: m };
 }
 

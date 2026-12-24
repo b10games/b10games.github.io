@@ -46,7 +46,7 @@ export class Player {
     // (an age of floating islands only counts ground under the feet, not an island overhead)
     let h = this.era.floorAt ? this.era.floorAt(x, z, top) : this.era.groundAt(x, z);
     const L = this.era.cols.near(x, z, this._c);
-    for (const c of L) if (c.y1 > h && c.y1 <= top && this.era.cols.over(c, x, z, R * 0.4) && !c.noStand) h = c.y1;
+    for (const c of L) { const y = c.sx === undefined ? c.y1 : this.era.cols.topAt(c, x, z); if (y > h && y <= top && this.era.cols.over(c, x, z, R * 0.4) && !c.noStand) h = y; }
     const F = this.era.flora.collidersNear(x, z, this._f);
     for (let q = 0; q < F.length; q += 5) if (F[q + 4] && F[q + 3] > h && F[q + 3] <= top && Math.hypot(x - F[q], z - F[q + 1]) < F[q + 2] * 0.85) h = F[q + 3];
     return h;
@@ -56,7 +56,7 @@ export class Player {
     const p = this.pos, y0 = p.y + 0.25, y1 = p.y + HGT;
     for (let it = 0; it < 2; it++) {
       const L = this.era.cols.near(p.x, p.z, this._c);
-      for (const c of L) { const d = this.era.cols.push(c, p.x, p.z, R, y0, y1); if (d) { p.x += d[0]; p.z += d[1]; this.slide(d); } }
+      for (const c of L) { const d = this.era.cols.push(c, p.x, p.z, R, c.bridge ? p.y + 0.5 : y0, y1); if (d) { p.x += d[0]; p.z += d[1]; this.slide(d); } }
       const F = this.era.flora.collidersNear(p.x, p.z, this._f);
       for (let q = 0; q < F.length; q += 5) {
         if (F[q + 3] < y0) continue;

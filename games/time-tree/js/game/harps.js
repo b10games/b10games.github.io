@@ -216,9 +216,9 @@ export class Harps {
     // walkable boxes along it (switched on as it grows), with low invisible sides
     const cols = [], seg = Math.max(3, Math.round(L / 3)), rot = Math.atan2(dx, dz);
     for (let i = 0; i < seg; i++) {
-      const t0 = i / seg, t1 = (i + 1) / seg, tm = (t0 + t1) / 2, x = ax + dx * L * tm, z = az + dz * L * tm, y = Math.max(yAt(t0), yAt(t1));
-      const deck = E.cols.box(x, z, W * 0.85, L / seg * 0.5 + 0.08, rot, y - 0.7, y, { bridge: true, off: true });
-      const sides = [-1, 1].map(sd => E.cols.box(x + px * sd * (W + 0.1), z + pz * sd * (W + 0.1), 0.1, L / seg * 0.5 + 0.08, rot, y - 0.4, y + 1.0, { noStand: true, noCam: true, off: true }));
+      const t0 = i / seg, t1 = (i + 1) / seg, tm = (t0 + t1) / 2, x = ax + dx * L * tm, z = az + dz * L * tm, h0 = yAt(t0), h1 = yAt(t1), y = (h0 + h1) / 2, k = (h1 - h0) / (L / seg);
+      const deck = E.cols.box(x, z, W * 0.85, L / seg * 0.5 + 0.08, -rot, Math.min(h0, h1) - 0.7, y, { bridge: true, off: true, sx: k * dx, sz: k * dz });
+      const sides = [-1, 1].map(sd => E.cols.box(x + px * sd * (W + 0.1), z + pz * sd * (W + 0.1), 0.1, L / seg * 0.5 + 0.08, -rot, y - 0.8, y + 1.2, { noStand: true, noCam: true, off: true }));
       cols.push({ t: tm, list: [deck, ...sides] });
     }
     const ems = [0.2, 0.5, 0.8].map(t => this.app.fx.emitter({ kind: 'mote', x: ax + dx * L * t, y: yAt(t) + 0.6, z: az + dz * L * t, rate: 3, r: 1.4, speed: 1.2, up: 0.6, out: 0.4, range: 200, on: false, era: 'sky' }));

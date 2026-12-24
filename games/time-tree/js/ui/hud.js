@@ -58,7 +58,8 @@ export class HUD {
   pop(el, cls = 'pop') { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
   toast(html, color) {
     const box = $('hToasts'), el = document.createElement('div'); el.className = 'toast'; el.innerHTML = html; if (color) el.style.setProperty('--c', color);
-    box.appendChild(el); setTimeout(() => el.classList.add('out'), 2600); setTimeout(() => el.remove(), 3200);
+    const ms = Math.max(2600, 900 + el.textContent.length * 55);      // (long ones need more time to read)
+    box.appendChild(el); setTimeout(() => el.classList.add('out'), ms); setTimeout(() => el.remove(), ms + 600);
     while (box.children.length > 5) box.firstChild.remove();
   }
   item(id, n = 1) { const I = ITEMS[id]; if (!I) return; this.toast(`<b>+${n}</b> ${I.name}`, I.color); }

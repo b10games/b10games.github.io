@@ -83,6 +83,11 @@ export class CamRig {
     const list = era.cols.near(p.x - d.x * want * 0.5, p.z - d.z * want * 0.5, this._near || (this._near = []));
     for (const c of list) {
       if (c.kind !== 'cyl' || c.noCam) continue;
+      if (c.rim) {                                   // (a grooved trunk: step along the line until it meets the bark)
+        if (Math.hypot(p.x - c.x, p.z - c.z) > c.r + want + 0.3 || Math.max(p.y, p.y - d.y * want) < c.y0 || Math.min(p.y, p.y - d.y * want) > c.y1) continue;
+        for (let i = 1, n = Math.ceil(want / 0.2); i <= n; i++) { const s = want * i / n, y = p.y - d.y * s; if (s >= best) break; if (y >= c.y0 && y <= c.y1 && era.cols.over(c, p.x - d.x * s, p.z - d.z * s, 0.22)) { best = Math.max(0.25, s - 0.15); break; } }
+        continue;
+      }
       let s = c.camR ? rayCircle(p.x, p.z, -d.x, -d.z, c.x, c.z, c.camR) : null;
       if (s === null) s = rayCircle(p.x, p.z, -d.x, -d.z, c.x, c.z, c.r + 0.2);
       if (s !== null && s < best) { const y = p.y - d.y * s; if (y > c.y0 && y < c.y1) best = s; }

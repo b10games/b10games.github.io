@@ -57,6 +57,13 @@ About 3.2 by 3.2 km, ringed by mountains. Regions: **Mossbrook** (the village), 
 **Thistledown Farms**, **the Ruins of Aldermoor**, **Highcrag Peaks**, **the Hollow Stump**,
 **the Wilted Glade** and **the Echo Caverns**.
 
+**Walls that fit.** The trunks and roots of the Time Tree and the four Skyspires are as solid as they look and no
+wider: their walls are worked out from the bark itself (`js/world/bark.js`). Every giant tree has one root that is a
+way up, and the shelf fungus begins where that root ends.
+
+**Nights** are dark blue, not black: the moon gives enough light to find the way, dusk and dawn go through pink and
+violet, and the leaf on Sprig's head glows softly.
+
 Nine Root Shrines lie in the Gloom. Each needs a Timeseed: some are hidden, some come from quests, one from the
 first boss.
 
@@ -413,8 +420,10 @@ pieces only after a clear red warning and a second click.
 
 ## Bosses
 
-1. **Gloamhorn, the Blighted Guardian** (Antler Ring): a giant stag in three phases. Freed, he becomes
-   **Glimmerhorn**.
+Losing to a boss is not a long walk: Sprig wakes just outside the ring it was lost in.
+
+1. **Gloamhorn, the Blighted Guardian** (Antler Ring): a giant stag in three phases, on a round floor of old slabs
+   with his own likeness in the middle. Freed, he becomes **Glimmerhorn**.
 2. **Mournwing, the Storm that Weeps** (the crown of Stormcrown, Sky Isles): Halcyon, the first kingfisher, who taught
    the winds when to blow and when to sleep, as big as a house and drenched in somebody else's sorrow. A thorn from the
    Dark King's crown sits in her breast. While the harps are silent only her shadow circles in the storm; when all five

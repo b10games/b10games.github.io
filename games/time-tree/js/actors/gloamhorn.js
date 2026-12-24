@@ -63,7 +63,7 @@ function thornCluster(seed, s = 1) {
 export class Gloamhorn {
   constructor(app, ring) {
     this.app = app; this.ring = ring; this.c = new V(ring.x, ring.gy, ring.z);
-    this.name = 'Gloamhorn'; this.title = 'The Blighted Guardian'; this.kind = 'boss';
+    this.id = 'gloamhorn'; this.name = 'Gloamhorn'; this.title = 'The Blighted Guardian'; this.kind = 'boss';
     this.maxHp = HP; this.hp = HP; this.r = 2.2; this.top = 3.2; this.K = { dmg: ATTACK.orb, name: 'Gloamhorn', elite: true };
     this.pos = new V(ring.x, app.era.groundAt(ring.x, ring.z), ring.z); this.vel = new V(); this.yaw = Math.PI * 0.25;
     this.state = 'dormant'; this.st = 0; this.t = 0; this.alive = true; this.awake = false; this.phase = 1; this.cool = 2;

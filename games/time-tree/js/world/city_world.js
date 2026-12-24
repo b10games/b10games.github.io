@@ -121,6 +121,7 @@ export class CityEra {
     this.flora = new Flora(scene, T, cityRules, cfg, { kinds: FOREST_KINDS });
     await this.flora.prebuild(new THREE.Vector3(this.spawn.x, 0, this.spawn.z), p => progress(0.52 + p * 0.3, 'Planting Rootwood Park'));
     this.grass = new Grass(scene, T, cityRules, cfg);
+    this.tree.walls(cols, T.height, this.tree.S);      // (everything has its place now: walls that follow the bark)
     progress(0.84, 'Drawing the city map');
     await this.bakeMap();
     this.activate();

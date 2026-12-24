@@ -29,7 +29,7 @@ Done:
 - [x] The Gloom in 9 zones, 9 Root Shrines, hidden Timeseeds, a planting film and a restoration wave that
       brings back colour, flowers, clear water and creatures
 - [x] Quests: 3 main ("A Sprout in Mossbrook", "Seeds in the Dark", "The Blighted Guardian") and 3 side quests
-- [x] First boss: Gloamhorn, three phases, with films before and after
+- [x] First boss: Gloamhorn, three phases, with films before and after. Whoever loses to a boss wakes outside its ring
 - [x] First steed: Glimmerhorn (call with H, gallop, leap, Antler Sweep, trample, swim)
 - [x] Opening film: the Dark King takes the Heart
 - [x] Saving: automatic every 30 seconds and after every quest step
