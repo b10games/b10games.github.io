@@ -1,0 +1,8 @@
+const T = await import(process.argv[2] + '/games/time-tree/js/world/sky_terrain.js');
+for (const id of ['dragonrest', 'moonwell', 'cloudhall']) { const I = T.BYID[id]; let lo = 1e9, hi = 0; for (let k = 0; k < 72; k++) { const r = T.rimAt(I, k / 72 * Math.PI * 2); lo = Math.min(lo, r); hi = Math.max(hi, r); } console.log(id, 'rim', lo.toFixed(0), hi.toFixed(0), 'mid', T.height(I.x, I.z).toFixed(1), 'at 40', [0, 1, 2, 3].map(k => T.height(I.x + Math.cos(k * 1.57) * 40, I.z + Math.sin(k * 1.57) * 40).toFixed(1)).join(' ')); }
+let bad = 0; for (const A of T.ISLANDS) for (const B of T.ISLANDS) if (A !== B && A.id < B.id && Math.hypot(A.x - B.x, A.z - B.z) < A.rmax + B.rmax && (['dragonrest', 'moonwell', 'cloudhall'].includes(A.id) || ['dragonrest', 'moonwell', 'cloudhall'].includes(B.id))) { console.log('OVERLAP', A.id, B.id); bad++; }
+console.log('overlaps', bad, 'pond', T.PONDS[4].map(v => +v.toFixed(1)));
+const S = T.STREAMS.find(s => s.id === 'cascade3run'); console.log('fall', S.fall.x.toFixed(1), S.fall.z.toFixed(1), 'y', S.fall.y.toFixed(1), 'a', S.fall.a.toFixed(2), 'isle', T.BYID.cascade3.D);
+// under Aerie: where the rock is, along a few directions
+const I = T.BYID.aerie; for (const a of [2.3, 2.6, 2.9, 3.6]) console.log('aerie', a, [0.6, 0.7, 0.8, 0.9, 1].map(u => { const r = T.rimAt(I, a) * u; return [(I.x + Math.cos(a) * r).toFixed(0), (I.z + Math.sin(a) * r).toFixed(0), 'bot', T.bottomOf(I, u).toFixed(0)].join(' '); }).join(' | '));
+for (const [x, z] of [[-700, -300], [-560, -330], [-690, -440], [-640, -300], [-730, -390]]) console.log('hollows', x, z, T.height(x, z).toFixed(1), (T.islandAt(x, z) || {}).u);

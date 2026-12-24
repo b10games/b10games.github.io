@@ -1,0 +1,16 @@
+// Which messages the browser's parts send each other during a few frames: node trace2.js <era> <frames>
+const { open, ticks, close } = require('./lib.js'); const sleep = ms => new Promise(r => setTimeout(r, ms));
+const src = require('fs').readFileSync(__dirname + '/mem.js', 'utf8'), era = process.argv[2] || 'sky', N = +(process.argv[3] || 2); const D = step => ({ step, done: true, t: 1 });
+const SAVE = eval('(() => { const era = ' + JSON.stringify(era) + ', D = step => ({ step, done: true, t: 1 }); return ' + src.slice(src.indexOf('const SAVE = ') + 13, src.indexOf('pin: null };') + 11) + '; })()');
+(async () => {
+  const { b, p, errs, loadMs } = await open({ query: '?q=medium', init: s => { if (!sessionStorage.getItem('mem')) { sessionStorage.setItem('mem', 1); localStorage.setItem('tt_save_v1', s); } }, initArg: JSON.stringify(SAVE) });
+  const B = await b.newBrowserCDPSession(), cdp = await p.context().newCDPSession(p); console.log(era, 'loaded in', loadMs, 'ms'); for (let i = 0; i < 90 && !await p.evaluate(() => __app.audio.cooked); i++) await sleep(500);
+  await p.evaluate(() => __app.play()); for (let i = 0; i < 60; i += 15) await ticks(p, 15); await ticks(p, 2, true); await p.evaluate(() => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)))); await sleep(3000);
+  const evs = [], on = d => evs.push(...d.value); B.on('Tracing.dataCollected', on);
+  await B.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['toplevel', 'mojom', 'latencyInfo', 'input', 'benchmark', 'ipc', 'devtools.timeline', 'blink', 'cc', 'gpu'], excludedCategories: ['*'], recordMode: 'recordAsMuchAsPossible' } });
+  const t0 = Date.now(), each = []; for (let i = 0; i < N; i++) { const t = Date.now(); await p.evaluate(() => new Promise(r => { __app.render(); requestAnimationFrame(() => setTimeout(r, 0)); })); each.push(Date.now() - t); } await sleep(1500);
+  const done = new Promise(r => B.once('Tracing.tracingComplete', r)); await B.send('Tracing.end'); await done; console.log('frames', each.join(' '), 'ms, events', evs.length);
+  const names = {}, th = {}; for (const e of evs) { if (e.name === 'process_name') names[e.pid] = e.args.name; if (e.name === 'thread_name') th[e.pid + '/' + e.tid] = e.args.name; }
+  const sum = {}; for (const e of evs) { const a = e.args || {}, m = a.chrome_mojo_event_info || a.info || {}, tag = m.mojo_interface_tag || m.ipc_hash || ''; const src2 = a.src_func ? a.src_func + ' ' + (a.src_file || '').split('/').pop() : a.task ? JSON.stringify(a.task).slice(0, 80) : ''; const k = (names[e.pid] || e.pid) + ' ' + (th[e.pid + '/' + e.tid] || e.tid) + ' | ' + e.name + ' ' + e.ph + ' ' + tag + ' ' + src2, q = sum[k] || (sum[k] = [0, 0, null]); q[0]++; q[1] += (e.dur || 0) / 1000; if (!q[2]) q[2] = JSON.stringify(a).slice(0, 260); }
+  console.log(Object.entries(sum).sort((a, b) => b[1][0] - a[1][0]).slice(0, 26).map(([k, v]) => String(v[0]).padStart(8) + ' x ' + v[1].toFixed(0).padStart(6) + ' ms  ' + k + '\n             ' + v[2]).join('\n')); console.log('errors', errs().length); await close(); process.exit(0);
+})().catch(async e => { console.log('FAILED', e.message); try { await close(); } catch {} process.exit(1); });

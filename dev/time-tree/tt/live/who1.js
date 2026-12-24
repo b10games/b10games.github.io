@@ -1,0 +1,3 @@
+// where is everybody, and can they be seen?
+const r = await ev(() => { const A = __app, T = A.town, P = A.player.pos; return { era: A.era.id, h: +A.sky.time.toFixed(2), track: document.getElementById('hTrack').textContent.trim(), target: A.quests.target(), hero: [P.x, P.z].map(v => +v.toFixed(1)), people: T.people.map(v => v.id + (v.inside ? ' INSIDE' : '') + ' ' + v.act + ' (' + v.pos.x.toFixed(0) + ',' + v.pos.z.toFixed(0) + ') ' + Math.hypot(v.pos.x - T.plan.CX, v.pos.z - T.plan.CZ).toFixed(0) + ' m') }; });
+log(r.era, 'hour', r.h, '|', r.track, '| marker', JSON.stringify(r.target), '| hero', r.hero.join(','), '\n  ' + r.people.join('\n  '));

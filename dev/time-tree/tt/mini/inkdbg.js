@@ -1,0 +1,3 @@
+const fs = require('fs'); let src = fs.readFileSync(__dirname + '/ink.js', 'utf8');
+src = src.replace("await sheet(p, cells", "console.log(JSON.stringify(await p.evaluate(() => { const I = A.ink; return I ? { n: I.L.length, count: I.m.count, vis: I.m.visible, par: !!I.m.parent, off: I.off, live: A.combat.sfx.live.length, first: I.L[0] && { x: I.L[0].x, z: I.L[0].z, r: I.L[0].r, g: I.L[0].g, a: I.L[0].a, t: I.L[0].t, life: String(I.L[0].life) }, S: [...I.S.slice(0, 4)], T: [...I.T.slice(0, 3)], M: [...I.m.instanceMatrix.array.slice(0, 16)].map(v => +v.toFixed(2)), prog: A.renderer.info.programs.filter(q => q.name === 'ShaderMaterial').length } : 'no ink'; })));\n  await sheet(p, cells");
+fs.writeFileSync(__dirname + '/ink_dbg_tmp.js', src); require('./ink_dbg_tmp.js');

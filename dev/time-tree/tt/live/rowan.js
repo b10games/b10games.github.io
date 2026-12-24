@@ -1,0 +1,7 @@
+// the user's own situation: night, the quest says "Ask Elder Rowan"; walk up to him and talk
+if (await ev(() => __app.era.id) !== 'forest') await H.goEra('forest');
+await ev(() => { const A = __app; A.sky.time = 23.2; A.sky.frozen = false; A.town.hour = -1; A.player.rig.root.visible = A.player.rig.tailMesh.visible = true; A.hud.show(true); }); await ticks(p, 5, false);
+const w = await ev(() => { const A = __app, m = A.quests.target(), v = A.town.find('rowan'); const f = [Math.sin(v.faceYaw), Math.cos(v.faceYaw)]; A.player.place(m[0] + f[0] * 2.2, m[1] + f[1] * 2.2, Math.atan2(-f[0], -f[1])); A.cam.snap(A.player.pos, A.player.yaw + Math.PI); return [m.map(q => +q.toFixed(1)), v.inside, v.act, A.quests.stepText('door')]; }); log('marker', JSON.stringify(w)); await ticks(p, 30); await H.snap('rowan0');
+log(await H.prompt()); await H.key('KeyE'); await ticks(p, 20); log('talking to', await ev(() => __app.dialogue.who && __app.dialogue.who.id + ' ' + __app.dialogue.id)); await H.snap('rowan1');
+const seen = []; await H.through([], seen); await ticks(p, 30); log(JSON.stringify(seen).slice(0, 700)); log('quest now:', await ev(() => __app.quests.stepText(__app.quests.tracked()) + ' | ' + JSON.stringify(__app.quests.S.door)));
+await ticks(p, 600, false); log('10 s later Rowan:', await ev(() => { const v = __app.town.find('rowan'); return v.act + ' inside ' + v.inside + ' at ' + v.pos.x.toFixed(0) + ',' + v.pos.z.toFixed(0); }));

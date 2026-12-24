@@ -1,0 +1,10 @@
+// the first shelves of every spire: what stands in the way of a jump from one to the next
+log(await ev(() => { const A = __app, E = A.era, S = [[-520, 520], [-735, 690], [-850, 470], [-615, 355]], near = [], out = [];
+  S.forEach((T, n) => { const L = E.cols.all.filter(c => c.shelf && !c.off && Math.hypot(c.x - T[0], c.z - T[1]) < 28 && c.y1 - c.y0 < 1.3).sort((a, b) => a.y1 - b.y1); out.push('--- spire ' + n + ' (' + L.length + ')');
+    const bad = [];
+    for (let i = -1; i < L.length - 1; i++) { const N = L[i + 1], a0 = Math.atan2(N.x - T[0], N.z - T[1]), c = i < 0 ? { x: N.x + Math.sin(a0) * 6, z: N.z + Math.cos(a0) * 6, r: 0.5, y1: E.groundAt(N.x + Math.sin(a0) * 6, N.z + Math.cos(a0) * 6) } : L[i]; const d = Math.hypot(N.x - c.x, N.z - c.z), hit = new Map();
+      // a jump along the line (and a little to the outside): free from half a metre over the start to over the goal?
+      let ok = false, best = null; for (const o of [0, 0.6, 1.2, 1.8, 2.4]) { let h = null; for (let k = 0; k <= 24 && !h; k++) { const f = k / 24, mx = c.x + (N.x - c.x) * f, mz = c.z + (N.z - c.z) * f, r = Math.hypot(mx - T[0], mz - T[1]), b = Math.sin(f * Math.PI) * o, x = mx + (mx - T[0]) / r * b, z = mz + (mz - T[1]) / r * b, y = c.y1 + (N.y1 + 0.15 - c.y1) * Math.min(1, f * 1.6) + Math.sin(f * Math.PI) * 0.7; E.cols.near(x, z, near); for (const q of near) if (q !== c && q !== N && E.cols.push(q, x, z, 0.36, y + 0.25, y + 1.15)) { h = (q.rim ? 'trunk' : q.bark ? 'root' : q.shelf ? 'shelf' : q.kind) + '@' + f.toFixed(2) + ' r' + (q.r || 0).toFixed(1) + ' y' + (q.y0 - c.y1).toFixed(1) + '..' + (q.y1 - c.y1).toFixed(1); break; } } if (!h) { ok = true; break; } best = best || h; }
+      const s = i + '>' + (i + 1) + ' y ' + (c.y1 - E.groundAt(T[0], T[1])).toFixed(1) + ' up ' + (N.y1 - c.y1).toFixed(1) + ' gap ' + (d - N.r - c.r).toFixed(1) + (ok ? '' : ' BLOCKED ' + best); if (!ok || N.y1 - c.y1 > 2.9 || d - N.r - c.r > 4.4 || i < 1) bad.push(s); }
+    out.push(...bad.slice(0, 9)); });
+  return out.join('\n'); }));

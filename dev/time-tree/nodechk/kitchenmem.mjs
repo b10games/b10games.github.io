@@ -1,0 +1,4 @@
+// how much memory making all the sounds takes (one after another, as the sound worker does it)
+const root = process.argv[2]; const K = await import(root + '/games/time-tree/js/audio/kitchen.js'); let peak = 0, kept = 0, n = 0, made = 0; const t0 = Date.now(); const M = v => Math.round(v / 1048576);
+for (const name of K.NAMES) { const v = K.cook(name, 32000); for (const a of v) { kept += a.byteLength; made += a.length / 32000; } n++; const m = process.memoryUsage(); peak = Math.max(peak, m.rss); if (n % 60 === 0) console.log(n, name, 'rss', M(m.rss), 'arrays', M(m.arrayBuffers), 'peak', M(peak)); }
+const m = process.memoryUsage(); console.log('sounds', n, 'seconds', made.toFixed(0), 'result', M(kept), 'MB | rss', M(m.rss), 'arrays', M(m.arrayBuffers), 'peak', M(peak), '|', Date.now() - t0, 'ms');

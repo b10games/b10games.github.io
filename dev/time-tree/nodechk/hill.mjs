@@ -1,0 +1,4 @@
+// the lone hill in the Amber Fields: its shape, and what already stands near it
+const B = 'file://' + process.argv[2] + '/games/time-tree/js/world/', T = await import(B + 'forest_terrain.js'), { height } = T;
+let best = null; for (let x = -860; x <= -660; x += 4) for (let z = -1060; z <= -860; z += 4) { const h = height(x, z); if (!best || h > best[0]) best = [h, x, z]; } console.log('top', best.map(v => +v.toFixed(1)).join(' '));
+for (const [cx, cz] of [[best[1], best[2]], [-760, -960]]) { console.log('round', cx, cz, height(cx, cz).toFixed(1)); for (const r of [6, 10, 14, 18, 22, 28, 36, 50, 70, 100, 150]) { const L = []; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; L.push((height(cx + Math.cos(a) * r, cz + Math.sin(a) * r) - height(cx, cz)).toFixed(0)); } console.log(String(r).padStart(4), L.map(v => v.padStart(4)).join('')); } }

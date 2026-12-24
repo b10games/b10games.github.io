@@ -1,0 +1,1 @@
+log(JSON.stringify(await ev(() => { const A = __app, c = A.era.cols, out = [], tmp = []; for (const q of c.near(158, 891, tmp)) { if (q.npc) continue; const x = q.x, z = q.z; if (Math.hypot(x - 158, z - 891) < 9 && q.r && q.r < 1) out.push([+x.toFixed(2), +z.toFixed(2), +(q.r || 0).toFixed(2), +(q.y1 - q.y0).toFixed(1)]); } return out; })));

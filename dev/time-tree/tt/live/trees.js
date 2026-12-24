@@ -1,0 +1,3 @@
+// how big is the Time Tree in each age?
+await ev(async () => { for (const id of ['sky', 'city']) if (!__app.eras[id]) await __app.buildEra(id, () => {}); });
+log(await ev(() => ['sky', 'forest', 'city'].map(id => { const E = __app.eras[id], t = E.tree, c = t.crown || []; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const b of c) { const [x, y, z, r] = Array.isArray(b) ? b : [b.x, b.y ?? 0, b.z, b.r]; x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); if (b.y !== undefined || Array.isArray(b)) { y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r); } } return id + ' ' + JSON.stringify({ x: t.x, z: t.z, gy: t.gy, top: t.top, H: t.H, n: c.length, first: c[0], x0, x1, y0, y1, keys: Object.keys(t).slice(0, 30) }); }).join('\n')));

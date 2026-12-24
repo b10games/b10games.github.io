@@ -1,0 +1,2 @@
+// what the boss does during the next seconds: L.secs
+for (let i = 0; i < (L.secs || 12); i += 2) { log(i, JSON.stringify(await ev(() => { const B = __app.boss, C = __app.combat, P = __app.player; return { awake: B.awake, st: B.state, boss: C.boss && C.boss.id, hp: B.hp, d: +Math.hypot(B.pos.x - B.c.x, B.pos.z - B.c.z).toFixed(1), sprig: +Math.hypot(P.pos.x - B.c.x, P.pos.z - B.c.z).toFixed(1), arena: B.arena && B.arena.r, hud: (document.querySelector('#hBoss') || {}).className }; }))); await ticks(p, 120); }

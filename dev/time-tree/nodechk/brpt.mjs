@@ -1,0 +1,2 @@
+const T = await import(process.argv[2] + '/games/time-tree/js/world/sky_terrain.js'); const [ax, az, bx, bz] = T.BRIDGES[+process.argv[3]], L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
+const f = process.argv.slice(4).map(Number); let o = ''; for (let i = 0; i + 1 < f.length; i += 2) o += (ax + ux * f[i] - uz * f[i + 1]).toFixed(2) + ' ' + (az + uz * f[i] + ux * f[i + 1]).toFixed(2) + ' '; console.log(o);

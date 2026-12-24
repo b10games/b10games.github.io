@@ -1,0 +1,2 @@
+// one free picture: L.ve [x, y above ground, z], L.vt [x, y above ground, z], L.vn name, L.vh hour, L.vf fov
+await ev(([e, t, h, f]) => { const A = __app, E = A.era, g = (x, z) => E.groundAt(x, z); A.setTime(h, true); const near = A.player; A.look(e[0], g(e[0], e[2]) + e[1], e[2], t[0], g(t[0], t[2]) + t[1], t[2]); if (f) { A.camera.fov = f; A.camera.updateProjectionMatrix(); } }, [L.ve, L.vt, L.vh || 11, L.vf || 0]); await ticks(p, 40); await H.snap('v1_' + L.vn); await ev(() => { __app.state = 'play'; __app.camera.fov = 55; __app.camera.updateProjectionMatrix(); });

@@ -1,0 +1,18 @@
+// Burdock in a row of poses: node mini/beetle.js <pose,pose|all> (COLS, CW, NIGHT=1, VIEW=front|side|back|34|low|top|face, T=time, TAG)
+const { openArena, sheet } = require('./arena');
+const POSES = { stand: {}, walk: { speed: 3.2, ph: 0.2 }, run: { speed: 8, ph: 0.35 }, hill: { tuck: 1, lid: 1, feel: -0.6, headY: 0 }, open: { open: 1, buzz: 0, h: 0.2 }, float: { open: 1, buzz: 1, air: 1 }, toss: { head: -0.7, pitch: -0.12, brow: 0.6 }, low: { head: 0.55, pitch: 0.14, h: -0.2 }, flip: { kick: 1, feel: 1, lid: 0, over: 1 }, happy: { smile: 1, lid: 0.3, feel: 1 }, sleepy: { lid: 0.7, feel: -0.4 }, sad: { lid: 0.35, brow: -1, feel: -0.9, head: 0.25, smile: 0 }, munch: { munch: 1, head: 0.2 }, climb: { pull: 1, speed: 2.5, ph: 0.6 } };
+const VIEWS = { front: [0, 2.6, 11, 1.9], side: [11, 2.6, 0.3, 1.7], back: [0, 4.4, -11.5, 1.9], '34': [7.2, 3.6, 8.6, 1.7], low: [3.6, 0.9, 7.4, 2.2], top: [0.1, 14, 1.2, 1.4], face: [2.4, 2.4, 6.8, 2.2], b34: [-7, 5, -8, 1.9], seat: [3.4, 4.6, 3.4, 2.6] };
+(async () => {
+  const want = (process.argv[2] || 'all') === 'all' ? Object.keys(POSES) : process.argv[2].split(','), views = (process.env.VIEW || '34').split(',');
+  const { p, errs, close } = await openArena({ w: 900, h: 620, post: !!process.env.POST, q: process.env.Q || 'medium', shadows: true, night: !!process.env.NIGHT });
+  const t0 = Date.now();
+  await p.evaluate(async () => { const { BeetleModel } = await import('/games/time-tree/js/actors/beetle_model.js'); const { U } = await import('/games/time-tree/js/core/engine.js'); window.U = U; const t = performance.now(); A.bu = new BeetleModel(); A.built = performance.now() - t; A.scene.add(A.bu.root); A.def = Object.assign({}, A.bu.a); let n = 0; A.bu.root.traverse(o => { if (o.geometry) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.count || 1); }); A.tris = Math.round(n); A.player.rig.root.visible = !!window.WITH; });
+  const cells = [];
+  for (const id of want) for (const v of views) { const q = VIEWS[v] || VIEWS['34'];
+    const u = await p.evaluate(([o, q, night, tm, ride]) => { const N = A.bu, T = A.THREE; if (night) U.uNight.value = 1; Object.assign(N.a, A.def); for (const k in o) if (k in N.a) N.a[k] = o[k]; Object.assign(N.cur, N.a); N.t = tm; N.blinkT = 9; N.blink = 0; N.ph = o.ph || 0; N.root.rotation.set(0, 0, o.over ? Math.PI : 0); N.root.position.set(0, o.over ? 2.95 : o.air ? 2 : 0, 0); const sp = N.a.speed; for (let i = 0; i < 40; i++) { N.pose(1 / 60); } N.ph = o.ph || 0; N.pose(1e-5); N.root.updateMatrixWorld(true);
+      const R = A.player.rig; R.root.visible = !!ride; if (ride) { const s = N.saddle.getWorldPosition(new T.Vector3()); R.root.position.copy(s); R.root.position.y -= 0.12; R.root.rotation.set(0, 0, 0); R.update(1 / 60, { speed: 0, ground: true, vy: 0, mode: 'ride', turn: 0, ride: { gallop: 0, air: 0, sweep: 0, swim: 0 } }); }
+      const c = A.cam2 || (A.cam2 = new T.PerspectiveCamera(45, 900 / 620, 0.1, 500)), was = A.camera; c.position.set(q[0], q[1] + (o.air ? 1.4 : 0), q[2]); c.lookAt(0, q[3] + (o.air ? 1.4 : 0), 0.4); c.updateMatrixWorld(); A.camera = c; A.scene.updateMatrixWorld(true); A.render(); const u = A.renderer.domElement.toDataURL('image/jpeg', 0.9); A.camera = was; return u; }, [POSES[id] || {}, q, !!process.env.NIGHT, +(process.env.T || 1.3), !!process.env.RIDE]);
+    cells.push({ t: id + ' ' + v, u }); }
+  await sheet(p, cells, 'bee' + (process.env.TAG || '') + '.png', +(process.env.COLS || 3), +(process.env.CW || 420));
+  console.log('cells', cells.length, 'built in', await p.evaluate(() => Math.round(A.built) + ' ms, triangles ' + A.tris), 'errors', errs.length, errs.slice(0, 4)); await close();
+})();

@@ -1,0 +1,7 @@
+// talk to somebody who is on the way somewhere: do they stay?   (L.id, L.hour)
+const id = L.id || 'basil'; await ev(([id, h]) => { const A = __app; A.sky.time = h; A.town.hour = -1; }, [id, L.hour || 10]); await ticks(p, 20);
+// wait until this one walks
+let k = 0; for (; k < 120; k++) { const w = await ev(id => { const v = __app.town.find(id); return !!v.path && v.path.length > 1 && !v.inside; }, id); if (w) break; await ticks(p, 20); }
+const go = await ev(id => { const A = __app, v = A.town.find(id), f = [Math.sin(v.yaw), Math.cos(v.yaw)]; A.player.place(v.pos.x + f[0] * 1.6, v.pos.z + f[1] * 1.6, Math.atan2(-f[0], -f[1])); A.cam.snap(A.player.pos, A.player.yaw + Math.PI); return [v.pos.x, v.pos.z].map(q => +q.toFixed(2)); }, id); await ticks(p, 2);
+const q = () => ev(id => { const A = __app, v = A.town.find(id), P = A.player.pos; return { state: A.state, d: +Math.hypot(v.pos.x - P.x, v.pos.z - P.z).toFixed(2), at: [v.pos.x, v.pos.z].map(q => +q.toFixed(2)), act: v.act, path: v.path ? v.path.length : 0, prompt: document.getElementById('hPrompt').textContent }; }, id);
+log(id, 'walking after', k, '| beside him', JSON.stringify(await q())); await H.key('KeyE'); await ticks(p, 6); log('talking', JSON.stringify(await q())); await ticks(p, 180); log('3 s later', JSON.stringify(await q())); if (L.shot) await H.snap(L.shot); await ticks(p, 300); log('8 s later', JSON.stringify(await q())); await H.key('Escape'); await ticks(p, 10); log('after', JSON.stringify(await q()));

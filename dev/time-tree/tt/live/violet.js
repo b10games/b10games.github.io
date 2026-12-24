@@ -1,0 +1,3 @@
+// what is that violet thing? draw it without one thing after another
+await ev(() => { const A = __app; A.hud.show(false); });
+log(await ev(() => { const A = __app, out = []; A.scene.traverse(o => { if (!o.visible || !o.isMesh && !o.isPoints && !o.isSprite) return; const w = o.getWorldPosition(new (A.camera.position.constructor)()); if (Math.hypot(w.x - 135, w.z - 868) < 30 && w.y > 25) { const c = o.material && (o.material.color || (o.material.uniforms && o.material.uniforms.uCol && o.material.uniforms.uCol.value)); out.push((o.name || o.type) + ' ' + w.toArray().map(q => q.toFixed(1)).join(',') + ' ' + (c && c.getHexString ? c.getHexString() : '') + ' ' + o.geometry.attributes.position.count); } }); return out.slice(0, 80).join('\n'); }));

@@ -1,0 +1,1 @@
+log(await ev(() => { const A = __app, R = A.restore, out = []; for (const c of (R.crystals || R.arias || R.seeds || [])) out.push([c.id, c.pos && [c.pos.x, c.pos.y, c.pos.z].map(v => +v.toFixed(1)), c.got]); return JSON.stringify(out) + ' keys ' + Object.keys(R).join(','); }));

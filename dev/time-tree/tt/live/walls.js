@@ -1,0 +1,12 @@
+// the invisible walls drawn as lines. L.wat = [x, z] middle, L.wr radius (30), L.weye = [x, y above ground, z], L.wto = [x, y above ground, z], L.wn name, L.wf fov; Sprig is left where Sprig is
+const info = await ev(async ([at, R, n, eye, to, fov]) => {
+  const A = __app, E = A.era, T = await import('three'), ps = []; A.sky.time = 11; if (A.__walls) { A.__walls.removeFromParent(); A.__walls.geometry.dispose(); }
+  const { edgeOf } = await import(new URL('./js/world/bark.js', location).href), line = (a, b) => ps.push(...a, ...b); let k = 0;
+  for (const c of E.cols.all) { if (c.off || Math.hypot(c.x - at[0], c.z - at[1]) > R + (c.r || 0)) continue; const g = E.groundAt(at[0], at[1]); const y1 = Math.min(c.y1, g + 60), y0 = Math.max(c.y0, g - 6); if (y0 > y1) continue; k++;
+    if (c.kind === 'cyl') { const N = c.rim ? 72 : 10, P = (i, y) => { const a = i / N * Math.PI * 2, r = c.rim ? edgeOf(c.rim, Math.cos(a), Math.sin(a)) : c.r; return [c.x + Math.cos(a) * r, y, c.z + Math.sin(a) * r]; }; for (let i = 0; i < N; i++) { line(P(i, y1), P(i + 1, y1)); if (!c.rim) { if (i % 5 === 0) line(P(i, y0), P(i, y1)); } } }
+    else { const co = Math.cos(c.rot || 0), si = Math.sin(c.rot || 0), q = (u, v, y) => [c.x + u * co - v * si, y, c.z + u * si + v * co], h = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (let i = 0; i < 4; i++) { const a = h[i], b = h[(i + 1) % 4]; line(q(a[0] * c.hx, a[1] * c.hz, y1), q(b[0] * c.hx, b[1] * c.hz, y1)); line(q(a[0] * c.hx, a[1] * c.hz, y0), q(a[0] * c.hx, a[1] * c.hz, y1)); } } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(ps, 3)); A.__walls = new T.LineSegments(g, new T.LineBasicMaterial({ color: '#ff3030', depthTest: true })); A.__walls.frustumCulled = false; A.scene.add(A.__walls);
+  const gy = (x, z) => E.groundAt(x, z), P = A.player; A.look(eye[0], gy(eye[0], eye[2]) + eye[1], eye[2], to[0], gy(to[0], to[2]) + to[1], to[2]); A.camera.fov = fov; A.camera.updateProjectionMatrix();
+  return { walls: k, sprig: P.pos.toArray().map(v => +v.toFixed(1)), mode: P.mode, over: E.cols.near(P.pos.x, P.pos.z, []).filter(c => E.cols.over(c, P.pos.x, P.pos.z, 0.4)).map(c => [c.kind, +c.r?.toFixed(2), +c.y0.toFixed(1), +c.y1.toFixed(1), c.rim ? 'trunk' : c.bark ? 'root' : c.shelf ? 'shelf' : '']) };
+}, [L.wat, L.wr || 30, L.wn, L.weye, L.wto, L.wf || 55]);
+log(JSON.stringify(info)); await ticks(p, 6); await H.snap('walls_' + (L.wn || 'a')); await ev(() => { __app.state = 'play'; if (__app.__walls) __app.__walls.visible = false; });

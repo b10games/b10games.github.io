@@ -1,0 +1,4 @@
+const root = process.argv[2]; const T = await import(root + '/games/time-tree/js/world/end_terrain.js');
+for (const I of T.ISLES) console.log(I.id, 'middle', T.height(I.x, I.z).toFixed(2), 'rim', [0, 1, 2, 3, 4, 5].map(a => T.rimAt(I, a).toFixed(1)).join(' '), 'steepest', (() => { let m = 0; for (let a = 0; a < 6.28; a += 0.1) for (let d = 0; d < I.r * 1.6; d += 0.5) { const x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d, e = 0.6; m = Math.max(m, Math.hypot(T.height(x + e, z) - T.height(x - e, z), T.height(x, z + e) - T.height(x, z - e)) / 1.2); } return m.toFixed(2); })());
+console.log('court', T.COURT_Y, 'ring gap to court', T.RING.r.map(r => (r - (T.COURT.z + T.COURT.r + 8 - T.RING.z)).toFixed(0)).join(' '));
+for (const id of ['moss', 'kite', 'rain', 'door']) { const I = T.ISLE[id]; console.log(id, 'to ring', (Math.hypot(I.x - T.RING.x, I.z - T.RING.z) - 122 - I.r - I.shore).toFixed(0)); }

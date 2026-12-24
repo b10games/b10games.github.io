@@ -1,0 +1,5 @@
+await ev(() => { const A = __app; A.hud.show(false); });
+const shot = async (n, e, l, f) => { await ev(([e, l, f]) => { const A = __app, g = A.era.groundAt(150, 880); A.state = 'still'; A.camera.fov = f; A.camera.updateProjectionMatrix(); A.look(e[0], g + e[1], e[2], l[0], g + l[1], l[2]); }, [e, l, f]); await ticks(p, 4); await ev(([e, l]) => { const A = __app, g = A.era.groundAt(150, 880); A.camera.position.set(e[0], g + e[1], e[2]); A.camera.lookAt(l[0], g + l[1], l[2]); A.camera.updateMatrixWorld(); if (window.__hideA) A.party.aegis.root.visible = false; A.render(); }, [e, l]); await H.snap(n); };
+await shot('v2a', [146, 3.2, 878], [134, 5.0, 872.5], 40);
+await ev(() => { window.__hideA = true; }); await shot('v2b', [146, 3.2, 878], [134, 5.0, 872.5], 40); await ev(() => { window.__hideA = false; __app.party.aegis.root.visible = true; });
+log(await ev(() => { const P = __app.party; return JSON.stringify({ bird: P.bird.pos.toArray().map(q => +q.toFixed(1)), vis: P.bird.root.visible, wound: __app.threads && __app.threads.list ? __app.threads.list.map(t => t.id + ' ' + (t.x || 0).toFixed(0) + ',' + (t.z || 0).toFixed(0)) : 0 }); }));

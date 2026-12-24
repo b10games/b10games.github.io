@@ -1,0 +1,4 @@
+// the pool's dell: how flat is it now, how far to the nearest pond or stream, and the same for the streams' levels
+const T = await import(process.argv[2] + '/games/time-tree/js/world/sky_terrain.js'); const [x, z] = [-580, -408], y = T.height(x, z), TAU = Math.PI * 2;
+for (const r of [3, 6, 10, 13, 17, 21, 26]) { let lo = 1e9, hi = -1e9; for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, h = T.height(x + Math.cos(a) * r, z + Math.sin(a) * r); lo = Math.min(lo, h); hi = Math.max(hi, h); } console.log('r', r, 'from', (lo - y).toFixed(2), 'to', (hi - y).toFixed(2)); }
+console.log('ponds', T.PONDS.map(p => [p[0], p[1], p[2], +p[3].toFixed(1), Math.round(Math.hypot(x - p[0], z - p[1]) - p[2])]).filter(p => p[4] < 90)); console.log('streams', T.STREAMS.map(s => { let m = 1e9; for (let q = 0; q < s.path.total; q += 2) { const p = s.path.at(q); m = Math.min(m, Math.hypot(p.x - x, p.z - z)); } return [s.id, Math.round(m)]; }).filter(s => s[1] < 120));

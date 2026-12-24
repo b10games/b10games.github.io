@@ -1,0 +1,11 @@
+// A new game after the old one has been in other ages: the old progress must not come back. (node t40_newgame.js)
+const { open, ticks, close } = require('./lib.js');
+(async () => {
+  const save = { v: 1, created: 1, playTime: 9000, era: 'sky', pos: null, yaw: 0, time: 10, hp: 180, maxHp: 180, amber: 777, items: {}, weapon: 'sproutblade', healed: { glade: 1, arena: 1, tree: 1 }, cleared: {}, opened: {}, found: {}, quests: { sprout: { step: 3, done: true }, seeds: { step: 3, done: true }, guardian: { step: 3, done: true }, door: { step: 9, done: true } }, flags: { intro: 1, doorOpen: 1, skyVisited: 1, gloamhorn: 1, bramble: 1 } };
+  const { p, errs } = await open({ query: '?q=low', init: s => { if (!sessionStorage.getItem('t40')) { sessionStorage.setItem('t40', 1); localStorage.setItem('tt_save_v1', s); } }, initArg: JSON.stringify(save) }), H = require('./help')(p, { pre: 'ng_' });
+  await p.evaluate(() => __app.play()); await H.settle(2); const st = () => p.evaluate(() => { const A = __app; return JSON.stringify({ era: A.era.id, amber: A.prog.amber, quests: Object.keys(A.prog.quests), flags: Object.keys(A.prog.flags), healed: Object.keys(A.prog.healed || {}), play: Math.round(A.prog.playTime) }); });
+  console.log('old game   ', await st()); await p.evaluate(async () => { const A = __app; await A.buildEra('city', () => {}); A.switchEra(A.eras.city); }); await ticks(p, 5); await p.evaluate(() => __app.pauseMenu()); await ticks(p, 2);
+  await p.evaluate(() => { const b = [...document.querySelectorAll('#titleMenu button')].find(b => /New Game/.test(b.textContent)); b.click(); b.click(); }); await ticks(p, 10); const a = await st(); console.log('new game   ', a);
+  let bad = 0; for (const id of ['sky', 'city', 'forest']) { await p.evaluate(async id => { const A = __app; A.switchEra(await A.buildEra(id, () => {})); A.state = 'play'; }, id); await ticks(p, 20); const s = await st(), o = JSON.parse(s), ok = o.amber < 100 && !o.flags.includes('gloamhorn') && !o.quests.includes('door') && o.play < 60; if (!ok) bad++; console.log((ok ? 'ok  ' : 'BAD ') + id.padEnd(7), s); }
+  console.log('errors', JSON.stringify(errs()), 'faults', bad); await close(); process.exit(bad || errs().length ? 1 : 0);
+})().catch(async e => { console.log('FAILED', e); try { await close(); } catch {} process.exit(1); });

@@ -1,0 +1,3 @@
+// an ordinary day after the story, in the forest
+await ev(async (h) => { const A = __app, hh = await import('./js/world/heart.js'); if (A.party) A.party.end(true); A.director = null; A.state = 'play'; A.homing = null; delete A.prog.flags.lanternNight; Object.assign(A.prog.flags, { homecoming: 1 }); A.prog.end = Object.assign(A.prog.end || {}, { done: 1 }); for (const q of ['evening', 'lastdoor']) A.prog.quests[q] = { step: 9, done: true }; const E = A.eras.forest; if (A.era !== E) A.switchEra(E); hh.syncHearts(A); A.sky.frozen = false; A.sky.hold = null; A.sky.time = h; A.town.hour = -1; A.player.lock = 0; A.quests.refresh(); }, L.h || 11);
+await ticks(p, 20);

@@ -1,0 +1,2 @@
+// the test save again (after a new game), then load the page
+await ev(s => { localStorage.setItem('tt_save_v1', s); }, require('fs').readFileSync('live_forest.json', 'utf8')); await p.reload(); await p.waitForFunction(() => window.__app && window.__app.ready, null, { timeout: 240000 }); await ev(() => { __app.play(); __app.save = () => {}; __app.prog.flags.homecoming = 1; }); await H.settle(2); log("restored");

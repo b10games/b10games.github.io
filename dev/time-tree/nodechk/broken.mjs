@@ -1,0 +1,1 @@
+const T = await import(process.argv[2] + '/games/time-tree/js/world/sky_terrain.js'); console.log(JSON.stringify(T.BROKEN), JSON.stringify(T.UPDRAFTS[17])); const [ax, az, bx, bz] = T.BROKEN; console.log('ya', T.height(ax, az).toFixed(1), 'yb', T.height(bx, bz).toFixed(1), 'len', Math.hypot(bx - ax, bz - az).toFixed(1));

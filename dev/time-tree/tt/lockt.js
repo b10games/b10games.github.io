@@ -1,0 +1,9 @@
+// The same almost empty page with the browser's own pointer lock on: how many mouse moves arrive by themselves
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1280, height: 720 } }), cdp = await p.context().newCDPSession(p);
+  await p.route('http://localhost:8790/', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><style>html,body{margin:0;height:100%}canvas{position:fixed;inset:0;width:100%;height:100%}</style><canvas id=c></canvas>' })); await p.goto('http://localhost:8790/');
+  await p.evaluate(() => { window.n = 0; window.c2 = 0; addEventListener('mousemove', () => n++); addEventListener('pointermove', e => c2 += e.getCoalescedEvents().length); window.frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); });
+  const heap = async () => (await cdp.send('Runtime.getHeapUsage')).embedderHeapUsedSize / 1048576; const part = async (name) => { await cdp.send('HeapProfiler.collectGarbage'); const a = await heap(), t = Date.now(), r = await p.evaluate(async () => { n = 0; c2 = 0; for (let i = 0; i < 20; i++) await frame(); return [n, c2, !!document.pointerLockElement]; }); console.log(name, '20 frames', Date.now() - t, 'ms, mouse moves', r[0], 'made of', r[1], 'locked', r[2], 'browser heap +' + (await heap() - a).toFixed(1) + ' MB'); };
+  await part('free pointer'); await p.evaluate(() => document.getElementById('c').requestPointerLock().catch(e => console.log(e))); await new Promise(r => setTimeout(r, 1500)); await part('locked'); await part('locked'); await p.evaluate(() => document.exitPointerLock()); await new Promise(r => setTimeout(r, 1500)); await part('free again'); await b.close(); process.exit(0);
+})().catch(e => { console.log('FAILED', e.message); process.exit(1); });

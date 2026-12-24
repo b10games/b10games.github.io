@@ -1,0 +1,8 @@
+// flat, deep, free places for the giant clams round Old Glimmer: node --import R nodechk/clamspots.mjs <root>
+const root = process.argv[2]; const T = await import(root + '/games/time-tree/js/world/forest_terrain.js'); const G = await import(root + '/games/time-tree/js/world/old_glimmer.js'); const LG = G.LG, bed = G.bedAt;
+const near = (x, z) => { let d = 99; for (const h of LG.HOUSES) d = Math.min(d, Math.hypot(x - h.x, z - h.z) - Math.hypot(h.w, h.d) / 2); d = Math.min(d, Math.hypot(x - LG.CHAPEL.x, z - LG.CHAPEL.z) - LG.CHAPEL.r, Math.hypot(x - LG.MILL.x, z - LG.MILL.z) - 4, Math.hypot(x - LG.WHEEL.x, z - LG.WHEEL.z) - 5, Math.hypot(x - LG.SQ.x, z - LG.SQ.z) - 10, Math.hypot(x - LG.BOAT.x, z - LG.BOAT.z) - 4, Math.hypot(x - LG.GARDEN.x, z - LG.GARDEN.z) - 5); return d; };
+const slope = (x, z) => { const r = 1.6, h = bed(x, z); return Math.max(...[[r, 0], [-r, 0], [0, r], [0, -r]].map(([a, b]) => Math.abs(bed(x + a, z + b) - h))); };
+for (const [n, x0, z0, r] of [['west', 748, 590, 14], ['lower', 772, 652, 12], ['chapel', 838, 566, 12], ['garden', 832, 678, 14], ['north', 806, 532, 14], ['south', 806, 706, 14], ['isle', 868, 596, 16], ['isleS', 884, 640, 18]]) {
+  let best = null; for (let i = 0; i < 400; i++) { const a = i * 2.4, q = Math.sqrt(i / 400) * r, x = x0 + Math.cos(a) * q, z = z0 + Math.sin(a) * q, s = slope(x, z), d = near(x, z), dep = T.LAKE_Y - bed(x, z); const v = -s * 6 + Math.min(d, 3) - q * 0.05 + (dep > 9 ? 0 : -5); if (!best || v > best[0]) best = [v, x, z, s, d, dep]; } console.log(n.padEnd(8), best.map(v => v.toFixed(2)).join('  '));
+}
+console.log('isle flank'); for (let x = 852; x <= 900; x += 4) console.log(x, [560, 575, 590, 605, 620, 635, 650].map(z => bed(x, z).toFixed(1)).join('\t'));

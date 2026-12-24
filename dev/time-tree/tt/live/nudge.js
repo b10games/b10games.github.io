@@ -1,0 +1,6 @@
+// everything one can do at the chair: the lantern behind his shoulder, the pile, the old book on the table (L.spots = [[name, x, z]…] seen from the chair)
+for (const [n, x, z] of L.spots || [['lantern', -0.9, -1.0], ['pile', -1.5, 0.5], ['table', 1.6, 0.3], ['front', 0.25, 2.1]]) {
+  await ev(([x, z]) => { const A = __app, H = A.era.morning.orin; if (H.seat) H.standUp(true); if (A.dialogue.on) A.dialogue.close(); const q = H.ch(x, 0, z), s = H.sit; A.state = 'play'; A.player.lock = 0; A.player.place(q.x, q.z, Math.atan2(s.x - q.x, s.z - q.z)); A.cam.snap(A.player.pos, A.player.yaw + Math.PI); }, [x, z]); await ticks(p, 30, true);
+  const pr = await H.prompt(); await H.key('KeyE'); await ticks(p, 40, true); await H.snap('nu_' + n); const st = await ev(() => { const A = __app, D = A.dialogue; return JSON.stringify({ state: A.state, says: D.on ? (D.finishTyping(), D.plain) : null, cap: document.querySelector('#caption').classList.contains('on') ? document.querySelector('#caption').textContent : '', word: A.era.morning.orin.word && A.era.morning.orin.word.text, seat: !!A.era.morning.orin.seat }); });
+  log(n + ' | ' + pr + ' | ' + st); await ticks(p, 120, true); await ev(() => { const A = __app; if (A.dialogue.on) A.dialogue.close(); if (A.journal && A.journal.on) A.journal.close(); });
+}

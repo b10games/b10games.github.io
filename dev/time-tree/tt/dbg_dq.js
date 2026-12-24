@@ -1,0 +1,25 @@
+const { open, ticks, close, OUT } = require('./lib');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const { p, errs } = await open({ query: '?q=low' });
+  await p.evaluate(() => { localStorage.clear(); const a = __app, S = a.prog;
+    S.quests = { sprout: { step: 3, done: true }, seeds: { step: 4, done: true }, guardian: { step: 5, done: true } };
+    S.flags.intro = 1; S.flags.gloamhorn = 1; S.healed.glade = 1; S.healed.arena = 1; S.playTime = 100; S.track = null;
+    a.setTime(10.5, false); a.restore.sync(false); a.boss.sync(); a.play(); });
+  await ticks(p, 30);
+  const r = await p.evaluate(() => { const a = __app, sd = a.restore.seeds.find(s => s.id === 'seed-tree'), P = a.player;
+    const out = { seed: sd ? [sd.pos.x, sd.pos.y, sd.pos.z, sd.got, sd.gone] : null, ground: a.era.groundAt(-61, -81) };
+    P.place(-61, -81, 0); out.placed = [P.pos.x, P.pos.y, P.pos.z];
+    for (let i = 0; i < 30; i++) a.tick(1 / 60);
+    out.after = [P.pos.x, P.pos.y, P.pos.z, P.mode, P.ground]; out.seeds = a.prog.items.timeseed || 0;
+    const sh = a.era.shrines.tree; out.shrine = [sh.x, sh.z, sh.gy, sh.top];
+    const rw = a.town.find('rowan'); out.rowan = [rw.pos.x, rw.pos.z, rw.act];
+    out.cols = a.era.cols.near(-61, -81, []).filter(c => a.era.cols.over(c, -61, -81, 0.2)).map(c => [c.kind, c.y0.toFixed(1), c.y1.toFixed(1), c.noStand ? 'ns' : '']);
+    P.place(sh.x + 4, sh.z, -Math.PI / 2); for (let i = 0; i < 10; i++) a.tick(1 / 60);
+    out.atShrine = [P.pos.x, P.pos.y, P.pos.z]; out.prompt = document.getElementById('hPrompt').textContent;
+    out.talk = (() => { const t = a.town.talkTarget(P.pos, P.yaw); return t ? [t.name, t.pos ? t.pos.x : null, t.pos ? t.pos.z : null] : null; })();
+    return out; });
+  console.log(JSON.stringify(r, null, 1));
+  console.log('errors:', errs());
+  await close();
+})();

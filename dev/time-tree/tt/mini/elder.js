@@ -1,0 +1,24 @@
+// Old Nimbus on flat grass: node mini/elder.js <asleep|awake|stone|ribbon|kids>[,…] (VIEW=top,front,…, COLS, CW, TAG, POST=1, NIGHT=1)
+const { openArena, sheet } = require('./arena');
+const VIEWS = { top: [0.1, 42, 0.5, 0], front: [6, 5, 34, 5], back: [-8, 9, -32, 4], side: [36, 7, 2, 4], left: [-34, 7, 6, 4], hero: [0, 0, 0, 0], head: [0, 0, 0, 0] };
+(async () => {
+  const want = (process.argv[2] || 'asleep').split(','), views = (process.env.VIEW || 'top,front,side,hero').split(',');
+  const { p, errs, close } = await openArena({ w: 900, h: 620, post: !!process.env.POST, q: process.env.Q || 'medium', shadows: true, night: !!process.env.NIGHT });
+  await p.evaluate(async (S) => { const E = await import('/games/time-tree/js/actors/elder.js'), N = await import('/games/time-tree/js/actors/nimbus.js'); window.E = E; window.N = N; A.sky = { night: 0 }; const L = A.scene.children.find(o => o.isDirectionalLight); if (L) { const c = L.shadow.camera; c.left = c.bottom = -40; c.right = c.top = 40; c.far = 120; c.updateProjectionMatrix(); L.shadow.mapSize.set(2048, 2048); } A.cam2 = new A.THREE.PerspectiveCamera(45, 900 / 620, 0.1, 500);
+    A.pic = (e, l) => { const c = A.cam2, was = A.camera; c.position.set(...e); c.lookAt(...l); c.updateMatrixWorld(); A.camera = c; A.render(); A.camera = was; return A.renderer.domElement.toDataURL('image/jpeg', 0.9); }; }, 0);
+  const cells = [], ADDS = process.env.ADD ? JSON.parse(process.env.ADD) : null;
+  if (ADDS) {   // the sleeping pose with some numbers changed, several at once: ADD='[{"tailY":1},{…}]'
+    for (const add of ADDS) { await p.evaluate(async (add) => { if (A.old) { A.old.m.root.visible = false; A.old.puffs.m.visible = false; } if (!window.GP) window.GP = E.Elder.prototype.groundPose; E.Elder.prototype.groundPose = function () { window.GP.call(this); for (const k in add) this.k[k] += add[k]; }; const o = A.old = new E.Elder(A, A.era, { stone: true }); o.place(0, 0, 0, 0); o.update(0.1); A.player.place(26, 15, 0); A.player.update(1 / 60); }, add);
+      for (const v of views) { const q = { top: [6, 30, 0.1, 6, 0, 0], z3: [30, 3.4, 9, 6, 2.6, -0.6], z6: [27, 3.4, 15, 6, 2.6, -0.6], z9: [23, 3.4, 20, 6, 2.6, -0.6] }[v]; const u = await p.evaluate(q => A.pic([q[0], q[1], q[2]], [q[3], q[4], q[5]]), q); cells.push({ t: JSON.stringify(add) + ' ' + v, u }); } }
+    await sheet(p, cells, 'elder' + (process.env.TAG || '') + '.png', +(process.env.COLS || 4), +(process.env.CW || 420)); console.log('cells', cells.length, 'errors', errs.length, errs.slice(0, 3)); await close(); return;
+  }
+  for (const id of want) {
+    await p.evaluate(async (id) => {
+      if (A.old) { A.old.m.root.visible = false; A.old.puffs.m.visible = false; } A.old = null; if (id === 'ribbon') { const n = A.nim = new N.Nimbus(A, A.era, {}); n.m.ribbon(); n.place(0, 0, 0, 0.6); return; }
+      const o = A.old = new E.Elder(A, A.era, { stone: id === 'stone' }); o.place(0, 0, 0, 0); if (id !== 'stone') { o.wakes = id === 'awake' || id === 'kids'; o.settle(o.wakes ? 1 : 0); o.m.ribbon('#d9796c'); } A.player.place(id === 'awake' ? 9 : 16, id === 'awake' ? 17 : 14, Math.atan2(-9, -17)); for (let i = 0; i < 20; i++) { A.player.update(1 / 60); o.update(1 / 60); }
+    }, id);
+    if (id === 'ribbon') { for (const [t, spd] of [['stand', 0], ['fly', 26]]) { const u = await p.evaluate(([spd]) => { const n = A.nim; n.brain = () => { if (spd) { n.air = true; n.flightPose(1 / 60, { spd }); } else { n.air = false; n.groundPose(1 / 60); } }; n.pos.y = spd ? 8 : 0; for (let i = 0; i < 120; i++) n.update(1 / 60); const h = n.m.headWorld(new A.THREE.Vector3()), s = Math.sin(0.6), c = Math.cos(0.6); return A.pic([h.x + c * 4 + s * 3, h.y + 1.2, h.z - s * 4 + c * 3], [h.x, h.y, h.z]); }, [spd]); cells.push({ t: 'ribbon ' + t, u }); } continue; }
+    for (const v of views) { const q = VIEWS[v]; const r = await p.evaluate(([v, q]) => { const o = A.old, h = o.m.headWorld(new A.THREE.Vector3()), P = A.player.pos; let e, l; if (v === 'hero') { const a = Math.atan2(P.x - h.x, P.z - h.z); e = [P.x + Math.sin(a) * 6, P.y + 3, P.z + Math.cos(a) * 6]; l = [h.x, h.y * 0.7, h.z]; } else if (v === 'head') { e = [h.x + 7, h.y + 2, h.z + 9]; l = [h.x, h.y, h.z]; } else { e = [q[0], q[1], q[2]]; l = [0, q[3], 0]; } return { u: A.pic(e, l), s: { head: [h.x, h.y, h.z].map(n => +n.toFixed(1)), bulk: o.bulk().map(b => b.map(n => +n.toFixed(1)).join(' ')) } }; }, [v, q]); cells.push({ t: id + ' ' + v, u: r.u }); if (v === views[0]) console.log(id, 'head', r.s.head.join(' '), '\n  ', r.s.bulk.join(' | ')); }
+  }
+  await sheet(p, cells, 'elder' + (process.env.TAG || '') + '.png', +(process.env.COLS || 4), +(process.env.CW || 420)); console.log('cells', cells.length, 'errors', errs.length, errs.slice(0, 3)); await close();
+})().catch(e => { console.log('FAILED', e.stack || e.message); process.exit(1); });

@@ -1,0 +1,3 @@
+// Sprig at L.at = [x, y, z], looking at L.to = [x, z]: only the normal camera
+const at = L.at, to = L.to; await ev(([at, to, h]) => { const A = __app; A.state = 'play'; A.setTime(h, false); A.player.place(at[0], at[2], Math.atan2(to[0] - at[0], to[1] - at[2]), at[1]); A.cam.snap(A.player.pos, A.player.yaw + Math.PI); }, [at, to, L.h || 13]); await ticks(p, 40); await H.snap(L.n + '_y');
+log(JSON.stringify(await ev(() => { const A = __app, P = A.player.pos, c = A.camera.position; return { P: [P.x, P.y, P.z].map(v => +v.toFixed(1)), cam: [c.x, c.y, c.z].map(v => +v.toFixed(1)), d: +c.distanceTo(P).toFixed(2) }; })));

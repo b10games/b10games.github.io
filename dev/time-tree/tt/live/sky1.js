@@ -1,0 +1,7 @@
+if (await ev(() => !!__app.__hid)) await ev(() => { for (const [c, v] of __app.__hid) c.visible = v; });
+await ev(() => { const A = __app, E = A.era, S = E.scene, sky = A.sky, i0 = S.children.indexOf(E.tree.barkM); const keep = new Set([...S.children.slice(0, i0), sky.dome, sky.sun, sky.sun.target, sky.hemi, ...sky.clouds, A.fx.add.mesh, A.fx.norm.mesh]);
+  for (const k in E.flora.meshes) { const M = E.flora.meshes[k]; keep.add(M.near); if (M.far) keep.add(M.far); } keep.add(E.grass.short); keep.add(E.grass.tall);
+  A.__hid = []; for (const c of S.children) if (!keep.has(c)) { A.__hid.push([c, c.visible]); c.visible = false; } A.hud.show(false); const T = E.T;
+  A.__view = (ex, eh, ez, lx, lh, lz, h, fov = 50) => { A.state = 'still'; A.sky.hold = h; A.sky.apply(); A.camera.fov = fov; A.camera.updateProjectionMatrix(); const ey = T.height(ex, ez), ly = T.height(lx, lz); A.look(ex, (ey < 0 ? 150 : ey) + eh, ez, lx, (ly < 0 ? 150 : ly) + lh, lz); }; });
+const V = [['a', 24, 3.2, -8, -10, 2, -40, 5.2], ['b', 30, 9, 40, -10, 4, -40, 5.8], ['c', -60, 10, 10, -10, 4, -40, 6.6], ['d', -10, 1.6, -28, -10, 1.2, -40, 6.2], ['e', 120, 40, 90, -10, 10, -40, 6.6], ['f', -90, 20, -130, -10, 10, -40, 7.2], ['g', -10, 1.2, -46, -10, 1.0, -40, 5.6], ['h', 300, 120, 200, 0, 0, 0, 6.4]];
+for (const v of V) { await ev(v => __app.__view(...v.slice(1)), v); for (let i = 0; i < 5; i++) await ticks(p, 6); await H.snap('m_' + v[0]); }

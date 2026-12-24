@@ -1,0 +1,8 @@
+// what stands near the old dragon's place, in the forest and in the city: node nodechk/elderspot.mjs <root>
+const R = 'file://' + process.argv[2] + '/games/time-tree/js/', T = await import(R + 'world/forest_terrain.js'), X = -985, Z = -905;
+const near = (n, x, z, r = 110) => { const d = Math.hypot(x - X, z - Z); if (d < r) console.log('  near', n, Math.round(x), Math.round(z), 'd', d.toFixed(0)); };
+for (const k in T.P) near('P.' + k, T.P[k].x, T.P[k].z, 300);
+for (const r of T.ROADS) { const n = r.near(X, Z); if (n) console.log('  road', n.d.toFixed(1)); }
+import fs from 'node:fs'; const src = (f) => fs.readFileSync(process.argv[2] + '/games/time-tree/js/' + f, 'utf8');
+for (const f of ['world/forest_world.js', 'world/forest_layout.js', 'game/chests.js', 'game/critters.js', 'game/spawner.js', 'game/town.js', 'world/city_world.js', 'world/city_layout.js', 'game/city_systems.js', 'game/relays.js', 'game/skyrings.js', 'world/gather_spots.js', 'game/story.js', 'game/city_story.js', 'world/city_places.js', 'world/city_life.js', 'game/deliveries.js', 'game/carriers.js']) { let s; try { s = src(f); } catch { continue; } for (const m of s.matchAll(/(-?\d{3,4}(?:\.\d+)?)\s*,\s*(?:z:\s*)?(-?\d{3,4}(?:\.\d+)?)/g)) { const x = +m[1], z = +m[2], d = Math.hypot(x - X, z - Z); if (d < 130) console.log(' ', f, 'line', s.slice(0, m.index).split('\n').length, x, z, 'd', d.toFixed(0), s.slice(Math.max(0, m.index - 40), m.index + 20).replace(/\s+/g, ' ')); } }
+const h = (x, z) => T.height(x, z); for (const r of [0, 10, 20, 26, 40, 62, 80]) { const L = []; for (let i = 0; i < 8; i++) L.push(h(X + Math.cos(i / 8 * 6.283) * r, Z + Math.sin(i / 8 * 6.283) * r).toFixed(1)); console.log('  forest r', r, L.join(' ')); }

@@ -1,0 +1,12 @@
+// Galewatch in the real game: L.un = list of 'far', 'land', 'near', 'talk', 'scope', 'board', 'house'
+await ev(h => { __app.setTime(h, true); }, L.uh || 11); const G = await ev(() => { const E = __app.era, u = __app.town.find('una'); return { u: u && [u.pos.x, u.pos.y, u.pos.z], ground: E.groundAt(672, -138), hour: __app.sky.time }; }); log(JSON.stringify(G));
+const look = async (n, e, t) => { await ev(([e, t]) => __app.look(...e, ...t), [e, t]); await ticks(p, 40); await H.snap('un_' + n); };
+for (const n of L.un || ['far', 'land', 'near', 'talk', 'scope']) {
+  if (n === 'far') await look(n, [600, 226, -70], [720, 222, -180]);
+  if (n === 'board') await look(n, [674, 219, -121], [682, 216.5, -134]);
+  if (n === 'house') await look(n, [670, 220, -121], [656, 217, -137]);
+  if (n === 'land') { await ev(() => { __app.state = 'play'; __app.player.place(667, -118, 2.6); __app.cam.snap(__app.player.pos, Math.PI + 2.6 + Math.PI); }); await ticks(p, 60, true); await H.snap('un_' + n); }
+  if (n === 'near' || n === 'talk') { await ev(() => { const A = __app, u = A.town.find('una'), a = u.yaw; A.state = 'play'; const x = u.pos.x + Math.sin(a - 1.9) * 1.7, z = u.pos.z + Math.cos(a - 1.9) * 1.7; A.player.place(x, z, a - 1.9 + Math.PI, u.pos.y); A.cam.snap(A.player.pos, a - 1.9 + 0.5); }); await ticks(p, 50, true); log(n, await H.prompt()); await H.snap('un_' + n); if (n === 'talk') { await H.key('KeyE'); await ticks(p, 70, true); log(await ev(() => __app.state + ' ' + (__app.dialogue.plain || ''))); await H.snap('un_talk1'); for (let k = 0; k < 8 && await ev(() => __app.state === 'talk'); k++) { await H.key('KeyE'); await ticks(p, 20); await H.key('KeyE'); await ticks(p, 20); } log(await ev(() => __app.state)); } }
+  if (n === 'scope') { await ev(async () => { const m = await import('./js/game/gale_story.js'); __app.state = 'play'; m.lookThrough(__app); }); for (const t of [30, 150, 330]) { await ticks(p, t === 30 ? 30 : t === 150 ? 120 : 180, true); await H.snap('un_scope' + t); } log(await ev(() => JSON.stringify({ st: __app.state, root: !!__app.player.root, hero: __app.player.rig.root.visible, una: __app.town.find('una').rig.root.visible }))); await ticks(p, 160, true); log(await ev(() => JSON.stringify({ st: __app.state, hero: __app.player.rig.root.visible, una: __app.town.find('una').rig.root.visible }))); }
+}
+await ev(() => { __app.state = 'play'; }); log('ok');

@@ -1,0 +1,5 @@
+const B = 'file://' + process.argv[2] + '/games/time-tree/js/world/', T = await import(B + 'forest_terrain.js'), C = await import(B + 'city_terrain.js'), { height, regionName } = T;
+console.log('forest map of heights round the Roost\'s spot (-985, -905), 20 m cells; x from -1125 to -845');
+for (let z = -1045; z <= -765; z += 20) { let s = String(z).padStart(6) + ' '; for (let x = -1125; x <= -845; x += 20) s += String(Math.round(height(x, z))).padStart(4); console.log(s); }
+console.log(regionName(-985, -905), C.regionName(-985, -905), C.height(-985, -905).toFixed(1), 'blocks x', [-1090, -990, -890], 'z', [-1010, -910, -810]);
+let best = []; for (let x = -1125; x <= -845; x += 5) for (let z = -1045; z <= -765; z += 5) { const h = height(x, z); let lo = 1e9, hi = -1e9; for (let i = 0; i < 12; i++) for (const r of [8, 14, 20]) { const a = i / 12 * 6.283, q = height(x + Math.cos(a) * r, z + Math.sin(a) * r); lo = Math.min(lo, q); hi = Math.max(hi, q); } best.push([Math.max(hi - h, h - lo), x, z, h]); } best.sort((a, b) => a[0] - b[0]); console.log(best.slice(0, 12).map(b => b.map(v => v.toFixed(1)).join(' ')).join('\n'));

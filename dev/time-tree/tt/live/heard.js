@@ -1,0 +1,1 @@
+log(await ev(() => { const L = (window.__ears || []).splice(0), m = {}; for (const [, n, ok] of L) { const k = n + (ok ? '' : '(!)'); m[k] = (m[k] || 0) + 1; } return Object.entries(m).map(([k, v]) => k + (v > 1 ? ' x' + v : '')).join(', '); }));

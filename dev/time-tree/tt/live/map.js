@@ -1,0 +1,3 @@
+// the map of the last age: L.day
+await ev(async ([d]) => { const A = __app; A.prog.end.days = d; A.prog.flags.nextMorning = 1; const E = await A.buildEra('end', () => {}); if (A.era !== E) A.switchEra(E); else E.activate(); A.sky.time = 10; const s = E.portal.stand; A.player.place(s.x, s.z - 3, 2.4); A.cam.snap(A.player.pos, 0); A.state = 'play'; }, [L.day ?? 5]);
+await ticks(p, 30, true); await ev(() => { for (const id of ['evening', 'door', 'tree', 'court', 'moss', 'kite', 'rain']) __app.prog.found[id] = 1; }); await H.key('KeyM'); await ticks(p, 40, true); await sleep(500); await p.screenshot({ path: 'out/lv_f_map.png' }); log(await ev(() => __app.state)); await H.key('KeyM'); await ticks(p, 10, true); log(await ev(() => __app.state));

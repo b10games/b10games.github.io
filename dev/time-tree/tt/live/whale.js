@@ -1,0 +1,4 @@
+// the whale: up, over, down again
+if (await ev(() => __app.era.id) !== 'end') { await ev(async () => { const A = __app; A.switchEra(await A.buildEra('end', () => {})); }); }
+const P = await ev(([h]) => { const A = __app, M = A.era.morning, W = M.wh; A.prog.end.days = 12; A.sky.hold = null; A.sky.time = h; A.sky.frozen = true; A.player.place(14, 296, 0); A.state = 'still'; A.hud.show(false); W.t = 98; W.next = 97; M.update(0.001, A.camera, A.player.pos); A.camera.fov = 34; A.camera.updateProjectionMatrix(); const l = Math.hypot(W.x, W.z); A.look(16, 2.4, 292, W.x, 14, W.z); return [W.x, W.z, W.a, W.up].map(v => +v.toFixed(2)); }, [L.h ?? 9]);
+log('whale at ' + P); let t = 0; for (const x of [0.9, 1.9, 2.9, 3.7, 4.6, 5.5, 6.2, 7.2]) { await ticks(p, Math.round((x - t) * 60), true); t = x; await H.snap('wh' + Math.round(x * 10)); } await ev(() => { __app.sky.frozen = false; __app.state = 'play'; __app.hud.show(true); });

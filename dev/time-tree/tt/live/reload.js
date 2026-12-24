@@ -1,0 +1,1 @@
+await p.reload(); await p.waitForFunction(() => window.__app && window.__app.ready, null, { timeout: 240000 }); await ev(() => { __app.play(); __app.save = () => {}; __app.prog.flags.homecoming = 1; }); await H.settle(2); log("reloaded");

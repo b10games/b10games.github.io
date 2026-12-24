@@ -1,0 +1,2 @@
+const T = await import(process.argv[2] + '/games/time-tree/js/world/sky_terrain.js'); const H = T.BYID.hollows, c = T.UPDRAFTS[9], a = Math.atan2(c[1] - H.z, c[0] - H.x), r = T.rimAt(H, a) * 0.88, x = H.x + Math.cos(a) * r, z = H.z + Math.sin(a) * r;
+console.log('edge', x.toFixed(1), z.toFixed(1), 'height', T.height(x, z).toFixed(1), 'column', c.join(' '), 'apart', Math.hypot(x - c[0], z - c[1]).toFixed(1), 'landing from Glimstone (-553,-283) apart', Math.hypot(-553 - c[0], -283 - c[1]).toFixed(1));

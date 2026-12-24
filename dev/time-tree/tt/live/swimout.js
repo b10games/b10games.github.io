@@ -1,0 +1,4 @@
+// Swim to the river's edge and try to climb out: L.sw = [[x, z, yaw, seconds]…]
+const r = await ev(async (LL) => { const L = LL.s, L0 = LL.on; const A = window.__app, P = A.player, out = []; A.state = 'play'; if (A.director) A.director = null;
+  for (const [x, z, yaw, s] of L) { const w = A.era.waterAt(x, z); P.place(x, z, yaw, w - 0.72); P.mode = 'swim'; P.st = P.maxSt; A.cam.yaw = yaw + Math.PI; A.cam.snap(P.pos, yaw + Math.PI); A.key('KeyW', true); let t = 0, done = -1; for (; t < s; t += 1 / 60) { A.tick(1 / 60); if (P.mode === 'ground' && P.pos.y > w - 0.3) { done = t; if (t > 0.5 && !L0) break; } } A.key('KeyW', false); out.push([x, z, +yaw.toFixed(2), 'water ' + w.toFixed(1), P.mode, P.pos.x.toFixed(1), P.pos.y.toFixed(1), P.pos.z.toFixed(1), done >= 0 ? 'OUT after ' + done.toFixed(1) : 'NOT OUT']); } return out; }, { s: L.sw, on: L.swon });
+for (const q of r) log(q.join(' '));

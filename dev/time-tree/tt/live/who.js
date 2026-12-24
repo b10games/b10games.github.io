@@ -1,0 +1,1 @@
+log(await ev(() => { const E = __app.era, L = []; const d = E.drafts || []; return { drafts: d.length, on: E.T.DRAFT_ON, upd: E.T.UPDRAFTS.map(u => u.map(v => Math.round(v)).join(',')), runs: Object.keys(E).join(' ') }; }));
