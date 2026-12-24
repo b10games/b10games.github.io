@@ -103,11 +103,17 @@ The five Aria Crystals: Lio's, the one on the Temple dome, one deep in the Cryst
 Brute of the Old Rookery and one in the eye of the storm.
 
 **Finding the way.** The marker of a quest in the Sky Isles does not point across the open sky. It leads Sprig there
-one step at a time and says what the step is: *Bridge*, *Stepping stone*, *Rising air*, *Up*, *Glide*, *Jump off here*.
+one step at a time and says what the step is: *Bridge*, *Stepping stone*, *Rising air*, *Up*, *Glide*, *Jump off here*,
+and *Catch your breath* before a long flight that a tired Sprig would not get through. The map draws the whole way as
+a dotted line, with a badge where the air rises. Whoever falls into the clouds is put back with a fresh breath.
 Everything the story needs can be reached on foot and with the leaf, with an ordinary Sprig's stamina, and there is
 always a way home. Which flights are possible is worked out beforehand by `node tools/skyways.mjs` (run it again after
 moving an island, a stone or a column of rising air; `--check` tells whether that has been forgotten), and the way
 itself is found while playing (`js/game/sky_guide.js`).
+
+**Bridges.** A rope bridge is level over the grass at both ends and one smooth slope in between, with a railing on each
+side, so W alone takes Sprig across. The bridge from Sunfield up to the Rook Gate broke long ago (it was far too steep
+for anybody's knees): its two ends still hang there, and the air that rises out of the gap carries Sprig up instead.
 
 Creatures of the sky Gloom (in 15 camps):
 - **Stormling**: a little thundercloud. It marks the ground under Sprig with a ring of light, then strikes it

@@ -200,20 +200,22 @@ export function buildBridges(scene, cols) {
   const planks = [], ropes = [], posts = [], R = rng(9), out = [];
   for (const [ax, az, bx, bz, ia, ib] of T.BRIDGES) {
     const ya = gyAt(ax, az), yb = gyAt(bx, bz), L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L, px = -dz, pz = dx;
-    const sag = L * 0.045, rot = Math.atan2(dx, dz);
-    const yAt = (t) => ya + (yb - ya) * t - sag * 4 * t * (1 - t);
+    // level over the grass at both ends, and hanging a little in between (a steep one hangs less)
+    const E0 = Math.min(4.2, L * 0.2), sag = Math.max(0.3, L * 0.045 - Math.abs(yb - ya) * 0.05), rot = Math.atan2(dx, dz);
+    const yAt = (t) => { const k = Math.max(0, Math.min(1, (t * L - E0) / (L - 2 * E0))); return ya + 0.03 + (yb - ya) * k - sag * 4 * k * (1 - k); };
     const n = Math.round(L / 0.82);
     for (let i = 0; i <= n; i++) {
       const t = i / n, x = ax + dx * L * t, z = az + dz * L * t, y = yAt(t);
       const g = new THREE.BoxGeometry(2.7 + (R() - 0.5) * 0.3, 0.14, 0.62); g.rotateY(rot + (R() - 0.5) * 0.06); g.translate(x, y - 0.07, z);
       planks.push(tint(g, new THREE.Color('#a87a52').multiplyScalar(0.8 + R() * 0.35)));
     }
-    // walkable pieces (the deck), with low rope sides you can still jump over
-    const seg = Math.max(2, Math.round(L / 2.4));
+    // walkable pieces (the deck: each slopes the way the bridge does, so that nobody has to jump up it like a stair), with
+    // low rope sides you can still jump over
+    const seg = Math.max(4, 2 + Math.round((L - 2 * E0) / 2.4)), tAt = i => (i <= 0 ? 0 : i >= seg ? 1 : (E0 + (L - 2 * E0) * (i - 1) / (seg - 2)) / L);
     for (let i = 0; i < seg; i++) {
-      const t0 = i / seg, t1 = (i + 1) / seg, tm = (t0 + t1) / 2, x = ax + dx * L * tm, z = az + dz * L * tm, y = Math.max(yAt(t0), yAt(t1)) - 0.02;
-      cols.box(x, z, 1.4, L / seg * 0.5 + 0.05, rot, y - 0.6, y, { bridge: true });
-      for (const sd of [-1, 1]) cols.box(x + px * sd * 1.55, z + pz * sd * 1.55, 0.12, L / seg * 0.5 + 0.05, rot, y - 0.4, y + 1.15, { noStand: true, noCam: true });
+      const t0 = tAt(i), t1 = tAt(i + 1), tm = (t0 + t1) / 2, hl = (t1 - t0) * L / 2 + 0.05, x = ax + dx * L * tm, z = az + dz * L * tm, h0 = yAt(t0), h1 = yAt(t1), y = (h0 + h1) / 2, k = (h1 - h0) / ((t1 - t0) * L);
+      cols.box(x, z, 1.4, hl, -rot, Math.min(h0, h1) - 0.6, y, { bridge: true, sx: k * dx, sz: k * dz });
+      for (const sd of [-1, 1]) cols.box(x + px * sd * 1.55, z + pz * sd * 1.55, 0.12, hl, -rot, Math.min(h0, h1) - 0.4, Math.max(h0, h1) + 1.15, { noStand: true, noCam: true });
     }
     // the rope rails, hanging ropes down to the planks, and a pair of posts at each end
     for (const sd of [-1, 1]) {
@@ -226,6 +228,29 @@ export function buildBridges(scene, cols) {
       }
     }
     out.push({ ax, az, bx, bz, ya, yb, ia, ib, L });
+  }
+  // the bridge that broke: a stub at each end to jump off from, and the rest of it hanging down on what is left of the ropes
+  for (const [x0, z0, x1, z1] of T.BROKEN) for (const [ax, az, bx, bz, hang] of [[x0, z0, x1, z1, 10], [x1, z1, x0, z0, 25]]) {
+    const ya = gyAt(ax, az), L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L, px = -dz, pz = dx, rot = Math.atan2(dx, dz), S0 = 5.2, bend = 1.3, quarter = bend * Math.PI / 2;
+    // s metres along it -> [how far out, how far down, how steep]
+    const at2 = s => { if (s < S0) return [s, s * 0.05, 0.05]; const u = s - S0, a = Math.min(u / bend, Math.PI / 2 - 0.06); return [S0 + bend * Math.sin(a), S0 * 0.05 + bend * (1 - Math.cos(a)) + Math.max(0, u - quarter), a]; };
+    for (let s = 0; s < S0 + hang; s += 0.82) {
+      const gone = s > S0 + 1 && R() < 0.3; if (gone) continue; const [o, d, a] = at2(s), loose = s > S0 ? (R() - 0.5) * 0.5 : 0;
+      const g = new THREE.BoxGeometry(2.7 + (R() - 0.5) * 0.3, 0.14, 0.62); g.rotateZ(loose * 0.6); g.rotateX(a + (s > S0 ? (R() - 0.5) * 0.7 : 0)); g.rotateY(rot + (R() - 0.5) * 0.06); g.translate(ax + dx * o, ya - d - 0.07, az + dz * o);
+      planks.push(tint(g, new THREE.Color('#98704c').multiplyScalar(0.75 + R() * 0.35)));
+    }
+    cols.box(ax + dx * S0 / 2, az + dz * S0 / 2, 1.4, S0 / 2 + 0.2, -rot, ya - 0.9, ya - S0 * 0.025, { bridge: true });
+    for (const sd of [-1, 1]) {
+      const end = S0 + hang * (sd > 0 ? 1 : 0.72) + 1.2, line = []; for (let s = 0; s <= end; s += 0.7) { const [o, d] = at2(s), w = 1.32 + Math.sin(s * 0.9 + sd) * 0.05; line.push([ax + dx * o + px * sd * w, ya - d + 0.02, az + dz * o + pz * sd * w, 0.06]); } ropes.push(tubeGeo(line, 4));
+      // the rail, cut through: from the post out over the edge and down
+      const cut = 5 + R() * 5, rail = []; for (let i = 0; i <= 12; i++) { const s = i / 12 * cut, u = Math.max(0, s - 1.2); rail.push([ax + dx * Math.min(s, 2.2 + u * 0.35) + px * sd * (1.5 + u * 0.02), ya + 1.15 - u * u * 0.16, az + dz * Math.min(s, 2.2 + u * 0.35) + pz * sd * (1.5 + u * 0.02), 0.07]); } ropes.push(tubeGeo(rail, 4));
+      const x = ax + px * sd * 1.55 - dx * 0.3, z = az + pz * sd * 1.55 - dz * 0.3, g = cyl(0.22, 0.3, 2.6, 8); g.rotateZ(sd * 0.06 + (R() - 0.5) * 0.1); posts.push(at(g, x, ya + 0.6, z)); cols.cyl(x, z, 0.32, ya - 2, ya + 1.9);
+    }
+    // an arrow on a crooked post: up!
+    if (hang < 20) {
+      const s = new THREE.Shape([[-0.17, -0.55], [0.17, -0.55], [0.17, 0.12], [0.42, 0.12], [0, 0.62], [-0.42, 0.12], [-0.17, 0.12]].map(p => new THREE.Vector2(...p))), g = new THREE.ExtrudeGeometry(s, { depth: 0.09, bevelEnabled: false }); g.rotateZ(-0.13); g.translate(0, 2.05, 0.09); g.rotateY(rot + Math.PI);
+      const x = ax + px * 3.4 - dx * 1.5, z = az + pz * 3.4 - dz * 1.5, y = gyAt(x, z), q = g.index ? g.toNonIndexed() : g; q.translate(x, y, z); planks.push(tint(q, '#ffd98a')); const k = cyl(0.09, 0.12, 2.9, 7); k.rotateZ(0.05); posts.push(at(k, x, y + 1.1, z)); cols.cyl(x, z, 0.2, y - 1, y + 2.4);
+    }
   }
   add(scene, merge(planks), worldMat({ vc: true, wrap: 0.4 }), 0, 0, 0);
   add(scene, merge(ropes.map(g => tint(g, '#d9c08e'))), worldMat({ vc: true, wrap: 0.5 }), 0, 0, 0, false);
@@ -295,7 +320,7 @@ export function buildAerie(scene, cols, fx) {
     for (const sx of [-1.5, 1.5]) for (const sz of [-0.6, 0.6]) { const p = cyl(0.07, 0.07, 2.6, 6); p.translate(sx, 1.3, sz); p.rotateY(ry); p.translate(lx, 0, lz); wood.push(p); }
     for (let s = 0; s < 5; s++) { const g = new THREE.BoxGeometry(0.72, 0.08, 1.9); g.rotateX(-0.25); g.translate(-1.44 + s * 0.72, 2.65, 0); g.rotateY(ry); g.translate(lx, 0, lz); cloth.push(tint(g, s % 2 ? '#fff4e0' : ROOFS[i])); }
     for (let k = 0; k < 4; k++) { const g = new THREE.SphereGeometry(0.16, 6, 5); g.translate(-1 + k * 0.6, 1.12, 0.1); g.rotateY(ry); g.translate(lx, 0, lz); cloth.push(tint(g, k % 2 ? '#ff5a4a' : '#ffd24a')); }
-    cols.box(cx + lx, cz + lz, 1.7, 0.8, ry, plazaY - 1, plazaY + 1.05);
+    cols.box(cx + lx, cz + lz, 1.7, 0.8, -ry, plazaY - 1, plazaY + 1.05);
     // (the seller stands behind the counter, a customer in front of it)
     stalls.push({ x: cx + Math.cos(a) * 17.3, z: cz + Math.sin(a) * 17.3, ry, front: { x: cx + Math.cos(a) * 13.4, z: cz + Math.sin(a) * 13.4, ry: ry + Math.PI } });
   }
@@ -321,7 +346,7 @@ export function buildAerie(scene, cols, fx) {
   { const a = Math.atan2(0 - cz, 0 - cx), rim = T.rimAt(I, a), x0 = cx + Math.cos(a) * (rim - 6), z0 = cz + Math.sin(a) * (rim - 6), gy = gyAt(x0, z0) + 0.1, ry = Math.atan2(Math.cos(a), Math.sin(a));
     const deck = new THREE.BoxGeometry(5, 0.35, 16); deck.translate(0, 0, 6); deck.rotateY(ry); deck.translate(x0 - cx, gy - plazaY, z0 - cz); wood.push(deck);
     for (let k = 0; k < 6; k++) { const p = cyl(0.18, 0.18, 6, 6); p.translate(k % 2 ? 2.2 : -2.2, -2.8, Math.floor(k / 2) * 6); p.rotateY(ry); p.translate(x0 - cx, gy - plazaY, z0 - cz); wood.push(p); }
-    cols.box(x0 + Math.cos(a) * 6, z0 + Math.sin(a) * 6, 2.5, 8, ry, gy - 1, gy + 0.17, { bridge: true });
+    cols.box(x0 + Math.cos(a) * 6, z0 + Math.sin(a) * 6, 2.5, 8, -ry, gy - 1, gy + 0.17, { bridge: true });
     dock = { x: x0, z: z0, a, gy, ry, tip: { x: x0 + Math.cos(a) * 11, z: z0 + Math.sin(a) * 11, ry } };
     for (let k = 0; k < 3; k++) {
       const kite = new THREE.Group(); scene.add(kite);

@@ -35,7 +35,7 @@ export class Colliders {
     const [lx, lz] = this.local(c, x, z); return Math.abs(lx) < c.hx + m && Math.abs(lz) < c.hz + m;
   }
   // the height of the top at (x, z)
-  topAt(c, x, z) { if (c.sx === undefined) return c.y1; const m = Math.hypot(c.sx, c.sz) * (c.r + 0.5), h = c.sx * (x - c.x) + c.sz * (z - c.z); return c.y1 + Math.max(-m, Math.min(m, h)); }
+  topAt(c, x, z) { if (c.sx === undefined) return c.y1; const m = Math.hypot(c.sx, c.sz) * (c.R + 0.5), h = c.sx * (x - c.x) + c.sz * (z - c.z); return c.y1 + Math.max(-m, Math.min(m, h)); }
   // push a circle (radius r, standing from y0 to y1) out of a shape; returns the push or null
   push(c, x, z, r, y0, y1) {
     if (y1 <= c.y0 || y0 >= (c.sx === undefined ? c.y1 : this.topAt(c, x, z)) - 0.05) return null;

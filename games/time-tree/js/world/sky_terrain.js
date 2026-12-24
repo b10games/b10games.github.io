@@ -35,12 +35,12 @@ export const ISLANDS = [
   L('rookery', -1050, 130, 112, 232, { amp: 8, look: 'ruin', region: 'rookery', depth: 1 }),
   L('roost', -985, -905, 88, 372, { amp: 5, peak: [24, 0.8, 6, 10], look: 'roost', region: 'roost', depth: 1.3 }),
   // islets on the way between the big islands (rope bridges and gliding stops)
-  L('waystone', 285, 70, 36, 168, { amp: 1.5, look: 'meadow', region: 'skyroad' }),
+  L('waystone', 285, 70, 36, 174, { amp: 1.5, look: 'meadow', region: 'skyroad' }),
   L('hearthrock', -282, 128, 32, 141, { amp: 1.5, look: 'meadow', region: 'skyroad' }),
   L('windstep', 128, -405, 40, 262, { amp: 2, look: 'temple', region: 'skyroad' }),
   L('glimstone', -420, -170, 30, 124, { amp: 2, look: 'crystal', region: 'skyroad' }),
-  L('pearl', 690, 300, 30, 178, { amp: 1.5, look: 'orchard', region: 'skyroad' }),
-  L('rookgate', -860, 175, 34, 196, { amp: 2, look: 'ruin', region: 'skyroad' }),
+  L('pearl', 690, 300, 30, 172, { amp: 1.5, look: 'orchard', region: 'skyroad' }),
+  L('rookgate', -860, 175, 34, 204, { amp: 2, look: 'ruin', region: 'skyroad' }),
   // little islands for the windharps
   L('harpdawn', 238, -175, 26, 196, { amp: 1, look: 'harp', region: 'harpdawn' }),
   L('harpsun', -360, 520, 26, 136, { amp: 1, look: 'harp', region: 'harpsun' }),
@@ -62,8 +62,10 @@ export const ISLANDS = [
 export const HOPS = [['cascade', 'cascade2'], ['sunfield', 'harpsun'], ['hollows', 'harpglass'], ['orchard', 'harpgold']];
 // rope bridges between islands: [from, to] (each end stands a few metres in on the grass)
 const BRIDGE_PAIRS = [['heart', 'waystone'], ['waystone', 'aerie'], ['heart', 'hearthrock'], ['hearthrock', 'sunfield'], ['heart', 'cascade'],
-  ['aerie', 'pearl'], ['pearl', 'orchard'], ['sunfield', 'rookgate'], ['rookgate', 'rookery']];
+  ['aerie', 'pearl'], ['pearl', 'orchard'], ['rookgate', 'rookery']];
 export const BRIDGES = [];
+// a bridge that broke long ago (it would have been as steep as a ladder): only its two ends still hang there
+export const BROKEN = [];
 // an island that is only scenery (far off, beyond where Sprig can go): the same shapes, not in the lookup grid
 export function sceneryIsland(id, x, z, r, y, o = {}) { const I = L(id, x, z, r, y, o); seedIsland(I); I.rmax = I.r * 1.26; I.D = I.r * I.depth + 26; return I; }
 // rising air: [x, z, radius, top height] (gliding in it lifts you)
@@ -82,7 +84,8 @@ export const UPDRAFTS = [
   [172, -551, 9, 440],      // the Temple's south edge -> high over the golden dome
   [-384, -150, 9, 262],     // Glimstone -> home to Heartspring
   [683, -169, 9, 330],      // Galewatch -> the Storm Harp
-  [763, -333, 9, 330]       // the Storm Harp -> Stormcrown (choked while the storm still throws everybody back)
+  [763, -333, 9, 330],      // the Storm Harp -> Stormcrown (choked while the storm still throws everybody back)
+  [-809.5, 191.5, 9, 290]   // where the bridge to the Rook Gate broke: up to it, or straight on to the Old Rookery
 ];
 export const STAIR = [9, 10, 11, 12], STORMY = [16];
 // the golden dome of the temple: a place to land that is no island [x, z, radius, height of its top]
@@ -124,6 +127,7 @@ for (const [a, b] of BRIDGE_PAIRS) {
   const A = BY[a], B = BY[b], [ax, az] = edgeToward(A, B.x, B.z, 4), [bx, bz] = edgeToward(B, A.x, A.z, 4);
   BRIDGES.push([ax, az, bx, bz, a, b]);
 }
+{ const A = BY.sunfield, B = BY.rookgate, [ax, az] = edgeToward(A, B.x, B.z, 4), [bx, bz] = edgeToward(B, A.x, A.z, 4); BROKEN.push([ax, az, bx, bz, 'sunfield', 'rookgate']); }
 for (const I of ISLANDS) {
   I.rmax = I.r * 1.26;
   I.D = I.r * I.depth + (I.small ? 4 : 26);
@@ -274,7 +278,7 @@ function pathAt(I, x, z) {
   return smooth(3.4, 1.6, best + N5(x / 5, z / 5) * 0.6);
 }
 // the bridges' ends get a path to the island's middle
-for (const [ax, az, bx, bz] of BRIDGES) {
+for (const [ax, az, bx, bz] of [...BRIDGES, ...BROKEN]) {
   for (const [x, z] of [[ax, az], [bx, bz]]) { const h = islandAt(x, z); if (h && !h.I.small && h.I.r > 45) addPath(h.I.id, [[x, z], [h.I.x * 0.7 + x * 0.3, h.I.z * 0.7 + z * 0.3], [h.I.x, h.I.z]]); }
 }
 

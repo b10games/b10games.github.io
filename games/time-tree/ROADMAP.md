@@ -59,8 +59,9 @@ Done:
       isles). Rivers that run off the edges, bridges, updrafts to glide on, a storm that never ends, crystal caves.
       Fall off an island and you come back where you last stood, with a little less health.
 - [x] The way from isle to isle: the quest marker leads over bridges and stepping stones, into rising air and down again
-      (and says which), and everything in the story can be reached. Four places could not, at first: the golden dome,
-      the Golden Harp, the Storm Harp and Stormcrown
+      (and says which), the map draws the way, and everything in the story can be reached. Five places could not, at
+      first: the golden dome, the Golden Harp, the Storm Harp, Stormcrown and the Rook Gate
+- [x] Rope bridges that can simply be walked: they were invisible stairs with their railings across
 - [x] Galewatch, the lookout on the way to the storm, with Una, her telescope and her drawings
 - [x] Each age keeps its own map (with its own fog of war), its own sky and light, music and wind
 - [x] The game saves which age you are in and starts there again

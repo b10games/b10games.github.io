@@ -17,8 +17,8 @@ for (const [a, b] of T.HOPS) {
 }
 // (the easy ways first: bridges, rising air close by, short flights)
 const far = st => Math.max(0, st - 55) * 4;
-for (const [a, i, b, m, st, x0, z0, x1, z1] of AIR) add(a, b, 'air', 90 + st * 1.3 + far(st) + Math.hypot(x0 - T.UPDRAFTS[i][0], z0 - T.UPDRAFTS[i][1]) * 0.8 + (m < 10 ? 60 : 0), { i, m, x0, z0, x1, z1 });
-for (const [a, b, m, st, x0, z0, x1, z1] of GLIDES) add(a, b, 'glide', 70 + st * 1.6 + far(st) + (m < 8 ? 80 : 0), { m, x0, z0, x1, z1 });
+for (const [a, i, b, m, st, x0, z0, x1, z1] of AIR) add(a, b, 'air', 90 + st * 1.3 + far(st) + Math.hypot(x0 - T.UPDRAFTS[i][0], z0 - T.UPDRAFTS[i][1]) * 0.8 + (m < 10 ? 60 : 0), { i, m, st, x0, z0, x1, z1 });
+for (const [a, b, m, st, x0, z0, x1, z1] of GLIDES) add(a, b, 'glide', 70 + st * 1.6 + far(st) + (m < 8 ? 80 : 0), { m, st, x0, z0, x1, z1 });
 
 export class SkyGuide {
   constructor(app, era) { this.app = app; this.E = era; this.reset(); }
@@ -57,7 +57,8 @@ export class SkyGuide {
     if (!t || P.forceMode === 'dragon' || P.mode === 'ko') return t;
     const goal = this.nodeOf(t[0], t[1], t[2]); if (!goal) return t;
     let h = P.ground ? T.islandAt(p.x, p.z) : null; if (h && h.I.small && Math.abs(p.y - T.height(p.x, p.z)) > 1.6) h = null;      // (on a bridge over a stone)
-    const here = !P.ground ? null : p.y > DY - 5 && Math.hypot(p.x - DX, p.z - DZ) < DR + 1 ? 'dome' : h ? h.I.id : null;
+    if (!P.ground && P.mode !== 'glide' && this.at) { const k = T.islandAt(p.x, p.z); if (k && k.I.id === this.at && p.y - T.height(p.x, p.z) < 5) h = k; }      // (a hop on his own isle is not a flight)
+    const here = !P.ground && !h ? null : p.y > DY - 5 && Math.hypot(p.x - DX, p.z - DZ) < DR + 1 ? 'dome' : h ? h.I.id : null;
     if (here) { this.at = here; this.over = false; } else if (!this.at) this.at = this.nodeOf(p.x, p.z, p.y);
     if (!this.at) return t;
     // think again when he has come to another isle, when the quest's place has moved, and now and then
@@ -65,9 +66,12 @@ export class SkyGuide {
     if (!this.plan || !this.plan.length) return t;
     return this[this.plan[0].kind](this.plan[0], p, P, !!here);
   }
+  // first to the middle of its near end, a little in front of the posts, and from there to the other side
   bridge(e, p, P, here) {
-    const near = Math.hypot(p.x - e.x0, p.z - e.z0); if (near < 6) this.on = e; else if (here && near > 26) this.on = null;
-    const go = this.on === e || !here, x = go ? e.x1 : e.x0, z = go ? e.z1 : e.z0; return [x, z, (yAt(x, z) ?? p.y) + 2.5, 'Bridge', 'bridge'];
+    const dx = e.x1 - e.x0, dz = e.z1 - e.z0, L = Math.hypot(dx, dz) || 1, s = ((p.x - e.x0) * dx + (p.z - e.z0) * dz) / L, q = Math.abs((p.x - e.x0) * dz - (p.z - e.z0) * dx) / L;
+    const own = here || (T.islandAt(p.x, p.z) || { I: {} }).I.id === this.at;
+    if (q < 1.1 && s > -4.5) this.on = e; else if (own && (q > 2.4 || s < -7 || (q > 1.3 && s > -1.2))) this.on = null;      // (beside the posts, outside the rope: back to its end)
+    const go = this.on === e || !own, x = go ? e.x1 : e.x0 - dx / L * 2.5, z = go ? e.z1 : e.z0 - dz / L * 2.5; return [x, z, (yAt(x, z) ?? p.y) + 2.5, 'Bridge', 'bridge'];
   }
   jump(e, p) { return [e.x1, e.z1, (yAt(e.x1, e.z1) ?? p.y) + 1.4, 'Stepping stone', 'jump']; }
   air(e, p, P, here) {
@@ -75,16 +79,18 @@ export class SkyGuide {
     const need = Math.min(top - 13, ground + Math.hypot(e.x1 - ux, e.z1 - uz) / SPEED * FALL + Math.min(16, e.m * 0.6));      // (from this height the leaf gets there)
     if (!here && (this.over || (d < r * 2 && p.y >= need))) { this.over = true; return [e.x1, e.z1, ground + 2, 'Glide', 'glide']; }
     if (!here && d < r * 1.5) return [ux, uz, need + 4, 'Up', 'up'];
-    return [ux, uz, Math.max(p.y + 1.5, (yAt(e.x0, e.z0) ?? p.y) + 3), 'Rising air', 'air'];
+    return [ux, uz, Math.max(p.y + 1.5, (yAt(e.x0, e.z0) ?? p.y) + 3), this.breath(e, P, here && d < 34) || 'Rising air', 'air'];
   }
   glide(e, p, P, here) {
     const ground = yAt(e.x1, e.z1) ?? T.BYID[e.b].y, d = Math.hypot(p.x - e.x1, p.z - e.z1);
     if (!here || (p.y + 2.9 - d / SPEED * FALL - ground > 3 && d / SPEED * COST < 84)) return [e.x1, e.z1, ground + 2, 'Glide', 'glide'];
-    return [e.x0, e.z0, (yAt(e.x0, e.z0) ?? p.y) + 2.5, 'Jump off here', 'edge'];
+    return [e.x0, e.z0, (yAt(e.x0, e.z0) ?? p.y) + 2.5, this.breath(e, P, here && Math.hypot(p.x - e.x0, p.z - e.z0) < 16) || 'Jump off here', 'edge'];
   }
-  // the whole way for the map: a list of [x, z]
+  // out of breath, right before a long flight
+  breath(e, P, near) { return near && P.st < Math.min(e.st + 6, P.maxSt * 0.95) ? 'Catch your breath' : ''; }
+  // the whole way for the map: a list of [x, z, 'air' where a column of rising air carries him up]
   points(t) {
     const L = [], P = this.app.player.pos; if (!t || !this.plan || !this.plan.length || this.nodeOf(t[0], t[1], t[2]) !== this.plan[this.plan.length - 1].b) return L;
-    L.push([P.x, P.z]); for (const e of this.plan) { if (e.kind === 'air') { const U = T.UPDRAFTS[e.i]; L.push([U[0], U[1]]); } else if (e.x0 !== undefined) L.push([e.x0, e.z0]); L.push([e.x1, e.z1]); } L.push([t[0], t[1]]); return L;
+    L.push([P.x, P.z]); for (const e of this.plan) { if (e.kind === 'air') { const U = T.UPDRAFTS[e.i]; L.push([U[0], U[1], 'air']); } else if (e.x0 !== undefined) L.push([e.x0, e.z0]); L.push([e.x1, e.z1]); } L.push([t[0], t[1]]); return L;
   }
 }

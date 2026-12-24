@@ -58,7 +58,7 @@ export class Player {
     const p = this.pos, y0 = p.y + 0.25, y1 = p.y + HGT;
     for (let it = 0; it < 2; it++) {
       const L = this.era.cols.near(p.x, p.z, this._c);
-      for (const c of L) { const d = this.era.cols.push(c, p.x, p.z, R, y0, y1); if (d) { p.x += d[0]; p.z += d[1]; this.slide(d); } }
+      for (const c of L) { const d = this.era.cols.push(c, p.x, p.z, R, c.bridge ? p.y + 0.5 : y0, y1); if (d) { p.x += d[0]; p.z += d[1]; this.slide(d); } }
       const F = this.era.flora.collidersNear(p.x, p.z, this._f);
       for (let q = 0; q < F.length; q += 5) {
         if (F[q + 3] < y0) continue;
@@ -271,7 +271,7 @@ export class Player {
     setTimeout(() => {
       this.falling = false;
       if (this.mode === 'ko') { fade.style.opacity = 0; return; }
-      this.place(sf.x, sf.z, sf.yaw ?? sf.a ?? 0); this.iframes = 1.5;
+      this.place(sf.x, sf.z, sf.yaw ?? sf.a ?? 0); this.iframes = 1.5; this.st = Math.max(this.st, this.maxSt * 0.8); this.tired = 0;
       this.hp = Math.max(1, this.hp - Math.round(this.maxHp * 0.1));
       g.cam && g.cam.snap(this.pos, this.yaw + Math.PI);
       fade.style.opacity = 0; setTimeout(() => { fade.style.background = ''; }, 700);
