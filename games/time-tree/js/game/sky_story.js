@@ -5,7 +5,7 @@
 // quests show in the journal even while Sprig is back in the forest.
 import { NAMES, LINES, TALK, MORE_BARKS, has, take } from './story.js';
 import { QUESTS, campWith } from './quests.js';
-import { HARP_IDS } from './harps.js';
+import { HARP_IDS, HARP_INFO } from './harps.js';
 import { acornTalk } from './threads_story.js';
 
 const Q = g => g.quests;
@@ -234,7 +234,7 @@ Object.assign(QUESTS, {
   eye: { kind: 'main', era: 'sky', title: 'The Eye of the Storm', desc: 'With four harps singing, the storm over Stormcrown has weakened. The last Aria Crystal waits in its eye.',
     steps: [
       { id: 'storm', text: 'Glide from Aerie\'s north edge to *Galewatch* and the *Storm Harp*, into the eye of the storm over *Stormcrown*, and take the last *Aria Crystal*', where: g => crystalAt('aria-storm')(g) || [940, -470], check: g => !!(g.prog.opened && g.prog.opened['aria-storm']) },
-      { id: 'song', text: 'Make all five Windharps sing', where: silentHarp, check: g => singing(g) >= 5 },
+      { id: 'song', text: g => { const L = HARP_IDS.filter(id => !(g.prog.harps && g.prog.harps[id])); return 'Make all five Windharps sing' + (L.length === 1 ? `: only *${HARP_INFO[L[0]].name.replace(/^The /, 'the ')}* is still silent` : ''); }, where: silentHarp, check: g => singing(g) >= 5 },
       { id: 'wren', text: 'Tell *Elder Wren* the isles are singing again', where: npc('wren') }
     ], reward: { amber: 150, items: { dew: 3 } }, next: 'future' },
   // ---------- jobs ----------

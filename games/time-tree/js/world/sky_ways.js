@@ -31,7 +31,7 @@ export const AIR = [
   ['windstep', 13, 'dome', 31, 63, 148, -447, 224, -634], ['glimstone', 14, 'heart', 59, 60, -391, -156, -194, -97],
   ['glimstone', 14, 'sunfield', 69, 70, -391, -156, -413, 82], ['glimstone', 14, 'hollows', 112, 60, -391, -156, -542, -270],
   ['glimstone', 14, 'hearthrock', 45, 80, -391, -156, -302, 106],
-  ['harpstorm', 15, 'galewatch', 104, 40, 722, -282, 680, -154], ['galewatch', 15, 'aerie', 77, 62, 682, -159, 537, -21],
+  ['harpstorm', 15, 'galewatch', 104, 40, 722, -282, 680, -154], ['galewatch', 15, 'aerie', 78, 62, 682, -159, 537, -21],
   ['galewatch', 15, 'storm', 11, 81, 682, -159, 888, -353], ['galewatch', 15, 'harpstorm', 62, 39, 682, -159, 726, -286],
   ['storm', 16, 'harpstorm', 89, 30, 824, -398, 754, -320], ['storm', 16, 'galewatch', 58, 80, 824, -398, 683, -152],
   ['harpstorm', 16, 'storm', 54, 29, 759, -324, 826, -400], ['harpstorm', 16, 'galewatch', 58, 58, 759, -324, 683, -152],
@@ -41,8 +41,8 @@ export const AIR = [
 ];
 // from isle, to isle, metres to spare, stamina used, where to leave the edge, where to land
 export const GLIDES = [
-  ['aerie', 'heart', 12, 53, 377, 128, 181, 105], ['aerie', 'waystone', 15, 14, 366, 101, 309, 94],
-  ['aerie', 'pearl', 13, 18, 621, 235, 677, 276], ['cascade', 'heart', 14, 17, -7, 257, 15, 194],
+  ['aerie', 'heart', 13, 50, 368, 89, 182, 104], ['aerie', 'waystone', 15, 15, 368, 89, 310, 81],
+  ['aerie', 'pearl', 14, 18, 621, 235, 677, 276], ['cascade', 'heart', 14, 17, -7, 257, 15, 194],
   ['cascade', 'cascade2', 9, 36, 53, 372, 111, 494], ['cascade3', 'sunfield', 50, 36, -261, 479, -383, 417],
   ['cascade3', 'cascade', 11, 40, -190, 481, -84, 373], ['cascade3', 'cascade2', 15, 72, -167, 553, 99, 520],
   ['cascade3', 'harpsun', 62, 19, -267, 534, -339, 515], ['temple', 'windstep', 31, 35, 175, -573, 145, -444],
