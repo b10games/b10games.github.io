@@ -8,6 +8,7 @@ import { LAKE_Y } from '../world/forest_terrain.js';
 import { bubble } from '../world/underwater.js';
 import { Mayor } from '../actors/mayor.js';
 import { Clams } from '../actors/clams.js';
+import { LakeFish } from '../actors/lake_fish.js';
 import { MAYOR_BARKS, pearlsOf } from './lake_story.js';
 import { LINES } from './story.js';
 import { halt, ringing } from './lake_films.js';
@@ -16,8 +17,9 @@ const V = THREE.Vector3, _a = new V(), _b = new V(), _q = new THREE.Quaternion()
 const strong = (t) => t.replace(/\*(.+?)\*/g, '<b>$1</b>');
 // where the Mayor sleeps, where he is at home (over the well), and where he waits while there is something to do (y: over the bed)
 export const NAP = { x: 803.2, z: 629.4, yaw: -1.42 };
-const PLACE = { home: { x: SQ.x, z: SQ.z, yaw: -1.35, low: 5.1 }, mill: { x: 777.2, z: 620.6, y: 4.4 }, chapel: { x: 806.2, z: 577.6, y: 3.6 } };
-export const SHORE = { x: 631.6, z: 681.9 };
+const SAND = { col: '#a9b48c', a: 0.2 };       // (what comes up from the bed when something heavy moves)
+const PLACE = { home: { x: SQ.x, z: SQ.z, yaw: -1.35, low: 5.1 }, mill: { x: 776.8, z: 604.6, y: 4 }, chapel: { x: 806.2, z: 577.6, y: 3.6 } };
+export const SHORE = { x: 601.8, z: 704.9, yaw: 1.9 };
 // his hat: on his head (0) or in his left hand (1)
 export function hatOff(v, on) { const r = v.rig, h = v._hat || (v._hat = r.headSlot.children[0]); if (!h) return; const to = on ? r.hands[1] : r.headSlot; if (h.parent !== to) { to.add(h); if (on) { h.position.set(-0.02, 0.02, 0.14); h.rotation.set(-1.15, 0, 0.1); } else { h.position.set(0, 0, 0); h.rotation.set(0, 0, 0); } r.sprout.visible = !!on; } }
 
@@ -36,7 +38,7 @@ export class Lake {
   stage() { const f = this.f; return !f.metMayor ? 'home' : !f.lakeClapper ? 'mill' : !f.mayorTold ? 'chapel' : 'home'; }
   // (he and the clams are made when Sprig comes near the lake for the first time)
   make() {
-    const app = this.app, root = this.G.root; this.mayor = new Mayor(app, { scene: root, home: PLACE.home, nap: NAP, bed: bedAt, top: LAKE_Y }); this.mayor.cam = () => this.talkCam(); this.clams = new Clams(app, root);
+    const app = this.app, root = this.G.root; this.mayor = new Mayor(app, { scene: root, home: PLACE.home, nap: NAP, bed: bedAt, top: LAKE_Y }); this.mayor.cam = () => this.talkCam(); this.clams = new Clams(app, root); this.fish = new LakeFish(root);
     this.clams.got = () => { const n = pearlsOf(app); app.hud.toast(`A <b>Lake Pearl</b> · ${n} of 5`, '#ffc8dc'); app.quests.refresh(); if (n >= 5) app.hud.toast('All five! <b>The Mayor</b> is over the square.', '#ffd98a'); }; this.settle();
   }
   settle() {
@@ -56,8 +58,8 @@ export class Lake {
   near(P) {
     const app = this.app; if (!this.close || app.era !== this.era || P.mode === 'ko' || app.combat.act || this.lid) return null; const R = app.riding.beetle, up = P.ride === R && R.on, f = this.f, G = this.G, M = this.mayor, p = P.pos; if (P.ride && !up || up && (R.hop || R.b.mode === 'air')) return null;
     if (p.y > LAKE_Y - 2.4) return null; const b = up ? R.b : null, d3 = (q) => p.distanceTo(q);
-    if (M && f.mayorSeen && M.awake && d3(M.face(_a)) < (up ? 9.5 : 6.8)) return { html: 'Talk to <b>' + (f.metMayor ? 'the Mayor' : 'the very big fish') + '</b>', act: true, use: () => this.talk() };
     if (f.lakeWheel && !f.lakeClapper && !this.heave && flat(p, G.clapperAt) < 6.4) return up ? { html: 'Hang the <b>clapper</b> on Burdock\'s horn', act: true, use: () => this.take() } : { html: 'The bell\'s <b>clapper</b> · far too heavy for a bean. <b>Burdock</b> can carry it', act: false };
+    if (M && f.mayorSeen && M.awake && d3(M.face(_a)) < (up ? 9.5 : 6.8)) return { html: 'Talk to <b>' + (f.metMayor ? 'the Mayor' : 'the very big fish') + '</b>', act: true, use: () => this.talk() };
     if (flat(p, G.chestAt) < (up ? 5.4 : 2.5) && Math.abs(p.y - G.chestAt.y) < 5) return f.breathmoss ? { html: 'Read <b>Old Tolly\'s log</b>', act: true, use: () => this.log() } : { html: 'Open <b>Old Tolly\'s chest</b>', act: true, use: () => this.openChest() };
     if (!f.lakeTackle && d3(G.tackleAt) < (up ? 5.6 : 2.7)) return { html: 'Take the old <b>tackle box</b>', act: true, use: () => this.takeBox() };
     const ch = up ? null : app.chests.near(P); if (ch) return { html: app.chests.promptFor(ch), act: true, use: () => app.chests.open(ch) };
@@ -71,12 +73,12 @@ export class Lake {
   }
   // a talk: he comes a little closer, or backs away, until they are nose to nose
   talk(start) {
-    const app = this.app, M = this.mayor, P = app.player, p = P.pos, up = !!P.ride, dx = M.pos.x - p.x, dz = M.pos.z - p.z, d = Math.hypot(dx, dz) || 1, r = up ? 9.6 : 6.6, x = p.x + dx / d * r, z = p.z + dz / d * r, roof = Math.hypot(x - SQ.x, z - SQ.z) < 4.6 ? 5.1 : 2.4; M.stand0 = new V(x, Math.min(LAKE_Y - 3.2, Math.max(bedAt(x, z) + roof, p.y + (up ? 0.1 : 0.4))), z); if (this.bub) { this.bub.remove(); this.bub = null; } this.pearls(); if (app.prog.items.honeybread && !this.f.breadSmelt) this.f.breadSmelt = 1; M.go('talk'); app.dialogue.open(M, start);
+    const app = this.app, M = this.mayor, P = app.player, p = P.pos, up = !!P.ride, dx = M.pos.x - p.x, dz = M.pos.z - p.z, d = Math.hypot(dx, dz) || 1, r = up ? 8.4 : 6.2, x = p.x + dx / d * r, z = p.z + dz / d * r, roof = Math.hypot(x - SQ.x, z - SQ.z) < 4.6 ? 5.1 : 2.4; M.stand0 = new V(x, Math.min(LAKE_Y - 3.2, Math.max(bedAt(x, z) + roof, p.y + (up ? 0.1 : 0.4))), z); if (this.bub) { this.bub.remove(); this.bub = null; } this.pearls(); if (app.prog.items.honeybread && !this.f.breadSmelt) this.f.breadSmelt = 1; M.go('talk'); app.dialogue.open(M, start);
   }
   // over Sprig's shoulder, and the Mayor's face in the upper part of the picture
   talkCam() {
-    const app = this.app, p = app.player.pos, w = this.mayor.stand0, dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, c = app.camera.position, sd = Math.sign((c.x - p.x) * -uz + (c.z - p.z) * ux) || 1, up = !!app.player.ride, back = up ? 2.7 : 1.9, side = up ? 2.7 : 2;
-    const eye = new V(p.x - ux * back - uz * sd * side, p.y + (up ? 2 : 1.6), p.z - uz * back + ux * sd * side), look = new V(p.x + ux * d * 0.72, (p.y + w.y) / 2 - (up ? 0.65 : 0.3), p.z + uz * d * 0.72); eye.y = Math.min(eye.y, LAKE_Y - 1); return [eye, look];
+    const app = this.app, p = app.player.pos, w = this.mayor.stand0, dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, c = app.camera.position, sd = Math.sign((c.x - p.x) * -uz + (c.z - p.z) * ux) || 1, up = !!app.player.ride, back = up ? 5 : 3.4, side = up ? 3.7 : 2.6;
+    const eye = new V(p.x - ux * back - uz * sd * side, p.y + (up ? 2.9 : 1.9), p.z - uz * back + ux * sd * side), look = new V(p.x + ux * d * 0.8, w.y - (up ? 1.1 : 0.9), p.z + uz * d * 0.8); eye.y = Math.min(eye.y, LAKE_Y - 1); return [eye, look, 41];
   }
   // a sign, a stone, a slate: the camera comes close to it, a little from one side
   read(r) { const app = this.app, p = app.player.pos, q = r.at, d = _b.set(p.x - q.x, 0, p.z - q.z).normalize().clone(); app.dialogue.open({ id: r.id, pos: q, cam: () => [new V(q.x + d.x * 3.3 - d.z * 0.7, q.y + 0.75, q.z + d.z * 3.3 + d.x * 0.7), new V(q.x, q.y - 0.72, q.z)] }); }
@@ -88,10 +90,10 @@ export class Lake {
     if (f.lakeClapper && !f.lakeBell && !this.hang.up) { if (flat(p, CH) < 3.4) ringing(app, this); else { this.hang.up = { y: p.y, v: 9.5, t: 0 }; app.bus.emit('lake', { s: 'whoosh', p }); if (this.at === 'chapel' && flat(p, CH) < 26) this.after(0.9, () => this.say(['Not *here*! Under the *bell*!', 'Very *stylish*. A little more to the *middle*.'])); } }
   }
   heaving(dt) {
-    const H = this.heave, G = this.G, app = this.app, w = G.wheelAt, t = (H.t += dt); if (t < 0.4) { G.wheelPose(0.05 * smooth(0, 0.4, t) + Math.sin(t * 60) * 0.006); if (Math.random() < 0.6) app.fx.one('mist', w.x + rand(-3, 3), w.y + 0.2, w.z + rand(-3, 3), 0, 0.6, 0, { life: 1.6 }); return; }
+    const H = this.heave, G = this.G, app = this.app, w = G.wheelAt, t = (H.t += dt); if (t < 0.4) { G.wheelPose(0.05 * smooth(0, 0.4, t) + Math.sin(t * 60) * 0.006); if (Math.random() < 0.6) app.fx.one('mist', w.x + rand(-3, 3), w.y + 0.2, w.z + rand(-3, 3), 0, 0.6, 0, { ...SAND, life: 1.6 }); return; }
     const k = clamp((t - 0.4) / 1.75, 0, 1), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(1 - k, 2.6) * 1.52 * (1 - k * 0.2); G.wheelPose(clamp(0.05 + 0.95 * e, 0, 1)); app.cam.shake(0.03);
-    for (let i = 0; i < 2; i++) { const a = rand(0, 6.28), r = rand(0.5, 3.2); app.fx.one('mist', w.x + Math.cos(a) * r, w.y + 0.3, w.z + Math.sin(a) * r, Math.cos(a) * 0.8, rand(0.6, 1.8), Math.sin(a) * 0.8, { life: rand(1.2, 2.4), scale: 1.6 }); if (Math.random() < 0.5) bubble(app.fx, w.x + Math.cos(a) * r, w.y + 0.3, w.z + Math.sin(a) * r, LAKE_Y, rand(0.5, 1.4)); }
-    if (k >= 0.92 && !H.thud) { H.thud = true; app.cam.shake(0.55); app.bus.emit('lake', { s: 'thud', p: w }); const B = [w.x - Math.sin(WH.ry) * 3.4, w.z - Math.cos(WH.ry) * 3.4]; for (let i = 0; i < 26; i++) { const a = rand(0, 6.28); app.fx.one('mist', B[0] + Math.cos(a) * 1.5, w.y + rand(0.2, 3), B[1] + Math.sin(a) * 1.5, Math.cos(a) * 2.2, rand(0.3, 1.6), Math.sin(a) * 2.2, { life: rand(1.4, 2.8), scale: 1.8 }); } }
+    for (let i = 0; i < 2; i++) { const a = rand(0, 6.28), r = rand(0.5, 3.2); app.fx.one('mist', w.x + Math.cos(a) * r, w.y + 0.3, w.z + Math.sin(a) * r, Math.cos(a) * 0.8, rand(0.6, 1.8), Math.sin(a) * 0.8, { ...SAND, life: rand(1.2, 2.4), scale: 1.6 }); if (Math.random() < 0.5) bubble(app.fx, w.x + Math.cos(a) * r, w.y + 0.3, w.z + Math.sin(a) * r, LAKE_Y, rand(0.5, 1.4)); }
+    if (k >= 0.92 && !H.thud) { H.thud = true; app.cam.shake(0.55); app.bus.emit('lake', { s: 'thud', p: w }); const B = [w.x - Math.sin(WH.ry) * 3.4, w.z - Math.cos(WH.ry) * 3.4]; for (let i = 0; i < 26; i++) { const a = rand(0, 6.28); app.fx.one('mist', B[0] + Math.cos(a) * 1.5, w.y + rand(0.2, 3), B[1] + Math.sin(a) * 1.5, Math.cos(a) * 2.2, rand(0.3, 1.6), Math.sin(a) * 2.2, { ...SAND, life: rand(1.4, 2.8), scale: 1.8 }); } }
     if (k >= 1) { G.wheelPose(1); this.heave = null; this.f.lakeWheel = 1; G.wheelCol.off = true; G.wheelCol2.off = false; app.quests.refresh(); app.bus.emit('lake', { s: 'found', p: w }); this.after(0.5, () => this.say('*Look at it.* Not a spot of rust! ...Quite a *lot* of rust. Hang it on his *horn*!', 5200)); }
   }
   // the clapper lies in the hollow, half in the sand
@@ -130,9 +132,9 @@ export class Lake {
   takeBox() { const app = this.app, G = this.G; this.f.lakeTackle = 1; G.tackle.visible = false; app.prog.items.tacklebox = 1; app.hud.item('tacklebox', 1); app.bus.emit('lake', { s: 'box', p: G.tackleAt }); const q = G.tackleAt, p = app.player.pos, d = _b.set(p.x - q.x, 0, p.z - q.z).normalize().clone(); app.dialogue.open({ id: 'grandadbox', pos: q, cam: () => [new V(q.x + d.x * 4.6 + d.z * 1.2, q.y + 1.5, q.z + d.z * 4.6 - d.x * 1.2), new V(q.x, q.y - 0.6, q.z)] }); }
 
   // ---------- Old Fennick has heard it, and has come to the shore to look ----------
-  fen(on) { const T = this.app.town, v = T && T.find && T.find('fennick'); if (!v) return; if (on) { this.fenOn = { v, t: 0 }; v.film = { x: SHORE.x, z: SHORE.z, yaw: 1.25, pose: null, speed: 0, look: [0, 0] }; if (v.bobber) v.bobber.visible = v.line.visible = false; } else if (this.fenOn) { this.fenOn = null; v.film = null; if (v.bobber) v.bobber.visible = v.line.visible = true; hatOff(v, 0); v.planKey = null; v.plan(this.app.sky.time, true); } }
+  fen(on) { const T = this.app.town, v = T && T.find && T.find('fennick'); if (!v) return; if (on) { this.fenOn = { v, t: 0 }; v.film = { x: SHORE.x, z: SHORE.z, yaw: SHORE.yaw, pose: null, speed: 0, look: [0, 0] }; if (v.bobber) v.bobber.visible = v.line.visible = false; } else if (this.fenOn) { this.fenOn = null; v.film = null; if (v.bobber) v.bobber.visible = v.line.visible = true; hatOff(v, 0); v.planKey = null; v.plan(this.app.sky.time, true); } }
   fennick(dt) {
-    const F = this.fenOn, v = F.v, P = this.app.player.pos, c = this.app.camera.position, d = Math.hypot(P.x - SHORE.x, P.z - SHORE.z); F.t += dt; if (!v.film) { this.fenOn = null; return; } const to = Math.atan2(P.x - SHORE.x, P.z - SHORE.z), want = v.talking || (d < 7 && !this.app.director) ? to : 1.25; v.film.yaw = v.film.yaw + wrapAngle(want - v.film.yaw) * (1 - Math.exp(-5 * dt)); if (!this.app.director) v.film.look = [Math.sin(F.t * 0.4) * 0.3, v.talking ? 0.2 : -0.12];
+    const F = this.fenOn, v = F.v, P = this.app.player.pos, c = this.app.camera.position, d = Math.hypot(P.x - SHORE.x, P.z - SHORE.z); F.t += dt; if (!v.film) { this.fenOn = null; return; } const to = Math.atan2(P.x - SHORE.x, P.z - SHORE.z), want = v.talking || (d < 7 && !this.app.director) ? to : SHORE.yaw; v.film.yaw = v.film.yaw + wrapAngle(want - v.film.yaw) * (1 - Math.exp(-5 * dt)); if (!this.app.director) v.film.look = [Math.sin(F.t * 0.4) * 0.3, v.talking ? 0.2 : -0.12];
     if (!v.talking && Math.hypot(c.x - SHORE.x, c.z - SHORE.z) > (this.f.fenHeard ? 55 : 240) && F.t > 30) this.fen(false);
   }
 
@@ -150,9 +152,10 @@ export class Lake {
     const want = f.lakeClapper && !f.lakeBell && this.close && !app.director; if (G.here.visible !== want) G.here.visible = G.shaft.visible = want; if (want) { const k = 0.7 + 0.3 * Math.sin(this.t * 2.6); G.here.material.color.setScalar(0.55 * k); G.here.rotation.y = this.t * 0.25; G.shaft.material.uniforms.uK.value = 1; }
     if (!f.lakeClapper && flat(p, WH) < 60 && Math.random() < dt * (f.lakeWheel ? 4 : 1.6)) { const q = G.clapperAt; app.fx.one('star', q.x + rand(-1, 1), q.y + rand(0.1, 0.7), q.z + rand(-1, 1), 0, 0.3, 0, { life: 0.9, scale: 0.8 }); } if (f.lakeWheel && !f.lakeClapper && this.close) lamp(_a.copy(G.clapperAt).setY(G.clapperAt.y + 1), 5, '#ffc860', 0.8);
     this.clams.update(dt, p, app.state === 'play' ? this.speed : 0, this.below);
+    { const on = this.close && (app.under.on || app.under.win > 0.05), big = P.ride === R; this.fish.show(on); if (on) this.fish.update(dt, p, big ? 7.5 : 3.4, this.below || big ? this.speed : 0, app.sky.night, !!f.lakeBell); }
     this.theMayor(dt, P, far);
     // the first time anybody comes to the square
-    if (!f.mayorSeen && this.below && app.state === 'play' && !app.director && P.mode !== 'ko' && !(P.ride && R.hop) && !(app.combat.boss && app.combat.boss.awake) && flat(p, SQ) < 34) halt(app, this);
+    if (!f.mayorSeen && this.below && (P.ride === R || f.breathmoss) && app.state === 'play' && !app.director && P.mode !== 'ko' && !(P.ride && R.hop) && !(app.combat.boss && app.combat.boss.awake) && flat(p, SQ) < 34) halt(app, this);
   }
   theMayor(dt, P, far) {
     const app = this.app, M = this.mayor, D = app.dialogue, mine = D.on && D.who === M, L = mine ? D.line : null, f = this.f; M.show(app.under.on || app.under.win > 0.02 || !!app.director); if (!M.seen && !this.below && !app.director) { if (this.bub) { this.bub.remove(); this.bub = null; } return; }

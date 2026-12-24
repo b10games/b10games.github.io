@@ -34,7 +34,8 @@ export class Dialogue {
     let cp = spot(pref); if (!free(cp)) { const other = spot(-pref); if (free(other)) cp = other; else cp.set(P.x - ux * 1.8, P.y + 1.9, P.z - uz * 1.8); }
     this.camPos.copy(cp);
     this.camLook.set(P.x + ux * d * 0.6, P.y + 0.4, P.z + uz * d * 0.6);   // looking a little low puts both faces in the top half, above the text box
-    if (who.cam) { const [cp2, cl2] = who.cam(app); this.camPos.copy(cp2); this.camLook.copy(cl2); }
+    // (who.cam: where to look from, where to look, and how wide the picture is)
+    this.fov0 = app.camera.fov; this.camFov = 0; if (who.cam) { const [cp2, cl2, fov] = who.cam(app); this.camPos.copy(cp2); this.camLook.copy(cl2); this.camFov = fov || 0; }
     const E = app.era, cq = this.camPos, gy = (E.camFloor ? E.camFloor(cq.x, cq.y, cq.z) : E.groundAt(cq.x, cq.z)) + 0.6; if (cq.y < gy) cq.y = gy;
     app.hud.root.classList.add('talking');
     this.camFrom = this.app.camera.position.clone(); this.camFromLook = this.app.camera.position.clone().add(this.app.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(8)); this.camK = 0;
@@ -115,7 +116,7 @@ export class Dialogue {
     const k = this.camK * this.camK * (3 - 2 * this.camK), c = this.app.camera;
     c.position.lerpVectors(this.camFrom, this.camPos, k);
     const look = new THREE.Vector3().lerpVectors(this.camFromLook, this.camLook, k);
-    c.lookAt(look); c.updateMatrixWorld();
+    c.lookAt(look); if (this.camFov) { c.fov = this.fov0 + (this.camFov - this.fov0) * k; c.updateProjectionMatrix(); } c.updateMatrixWorld();
   }
 }
 // the first n visible letters of a text with *marks* (the marks do not count)

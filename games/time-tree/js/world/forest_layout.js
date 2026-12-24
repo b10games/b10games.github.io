@@ -64,6 +64,7 @@ export const rules = {
   small(x, z, h, ny, r, r2) {
     const R = regionAt(x, z);
     // reeds where land meets water
+    if (R.lake > 0.2 && h > LAKE_Y - 0.5 && h < LAKE_Y + 1.2 && (x - 602.4) ** 2 + (z - 704) ** 2 < 74) return null;   // (the old road goes into the water here: a trodden place)
     if (R.lake > 0.2 && h > LAKE_Y - 0.5 && h < LAKE_Y + 1.2) return r < 0.3 ? ['reeds', 0.8 + r2 * 0.5] : null;
     if (R.fen > 0.3 && h > FEN_Y - 0.4 && h < FEN_Y + 0.8) return r < 0.35 ? ['reeds', 0.8 + r2 * 0.6] : null;
     if (ny < 0.78 || h < LAKE_Y + 0.6) return null;

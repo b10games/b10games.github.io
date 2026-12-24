@@ -37,6 +37,12 @@ export class Mayor {
     p.addScaledVector(this.vel, dt); const fl = this.bed(p.x, p.z) + 1.35, hi = this.top - 2.6; if (p.y < fl) p.y = fl; if (p.y > hi) p.y = hi;
     return d;
   }
+  // a few metres to one side or backwards, without turning away from whoever he is talking to
+  scull(dt, to, face) {
+    const p = this.pos, dx = to.x - p.x, dy = to.y - p.y, dz = to.z - p.z, d = Math.hypot(dx, dy, dz) || 1, v = Math.min(3.6, d * 1.15), k = 1 - Math.exp(-2.6 * dt);
+    this.rate = damp(this.rate, clamp(wrapAngle(face - this.yaw) * 2.6, -2.4, 2.4), 5, dt); this.yaw = wrapAngle(this.yaw + this.rate * dt); this.vel.x += (dx / d * v - this.vel.x) * k; this.vel.y += (dy / d * v - this.vel.y) * k; this.vel.z += (dz / d * v - this.vel.z) * k;
+    p.addScaledVector(this.vel, dt); p.y = clamp(p.y, this.bed(p.x, p.z) + 1.35, this.top - 2.6); return d;
+  }
   // he hovers over the bed; when somebody walks a hill in under him he goes up to make room
   hover(P, low = this.home.low || 2.3) { const p = this.pos, d = P ? Math.hypot(P.x - p.x, P.z - p.z) : 99; return this.bed(p.x, p.z) + lerp(low, 6.4, smooth(7.2, 4.6, d) * (P && P.y < p.y + 3 ? 1 : 0)); }
 
@@ -53,9 +59,11 @@ export class Mayor {
   snore(dt, on) {
     const Z = this.zz; if (!on && this.zk <= 0) { Z.visible = false; return; }
     if (!on) { this.zk = 0; Z.visible = false; this.pop(); return; }
-    this.zk = Math.min(1, this.zk + dt * 0.5); const c = (this.t % 5.2) / 5.2, r = c < 0.56 ? smooth(0, 0.56, c) : 1 - smooth(0.6, 0.98, c) * 0.82; this.m.nose(_a); Z.show(this.zk, dt, 0.25); Z.scale.multiplyScalar(0.45 + r * 1.15); Z.position.set(_a.x, _a.y + 0.06 + r * 0.2, _a.z).addScaledVector(_b.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), 0.12 + r * 0.3);
+    this.zk = Math.min(1, this.zk + dt * 0.5); const c = (this.t % 5.2) / 5.2, r = c < 0.56 ? smooth(0, 0.56, c) : 1 - smooth(0.6, 0.98, c) * 0.82; this.blow(r, dt);
     if (this.c0 !== undefined && this.c0 < 0.56 && c >= 0.56) for (let i = 0; i < 3; i++) bubble(this.app.fx, Z.position.x, Z.position.y + 0.3 + i * 0.2, Z.position.z, this.top, 0.5 + Math.random() * 0.6); if (this.c0 !== undefined && c < this.c0) this.app.bus.emit('mayor', { s: 'snore', p: this.pos }); this.c0 = c;
   }
+  // (r: how big it is, 0..1; a film may blow it up further)
+  blow(r, dt) { const Z = this.zz; this.zk = Math.max(this.zk, 0.02); this.m.nose(_a); Z.show(this.zk, dt, 0.25); Z.scale.multiplyScalar(0.45 + r * 1.15); Z.position.set(_a.x, _a.y + 0.06 + r * 0.2, _a.z).addScaledVector(_b.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), 0.12 + r * 0.3); }
   pop() { const z = this.zz.position; this.app.fx.burst('bubble', z.x, z.y, z.z, 12, 2.2, { r: 0.35, up: 0.6 }); this.app.bus.emit('mayor', { s: 'pop', p: z }); }
 
   // ---------- every frame ----------
@@ -87,11 +95,11 @@ const MODES = {
   },
   // in a talk: at a polite distance, nose to nose
   talk(o, dt, P, d, a, talk) {
-    if (P) { const w = o.stand0 || o.pos; o.swim(dt, w, Math.atan2(P.x - o.pos.x, P.z - o.pos.z), 0.8); o.watch(P, dt); } a.stand = 0.75; a.fins = 0.75; a.chest = 0.6; a.lid = 0.16; const F = FEEL[talk && talk.feel] || null; if (F) Object.assign(a, F); o.speak(!!(talk && talk.on), F && F.k || 1); o.m.write = talk && talk.write ? 1 : 0;
+    if (P) { o.scull(dt, o.stand0 || o.pos, Math.atan2(P.x - o.pos.x, P.z - o.pos.z)); o.watch(P, dt); } a.stand = 0.75; a.fins = 0.75; a.chest = 0.6; a.lid = 0.16; const F = FEEL[talk && talk.feel] || null; if (F) Object.assign(a, F); o.speak(!!(talk && talk.on), F && F.k || 1); o.m.write = talk && talk.write ? 1 : 0;
   },
   // he shows the way: a little ahead, over the roofs, and he waits when nobody follows
   lead(o, dt, P, d, a) {
-    const L = o.to; if (!L) { o.go('idle'); return; } const at = Math.hypot(L.x - o.pos.x, L.z - o.pos.z), slow = P && d > 22 && at > 8; o.wait = damp(o.wait || 0, slow ? 1 : 0, 1.6, dt); const y = at > 9 ? o.bed(o.pos.x, o.pos.z) + 6.6 : (L.y !== undefined ? o.bed(L.x, L.z) + L.y : o.hover(P));
+    const L = o.to; if (!L) { o.go('idle'); return; } const at = Math.hypot(L.x - o.pos.x, L.z - o.pos.z), slow = P && d > 22 && at > 8; o.wait = damp(o.wait || 0, slow ? 1 : 0, 1.6, dt); const y = at > 9 ? o.bed(o.pos.x, o.pos.z) + 6.6 : (L.y !== undefined ? o.bed(L.x, L.z) + L.y + 3 * smooth(8, 5, d) : o.hover(P));
     if (o.wait > 0.6 && P) { const w = _b.copy(o.pos); w.y = y; o.swim(dt, w, Math.atan2(P.x - o.pos.x, P.z - o.pos.z), 0.5); o.watch(P, dt); a.wave = Math.sin(o.t * 0.9) > 0.2 ? 1 : 0; a.brow = 0.5; a.lid = 0.12; return; }
     o.swim(dt, _c.set(L.x, y, L.z), at < 5 ? (P ? Math.atan2(P.x - o.pos.x, P.z - o.pos.z) : L.yaw ?? null) : null, 1); if (at < 6) { o.watch(P, dt); a.fins = 0.6; a.stand = 0.5; a.lid = 0.15; a.brow = 0.35; o.there = true; } else { a.lid = 0.25; if (P && d > 6) a.eyeX = clamp(wrapAngle(Math.atan2(P.x - o.pos.x, P.z - o.pos.z) - o.yaw), -1, 1); }
   }

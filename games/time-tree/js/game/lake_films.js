@@ -15,37 +15,44 @@ const V = THREE.Vector3, PI = Math.PI, _a = new V(), _b = new V(), CH = LG.CHAPE
 const back = (k) => { const c = 1.4; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
 
 // ---------- "Halt." ----------
+// the hill comes riding in; it is curious about the bubble that somebody very big is snoring; and its horn is rather pointed
+const POP = 4.85;
 export function halt(app, lake) {
-  const P = app.player, R = app.riding.beetle, M = lake.mayor, up = P.ride === R, S = Math.sin(NAP.yaw), C = Math.cos(NAP.yaw), bed = bedAt(NAP.x, NAP.z), talk = {};
+  const P = app.player, R = app.riding.beetle, M = lake.mayor, up = P.ride === R, S = Math.sin(NAP.yaw), C = Math.cos(NAP.yaw), bed = bedAt(NAP.x, NAP.z), talk = {}, RISE = up ? 3.4 : 1.9;
   const at = (f, s, h) => new V(NAP.x + S * f + C * s, bed + h, NAP.z + C * f - S * s);      // f: in front of him, s: to his left, h: over the ground
-  const place = () => { const q = at(up ? 12.6 : 8.6, 0.6, 0), yaw = NAP.yaw + PI; if (up) { R.b.place(q.x, q.z, yaw); R.seat(1 / 60); } else { P.pos.set(q.x, bedAt(q.x, q.z) + 1.6, q.z); P.yaw = yaw; P.vel.set(0, 0, 0); } app.cam.yaw = yaw + PI; M.put(NAP.x, bed + 1.5, NAP.z, NAP.yaw); };
-  const eye = (h, side = 1) => M.m.at(side * 0.55, h, 2.3, new V());
-  let film = null, popped = false, stepped = false, said = false;
+  // where Burdock (or Sprig, who swims) is: so many metres in front of the Mayor
+  const stand = (f) => { const q = at(f, up ? 0.35 : 0.3, 0), yaw = NAP.yaw + PI; if (up) { R.b.place(q.x, q.z, yaw); R.seat(1 / 60); } else { P.pos.set(q.x, bed + 1.15, q.z); P.yaw = yaw; P.vel.set(0, 0, 0); } };
+  const place = () => { stand(up ? 12.6 : 8.6); app.cam.yaw = NAP.yaw; M.put(NAP.x, bed + 1.5, NAP.z, NAP.yaw); };
+  const big = (t) => t < 3.3 ? 0.55 + 0.45 * Math.sin(t * 1.9 - 1.2) : lerp(0.35, 1.7, smooth(3.2, 4.7, t)), front = (r) => 2.32 + 0.3 * r + 0.34 * (0.45 + 1.15 * r);
+  let film = null, near = 0;
   M.brain = (dt) => {
-    const t = film ? film.t : 0, a = M.m.a; Object.assign(a, MAYOR_REST); const one = smooth(5.0, 5.35, t), two = smooth(6.15, 6.4, t), rise = clamp((t - 6.95) / 1.25, 0, 1), y = bed + 1.5 + (up ? 3.4 : 1.9) * back(rise); M.pos.set(NAP.x - S * rise * 0.8, y, NAP.z - C * rise * 0.8); M.yaw = NAP.yaw + Math.sin(t * 0.7) * 0.02;
-    a.lid = 1 - one * 0.9; a.wink = one * (1 - two); a.eyeX = t > 5.4 && t < 6.2 ? Math.sin((t - 5.4) * 5) * 0.5 : 0; a.eyeY = smooth(5.6, 6, t) * 0.25; a.brow = -0.2 + two * 1.1 * (1 - smooth(8.2, 8.6, t)) - smooth(8.2, 8.6, t) * 0.4; a.frown = 0.2 + smooth(8.1, 8.5, t) * 0.8; a.swim = 0.08 + Math.sin(rise * PI) * 0.7; a.pitch = 0.07 * (1 - rise) - Math.sin(rise * PI) * 0.34; a.stand = rise * 0.9; a.fins = 0.12 + rise * 0.88; a.chest = rise;
-    a.jaw = t > 8.35 && t < 9.15 ? 0.85 * Math.sin((t - 8.35) / 0.8 * PI) : 0; a.nod = t > 8.35 ? -0.1 * Math.sin(clamp((t - 8.35) / 0.8, 0, 1) * PI) : 0; a.twirl = t > 9.6 ? 0.5 : 0; M.m.write = t > 9.7 ? 1 : 0; M.snore(dt, t < 4.62);
+    const t = film ? film.t : 0, a = M.m.a; Object.assign(a, MAYOR_REST); const one = smooth(5.55, 5.9, t), two = smooth(6.75, 7, t), rise = clamp((t - 7.55) / 1.25, 0, 1), arc = Math.sin(rise * PI); M.pos.set(NAP.x - S * rise * 0.8, bed + 1.5 + RISE * back(rise), NAP.z - C * rise * 0.8); M.yaw = NAP.yaw + Math.sin(t * 0.7) * 0.02;
+    a.lid = 1 - one * 0.9; a.wink = one * (1 - two); a.eyeX = t > 6 && t < 6.75 ? Math.sin((t - 6) * 5) * 0.5 : 0; a.eyeY = smooth(6.1, 6.5, t) * 0.25 * (1 - rise) - rise * 0.35; a.brow = -0.2 + two * 1.1 * (1 - smooth(8.8, 9.2, t)) - smooth(8.8, 9.2, t) * 0.5; a.frown = 0.2 + smooth(8.7, 9.1, t) * 0.8; a.swim = 0.08 + arc * 0.7; a.pitch = 0.07 * (1 - rise) - arc * 0.3 + rise * 0.4; a.stand = rise * 0.9; a.fins = 0.12 + rise * 0.88; a.chest = rise + (t > 3.3 && t < POP ? 0.8 * smooth(3.3, 4.7, t) : 0);
+    a.jaw = t > 8.95 && t < 9.75 ? 0.95 * Math.sin((t - 8.95) / 0.8 * PI) : 0; a.nod = t > 8.95 ? -0.1 * Math.sin(clamp((t - 8.95) / 0.8, 0, 1) * PI) : 0; a.twirl = t > 10.2 ? 0.5 : 0; M.m.write = t > 10.3 ? 1 : 0; if (t < POP) { M.zk = 1; M.blow(big(t), dt); } else M.snore(dt, false);
   };
-  if (up) R.act = (a, b) => { const t = film ? film.t : 0, q = smooth(6.9, 7.6, t); a.munch = 0; a.lid = 0.1 - q * 0.1; a.head = -0.3 * q; a.brow = 0.8 * q; a.feel = 0.35 + q * 0.6; a.smile = 0.4 - q * 0.3; if (t > 4.3 && t < 4.6) a.h = -0.08; };
-  const W = words(app, talk, [[8.3, 10.6, 'big', '*Halt!*']]);
+  if (up) R.act = (a, b) => {
+    const t = film ? film.t : 0, q = smooth(7.6, 8.3, t), n = t > 3.3 && t < 5.2 ? 1 : 0; a.munch = 0; a.lid = 0.1 - q * 0.1 + (t > POP && t < POP + 0.4 ? 0.8 : 0); a.brow = 0.8 * q + n * 0.4; a.feel = 0.35 + q * 0.6 + n * 0.4; a.smile = 0.4 - q * 0.3; a.head = n ? lerp(0.62, 0.8, smooth(3.3, 4.6, t)) - (t > POP ? 0.5 : 0) : -0.3 * q;
+    if (n) { const f = front(big(Math.min(t, POP))) + 5.02 + 1.15 * (1 - smooth(3.3, POP, t)) + (t > POP ? 0.5 * smooth(POP, POP + 0.2, t) : 0), z = at(f, 0.35, 0); b.pos.x = z.x; b.pos.z = z.z; }
+  };
+  const poke = (t) => { const f = front(big(Math.min(t, POP))) + 0.62 + 0.85 * (1 - smooth(3.3, POP, t)); stand(f); P.pose = { h0: new V(-0.06, 0.78, 0.72), h1: new V(0.3, 0.42, 0.1), lean: 0.2 }; };
+  const W = words(app, talk, [[8.9, 11.2, 'big', '*Halt!*']]);
   film = new Cinema(app, { mood: 'film', skipAfter: 1, see: false,
     shots: [
       { dur: 3.3, fov: 50, ease: 'out', from: [() => at(up ? 22.5 : 14, -4.4, up ? 6 : 4), () => at(4, 0.5, 2)], to: [() => at(up ? 19.8 : 12, -3.4, up ? 5 : 3.2), () => at(2.5, 0.2, 2)] },
-      { dur: 1.35, fov: 40, from: [() => at(up ? 8.6 : 5.5, 3.6, 0.75), () => at(up ? 10 : 6.6, 0.8, 0.55)], to: [() => at(up ? 8.3 : 5.3, 3.3, 0.7), () => at(up ? 10 : 6.6, 0.7, 0.5)] },
-      { dur: 2.3, fov: 38, from: [() => at(5.3, 2.5, 2.1), () => eye(0.35, 0.5)], to: [() => at(5, 1.9, 1.9), () => eye(0.35, 0.5)] },
-      { dur: 3.9, fov: 54, cam: (k, t) => { const e = 1 - Math.pow(1 - k, 2.4), q = M.m.at(0, 0.2, 1.6, new V()); return [at(lerp(9.6, 10.4, e), lerp(3.6, 3, e), lerp(1.9, 3.1, e)), q.setY(lerp(bed + 2, q.y + 0.2, smooth(0, 0.35, k)))]; } }
+      { dur: 1.9, fov: 44, from: [() => at(4.5, up ? 5.4 : 4.3, 2.3), () => at(up ? 3.9 : 3.5, 0, 2)], to: [() => at(4.4, up ? 4.9 : 3.8, 2.2), () => at(up ? 3.8 : 3.3, 0, 2)] },
+      { dur: 2.4, fov: 38, enter: () => { near = 0; P.pose = null; stand(up ? 12.6 : 8.6); }, from: [() => at(5.3, 2.5, 2.1), () => M.m.at(0.28, 0.35, 2.3, new V())], to: [() => at(5, 1.9, 1.9), () => M.m.at(0.28, 0.35, 2.3, new V())] },
+      { dur: 4, fov: 52, cam: (k) => { const e = 1 - Math.pow(1 - k, 2.4), q = M.m.at(0, 0.25, 1.2, new V()); return [at(lerp(8.8, 7.8, e), lerp(3.6, 2.5, e), lerp(2.2, RISE + 0.5, e)), q.setY(lerp(bed + 2, q.y + 0.35 + 1.35 * smooth(0.4, 0.6, k), smooth(0, 0.3, k)))]; } }
     ], captions: W.captions,
-    events: [{ at: 0, fn: place, must: true }, ...W.events, { at: 8.35, fn: () => { app.cam.shake(0.2); film.shake = 0.5; app.bus.emit('lake', { s: 'halt', p: M.pos }); const n = M.m.nose(_a); app.fx.burst('bubble', n.x, n.y, n.z, 22, 3.4, { r: 0.6, up: 0.4 }); } }, { at: 9, fn: () => titleCard('HIS WORSHIP THE MAYOR', 'WHISKERBY', 'in office since the Year 640', 2300) }, { at: 0.001, must: true, fn: () => { app.prog.flags.mayorSeen = 1; } }],
-    update: (dt, t) => {
-      speak(app, talk, dt); if (t > 4.32 && !stepped) { stepped = true; const q = at(up ? 10 : 6.6, 0.8, 0.1); app.bus.emit('lake', { s: 'crunch', p: q }); app.fx.burst('mist', q.x, q.y + 0.1, q.z, 8, 1.4, { r: 0.3 }); for (let i = 0; i < 5; i++) bubble(app.fx, q.x + rand(-0.3, 0.3), q.y + 0.2, q.z + rand(-0.3, 0.3), LAKE_Y, rand(0.4, 0.9)); }
-      if (t > 4.62 && !popped) popped = true; lamp(_b.copy(at(7, 2, 5)), 13, '#bfe8d8', 0.55);
-    },
-    onEnd: () => { R.act = null; M.brain = null; M.pos.set(NAP.x - S * 0.8, bed + 1.5 + (up ? 3.4 : 1.9), NAP.z - C * 0.8); M.was.copy(M.pos); M.vel.set(0, 0, 0); lake.at = 'home'; app.cam.yaw = NAP.yaw; app.cam.pitch = 0.1; lake.talk('may_0'); }
+    events: [{ at: 0, fn: place, must: true }, ...W.events, { at: 3.3, fn: () => { near = 1; } }, { at: 9, fn: () => { film.shake = 0.5; app.bus.emit('lake', { s: 'halt', p: M.pos }); const n = M.m.nose(_a); app.fx.burst('bubble', n.x, n.y, n.z, 22, 3.4, { r: 0.6, up: 0.4 }); } }, { at: 9.6, fn: () => titleCard('HIS WORSHIP THE MAYOR', 'WHISKERBY', 'in office since the Year 640', 2300) }, { at: 0.001, must: true, fn: () => { app.prog.flags.mayorSeen = 1; } }],
+    update: (dt, t) => { speak(app, talk, dt); if (near && !up) poke(t); lamp(_b.copy(at(7, 2, 5)), 13, '#bfe8d8', 0.55); },
+    onEnd: () => { R.act = null; M.brain = null; P.pose = null; stand(up ? 12.6 : 8.6); M.zk = 0; M.zz.visible = false; M.pos.set(NAP.x - S * 0.8, bed + 1.5 + RISE, NAP.z - C * 0.8); M.was.copy(M.pos); M.vel.set(0, 0, 0); lake.at = 'home'; app.cam.yaw = NAP.yaw; app.cam.pitch = 0.1; lake.talk('may_0'); }
   }).start(); film.update(1e-4); return film;
 }
 
 // ---------- the bell ----------
 const T1 = 1.55, HIT = 2.25, B1 = 4.3, BEAT = 2.31;      // the clapper is up; it catches; the first stroke; and every stroke after it
+// a place on the shore, seen from Old Fennick: so far ahead of him (towards the lake), so far to his right, so high over his feet
+const onShore = (f, r, h) => { const s = Math.sin(SHORE.yaw), c = Math.cos(SHORE.yaw); return new V(SHORE.x + s * f - c * r, LAKE_Y + 0.35 + h, SHORE.z + c * f + s * r); };
 export function ringing(app, lake) {
   const P = app.player, R = app.riding.beetle, b = R.b, G = lake.G, M = lake.mayor, gy = CH.gy, bell = G.bellAt, u = BELL.uBell.value, talk = {}, at = (x, h, z) => new V(CH.x + x, gy + h, CH.z + z);
   let film = null, strokes = 0, hung = false; const hour = app.sky.time, up0 = new V(), bar = at(0, 8.25, 0), W0 = { x: CH.x - 7.8, z: CH.z + 15.6 }, W1 = { x: CH.x - 0.9, z: CH.z + 15.15 };
@@ -69,7 +76,7 @@ export function ringing(app, lake) {
       { dur: 2.7, fov: 52, ease: 'out', from: [() => at(-6.4, 4.1, 4.9), () => at(0, 6.9, 0)], to: [() => at(-7.4, 3.6, 5.6), () => at(0, 6.4, 0)] },
       { dur: 4, fov: 58, from: [() => new V(787, LAKE_Y - 4.6, 641), () => new V(812, gy + 1.5, 585)], to: [() => new V(784, LAKE_Y - 3.4, 647), () => new V(808, gy + 0.5, 600)] },
       { dur: 4.4, fov: 44, cam: (k) => { const q = M.m.at(0, 0.3, 1.6, new V()), d = lerp(6.6, 5.3, smooth(0, 1, k)); return [new V(q.x + Math.sin(M.yaw + 0.42) * d, q.y + 0.25, q.z + Math.cos(M.yaw + 0.42) * d), q.setY(q.y - 0.1)]; } },
-      { dur: 4.5, fov: 50, enter: () => { lake.fen(true); camAt(app, new V(SHORE.x - 4.6, app.era.groundAt(SHORE.x - 4.6, SHORE.z + 3.4) + 2.1, SHORE.z + 3.4), new V(SHORE.x + 10, LAKE_Y + 1, SHORE.z - 6)); }, from: [() => new V(SHORE.x - 4.6, app.era.groundAt(SHORE.x - 4.6, SHORE.z + 3.4) + 2.1, SHORE.z + 3.4), () => new V(SHORE.x + 4, LAKE_Y + 1.9, SHORE.z - 1.6)], to: [() => new V(SHORE.x - 3.1, app.era.groundAt(SHORE.x - 3.1, SHORE.z + 2.9) + 1.75, SHORE.z + 2.9), () => new V(SHORE.x + 4, LAKE_Y + 1.7, SHORE.z - 1.6)] },
+      { dur: 4.5, fov: 44, enter: () => { lake.fen(true); camAt(app, onShore(-4.4, 1.5, 1.75), onShore(9, -0.4, 1.4)); }, from: [() => onShore(-4.4, 1.5, 1.75), () => onShore(9, -0.4, 1.25)], to: [() => onShore(-3.3, 1.75, 1.55), () => onShore(9, 0.3, 1.45)] },
       { dur: 4.3, fov: 55, from: [() => at(3.6, 2.3, -4.9), () => at(-0.1, 3.7, 7)], to: [() => at(3, 2.1, -5.8), () => at(-0.2, 3.9, 7)] }
     ], captions: W.captions,
     events: [{ at: 0, fn: place, must: true }, ...W.events, { at: 0.02, fn: () => app.bus.emit('lake', { s: 'whoosh', p: up0 }) }, { at: B1, must: true, fn: () => { app.prog.flags.lakeBell = 1; } }, { at: 1.75, fn: () => { app.sky.frozen = true; } }, { at: 21.2, fn: () => { P.cheerT = 1.4; } }],

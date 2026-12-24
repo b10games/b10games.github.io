@@ -143,7 +143,7 @@ export class ForestEra {
     { const h = this.village.spots.home; this.spawn = { x: h.door.x + Math.sin(h.ry) * 5.5, z: h.door.z + Math.cos(h.ry) * 5.5, a: h.ry }; }
     // Silverfall
     const top = T.streamAt(T.STREAM.total).y;
-    this.fall = W.fall(T.FALL.x + 0.5, T.FALL.z, top + 0.3, LAKE_Y - 0.5, 15, -Math.PI / 2, this.app.fx);
+    this.fall = W.fall(T.FALL.x + 0.5, T.FALL.z, top + 0.3, LAKE_Y - 0.5, 15, -Math.PI / 2, this.app.fx, { near: 30 });
     progress(0.36, 'Planting the forest');
     await frame();
     // where the sleeping weapons rest (before the plants, so they keep away)

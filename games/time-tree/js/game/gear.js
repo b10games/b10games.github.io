@@ -28,7 +28,9 @@ export const QUEST_ARMOR = {
   fortune: [{ set: 'runner', slot: 'chest', rarity: 'rare' }],
   patrol: [{ set: 'runner', slot: 'legs', rarity: 'rare' }],
   beneath: [{ set: 'wanderer', slot: 'feet', rarity: 'epic' }],
-  guests: [{ set: 'firstlight', slot: 'chest', rarity: 'legendary' }]
+  guests: [{ set: 'firstlight', slot: 'chest', rarity: 'legendary' }],
+  glimmer: [{ set: 'wanderer', slot: 'chest', rarity: 'epic' }],
+  chain: [{ set: 'glimmer', slot: 'head', rarity: 'epic' }]
 };
 // beating Vesper's time over the Sky Rings
 const RINGS_GIFT = { set: 'runner', slot: 'head', rarity: 'epic' };

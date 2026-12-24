@@ -11,6 +11,7 @@ import { DRAGON_MIX, DRAGON_WET, DRAGON_JIT, DRAGON_CAP, DRAGON_DUCK, FLIGHT_TUN
 import { END_MIX, END_WET, END_JIT, END_CAP, END_DUCK, EVENING_TUNE, EVENING_BY, MORNING_TUNE, MORNING_BY, hookEnd } from './end_audio.js';
 import { kingMusic, kingMood } from './king_audio.js';
 import { finaleMusic } from './finale_audio.js';
+import { LAKE_MIX, LAKE_WET, LAKE_JIT, LAKE_CAP, LAKE_DUCK, lakeMusic, hookLake } from './lake_audio.js';
 
 const SR = 32000;
 // how loud each sound sits in the mix
@@ -45,6 +46,7 @@ const CAP = { hexThrow: 3, hexBurst: 4, shieldBlock: 2, eyeBeam: 1, clank: 3, gl
 // big sounds make the music step back for a moment: [how low, for how long]
 const DUCK = { relayOn: [0.3, 4], cityLit: [0.2, 6.5], cellSet: [0.6, 1.2], harpSing: [0.3, 4.2], songOfIsles: [0.2, 6.2], bolt: [0.6, 1.2], ariaSet: [0.6, 1.4], restore: [0.35, 3.2], gloomBurst: [0.3, 2.6], roar: [0.55, 1.6], crash: [0.6, 1.1], heartTaken: [0.45, 2], seedFound: [0.5, 2], questDone: [0.35, 2.4],
   choir: [0.4, 3.4], kingDrone: [0.55, 3], collapse: [0.5, 1.6], questStart: [0.6, 1.4], discover: [0.6, 1.8], bladeWake: [0.5, 2], portalWake: [0.5, 2.6], timeRush: [0.3, 3], timeArrive: [0.45, 2.6] };
+Object.assign(MIX, LAKE_MIX); Object.assign(WET, LAKE_WET); Object.assign(JIT, LAKE_JIT); Object.assign(CAP, LAKE_CAP); Object.assign(DUCK, LAKE_DUCK);
 Object.assign(MIX, ARM_MIX, ROC_MIX, DRAGON_MIX, END_MIX); Object.assign(WET, ARM_WET, ROC_WET, DRAGON_WET, END_WET); Object.assign(JIT, ARM_JIT, ROC_JIT, DRAGON_JIT, END_JIT); Object.assign(CAP, ARM_CAP, ROC_CAP, DRAGON_CAP, END_CAP); Object.assign(DUCK, ARM_DUCK, ROC_DUCK, DRAGON_DUCK, END_DUCK);
 // cook the sounds needed first, first
 const FIRST = ['click', 'tab', 'book', 'step', 'swing', 'hit', 'jump', 'land', 'i_harp', 'i_pad', 'i_flute', 'i_bass', 'i_bell', 'amb_wind', 'amb_leaves', 'bird', 'questStart', 'blip'];
@@ -238,6 +240,7 @@ export class AudioSys {
     hookRoc(this, on, boss);   // (Mournwing, the storm bird of the Sky Isles)
     hookDragon(this, on, app);   // (Nimbus, the cloud dragon)
     hookEnd(this, on, app);      // (the Last Evening)
+    hookLake(this, on, app);     // (Lake Glimmer, and Burdock)
     on('kill', e => play('poof', { at: e.pos }));
     on('step', e => { if (!app.player.ride) play('step', { vol: e.sprint ? 1.3 : 1 }); });
     on('jump', () => play('jump')); on('land', e => play(e.hard ? 'landHard' : 'land')); on('dash', () => play('dash')); on('glide', () => play('glide'));
@@ -259,7 +262,7 @@ export class AudioSys {
     on('cradleRune', e => play('rune', { pitch: 2 + (e.i || 0) * 2 })); on('thornsWither', () => play('thorns', { pitch: -7, vol: 0.6 }));
     on('rest', () => play('rest'));
     on('questStart', () => play('questStart')); on('questDone', () => play('questDone')); on('questStep', () => play('questStep')); on('discover', () => play('discover'));
-    on('blip', e => { const w = String(e.who || ''); let h = 0; for (let i = 0; i < w.length; i++) h = (h * 31 + w.charCodeAt(i)) | 0; play('blip', { v: Math.abs(h) % 5, pitch: (Math.abs(h >> 3) % 7) - 3 }); });
+    on('blip', e => { if (e.who === 'mayor') return; const w = String(e.who || ''); let h = 0; for (let i = 0; i < w.length; i++) h = (h * 31 + w.charCodeAt(i)) | 0; play('blip', { v: Math.abs(h) % 5, pitch: (Math.abs(h >> 3) % 7) - 3 }); });
     // armour
     const RS = { common: 'armorGet', uncommon: 'armorGet', rare: 'armorRare', epic: 'armorEpic', legendary: 'armorLegend' }, RP = { common: -2, uncommon: 0, rare: 2, epic: 3, legendary: 5 };
     on('armorGet', e => play(RS[e.rarity] || 'armorGet', { pitch: e.rarity === 'uncommon' ? 2 : 0 }));
@@ -275,7 +278,7 @@ export class AudioSys {
     on('steedStep', e => play('hoof', { at: steed(), vol: e.gallop ? 1.1 : 0.7 })); on('trample', () => play('hoof', { at: steed(), vol: 1.4, pitch: -4 }));
     on('steedLeap', () => { play('whoosh', { at: steed() }); play('snort', { at: steed(), vol: 0.6 }); }); on('steedLand', e => play(e.hard ? 'landHard' : 'hoof', { at: steed(), pitch: -3 }));
     on('steedSnort', () => play('snort', { at: steed() })); on('steedWinded', () => play('snort', { at: steed(), pitch: -2 })); on('steedCall', () => play('whistle'));
-    on('steedArrive', () => { play('snort', { at: steed() }); play('sparkle', { at: steed(), vol: 0.6 }); }); on('steedAppear', () => play('sparkle', { at: steed() }));
+    on('steedArrive', e => { if (e && e.id === 'burdock') return; play('snort', { at: steed() }); play('sparkle', { at: steed(), vol: 0.6 }); }); on('steedAppear', () => play('sparkle', { at: steed() }));
     on('mount', () => play('saddle')); on('dismount', () => play('saddle', { pitch: -2 }));
     // Sparrow, the hoverboard
     on('boardOn', () => play('boardOn')); on('boardOff', () => play('boardOff')); on('boardCrouch', () => play('boardCrouch'));
@@ -339,7 +342,7 @@ export class AudioSys {
 
 // ---------- the music player ----------
 const KM = kingMusic(EVENING_TUNE, MORNING_TUNE), FM = finaleMusic(EVENING_TUNE, MORNING_TUNE);   // (the last fight's music: king_audio.js; the ending's: finale_audio.js)
-for (const X of [KM, FM]) { Object.assign(PROG, X.prog); Object.assign(MOODS, X.moods); for (const k in X.rhy) Object.assign(RHY[k], X.rhy[k]); }
+for (const X of [KM, FM, lakeMusic()]) { Object.assign(PROG, X.prog); Object.assign(MOODS, X.moods); for (const k in X.rhy) Object.assign(RHY[k], X.rhy[k]); }
 const BOSS_MOOD = { boss: 1, cityboss: 1, skyboss: 1, ...KM.fast }, FIGHT = { combat: 1, ink: 1 };
 const FLUTE = [[['i_flute', 'flute', 0, 0.36, 0], ['i_flute', 'flute', -12, 0.2, 4]]];
 // (M.env: { part, or all: [[bar, how much], …] }: it goes from one to the next)
@@ -374,6 +377,7 @@ class Music {
     if (fight) this.combatT = 6; if (this.combatT > 0) return app.era.id === 'end' ? 'ink' : 'combat';
     // on Nimbus's back in the air (and a while after: it lands and takes off all the time)
     const Rd = app.player.ride; if (Rd && Rd.icon === 'dragon') { if (Rd.n.air && Rd.airT > 2) this.flyT = 7; } else this.flyT = 0; if (this.flyT > 0) { this.flyT -= 0.5; return 'flight'; }
+    if (app.under && app.under.on) return 'lake';
     if (app.era.id === 'end') return app.era.free && app.sky.night > 0.6 ? 'starlight' : app.prog.end && app.prog.end.done ? 'firstmorning' : 'evening';
     const E = app.era, sky = E.id === 'sky', city = E.id === 'city', v = E.musicVillage || (E.T && E.T.P ? E.T.P.village : null);
     const gloom = E.corrAt(P.x, P.z); if (gloom > (city ? 0.6 : 0.45)) return city ? 'citygloom' : 'gloom';
@@ -477,7 +481,7 @@ class Ambience {
   constructor(A) {
     this.A = A; this.ctx = A.ctx; this.loops = {}; this.t = 0; this.birdT = 2; this.owlT = 10;
     this.carT = 3;
-    for (const n of ['amb_wind', 'amb_leaves', 'amb_water', 'amb_fall', 'amb_crickets', 'amb_gloom', 'amb_city', 'amb_hum']) if (A.bufs[n]) this.ready(n);
+    for (const n of ['amb_wind', 'amb_leaves', 'amb_water', 'amb_fall', 'amb_crickets', 'amb_gloom', 'amb_city', 'amb_hum', 'amb_deep']) if (A.bufs[n]) this.ready(n);
   }
   ready(name) {
     if (this.loops[name]) return;
@@ -501,8 +505,9 @@ class Ambience {
       for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r = i % 2 ? 28 : 12, x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r; if (E.waterAt(x, z) > E.T.height(x, z) + 0.2) { wN += i % 2 ? 0.6 : 1; wx += Math.cos(a); wz += Math.sin(a); } }
       if (E.waterAt(P.x, P.z) > gy + 0.2) wN += 2;
       const F = E.fallNear ? E.fallNear(P.x, P.z) : E.T.FALL, fd = F ? Math.hypot(P.x - F.x, P.z - F.z) : 1e9;
-      const k = title ? 0.6 : film ? 0.5 : 1, end = E.id === 'end', still = end && !(app.prog.end && app.prog.end.done);   // (in the evening that never ends no wind blows, and the water does not move)
+      const wet = app.under && app.under.on, k = (title ? 0.6 : film ? 0.5 : 1) * (wet ? 0.05 : 1), end = E.id === 'end', still = end && !(app.prog.end && app.prog.end.done);   // (in the evening that never ends no wind blows, and the water does not move)
       this.level('amb_wind', k * (0.16 + alt * 0.4 + peaks * 0.35 + (E.id === 'sky' ? 0.1 : 0)) * (1 - (env.leaves || 0) * 0.3) * (still ? 0.22 : 1));
+      this.level('amb_deep', wet ? (app.under.dry ? 0.16 : 0.5) * (film ? 0.7 : 1) : 0);      // (the lake from the inside; in the bubble hardly any of it)
       this.level('amb_leaves', k * (env.leaves || 0) * 0.3 * (1 - (env.gloom || 0) * 0.6));
       const pan = (wx || wz) ? this.panOf(P.x + wx, P.z + wz) : 0;
       this.level('amb_water', k * clamp(wN / 6, 0, 1) * (still ? 0.03 : end ? 0.2 : 0.5), pan);
@@ -518,7 +523,7 @@ class Ambience {
     // birds by day, the odd owl at night (somewhere around, not too close)
     if (this.birdT <= 0) {
       this.birdT = 1.5 + Math.random() * 4.5;
-      if (!(E.id === 'end' && !(app.prog.end && app.prog.end.done)) && !E.quiet && (this.night || 0) < 0.4 && (this.gloom || 0) < 0.3 && (!this.city || (this.leaves || 0) > 0.2)) { const a = Math.random() * Math.PI * 2, r = 18 + Math.random() * 40; A.play('bird', { at: { x: P.x + Math.cos(a) * r, y: Math.max(E.T.height(P.x, P.z), P.y - 6) + 8 + Math.random() * 10, z: P.z + Math.sin(a) * r }, vol: (this.k || 1) * (0.6 + (this.leaves || 0) * 0.6), bus: A.amb }); }
+      if (!(app.under && app.under.on) && !(E.id === 'end' && !(app.prog.end && app.prog.end.done)) && !E.quiet && (this.night || 0) < 0.4 && (this.gloom || 0) < 0.3 && (!this.city || (this.leaves || 0) > 0.2)) { const a = Math.random() * Math.PI * 2, r = 18 + Math.random() * 40; A.play('bird', { at: { x: P.x + Math.cos(a) * r, y: Math.max(E.T.height(P.x, P.z), P.y - 6) + 8 + Math.random() * 10, z: P.z + Math.sin(a) * r }, vol: (this.k || 1) * (0.6 + (this.leaves || 0) * 0.6), bus: A.amb }); }
     }
     // flying cars going over (Neon City)
     this.carT -= dt;

@@ -81,7 +81,9 @@ void main(){
 }`;
 
 // falling water: streaks pouring down, brighter at the edges, foam where it lands
-const FALL_VS = `varying vec2 vUv; varying vec3 vWP; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+// (from far away the cliff behind a fall is drawn with few triangles and would cut holes in it: uNear says how many metres closer it counts then)
+const FALL_VS = `uniform float uNear; varying vec2 vUv; varying vec3 vWP; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; vec4 q = viewMatrix * w; gl_Position = projectionMatrix * q;
+  if (uNear > 0.) { float d = length(q.xyz); vec4 n = projectionMatrix * vec4(q.xyz * (1. - uNear * smoothstep(140., 420., d) / d), 1.); gl_Position.z = n.z / n.w * gl_Position.w; } }`;
 const FALL_FS = `uniform float uFade; varying vec2 vUv; varying vec3 vWP;
 ${GLSL_COMMON}
 void main(){
@@ -150,7 +152,7 @@ export class Water {
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const v = (p.getY(i) + h / 2) / h; p.setZ(i, Math.pow(Math.max(0, 1 - v), 1.6) * 8 + Math.sin(p.getX(i) * 0.7) * 0.4); }
     g.computeVertexNormals();
-    const mat = new THREE.ShaderMaterial({ vertexShader: FALL_VS, fragmentShader: FALL_FS, uniforms: Object.assign({ uFade: { value: o.fade || 0 } }, U), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    const mat = new THREE.ShaderMaterial({ vertexShader: FALL_VS, fragmentShader: FALL_FS, uniforms: Object.assign({ uFade: { value: o.fade || 0 }, uNear: { value: o.near || 0 } }, U), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
     const m = new THREE.Mesh(g, mat); m.position.set(x, bottom + h / 2, z); m.rotation.y = a; m.renderOrder = 3;
     this.scene.add(m); this.meshes.push(m);
     // spray where it lands

@@ -13,7 +13,7 @@ const F = g => g.prog.flags, Q = g => g.quests, has = (g, id, n = 1) => (g.prog.
 const take = (g, id, n = 1) => { g.prog.items[id] = Math.max(0, (g.prog.items[id] || 0) - n); };
 const lake = g => g.lake, below = g => !!(g.lake && g.lake.below);
 const npc = (id) => Object.assign((g) => { const v = g.town && g.town.find(id); return v ? [v.pos.x, v.pos.z, v.pos.y + 2.3] : null; }, { who: id });
-const POST = [634, 684.6];
+const POST = [604.6, 700.6];
 // (from the land the marker shows where the old road walks into the water; down there it shows the thing itself)
 const down = (x, z, h = 3) => g => below(g) ? [x, z, LG.CHAPEL.gy + h] : [POST[0], POST[1], g.era.groundAt ? g.era.groundAt(...POST) + 4 : 14];
 const mayorAt = g => { const M = lake(g) && lake(g).mayor; return M && below(g) ? [M.pos.x, M.pos.z, M.pos.y + 3.2] : down(LG.SQ.x, LG.SQ.z)(g); };
@@ -150,8 +150,8 @@ Object.assign(LINES, {
   mari_g1: { t: '...She couldn\'t take the *oven*. *(Marigold puts a hand on hers, the way that one pats a horse.)* So she took the recipe. ...Oh, I shall have to sit down.', do: g => { F(g).mariGlim = 1; }, c: [{ t: 'The Mayor says good morning.', if: g => !!F(g).mayorBread, n: 'mari_g2' }, { t: 'It\'s a very good recipe.', n: 'mari_g3' }] },
   mari_g2: { t: 'Then you tell him *good morning* from me. And take him a fresh one. On the house! ...On *both* houses.', do: g => { const I = g.prog.items; I.honeybread = (I.honeybread || 0) + 2; g.hud.item('honeybread', 2); } },
   mari_g3: { t: 'It\'s the best there is, sweetpea. It has been *carried*.' },
-  rowan_g0: { t: 'My grandmother had a chair with a white line round its legs, a hand above the floor. I asked her once what it was. She said: that is how far it came, before we picked it *up*.', c: [{ t: 'I\'ve seen where the chair stood.', n: 'rowan_g1' }] },
-  rowan_g1: { t: 'Then you know something about this village that it has forgotten itself. We did not *start* here, little sprout. We were *rung* here.', do: g => { F(g).rowanGlim = 1; } }
+  rowan_l0: { t: 'My grandmother had a chair with a white line round its legs, a hand above the floor. I asked her once what it was. She said: that is how far it came, before we picked it *up*.', c: [{ t: 'I\'ve seen where the chair stood.', n: 'rowan_l1' }] },
+  rowan_l1: { t: 'Then you know something about this village that it has forgotten itself. We did not *start* here, little sprout. We were *rung* here.', do: g => { F(g).rowanGlim = 1; } }
 });
 let hooked = false;
 export function hookLakeTalk() {
@@ -162,7 +162,7 @@ export function hookLakeTalk() {
     return own === 'fen_idle' && f.lakeBell ? 'fen_bell' : own;
   };
   TALK.marigold = g => { const own = marigold(g); return own === 'mari_0' && F(g).tollyLog && !F(g).mariGlim ? 'mari_g0' : own; };
-  TALK.rowan = g => { const own = rowan(g); return own === 'rowan_idle' && F(g).tollyLog && !F(g).rowanGlim ? 'rowan_g0' : own; };
+  TALK.rowan = g => { const own = rowan(g); return own === 'rowan_idle' && F(g).tollyLog && !F(g).rowanGlim ? 'rowan_l0' : own; };
   const kids = { pip: ['*Wet shoes, wet shoes, up the hill in wet shoes!* You\'re *out*!'], posy: ['If you hear a bell under the water, you have to say *good evening*.'], clover: ['*Two hundred and eleven, and one more, and the CAT!*'] };
   for (const id in kids) { const old = MORE_BARKS[id]; MORE_BARKS[id] = g => (old ? old(g) : []).concat(F(g).lakeBell ? kids[id] : []); }
 }
