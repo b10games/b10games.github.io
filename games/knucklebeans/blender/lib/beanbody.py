@@ -31,6 +31,14 @@ W1d = C('#dcdcec', 'satin', 1)
 WRAP, DARK, EYE = C('#f3ead9'), C('#262238'), C('#fffdf6', 'satin')
 
 
+def ends(chain, last, rig, reach):
+    """weights along a limb whose end belongs to the hand or foot, so that it can stretch without a gap"""
+    f, h = along(rig.seg(*chain), .5), rig.head[last]
+    def w(co):
+        k = 1 - smooth((co - h).length / reach); r = {n: x * (1 - k) for n, x in f(co).items()}; r[last] = r.get(last, 0) + k; return r
+    return w
+
+
 def body(rig, face=True):
     m = Model('bean')
     # the bean itself: a bent bean (belly and head forward, the small of the back in), big calm planes
@@ -51,14 +59,14 @@ def body(rig, face=True):
     m.add(t2, {'sash1': 1})
     # arms: a tapered arm, wound boxing bandage, a big fist with a thumb
     def limb(p, col, n, chain, soft=.5, **k): return loft(p, n, col, **k).bone(along(rig.seg(*chain), soft))
-    m.both(limb([R((.27, .02, .885), .07), R((.355, .012, .825), .100), R((.485, .01, .665), .086, turn=20), R((.535, -.03, .52), .084, turn=8)], W1, 6, ('armL1', 'armL2'), side=(0, -1, 0)))
+    m.both(limb([R((.27, .02, .885), .07), R((.355, .012, .825), .100), R((.485, .01, .665), .086, turn=20), R((.545, -.04, .47), .080, turn=8)], W1, 6, ('armL1', 'armL2'), side=(0, -1, 0)), ends(('armL1', 'armL2'), 'handL', rig, .18))
     for z, r, tw, tilt in ((.545, .104, 0, 9), (.492, .112, 25, -7)):
         k = (.545 - z) / .103; c = (.526 + .022 * k, -.02 - .026 * k, z)
-        m.both(loft([R((0, 0, -.028), r * .92), R((0, 0, -.018), r), R((0, 0, .02), r * 1.01), R((0, 0, .029), r * .92)], 7, WRAP, flat=True).rot(tilt, -12, tw).move(c), {'armL2': .75, 'handL': .25} if z > .5 else {'armL2': .4, 'handL': .6})
+        m.both(loft([R((0, 0, -.028), r * .92), R((0, 0, -.018), r), R((0, 0, .02), r * 1.01), R((0, 0, .029), r * .92)], 7, WRAP, flat=True).rot(tilt, -12, tw).move(c), 'handL')
     f = fist().rot(4, 8, -8).move(.562, -.085, .345); m.both(f, 'handL')
     # legs: short, then a boot that is wide and heavy at the toe, with a jagged cuff
-    m.both(limb([R((.165, 0, .40), .10), R((.18, -.01, .27), .094, turn=20), R((.185, .0, .16), .086, turn=8)], W1, 6, ('legL1', 'legL2'), side=(1, 0, 0)))
-    m.both(loft([R((.184, .002, .10), .104), R((.184, .0, .165), .120), R((.184, -.002, .215), .114, zig=.022), R((.184, 0, .19), .085)], 8, W3, flat=True, cap0=False), {'legL2': .8, 'footL': .2})
+    m.both(limb([R((.165, 0, .40), .10), R((.18, -.01, .27), .094, turn=20), R((.185, .005, .13), .086, turn=8)], W1, 6, ('legL1', 'legL2'), side=(1, 0, 0)), ends(('legL1', 'legL2'), 'footL', rig, .15))
+    m.both(loft([R((.184, .002, .10), .104), R((.184, .0, .165), .120), R((.184, -.002, .215), .114, zig=.022), R((.184, 0, .19), .085)], 8, W3, flat=True, cap0=False), 'footL')
     boot = hull([(-.085, .125, 0), (.085, .125, 0), (.115, -.02, 0), (.13, -.17, 0), (.06, -.265, .0), (-.055, -.27, 0), (-.105, -.17, 0), (-.095, -.02, 0),
                  (-.09, .13, .06), (.09, .13, .06), (.134, -.16, .055), (.06, -.278, .05), (-.055, -.282, .05), (-.11, -.165, .055), (-.075, .09, .135), (.078, .09, .135), (.085, -.06, .145), (-.075, -.06, .145), (.055, -.215, .11), (-.05, -.22, .11)], W3)
     boot.cut((0, 0, .034), (0, 0, -1), DARK).rot(0, 0, 4).move(.186, .005, 0); m.both(boot, 'footL')

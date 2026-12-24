@@ -12,7 +12,7 @@ const doc = await io.read(src), root = doc.getRoot();
 for (const m of root.listMeshes()) for (const p of m.listPrimitives()) { p.setMaterial(null); for (const s of p.listSemantics()) if (s.startsWith('COLOR_') && s !== 'COLOR_0') p.setAttribute(s, null); }
 for (const m of root.listMaterials()) m.dispose();
 if (flag !== '--raw') {
-  await doc.transform(dedup(), resample({ tolerance: 5e-5 }), prune({ keepLeaves: true, keepAttributes: true, keepSolidTextures: false }));
+  await doc.transform(dedup(), resample({ tolerance: 6e-4 }), prune({ keepLeaves: true, keepAttributes: true, keepSolidTextures: false }));
   await doc.transform(quantize({ quantizePosition: 14, quantizeColor: 12, quantizeTexcoord: 10, quantizeWeight: 8 }), reorder({ encoder: MeshoptEncoder, target: 'size' }));
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
 }

@@ -1,0 +1,63 @@
+<!doctype html><meta charset="utf-8"><title>effects</title>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<style>body{margin:0;background:#222}canvas{display:block}</style>
+<canvas id="c"></canvas>
+<script type="module">
+// Film strips and a speed test of the effects (see fxview.mjs for the options).
+import * as THREE from 'three';
+import { Engine } from '../js/core/engine.js';
+import { facet } from '../js/core/facet.js';
+import { assets } from '../js/core/assets.js';
+import { Fx } from '../js/fx/fx.js';
+import { SETS } from './fxsets.js';
+const V = (x, y, z) => new THREE.Vector3(x, y, z), E = new Engine(document.getElementById('c'), { quality: 2 }), S = E.scene, cam = E.camera, real = Math.random;
+let seed = 1; const reseed = n => { seed = n; Math.random = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+
+// ---- the ground: big flat faces, a little uneven, one colour set and mood per region
+const GROUND = { grass: ['#79cf6b', '#8fd66b', 'dawn'], sand: ['#f0a254', '#e5914a', 'gorge'], snow: ['#eaf3ff', '#d6e6fb', 'glass'], marble: ['#efe9dd', '#dfd8dc', 'throne'], dark: ['#3b3a66', '#34335c', 'dark'] };
+const C = 3, N = 40, hs = new Float32Array((N + 1) * (N + 1)); let flat = false; reseed(7); for (let i = 0; i < hs.length; i++) hs[i] = (Math.random() - .5) * .42;
+const groundAt = (x, z) => { if (flat) return 0; const a = Math.min(N - .001, Math.max(0, x / C + N / 2)), b = Math.min(N - .001, Math.max(0, z / C + N / 2)), i = a | 0, j = b | 0, u = a - i, v = b - j, h = (p, q) => hs[(j + q) * (N + 1) + i + p]; return u + v < 1 ? h(0, 0) + (h(1, 0) - h(0, 0)) * u + (h(0, 1) - h(0, 0)) * v : h(1, 1) + (h(0, 1) - h(1, 1)) * (1 - u) + (h(1, 0) - h(1, 1)) * (1 - v); };
+const mat = facet(), grounds = {}, stage = new THREE.Group(); S.add(stage);
+for (const g in GROUND) {
+  const p = [], c = [], a = new THREE.Color(GROUND[g][0]), b = new THREE.Color(GROUND[g][1]), t = new THREE.Color(), H = (i, j) => [(i - N / 2) * C, hs[j * (N + 1) + i], (j - N / 2) * C];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) for (const tri of [[[i, j], [i, j + 1], [i + 1, j]], [[i + 1, j], [i, j + 1], [i + 1, j + 1]]]) { t.copy(a).lerp(b, Math.random()).multiplyScalar(.96 + Math.random() * .08); for (const q of tri) { p.push(...H(...q)); c.push(t.r, t.g, t.b, 1); } }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); geo.computeVertexNormals();
+  const m = grounds[g] = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.visible = false; stage.add(m);
+}
+// ---- a bean and two enemies for the size
+await Promise.all(['bean', 'f_chipper'].map(f => assets.load(f)));
+const bean = assets.rigged('bean', facet({ tints: { 1: '#ffb02e', 2: '#fff0cf', 3: '#ff6b57', 4: '#3a3550' } })), mixer = new THREE.AnimationMixer(bean.root); stage.add(bean.root);
+const foes = [0, 1].map(() => { const g = new THREE.Group(); g.add(assets.obj('f_chipper', 'chipper')); stage.add(g); return g; });
+const fx = window.fx = new Fx(S, { groundAt, camera: cam }), ctx = { THREE, V, fx, bean, foes, groundAt, E };
+window.info = { sets: Object.keys(SETS) };
+
+const VIEWS = { game: [[0, 4.6, -7.6], [0, 1, 1.2]], near: [[0, 2.7, -4.6], [0, 1, .6]], side: [[-7.5, 2.6, .8], [0, 1.1, .8]], front: [[1.5, 3.4, 8], [0, 1, .6]], top: [[0, 12, -.1], [0, 0, .6]], far: [[0, 8.5, -14], [0, 1, 3.5]], hit: [[-1.2, 2.3, -2.6], [0, .95, 1.6]], big: [[0, 11, -18], [0, 2.5, 4]], low: [[-3, 1.2, -5], [0, 1.2, 1]] };
+function place(r) {
+  const g = r.ground || 'grass'; for (const k in grounds) grounds[k].visible = k === g; E.mood(r.mood || GROUND[g][2]); flat = !!r.flat; const [p, l] = Array.isArray(r.cam) ? r.cam : VIEWS[r.cam || 'game']; cam.position.set(...p); cam.lookAt(...l); E.focus.set(0, 0, 0);
+  bean.root.visible = r.bean !== false; bean.root.position.set(0, groundAt(0, 0), 0); mixer.stopAllAction(); if (bean.clips[r.pose || 'fist_idle']) { mixer.clipAction(bean.clips[r.pose || 'fist_idle']).play(); mixer.setTime(.1); }
+  foes.forEach((f, i) => { const q = (r.foes || [])[i]; f.visible = !!q; if (q) { f.position.set(q[0], groundAt(q[0], q[1]), q[1]); f.rotation.y = Math.PI + (q[2] || 0); } });
+}
+/** rows = [{ name, run(ctx), dur, cam, ground, foes, times }], one line of the sheet per row */
+window.strip = async (o = {}) => {
+  let rows = []; for (const s of (o.set || 'slash').split(',')) rows.push(...(SETS[s] || [])); if (o.js) rows = [{ name: 'js', dur: 1, run: new Function('c', 'const {fx,V,foes,bean,THREE}=c;' + o.js) }]; if (o.only) rows = rows.filter(r => new RegExp(o.only).test(r.name));
+  const n = o.n || 8, W = o.w || 300, H = o.h || 230, g0 = ['grass', 'sand', 'snow', 'marble'], out = document.createElement('canvas'), x = out.getContext('2d'); out.width = W * n; out.height = H * rows.length; E.setQuality(o.quality ?? 2); E.resize(W, H); if (o.gray) x.filter = 'grayscale(1)';
+  rows.forEach((r, ri) => {
+    r = { ...r, ...(o.ground ? { ground: o.ground } : r.ground ? {} : { ground: g0[ri % 4] }), ...(o.cam ? { cam: o.cam } : {}) }; place(r); reseed((o.seed || 5) + ri * 97); fx.clear(); fx.update(1 / 60);
+    const dur = o.dur || r.dur || .4, times = o.times || r.times || Array.from({ length: n }, (_, i) => dur * (i / (n - 1)) ** (r.pow || 1)); let t = 0; ctx.t = 0; ctx.r = r; ctx.d = {}; r.run(ctx);
+    times.forEach((T, i) => { while (t < T - 1e-6) { const d = Math.min(1 / 60, T - t); t += d; ctx.t = t; r.tick?.(ctx, d); fx.update(d); } E.render(1 / 60); x.drawImage(E.canvas, i * W, ri * H, W, H); x.fillStyle = 'rgba(0,0,0,.6)'; x.font = '12px sans-serif'; x.fillText((i ? '' : r.name + '  ') + (T * 1000).toFixed(0), i * W + 5, ri * H + 13); });
+  });
+  Math.random = real; return { png: out.toDataURL('image/png'), calls: E.r.info.render.calls, rows: rows.length };
+};
+/** how long our JavaScript takes: 300 calls a second and 3000 shards in the air */
+window.speed = async (o = {}) => {
+  E.resize(320, 200); place({ ground: 'grass' }); fx.clear(); const kinds = SETS.speed, dt = 1 / 60; let calls = 0, sum = 0, worst = 0, n = 0, draw = 0, live = 0; const t = [];
+  for (let f = 0; f < (o.frames || 600); f++) {
+    const a = performance.now(); let k = 0; while (calls < (f + 1) * (o.rate || 300) / 60) { kinds[(calls * 7) % kinds.length](ctx, calls); calls++; k++; }
+    if (fx.count('shard') < 3000) for (let i = 0; i < 6; i++) fx.shards({ at: V(Math.random() * 8 - 4, 1, Math.random() * 8), n: 14, life: 2.4 });
+    fx.update(dt); const b = performance.now() - a; if (f > 120) { t.push(b); sum += b; n++; } if (f % 60 === 59) { E.render(dt); draw = Math.max(draw, E.r.info.render.calls); live = Math.max(live, fx.count('shard')); }
+  }
+  t.sort((a, b) => a - b); fx.clear(); fx.update(dt); E.render(dt); const empty = E.r.info.render.calls;
+  return { calls, avg: +(sum / n).toFixed(3), median: +t[t.length >> 1].toFixed(3), p99: +t[Math.floor(t.length * .99)].toFixed(3), worst: +t[t.length - 1].toFixed(3), shards: live, drawCalls: draw - empty, emptyScene: empty };
+};
+window.ready = true;
+</script>

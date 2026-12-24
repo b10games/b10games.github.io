@@ -168,6 +168,19 @@ export default { id: 'doodledoom', name: 'DOODLEDOOM', title: 'The Dawn Breaker'
   tick(b, dt, a) {},                         // every machine: extra looks
   outro: { clip: 'die', dur: 3, at: [...] } }
 ```
+More for bosses (enemies may use what makes sense for them):
+- `H.attack(b, 'slam', data)`: `data` is a small plain object (`{x, z, side, n}`) that reaches every machine as `a.data`, so that warning, clip and hit agree everywhere.
+- `b.bones[name]` (THREE.Bone) on every machine; `tick(b, dt, a)` and a move's own `tick(a, t, dt)` run after the animation of that frame, so they may move bones further. `b.clip(name, {loop, fade, speed})` plays a clip outside of a move.
+- `a.host` (true on the machine that runs the world), `a.shake(strength, seconds)`, `a.prop(name)` = copy of an object from the boss's own glb, `a.add(object3D)` = into the scene (gone when the boss is gone; `a.remove(object3D)` earlier).
+- `a.send(name, data)` runs `on[name](b, data, a)` of the boss file on every machine (any machine may call it).
+- `b.targets`: list of extra things that weapons can hit: `{ id, pos, r, h, hit(info) }` (`info = { dmg, x, z, bean }`); `hit` runs on the machine of the bean that hit it.
+- Forms: `forms: [{ model, hp, r, h, parts, moves, music, intro, think, tick, ... }, ...]`, `H.nextForm(b)` swaps the model, takes the next hp and plays that form's `intro`; hp 0 in a form that is not the last one calls `onEmpty(b, H)` instead of dying.
+- Parts: `on(b)` (can it be hit now? asked on every machine), `b.parts[id].hp`, `H.mend(b, id)`; a broken part calls `onPartBreak(b, id, a)` on every machine.
+- `H.stun(b, seconds)`: plays the loop `stun`, no attacks: the opening. `b.weakAll = 1.5` = damage factor while it is set (host sets it, everybody gets it).
+- `a.guard(degrees, seconds)`: hits from that front angle bounce off (clang) and call `onBlock(b, a)` on the host.
+- `a.hurt(shape, dmg, { kb, up, stun, slow, once: Set, y1: 1.2 })`: `once` for areas that move, `y1` = beans that jump higher are not hit. Shape `arc` may have an inner radius `r0`.
+- `a.zone({ at, r, life, dps, slow, hole: true })`: `hole` = the floor is gone there: beans fall, take some damage and are put back at the rim. Bring your own look for the hole.
+
 Every big attack: warning area on the ground + wind-up pose + sound, at least 0.7 s before it hurts. After heavy attacks the boss is open for 1.5-3 s (an opening is part of the design).
 Bosses are weaker to clever play, not only to damage: each has one thing the players can *do* (break masks, find the real one, ...).
 

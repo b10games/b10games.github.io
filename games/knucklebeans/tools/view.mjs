@@ -2,7 +2,7 @@
 //   node tools/view.mjs <file without .glb> --out pic.png [options]
 //   --views q,front,side,back,qb,top,low,left,game   --size 360   --zoom 1.3   --mood studio|dark|dawn|gorge|glass|throne   --focus x,y,z   --floor no
 //   --obj hammer,hammer_a      only these objects of the file (a weapon or prop file), side by side
-//   --clip run --frames 8 [--loop yes] [--times 0,.1,.2]      frames of an animation, one row per view
+//   --clip run --frames 8 [--loop yes] [--times 0,.1,.2]      frames of an animation, one row per view; several clips at once: --clip run,hit,spawn --views q
 //   --more anim_hammer,w_hammer --hold hammer_a       (with file = bean) clips from other files, and a weapon in its hands
 //   --tints 1:#ff0000,2:#ffffff
 // It prints the size, the number of triangles, the objects and the clips.

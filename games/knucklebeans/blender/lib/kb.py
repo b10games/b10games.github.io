@@ -666,7 +666,7 @@ class Rig:
 
     def _bake(self, name, dur, fn, bones, fps=30):
         """fn(bone, t) -> [rotation deg xyz | Quaternion in model axes, offset, scale]"""
-        n = max(1, round(dur * fps)); act = bpy.data.actions.new(name); act.use_fake_user = True
+        n = max(1, round(dur * fps)); act = bpy.data.actions.new(name); act.use_fake_user = True; act.id_root = 'OBJECT'
         for b in [x[0] for x in self.bones if x[0] in bones]:
             R0 = self.rest[b]; Ri = R0.inverted(); rot, loc, sca = [], [], []; last = None
             for f in range(n + 1):

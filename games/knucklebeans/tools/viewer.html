@@ -24,24 +24,25 @@ function hold(rig, files, form) {       // puts a weapon form in the hands of a 
 window.sheet = async o => {
   await Promise.all([o.file, ...(o.more || [])].filter(Boolean).map(f => assets.load(f)));
   const S = o.size || 360, s = scene(o.mood || 'studio'), out = document.createElement('canvas'), views = o.views || ['q', 'front', 'side', 'back'], info = {}; if (o.floor === false) s.userData.floor.visible = false;
-  let root, rig = null, clips = {}, mixer = null, cl = null;
+  let root, rig = null, clips = {}, mixer = null;
   const g = assets.get(o.file), names = assets.names(o.file); let skinned = false; g.scene.traverse(x => { if (x.isSkinnedMesh) skinned = true; });
   const tints = o.tints || { 1: '#ffb02e', 2: '#fff0cf', 3: '#ff6b57', 4: '#3a3550' };
   if (skinned) { rig = assets.rigged(o.file, facet({ tints })); root = rig.root; clips = { ...rig.clips }; for (const f of o.more || []) Object.assign(clips, assets.clips(f)); if (o.hold) hold(rig, o, o.hold); }
   else { root = new THREE.Group(); const list = o.obj ? o.obj.split(',') : names; let x = 0; for (const n of list) { const c = assets.obj(o.file, n, facet({ tints })); if (!c) continue; if (list.length > 1) { const b = new THREE.Box3().setFromObject(c), w = b.max.x - b.min.x; c.position.x = x - b.min.x; x += w * 1.12 + .1; } root.add(c); } if (o.spread !== false && list.length > 1) root.position.x = -x / 2; }
   const holder = new THREE.Group(); holder.add(root); s.add(holder); info.names = names; info.clips = Object.fromEntries(Object.entries(clips).map(([k, v]) => [k, +v.duration.toFixed(2)]));
-  if (o.clip) { mixer = new THREE.AnimationMixer(root); cl = clips[o.clip]; if (!cl) throw new Error('no clip ' + o.clip + ' in ' + Object.keys(clips)); mixer.clipAction(cl).play(); }
-  const times = cl ? (o.times || Array.from({ length: o.frames || 8 }, (_, i) => cl.duration * i / ((o.frames || 8) - (o.loop ? 0 : 1)) * .9999)) : [0];
+  const rowsOf = (o.clip ? o.clip.split(',') : [null]).map(n => { const c = n && clips[n]; if (n && !c) throw new Error('no clip ' + n + ' in ' + Object.keys(clips)); return { n, c, times: c ? (o.times || Array.from({ length: o.frames || 8 }, (_, i) => c.duration * i / ((o.frames || 8) - (o.loop ? 0 : 1)) * .9999)) : [0] }; });
+  let act = null; const play = r => { if (!r.c) return; mixer = mixer || new THREE.AnimationMixer(root); if (act) act.stop(); act = mixer.clipAction(r.c); act.reset().play(); };
   const box = new THREE.Box3(), tmp = new THREE.Box3(), v = new THREE.Vector3();
   const grow = () => { root.updateMatrixWorld(true); root.traverse(m => { if (!m.isMesh) return; if (m.isSkinnedMesh) { m.computeBoundingBox(); tmp.copy(m.boundingBox).applyMatrix4(m.matrixWorld); } else { m.geometry.computeBoundingBox(); tmp.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); } box.union(tmp); }); };
-  if (cl) for (const t of times) { mixer.setTime(t); grow(); } else grow();
+  for (const r of rowsOf) { play(r); for (const t of r.times) { if (r.c) mixer.setTime(t); grow(); } }
   const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()); info.size = sz.toArray().map(x => +x.toFixed(2)); info.min = box.min.toArray().map(x => +x.toFixed(2));
   if (box.min.y < -.02) s.userData.floor.position.y = o.sink ? 0 : box.min.y;
   const rad = Math.max(sz.length() / 2, .01), sun = s.userData.sun; sun.position.copy(c).addScaledVector(s.userData.dir, rad * 4); sun.target.position.copy(c); const sc = sun.shadow.camera; sc.left = sc.bottom = -rad * 1.8; sc.right = sc.top = rad * 1.8; sc.near = .1; sc.far = rad * 9; sc.updateProjectionMatrix();
-  const cols = cl ? times.length : (o.cols || views.length), rows = cl ? views.length : Math.ceil(views.length / cols); out.width = S * cols; out.height = S * rows; const x2 = out.getContext('2d'); R.setPixelRatio(1); R.setSize(S, S);
+  const anim = !!rowsOf[0].c, cols = anim ? Math.max(...rowsOf.map(r => r.times.length)) : (o.cols || views.length), rows = anim ? views.length * rowsOf.length : Math.ceil(views.length / cols); out.width = S * cols; out.height = S * rows; const x2 = out.getContext('2d'); R.setPixelRatio(1); R.setSize(S, S);
   const cam = new THREE.PerspectiveCamera(28, 1, .01, 4000);
-  views.forEach((vn, vi) => { const d = v.fromArray(VIEWS[vn] || VIEWS.q).clone().normalize(); const dist = rad / Math.sin(14 * Math.PI / 180) * (1.02 / (o.zoom || 1)); 
-    times.forEach((t, ti) => { if (mixer) { mixer.setTime(t); root.updateMatrixWorld(true); } const cc = c.clone(); if (o.focus) cc.fromArray(o.focus); cam.position.copy(cc).addScaledVector(d, dist); cam.lookAt(cc); R.render(s, cam); const cx = cl ? ti : vi % cols, cy = cl ? vi : (vi / cols | 0); x2.drawImage(R.domElement, cx * S, cy * S); x2.fillStyle = 'rgba(0,0,0,.55)'; x2.font = '13px sans-serif'; x2.fillText(cl ? (vn + ' ' + t.toFixed(2)) : vn, cx * S + 6, cy * S + 16); }); });
+  rowsOf.forEach((r, ri) => { play(r); views.forEach((vn, vi) => { const d = v.fromArray(VIEWS[vn] || VIEWS.q).clone().normalize(), dist = rad / Math.sin(14 * Math.PI / 180) * (1.02 / (o.zoom || 1));
+    r.times.forEach((t, ti) => { if (r.c) { mixer.setTime(t); root.updateMatrixWorld(true); } const cc = c.clone(); if (o.focus) cc.fromArray(o.focus); cam.position.copy(cc).addScaledVector(d, dist); cam.lookAt(cc); R.render(s, cam);
+      const cx = anim ? ti : vi % cols, cy = anim ? ri * views.length + vi : (vi / cols | 0); x2.drawImage(R.domElement, cx * S, cy * S); x2.fillStyle = 'rgba(0,0,0,.55)'; x2.font = '12px sans-serif'; x2.fillText((anim && rowsOf.length > 1 ? r.n + ' ' : vn + ' ') + (anim ? t.toFixed(2) : ''), cx * S + 5, cy * S + 14); }); }); });
   let tri = 0; root.traverse(m => { if (m.isMesh) tri += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; }); info.tris = tri; info.png = out.toDataURL('image/png'); info.gl = R.info.render.calls; return info;
 };
 window.ready = true;
