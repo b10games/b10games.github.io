@@ -106,7 +106,7 @@ kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); 
 .tTitle { font: 900 13px var(--title); letter-spacing: .08em; color: var(--gold); text-shadow: 0 2px 6px rgba(0, 0, 0, .7); }
 .tStep { margin-top: 4px; font: 700 13px var(--ui); color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, .8); line-height: 1.35; }
 .toasts { position: absolute; left: 26px; bottom: 110px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; transition: bottom .35s; }
-#hud.talking .toasts { bottom: calc(9vh + 190px); }
+#hud.talking .toasts { bottom: calc(9vh + 44px + var(--dlgH, 146px)); }
 .toast { --c: #fff; padding: 6px 14px; border-radius: 10px; background: var(--glass); box-shadow: inset 3px 0 0 var(--c); font: 700 13px var(--ui); color: #fff; animation: tin .3s ease-out; transition: opacity .5s, transform .5s; }
 .toast b { color: var(--c); }
 .toast.out { opacity: 0; transform: translateX(-10px); }

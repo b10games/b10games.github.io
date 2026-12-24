@@ -158,7 +158,7 @@ export class Burdock {
     this.buzzing = false;
     if (wet) this.vy = damp(this.vy, -2.6, 3, dt);
     else if (hold && this.power > 0 && this.airT > 0.12) { this.power = Math.max(0, this.power - dt / D.wing); this.wait = 0.5; this.vy = damp(this.vy, D.rise, 3.2, dt); this.buzzing = true; }
-    else { this.vy -= 21 * dt; const lim = fast ? D.drop : D.sink; if (this.airT > 0.3 && this.vy < -lim) this.vy = damp(this.vy, -lim, 5, dt); }
+    else { const lim = fast ? D.drop : D.sink, wings = this.airT > 0.3; if (!wings || this.vy > -lim) { this.vy -= 21 * dt; if (wings) this.vy = Math.max(this.vy, -lim); } else this.vy = damp(this.vy, -lim, 5, dt); }
     const y0 = p.y; p.x += this.vel.x * dt; p.z += this.vel.z * dt; p.y += this.vy * dt; this.fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.bump(this.fwd.x, this.fwd.z);
     if (this.hit && this.hit.k > 0.35 && want > 0 && this.airT > 0.35 && this.grab(this.hit.c)) return;
     if (y0 > W && p.y <= W && W - this.ground(p.x, p.z) > 1.4) { this.app.bus.emit('beetleSplash', { p }); this.app.fx.burst('splash', p.x, W + 0.1, p.z, 34, 6, { up: 1.6 }); this.app.fx.ring('splash', p.x, W + 0.1, p.z, 2, 26, 6, { vy: 2 }); this.app.cam.shake(0.18); this.vy *= 0.35; }
@@ -186,19 +186,23 @@ export class Burdock {
 
 // ---------- riding him ----------
 export class BeetleRiding {
-  constructor(app, era) { this.app = app; this.era = era; this.b = new Burdock(app, era); this.on = false; this.hop = null; this.tossT = -1; this.cd = 0; this.coming = 0; this.riseT = -1; this.still = 0; this.camK = 0.55; this.camH = 0.45; this.b.root.visible = false; }
+  constructor(app, era) { this.app = app; this.era = era; this._b = null; this.on = false; this.hop = null; this.tossT = -1; this.cd = 0; this.coming = 0; this.riseT = -1; this.still = 0; this.camK = 0.55; this.camH = 0.45; }
+  // (his body is made the first time somebody needs it: whoever has not met him yet does not pay for him)
+  get b() { if (!this._b) { this._b = new Burdock(this.app, this.era); this._b.root.visible = false; } return this._b; }
   get has() { return !!this.app.prog.flags.burdock; }
   get ready() { return this.has; }
   get icon() { return 'beetle'; } get name() { return 'Burdock'; }
   get help() { return this.b.mode === 'wall' ? 'W/S up and down · A/D round · Shift hurry · Space let go · E jump off' : this.b.mode === 'air' ? 'Hold Space flutter · Shift drop faster · E jump off' : 'Shift hurry · Space flutter · LMB Horn Toss · E climb down'; }
   get bar() { return this.b.power; } get tired() { return this.b.power < 0.04; }
   get guard() { return BURDOCK.guard; }
+  // which way is up for him (the camera keeps clear of the slope he stands on: actors/camera.js)
+  get tilt() { const b = this.b, T = this._t || (this._t = { n: new V(0, 1, 0), k: 0 }); T.n.copy(b.mode === 'wall' ? b.n : b.up); T.k = b.mode === 'air' ? 0 : smooth(0.93, 0.62, T.n.y); return T; }
   get mount() { return this; }
   busy() { const B = this.app.combat.boss; return !!(B && B.awake && B.state !== 'free'); }
-  canMount() { const b = this.b, P = this.app.player; if (!this.has || this.on || this.hop || this.riseT >= 0 || b.mode === 'air' || b.brain || this.busy() || !b.root.visible) return false; if (P.mode === 'ko' || P.mode === 'swim' || this.app.combat.act) return false; return Math.hypot(P.pos.x - b.pos.x, P.pos.z - b.pos.z) < 4.7 && Math.abs(P.pos.y - b.pos.y) < 3; }
+  canMount() { if (!this.has || !this._b) return false; const b = this.b, P = this.app.player; if (this.on || this.hop || this.riseT >= 0 || b.mode === 'air' || b.brain || this.busy() || !b.root.visible) return false; if (P.mode === 'ko' || P.mode === 'swim' || this.app.combat.act) return false; return Math.hypot(P.pos.x - b.pos.x, P.pos.z - b.pos.z) < 4.7 && Math.abs(P.pos.y - b.pos.y) < 3; }
   // ---------- calling him: a hill comes up out of the ground beside Sprig, and opens its eyes ----------
   call() {
-    const app = this.app, b = this.b, P = app.player; if (!this.has || this.on || P.mode === 'ko' || this.riseT >= 0) return;
+    if (!this.has) return; const app = this.app, b = this.b, P = app.player; if (this.on || P.mode === 'ko' || this.riseT >= 0) return;
     if (this.busy()) { app.hud.toast("Burdock can't come here while a guardian is awake", '#c7a8ff'); return; }
     app.bus.emit('steedCall', { id: 'burdock' }); P.cheerT = 0.6; const d = Math.hypot(P.pos.x - b.pos.x, P.pos.z - b.pos.z);
     if (b.root.visible && b.mode === 'ground' && d < 30 && Math.abs(P.pos.y - b.pos.y) < 9) { this.coming = 9; return; }
@@ -233,7 +237,7 @@ export class BeetleRiding {
   thrown() { if (this.on) { this.dismount(true); const P = this.app.player; P.vel.set(0, 0, 0); P.pos.y = this.app.player.groundHeight(P.pos.x, P.pos.z, P.pos.y + 0.5) + 0.1; } }
   // ---------- every frame ----------
   update(dt) {
-    const app = this.app, b = this.b, P = app.player; this.cd = Math.max(0, this.cd - dt); if (this.on) { if (this.busy()) this.dismount(); return; }
+    if (!this._b) return; const app = this.app, b = this.b, P = app.player; this.cd = Math.max(0, this.cd - dt); if (this.on) { if (this.busy()) this.dismount(); return; }
     if (!b.root.visible) return; const far = Math.hypot(app.camera.position.x - b.pos.x, app.camera.position.z - b.pos.z); if (far > 420 && !b.brain) return;
     if (b.brain) { b.brain(dt); return; }
     const a = b.m.a, d = Math.hypot(P.pos.x - b.pos.x, P.pos.z - b.pos.z);
@@ -283,5 +287,5 @@ export class BeetleRiding {
     P.yaw = b.yaw; P.vel.copy(b.vel); if (b.mode === 'air') P.vel.y = b.vy; P.ground = true; P.sprinting = false; P.turnRate = b.turnRate; P.airT = 0; P.mode = 'ground'; P.tiltX = P.tiltZ = 0;
     P.rideAnim = { gallop: clamp(b.speed / 14, 0, 0.7) * (b.mode === 'air' ? 0 : 1), air: b.mode === 'air' ? 1 : 0, sweep: this.tossT >= 0 ? 1 : 0, swim: 0 }; P.finish(dt, 0); if (!this.hop) P.rig.root.quaternion.copy(_q2);
   }
-  mapMarks() { const b = this.b; return this.has && !this.on && b.root.visible ? [{ kind: 'beetle', x: b.pos.x, z: b.pos.z, r: 11, name: 'Burdock', sub: 'Press H to call him' }] : []; }
+  mapMarks() { const b = this._b; return b && this.has && !this.on && b.root.visible ? [{ kind: 'beetle', x: b.pos.x, z: b.pos.z, r: 11, name: 'Burdock', sub: 'Press H to call him' }] : []; }
 }

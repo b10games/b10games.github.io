@@ -51,8 +51,8 @@ export class Ending {
   get target() {
     const K = this.K; if (!this.O || this.app.state !== 'play') return null;
     if (this.db < 2.3) { const w = this.wp || (this.wp = { id: 'lastpage', name: 'the last page', verb: 'Turn', pos: new V(), use: () => this.pageFilm() }); w.pos.copy(this.bk(0.4, 0.3, 0)); return w; }
-    // (the camera looks past Sprig, from the side where his face is)
-    if (this.dO < 3) { const w = this.who || (this.who = { id: 'endorin', name: 'Orin', pos: new V(), cam: g => { const o = this.O.pos, a = Math.atan2(g.player.pos.x - o.x, g.player.pos.z - o.z), b = a + (Math.sin(a) > 0.05 ? -0.8 : 0.8), l = a + (Math.sin(a) > 0.05 ? -0.8 : 0.8) * 0.12; return [v3(o.x + Math.sin(b) * 2.25, o.y + 1.12, o.z + Math.cos(b) * 2.25), v3(o.x + Math.sin(l) * 0.3, o.y + 0.7, o.z + Math.cos(l) * 0.3)]; } }); w.pos.copy(this.O.pos); return w; }
+    // (the camera looks past Sprig, from the side where his face is, and low, so that the words stand under it)
+    if (this.dO < 3) { const w = this.who || (this.who = { id: 'endorin', name: 'Orin', pos: new V(), cam: g => { const o = this.O.pos, a = Math.atan2(g.player.pos.x - o.x, g.player.pos.z - o.z), b = a + (Math.sin(a) > 0.05 ? -0.8 : 0.8), l = a + (Math.sin(a) > 0.05 ? -0.8 : 0.8) * 0.12; return [v3(o.x + Math.sin(b) * 2.95, o.y + 1.28, o.z + Math.cos(b) * 2.95), v3(o.x + Math.sin(l) * 0.4, o.y + 0.2, o.z + Math.cos(l) * 0.4)]; } }); w.pos.copy(this.O.pos); return w; }
     return null;
   }
 

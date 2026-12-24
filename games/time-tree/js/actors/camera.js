@@ -37,13 +37,17 @@ export class CamRig {
     const want = this.dist * (1 + this.combat * 0.45 + this.glide * 0.35 + this.swim * 0.1 + (P && P.mounted ? 0.75 + (P.ride && P.ride.camK || 0) : 0) + this.bossK * 0.32 + (P && P.boardK ? P.boardK * 0.4 : 0) + (P && P.carK ? P.carK * 1.15 : 0) + (P && P.flyK ? P.flyK * (1.95 + (P.flyFast || 0) * 0.5) : 0));
     const shoulder = this.shoulder * (1 - this.combat * 0.45 - this.glide * 0.5);
     const height = 1.45 + this.combat * 0.35 + this.glide * 0.2 + this.bossK * 0.8 + (P && P.mounted ? 0.7 + (P.ride && P.ride.camH || 0) : 0) + (P && P.forceMode === 'board' ? 0.12 + (P.boardK || 0) * 0.25 : 0) + (P && P.forceMode === 'drive' ? (P.carK || 0) * 0.85 : 0) + (P && P.flyK ? P.flyK * 0.9 : 0);
+    const d = this.dir(new V()), r = this.right2(new V());
+    // a steed that stands on a slope or a wall (ride.tilt: which way is up for it, and how much it matters): the camera
+    // keeps out in the open in front of that wall instead of ending inside it, or inside the steed
+    const T = P && P.ride && P.ride.tilt; this.tiltK = instant ? (T ? T.k : 0) : damp(this.tiltK || 0, T ? T.k : 0, 5, dt); const N = this.tiltN || (this.tiltN = new V(0, 1, 0)); if (T) N.lerp(T.n, instant ? 1 : 1 - Math.exp(-9 * dt)).normalize();
+    const lack = this.tiltK > 0.01 ? Math.max(0, 0.5 + d.dot(N)) * this.tiltK : 0, out = smooth(0, 0.7, lack); if (lack > 0) d.addScaledVector(N, -lack).normalize();
     // the point the camera turns around: the hero's head, followed softly (a little lag feels smooth)
     if (P) {
-      const tx = P.pos.x, ty = P.pos.y + height, tz = P.pos.z;
+      const tx = P.pos.x + N.x * height * out, ty = P.pos.y + height * (1 - out + N.y * out), tz = P.pos.z + N.z * height * out;
       const k = instant ? 1 : 1 - Math.exp(-(P.mode === 'dash' ? 10 : 22) * dt), ky = instant ? 1 : 1 - Math.exp(-12 * dt);
       this.pivot.x += (tx - this.pivot.x) * k; this.pivot.z += (tz - this.pivot.z) * k; this.pivot.y += (ty - this.pivot.y) * ky;
     }
-    const d = this.dir(new V()), r = this.right2(new V());
     const base = this.pivot.clone().addScaledVector(r, shoulder);
     // slide in before anything that is in the way (the ground, trunks, walls), out again slowly
     const hit = this.blocked(base, d, want);
