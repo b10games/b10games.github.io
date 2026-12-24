@@ -3,7 +3,7 @@
 // they talk moves their mouth: speak() is called every frame, talk.who and talk.t say who has the word and for how long.
 import { damp } from '../core/engine.js';
 
-export const WHO = { me: 'Sprig: ', old: 'Orin: ', wyn: 'Wyn: ', young: 'Orin: ', rowan: 'Elder Rowan: ', vela: 'Sister Vela: ', vesper: 'Dr. Vesper Kade: ', byte: 'Byte: ', pip: 'Pip: ', posy: 'Posy: ', hazel: 'Hazel: ', lumi: 'Lumi: ', odo: 'Odo: ', lio: 'Lio: ', skye: 'Skye: ', wren: 'Elder Wren: ', juno: 'Juno: ', pixel: 'Pixel: ', quill: 'Quill: ', fennick: 'Old Fennick: ', aegis: 'AEGIS: ', '': '' };
+export const WHO = { me: 'Sprig: ', old: 'Orin: ', wyn: 'Wyn: ', young: 'Orin: ', rowan: 'Elder Rowan: ', vela: 'Sister Vela: ', vesper: 'Dr. Vesper Kade: ', byte: 'Byte: ', pip: 'Pip: ', posy: 'Posy: ', hazel: 'Hazel: ', lumi: 'Lumi: ', odo: 'Odo: ', lio: 'Lio: ', skye: 'Skye: ', wren: 'Elder Wren: ', juno: 'Juno: ', pixel: 'Pixel: ', quill: 'Quill: ', fennick: 'Old Fennick: ', mayor: 'Whiskerby: ', big: 'Somebody very big: ', aegis: 'AEGIS: ', '': '' };
 export const mark = (t) => t.replace(/\*(.+?)\*/g, '<b>$1</b>');
 export function words(app, talk, list) {
   const captions = [], events = [];

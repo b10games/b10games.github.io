@@ -38,6 +38,9 @@ export const ITEMS = {
   stormkite: { name: 'A Very Brave Kite', cat: 'quest', icon: 'kite', color: '#ffb35a', desc: 'A red and yellow kite out of Halcyon\'s nest. One corner is chewed. It smells faintly of jam. Somebody on the kite dock of Aerie must be missing it.' },
   oldmap: { name: 'Juni\'s Scout Map', cat: 'quest', icon: 'map', color: '#e8d6a8', desc: 'Juniper\'s hand-drawn map of the forest, covered in notes and paw prints.' },
   // little treasures
+  mayorkey: { name: 'Key to the Town', cat: 'collectibles', icon: 'key', color: '#ffd98a', desc: 'Made of brass and four hundred years of lake. It opens nothing: Old Glimmer has no locks left, and only one door, and that one is always open. That is rather the point of it.' },
+  breathmoss: { name: 'Breathmoss', cat: 'quest', icon: 'seed', color: '#a6ffb0', desc: 'Old Tolly\'s. A cushion of moss that breathes for you under water: swim, and hold C to dive.' },
+  tacklebox: { name: 'Grandad Fennick\'s Tackle Box', cat: 'quest', icon: 'lure', color: '#6fc79a', desc: 'From a boat at the bottom of Lake Glimmer. Its name was TOLD YOU SO. There is a note in the lid.' },
   starshell: { name: 'Starshell', cat: 'collectibles', icon: 'shell', color: '#ffe9a8', desc: 'A spiral shell with a tiny star inside. Old Fennick collects them.' },
   beanstone: { name: 'Ancient Beanstone', cat: 'collectibles', icon: 'stone', color: '#a6e3c8', desc: 'A smooth stone carved with a bean that wears a crown. Who made these?' }
 };

@@ -288,6 +288,7 @@ export class Journal {
     const m = app.riding && (app.riding.stag || app.riding).mount;
     if (app.riding && app.riding.mapMarks) for (const k of app.riding.mapMarks()) out.push(k);
     if (app.chests) for (const k of app.chests.mapMarks()) out.push(k);
+    if (app.lake && E.id === 'forest') for (const k of app.lake.mapMarks()) out.push(k);
     if (app.threads) for (const k of app.threads.mapMarks()) out.push(k);
     if (app.gear) for (const k of app.gear.mapMarks()) out.push(k);
     if (app.rests) for (const k of app.rests.mapMarks()) out.push(k);

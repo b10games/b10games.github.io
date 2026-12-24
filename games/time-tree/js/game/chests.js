@@ -1,4 +1,4 @@
-// Hidden chests: old chests tucked away in all three ages, each with a piece of armour inside. Fourteen in the
+// Hidden chests: old chests tucked away in all three ages, each with a piece of armour inside. Fifteen in the
 // Magic Forest, ten in the Sky Isles and ten in Neon City, in the places worth going out of the way for (the
 // foot of Silverfall, the spring high in the peaks, the Highest Roost, the end of Arcade Pier, roofs the
 // grav-lifts reach). Each age builds its chests in its own style: roots and brass in the forest, white stone
@@ -28,7 +28,9 @@ export const CHESTS = {
     // up in the Firstday Oak (only there once Orin's acorn has been planted in Year 0: game/threads.js)
     { id: 'f-oak', hint: 'in the Acorn Loft, high in the oldest oak of Whisperwood', oak: true, rarity: 'epic' },
     // on the step in the Keepers' hall (only there once the thirteen gems have opened its door: game/vault.js)
-    { id: 'f-vault', hint: 'behind a door with thirteen gems, that opens for two other ages', keep: true, rarity: 'legendary' }
+    { id: 'f-vault', hint: 'behind a door with thirteen gems, that opens for two other ages', keep: true, rarity: 'legendary' },
+    // under the water of Lake Glimmer, in a house that a hill does not fit into (world/glimmer_things.js)
+    { id: 'f-dryboot', hint: 'behind the bar of The Dry Boot, where nobody has been dry since the Year 640', sunk: 'inn', rarity: 'epic' }
   ],
   sky: [
     { id: 's-roost', hint: 'on the Highest Roost, nearest the stars', isle: 'roost', a: 2.2, f: 0.55, rarity: 'epic' },
@@ -133,6 +135,7 @@ export class Chests {
     // the Acorn Loft: on the platform, against the trunk, facing out
     if (c.oak) { const L = E.oak && E.oak.loft; if (!L) return null; const ox = Math.cos(L.a), oz = Math.sin(L.a); return { x: L.x - ox * 2.2, y: L.y, z: L.z - oz * 2.2, face: Math.atan2(ox, oz) }; }
     if (c.keep) return E.keep ? Object.assign({}, E.keep.chestAt) : null;
+    if (c.sunk) return E.glimmer ? Object.assign({}, E.glimmer.chests[c.sunk]) : null;
     let x0 = c.x, z0 = c.z, top = c.top ?? 9999, want = null;
     if (c.isle) { const I = E.T.ISLANDS.find(I => I.id === c.isle); if (!I) return null; x0 = I.x + Math.cos(c.a) * I.r * c.f; z0 = I.z + Math.sin(c.a) * I.r * c.f; }
     if (c.lift !== undefined) {

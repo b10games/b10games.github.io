@@ -266,7 +266,7 @@ export class BeetleRiding {
     b.move(dt, go ? _c : null, want, { jump: ctl && I.pressed('Space'), hold: ctl && I.held('Space'), fast }); if (b.swing) app.cam.yaw += b.swing;
     if (ctl && I.mhit[0] && this.cd <= 0 && b.mode === 'ground') { this.tossT = 0; this.tossed = false; this.cd = BURDOCK.tossCd; app.bus.emit('beetleTossWind', { p: b.pos }); }
     this.still = go || b.mode === 'air' ? 0 : this.still + dt; const st = this.still % 16; a.munch = this.still > 7 && st > 7 && st < 10.5 && b.mode === 'ground' && b.deep < 0.3 ? 1 : 0; a.head = a.munch ? 0.42 : b.mode === 'wall' ? -0.15 : 0; a.headY = clamp(b.turnRate * 0.16, -0.4, 0.4); a.lid = this.still > 24 ? 0.6 : 0.1; a.feel = b.mode === 'air' ? 1 : 0.35; a.smile = b.mode === 'air' ? 1 : 0.5; a.tuck = 0; a.brow = 0;
-    if (this.tossT >= 0) this.toss(dt); this.seat(dt); this.breathe(dt);
+    if (this.tossT >= 0) this.toss(dt); if (this.act) this.act(a, b, dt); this.seat(dt); this.breathe(dt);
   }
   // ---------- under water: a big bubble of air round Sprig, and little ones out of the hill ----------
   breathe(dt) {

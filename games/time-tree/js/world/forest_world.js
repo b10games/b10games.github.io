@@ -20,6 +20,7 @@ import { Colliders } from './colliders.js';
 import { buildTimeTree, buildSkyspire, buildShrine, buildAntlerRing, buildHollowStump, buildRuins, buildVortex } from './landmarks.js';
 import { buildTreetop } from './treetops.js';
 import { buildOldGlimmer, growLake } from './old_glimmer.js';
+import { addThings } from './glimmer_things.js';
 import { buildVillage, VILLAGE } from './village.js';
 import { buildPortal } from './portal.js';
 import { placeGlowcaps } from './gather_spots.js';
@@ -133,7 +134,7 @@ export class ForestEra {
     clearAt(P.keep.x, P.keep.z, 23, true); clearGrass(P.keep.x, P.keep.z, 9.4);
     this.vortex = buildVortex(scene, P.fen.x - 60, P.fen.z + 20, FEN_Y);
     // the village on the bed of Lake Glimmer, and the bubble of air round its chapel
-    this.glimmer = growLake(buildOldGlimmer(scene, cols)); this.pockets.push({ id: 'chapel', ...this.glimmer.pocket });
+    this.glimmer = addThings(growLake(buildOldGlimmer(scene, cols))); scene.add(this.glimmer.shineRoot); this.pockets.push({ id: 'chapel', ...this.glimmer.pocket });
     await frame();
     // Mossbrook
     progress(0.33, 'Lighting the lanterns in Mossbrook');
@@ -264,7 +265,7 @@ export class ForestEra {
     // the floating stone over the ruins bobs gently
     if (this.ruins) this.ruins.isle.position.y = this.ruins.isleBase + Math.sin(this.t * 0.4) * 1.6;
     if (this.vortex) this.vortex.rotation.y += dt * 0.05;
-    if (this.glimmer) this.glimmer.update(dt, cam, focus, this.app);
+    if (this.glimmer) this.glimmer.update(dt, cam.position, focus, this.app);
     if (this.village && this.village.wheel) this.village.wheel.rotation.z -= dt * 0.7;
     if (this.portal) this.portal.update(dt, this.app.fx, Math.hypot(focus.x - this.portal.x, focus.z - this.portal.z) < 120);
   }

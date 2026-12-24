@@ -32,8 +32,9 @@ export const inFront = (P, side, out) => { const c = Math.cos(P.ry), s = Math.si
 // ---------- what glows down here ----------
 // everything that shines is dim until the bell has rung; then the ring of light goes out from the chapel (uBell: x, z, how
 // far it has come, how bright its edge is)
-export const BELL = { uBell: { value: new THREE.Vector4(LG.CHAPEL.x, LG.CHAPEL.z, 0, 0) } };
-const GLIM = `uniform vec4 uBell; float lk_on(vec2 p){ return 1. - smoothstep(uBell.z - 7., uBell.z, length(p - uBell.xy)); } float lk_rim(vec2 p){ float d = length(p - uBell.xy) - uBell.z; return uBell.w * exp(-d * d * 0.09); }`;
+// uBell: x, z, how far out its light reaches, how bright the edge is; uToll: a ring that runs out in the evening (how far, how bright)
+export const BELL = { uBell: { value: new THREE.Vector4(LG.CHAPEL.x, LG.CHAPEL.z, 0, 0) }, uToll: { value: new THREE.Vector2(0, 0) } };
+export const GLIM = `uniform vec4 uBell; uniform vec2 uToll; float lk_on(vec2 p){ return 1. - smoothstep(uBell.z - 7., uBell.z, length(p - uBell.xy)); } float lk_rim(vec2 p){ float d = length(p - uBell.xy) - uBell.z; float e = d + uBell.z - uToll.x; return uBell.w * exp(-d * d * 0.09) + uToll.y * exp(-e * e * 0.05); }`;
 // (plants sway like something under water: slowly, and the top follows later than the foot)
 const SWAY = (k) => `{ float ph = 0.; 
 #ifdef USE_INSTANCING
@@ -44,7 +45,7 @@ export function glimMat(o = {}) {
   const m = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, toneMapped: false, side: o.double ? THREE.DoubleSide : THREE.FrontSide });
   m.customProgramCacheKey = () => 'glim|' + (o.sway || 0) + '|' + (o.dim ?? 0.3) + '|' + (o.lit ?? 1.7);
   m.onBeforeCompile = (sh) => {
-    for (const k in U) sh.uniforms[k] = U[k]; sh.uniforms.uBell = BELL.uBell;
+    for (const k in U) sh.uniforms[k] = U[k]; sh.uniforms.uBell = BELL.uBell; sh.uniforms.uToll = BELL.uToll;
     sh.vertexShader = 'varying vec3 vWP; varying float vPh;\n' + GLSL_COMMON + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (o.sway ? SWAY(o.sway) : '')).replace('#include <project_vertex>', `#include <project_vertex>
       { vec4 w = vec4(transformed, 1.); vPh = 0.;
         #ifdef USE_INSTANCING
@@ -61,7 +62,7 @@ export function glimMat(o = {}) {
 function plantMat(sway, o = {}) {
   const m = worldMat({ vc: true, double: true, wrap: 0.6, ...o }), was = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.customProgramCacheKey = () => key + '|lake' + sway;
-  m.onBeforeCompile = (sh) => { was(sh); sh.uniforms.uBell = BELL.uBell; if (sway) sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + SWAY(sway)); sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb += gl_FragColor.rgb * (lk_rim(vWP.xz) * 1.6 + lk_on(vWP.xz) * 0.12);').replace('void main() {', GLIM + '\nvoid main() {'); };
+  m.onBeforeCompile = (sh) => { was(sh); sh.uniforms.uBell = BELL.uBell; sh.uniforms.uToll = BELL.uToll; if (sway) sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + SWAY(sway)); sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb += gl_FragColor.rgb * (lk_rim(vWP.xz) * 1.6 + lk_on(vWP.xz) * 0.12);').replace('void main() {', GLIM + '\nvoid main() {'); };
   return m;
 }
 
@@ -117,7 +118,7 @@ function house(K, h, o = {}) {
   for (let i = 0; i < 7; i++) { const a = K.r(0, TAU), r = K.r(1.02, 1.3), x = Math.cos(a) * W * r * 1.1, z = Math.sin(a) * D * r * 1.1; if (z > D - 0.5 && Math.abs(x) < 1.7) continue; if (i % 3 === 0) coral(K, x, 0, z, K.r(0.9, 1.5)); else if (i % 3 === 1) fan(K, x, 0, z, K.r(1, 1.7), CORAL[Math.floor(K.r(0, 4.99))], K.r(0, 3)); else K.rock(K.r(0.25, 0.5), STONE[i % 5], x, 0.1, z, 1.2, 0.7, 1); }
 }
 // a board with words on it (drawn once): a plane in front of a plank
-function board(text, o = {}) {
+export function board(text, o = {}) {
   const c = document.createElement('canvas'); c.width = 256; c.height = o.tall ? 256 : 96; const g = c.getContext('2d'); g.fillStyle = o.bg || '#b79a72'; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = 'rgba(60,40,24,.28)'; g.lineWidth = 2; for (let y = 12; y < c.height; y += 23) { g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(80, y + 6, 170, y - 6, 256, y + 3); g.stroke(); }
   g.fillStyle = o.ink || '#3b2a1c'; g.textAlign = 'center'; g.textBaseline = 'middle'; const L = text.split('\n'); let s = o.size || Math.min(54, 380 / Math.max(...L.map(t => t.length)) * 1.25); L.forEach((t, i) => { g.font = `700 ${i ? s * (o.sub || 0.72) : s}px Georgia, serif`; s *= Math.min(1, 226 / g.measureText(t).width); }); L.forEach((t, i) => { g.font = `700 ${i ? s * (o.sub || 0.72) : s}px Georgia, serif`; g.fillText(t, 128, c.height / 2 + (i - (L.length - 1) / 2) * s * 1.05); });
   const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(o.w || 1.5, o.h || 0.56), worldMat({ map: x, wrap: 0.6 })); return m;
@@ -130,6 +131,7 @@ export function buildOldGlimmer(scene, cols, o = {}) {
   const at = (P, y, x, h, z) => { const q = inFront(P, x, z); return new V(q.x, y + h, q.z); };
   const sign = (m, P, y, x, h, z, ry = 0, rz = 0) => { const p = at(P, y, x, h, z); m.position.copy(p); m.rotation.set(0, (P.ry || 0) + ry, rz, 'YXZ'); root.add(m); return m; };
 
+  out.kit = { stand, at, sign, low, cols };
   // ---------- the old road: it comes down from the shore, and there are lanes ----------
   {
     const roads = [[LG.ROAD, 2.6, 5], [LG.CHAPELROAD, 2.1, 5.4], [LG.MILLROAD, 1.9, 4.8], [LG.LANE, 1.7, 4.4]], M = [], C = [], q = new V(), d = new V(), m4 = new THREE.Matrix4(), e = new THREE.Euler(), qt = new THREE.Quaternion(), col = new THREE.Color();
@@ -208,7 +210,7 @@ export function buildOldGlimmer(scene, cols, o = {}) {
     const w = new THREE.Group(), Kw = new Kit(103), WR = 3.0; for (const s of [-1, 1]) { for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * TAU; Kw.box(1.2, 0.3, 0.12, i % 2 ? WOOD : '#8a6b50', Math.cos(a) * (WR - 0.12), Math.sin(a) * (WR - 0.12), s * 0.48, 0, 0, a + PI / 2); } for (let i = 0; i < 4; i++) Kw.box(WR * 1.95, 0.2, 0.12, WOOD2, 0, 0, s * 0.48, 0, 0, i * PI / 4); } for (let i = 0; i < 12; i++) { if (i === 5) continue; const a = i / 12 * TAU; Kw.box(0.75, 0.08, 1.05, i % 3 ? WOOD : MOSS[1], Math.cos(a) * (WR + 0.02), Math.sin(a) * (WR + 0.02), 0, 0, 0, a); } Kw.cyl(0.36, 0.36, 1.2, 12, WOOD2, 0, 0, 0, PI / 2, 0, 0).cyl(0.2, 0.2, 1.5, 10, '#3f4c4a', 0, 0, 0, PI / 2, 0, 0); for (let i = 0; i < 7; i++) { const a = K.r(0, TAU); Kw.ball(0.3, MOSS[i % 3], Math.cos(a) * WR, Math.sin(a) * WR, K.r(-0.5, 0.5), 1.1, 0.8, 1, 7); } w.add(Kw.done().group); root.add(w); out.wheel = w;
     const Q = LG.WHEEL, qy = low(Q.x, Q.z, 2.6); out.wheelPose = (k) => {   // 0 = flat on its side on top of the rubble … 1 = heaved over, leaning on the tower
       const e = k, up = smooth(0, 0.55, e), over = smooth(0.4, 1, e), tilt = lerp(-1.32, 0, up) + over * 1.12; const lift = lerp(0.9, WR + 0.1, Math.sin(clamp(e * 1.15, 0, 1) * PI / 2)) * (1 - over * 0.42); const back = over * 2.6; w.position.set(Q.x + Math.sin(Q.ry) * -back, qy + lift, Q.z + Math.cos(Q.ry) * -back); w.rotation.set(tilt, Q.ry, 0, 'YXZ'); };
-    out.wheelPose(0); out.wheelCol = cols.cyl(Q.x, Q.z, 2.6, qy, qy + 1.6, { noStand: true }) || null; out.wheelAt = new V(Q.x, qy, Q.z);
+    out.wheelPose(0); out.wheelCol = cols.cyl(Q.x, Q.z, 2.6, qy, qy + 1.6, { noStand: true }) || null; out.wheelCol2 = cols.cyl(Q.x - Math.sin(Q.ry) * 2.9, Q.z - Math.cos(Q.ry) * 2.9, 1.5, qy, qy + 4, { noStand: true, off: true }); out.wheelAt = new V(Q.x, qy, Q.z);
     // what lies under it: the bell's tongue, in a hollow
     out.clapper = clapper(); out.clapperAt = new V(Q.x + 0.2, qy + 0.3, Q.z + 0.1); root.add(out.clapper);
   }
@@ -216,7 +218,7 @@ export function buildOldGlimmer(scene, cols, o = {}) {
   const C = LG.CHAPEL; out.pocket = { x: C.x, y: C.cy, z: C.z, r: C.r }; out.t = 0; out.airT = 0; let was = null;
   // what moves by itself: the bell, the strings of bubbles, the light of the nearest lantern. (drawn only near the lake)
   out.update = (dt, cam, P, app) => {
-    const far = Math.hypot(cam.x - SQ.x, cam.z - SQ.z), see = far < 340; if (see !== was) root.visible = was = see; if (!see) return; out.t += dt;
+    const far = Math.hypot(cam.x - SQ.x, cam.z - SQ.z), see = far < 340; if (see !== was) root.visible = was = see; const S = out.shineRoot; if (S) S.visible = far < 1400 && U.uNight.value > 0.03 && !(app && app.under && app.under.on); if (!see) return; out.t += dt;
     if (out.swingV || out.swing) { out.swingV += (-out.swing * 7.5 - out.swingV * 0.16) * dt; out.swing += out.swingV * dt; if (Math.abs(out.swing) + Math.abs(out.swingV) < 0.004) out.swing = out.swingV = 0; out.bell.rotation.x = out.swing; }
     if (out.tongue.visible) out.tongue.rotation.x = clamp(-out.swing * 1.5, -0.42, 0.42);
     const u = BELL.uBell.value, wet = app && app.under && app.under.on; if (!wet) return;

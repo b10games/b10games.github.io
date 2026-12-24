@@ -57,6 +57,8 @@ import { homecoming, due } from './game/homecoming.js';
 import { partyAgain } from './game/lantern_party.js';
 import { nightAgain } from './game/free_evening.js';
 import { hookMorningTalk } from './game/morning_talk.js';
+import { Lake } from './game/lake.js';
+import { hookLakeTalk } from './game/lake_story.js';
 import { afterStory } from './game/next_morning.js';
 
 // the three ages, in time order, and what lies behind the last of them. The Green Door can take Sprig to any age it has
@@ -138,7 +140,7 @@ class App {
     this.restore = new Restoration(this);
     this.boss = new Gloamhorn(this, this.era.ring);
     this.riding = new ForestRides(this, this.eras.forest);
-    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.rests = new Rests(this); this.gather = new Gather(this); this.carriers = new Carriers(this); this.deliveries = new Deliveries(this); hookArmsTalk(); hookRocTalk(); hookNimbusTalk(); hookPearlTalk(); hookRunTalk(); hookEndTalk(); hookAfterTalk(); hookMorningTalk();
+    this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.rests = new Rests(this); this.gather = new Gather(this); this.carriers = new Carriers(this); this.deliveries = new Deliveries(this); hookArmsTalk(); hookRocTalk(); hookNimbusTalk(); hookPearlTalk(); hookRunTalk(); hookEndTalk(); hookAfterTalk(); hookMorningTalk(); hookLakeTalk(); this.lake = new Lake(this, this.eras.forest);
     this.eras.forest.sys = { town: this.town, spawner: this.spawner, critters: this.critters, restore: this.restore, boss: this.boss, riding: this.riding };
     this.journal = new Journal(this);
     this.tunnel = new Tunnel(this);
@@ -175,7 +177,7 @@ class App {
         if (this.party) this.party.end(true); this.rests.cancel(); this.deliveries.stop(); this.gather.settle(false); wipeState(); this.prog = newState(); this.switchEra(this.eras.forest);
         for (const id in this.explores) this.explores[id].load('');
         this.spawner.reset(); for (const c of this.spawner.camps) { c.cleared = false; c.timer = 0; }
-        this.critters.clear(); this.restore.sync(false); this.boss.sync(); this.syncDoor(); syncHearts(this); this.loadArms(); this.gear.reset(); this.threads.busy = false; this.threads.syncAll(); for (const id in this.chests.byEra) this.chests.sync(id); for (const id in this.rests.byEra) this.rests.sync(id); this.placeHero(); this.sky.time = 9.5; this.beginPlay();
+        this.critters.clear(); this.restore.sync(false); this.boss.sync(); this.lake.sync(); this.syncDoor(); syncHearts(this); this.loadArms(); this.gear.reset(); this.threads.busy = false; this.threads.syncAll(); for (const id in this.chests.byEra) this.chests.sync(id); for (const id in this.rests.byEra) this.rests.sync(id); this.placeHero(); this.sky.time = 9.5; this.beginPlay();
       });
     } else add('Play', 'main', () => this.beginPlay());
     if (hasSave() && this.prog.flags.intro) add('Watch the Opening', '', () => { $('title').classList.add('hidden'); this.hud.show(true); this.state = 'play'; this.input.wantLock = true; this.input.lock(); const keep = this.player.pos.clone(), yaw = this.player.yaw, tm = this.sky.time; playOpening(this, () => { this.player.place(keep.x, keep.z, yaw); this.setTime(tm, false); this.cam.snap(this.player.pos, yaw + Math.PI); }); });
@@ -282,7 +284,7 @@ class App {
       if (!cine || this.director) this.restore.update(dt);
       this.critters.update(dt);
       if (this.party) this.party.update(dt);      // (Lantern Night)
-      this.gear.update(dt); this.chests.update(dt); this.threads.update(dt); this.rests.update(dt, this.wdt); this.gather.update(dt); this.carriers.update(dt); this.deliveries.update(dt);
+      this.gear.update(dt); this.chests.update(dt); this.threads.update(dt); this.rests.update(dt, this.wdt); this.gather.update(dt); this.carriers.update(dt); this.deliveries.update(dt); this.lake.update(dt);
       this.updateHero(dt);
       const mark = this.riding && this.riding.runs && this.riding.runs.mark(), goal = mark || this.quests.target();
       this.hud.marker(this.era.guide && !mark ? this.era.guide.lead(goal, dt) : goal, this.camera);
@@ -326,16 +328,17 @@ class App {
     const P = this.player, S = this.prog, I = this.input;
     // someone to talk to (or something to read) close by
     if (this.state === 'play') {
-      const R = this.riding;
+      const R = this.riding, lk = this.lake.near(P);
       if (P.ride) {
-        // on a steed: E climbs down (talk, plant and pick up on foot)
-        this.hud.prompt(null);
-        if (I.pressed('KeyE') || (I.pressed('KeyH') && P.ride.offH)) P.ride.dismount();
+        // on a steed: E climbs down (talk, plant and pick up on foot; only at the bottom of the lake one stays in the saddle for that)
+        if (lk) this.hud.prompt(lk.html, lk.act ? 'E' : null); else this.hud.prompt(null);
+        if (lk && lk.act && I.pressed('KeyE')) lk.use(); else if (I.pressed('KeyE') || (I.pressed('KeyH') && P.ride.offH)) P.ride.dismount();
       } else {
         const free = !this.combat.act && P.mode !== 'ko' && P.ground;
         const t = free ? (this.invite && this.invite.near(P.pos)) || this.town.talkTarget(P.pos, P.yaw) : null, sh = free && !t ? this.restore.near(P.pos) : null, ch = free && !t && !sh ? this.chests.near(P) : null, th = free && !t && !sh && !ch ? this.threads.near(P) : null, rs = free && !t && !sh && !ch && !th ? this.rests.near(P) : null, ga = free && !t && !sh && !ch && !th && !rs ? this.gather.near(P) : null, mt = free && !t && !sh && !ch && !th && !rs && !ga && !this.rests.on && R.canMount();
         const door = free && !t && !sh && !ch && !th && !rs && !ga && !mt ? this.nearDoor() : null;
-        if (door) {
+        if (lk) { this.hud.prompt(lk.html, lk.act ? 'E' : null); if (lk.act && I.pressed('KeyE')) lk.use(); }
+        else if (door) {
           if (door.want) { this.hud.prompt('Step through the <b>' + (this.era.doorName || 'Green Door') + '</b>'); if (I.pressed('KeyE') && !this.deliveries.noRide()) this.openAges(); }
           else this.hud.prompt('The <b>Green Door</b> is asleep · heal the roots of the Time Tree', null);
         }

@@ -9,7 +9,7 @@ import { Wield } from './wield.js';
 import { airBubble, bubble } from '../world/underwater.js';
 
 const V = THREE.Vector3;
-const RUN = 6.6, SPRINT = 10.2, WALK = 2.6, GRAV = 28, JUMP = 10.4, JUMP2 = 9.2, GLIDE_FALL = 2.4, GLIDE_SPEED = 9.5, SWIM = 3.6, SWIM_FAST = 5.6, DIVE = 4.6, DIVE_FAST = 7.6;
+const RUN = 6.6, SPRINT = 10.2, WALK = 2.6, GRAV = 28, JUMP = 10.4, JUMP2 = 9.2, GLIDE_FALL = 2.4, GLIDE_SPEED = 9.5, SWIM = 3.6, SWIM_FAST = 5.6, DIVE = 4.6, DIVE_FAST = 7.6, DIVE_SLOW = 2.1;
 const R = 0.36, HGT = 1.15;
 
 export class Player {
@@ -277,7 +277,7 @@ export class Player {
     const g = this.g, I = g.input, p = this.pos, v = this.vel, top = water - 0.72, moss = !!(g.prog && g.prog.flags && g.prog.flags.breathmoss); let wl = 0; this.below = true; this.ground = false; this.diveT = (this.diveT || 0) + dt; if (moss) this.diving = true;
     if (this.diving) {
       const d = g.cam.dir(new V()), r = g.cam.right2(new V()), w = new V().addScaledVector(d, iz).addScaledVector(r, ix); if (ctl && I.held('Space')) w.y += 1; if (ctl && I.held('KeyC')) w.y -= 1; if (w.length() > 1) w.normalize(); wl = w.length();
-      const fast = ctl && I.held('ShiftLeft') && wl > 0.1, sp = fast ? DIVE_FAST : DIVE, k = 1 - Math.exp(-3 * dt); v.x += (w.x * sp - v.x) * k; v.z += (w.z * sp - v.z) * k; v.y += (w.y * sp - v.y) * (this.diveT < 0.5 && wl < 0.1 ? k * 0.3 : k); this.sprinting = fast;
+      const fast = ctl && I.held('ShiftLeft') && wl > 0.1, sp = fast ? DIVE_FAST : ctl && I.held('AltLeft') ? DIVE_SLOW : DIVE, k = 1 - Math.exp(-3 * dt); v.x += (w.x * sp - v.x) * k; v.z += (w.z * sp - v.z) * k; v.y += (w.y * sp - v.y) * (this.diveT < 0.5 && wl < 0.1 ? k * 0.3 : k); this.sprinting = fast;
       if (Math.hypot(w.x, w.z) > 0.15) { const b = this.yaw; this.yaw = dampAngle(this.yaw, Math.atan2(w.x, w.z), 7, dt); this.turnRate = wrapAngle(this.yaw - b) / Math.max(dt, 1e-4); } else this.turnRate = 0;
       this.divePitch = damp(this.divePitch || 0, wl > 0.1 ? Math.atan2(w.y, Math.hypot(w.x, w.z)) : 0.9, 6, dt);
     } else {

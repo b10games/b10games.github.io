@@ -11,13 +11,14 @@ const REST = { swim: 0.12, turn: 0, stand: 0, jaw: 0, lid: 0.34, wink: 0, brow: 
 const SPEED = 5.4, TURN = 1.15, SIGHT = 26;
 
 export class Mayor {
-  // home: { x, z, yaw } where he hovers; bed(x, z): how deep down the ground is; top: the height of the surface
-  constructor(app, { scene, home, bed, top }) {
-    this.app = app; this.id = 'mayor'; this.name = 'the Mayor'; this.verb = 'Talk to'; this.home = home; this.bed = bed; this.top = top; this.scene = scene;
+  // home: { x, z, yaw, low } where he hovers (low: how high over the ground); nap: { x, z, yaw } where he sleeps; bed(x, z): how deep down the ground is;
+  // top: the height of the surface
+  constructor(app, { scene, home, nap, bed, top }) {
+    this.app = app; this.id = 'mayor'; this.name = 'the Mayor'; this.verb = 'Talk to'; this.home = home; this.nap = nap || home; this.bed = bed; this.top = top; this.scene = scene;
     this.m = new MayorModel(); this.root = this.m.root; scene.add(this.root); this.pos = new V(home.x, bed(home.x, home.z) + 1.5, home.z); this.yaw = home.yaw; this.vel = new V(); this.was = this.pos.clone(); this.rate = 0; this.up = 1.5;
     this.mode = 'doze'; this.t = 0; this.st = 0; this.seen = true; this.talking = false; this.to = null; this.look = null; this.say = 0; this.quiet = 0; this.brain = null;
     this.zz = airBubble(0.34); this.zz.visible = false; scene.add(this.zz); this.zk = 0; this.busy = 0;
-    this.put(home.x, this.pos.y, home.z, home.yaw);
+    this.put(this.nap.x, bed(this.nap.x, this.nap.z) + 1.5, this.nap.z, this.nap.yaw);
   }
   put(x, y, z, yaw) { this.pos.set(x, y, z); this.was.copy(this.pos); this.vel.set(0, 0, 0); this.yaw = yaw; this.rate = 0; for (const w of this.m.whisk) w.on = false; this.frame(0); return this; }
   go(mode) { if (this.mode !== mode) { this.mode = mode; this.st = 0; } return this; }
@@ -37,7 +38,7 @@ export class Mayor {
     return d;
   }
   // he hovers over the bed; when somebody walks a hill in under him he goes up to make room
-  hover(P, low = 2.3) { const p = this.pos, d = P ? Math.hypot(P.x - p.x, P.z - p.z) : 99; return this.bed(p.x, p.z) + lerp(low, 6.4, smooth(7.2, 4.6, d) * (P && P.y < p.y + 3 ? 1 : 0)); }
+  hover(P, low = this.home.low || 2.3) { const p = this.pos, d = P ? Math.hypot(P.x - p.x, P.z - p.z) : 99; return this.bed(p.x, p.z) + lerp(low, 6.4, smooth(7.2, 4.6, d) * (P && P.y < p.y + 3 ? 1 : 0)); }
 
   // ---------- his face ----------
   // looks at a point: with the eyes first, and with the head when it is far to one side
@@ -75,7 +76,7 @@ export class Mayor {
 const MODES = {
   // over the square, low, with both eyes shut; the clerk naps as well
   doze(o, dt, P, d, a) {
-    const H = o.home; o.swim(dt, _c.set(H.x, o.bed(H.x, H.z) + 1.5, H.z), H.yaw, 0.6); a.lid = 1; a.fins = 0.12; a.swim = 0.05; a.pitch = 0.07; a.frown = 0; a.brow = -0.2;
+    const H = o.nap; o.swim(dt, _c.set(H.x, o.bed(H.x, H.z) + 1.5, H.z), H.yaw, 0.6); a.lid = 1; a.fins = 0.12; a.swim = 0.05; a.pitch = 0.07; a.frown = 0; a.brow = -0.2;
   },
   // he is at home, and awake: looks at whoever is there, twirls his whiskers, has something written down
   idle(o, dt, P, d, a) {
@@ -90,7 +91,7 @@ const MODES = {
   },
   // he shows the way: a little ahead, over the roofs, and he waits when nobody follows
   lead(o, dt, P, d, a) {
-    const L = o.to; if (!L) { o.go('idle'); return; } const at = Math.hypot(L.x - o.pos.x, L.z - o.pos.z), slow = P && d > 22 && at > 8; o.wait = damp(o.wait || 0, slow ? 1 : 0, 1.6, dt); const y = at > 9 ? o.bed(o.pos.x, o.pos.z) + 6.6 : (L.y ?? o.hover(P));
+    const L = o.to; if (!L) { o.go('idle'); return; } const at = Math.hypot(L.x - o.pos.x, L.z - o.pos.z), slow = P && d > 22 && at > 8; o.wait = damp(o.wait || 0, slow ? 1 : 0, 1.6, dt); const y = at > 9 ? o.bed(o.pos.x, o.pos.z) + 6.6 : (L.y !== undefined ? o.bed(L.x, L.z) + L.y : o.hover(P));
     if (o.wait > 0.6 && P) { const w = _b.copy(o.pos); w.y = y; o.swim(dt, w, Math.atan2(P.x - o.pos.x, P.z - o.pos.z), 0.5); o.watch(P, dt); a.wave = Math.sin(o.t * 0.9) > 0.2 ? 1 : 0; a.brow = 0.5; a.lid = 0.12; return; }
     o.swim(dt, _c.set(L.x, y, L.z), at < 5 ? (P ? Math.atan2(P.x - o.pos.x, P.z - o.pos.z) : L.yaw ?? null) : null, 1); if (at < 6) { o.watch(P, dt); a.fins = 0.6; a.stand = 0.5; a.lid = 0.15; a.brow = 0.35; o.there = true; } else { a.lid = 0.25; if (P && d > 6) a.eyeX = clamp(wrapAngle(Math.atan2(P.x - o.pos.x, P.z - o.pos.z) - o.yaw), -1, 1); }
   }
