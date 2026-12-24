@@ -35,7 +35,7 @@ export class King {
   constructor(app, era) {
     this.app = app; this.era = era; const C = this.C = era.court, sc = era.scene; this.c = new V(C.x, C.y, C.z); this.gy = C.y; this.id = 'king'; this.kind = 'boss'; this.name = 'THE DARK KING'; this.title = 'Keeper of the Last Evening'; this.called = 'the Dark King'; this.color = '#9a5cff';
     this.maxHp = this.hp = HP; this.r = 1.05; this.top = 5.4; this.K = { dmg: ATTACK.page, name: 'the Dark King', elite: true }; this.pos = new V(); this.vel = new V(); this.yaw = 0; this.alt = 0; this.aimAt = new V(); this.brow = new V();
-    this.alive = true; this.awake = false; this.phase = 1; this.poise = POISE; this.state = 'sit'; this.st = 0; this.t = rand(0, 50); this.cool = 2; this.side = 1; this.sideT = 3; this.since = 0; this.last = ''; this.fights = 0; this.hurtK = 0; this.near = 0; this.n = 0; this.did = false; this.echoN = 0; this.shut = 0;
+    this.alive = true; this.awake = false; this.keptN = 0; this.phase = 1; this.poise = POISE; this.state = 'sit'; this.st = 0; this.t = rand(0, 50); this.cool = 2; this.side = 1; this.sideT = 3; this.since = 0; this.last = ''; this.fights = 0; this.hurtK = 0; this.near = 0; this.n = 0; this.did = false; this.echoN = 0; this.shut = 0;
     const m = this.m = new DarkKing(); m.root.scale.setScalar(SCALE); m.written(0.9); sc.add(m.root); this.w = Object.assign({}, REST, { on: 1 }); this.rate = 7;
     this.book = new KingBook(); sc.add(this.book.root); this.bookAt = 'lap'; this.quill = new KingQuill(sc); this.sheets = new Sheets(sc); this.heart = new HeartGem(); sc.add(this.heart.root); this.heartAt = 'lamp'; this.heartP = new V(); this.heartK = 0.34;
     this.proxy = { kind: 'boss', alive: true, state: '', pos: new V(), r: this.r, top: this.top, K: this.K, hit: (d, dir, o) => this.hit(d, dir, o), t: 0 };
@@ -102,7 +102,7 @@ export class King {
   hit(dmg, dir, o = {}, via = 'body') {
     if (!this.hittable) return false; const app = this.app;
     // six old friends stand in the way
-    if (this.keepers.up && via !== 'friend') { if (this.t > (this.keptT || 0)) { this.keptT = this.t + 0.35; app.combat.num(_a.set(this.pos.x, this.gy + 5.8, this.pos.z), 'KEPT', 'slip'); app.bus.emit('kingKept', { p: this.pos }); this.keepers.flare(); } return false; }
+    if (this.keepers.up && via !== 'friend') { if (this.t > (this.keptT || 0)) { this.keptT = this.t + 0.35; app.combat.num(_a.set(this.pos.x, this.gy + 5.8, this.pos.z), 'KEPT', 'slip'); app.bus.emit('kingKept', { p: this.pos }); this.keepers.flare(); if (++this.keptN % 9 === 0) app.hud.toast('Nothing reaches him while the <b>Keepers</b> stand round him. Strike <b>them</b>, and they wake.', '#ffe2a0'); } return false; }
     if (this.keepers.up) dmg *= 0.25; const d = Math.round(dmg * (OPEN[this.state] || 1)), fl = this.floorHp; this.hp = Math.max(fl, this.hp - d); this.hurtK = 1; this.proxy.lastDmg = d; this.proxy.lastHit = this.t; this.poise -= o.stagger ?? dmg;
     if (Math.random() < 0.7) { const p = this.chest(_a); inkBurst(app.fx, p.x, p.y, p.z, 5, 3.4, { dull: true }); if (this.phase < 3 && Math.random() < 0.4) this.sheets.add(p, _b.set(rand(-3, 3), rand(1, 4), rand(-3, 3)), { life: 1.2 }); }
     if (this.hp <= fl) { this.turn(); return true; }

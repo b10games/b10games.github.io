@@ -119,7 +119,7 @@ function house(K, h, o = {}) {
 // a board with words on it (drawn once): a plane in front of a plank
 function board(text, o = {}) {
   const c = document.createElement('canvas'); c.width = 256; c.height = o.tall ? 256 : 96; const g = c.getContext('2d'); g.fillStyle = o.bg || '#b79a72'; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = 'rgba(60,40,24,.28)'; g.lineWidth = 2; for (let y = 12; y < c.height; y += 23) { g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(80, y + 6, 170, y - 6, 256, y + 3); g.stroke(); }
-  g.fillStyle = o.ink || '#3b2a1c'; g.textAlign = 'center'; g.textBaseline = 'middle'; const L = text.split('\n'), s = o.size || Math.min(54, 380 / Math.max(...L.map(t => t.length)) * 1.25); L.forEach((t, i) => { g.font = `700 ${i ? s * (o.sub || 0.72) : s}px Georgia, serif`; g.fillText(t, 128, c.height / 2 + (i - (L.length - 1) / 2) * s * 1.05); });
+  g.fillStyle = o.ink || '#3b2a1c'; g.textAlign = 'center'; g.textBaseline = 'middle'; const L = text.split('\n'); let s = o.size || Math.min(54, 380 / Math.max(...L.map(t => t.length)) * 1.25); L.forEach((t, i) => { g.font = `700 ${i ? s * (o.sub || 0.72) : s}px Georgia, serif`; s *= Math.min(1, 226 / g.measureText(t).width); }); L.forEach((t, i) => { g.font = `700 ${i ? s * (o.sub || 0.72) : s}px Georgia, serif`; g.fillText(t, 128, c.height / 2 + (i - (L.length - 1) / 2) * s * 1.05); });
   const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(o.w || 1.5, o.h || 0.56), worldMat({ map: x, wrap: 0.6 })); return m;
 }
 

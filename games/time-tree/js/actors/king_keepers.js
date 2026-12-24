@@ -37,7 +37,7 @@ export class Keepers {
   clear(soft) { for (const q of this.L) this.vis(q, false); this.L = []; this.line = []; this.lineT = 0; this.openT = 0; if (!soft) { this.round = 0; this.told = {}; } }
   flare() { for (const q of this.L) if (!q.free) q.flash = 1; }
   struck(q) {
-    const K = this.K, app = K.app; if (q.free || q.t < 0.5 || K.t < q.next || !K.awake) return false; q.next = K.t + 0.2; q.n++; q.flash = 1; q.bump = 1; q.rig.kick(0.2); app.combat.hitstop = Math.max(app.combat.hitstop, 0.06); app.cam.shake(0.08); const p = q.pos; app.fx.burst('spark', p.x, p.y + 1, p.z, 12, 5, { col: [2.8, 1.9, 0.8] }); app.fx.burst('gold', p.x, p.y + 1, p.z, 6, 3); app.bus.emit('kingKeepers', { s: 'hit', n: q.n, p }); if (q.n >= NEED) this.wake(q); return false;
+    const K = this.K, app = K.app; if (q.free || q.t < 0.5 || K.t < q.next || !K.awake) return false; q.next = K.t + 0.2; q.n++; K.keptN = 0; q.flash = 1; q.bump = 1; q.rig.kick(0.2); app.combat.hitstop = Math.max(app.combat.hitstop, 0.06); app.cam.shake(0.08); const p = q.pos; app.fx.burst('spark', p.x, p.y + 1, p.z, 12, 5, { col: [2.8, 1.9, 0.8] }); app.fx.burst('gold', p.x, p.y + 1, p.z, 6, 3); app.bus.emit('kingKeepers', { s: 'hit', n: q.n, p }); if (q.n >= NEED) this.wake(q); return false;
   }
   // (from a friend, or a gust of wind: nobody is woken by force)
   wake(q) {

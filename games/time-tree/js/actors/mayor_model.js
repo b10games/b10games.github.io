@@ -49,14 +49,14 @@ function skinMat(bend) {
       vec3 mc, mr, mu, mf; ${bend ? 'mSpine(position.z, mc, mr, mu, mf); if (kd.z > 0.) { float ja = mC.x * kd.z; objectNormal = vec3(objectNormal.x, objectNormal.y * cos(ja) - objectNormal.z * sin(ja), objectNormal.y * sin(ja) + objectNormal.z * cos(ja)); } objectNormal = mr * objectNormal.x + mu * objectNormal.y + mf * objectNormal.z;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vKd = kd; vOb = position; transformed.x += kd.w * (sin(mC.y * 2.6 + position.z * 3.1 + position.y * 2.) * .075 + sin(mC.y * 4.3 - position.z * 5.) * .03);
-      ${bend ? 'if (kd.x < 1.) { float bl = smoothstep(1.4, -.2, abs(position.z + .3)) * smoothstep(0., -.5, position.y); transformed.xy *= 1. + bl * mC.z; } if (kd.z > 0.) transformed = mJaw(transformed, kd.z); if (position.z < 0.) transformed = mc + mr * transformed.x + mu * transformed.y;' : ''}`);
+      ${bend ? 'if (kd.x < 1.) { float bl = (1. - smoothstep(-.2, 1.4, abs(position.z + .3))) * (1. - smoothstep(-.5, 0., position.y)); transformed.xy *= 1. + bl * mC.z; } if (kd.z > 0.) transformed = mJaw(transformed, kd.z); if (position.z < 0.) transformed = mc + mr * transformed.x + mu * transformed.y;' : ''}`);
     sh.fragmentShader = 'uniform vec3 cB; uniform vec3 cF; uniform vec3 cC; uniform vec3 cD; uniform vec3 cL; uniform vec3 cM; uniform vec3 cN; varying vec4 vKd; varying vec3 vOb; float mWet = 1.;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'if (vKd.x > 2.5) outgoingLight = cM * (.3 + .25 * tt_noise(vOb.xz * 5.)) * (.5 + .5 * smoothstep(.9, 2.2, vOb.z)) * (.55 + .45 * (1. - uNight));\n#include <opaque_fragment>').replace('#include <color_fragment>', `#include <color_fragment>
       { float v = vKd.y, n = tt_noise(vOb.zx * 1.7 + 3.), n2 = tt_noise(vOb.zy * 4.6 + 11.), n3 = tt_noise(vOb.xz * 13.); vec3 c;
         if (vKd.x < .5) {
           float e = v + (n - .5) * .55 + (n2 - .5) * .22; c = mix(cC, cF, smoothstep(-.42, -.02, e)); c = mix(c, cB, smoothstep(.1, .8, e));
           float bl = smoothstep(.56, .66, tt_noise(vOb.zx * 2.3 + vOb.y * 1.3 + 20.) * .7 + n2 * .3) * smoothstep(-.12, .3, e); c = mix(c, cD, bl * .55);
           float sp = smoothstep(.74, .8, n3) * smoothstep(-.3, .1, e); c = mix(c, cN, sp * .35);
-          c = mix(c, cL, smoothstep(.34, .0, length((vOb - vec3(sign(vOb.x) * 1.0, .1, 1.45)) * vec3(.8, 1.1, .8))) * .34);
+          c = mix(c, cL, (1. - smoothstep(.0, .34, length((vOb - vec3(sign(vOb.x) * 1.0, .1, 1.45)) * vec3(.8, 1.1, .8)))) * .34);
           c *= .9 + .2 * n2;
         } else if (vKd.x < 1.5) { float ray = .5 + .5 * cos(vOb.z * 30. + vOb.y * 9.); c = mix(cB, cF, smoothstep(0., .7, vKd.y)); c = mix(c, cN, smoothstep(.72, 1., vKd.y) * .7); c *= .8 + .28 * ray; }
         else if (vKd.x < 2.5) { c = mix(cL, cC, .35 + .25 * n2); }
@@ -122,8 +122,8 @@ export class MayorModel {
     this.buildFace(mesh, M, B, R); this.buildChain(mesh, M, B, R); this.buildHat(mesh, M, B, R); this.buildWhiskers(M);
     // what the game steers. swim: how strongly he paddles; turn: -1..1 how he curves; stand: he draws himself up to speak (0..1);
     // jaw 0..1; lid: how heavy his eyelids are; brow: up (1) or down (-1); frown: stern (1) or touched (-1); eyeX, eyeY: where he
-    // looks; fins: 0 folded back, 1 spread out; chest: proud; wave: one fin greets; snore: a bubble comes and goes at his nose
-    this.a = { swim: 0.12, turn: 0, stand: 0, jaw: 0, lid: 0.34, brow: 0, frown: 0.2, eyeX: 0, eyeY: 0, fins: 0.35, chest: 0, wave: 0, snore: 0, pitch: 0, roll: 0, nod: 0, twirl: 0 };
+    // looks; fins: 0 folded back, 1 spread out; chest: proud; wave: one fin greets; wink: his left eye alone
+    this.a = { swim: 0.12, turn: 0, stand: 0, jaw: 0, lid: 0.34, brow: 0, frown: 0.2, eyeX: 0, eyeY: 0, fins: 0.35, chest: 0, wave: 0, wink: 0, pitch: 0, roll: 0, nod: 0, twirl: 0 };
     this.cur = Object.assign({}, this.a); this.speed = 1;
   }
   buildFace(mesh, M, B, R) {
@@ -192,11 +192,11 @@ export class MayorModel {
   // ---------- every frame ----------
   // gx, gz: how he has moved in his own space since the last frame (the whiskers trail behind)
   pose(dt, gx = 0, gy = 0, gz = 0) {
-    const a = this.a, c = this.cur, t = (this.t += dt), M = this.mats; for (const n in a) c[n] += (a[n] - c[n]) * (1 - Math.exp(-(n === 'jaw' ? 20 : n === 'lid' ? 12 : n === 'eyeX' || n === 'eyeY' ? 9 : n === 'stand' ? 2.6 : n === 'turn' ? 3.5 : 6) * dt));
+    const a = this.a, c = this.cur, t = (this.t += dt), M = this.mats; for (const n in a) c[n] += (a[n] - c[n]) * (1 - Math.exp(-(n === 'jaw' ? 20 : n === 'lid' || n === 'wink' ? 12 : n === 'eyeX' || n === 'eyeY' ? 9 : n === 'stand' ? 2.6 : n === 'turn' ? 3.5 : 6) * dt));
     this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 2.8 + (Math.sin(t * 5.1) + 1) * 2.4; this.blink = 1; } this.blink = Math.max(0, this.blink - dt * 3.6); const lid = clamp(Math.max(c.lid, Math.sin(clamp(this.blink, 0, 1) * PI)), 0, 1);
     this.ph += dt * (1.5 + c.swim * 8) * this.speed; const u = M.skin.userData.u, br = Math.sin(t * 1.15); u.mB.value.set(-c.turn * 1.25, 0.16 + c.swim * 0.95, this.ph, c.stand * 1.3 + Math.sin(t * 0.7) * 0.05); u.mC.value.set(c.jaw * 0.4, t, c.chest * 0.1 + br * 0.018, 0);
     const B = this.hull; B.position.set(0, Math.sin(t * 0.85) * 0.09 + c.stand * 1.0, 0); B.rotation.set(c.pitch - c.stand * 0.26 + Math.sin(t * 0.85 + 1) * 0.02 + c.nod, -Math.sin(this.ph) * 0.03 * (0.4 + c.swim * 2.4), c.roll + Math.sin(t * 0.6) * 0.025 - c.turn * 0.16);
-    for (const E of this.eyes) { E.ball.rotation.set(-c.eyeY * 0.5 + c.stand * 0.2, clamp(c.eyeX * 0.62 - E.s * 0.16, -0.7, 0.7), 0); E.lid.rotation.set(lerp(-0.86, 0.5, lid), 0, E.s * (0.1 + c.frown * 0.24)); E.low.rotation.x = lerp(0.62, 0.05, clamp(lid * 0.75, 0, 1)); }
+    for (const E of this.eyes) { const lk = E.s > 0 ? Math.max(lid, c.wink) : lid; E.ball.rotation.set(-c.eyeY * 0.5 + c.stand * 0.2, clamp(c.eyeX * 0.62 - E.s * 0.16, -0.7, 0.7), 0); E.lid.rotation.set(lerp(-0.86, 0.5, lk), 0, E.s * (0.1 + c.frown * 0.24)); E.low.rotation.x = lerp(0.62, 0.05, clamp(lk * 0.75, 0, 1)); }
     for (const W of this.brows) { W.W.position.y = W.y + c.brow * 0.13 + Math.sin(t * 1.3 + W.s) * 0.006 - lid * 0.03; W.W.rotation.set(0.06 - c.brow * 0.16, 0, W.s * (c.frown * 0.3 - 0.04)); }
     for (const F of this.pect) { const sp = c.fins, w = F.s > 0 ? c.wave : 0, pad = Math.sin(t * 1.7 + F.s * 0.5) * (0.16 + c.swim * 0.3); F.P.rotation.set(0.15 + pad * 0.5 - c.stand * 0.2, F.s * lerp(-1.0, 0.18, sp) + F.s * w * 0.3, F.s * (lerp(-0.5, -0.05, sp) + pad * 0.6 + w * (0.75 + Math.sin(t * 7) * 0.3))); }
     // hat, clerk, seal
