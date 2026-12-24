@@ -1,0 +1,79 @@
+// The one look of the game: flat faces, colours from the vertices, and the vertex alpha says what a face is made of
+// (1 matte, .9 satin, .8 metal, .7 gold, .6 gem, .4 soft glow, .3 glow, .2 strong glow). UV.x = colour zone for parts a player can tint.
+import * as THREE from 'three';
+
+export const facetUniforms = {                       // shared by every facet material
+  kbTime: { value: 0 }, kbRim: { value: new THREE.Color('#ffffff') }, kbRimPow: { value: .3 }, kbGlow: { value: 1 },
+};
+export const facetOptions = { cheap: false };         // cheap: simple light (low quality)
+
+const VERT = `
+#ifdef KB_ZONES
+varying float vZone;
+#endif
+`, VERT_MAIN = `
+#ifdef KB_ZONES
+vZone = uv.x * 16.;
+#endif
+`, FRAG = `
+uniform vec3 kbRim; uniform float kbRimPow, kbGlow, kbFlash, kbTime; uniform vec3 kbFlashCol;
+#ifdef KB_ZONES
+varying float vZone; uniform vec3 kbTint[8];
+#endif
+`, FRAG_COLOR = `
+#include <color_fragment>
+float kbK = 1.;
+#ifdef USE_COLOR_ALPHA
+kbK = vColor.a; diffuseColor.a = opacity;
+#endif
+#ifdef KB_ZONES
+int kbZ = int(vZone); if (kbZ > 0 && kbZ < 8) diffuseColor.rgb *= kbTint[kbZ];
+#endif
+float kbE = kbK > .5 ? 0. : kbK > .35 ? 1.1 : kbK > .25 ? 2.3 : 4.2;
+`, FRAG_END = `
+float kbNV = 1. - saturate(dot(normal, normalize(vViewPosition)));
+if (kbK > .55 && kbK < .65) outgoingLight += diffuseColor.rgb * (.22 + 1.1 * kbNV * kbNV);
+outgoingLight += diffuseColor.rgb * kbE * kbGlow;
+outgoingLight += kbRim * kbRimPow * kbNV * kbNV * kbNV * (.55 + .45 * (viewMatrix * vec4(0., 1., 0., 0.)).y * normal.y);
+outgoingLight = max(vec3(0.), mix(vec3(dot(outgoingLight, vec3(.2627, .678, .0593))), outgoingLight, 1.14));
+outgoingLight = mix(outgoingLight, kbFlashCol, kbFlash);
+#include <opaque_fragment>
+`;
+
+/** opts: tints {1: '#..', 2: '#..'} (colour zones), double (both sides), transparent, opacity, patch(shader) (more changes), key (needed with patch) */
+export function facet(opts = {}) {
+  const m = facetOptions.cheap ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .8, metalness: 0 });
+  if (opts.double) m.side = THREE.DoubleSide;
+  if (opts.transparent) { m.transparent = true; m.opacity = opts.opacity ?? 1; if (opts.depthWrite === false) m.depthWrite = false; }
+  const u = m.userData.u = { kbFlash: { value: 0 }, kbFlashCol: { value: new THREE.Color(1, 1, 1) } };
+  if (opts.tints) { u.kbTint = { value: Array.from({ length: 8 }, () => new THREE.Color(1, 1, 1)) }; m.defines = { ...(m.defines || {}), KB_ZONES: 1 }; m.userData.tint = t => { for (const k in t) u.kbTint.value[k].set(t[k]); }; m.userData.tint(opts.tints); }
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, facetUniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + VERT).replace('#include <begin_vertex>', '#include <begin_vertex>' + VERT_MAIN);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + FRAG).replace('#include <color_fragment>', FRAG_COLOR)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = kbK > .95 ? .9 : kbK > .85 ? .55 : kbK > .75 ? .34 : kbK > .65 ? .3 : kbK > .55 ? .12 : .85;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = kbK > .75 && kbK < .85 ? .55 : kbK > .65 && kbK < .75 ? .62 : 0.;')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif (kbK > .85) { material.specularColor *= kbK > .95 ? .3 : .8; material.specularF90 = kbK > .95 ? .22 : .5; }')
+      .replace('#include <opaque_fragment>', FRAG_END);
+    if (opts.patch) opts.patch(s);
+  };
+  m.customProgramCacheKey = () => 'kb' + (opts.key || '') + (facetOptions.cheap ? 'c' : '') + (opts.tints ? 'z' : '');
+  return m;
+}
+
+/** a small light room made of the mood's sky colours: gives every facet its own tone, also in the shade */
+export function makeEnv(renderer, mood) {
+  const sc = new THREE.Scene(), g = new THREE.IcosahedronGeometry(10, 3), top = new THREE.Color(mood.top), mid = new THREE.Color(mood.mid), low = new THREE.Color(mood.low), gr = new THREE.Color(mood.ground), c = new THREE.Color(), gray = new THREE.Color();
+  const p = g.attributes.position, col = new Float32Array(p.count * 3), v = new THREE.Vector3(), sun = new THREE.Vector3(...mood.sun).normalize();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize(); const y = v.y;
+    if (y > .35) c.copy(mid).lerp(top, Math.min(1, (y - .35) / .5)); else if (y > 0) c.copy(low).lerp(mid, y / .35); else c.copy(low).lerp(gr, Math.min(1, -y / .25));
+    const lum = c.r * .3 + c.g * .55 + c.b * .15; c.lerp(gray.setRGB(lum * 1.02, lum * .96, lum * 1.12), .5);
+    const s = Math.max(0, v.dot(sun)); c.multiplyScalar(.85 + .5 * s * s + (y < 0 ? -.25 : 0)); c.toArray(col, i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); sc.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const card = (dir, w, h, pow, tone) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(tone).multiplyScalar(pow), side: THREE.DoubleSide })); q.position.copy(dir).multiplyScalar(8); q.lookAt(0, 0, 0); sc.add(q); };
+  card(sun, 4, 4, 5, mood.sunCol); card(new THREE.Vector3(-sun.x, .25, -sun.z).normalize(), 7, 2.4, 1.9, mood.rim); card(new THREE.Vector3(sun.z, .5, -sun.x).normalize(), 2.5, 4, 1.5, '#ffffff');
+  const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromScene(sc, .02); pm.dispose(); sc.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+  return rt;
+}

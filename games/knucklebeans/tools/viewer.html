@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8"><title>model viewer</title>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<style>body{margin:0;background:#222}canvas{display:block}</style>
+<script type="module">
+// Draws contact sheets of a model in the game's own look (see view.mjs for the options).
+import * as THREE from 'three';
+import { assets } from '../js/core/assets.js';
+import { facet, makeEnv, facetUniforms } from '../js/core/facet.js';
+import { MOODS } from '../js/core/palette.js';
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.NeutralToneMapping;
+const VIEWS = { front: [0, .12, 1], side: [1, .1, 0], back: [0, .15, -1], q: [.72, .42, .8], qb: [-.75, .5, -.8], top: [0, 1, .02], left: [-1, .1, 0], low: [.5, -.05, .9], game: [.25, .62, -.95] };
+function scene(moodName) {
+  const m = MOODS[moodName], s = new THREE.Scene(); s.environment = makeEnv(R, m).texture; s.environmentIntensity = m.amb; s.background = new THREE.Color(m.mid).lerp(new THREE.Color(m.low), .35);
+  const l = new THREE.DirectionalLight(m.sunCol, m.sunPow); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -.0004; l.shadow.normalBias = .02; s.add(l, l.target); s.userData.sun = l; s.userData.dir = new THREE.Vector3(...m.sun).normalize();
+  facetUniforms.kbRim.value.set(m.rim); facetUniforms.kbRimPow.value = m.rimPow; R.toneMappingExposure = m.exposure * 1.0;
+  const f = new THREE.Mesh(new THREE.CircleGeometry(400, 48), new THREE.MeshStandardMaterial({ color: new THREE.Color(m.mid).lerp(new THREE.Color(m.ground), .4), roughness: 1 })); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; s.add(f); s.userData.floor = f;
+  return s;
+}
+function hold(rig, files, form) {       // puts a weapon form in the hands of a bean
+  const file = 'w_' + form.split('_')[0]; if (!assets.has(file)) return;
+  const put = (n, bone) => { const o = assets.obj(file, n); if (o && rig.bones[bone]) rig.bones[bone].add(o); return !!o; };
+  if (!put(form, 'gripR')) { put(form + '_R', 'gripR'); put(form + '_L', 'gripL'); }
+}
+window.sheet = async o => {
+  await Promise.all([o.file, ...(o.more || [])].filter(Boolean).map(f => assets.load(f)));
+  const S = o.size || 360, s = scene(o.mood || 'studio'), out = document.createElement('canvas'), views = o.views || ['q', 'front', 'side', 'back'], info = {}; if (o.floor === false) s.userData.floor.visible = false;
+  let root, rig = null, clips = {}, mixer = null, cl = null;
+  const g = assets.get(o.file), names = assets.names(o.file); let skinned = false; g.scene.traverse(x => { if (x.isSkinnedMesh) skinned = true; });
+  const tints = o.tints || { 1: '#ffb02e', 2: '#fff0cf', 3: '#ff6b57', 4: '#3a3550' };
+  if (skinned) { rig = assets.rigged(o.file, facet({ tints })); root = rig.root; clips = { ...rig.clips }; for (const f of o.more || []) Object.assign(clips, assets.clips(f)); if (o.hold) hold(rig, o, o.hold); }
+  else { root = new THREE.Group(); const list = o.obj ? o.obj.split(',') : names; let x = 0; for (const n of list) { const c = assets.obj(o.file, n, facet({ tints })); if (!c) continue; if (list.length > 1) { const b = new THREE.Box3().setFromObject(c), w = b.max.x - b.min.x; c.position.x = x - b.min.x; x += w * 1.12 + .1; } root.add(c); } if (o.spread !== false && list.length > 1) root.position.x = -x / 2; }
+  const holder = new THREE.Group(); holder.add(root); s.add(holder); info.names = names; info.clips = Object.fromEntries(Object.entries(clips).map(([k, v]) => [k, +v.duration.toFixed(2)]));
+  if (o.clip) { mixer = new THREE.AnimationMixer(root); cl = clips[o.clip]; if (!cl) throw new Error('no clip ' + o.clip + ' in ' + Object.keys(clips)); mixer.clipAction(cl).play(); }
+  const times = cl ? (o.times || Array.from({ length: o.frames || 8 }, (_, i) => cl.duration * i / ((o.frames || 8) - (o.loop ? 0 : 1)) * .9999)) : [0];
+  const box = new THREE.Box3(), tmp = new THREE.Box3(), v = new THREE.Vector3();
+  const grow = () => { root.updateMatrixWorld(true); root.traverse(m => { if (!m.isMesh) return; if (m.isSkinnedMesh) { m.computeBoundingBox(); tmp.copy(m.boundingBox).applyMatrix4(m.matrixWorld); } else { m.geometry.computeBoundingBox(); tmp.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); } box.union(tmp); }); };
+  if (cl) for (const t of times) { mixer.setTime(t); grow(); } else grow();
+  const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()); info.size = sz.toArray().map(x => +x.toFixed(2)); info.min = box.min.toArray().map(x => +x.toFixed(2));
+  if (box.min.y < -.02) s.userData.floor.position.y = o.sink ? 0 : box.min.y;
+  const rad = Math.max(sz.length() / 2, .01), sun = s.userData.sun; sun.position.copy(c).addScaledVector(s.userData.dir, rad * 4); sun.target.position.copy(c); const sc = sun.shadow.camera; sc.left = sc.bottom = -rad * 1.8; sc.right = sc.top = rad * 1.8; sc.near = .1; sc.far = rad * 9; sc.updateProjectionMatrix();
+  const cols = cl ? times.length : (o.cols || views.length), rows = cl ? views.length : Math.ceil(views.length / cols); out.width = S * cols; out.height = S * rows; const x2 = out.getContext('2d'); R.setPixelRatio(1); R.setSize(S, S);
+  const cam = new THREE.PerspectiveCamera(28, 1, .01, 4000);
+  views.forEach((vn, vi) => { const d = v.fromArray(VIEWS[vn] || VIEWS.q).clone().normalize(); const dist = rad / Math.sin(14 * Math.PI / 180) * (1.02 / (o.zoom || 1)); 
+    times.forEach((t, ti) => { if (mixer) { mixer.setTime(t); root.updateMatrixWorld(true); } const cc = c.clone(); if (o.focus) cc.fromArray(o.focus); cam.position.copy(cc).addScaledVector(d, dist); cam.lookAt(cc); R.render(s, cam); const cx = cl ? ti : vi % cols, cy = cl ? vi : (vi / cols | 0); x2.drawImage(R.domElement, cx * S, cy * S); x2.fillStyle = 'rgba(0,0,0,.55)'; x2.font = '13px sans-serif'; x2.fillText(cl ? (vn + ' ' + t.toFixed(2)) : vn, cx * S + 6, cy * S + 16); }); });
+  let tri = 0; root.traverse(m => { if (m.isMesh) tri += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; }); info.tris = tri; info.png = out.toDataURL('image/png'); info.gl = R.info.render.calls; return info;
+};
+window.ready = true;
+</script>
