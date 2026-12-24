@@ -44,7 +44,7 @@ export class Mayor {
     p.addScaledVector(this.vel, dt); p.y = clamp(p.y, this.bed(p.x, p.z) + 1.35, this.top - 2.6); return d;
   }
   // he hovers over the bed; when somebody walks a hill in under him he goes up to make room
-  hover(P, low = this.home.low || 2.3) { const p = this.pos, d = P ? Math.hypot(P.x - p.x, P.z - p.z) : 99; return this.bed(p.x, p.z) + lerp(low, 6.4, smooth(7.2, 4.6, d) * (P && P.y < p.y + 3 ? 1 : 0)); }
+  hover(P, low = this.home.low || 2.3) { const p = this.pos, d = P ? Math.hypot(P.x - p.x, P.z - p.z) : 99; return this.bed(p.x, p.z) + lerp(low, 6.4, smooth(7.2, 4.6, d) * (P && this.big && P.y < p.y + 3 ? 1 : 0)); }
 
   // ---------- his face ----------
   // looks at a point: with the eyes first, and with the head when it is far to one side
@@ -99,7 +99,7 @@ const MODES = {
   },
   // he shows the way: a little ahead, over the roofs, and he waits when nobody follows
   lead(o, dt, P, d, a) {
-    const L = o.to; if (!L) { o.go('idle'); return; } const at = Math.hypot(L.x - o.pos.x, L.z - o.pos.z), slow = P && d > 22 && at > 8; o.wait = damp(o.wait || 0, slow ? 1 : 0, 1.6, dt); const y = at > 9 ? o.bed(o.pos.x, o.pos.z) + 6.6 : (L.y !== undefined ? o.bed(L.x, L.z) + L.y + 3 * smooth(8, 5, d) : o.hover(P));
+    const L = o.to; if (!L) { o.go('idle'); return; } const at = Math.hypot(L.x - o.pos.x, L.z - o.pos.z), slow = P && d > 22 && at > 8; o.wait = damp(o.wait || 0, slow ? 1 : 0, 1.6, dt); const y = at > 9 ? o.bed(o.pos.x, o.pos.z) + 6.6 : (L.y !== undefined ? o.bed(L.x, L.z) + L.y + (o.big ? 3 * smooth(8, 5, d) : 0) : o.hover(P));
     if (o.wait > 0.6 && P) { const w = _b.copy(o.pos); w.y = y; o.swim(dt, w, Math.atan2(P.x - o.pos.x, P.z - o.pos.z), 0.5); o.watch(P, dt); a.wave = Math.sin(o.t * 0.9) > 0.2 ? 1 : 0; a.brow = 0.5; a.lid = 0.12; return; }
     o.swim(dt, _c.set(L.x, y, L.z), at < 5 ? (P ? Math.atan2(P.x - o.pos.x, P.z - o.pos.z) : L.yaw ?? null) : null, 1); if (at < 6) { o.watch(P, dt); a.fins = 0.6; a.stand = 0.5; a.lid = 0.15; a.brow = 0.35; o.there = true; } else { a.lid = 0.25; if (P && d > 6) a.eyeX = clamp(wrapAngle(Math.atan2(P.x - o.pos.x, P.z - o.pos.z) - o.yaw), -1, 1); }
   }

@@ -62,7 +62,7 @@ const _q = new THREE.Quaternion();
 export class Clams {
   constructor(app, root) { this.app = app; this.group = new THREE.Group(); root.add(this.group); this.list = CLAMS.map(o => new Clam(o, this.group)); this.fly = null; this.sync(); }
   flag(i) { return 'lakePearl' + i; }
-  sync() { const f = this.app.prog.flags; for (const c of this.list) { c.has = !f[this.flag(c.o.id)]; c.pearl.visible = c.has; c.reset(); c.frame(0); } if (this.fly) { this.fly.m.removeFromParent(); this.fly = null; } }
+  sync() { const f = this.app.prog.flags; for (const c of this.list) { c.has = !f[this.flag(c.o.id)]; c.kind = c.has ? '' : 'given'; c.pearl.visible = c.has; c.reset(); c.frame(0); } if (this.fly) { this.fly.m.removeFromParent(); this.fly = null; } }
   // for the quest's marker: the nearest one that still has something to give back
   nearest() { const P = this.app.player.pos; let b = null, bd = 1e9; for (const c of this.list) { if (!c.has) continue; const d = Math.hypot(P.x - c.pos.x, P.z - c.pos.z); if (d < bd) { bd = d; b = c; } } return b ? [b.pos.x, b.pos.z, b.pos.y + 2.6] : null; }
   // the one close enough to take the pearl from
@@ -73,7 +73,7 @@ export class Clams {
     const app = this.app, m = c.pearl.clone(), at = c.pearl.getWorldPosition(new V()); c.has = false; c.pearl.visible = false; app.prog.flags[this.flag(c.o.id)] = 1; app.scene.add(m); m.position.copy(at); m.scale.setScalar(c.k); this.fly = { m, t: 0, from: at, c, k: c.k };
     app.bus.emit('lake', { s: 'pearl', p: at }); app.fx.burst('gold', at.x, at.y, at.z, 16, 2, { up: 1 }); c.kind = 'given';
   }
-  clap(c, why) { if (c.want === 0) return; c.want = 0; const p = c.pos; if (c.open > 0.15) { this.app.bus.emit('lake', { s: 'clam', p }); for (let i = 0; i < 9; i++) { const a = c.yaw + rand(-1.2, 1.2); bubble(this.app.fx, p.x + Math.sin(a) * 1.4, p.y + 0.3 + i * 0.05, p.z + Math.cos(a) * 1.4, LAKE_Y, rand(0.5, 1.3), { vx: Math.sin(a) * 2, vz: Math.cos(a) * 2 }); } } if (why === 'hop') this.hop(c); }
+  clap(c) { if (c.want === 0) return; c.want = 0; const p = c.pos; if (c.open > 0.15) { this.app.bus.emit('lake', { s: 'clam', p }); for (let i = 0; i < 9; i++) { const a = c.yaw + rand(-1.2, 1.2); bubble(this.app.fx, p.x + Math.sin(a) * 1.4, p.y + 0.3 + i * 0.05, p.z + Math.cos(a) * 1.4, LAKE_Y, rand(0.5, 1.3), { vx: Math.sin(a) * 2, vz: Math.cos(a) * 2 }); } } }
   // up and away: it claps its shell twice and sails off backwards
   hop(c) {
     const P = this.app.player.pos, dx = c.pos.x - P.x, dz = c.pos.z - P.z; let a = Math.atan2(dx, dz); const hx = c.home.x - c.pos.x, hz = c.home.z - c.pos.z; if (Math.hypot(hx, hz) > 9) a = Math.atan2(hx, hz) + (Math.random() - 0.5) * 0.8;
@@ -85,13 +85,13 @@ export class Clams {
     for (const c of this.list) {
       const d = there ? P.distanceTo(c.pos) : 99; c.t += dt; if (d > 90 && !c.jump) continue;
       const reach = c.kind === 'given' ? 7 : FEELS, scared = d < reach && speed > CALM + (d > 8 ? 1.2 : 0); c.quiet = scared ? 0 : c.quiet + dt;
-      if (scared) this.clap(c, c.o.kind === 'hop' && c.has && !c.jump && d < 9.5 ? 'hop' : ''); else if (c.want === 0 && c.quiet > QUIET && !c.jump) { c.want = 1; if (d < 30) app.bus.emit('lake', { s: 'clamOpen', p: c.pos }); }
+      if (scared) { this.clap(c); if (c.o.kind === 'hop' && c.has && !c.jump && d < 7.5 && speed > CALM + 0.6) this.hop(c); } else if (c.want === 0 && c.quiet > QUIET && !c.jump) { c.want = 1; if (d < 30) app.bus.emit('lake', { s: 'clamOpen', p: c.pos }); }
       // (bubbles from below tickle: this one can never stay open for long)
-      if (c.o.kind === 'tickle' && c.has) { const k = c.t % 7.2; if (k < dt && c.open > 0.4) this.clap(c, 'tickle'); if (k > 5.8 && d < 40 && Math.random() < dt * 14) bubble(app.fx, c.pos.x + rand(-0.6, 0.6), c.pos.y - 0.2, c.pos.z + rand(-0.6, 0.6), LAKE_Y, rand(0.5, 1.2)); }
+      if (c.o.kind === 'tickle' && c.has) { const k = c.t % 7.2; if (k < dt && c.open > 0.4) this.clap(c); if (k > 5.8 && d < 40 && Math.random() < dt * 14) bubble(app.fx, c.pos.x + rand(-0.6, 0.6), c.pos.y - 0.2, c.pos.z + rand(-0.6, 0.6), LAKE_Y, rand(0.5, 1.2)); }
       c.open = c.want ? Math.min(1, c.open + dt * (c.open < 0.18 ? 0.22 : 0.75)) : Math.max(0, c.open - dt * 9);
       if (c.jump) { const J = c.jump, k = clamp((J.t += dt) / 1.7, 0, 1), e = k * k * (3 - 2 * k); c.pos.lerpVectors(J.from, J.to, e); c.pos.y += Math.sin(k * PI) * 2.6; c.yaw = lerp(J.yaw0, J.yaw0 + Math.atan2(Math.sin(J.yaw1 - J.yaw0), Math.cos(J.yaw1 - J.yaw0)), Math.min(1, k * 2)); const f = J.t % 0.42; c.open = k < 0.72 ? 0.42 * Math.abs(Math.sin(f / 0.42 * PI)) : 0; if (f < dt && k < 0.72) app.bus.emit('lake', { s: 'clap', p: c.pos }); if (Math.random() < dt * 30) bubble(app.fx, c.pos.x, c.pos.y, c.pos.z, LAKE_Y, rand(0.4, 1)); if (k >= 1) { c.jump = null; c.stand(J.to.x, J.to.z); c.quiet = 0; app.fx.burst('mist', c.pos.x, c.pos.y, c.pos.z, 10, 2, { r: 0.8 }); app.bus.emit('lake', { s: 'sand', p: c.pos }); } }
       if (d < 60) c.frame(dt); if (c.has && c.open > 0.5 && d < 34) { lamp(_b.set(c.pos.x, c.pos.y + 0.9, c.pos.z), 4.5, '#ffc0d8', 0.75 * c.open); if ((c.glint -= dt) <= 0) { c.glint = rand(0.5, 1.4); app.fx.one('star', c.pos.x + rand(-0.3, 0.3), c.pos.y + rand(0.5, 0.9), c.pos.z + rand(-0.3, 0.3), 0, 0.25, 0, { life: 0.8, scale: 0.7 }); } }
     }
-    const F = this.fly; if (F) { F.t += dt; const k = clamp(F.t / 1.15, 0, 1), P1 = _a.set(P.x, P.y + 0.9, P.z); if (F.t < 0.45) F.m.position.copy(F.from).setY(F.from.y + smooth(0, 0.45, F.t) * 1.1); else { const e = Math.pow((k - 0.39) / 0.61, 2); F.m.position.lerpVectors(_b.copy(F.from).setY(F.from.y + 1.1), P1, clamp(e, 0, 1)); F.m.scale.setScalar(F.k * (1 - 0.7 * clamp(e, 0, 1))); } F.m.rotation.y += dt * 4; lamp(F.m.position, 5, '#ffc0d8', 1); if (k >= 1) { F.m.removeFromParent(); this.fly = null; this.clap(F.c, ''); if (this.got) this.got(F.c); } }
+    const F = this.fly; if (F) { F.t += dt; const k = clamp(F.t / 1.15, 0, 1), P1 = _a.set(P.x, P.y + 0.9, P.z); if (F.t < 0.45) F.m.position.copy(F.from).setY(F.from.y + smooth(0, 0.45, F.t) * 1.1); else { const e = Math.pow((k - 0.39) / 0.61, 2); F.m.position.lerpVectors(_b.copy(F.from).setY(F.from.y + 1.1), P1, clamp(e, 0, 1)); F.m.scale.setScalar(F.k * (1 - 0.7 * clamp(e, 0, 1))); } F.m.rotation.y += dt * 4; lamp(F.m.position, 5, '#ffc0d8', 1); if (k >= 1) { F.m.removeFromParent(); this.fly = null; this.clap(F.c); if (this.got) this.got(F.c); } }
   }
 }

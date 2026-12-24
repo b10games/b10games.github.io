@@ -65,7 +65,7 @@ export class CamRig {
     const E = g.era, gy = (E.camFloor ? E.camFloor(pos.x, pos.y, pos.z) : E.groundAt(pos.x, pos.z)) + 0.35; if (pos.y < gy) pos.y = gy;
     // in a lake one can walk about in: well above the surface or well below it, never right in it
     const W = E.deeps && E.deeps.find(w => w.has(pos.x, pos.z)); if (!W) this.wet = null;
-    else { const h = pos.y - W.y; if (this.wet == null || instant || Math.abs(h) > 0.6) this.wet = h < 0; else { if (this.wet ? h > 0.3 : h < -0.3) this.wet = !this.wet; pos.y = W.y + (this.wet ? Math.min(h, -0.55) : Math.max(h, 0.45)); } if (this.wet && !(P && (P.below || P.ride))) { this.wet = false; pos.y = Math.max(pos.y, W.y + 0.45); } }
+    else { const h = pos.y - W.y; if (this.wet == null || instant || Math.abs(h) > 0.6) this.wet = h < 0; else { if (this.wet ? h > 0.3 : h < -0.3) this.wet = !this.wet; pos.y = W.y + (this.wet ? Math.min(h, -0.55) : Math.max(h, 0.45)); } if (this.wet && !(P && (P.below || P.ride || P.pos.y < W.y - 2.2))) { this.wet = false; pos.y = Math.max(pos.y, W.y + 0.45); } }
     // shake
     this.trauma = Math.max(0, this.trauma - dt * 1.6);
     const sh = this.trauma * this.trauma;

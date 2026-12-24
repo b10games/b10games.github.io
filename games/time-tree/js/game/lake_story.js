@@ -157,7 +157,7 @@ let hooked = false;
 export function hookLakeTalk() {
   if (hooked) return; hooked = true; const { fennick, marigold, rowan } = TALK;
   TALK.fennick = g => {
-    const f = F(g), q = Q(g), own = fennick(g); if (q.state('lure') !== 'done' || !['fen_idle', 'aw_fen'].includes(own)) return own;
+    const f = F(g), q = Q(g), own = fennick(g); if (f.lakeBell && !f.fenHeard && lake(g) && lake(g).fenOn) return 'fen_s0'; if (q.state('lure') !== 'done' || !['fen_idle', 'aw_fen'].includes(own)) return own;
     if (f.lakeBell && !f.fenHeard) return 'fen_s0'; if (f.fenHeard && !f.fenBox && has(g, 'tacklebox')) return 'fen_s2'; if (f.burdock && !f.metMayor) { if (q.state('glimmer') === -1) return f.fenAsked ? 'fen_g5' : 'fen_g0'; if (q.on('glimmer', 'down')) return 'fen_g6'; }
     return own === 'fen_idle' && f.lakeBell ? 'fen_bell' : own;
   };

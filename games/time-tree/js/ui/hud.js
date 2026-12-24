@@ -137,7 +137,7 @@ export class HUD {
     if (Rd) {
       const can = Rd.ready && !P.ride; if (can !== this.hShown) { this.hShown = can; $('hH').classList.toggle('hidden', !can); }
       const cc = !!Rd.carReady && !P.ride; if (cc !== this.cShown) { this.cShown = cc; $('hC').classList.toggle('hidden', !cc); }
-      const on = !!P.ride; if (on !== this.rideShown) { this.rideShown = on; $('hRide').classList.toggle('hidden', !on); $('hStRow').classList.toggle('hidden', on); }
+      const on = !!P.ride; if (on !== this.rideShown) { this.rideShown = on; $('hRide').classList.toggle('hidden', !on); $('hStRow').classList.toggle('hidden', on); this.root.classList.toggle('riding', on); }
       // (H: the stag, or Sparrow the hoverboard in Neon City; the panel shows whatever Sprig rides now)
       const ic = Rd.icon || 'stag';
       if (ic !== this.hIcon) { this.hIcon = ic; $('hH').innerHTML = (ICON[ic] || ICON.stag) + '<kbd>H</kbd>'; $('hH').title = Rd.calls ? 'Call ' + (Rd.name || '') : ic === 'stag' ? 'Call your steed' : 'Ride ' + (Rd.name || ''); $('hH').classList.toggle('board', ic === 'board'); $('hH').classList.toggle('dragon', ic === 'dragon'); $('hH').classList.toggle('beetle', ic === 'beetle'); }

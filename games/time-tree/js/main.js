@@ -307,7 +307,7 @@ class App {
     if (inPlay) U.uPlayer.value.copy(this.player.pos); else U.uPlayer.value.set(0, -999, 0);
     U.uSee.value = this.state === 'play' || (this.director && this.director.see) ? 1 : 0;
     this.sky.update(this.state === 'menu' ? 0 : dt, cam, focus);   // (time stands still while the journal is open)
-    this.under.update(dt); this.under.window(dt, this.player.pos, this.player.ride || this.player.below ? 1 : 0);
+    this.under.update(dt); this.under.window(dt, this.player.pos, this.player.ride || this.player.below || this.player.pos.y < 5.6 ? 1 : 0);   // (5.6: on foot in the drowned chapel's bubble)
     if (this.state !== 'menu') afterStory(this, dt);
     this.era.update(dt, cam, focus);
     // drifting things around the camera (the player later)

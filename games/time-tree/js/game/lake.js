@@ -10,6 +10,7 @@ import { Mayor } from '../actors/mayor.js';
 import { Clams } from '../actors/clams.js';
 import { LakeFish } from '../actors/lake_fish.js';
 import { MAYOR_BARKS, pearlsOf } from './lake_story.js';
+import { inTheWay } from './cinema.js';
 import { LINES } from './story.js';
 import { halt, ringing } from './lake_films.js';
 
@@ -59,9 +60,9 @@ export class Lake {
     const app = this.app; if (!this.close || app.era !== this.era || P.mode === 'ko' || app.combat.act || this.lid) return null; const R = app.riding.beetle, up = P.ride === R && R.on, f = this.f, G = this.G, M = this.mayor, p = P.pos; if (P.ride && !up || up && (R.hop || R.b.mode === 'air')) return null;
     if (p.y > LAKE_Y - 2.4) return null; const b = up ? R.b : null, d3 = (q) => p.distanceTo(q);
     if (f.lakeWheel && !f.lakeClapper && !this.heave && flat(p, G.clapperAt) < 6.4) return up ? { html: 'Hang the <b>clapper</b> on Burdock\'s horn', act: true, use: () => this.take() } : { html: 'The bell\'s <b>clapper</b> · far too heavy for a bean. <b>Burdock</b> can carry it', act: false };
-    if (M && f.mayorSeen && M.awake && d3(M.face(_a)) < (up ? 9.5 : 6.8)) return { html: 'Talk to <b>' + (f.metMayor ? 'the Mayor' : 'the very big fish') + '</b>', act: true, use: () => this.talk() };
+    if (M && f.mayorSeen && M.awake && d3(M.face(_a)) < (up ? 9.5 : 7.8)) return { html: 'Talk to <b>' + (f.metMayor ? 'the Mayor' : 'the very big fish') + '</b>', act: true, use: () => this.talk() };
     if (flat(p, G.chestAt) < (up ? 5.4 : 2.5) && Math.abs(p.y - G.chestAt.y) < 5) return f.breathmoss ? { html: 'Read <b>Old Tolly\'s log</b>', act: true, use: () => this.log() } : { html: 'Open <b>Old Tolly\'s chest</b>', act: true, use: () => this.openChest() };
-    if (!f.lakeTackle && d3(G.tackleAt) < (up ? 5.6 : 2.7)) return { html: 'Take the old <b>tackle box</b>', act: true, use: () => this.takeBox() };
+    if (!f.lakeTackle && (up ? d3(G.tackleAt) < 5.6 : flat(p, G.tackleAt) < 3.1 && Math.abs(p.y - G.tackleAt.y) < 3.6)) return { html: 'Take the old <b>tackle box</b>', act: true, use: () => this.takeBox() };
     const ch = up ? null : app.chests.near(P); if (ch) return { html: app.chests.promptFor(ch), act: true, use: () => app.chests.open(ch) };
     for (const r of G.reads) { const far = up ? r.saddle : r.r; if (far && d3(r.at) < far) return { html: 'Read ' + strong(r.words), act: true, use: () => this.read(r) }; }
     const C = this.clams; if (C && app.quests.on('chain', 'pearls')) { const c = C.near(p, up ? 5.8 : 3.6); if (c) return { html: 'Ask for the <b>Lake Pearl</b>', act: true, use: () => { P.yaw = Math.atan2(c.pos.x - p.x, c.pos.z - p.z); C.take(c); } }; if (C.shy(p, up ? 6.5 : 4.6)) return { html: 'It is shy · stand <b>still</b> for a moment, or come <b>slowly</b> (hold <b>Alt</b>)', act: false }; }
@@ -73,12 +74,14 @@ export class Lake {
   }
   // a talk: he comes a little closer, or backs away, until they are nose to nose
   talk(start) {
-    const app = this.app, M = this.mayor, P = app.player, p = P.pos, up = !!P.ride, dx = M.pos.x - p.x, dz = M.pos.z - p.z, d = Math.hypot(dx, dz) || 1, r = up ? 8.4 : 6.2, x = p.x + dx / d * r, z = p.z + dz / d * r, roof = Math.hypot(x - SQ.x, z - SQ.z) < 4.6 ? 5.1 : 2.4; M.stand0 = new V(x, Math.min(LAKE_Y - 3.2, Math.max(bedAt(x, z) + roof, p.y + (up ? 0.1 : 0.4))), z); if (this.bub) { this.bub.remove(); this.bub = null; } this.pearls(); if (app.prog.items.honeybread && !this.f.breadSmelt) this.f.breadSmelt = 1; M.go('talk'); app.dialogue.open(M, start);
+    const app = this.app, M = this.mayor, P = app.player, p = P.pos, up = !!P.ride, dx = M.pos.x - p.x, dz = M.pos.z - p.z, d = Math.hypot(dx, dz) || 1, r = up ? 8.4 : 6.2, x = p.x + dx / d * r, z = p.z + dz / d * r, roof = Math.hypot(x - SQ.x, z - SQ.z) < 4.6 ? 5.1 : up ? 2.4 : 1.95; M.stand0 = new V(x, Math.min(LAKE_Y - 3.2, Math.max(bedAt(x, z) + roof, p.y + (up ? 0.1 : 0.4))), z); if (this.bub) { this.bub.remove(); this.bub = null; } this.pearls(); if (app.prog.items.honeybread && !this.f.breadSmelt) this.f.breadSmelt = 1; M.go('talk'); app.dialogue.open(M, start);
   }
   // over Sprig's shoulder, and the Mayor's face in the upper part of the picture
   talkCam() {
-    const app = this.app, p = app.player.pos, w = this.mayor.stand0, dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, c = app.camera.position, sd = Math.sign((c.x - p.x) * -uz + (c.z - p.z) * ux) || 1, up = !!app.player.ride, back = up ? 5 : 3.4, side = up ? 3.7 : 2.6;
-    const eye = new V(p.x - ux * back - uz * sd * side, p.y + (up ? 2.9 : 1.9), p.z - uz * back + ux * sd * side), look = new V(p.x + ux * d * 0.8, w.y - (up ? 1.1 : 0.9), p.z + uz * d * 0.8); eye.y = Math.min(eye.y, LAKE_Y - 1); return [eye, look, 41];
+    const app = this.app, p = app.player.pos, w = this.mayor.stand0, dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, c = app.camera.position, sd0 = Math.sign((c.x - p.x) * -uz + (c.z - p.z) * ux) || 1, up = !!app.player.ride, back = up ? 5 : 3.4, side = up ? 3.7 : 2.6;
+    // (from the side where nothing stands in front of his face)
+    const from = (s) => new V(p.x - ux * back - uz * s * side, up ? p.y + 2.9 : Math.max(p.y + 1.9, w.y + 0.8), p.z - uz * back + ux * s * side), face = new V(w.x, w.y + 0.6, w.z), sd = inTheWay(app, from(sd0), face, 1.6) > inTheWay(app, from(-sd0), face, 1.6) ? -sd0 : sd0;
+    const eye = from(sd), look = new V(p.x + ux * d * 0.8, w.y - (up ? 1.1 : 0.8), p.z + uz * d * 0.8); eye.y = Math.min(eye.y, LAKE_Y - 1); return [eye, look, up ? 41 : 46];
   }
   // a sign, a stone, a slate: the camera comes close to it, a little from one side
   read(r) { const app = this.app, p = app.player.pos, q = r.at, d = _b.set(p.x - q.x, 0, p.z - q.z).normalize().clone(); app.dialogue.open({ id: r.id, pos: q, cam: () => [new V(q.x + d.x * 3.3 - d.z * 0.7, q.y + 0.75, q.z + d.z * 3.3 + d.x * 0.7), new V(q.x, q.y - 0.72, q.z)] }); }
@@ -159,15 +162,15 @@ export class Lake {
   }
   theMayor(dt, P, far) {
     const app = this.app, M = this.mayor, D = app.dialogue, mine = D.on && D.who === M, L = mine ? D.line : null, f = this.f; M.show(app.under.on || app.under.win > 0.02 || !!app.director); if (!M.seen && !this.below && !app.director) { if (this.bub) { this.bub.remove(); this.bub = null; } return; }
-    if (M.mode === 'talk' && !mine && !M.brain) { M.stand0 = null; if (M.to && this.at !== 'home') M.go('lead'); else if (f.metMayor) { M.to = null; M.go('idle'); } else M.go('idle'); }
+    if (M.mode === 'talk' && !mine && !M.brain) { M.stand0 = null; this.barkT = Math.max(this.barkT, 8); if (M.to && this.at !== 'home') M.go('lead'); else if (f.metMayor) { M.to = null; M.go('idle'); } else M.go('idle'); }
     if (M.mode === 'lead' && this.at === 'home' && Math.hypot(M.pos.x - SQ.x, M.pos.z - SQ.z) < 2.4) { M.to = null; M.go('idle'); }
-    if (L && L !== this.lineWas) { this.lineWas = L; this.lineT = 0; } this.lineT = (this.lineT || 0) + dt; M.update(dt, this.below || app.director ? P.pos : null, L ? { on: D.typing, feel: L.f, write: L.w && this.lineT < 3.2 } : null);
+    if (L && L !== this.lineWas) { this.lineWas = L; this.lineT = 0; } this.lineT = (this.lineT || 0) + dt; M.big = !!P.ride; M.update(dt, this.below || app.director ? P.pos : null, L ? { on: D.typing, feel: L.f, write: L.w && this.lineT < 3.2 } : null);
     // what he says by himself
     if (this.bub) { this.bubT -= dt; const q = _a.copy(M.pos); q.y += 2.5; q.project(app.camera); if (this.bubT <= 0 || D.on || app.director) { this.bub.remove(); this.bub = null; } else { const vis = q.z < 1 && app.state === 'play'; this.bub.style.display = vis ? '' : 'none'; if (vis) { this.bub.style.transform = `translate(${(clamp(q.x * 0.5 + 0.5, 0.12, 0.88) * innerWidth).toFixed(1)}px, ${(clamp(-q.y * 0.5 + 0.5, 0.2, 0.9) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`; this.bub.style.opacity = Math.min(1, this.bubT * 2).toFixed(2); } } }
     if (app.state !== 'play' || app.director || !this.below) return; const d = flat(P.pos, M.pos); if ((this.barkT -= dt) > 0 || d > 30) return;
     if (M.mode === 'doze') { this.barkT = 9; if (d < 24) this.say(MAYOR_BARKS.doze); return; }
     if (this.at === 'mill') { if (!M.there) { this.say(MAYOR_BARKS.mill[(this.barkN = (this.barkN || 0) + 1) % 3]); this.barkT = 5.5; } else { this.barkT = 11; if (!f.lakeWheel && !this.heave) this.say(MAYOR_BARKS.heave); } }
-    else if (this.at === 'chapel' && !f.lakeBell) { if (!M.there) { this.say(MAYOR_BARKS.chapel[(this.barkN = (this.barkN || 0) + 1) % 2]); this.barkT = 7; } else { this.say(MAYOR_BARKS.up); this.barkT = 14; } } else { this.barkT = rand(18, 30); if (d < 22) this.say(f.mayorTold ? MAYOR_BARKS.after : f.metMayor ? MAYOR_BARKS.idle : MAYOR_BARKS.idle[0]); }
+    else if (this.at === 'chapel' && !f.lakeBell) { if (!M.there) { this.say(MAYOR_BARKS.chapel[(this.barkN = (this.barkN || 0) + 1) % 2]); this.barkT = 7; } else { this.say(MAYOR_BARKS.up); this.barkT = 14; } } else { this.barkT = rand(18, 30); if (d < 22) this.say(f.mayorTold ? MAYOR_BARKS.after.filter(t => P.ride || !t.includes('hill')) : f.metMayor ? MAYOR_BARKS.idle : MAYOR_BARKS.idle[0]); }
   }
   // (for the map: the village, once one has been there)
   mapMarks() { return this.f.mayorSeen ? [{ kind: 'village', x: SQ.x, z: SQ.z, r: 13, name: 'Old Glimmer', sub: this.f.mayorTold ? 'Population: 4 · mind the fence' : 'A village at the bottom of the lake' }] : []; }
