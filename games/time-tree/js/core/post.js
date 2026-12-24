@@ -44,7 +44,7 @@ void main(){
 }`;
 const COMP = `uniform sampler2D tColor; uniform sampler2D tBloom; uniform sampler2D tRays; uniform vec2 px;
 uniform float bloomK; uniform float useBloom; uniform float useRays; uniform float exposure; uniform float sat; uniform float vign;
-uniform vec3 flashCol; uniform float flash; uniform float fade; uniform vec3 fadeCol; uniform vec3 tintCol; uniform float tintK; uniform float aberr; uniform float fxaa; uniform vec3 lift; uniform vec3 gain;
+uniform vec3 flashCol; uniform float flash; uniform float fade; uniform vec3 fadeCol; uniform vec3 tintCol; uniform float tintK; uniform float aberr; uniform float fxaa; uniform float wob; uniform float wt; uniform vec3 lift; uniform vec3 gain;
 varying vec2 vUv;
 vec3 aces(vec3 x){ const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14; return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0., 1.); }
 float lum(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -54,6 +54,7 @@ vec3 fetch(vec2 uv){
 }
 void main(){
   vec2 uv = vUv;
+  if (wob > 0.) uv += wob * vec2(sin(uv.y * 13. + wt * 1.6) + 0.5 * sin(uv.y * 31. - wt * 1.1), cos(uv.x * 11. + wt * 1.3)) * 0.0016;   // (under water nothing keeps quite still)
   vec3 col = fetch(uv);
   if (fxaa > 0.5) {   // a cheap edge smoothing for the settings without multisampling
     vec3 n = fetch(uv + vec2(0., px.y)), s = fetch(uv - vec2(0., px.y)), e = fetch(uv + vec2(px.x, 0.)), w = fetch(uv - vec2(px.x, 0.));
@@ -80,7 +81,7 @@ void main(){
 export class Post {
   constructor(renderer, quality) {
     this.r = renderer;
-    this.fx = { flash: 0, flashCol: new THREE.Color(1, 1, 1), fade: 0, fadeCol: new THREE.Color(0, 0, 0), sat: 1.08, vign: 0.28, tint: new THREE.Color(1, 1, 1), tintK: 0, aberr: 0, exposure: 1.0, sunUV: null, raysK: 0 };
+    this.fx = { flash: 0, flashCol: new THREE.Color(1, 1, 1), fade: 0, fadeCol: new THREE.Color(0, 0, 0), sat: 1.08, vign: 0.28, tint: new THREE.Color(1, 1, 1), tintK: 0, aberr: 0, exposure: 1.0, sunUV: null, raysK: 0, wob: 0 };
     const mk = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false });
     this.pre = mk(PREFILTER, { tSrc: { value: null }, px: { value: new THREE.Vector2() }, thr: { value: 1.0 } });
     this.down = mk(DOWN, { tSrc: { value: null }, px: { value: new THREE.Vector2() } });
@@ -90,7 +91,7 @@ export class Post {
       tColor: { value: null }, tBloom: { value: null }, tRays: { value: null }, px: { value: new THREE.Vector2() },
       bloomK: { value: 0.6 }, useBloom: { value: 0 }, useRays: { value: 0 }, exposure: { value: 1 }, sat: { value: 1.08 }, vign: { value: 0.28 },
       flashCol: { value: new THREE.Color(1, 1, 1) }, flash: { value: 0 }, fade: { value: 0 }, fadeCol: { value: new THREE.Color(0, 0, 0) },
-      tintCol: { value: new THREE.Color(1, 1, 1) }, tintK: { value: 0 }, aberr: { value: 0 }, fxaa: { value: 0 },
+      tintCol: { value: new THREE.Color(1, 1, 1) }, tintK: { value: 0 }, aberr: { value: 0 }, fxaa: { value: 0 }, wob: { value: 0 }, wt: { value: 0 },
       lift: { value: new THREE.Vector3(0.012, 0.016, 0.035) }, gain: { value: new THREE.Vector3(1.03, 1.0, 0.97) }
     });
     this.comp.toneMapped = false;
@@ -167,7 +168,7 @@ export class Post {
     u.tColor.value = this.scene.texture; u.px.value.set(1 / w, 1 / h);
     u.bloomK.value = 0.55 + 0.1 * this.cfg.bloom; u.exposure.value = F.exposure; u.sat.value = F.sat; u.vign.value = F.vign;
     u.flash.value = F.flash; u.flashCol.value.copy(F.flashCol); u.fade.value = F.fade; u.fadeCol.value.copy(F.fadeCol);
-    u.tintCol.value.copy(F.tint); u.tintK.value = F.tintK; u.aberr.value = F.aberr; u.fxaa.value = this.cfg.fxaa ? 1 : 0;
+    u.tintCol.value.copy(F.tint); u.tintK.value = F.tintK; u.aberr.value = F.aberr; u.fxaa.value = this.cfg.fxaa ? 1 : 0; u.wob.value = F.wob || 0; if (F.wob) u.wt.value = performance.now() / 1000 % 1000;
     this.quad.material = this.comp;
     r.setRenderTarget(null); r.render(this.qs, this.qc);
   }

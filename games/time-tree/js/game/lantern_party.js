@@ -95,7 +95,7 @@ export class Party {
   greats() { this.aegis.at(AEGIS.x, this.at(AEGIS.x, AEGIS.z), AEGIS.z, AEGIS.yaw).pose('stand', { headPitch: 0.16, eye: 1.2, gone: 1, shieldUp: 0 }); this.herd(true); if (this.nim) this.nimHome(); }
   // Glimmerhorn, where the children can reach him (the real one, if he is free)
   herd(on) {
-    const B = this.E.sys.boss, y = this.at(STAG.x, STAG.z); if (this.stag) { this.stag.show(on).at(STAG.x, y, STAG.z, STAG.yaw).pose('bend', { neckPitch: 0.5 }, true); return; } if (!B || !B.freed || !on) return; const R = this.app.riding; if (R && (R.on || R.calling)) return; B.pos.set(STAG.x, y, STAG.z); B.yaw = STAG.yaw;
+    const B = this.E.sys.boss, y = this.at(STAG.x, STAG.z); if (this.stag) { this.stag.show(on).at(STAG.x, y, STAG.z, STAG.yaw).pose('bend', { neckPitch: 0.5 }, true); return; } if (!B || !B.freed || !on) return; const R = this.app.riding && (this.app.riding.stag || this.app.riding); if (R && (R.on || R.calling)) return; B.pos.set(STAG.x, y, STAG.z); B.yaw = STAG.yaw;
   }
   update(dt) {
     if (!this.ready || !this.on) { this.aura(dt); return; } const app = this.app, P = app.player, here = app.era === this.E; if (!here) { if (!app.homing) this.end(true); return; } this.t += dt;      // (a film may look in on another age)

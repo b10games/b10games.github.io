@@ -6,9 +6,10 @@ import { THREE, clamp, lerp, damp, dampAngle, wrapAngle, TAU } from '../core/eng
 import { BeanRig } from './bean.js';
 import { WEAPONS } from './weapons.js';
 import { Wield } from './wield.js';
+import { airBubble, bubble } from '../world/underwater.js';
 
 const V = THREE.Vector3;
-const RUN = 6.6, SPRINT = 10.2, WALK = 2.6, GRAV = 28, JUMP = 10.4, JUMP2 = 9.2, GLIDE_FALL = 2.4, GLIDE_SPEED = 9.5, SWIM = 3.6, SWIM_FAST = 5.6;
+const RUN = 6.6, SPRINT = 10.2, WALK = 2.6, GRAV = 28, JUMP = 10.4, JUMP2 = 9.2, GLIDE_FALL = 2.4, GLIDE_SPEED = 9.5, SWIM = 3.6, SWIM_FAST = 5.6, DIVE = 4.6, DIVE_FAST = 7.6;
 const R = 0.36, HGT = 1.15;
 
 export class Player {
@@ -39,7 +40,7 @@ export class Player {
   place(x, z, yaw = 0, y) {
     if (this.ride) this.ride.dismount(true);
     const gy = y ?? this.groundHeight(x, z, 999);
-    this.pos.set(x, gy, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.ground = true; this.mode = 'ground';
+    this.pos.set(x, gy, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.ground = true; this.mode = 'ground'; this.below = this.diving = false;
     this.rig.root.position.copy(this.pos); this.rig.root.rotation.set(0, yaw, 0); this.tiltX = this.tiltZ = 0;
     if (gy > (this.era.killY ?? -1e8)) this.safe = { x, z, yaw, y: gy };
   }
@@ -115,14 +116,16 @@ export class Player {
     if (ctl && I.pressed('Space')) this.jumpBuf = 0.13;
     let busy = this.action && this.action.lockMove;
     // on a steed's back: the steed moves, Sprig rides along
-    if (this.ride) { this.ride.drive(dt, ctl, wish, wl); return; }
+    if (this.ride) { this.below = this.diving = false; this.ride.drive(dt, ctl, wish, wl); return; }
     // ---------- water ----------
-    const water = this.era.waterAt(p.x, p.z), gyHere = this.era.groundAt(p.x, p.z);
+    const water = this.era.waterAt(p.x, p.z, p.y + 0.5), gyHere = this.era.groundAt(p.x, p.z);
     const deep = water - gyHere > 1.05 && p.y < water - 0.55 && p.y > gyHere - 1.5 && this.mode !== 'dash';
     if (deep && this.mode !== 'swim') { this.mode = 'swim'; this.vel.y *= 0.2; g.fx && g.fx.burst('splash', p.x, water, p.z, 18, 4, { up: 1.2 }); g.bus && g.bus.emit('splash', { big: true }); }
     if (this.mode === 'swim') {
-      if (!deep && p.y > water - 0.9 && water - gyHere < 1.05) { this.mode = 'ground'; }
+      if (!deep && p.y > water - 0.9 && water - gyHere < 1.05) { this.mode = 'ground'; this.diving = this.below = false; }
+      else if (this.diving || water - 0.72 - p.y > 0.9) { this.dive(dt, ctl, ix, iz, water); return; }
       else {
+        this.below = false; if (ctl && I.pressed('KeyC') && this.canDive(water - gyHere)) { this.diving = true; this.diveT = 0; v.y = -4.5; g.fx && g.fx.burst('splash', p.x, water, p.z, 14, 3.4, { up: 1.3 }); g.bus && g.bus.emit('dive'); this.dive(dt, ctl, ix, iz, water); return; }
         const fast = ctl && I.held('ShiftLeft') && wl > 0 && this.tired <= 0 && this.useSt(dt * 9);
         const sp = fast ? SWIM_FAST : SWIM;
         v.x = damp(v.x, wish.x * sp, 4, dt); v.z = damp(v.z, wish.z * sp, 4, dt);
@@ -266,6 +269,33 @@ export class Player {
     }
     this.finish(dt, wl, steep);
   }
+  // ---------- below the surface ----------
+  // with a tuft of Breathmoss under the leaf Sprig can dive in the great waters
+  canDive(depth) { const S = this.g.prog, D = this.era.deeps, p = this.pos; return !!(S && S.flags && S.flags.breathmoss && depth > 2.2 && D && D.some(d => d.has(p.x, p.z))); }
+  // Without it there is only a bubble that carries one up again; with it one swims where one looks (Space up, C down)
+  dive(dt, ctl, ix, iz, water) {
+    const g = this.g, I = g.input, p = this.pos, v = this.vel, top = water - 0.72, moss = !!(g.prog && g.prog.flags && g.prog.flags.breathmoss); let wl = 0; this.below = true; this.ground = false; this.diveT = (this.diveT || 0) + dt; if (moss) this.diving = true;
+    if (this.diving) {
+      const d = g.cam.dir(new V()), r = g.cam.right2(new V()), w = new V().addScaledVector(d, iz).addScaledVector(r, ix); if (ctl && I.held('Space')) w.y += 1; if (ctl && I.held('KeyC')) w.y -= 1; if (w.length() > 1) w.normalize(); wl = w.length();
+      const fast = ctl && I.held('ShiftLeft') && wl > 0.1, sp = fast ? DIVE_FAST : DIVE, k = 1 - Math.exp(-3 * dt); v.x += (w.x * sp - v.x) * k; v.z += (w.z * sp - v.z) * k; v.y += (w.y * sp - v.y) * (this.diveT < 0.5 && wl < 0.1 ? k * 0.3 : k); this.sprinting = fast;
+      if (Math.hypot(w.x, w.z) > 0.15) { const b = this.yaw; this.yaw = dampAngle(this.yaw, Math.atan2(w.x, w.z), 7, dt); this.turnRate = wrapAngle(this.yaw - b) / Math.max(dt, 1e-4); } else this.turnRate = 0;
+      this.divePitch = damp(this.divePitch || 0, wl > 0.1 ? Math.atan2(w.y, Math.hypot(w.x, w.z)) : 0.9, 6, dt);
+    } else {
+      const f = g.cam.forward2(new V()), r = g.cam.right2(new V()); v.x = damp(v.x, (f.x * iz + r.x * ix) * 2.6, 2.4, dt); v.z = damp(v.z, (f.z * iz + r.z * ix) * 2.6, 2.4, dt); v.y = damp(v.y, Math.min(4.6, 1.4 + (top - p.y) * 1.2), 2.6, dt); this.divePitch = 1.4; this.turnRate = 0;
+    }
+    const o = (this._o || (this._o = new V())).copy(p); p.addScaledVector(v, dt); this.pushOut(o); const gy = this.groundHeight(p.x, p.z, p.y + 0.6) + 0.28; if (p.y < gy) { p.y = gy; v.y = Math.max(0, v.y); }
+    // back at the top (looking down one stays below)
+    if (p.y >= top) { if (this.diving && this.diveT < 0.6 && v.y < 0) p.y = Math.min(p.y, top); else { p.y = top; v.y = Math.min(v.y, 1); this.diving = this.below = false; g.fx && g.fx.burst('splash', p.x, water, p.z, 16, 3.6, { up: 1.3 }); g.bus && g.bus.emit('splash', { big: false }); } }
+    // the bubble (round all of Sprig on the way up, only round the head when diving), and little ones that trail behind
+    const A = this.air || (this.air = this.makeAir()); this.airK = damp(this.airK || 0, this.below ? 1 : 0, 7, dt); this.bubT = (this.bubT || 0) - dt * (this.diving ? 0.7 + wl * (this.sprinting ? 2.4 : 1) : 1.6);
+    if (this.bubT <= 0 && g.fx) { this.bubT = 0.22 + Math.random() * 0.25; const b = Math.random() * TAU; bubble(g.fx, p.x + Math.cos(b) * 0.3, p.y + 0.5 + Math.random() * 0.5, p.z + Math.sin(b) * 0.3, water, 0.5 + Math.random() * 0.9); }
+    this.finish(dt, wl);
+  }
+  makeAir() { const b = airBubble(1); this.g.scene.add(b); return b; }
+  airUpdate(dt) {
+    const A = this.air; if (!A) return; if (!this.below) this.airK = damp(this.airK || 0, 0, 9, dt); const h = this.diving, r = h ? 0.62 : 0.98; this.airR = damp(this.airR || r, r, 8, dt); A.show(this.airK || 0, dt, clamp(this.vel.length() * 0.05, 0, 0.5)); if (!A.visible) return;
+    A.scale.multiplyScalar(this.airR); if (h) this.rig.pivot.localToWorld(A.position.set(0, 0.82, 0.04)); else A.position.set(this.pos.x, this.pos.y + 0.62, this.pos.z);
+  }
   // a fall into the clouds: a white fade, then Sprig is put back where the ground was safe, a little hurt
   fellOff() {
     if (this.g.riding && this.g.riding.rescue && this.g.riding.rescue()) return;       // (Nimbus catches Sprig)
@@ -300,7 +330,7 @@ export class Player {
     if (this.gaze) rig.look.set(this.gaze.x, this.gaze.y); else rig.look.set(0, 0);   // (in a film somebody may look at something)
     this.cheerT = Math.max(0, (this.cheerT || 0) - dt);
     const cheer = this.cheerT > 0 && this.ground && this.speed < 0.6 && !this.action && this.mode === 'ground';
-    rig.update(dt, { speed: this.forceMode ? 0 : this.speed, ground: this.ground, vy: this.vel.y, mode: this.forceMode || (cheer ? 'cheer' : this.mode === 'air' ? 'air' : this.mode), turn: (this.turnRate || 0) * 0.15, pose: this.pose, ride: this.rideAnim });
+    rig.update(dt, { speed: this.forceMode ? 0 : this.speed, ground: this.ground, vy: this.vel.y, mode: this.forceMode || (cheer ? 'cheer' : this.below && this.mode === 'swim' ? 'dive' : this.mode), pitch: this.divePitch || 0, turn: (this.turnRate || 0) * 0.15, pose: this.pose, ride: this.rideAnim }); this.airUpdate(dt);
     this.band.update(dt, !!(g.prog && g.prog.flags && g.prog.flags.orinRibbon), g.ribbonPull);
     // where the blade is now, and its trail
     W.after(dt, this.pose ? (this.pose.trail === true ? 3 : this.pose.trail || 0) : 0, this.action && this.action.swinging);

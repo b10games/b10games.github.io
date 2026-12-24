@@ -151,7 +151,9 @@ export class AudioSys {
     const G = (v = 1) => { const g = ctx.createGain(); g.gain.value = v; return g; };
     this.out = G(1); this.comp = ctx.createDynamicsCompressor();
     Object.assign(this.comp, {}); this.comp.threshold.value = -14; this.comp.knee.value = 10; this.comp.ratio.value = 3; this.comp.attack.value = 0.004; this.comp.release.value = 0.2;
-    this.out.connect(this.comp).connect(ctx.destination);
+    // (under water everything sounds dull)
+    this.dull = ctx.createBiquadFilter(); this.dull.type = 'lowpass'; this.dull.frequency.value = 20000; this.dull.Q.value = 0.4;
+    this.out.connect(this.dull).connect(this.comp).connect(ctx.destination);
     this.sfx = G(); this.sfx.connect(this.out);
     this.mus = G(); this.duckG = G(); this.stillM = G(); this.mus.connect(this.duckG).connect(this.stillM).connect(this.out);
     this.amb = G(); this.stillA = G(); this.amb.connect(this.stillA).connect(this.out);
@@ -219,6 +221,7 @@ export class AudioSys {
   cue(m) { if (this.music) this.music.cue(m); }
   since(m) { return this.music ? this.music.since(m) : null; }
   still(level, tau = 0.4) { if (!this.ctx) return; const t = this.ctx.currentTime; for (const g of [this.stillM.gain, this.stillA.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(level, t, tau); } }
+  under(on) { this.isUnder = on; if (this.ctx) this.dull.frequency.setTargetAtTime(on ? 980 : 20000, this.ctx.currentTime, on ? 0.05 : 0.14); }
   update(dt) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     this.music && this.music.update(dt); this.ambience && this.app.ready && this.ambience.update(dt);

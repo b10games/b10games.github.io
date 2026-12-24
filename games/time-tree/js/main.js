@@ -13,6 +13,7 @@ import { heartIn, syncHearts } from './world/heart.js';
 import { EndEra } from './world/end_world.js';
 import { Player } from './actors/player.js';
 import { CamRig } from './actors/camera.js';
+import { Under } from './world/underwater.js';
 import { Spawner } from './actors/enemies.js';
 import { Combat } from './game/combat.js';
 import { newState, loadState, saveState, hasSave, wipeState } from './game/state.js';
@@ -125,7 +126,7 @@ class App {
     this.explore = new Explore(); this.explore.load(this.prog.seen);
     this.explores = { forest: this.explore };
     this.player = new Player(this);
-    this.cam = new CamRig(this.camera, this);
+    this.cam = new CamRig(this.camera, this); this.under = new Under(this);
     this.combat = new Combat(this);
     this.spawner = new Spawner(this, CAMPS);
     this.hud = new HUD(this); this.hud.setEra(this.era);
@@ -304,6 +305,7 @@ class App {
     if (inPlay) U.uPlayer.value.copy(this.player.pos); else U.uPlayer.value.set(0, -999, 0);
     U.uSee.value = this.state === 'play' || (this.director && this.director.see) ? 1 : 0;
     this.sky.update(this.state === 'menu' ? 0 : dt, cam, focus);   // (time stands still while the journal is open)
+    this.under.update(dt); this.under.window(dt, this.player.pos, this.player.ride || this.player.below ? 1 : 0);
     if (this.state !== 'menu') afterStory(this, dt);
     this.era.update(dt, cam, focus);
     // drifting things around the camera (the player later)
@@ -314,7 +316,7 @@ class App {
     if (this.hud && live) this.hud.update(dt);
     // light shafts when the sun is on screen
     const sd = U.uSunDir.value, sp = new THREE.Vector3().copy(cam.position).addScaledVector(sd, 1000).project(cam);
-    const onScreen = !this.tunnelView && sp.z < 1 && Math.abs(sp.x) < 1.6 && Math.abs(sp.y) < 1.6;
+    const onScreen = !this.tunnelView && !this.under.on && sp.z < 1 && Math.abs(sp.x) < 1.6 && Math.abs(sp.y) < 1.6;
     this.post.fx.sunUV = onScreen ? new THREE.Vector2(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5) : null;
     this.post.fx.raysK = onScreen ? (1 - this.sky.night) * 0.35 * clamp(1.6 - Math.hypot(sp.x, sp.y), 0, 1) : 0;
     this.input.endFrame();

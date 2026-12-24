@@ -105,6 +105,8 @@ export class ForestEra {
     const W = this.water = new Water(scene, 'forest', T);
     W.setHeights(tex, X0, X0, SZ);
     W.sheet(P.lake.x, P.lake.z, P.lake.rx * 2.9, P.lake.rz * 2.9, LAKE_Y, { shallow: '#43d6c6', deep: '#1b5fae' });
+    // (one can walk about on the lake's bed: world/underwater.js. pockets: places down there that have kept their air)
+    this.pockets = []; this.deeps = [{ id: 'lake', y: LAKE_Y, has: (x, z) => { const a = (x - P.lake.x) / P.lake.rx, b = (z - P.lake.z) / P.lake.rz; return a * a + b * b < 1.9 || Math.hypot(x - T.FALL.x + 60, z - T.FALL.z) < 80; }, under: W.below(P.lake.x, P.lake.z, P.lake.rx * 2.9, P.lake.rz * 2.9, LAKE_Y) }];
     W.sheet(P.fen.x, P.fen.z, P.fen.r * 2.3, P.fen.r * 2.3, FEN_Y, { shallow: '#4f7a63', deep: '#203a3a', murk: 0.15 });
     W.river(T.RIVER, T.riverAt, { shallow: '#4fd8cf', deep: '#2468b4' });
     W.river(T.STREAM, T.streamAt, { shallow: '#58dcd3', deep: '#2a76bb' });
@@ -221,9 +223,10 @@ export class ForestEra {
   }
   // ---------- questions the game asks ----------
   groundAt(x, z) { const h = this.terrain.heightAt(x, z); return h ?? T.height(x, z); }
-  // the water surface at a point (or -Infinity)
-  waterAt(x, z) {
+  // the water surface at a point (or -Infinity). With a height: for somebody who is there (in a pocket of air: none)
+  waterAt(x, z, y) {
     let w = -Infinity;
+    if (y !== undefined && this.pockets) for (const q of this.pockets) if (y < LAKE_Y && (x - q.x) ** 2 + (z - q.z) ** 2 + (y - q.y) ** 2 < q.r * q.r) return w;
     const lx = (x - P.lake.x) / P.lake.rx, lz = (z - P.lake.z) / P.lake.rz;
     if (lx * lx + lz * lz < 1.9 || Math.hypot(x - T.FALL.x + 60, z - T.FALL.z) < 80) w = LAKE_Y;
     if (Math.hypot(x - P.fen.x, z - P.fen.z) < P.fen.r * 1.15) w = Math.max(w, FEN_Y);

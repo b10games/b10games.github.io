@@ -14,7 +14,7 @@ void main(){
   float c = cos(iMisc.y), s = sin(iMisc.y);
   vec2 q = position.xy;
   if (iMisc.z > 1.5 && iMisc.z < 2.5) q.y *= 0.5;             // leaves and petals are ovals
-  if (iMisc.z > 2.5) q.y *= 0.28;                             // streaks
+  if (iMisc.z > 2.5 && iMisc.z < 3.5) q.y *= 0.28;            // streaks
   q = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
   mv.xy += q * iMisc.x;
   gl_Position = projectionMatrix * mv;
@@ -28,7 +28,8 @@ void main(){
   if (vShape < 0.5) a = pow(max(1. - r, 0.), 1.7);                                                    // a soft glow
   else if (vShape < 1.5) a = smoothstep(1., 0.15, r) * (0.55 + 0.45 * tt_noise(vUv * 4. + vWP.xz * 0.3 + vCol.a * 3.));   // a puff
   else if (vShape < 2.5) a = smoothstep(1., 0.8, r);                                                  // a leaf
-  else a = pow(max(1. - r, 0.), 2.);                                                                  // a streak
+  else if (vShape < 3.5) a = pow(max(1. - r, 0.), 2.);                                                // a streak
+  else a = smoothstep(1., 0.9, r) * (0.16 + 0.84 * smoothstep(0.5, 0.92, r)) + smoothstep(0.17, 0.05, length(d - vec2(-0.17, 0.19))) * 0.9;   // a bubble: its rim, and a window of light in it
   vec3 c = vCol.rgb;
   ${add ? 'c = tt_fog(c, vWP) - tt_fog(vec3(0.), vWP);'
         : 'float lit = 0.3 + 0.7 * clamp(dot(uSunCol, vec3(0.3, 0.5, 0.2)) / 2.4, 0., 1.); if (vShape > 1.5 && vShape < 2.5) c *= lit; else c *= mix(1., lit, 0.6); c = tt_fog(c, vWP);'}
@@ -53,6 +54,7 @@ const KIND = {
   gloom:   { add: 0, life: [2.5, 4.5], size: [0.8, 3.2], col: [0.16, 0.06, 0.24], a: 0.5, grav: -0.7, drag: 0.7, shape: 1, fadeIn: 0.5 },
   gloommote: { add: 1, life: [2, 4], size: [0.12, 0.04], col: [1.6, 0.4, 2.4], a: 1, grav: -0.5, drag: 0.6, shape: 0, sway: 0.5, fadeIn: 0.4 },
   splash:  { add: 0, life: [0.5, 0.9], size: [0.18, 0.06], col: [0.9, 0.96, 1], a: 0.85, grav: 12, drag: 0.6, shape: 0, fadeIn: 0 },
+  bubble:  { add: 0, life: [2.2, 4.4], size: [0.07, 0.17], col: [0.86, 1, 1], a: 0.85, grav: -2.6, drag: 1.5, shape: 4, sway: 0.7, fadeIn: 0.08 },
   ember:   { add: 1, life: [1, 2], size: [0.08, 0.02], col: [3, 1.2, 0.3], a: 1, grav: -1.5, drag: 0.8, shape: 0, sway: 0.6, fadeIn: 0 },
   star:    { add: 1, life: [0.5, 1.1], size: [0.3, 0.02], col: [3, 2.8, 1.6], a: 1, grav: 0, drag: 2.4, shape: 0, fadeIn: 0 },
   gold:    { add: 1, life: [1.2, 2.4], size: [0.2, 0.04], col: [3.2, 2.3, 0.8], a: 1, grav: -1.1, drag: 0.9, shape: 0, sway: 0.5, fadeIn: 0.08 }

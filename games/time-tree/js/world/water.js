@@ -57,8 +57,26 @@ void main(){
   c += vec3(0.55, 1., 0.42) * tt_rim(p) * 1.4;
   c = tt_fog(c, vWP);
   float a = smoothstep(-0.05, 0.35, depth);
+  if (uDive.z > 0.) a *= 1. - uDive.z * (1. - smoothstep(uDive.w * 0.45, uDive.w, length(p - uDive.xy) + (fn - 0.5) * 1.6)) * (1. - foam);   // (one sees Burdock down there)
   if (a < 0.004) discard;   // (over dry ground: nothing, not even depth)
   gl_FragColor = vec4(c, a);
+}`;
+
+// the surface seen from below: straight above a round window with the whole sky in it, bent and trembling, and further out a
+// mirror that shows only the deep
+const BELOW_FS = `uniform vec3 zen; uniform vec3 hor; varying vec3 vWP; varying vec2 vFlow; varying float vSpeed;
+${GLSL_COMMON}
+void main(){
+  vec3 d = normalize(vWP - cameraPosition); vec2 p = vWP.xz; float dist = length(vWP - cameraPosition), far = 1. - smoothstep(30., 140., dist);
+  vec2 g = vec2(0.); vec2 dir = vec2(1., 0.15); float f = 0.55, a = 0.075;
+  for (int i = 0; i < 6; i++) { g += dir * a * cos(dot(p, dir) * f + uTime * (0.8 + f * 0.4)); dir = vec2(dir.x * 0.31 - dir.y * 0.95, dir.x * 0.95 + dir.y * 0.31); f *= 1.62; a *= 0.86; }
+  g += (vec2(tt_noise(p * 0.4 + uTime * 0.2), tt_noise(p * 0.4 + 7. - uTime * 0.17)) - 0.5) * 0.24; g *= 0.25 + 0.75 * far;
+  vec3 n = normalize(vec3(g.x, -1., g.y)), t = refract(d, n, 1.33); float c = clamp(-dot(d, n), 0., 1.), win = smoothstep(0.655, 0.73, c);
+  vec3 mir = tt_deepcol(reflect(d, n), cameraPosition.y) * 1.08;
+  vec3 sky = mix(hor, zen, pow(clamp(t.y, 0., 1.), 0.5)); float s = max(dot(t, uSunDir), 0.);
+  sky += uSunCol * (pow(s, 420.) * 9. + pow(s, 30.) * 0.5) * (1. - uNight * 0.6);
+  vec3 col = mix(mir, sky * vec3(0.82, 0.98, 1.), win * 0.95) + uDeepSun * (win * (1. - win)) * 1.1;
+  gl_FragColor = vec4(tt_deep(col, vWP), 1.);
 }`;
 
 // falling water: streaks pouring down, brighter at the edges, foam where it lands
@@ -98,6 +116,12 @@ export class Water {
     g.setAttribute('flow', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     const m = new THREE.Mesh(g, this.mat(Object.assign({ level: y }, o))); m.position.set(x, y, z); m.renderOrder = 2;
     this.scene.add(m); this.meshes.push(m); return m;
+  }
+  // the same sheet from below, for waters one can walk about in (drawn only while the camera is down there: world/underwater.js)
+  below(x, z, w, d, y) {
+    const g = new THREE.PlaneGeometry(w, d, 1, 1); g.rotateX(-Math.PI / 2); g.setAttribute('flow', new THREE.BufferAttribute(new Float32Array(8), 2));
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: BELOW_FS, uniforms: Object.assign({}, U, { zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() } }), side: THREE.BackSide, toneMapped: false }));
+    m.position.set(x, y, z); m.visible = false; this.scene.add(m); this.meshes.push(m); return m;
   }
   // a river: a ribbon along the path at the river's own water height, flowing downstream
   river(path, at, o = {}) {

@@ -5,6 +5,7 @@
 //   Burdock        the animal: where he stands, which way is up for him, how he walks, climbs and floats
 //   BeetleRiding   riding him: W/A/S/D, Shift hurry, Space the wings, left button the Horn Toss, E climb down, H call him
 import { THREE, U, clamp, lerp, damp, smooth, wrapAngle, rand, TAU } from '../core/engine.js';
+import { airBubble, bubble } from '../world/underwater.js';
 import { edgeOf } from '../world/bark.js';
 import { BeetleModel } from './beetle_model.js';
 
@@ -57,7 +58,7 @@ export class Burdock {
   // ---------- moving. wish: a flat direction (or null), want: how fast ----------
   move(dt, wish, want, { jump = false, hold = false, fast = false } = {}) {
     this.t += dt; this.swing = 0; this.wait = Math.max(0, this.wait - dt); if (this.mode !== 'air' && this.wait <= 0) this.power = Math.min(1, this.power + dt / 2.2);
-    const W = this.era.waterAt(this.pos.x, this.pos.z), d0 = this.deep; this.deep = W - this.pos.y; if (d0 < 1.2 && this.deep >= 1.2 && d0 > -90) this.app.bus.emit('beetleWade', { p: this.pos });
+    const W = this.era.waterAt(this.pos.x, this.pos.z, this.pos.y + 2), d0 = this.deep; this.deep = W - this.pos.y; if (d0 < 1.2 && this.deep >= 1.2 && d0 > -90) this.app.bus.emit('beetleWade', { p: this.pos });
     if (this.mode === 'wall') this.climb(dt, wish, want, jump); else if (this.mode === 'air') this.float(dt, wish, want, hold, fast); else this.walk(dt, wish, want, jump);
     const L = (this.era.T.HALF || 1600) + 60; this.pos.x = clamp(this.pos.x, -L, L); this.pos.z = clamp(this.pos.z, -L, L);
   }
@@ -152,7 +153,7 @@ export class Burdock {
   leap(n = null) { this.mode = 'air'; this.airT = 0; this.vy = n ? 2.5 : BURDOCK.jump; this.vel.set(n ? n.x * 6.5 : this.fwd.x * this.speed, 0, n ? n.z * 6.5 : this.fwd.z * this.speed); if (n) this.yaw = Math.atan2(n.x, n.z); this.flew = true; this.app.bus.emit('beetleLeap', { p: this.pos }); this.app.fx.ring('dust', this.pos.x, this.pos.y + 0.2, this.pos.z, 1.6, 16, 5, { vy: 0.5 }); }
   fall() { this.mode = 'air'; this.airT = 0; this.vy = 0; this.vel.set(this.fwd.x * this.speed, 0, this.fwd.z * this.speed); this.flew = false; }
   float(dt, wish, want, hold, fast) {
-    const D = BURDOCK, p = this.pos, W = this.era.waterAt(p.x, p.z), wet = W - p.y > 1.4; this.airT += dt;
+    const D = BURDOCK, p = this.pos, W = this.era.waterAt(p.x, p.z, p.y + 2), wet = W - p.y > 1.4; this.airT += dt;
     if (wish && want > 0) { const df = wrapAngle(Math.atan2(wish.x, wish.z) - this.yaw), s = clamp(df, -1.9 * dt, 1.9 * dt); this.yaw = wrapAngle(this.yaw + s); this.turnRate = damp(this.turnRate, s / dt, 6, dt); } else this.turnRate = damp(this.turnRate, 0, 5, dt);
     const go = wish && want > 0 ? (wet ? 3 : D.drift) : 0, k = 1 - Math.exp(-(go ? 1.7 : 0.9) * dt); this.vel.x += (Math.sin(this.yaw) * go - this.vel.x) * k; this.vel.z += (Math.cos(this.yaw) * go - this.vel.z) * k; this.speed = Math.hypot(this.vel.x, this.vel.z);
     this.buzzing = false;
@@ -231,13 +232,13 @@ export class BeetleRiding {
     if (b.mode === 'ground' && b.deep < 3.4) {
       const S = Math.sin(b.yaw), C = Math.cos(b.yaw); let dir = [-C, S]; for (const d of [[-C, S], [C, -S], [S, C]]) { const x = P.pos.x + d[0] * 3.6, z = P.pos.z + d[1] * 3.6, g = E.groundAt(x, z); if (E.waterAt(x, z) - g < 1 && Math.abs(g - b.pos.y) < 2.5 && !E.cols.near(x, z, b._c).some(c => E.cols.push(c, x, z, 0.5, g + 0.4, g + 1.4))) { dir = d; break; } }
       P.vel.set(dir[0] * 9.5, 5.4, dir[1] * 9.5);
-    } else if (b.deep >= 3.4) { P.vel.set(0, 5, 0); this.bubbleUp = 1; } else { const n = b.mode === 'wall' ? b.n : _a.set(-Math.sin(b.yaw), 0, -Math.cos(b.yaw)); P.vel.set(n.x * 7, 6.5, n.z * 7); P.jumps = 0; P.yaw = Math.atan2(n.x, n.z); }
+    } else if (b.deep >= 3.4) { P.vel.set(0, 3.4, 0); P.pos.y += 0.4; } else { const n = b.mode === 'wall' ? b.n : _a.set(-Math.sin(b.yaw), 0, -Math.cos(b.yaw)); P.vel.set(n.x * 7, 6.5, n.z * 7); P.jumps = 0; P.yaw = Math.atan2(n.x, n.z); }
     Object.assign(b.m.a, { head: 0, brow: 0 }); b.tuckT = 0; if (!quiet) app.bus.emit('dismount');
   }
   thrown() { if (this.on) { this.dismount(true); const P = this.app.player; P.vel.set(0, 0, 0); P.pos.y = this.app.player.groundHeight(P.pos.x, P.pos.z, P.pos.y + 0.5) + 0.1; } }
   // ---------- every frame ----------
   update(dt) {
-    if (!this._b) return; const app = this.app, b = this.b, P = app.player; this.cd = Math.max(0, this.cd - dt); if (this.on) { if (this.busy()) this.dismount(); return; }
+    if (!this._b) return; const app = this.app, b = this.b, P = app.player; this.cd = Math.max(0, this.cd - dt); if (!this.on && this.air) this.breathe(dt); if (this.on) { if (this.busy()) this.dismount(); return; }
     if (!b.root.visible) return; const far = Math.hypot(app.camera.position.x - b.pos.x, app.camera.position.z - b.pos.z); if (far > 420 && !b.brain) return;
     if (b.brain) { b.brain(dt); return; }
     const a = b.m.a, d = Math.hypot(P.pos.x - b.pos.x, P.pos.z - b.pos.z);
@@ -265,8 +266,16 @@ export class BeetleRiding {
     b.move(dt, go ? _c : null, want, { jump: ctl && I.pressed('Space'), hold: ctl && I.held('Space'), fast }); if (b.swing) app.cam.yaw += b.swing;
     if (ctl && I.mhit[0] && this.cd <= 0 && b.mode === 'ground') { this.tossT = 0; this.tossed = false; this.cd = BURDOCK.tossCd; app.bus.emit('beetleTossWind', { p: b.pos }); }
     this.still = go || b.mode === 'air' ? 0 : this.still + dt; const st = this.still % 16; a.munch = this.still > 7 && st > 7 && st < 10.5 && b.mode === 'ground' && b.deep < 0.3 ? 1 : 0; a.head = a.munch ? 0.42 : b.mode === 'wall' ? -0.15 : 0; a.headY = clamp(b.turnRate * 0.16, -0.4, 0.4); a.lid = this.still > 24 ? 0.6 : 0.1; a.feel = b.mode === 'air' ? 1 : 0.35; a.smile = b.mode === 'air' ? 1 : 0.5; a.tuck = 0; a.brow = 0;
-    if (this.tossT >= 0) this.toss(dt); this.seat(dt);
+    if (this.tossT >= 0) this.toss(dt); this.seat(dt); this.breathe(dt);
   }
+  // ---------- under water: a big bubble of air round Sprig, and little ones out of the hill ----------
+  breathe(dt) {
+    const app = this.app, b = this.b, P = app.player, on = this.on && b.deep > 2.3; if (!on && !(this.airK > 0.02)) { if (this.air) this.air.visible = false; return; }
+    const was = this.airK || 0, A = this.air || (this.air = airBubble(1.36)); if (!A.parent) app.scene.add(A); this.airK = damp(was, on ? 1 : 0, on ? 3.2 : 9, dt); if (on && was < 0.05) app.bus.emit('airIn', { p: P.pos }); if (!on && was > 0.6 && this.airK <= 0.6) { app.bus.emit('airOut', { p: P.pos }); app.fx.burst('bubble', P.pos.x, P.pos.y + 0.7, P.pos.z, 14, 2.4, { r: 1.1, up: 0.5 }); }
+    A.show(this.airK, dt, clamp(b.speed * 0.04 + this.land0() * 0.6, 0, 0.6)); if (this.on) A.position.copy(P.pos).addScaledVector(b.up, 0.66);
+    this.bubT = (this.bubT || 0) - dt * (0.6 + b.speed * 0.12); if (on && this.bubT <= 0) { this.bubT = 0.3 + Math.random() * 0.4; const W = this.era.waterAt(b.pos.x, b.pos.z), q = Math.random() * TAU, r = 1.2 + Math.random() * 1.2, n = 1 + Math.random() * 3 | 0; for (let i = 0; i < n; i++) bubble(app.fx, b.pos.x + Math.cos(q) * r, b.pos.y + 1.4 + i * 0.16, b.pos.z + Math.sin(q) * r, W, 0.6 + Math.random() * 1.1); }
+  }
+  land0() { return this.b.land || 0; }
   // ---------- the Horn Toss: head down, and up ----------
   toss(dt) {
     const app = this.app, b = this.b, a = b.m.a, t = (this.tossT += dt), S = Math.sin(b.yaw), C = Math.cos(b.yaw); b.steers = false; a.brow = 0.7; a.pitch = t < 0.17 ? 0.17 : t < 0.42 ? -0.2 : 0; a.head = t < 0.17 ? 0.62 : t < 0.42 ? -0.85 : 0; a.h = t < 0.17 ? -0.25 : 0.12; if (t < 0.17) b.speed = Math.max(b.speed, 7);

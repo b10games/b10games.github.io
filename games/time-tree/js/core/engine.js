@@ -62,6 +62,9 @@ export const U = {
   uLod: { value: new THREE.Vector4(140, 1350, 18, 0) },   // near, far, blend band, unused
   uLamp: { value: new THREE.Vector4(0, 0, 0, 0) },        // one small light that is carried about: where it is, how far it reaches (0: there is none)
   uLampCol: { value: new THREE.Color(0, 0, 0) },
+  uUnder: { value: new THREE.Vector4(0, 0, 1, 0) },       // the camera is under water (1), the surface's height there, how much daylight comes down, shafts of light (world/underwater.js)
+  uDeepCol: { value: new THREE.Color('#0f7a94') }, uDeepSun: { value: new THREE.Color('#8ff0e2') },   // the water's own colour, and the light that comes down through it
+  uDive: { value: new THREE.Vector4(0, 0, 0, 7) },        // a clear round in the surface through which one sees somebody who walks below it: x, z, how clear, how wide
   uDawn: { value: new THREE.Vector4(0, 0, 0, 0) }         // the first morning of all: green from here (x, z) out to this far; w 1 = beyond that nothing has ever grown (0: an ordinary day)
 };
 // The one small moving light of the world (the Heart in somebody's arms, say). Whoever carries it says so every frame; if
@@ -73,7 +76,7 @@ export function lamp(p, reach, color, k = 1) { if (k <= 0 || k < lampK) return; 
 // GLSL shared by world shaders: noise, the Gloom, the healing waves and the haze
 export const GLSL_COMMON = /* glsl */`
 uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uFogCol; uniform vec3 uFogSun; uniform vec4 uFog;
-uniform vec4 uCorr[${NCORR}]; uniform vec4 uHeal[${NCORR}]; uniform vec3 uPlayer; uniform float uSee; uniform vec4 uFold; uniform float uWind; uniform float uNight; uniform vec4 uLod; uniform vec4 uLamp; uniform vec3 uLampCol; uniform vec4 uDawn;
+uniform vec4 uCorr[${NCORR}]; uniform vec4 uHeal[${NCORR}]; uniform vec3 uPlayer; uniform float uSee; uniform vec4 uFold; uniform float uWind; uniform float uNight; uniform vec4 uLod; uniform vec4 uLamp; uniform vec3 uLampCol; uniform vec4 uDawn; uniform vec4 uUnder; uniform vec3 uDeepCol; uniform vec3 uDeepSun; uniform vec4 uDive;
 float tt_hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float tt_noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
   return mix(mix(tt_hash(i), tt_hash(i + vec2(1., 0.)), u.x), mix(tt_hash(i + vec2(0., 1.)), tt_hash(i + vec2(1., 1.)), u.x), u.y); }
@@ -108,8 +111,37 @@ vec3 tt_corrupt(vec3 c, float k){
   vec3 g = mix(v, vec3(0.1, 0.028, 0.17), 0.32);
   return mix(c, g, k);
 }
+// under water. The net of light that little waves throw down through it
+float tt_net(vec2 p){
+  p = mat2(0.8, -0.6, 0.6, 0.8) * p; vec2 w = vec2(tt_noise(p * 0.7 + uTime * 0.23), tt_noise(p * 0.7 + 9.7 - uTime * 0.19)) * 1.3;
+  float a = abs(tt_noise(p * 0.95 + w + uTime * 0.16) - 0.5), b = abs(tt_noise(mat2(0.6, 0.8, -0.8, 0.6) * p * 1.25 - w.yx - uTime * 0.14 + 4.) - 0.5);
+  // (bright where two threads meet, faint along each of them)
+  float n = 1. - clamp(a * 3.6, 0., 1.), m = 1. - clamp(b * 3.6, 0., 1.); n *= n; m *= m; return clamp(n * m * 1.5 + max(n * n, m * m) * 0.42, 0., 1.3);
+}
+// the way the light comes down (steeper than in the air), and the water's own colour in a direction
+vec3 tt_down(){ return normalize(vec3(uSunDir.x * 0.75, max(uSunDir.y, 0.3) + 0.25, uSunDir.z * 0.75)); }
+vec3 tt_deepcol(vec3 d, float y){
+  float up = clamp(d.y * 0.5 + 0.5, 0., 1.);
+  vec3 c = mix(uDeepCol * 0.4, mix(uDeepCol, uDeepSun, 0.45), up * up) * (0.4 + 0.6 * exp(-max(uUnder.y - y, 0.) * 0.045));
+  return c + uDeepSun * pow(max(dot(d, tt_down()), 0.), 5.) * 0.4;
+}
+// everything seen through it: the net of light on top of things, red swallowed first, blue-green mist with the distance, and
+// (on the better settings) shafts of light that come down and wander
+vec3 tt_deep(vec3 col, vec3 wp){
+  vec3 d = wp - cameraPosition, s = tt_down(); float dist = length(d), below = max(uUnder.y - wp.y, 0.); d /= max(dist, 1e-3);
+  col *= 1. + (tt_net(wp.xz + s.xz / s.y * below) * 2.1 - 0.28) * exp(-below * 0.07) * uUnder.z;
+  col *= exp(-dist * vec3(0.06, 0.02, 0.017) - below * vec3(0.05, 0.012, 0.008));
+  vec3 w = tt_deepcol(d, cameraPosition.y);
+  if (uUnder.w > 0.) {
+    float L = min(dist, 44.), sh = 0.;
+    for (int i = 0; i < 6; i++) { float t = L * (float(i) + 0.5) / 6.; vec3 q = cameraPosition + d * t; float b = max(uUnder.y - q.y, 0.); sh += smoothstep(0.56, 0.92, tt_noise((q.xz + s.xz / s.y * b) * 0.3 + uTime * 0.07)) * exp(-b * 0.05 - t * 0.025); }
+    w += uDeepSun * sh * uUnder.z * uUnder.w * (0.2 + 0.55 * pow(max(dot(d, s), 0.), 2.)) * (L / 44.);
+  }
+  return col + w * (1. - exp(-dist * 0.03));
+}
 // haze: thicker low down (it gathers in valleys), warmer when you look towards the sun
 vec3 tt_fog(vec3 col, vec3 wp){
+  if (uUnder.x > 0.5) return tt_deep(col, wp);
   vec3 d = wp - cameraPosition; float dist = length(d);
   float k = uFog.y, h0 = cameraPosition.y - uFog.z, dy = d.y, e0 = exp(-k * h0);
   float integ = uFog.x * dist * (abs(k * dy) > 1e-3 ? (e0 - exp(-k * (h0 + dy))) / (k * dy) : e0);

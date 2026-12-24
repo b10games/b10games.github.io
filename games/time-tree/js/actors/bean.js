@@ -158,6 +158,10 @@ export class BeanRig {
     } else if (mode === 'swim') {
       leanX = 0.9; bob = Math.sin(t * 3) * 0.04;
       for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1, a = t * (4 + run * 3) + i * Math.PI; H[i].set(sd * (0.45 + Math.cos(a) * 0.12), 0.55 + Math.sin(a) * 0.12, 0.25 + Math.cos(a) * 0.2); F[i].set(sd * 0.14, 0.05, -0.15 + Math.sin(a * 1.3) * 0.12); }
+    } else if (mode === 'dive') {
+      // under water: stretched out along the way he swims (s.pitch: up or down), long strokes with both hands and little kicks
+      const go = clamp(sp / 3, 0, 1), a = t * (2.4 + run * 3.6), out = Math.max(0, Math.sin(a)), back = Math.max(0, -Math.sin(a)); leanX = lerp(0.4 + Math.sin(t * 1.5) * 0.08, (1.36 - (s.pitch || 0)) / 0.6, go); rollZ = clamp(-(s.turn || 0) * 0.7, -0.5, 0.5);
+      for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1; H[i].set(sd * lerp(0.5, 0.15 + 0.48 * out, go), lerp(0.55 + Math.sin(t * 1.9 + i * 2) * 0.1, 0.74 + 0.42 * Math.cos(a), go), lerp(0.1, 0.1 + back * 0.2, go)); F[i].set(sd * 0.15, 0.02, -0.03 + Math.sin(a * 2 + i * Math.PI) * (0.06 + go * 0.13)); }
     } else if (mode === 'dash') {
       leanX = 0.75;
       for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1; H[i].set(sd * 0.36, 0.5, -0.4); F[i].set(sd * 0.14, 0.12, -0.3); }
@@ -217,6 +221,8 @@ export class BeanRig {
     const flipA = this.flip > 0 ? (1 - this.flip) * TAU : 0;
     this.pivot.rotation.set(this.lean * 0.6 + flipA, damp(this.pivot.rotation.y, twist, P && P.snap ? 30 : 12, dt), ko ? damp(this.pivot.rotation.z, 1.45, 6, dt) : this.side);
     if (flipA) this.pivot.position.y += 0.4 * Math.sin(flipA / 2);
+    // (under water the body turns round its middle, not round its feet)
+    this.dv = damp(this.dv || 0, mode === 'dive' ? 1 : 0, 9, dt); if (this.dv > 0.002) { const q = this.lean * 0.6; this.pivot.position.y += this.dv * 0.55 * (1 - Math.cos(q)); this.pivot.position.z = -this.dv * 0.55 * Math.sin(q); } else if (this.dv) { this.dv = 0; this.pivot.position.z = 0; }
     this.body.position.y = 0;
     for (let i = 0; i < 2; i++) { this.hands[i].position.copy(hp[i]); this.feet[i].position.copy(fp[i]); this.feet[i].rotation.x = (fp[i].y - 0.065) * -2; }
     // the glider leaf opens and closes
