@@ -67,6 +67,7 @@ export class SkyGuide {
   lead(t, dt = 0.016) {
     const app = this.app, P = app.player, p = P.pos; this.H = this.E.sys && this.E.sys.restore;
     if (!t || P.forceMode === 'dragon' || P.mode === 'ko') return t;
+    if (t[4] && Math.hypot(p.x - t[0], p.z - t[1]) < 140) return t;      // (the story shows this bit of the way itself: the Wind Stair)
     const goal = this.nodeOf(t[0], t[1], t[2]); if (!goal) return t;
     // which isle is he on? (null: on none, or up in the air)
     const under = T.islandAt(p.x, p.z), I = under && under.I, up = I ? p.y - T.height(p.x, p.z) : 0, dome = p.y > DY - 10 && Math.hypot(p.x - DX, p.z - DZ) < DR + 1.5; let here = null;

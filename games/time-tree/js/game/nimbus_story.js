@@ -22,7 +22,9 @@ import { QUESTS } from './quests.js';
 import './roc_story.js';                  // (its quest leads on to this one)
 
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), _d = new V(), F = g => g.prog.flags, Q = g => g.quests, pick = L => L[Math.floor(Math.random() * L.length)];
-const isl = id => T.ISLANDS.find(I => I.id === id), DRAFT = T.STAIR.map(i => T.UPDRAFTS[i]), STEPS = ['stair1', 'stair2', 'stair3'].map(isl), AERIE = [500, 150];
+const isl = id => T.ISLANDS.find(I => I.id === id), DRAFT = T.STAIR.map(i => T.UPDRAFTS[i]),
+  // the edge of the Crystal Hollows under the Wind Stair: from here one sees it wake
+  EDGE = (() => { const H = isl('hollows'), a = Math.atan2(DRAFT[0][1] - H.z, DRAFT[0][0] - H.x), r = T.rimAt(H, a) * 0.88; return [H.x + Math.cos(a) * r, H.z + Math.sin(a) * r]; })(), STEPS = ['stair1', 'stair2', 'stair3'].map(isl), AERIE = [500, 150];
 // out of the nest's mouth and over the grass: d metres out, o to the left
 const at = (d, o = 0) => [NEST.x + OUT[0] * d + OUT[1] * o, NEST.z + OUT[1] * d - OUT[0] * o], OUTYAW = Math.atan2(OUT[0], OUT[1]);
 const tale = g => { const R = g.eras && g.eras.sky && g.eras.sky.sys ? g.eras.sky.sys.riding : g.riding; return R && R.tale; };
@@ -84,6 +86,8 @@ export class NimbusTale {
     if (app.state !== 'play') return; const st = this.stage;      // (asked for here, not at the top: a fight that has just been won changes it)
     if (st === 'wild') {
       this.wild(dt); const c0 = DRAFT[0]; if (f.plume && !f.nimStair && P.ground && !P.ride && Math.hypot(P.pos.x - c0[0], P.pos.z - c0[1]) < 85 && P.pos.y > 40) this.stairFilm();
+      // (somebody who comes gliding never lands to look: then it wakes right under the leaf)
+      else if (f.plume && !f.nimStair && P.mode === 'glide' && Math.hypot(P.pos.x - c0[0], P.pos.z - c0[1]) < 48 && P.pos.y > 20 && P.pos.y < c0[3] - 20) this.stairWake();
       else if (P.ground && this.near(P, 66)) this.meet(); return;
     }
     // later: when Sprig is near, whatever comes next; when Sprig is gone, back to the nest
@@ -125,11 +129,16 @@ export class NimbusTale {
   // ---------- the way up ----------
   // the next column or step of the Wind Stair, for the marker
   next() {
-    const P = this.app.player.pos, f = this.F; if (!f.nimStair) return [DRAFT[0][0], DRAFT[0][1], 128]; const W = []; DRAFT.forEach((c, i) => { W.push([c[0], c[1], c[3] - 34, 16, 1]); if (STEPS[i]) W.push([STEPS[i].x, STEPS[i].z, STEPS[i].y, 16, 0]); }); W.push([at(40)[0], at(40)[1], this.gy, 50, 0]);
+    const H = this.app.player, P = H.pos, f = this.F; if (!f.nimStair) return [EDGE[0], EDGE[1], T.height(EDGE[0], EDGE[1]) + 3]; const W = []; DRAFT.forEach((c, i) => { W.push([c[0], c[1], c[3] - 34, 16, 1]); if (STEPS[i]) W.push([STEPS[i].x, STEPS[i].z, STEPS[i].y, 16, 0]); }); W.push([at(40)[0], at(40)[1], this.gy, 50, 0]);
     // (fallen back down: from the start again)
     if (this.way > 0 && P.y < W[this.way - 1][2] - (W[this.way - 1][4] ? 60 : 26)) { this.way = 0; for (let k = W.length - 1; k > 0; k--) if (!W[k][4] && P.y > W[k][2] - 3 && Math.hypot(P.x - W[k][0], P.z - W[k][1]) < 40) { this.way = k + 1; break; } }
-    for (let k = this.way; k < W.length - 1; k++) { const w = W[k]; if (Math.hypot(P.x - w[0], P.z - w[1]) < w[3] && P.y > w[2] - 3) this.way = k + 1; }
-    const w = W[Math.min(this.way, W.length - 1)]; return [w[0], w[1], w[4] ? clamp(P.y + 14, w[2] - 60, w[2] + 20) : w[2] + 4];
+    for (let k = this.way; k < W.length - 1; k++) { const w = W[k]; if (Math.hypot(P.x - w[0], P.z - w[1]) < w[3] && P.y > w[2] - 3 && (w[4] || H.ground || H.st > 50)) this.way = k + 1; }      // (a tired Sprig rests on the steps between)
+    const w = W[Math.min(this.way, W.length - 1)]; return w[4] ? [w[0], w[1], clamp(P.y + 14, w[2] - 60, w[2] + 20), H.ground && H.st < 60 ? 'Catch your breath' : 'Rising air', 'air'] : [w[0], w[1], w[2] + 4, 'Land here', 'land'];
+  }
+  stairWake() {
+    const app = this.app; this.done('nimStair'); this.stairOn = 1; for (const i of T.STAIR) this.era.setDraftOn(i, 1);
+    DRAFT.forEach((c, i) => { for (let k = 0; k < 5; k++) app.fx.burst('mote', c[0], c[3] - 130 + k * 26, c[1], i ? 9 : 18, 9, { up: 1.4, range: 900 }); }); app.bus.emit('gust');
+    this.say('Halcyon\'s Plume tugs at your leaf, and the winds <i>know</i> it: <b>the Wind Stair</b> wakes. Let go of the keys, and it carries you up.');
   }
   stairFilm() {
     const app = this.app, P = app.player, E = this.era, n = this.n, c0 = DRAFT[0], back = new V(P.pos.x - c0[0], 0, P.pos.z - c0[1]).normalize(), side = new V(0.835, 0, -0.55), pts = [];
@@ -455,7 +464,7 @@ const nim = h => g => { const t = tale(g); return t ? [t.n.pos.x, t.n.pos.z, t.n
 Object.assign(QUESTS, {
   nimbus: { kind: 'main', era: 'sky', title: 'The Last Cloud Dragon', desc: 'From the highest nest in the sky a young dragon sings, and nobody has ever sung back. The winds round the Roost throw everybody down again. But Halcyon said they would carry you, if you wore her Plume.',
     steps: [
-      { id: 'climb', text: g => F(g).nimStair ? 'Ride the *Wind Stair* up to the *Roost*' : 'Wear Halcyon\'s Plume to the north-west edge of the *Crystal Hollows*, under the *Roost*', where: g => { const t = tale(g); return t ? t.next() : [DRAFT[0][0], DRAFT[0][1], 128]; }, check: g => !!F(g).nimMet },
+      { id: 'climb', text: g => F(g).nimStair ? 'Ride the *Wind Stair* up to the *Roost*' : 'Wear Halcyon\'s Plume to the north-west edge of the *Crystal Hollows*, under the *Roost*', where: g => { const t = tale(g); return t ? t.next() : [EDGE[0], EDGE[1], 100]; }, check: g => !!F(g).nimMet },
       { id: 'trust', text: 'Come close to *Nimbus*: walk softly (*Alt*) while it looks away, stand still when it looks at you', where: nim(6), check: g => !!F(g).nimTrust },
       { id: 'song', text: 'Sing with *Nimbus*', where: nim(5), check: g => !!F(g).nimSong },
       { id: 'play', text: g => { const t = tale(g); return t && t.tg ? 'Catch the tip of its tail (' + t.tg.n + ' of 3)' : 'Play with *Nimbus*'; }, where: g => { const t = tale(g); if (!t || !t.tg) return nim(5)(g); const q = t.n.m.tailWorld(_c); return [q.x, q.z, q.y + 0.8]; }, check: g => !!F(g).nimPlay },

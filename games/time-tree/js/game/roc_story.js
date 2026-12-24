@@ -71,7 +71,8 @@ Object.assign(QUESTS, {
   roc: { kind: 'main', era: 'sky', title: 'The Storm that Weeps', desc: 'All five harps sing, and the storm over Stormcrown has blown itself out. But up in the ring of black rocks on top of the island something is still crying.',
     steps: [
       { id: 'cry', text: 'Follow the crying into the ring of black rocks on *Stormcrown*', where: bird(9), check: g => !!(F(g).roc || F(g).rocMet || inCrown(g)) },
-      { id: 'fight', text: g => g.boss && g.boss.awake ? 'Calm *Mournwing*: strike when she is stuck, and hit her fallen feathers back at her' : 'Step into the ring of black rocks and calm *Mournwing*', where: g => g.boss && g.boss.awake ? bird(9)(g) : [CROWN.x, CROWN.z],      // (she wakes when somebody stands in the ring, not by her nest) check: g => !!F(g).roc },
+      // (she wakes when somebody stands in the ring, not by her nest)
+      { id: 'fight', text: g => g.boss && g.boss.awake ? 'Calm *Mournwing*: strike when she is stuck, and hit her fallen feathers back at her' : 'Step into the ring of black rocks and calm *Mournwing*', where: g => g.boss && g.boss.awake ? bird(9)(g) : [CROWN.x, CROWN.z], check: g => !!F(g).roc },
       { id: 'talk', text: 'Talk to *Halcyon*', where: bird(9), check: g => !!F(g).rocTalk }
     ], reward: { amber: 180, items: { dew: 3 } }, next: 'future' }
 });
