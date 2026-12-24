@@ -79,6 +79,7 @@ export class Byte {
     const R = this.app.restore, P = this.app.player.pos; if (!R || !R.cells) return null;
     let best = null, bd = 1e9;
     for (const c of R.cells) { if (c.gone || c.flyT !== undefined) continue; const d = Math.hypot(c.pos.x - P.x, c.pos.z - P.z); if (d < bd) { bd = d; best = c; } }
+    const q = R.carried && R.carried(); if (q) { const d = Math.hypot(q.x - P.x, q.z - P.z); if (d < bd) { bd = d; best = { pos: q, held: true }; } }
     return best ? { c: best, d: bd } : null;
   }
   setFace(kind) { this.face = kind; }
@@ -106,7 +107,7 @@ export class Byte {
       this.scanT -= dt; this.chirpT -= dt;
       if (nc && nc.d < 160 && !fight) {
         if (this.scanT <= 0 && !this.dart) { this.scanT = 14 + Math.random() * 6; this.dart = { t: 0, to: new V3().subVectors(nc.c.pos, hero).setY(0).normalize() }; app.bus.emit('byteScan', { d: nc.d }); }
-        if (this.chirpT <= 0 && nc.d < 90) { this.chirpT = 45; this.say(nc.d < 20 ? 'Beep-beep-BEEP! Right here, Sprig!' : `Bip! A Viridian Cell, ${Math.round(nc.d / 10) * 10} m that way!`); }
+        if (this.chirpT <= 0 && nc.d < 90) { this.chirpT = 45; this.say(nc.c.held ? 'Bzzt! That big Sentinel is carrying a Viridian Cell!' : nc.d < 20 ? 'Beep-beep-BEEP! Right here, Sprig!' : `Bip! A Viridian Cell, ${Math.round(nc.d / 10) * 10} m that way!`); }
       }
       if (this.dart) {
         this.dart.t += dt; const k = this.dart.t;

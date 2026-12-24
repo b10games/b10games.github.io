@@ -316,8 +316,9 @@ export class Spawner {
     const g = this.g, P = g.player.pos;
     for (const c of this.camps) {
       const d = Math.hypot(P.x - c.x, P.z - c.z);
-      if (c.zone && g.era.isHealed(c.zone) && !c.alive.some(e => e.alive)) { c.cleared = true; continue; }
-      if (c.cleared) { c.timer -= dt; if (c.timer <= 0 && d > 160) c.cleared = false; continue; }
+      const S = g.prog, kept = c.keeps && !(S.opened && S.opened[c.keeps]) && !(S.drops && S.drops[c.keeps]);   // (somebody here still carries something the story needs: healed land does not send them away)
+      if (c.zone && !kept && g.era.isHealed(c.zone) && !c.alive.some(e => e.alive)) { c.cleared = true; continue; }
+      if (c.cleared && !kept) { c.timer -= dt; if (c.timer <= 0 && d > 160) c.cleared = false; continue; }
       if (!c.on && d < (c.wake || 110)) {
         c.on = true; c.alive = [];
         for (const [kind, n] of c.list) for (let i = 0; i < n; i++) {

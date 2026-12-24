@@ -15,7 +15,7 @@ export const SKY_CAMPS = [
   { id: 'sky-hollows-a', x: -662, z: -446, r: 18, list: [['shardling', 3]], zone: 'hollows' },
   { id: 'sky-hollows-b', x: -600, z: -330, r: 18, list: [['murkwisp', 2], ['gloomling', 2]], zone: 'hollows' },
   { id: 'sky-rook-a', x: -1030, z: 170, r: 18, list: [['gloomling', 4]], zone: 'rookery' },
-  { id: 'sky-rook-b', x: -1075, z: 95, r: 12, list: [['brute', 1], ['gloomling', 2]], zone: 'rookery' },
+  { id: 'sky-rook-b', x: -1075, z: 95, r: 12, list: [['brute', 1], ['gloomling', 2]], zone: 'rookery', keeps: 'aria-rookery' },
   // out in the open
   { id: 'sky-sunfield', x: -620, z: 330, r: 26, list: [['harrier', 2]], respawn: 120 },
   { id: 'sky-orchard', x: 880, z: 470, r: 20, list: [['harrier', 1], ['gloomling', 2]], zone: 'gold' },

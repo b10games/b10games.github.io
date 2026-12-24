@@ -4,7 +4,7 @@
 // Everything here is added to the game's lists (story.js and quests.js) when the game starts, so the sky's
 // quests show in the journal even while Sprig is back in the forest.
 import { NAMES, LINES, TALK, MORE_BARKS, has, take } from './story.js';
-import { QUESTS } from './quests.js';
+import { QUESTS, campWith } from './quests.js';
 import { HARP_IDS } from './harps.js';
 import { acornTalk } from './threads_story.js';
 
@@ -240,17 +240,17 @@ Object.assign(QUESTS, {
   // ---------- jobs ----------
   kites: { kind: 'side', era: 'sky', title: 'Tails for Kites', giver: 'corra', desc: 'Corra the kite maker needs Gale Feathers for her kites\' tails.',
     steps: [
-      { id: 'find', text: g => `Collect Gale Feathers from Gale Harriers (${Math.min(3, g.prog.items.galefeather || 0)}/3)`, where: () => [-560, 300], check: g => (g.prog.items.galefeather || 0) >= 3 },
+      { id: 'find', text: g => `Collect Gale Feathers from Gale Harriers (${Math.min(3, g.prog.items.galefeather || 0)}/3)`, where: campWith('harrier'), check: g => (g.prog.items.galefeather || 0) >= 3 },
       { id: 'back', text: 'Bring the feathers to *Corra* at the market', where: npc('corra') }
     ], reward: { amber: 30, items: { cloudbread: 2 } } },
   wool: { kind: 'side', era: 'sky', title: 'Warm Wool', giver: 'mabbin', desc: 'Since the harps went quiet the wind over Aerie has turned cold. Mabbin the weaver needs Stormwool for blankets.',
     steps: [
-      { id: 'find', text: g => `Collect Stormwool from Stormlings (${Math.min(4, g.prog.items.stormwool || 0)}/4)`, where: () => [735, -310], check: g => (g.prog.items.stormwool || 0) >= 4 },
+      { id: 'find', text: g => `Collect Stormwool from Stormlings (${Math.min(4, g.prog.items.stormwool || 0)}/4)`, where: campWith('stormling'), check: g => (g.prog.items.stormwool || 0) >= 4 },
       { id: 'back', text: 'Bring the wool to *Mabbin*', where: npc('mabbin') }
     ], reward: { amber: 35, items: { dew: 1 } } },
   glass: { kind: 'side', era: 'sky', title: 'Windows of Light', giver: 'vela', desc: 'The temple\'s windows of light cracked when the Gloom came. Sister Vela can mend them with Shardscales.',
     steps: [
-      { id: 'find', text: g => `Collect Shardscales from Shardlings (${Math.min(4, g.prog.items.shardscale || 0)}/4)`, where: () => [-700, -300], check: g => (g.prog.items.shardscale || 0) >= 4 },
+      { id: 'find', text: g => `Collect Shardscales from Shardlings (${Math.min(4, g.prog.items.shardscale || 0)}/4)`, where: campWith('shardling'), check: g => (g.prog.items.shardscale || 0) >= 4 },
       { id: 'back', text: 'Bring the Shardscales to *Sister Vela*', where: npc('vela') }
     ], reward: { amber: 40, items: { dew: 2 } } }
 });

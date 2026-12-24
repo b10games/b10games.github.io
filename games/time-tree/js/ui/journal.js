@@ -271,7 +271,8 @@ export class Journal {
         sub: healed ? 'Healed · click to travel here' : sealed ? 'Black thorns: drive the Gloom creatures away first' : 'Plant a Timeseed here to heal it', travel: healed });
     }
     for (const c of app.spawner.camps) {
-      if (c.cleared || (S.cleared && S.cleared[c.id]) || (c.zone && E.isHealed(c.zone)) || !X.seen(c.x, c.z)) continue;
+      const kept = c.keeps && !(S.opened && S.opened[c.keeps]) && !(S.drops && S.drops[c.keeps]);
+      if (!kept && (c.cleared || (c.zone && ((S.cleared && S.cleared[c.id]) || E.isHealed(c.zone)))) || !X.seen(c.x, c.z)) continue;
       if (E.id === 'end') continue;      // (what walks on the still water is nobody's camp)
       const KN = { drone: 'Glitch Drone', hound: 'Scrap Hound', holo: 'Holo-Wisp', sentinel: 'Sentinel' };
       out.push({ kind: 'camp', x: c.x, z: c.z, r: 8, name: E.id === 'city' ? 'Glitched machines' : 'Gloom creatures', sub: (E.id === 'city' ? 'A pack of ' : 'A camp of ') + c.list.map(([k, n]) => n + ' ' + (KN[k] || k) + (n > 1 ? 's' : '')).join(', ') });

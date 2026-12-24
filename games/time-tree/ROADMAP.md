@@ -64,6 +64,12 @@ Done:
       first: the golden dome, the Golden Harp, the Storm Harp, Stormcrown and the Rook Gate
 - [x] Rope bridges that can simply be walked: they were invisible stairs with their railings across
 - [x] Galewatch, the lookout on the way to the storm, with Una, her telescope and her drawings
+- [x] The Keepers' Stair up to the Temple of First Light, a dome one can walk on, and soft hills in Aerie
+- [x] Played through from the first quest to AEGIS by a player who only uses the keys and follows the marker. It found (and
+      they are mended): the eighth Viridian Cell that was lost for good once Amber Yards was lit, a next quest that never
+      began when the game was closed too soon, saves made in mid-air, a dash into a steep slope that threw Sprig off the isle,
+      and a storm bird that waited in her ring while the marker pointed at her nest
+- [x] Neon City's marker shows the grav-lift when the way goes up on a roof
 - [x] Each age keeps its own map (with its own fog of war), its own sky and light, music and wind
 - [x] The game saves which age you are in and starts there again
 - [x] Sky Isles restoration: five Windharps and five Aria Crystals. A singing harp clears the Gloom from its

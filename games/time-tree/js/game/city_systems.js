@@ -11,6 +11,7 @@ import { NoCritters } from './stubs.js';
 import { Aegis } from '../actors/aegis.js';
 import { CityRides } from './city_rides.js';
 import { cityPeople } from './city_people.js';
+import { CityGuide } from './city_guide.js';
 import './city_talk.js';
 
 Object.assign(KINDS, CITY_ENEMIES);
@@ -26,9 +27,10 @@ const GUARDS = {
   relaylow: [['hound', 2], ['holo', 2]],
   relayarena: [['sentinel', 1], ['hound', 1]]
 };
-// the other camps: [id, near x, near z, who, zone (stays empty once healed) or null (comes back)]
+// the other camps: [id, near x, near z, who, zone (stays empty once healed) or null (comes back), what one of them carries (then they stay until
+// somebody has got it)]
 const OTHERS = [
-  ['city-yards-b', -640, -980, [['sentinel', 1], ['drone', 1]], 'yards'],   // carrying a Viridian Cell
+  ['city-yards-b', -640, -980, [['sentinel', 1], ['drone', 1]], 'yards', 'cell-yards'],   // carrying a Viridian Cell
   ['city-low-b', -1240, 60, [['hound', 3]], 'low'],
   ['city-low-c', -1060, -200, [['holo', 2], ['drone', 1]], 'low'],
   ['city-heights-b', 300, -1250, [['drone', 2], ['hound', 1]], 'heights'],
@@ -48,9 +50,9 @@ export function cityCamps(era) {
     const R = era.relays[id];
     camps.push({ id: RELAY_CAMPS[id], x: R.x, z: R.z, r: 11, list: GUARDS[id], zone: RELAY_INFO[id].zone, wake: id === 'relaylabs' ? 90 : 110 });
   }
-  for (const [id, x, z, list, zone] of OTHERS) {
+  for (const [id, x, z, list, zone, keeps] of OTHERS) {
     const [cx, cz] = openSpot(era, x, z, 160, 7);
-    camps.push(Object.assign({ id, x: cx, z: cz, r: 12, list }, zone ? { zone } : { respawn: 160 }));
+    camps.push(Object.assign({ id, x: cx, z: cz, r: 12, list }, zone ? { zone } : { respawn: 160 }, keeps ? { keeps } : null));
   }
   return camps;
 }
@@ -58,6 +60,7 @@ export function cityCamps(era) {
 export function citySystems(app, era) {
   const spawner = new Spawner(app, cityCamps(era));
   const relays = new Relays(app, era);
+  era.guide = new CityGuide(app, era);      // (the quest marker leads to the grav-lifts)
   era.shrines = {}; for (const id of RELAY_IDS) era.shrines[id] = relays.shrines[id].s;
   const sys = {
     town: cityPeople(app, era), spawner, critters: new NoCritters(), restore: relays, boss: new Aegis(app, era), riding: new CityRides(app, era),

@@ -53,7 +53,13 @@ export const CAMPS = [
   { id: 'amber', x: -640, z: -820, r: 30, list: [['thornback', 3]], zone: 'amber' },
   { id: 'ruins-a', x: 790, z: -610, r: 22, list: [['murkwisp', 3], ['gloomling', 3]], zone: 'ruins' },
   { id: 'ruins-b', x: 700, z: -700, r: 12, list: [['brute', 1]], zone: 'ruins' },
-  { id: 'lake', x: 600, z: 430, r: 14, list: [['murkwisp', 2], ['gloomling', 1]], zone: 'lake' }
+  { id: 'lake', x: 600, z: 430, r: 14, list: [['murkwisp', 2], ['gloomling', 1]], zone: 'lake' },
+  // strays out on the open meadows, where no shrine reaches: there is always somebody left to meet (and a hide or a bit of
+  // wispglass for an errand), however much of the forest is healed
+  { id: 'stray-horn', x: 500, z: 1150, r: 26, list: [['thornback', 2], ['gloomling', 1]], respawn: 200 },
+  { id: 'stray-wisp', x: 350, z: 440, r: 26, list: [['murkwisp', 2], ['gloomling', 2]], respawn: 200 },
+  { id: 'stray-north', x: -350, z: -750, r: 30, list: [['thornback', 2]], respawn: 200 },
+  { id: 'stray-brute', x: 850, z: 1150, r: 34, list: [['brute', 1], ['gloomling', 2]], respawn: 420 }
 ];
 
 // the Root Shrines of the other patches of Gloom (the glade's stands in its middle, the Antler Ring's

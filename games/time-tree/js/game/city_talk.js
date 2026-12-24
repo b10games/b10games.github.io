@@ -10,7 +10,7 @@
 // village that stood here eleven thousand years ago (Mossbrook), and has a very old drawing to show Sprig.
 import './city_story.js';   // (the first city quest, 'neon', leads on to these)
 import { NAMES, LINES, TALK, MORE_BARKS, has, take } from './story.js';
-import { QUESTS } from './quests.js';
+import { QUESTS, campWith } from './quests.js';
 import { RELAY_IDS } from '../world/city_relays.js';
 import { RINGS, VESPER_BEST, fmtTime } from './skyrings.js';
 
@@ -21,16 +21,15 @@ const lit = g => RELAY_IDS.filter(id => g.prog.relays && g.prog.relays[id]).leng
 const relayAt = (id) => (g) => { const R = g.era.relays && g.era.relays[id]; return R ? [R.x, R.z, R.gy + 11] : null; };
 const campAt = (id) => (g) => { const c = g.spawner && g.spawner.camps.find(c => c.id === id); return c ? [c.x, c.z] : null; };
 const cleared = (g, id) => !!(g.prog.cleared && g.prog.cleared[id]);
-// the nearest camp (still there) with a kind of machine in it
-const campWith = (kind) => (g) => {
-  const P = g.player.pos; let best = null, bd = 1e9;
-  for (const c of g.spawner ? g.spawner.camps : []) {
-    if (!c.list.some(([k]) => k === kind) || (c.zone && g.era.isHealed(c.zone)) || (c.cleared && !c.respawn)) continue;
-    const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < bd) { bd = d; best = c; }
-  }
-  return best ? [best.x, best.z] : null;
-};
 const thingAt = (id) => (g) => { const t = g.town && g.town.find && g.town.find(id); return t ? [t.pos.x, t.pos.z, t.pos.y + 2] : null; };
+// the nearest Viridian Cell: one lying about in the city, or the one the Sentinel of Amber Yards carries (held)
+function nextCell(g) {
+  const P = g.player.pos, R = g.restore || {}; let best = null, bd = 1e9;
+  for (const c of R.cells || []) { if (c.flyT !== undefined || c.gone) continue; const d = Math.hypot(c.pos.x - P.x, c.pos.z - P.z); if (d < bd) { bd = d; best = { pos: c.pos }; } }
+  const q = R.carried && R.carried(); if (q && Math.hypot(q.x - P.x, q.z - P.z) < bd) best = { pos: q, held: true };
+  return best;
+}
+const heldWords = g => { if (!g.era.relays || (g.prog.items.cell || 0) > 0) return ''; const c = nextCell(g); return c && c.held ? '. The *Sentinel* in *Amber Yards* is carrying one of the cells' : ''; };
 // the way to the next relay: with a cell in hand the nearest dark relay (its guards first); else the nearest cell
 function nextLight(g) {
   const E = g.era, P = g.player.pos; if (!E.relays) return null;
@@ -39,9 +38,7 @@ function nextLight(g) {
     for (const id of RELAY_IDS) { if (g.prog.relays && g.prog.relays[id]) continue; const R = E.relays[id], d = Math.hypot(R.x - P.x, R.z - P.z); if (d < bd) { bd = d; best = R; } }
     return best ? [best.x, best.z, best.gy + 11] : null;
   }
-  const cells = g.restore && g.restore.cells || []; let best = null, bd = 1e9;
-  for (const c of cells) { if (c.flyT !== undefined) continue; const d = Math.hypot(c.pos.x - P.x, c.pos.z - P.z); if (d < bd) { bd = d; best = c; } }
-  return best ? [best.pos.x, best.pos.z, best.pos.y + 3] : null;
+  const c = nextCell(g); return c ? [c.pos.x, c.pos.z, c.pos.y + 3] : null;
 }
 // which way, in words
 function compass(dx, dz) { const a = (Math.atan2(dx, -dz) / (Math.PI * 2) * 8 + 8.5) % 8 | 0; return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][a]; }
@@ -308,8 +305,8 @@ Object.assign(QUESTS, {
     ], reward: { amber: 80, items: { noodles: 2 } }, next: 'heartlines' },
   heartlines: { kind: 'main', era: 'city', title: 'Light the Heartlines', desc: 'Eight Heartline Relays carry the Tree\'s light to the districts of Neon City. Byte can hear a Viridian Cell\'s hum from a long way off; together you can find the rest.',
     steps: [
-      { id: 'four', text: g => `Find Viridian Cells and light four *Heartline Relays* (${Math.min(4, lit(g))}/4)`, where: nextLight, check: g => lit(g) >= 4 },
-      { id: 'all', text: g => `Light all eight *Heartline Relays* (${lit(g)}/8)`, where: nextLight, check: g => lit(g) >= 8 },
+      { id: 'four', text: g => `Find Viridian Cells and light four *Heartline Relays* (${Math.min(4, lit(g))}/4)${heldWords(g)}`, where: nextLight, check: g => lit(g) >= 4 },
+      { id: 'all', text: g => `Light all eight *Heartline Relays* (${lit(g)}/8)${heldWords(g)}`, where: nextLight, check: g => lit(g) >= 8 },
       { id: 'vesper', text: 'Tell *Vesper* the whole city is lit', where: npc('vesper') }
     ], reward: { amber: 200, items: { noodles: 3, dew: 2 } }, next: 'aegis' },
   aegis: { kind: 'main', era: 'city', title: 'The Guardian of Neon City', desc: 'AEGIS, the city\'s old guardian machine, woke under the field of Antler Stadium when the last relay was lit. Its eye burns violet: the Gloom is inside it.',
