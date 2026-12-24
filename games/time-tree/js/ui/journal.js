@@ -285,14 +285,14 @@ export class Journal {
     }
     if (S.pin) out.push({ kind: 'pin', x: S.pin[0], z: S.pin[1], r: 10, name: 'Your pin', sub: 'Right-click it to take it away' });
     if (E.sys && E.sys.mapMarks) for (const k of E.sys.mapMarks()) out.push(k);
-    const m = app.riding && app.riding.mount;
+    const m = app.riding && (app.riding.stag || app.riding).mount;
     if (app.riding && app.riding.mapMarks) for (const k of app.riding.mapMarks()) out.push(k);
     if (app.chests) for (const k of app.chests.mapMarks()) out.push(k);
     if (app.threads) for (const k of app.threads.mapMarks()) out.push(k);
     if (app.gear) for (const k of app.gear.mapMarks()) out.push(k);
     if (app.rests) for (const k of app.rests.mapMarks()) out.push(k);
     if (m && !m.noMap && !app.player.ride) out.push({ kind: 'steed', x: m.pos.x, z: m.pos.z, r: 10, name: 'Glimmerhorn', sub: 'Press H to call him' });
-    out.push({ kind: 'hero', x: app.player.pos.x, z: app.player.pos.z, r: 12, rot: Math.PI - app.player.yaw, name: 'Sprig', sub: app.player.ride ? (app.player.ride.icon === 'dragon' ? 'Riding Nimbus' : app.player.ride.icon === 'car' ? 'Flying the Lark' : app.player.ride.icon === 'board' ? 'Riding Sparrow' : 'Riding Glimmerhorn') : 'You are here' });
+    out.push({ kind: 'hero', x: app.player.pos.x, z: app.player.pos.z, r: 12, rot: Math.PI - app.player.yaw, name: 'Sprig', sub: app.player.ride ? ({ dragon: 'Riding Nimbus', car: 'Flying the Lark', board: 'Riding Sparrow', beetle: 'Riding Burdock' }[app.player.ride.icon] || 'Riding Glimmerhorn') : 'You are here' });
     return out;
   }
   drawMap() {
@@ -568,6 +568,14 @@ export function glyph(ctx, kind, x, y, s, o = {}) {
       token(ctx, s, '#3a2a5a', '#ffc46a'); ctx.shadowColor = 'transparent'; ctx.strokeStyle = '#ffc46a'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.2, s * 0.11);
       for (let i = 0; i < 7; i++) { const a = Math.PI * (1 + i / 6); ctx.beginPath(); ctx.moveTo(Math.cos(a) * s * 0.44, s * 0.16 + Math.sin(a) * s * 0.44); ctx.lineTo(Math.cos(a) * s * 0.66, s * 0.16 + Math.sin(a) * s * 0.66); ctx.stroke(); }
       ctx.fillStyle = '#ffe2a0'; ctx.beginPath(); ctx.arc(0, s * 0.16, s * 0.3, Math.PI, TAU); ctx.fill(); ctx.strokeStyle = '#bfe0ff'; ctx.beginPath(); ctx.moveTo(-s * 0.56, s * 0.3); ctx.lineTo(s * 0.56, s * 0.3); ctx.stroke();
+      break;
+    }
+    case 'beetle': {
+      // a green hill with a horn, seen from the side
+      token(ctx, s, '#eaf7c8', '#2f6a3a'); ctx.shadowColor = 'transparent'; ctx.strokeStyle = '#2b6a5e'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.2, s * 0.11);
+      for (const k of [-0.34, 0, 0.34]) { ctx.beginPath(); ctx.moveTo(k * s, s * 0.2); ctx.lineTo((k * 1.15 - 0.03) * s, s * 0.52); ctx.stroke(); }
+      ctx.fillStyle = '#5da845'; ctx.beginPath(); ctx.ellipse(s * 0.08, s * 0.22, s * 0.54, s * 0.5, 0, Math.PI, TAU); ctx.fill(); ctx.fillStyle = '#1f7f78'; ctx.beginPath(); ctx.ellipse(-s * 0.5, s * 0.12, s * 0.17, s * 0.15, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#8a5a2a'; ctx.lineWidth = Math.max(1.2, s * 0.12); ctx.beginPath(); ctx.moveTo(-s * 0.58, s * 0.02); ctx.quadraticCurveTo(-s * 0.76, -s * 0.24, -s * 0.52, -s * 0.5); ctx.stroke();
       break;
     }
     case 'steed': token(ctx, s, '#fff4d6', '#6a4010'); ctx.shadowColor = 'transparent'; antlers(ctx, s, '#8a5a1a'); break;

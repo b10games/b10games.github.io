@@ -18,6 +18,7 @@ import { FOREST_KINDS } from './plants.js';
 import { Grass } from './grass.js';
 import { Colliders } from './colliders.js';
 import { buildTimeTree, buildSkyspire, buildShrine, buildAntlerRing, buildHollowStump, buildRuins, buildVortex } from './landmarks.js';
+import { buildTreetop } from './treetops.js';
 import { buildVillage, VILLAGE } from './village.js';
 import { buildPortal } from './portal.js';
 import { placeGlowcaps } from './gather_spots.js';
@@ -114,6 +115,7 @@ export class ForestEra {
     this.tree = buildTimeTree(scene, cols, P.tree.x, P.tree.z, gy(P.tree.x, P.tree.z) - 2);
     this.portal = this.placePortal(scene, cols);
     for (const [x, z, H, top] of SPIRES) this.spires.push(buildSkyspire(scene, cols, x, z, gy(x, z) - 1, H, Math.abs(x * 7 + z), top));
+    this.treetops = this.spires.map((s, i) => buildTreetop(scene, s.stem, i));
     await frame();
     this.shrines.glade = buildShrine(scene, cols, P.glade.x, P.glade.z, gy(P.glade.x, P.glade.z), 11);
     const asx = P.arena.x + 4, asz = P.arena.z - P.arena.r - 16;
@@ -147,7 +149,7 @@ export class ForestEra {
     await this.flora.prebuild(sp, p => progress(0.36 + p * 0.5, 'Planting the forest'));
     this.grass = new Grass(scene, T, rules, cfg);
     // (everything has its place now: walls that follow the bark of the great trees)
-    for (const t of [this.tree, ...this.spires]) t.walls(cols, gy);
+    for (const t of [this.tree, ...this.spires, ...this.treetops]) t.walls(cols, gy);
     progress(0.9, 'Waking the fireflies');
     // the Gloom
     this.activate();

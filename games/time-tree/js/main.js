@@ -25,7 +25,7 @@ import { bark } from './game/story.js';
 import { Restoration } from './game/restore.js';
 import { Critters } from './actors/critters.js';
 import { Gloamhorn } from './actors/gloamhorn.js';
-import { Riding } from './actors/riding.js';
+import { ForestRides } from './game/forest_rides.js';
 import { Gear } from './game/gear.js';
 import { Chests } from './game/chests.js';
 import { Gather, Carriers } from './game/gather.js';
@@ -136,7 +136,7 @@ class App {
     this.critters = new Critters(this);
     this.restore = new Restoration(this);
     this.boss = new Gloamhorn(this, this.era.ring);
-    this.riding = new Riding(this);
+    this.riding = new ForestRides(this, this.eras.forest);
     this.threads = new Threads(this); this.gear = new Gear(this); this.chests = new Chests(this); this.rests = new Rests(this); this.gather = new Gather(this); this.carriers = new Carriers(this); this.deliveries = new Deliveries(this); hookArmsTalk(); hookRocTalk(); hookNimbusTalk(); hookPearlTalk(); hookRunTalk(); hookEndTalk(); hookAfterTalk(); hookMorningTalk();
     this.eras.forest.sys = { town: this.town, spawner: this.spawner, critters: this.critters, restore: this.restore, boss: this.boss, riding: this.riding };
     this.journal = new Journal(this);
@@ -345,7 +345,7 @@ class App {
         else if (ga) { this.hud.prompt(this.gather.promptFor(ga)); if (I.pressed('KeyE')) this.gather.use(ga); }
         else if (mt) { this.hud.prompt((R.mount.verb || 'Ride') + ' <b>' + R.mount.name + '</b>'); if (I.pressed('KeyE') && !this.deliveries.noRide()) R.mountUp(); }
         else this.hud.prompt(null);
-        if (I.pressed('KeyH') && R.ready && P.mode !== 'ko' && !this.rests.on && !this.deliveries.noRide()) R.call();
+        if (R.ready && P.mode !== 'ko' && !this.rests.on && (!I.pressed('KeyH') || !this.deliveries.noRide())) { if (R.keys) R.keys(dt, I); else if (I.pressed('KeyH')) R.call(); }
         // C: call the Lark (in Neon City, once it is awake)
         if (I.pressed('KeyC') && R.callCar && P.mode !== 'ko' && !this.rests.on && !this.deliveries.noRide()) R.callCar();
         // B: ask Byte (when it goes along with Sprig in Neon City)

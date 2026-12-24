@@ -195,14 +195,15 @@ export function buildSkyspire(scene, cols, x, z, gy, H, seed, shelvesTo) {
   sm.push(paint(plat, '#7a5a43', '#5a3f2e', 0.3, 7));
   cols.cyl(x + tx, z + tz, 6.6, gy + topY - 0.6, gy + topY + 0.6, { shelf: true });
   // crown
-  const mapCrown = [];
-  for (let i = 0; i < 16; i++) { const aa = R() * TAU, d = R() * 26, rr = 12 + R() * 9; const g = blobGeo(rr, seed * 7 + i, 1, 0.35, 0.7, 1.5); g.translate(Math.cos(aa) * d + tp[10][0], H + R() * 14 - d * 0.25, Math.sin(aa) * d + tp[10][2]); tint(g, '#fff');
+  const mapCrown = []; let lid = H + 10;      // (lid: how high the leaves stand over its middle: the cup at the very top looks out over them, treetops.js)
+  for (let i = 0; i < 16; i++) { const aa = R() * TAU, d = R() * 26, rr = 12 + R() * 9; const g = blobGeo(rr, seed * 7 + i, 1, 0.35, 0.7, 1.5), by = H + R() * 14 - d * 0.25; g.translate(Math.cos(aa) * d + tp[10][0], by, Math.sin(aa) * d + tp[10][2]); tint(g, '#fff');
+    { const e = Math.max(0, d - 7); if (e < rr) lid = Math.max(lid, by + 0.76 * Math.sqrt(rr * rr - e * e)); }
     mapCrown.push([x + Math.cos(aa) * d + tp[10][0], z + Math.sin(aa) * d + tp[10][2], rr, 0]);
     const p = g.attributes.position, c = g.attributes.color, A = new THREE.Color('#6fd15a'), B = new THREE.Color('#1b5a32'), t = new THREE.Color(); const cy = H + 8;
     for (let k = 0; k < p.count; k++) { const kk = THREE.MathUtils.clamp((p.getY(k) - (cy - 22)) / 44, 0, 1); t.copy(B).lerp(A, kk); c.setXYZ(k, t.r, t.g, t.b); }
     crown.push(g); }
   const trunkM = new THREE.Mesh(merge(parts), worldMat({ vc: true, wrap: 0.45 })); trunkM.position.set(x, gy, z); trunkM.castShadow = trunkM.receiveShadow = true; scene.add(trunkM);
-  const shelfM = new THREE.Mesh(merge(sm), worldMat({ vc: true, wrap: 0.5, emissive: '#3a2010', ei: 0.4 })); shelfM.position.set(x, gy, z); shelfM.castShadow = shelfM.receiveShadow = true; scene.add(shelfM);
+  const shelfM = new THREE.Mesh(merge(sm), folding(worldMat({ vc: true, wrap: 0.5, emissive: '#3a2010', ei: 0.4 }), { base: new V3(x, gy, z), H, seed, r0, topY })); shelfM.position.set(x, gy, z); shelfM.castShadow = shelfM.receiveShadow = true; scene.add(shelfM);
   const crownM = new THREE.Mesh(merge(crown), worldMat({ vc: true, wrap: 0.6, leaf: true, see: true, wind: 1.2, windH: H + 20 })); crownM.position.set(x, gy, z); crownM.castShadow = true; scene.add(crownM);
   // walls that fit the bark, all the way up (the trunk bends, and the shelves wind round it)
   const walls = (cols, ground) => {
@@ -211,7 +212,19 @@ export function buildSkyspire(scene, cols, x, z, gy, H, seed, shelvesTo) {
     for (const [g, pts] of rootG) n += fitRoot(cols, g, pts, [x, gy, z], ground, { seg: 10 });
     return n;
   };
-  return { walls, top: new V3(x + tx, gy + topY + 0.6, z + tz), crown: mapCrown, way: { foot: [x + foot[0], z + foot[2]], end: [x + ramp.x, gy + ramp.y, z + ramp.z] } };
+  return { walls, top: new V3(x + tx, gy + topY + 0.6, z + tz), crown: mapCrown, way: { foot: [x + foot[0], z + foot[2]], end: [x + ramp.x, gy + ramp.y, z + ramp.z] }, stem: { x: x + tp[10][0], z: z + tp[10][2], r: tp[10][3], y0: gy + H - 4, lid: gy + lid } };
+}
+// the shelves are soft: they fold flat against the bark where something big climbs past (U.uFold: where it is, and 1 while it
+// climbs), and spring out again behind it. The trunk's middle and its thickness are the ones it was built with (tp)
+function folding(m, { base, H, seed, r0, topY }) {
+  const first = m.onBeforeCompile, key = m.customProgramCacheKey, f = v => v.toFixed(4); m.customProgramCacheKey = () => key() + '|fold' + seed + '|' + H;
+  m.onBeforeCompile = (sh, rd) => {
+    first(sh, rd); sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    if (uFold.w > 0.) { float ft = (transformed.y + 4.) / ${f(H)}; vec2 ax = vec2(sin(ft * 3. + ${f(seed)}), cos(ft * 2.4 + ${f(seed)})) * 3., rv = transformed.xz - ax; float rl = max(length(rv), 0.01), rb = ${f(r0)} * (1. - ft * 0.55) * (1. + 0.5 * pow(max(0., 1. - ft), 8.));
+      float fk = uFold.w * (1. - smoothstep(3.4, 6.2, distance(transformed + vec3(${f(base.x)}, ${f(base.y)}, ${f(base.z)}), uFold.xyz))) * step(0.75, abs(transformed.y - ${f(topY)})), ov = max(0., rl - rb);
+      transformed.xz = ax + rv / rl * (min(rl, rb) + ov * (1. - fk * 0.93)); transformed.y -= ov * fk * 0.8; }`);
+  };
+  return m;
 }
 
 // ---------- a Root Shrine: a stone ring around a plinth where a Timeseed is planted ----------

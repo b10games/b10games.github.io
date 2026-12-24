@@ -194,7 +194,7 @@ export class BeetleModel {
     this.thigh = new THREE.InstancedMesh(join([shelled(thigh, pick), shelled(knee, () => [0.2, 0.85, 1])]), M.bare, 6); this.shin = new THREE.InstancedMesh(join([shelled(shin, () => [0.2, 0.86, 1]), ...sp.map(c => shelled(c, () => [0.2, 0.86, 1]))]), M.bare, 6);
     const foot = [tint(blobGeo(0.15, 55, 1, 0.1, 0.7), '#5a3a28')]; for (const s of [-1, 1]) foot.push(tint(tubeGeo([[0.05 * s, 0.02, 0.05, 0.05], [0.13 * s, 0.0, 0.24, 0.036], [0.11 * s, -0.08, 0.38, 0.01]], 6), '#d9a45a')); for (let i = 0; i < 5; i++) { const b = blobGeo(0.07, 57 + i, 1, 0.2); b.translate(Math.cos(i * 1.3) * 0.11, 0.06, Math.sin(i * 1.3) * 0.11 - 0.03); foot.push(tint(b, '#7a5236')); }
     this.foot = new THREE.InstancedMesh(merge(foot), M.skin, 6); for (const m of [this.thigh, this.shin, this.foot]) { m.frustumCulled = false; this.hull.parent.add(m); this.shadows.push(m); }
-    this.legs = LEGS.map(([s, hip, rest, ph]) => ({ s, hip: new V(...hip), rest: new V(...rest), ph, foot: new V(...rest) }));
+    this.legs = LEGS.map(([s, hip, rest, ph]) => ({ s, hip: new V(...hip), rest: new V(...rest), ph, foot: new V(...rest), py: 0, down: true, was: true }));
   }
   // the snail that lives on him: it has seen more of the forest than most, and believes it did so by itself
   buildSnail() {
@@ -236,6 +236,7 @@ export class BeetleModel {
       let dz = (st ? 0.5 - u : -0.5 + smooth(0, 1, u)) * stride * go, dy = st ? 0 : Math.sin(u * PI) * (0.34 + Math.abs(c.speed) * 0.035) * go; dz *= dir * dir;
       _a.copy(L.rest); const k = 1 - c.pull * -0.06; _a.x *= k; _a.z = _a.z * k + dz; const ta = c.turn * (st ? 0.5 - u : -0.5 + u) * 0.5; const ca = Math.cos(ta), sa = Math.sin(ta), ax = _a.x; _a.x = ax * ca + _a.z * sa; _a.z = -ax * sa + _a.z * ca; _a.y = dy + 0.1;
       // a hill has no feet to be seen
+      if (this.probe) { const y = clamp(this.probe(_a.x, _a.z), -1.0, 1.25); L.py += (y - L.py) * (1 - Math.exp(-24 * dt)); _a.y += L.py * (1 - c.air) * (1 - c.kick); }      // (his feet find the ground)
       if (c.tuck > 0.01) { _b.set(L.hip.x * 1.02, 0.05, L.hip.z * 0.8 - 0.1); _a.lerp(_b, smooth(0, 1, c.tuck)); }
       // on his back they wave about; in the air they hang
       if (c.kick > 0.01) { const w = t * (5.2 + i * 0.37) + i * 1.9; _b.set(L.rest.x * 0.94 + Math.sin(w) * 0.36, -0.55 + Math.cos(w * 1.1) * 0.42, L.rest.z * 0.95 + Math.cos(w) * 0.5); _a.lerp(_b, c.kick); }

@@ -55,6 +55,7 @@ export const U = {
   uCorr: { value: Array.from({ length: NCORR }, () => new THREE.Vector4(0, 0, 0, 0)) },
   uHeal: { value: Array.from({ length: NCORR }, () => new THREE.Vector4(0, 0, 0, 0)) },
   uPlayer: { value: new THREE.Vector3(0, -999, 0) },
+  uFold: { value: new THREE.Vector4(0, -999, 0, 0) },      // where something big climbs a giant tree (its soft shelves fold flat there: world/landmarks.js)
   uSee: { value: 0 },          // 1 while somebody is playing (then leaves in front of the camera dissolve), 0 in films
   uWind: { value: 1 },
   uNight: { value: 0 },
@@ -72,7 +73,7 @@ export function lamp(p, reach, color, k = 1) { if (k <= 0 || k < lampK) return; 
 // GLSL shared by world shaders: noise, the Gloom, the healing waves and the haze
 export const GLSL_COMMON = /* glsl */`
 uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uFogCol; uniform vec3 uFogSun; uniform vec4 uFog;
-uniform vec4 uCorr[${NCORR}]; uniform vec4 uHeal[${NCORR}]; uniform vec3 uPlayer; uniform float uSee; uniform float uWind; uniform float uNight; uniform vec4 uLod; uniform vec4 uLamp; uniform vec3 uLampCol; uniform vec4 uDawn;
+uniform vec4 uCorr[${NCORR}]; uniform vec4 uHeal[${NCORR}]; uniform vec3 uPlayer; uniform float uSee; uniform vec4 uFold; uniform float uWind; uniform float uNight; uniform vec4 uLod; uniform vec4 uLamp; uniform vec3 uLampCol; uniform vec4 uDawn;
 float tt_hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float tt_noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
   return mix(mix(tt_hash(i), tt_hash(i + vec2(1., 0.)), u.x), mix(tt_hash(i + vec2(0., 1.)), tt_hash(i + vec2(1., 1.)), u.x), u.y); }
@@ -217,8 +218,10 @@ export function patchWorld(sh, o) {
     // camera to Sprig, dissolves in a fine, even pattern; its shadow stays)
     fs = fs.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
     { vec3 sp = vWP - cameraPosition, sl = uPlayer + vec3(0., 0.75, 0.) - cameraPosition; float sL = length(sl), sd = dot(sp, sl / sL);
-      float sk = 1. - smoothstep(2.3, 4.4, length(sp));
-      if (sL < 14. && sd > 0.) sk = max(sk, (1. - smoothstep(0.9, 1.8, length(sp - sl / sL * sd))) * smoothstep(1.0, 1.9, sL - sd));
+      // (and where something big climbs up through a crown, the leaves make room for it: U.uFold)
+      float sw = uFold.w, sk = 1. - smoothstep(2.3 + 4. * sw, 4.4 + 5. * sw, length(sp));
+      if (sL < 14. + 8. * sw && sd > 0.) sk = max(sk, (1. - smoothstep(0.9 + 3. * sw, 1.8 + 4.5 * sw, length(sp - sl / sL * sd))) * smoothstep(1.0 - 9. * sw, 1.9 - 6. * sw, sL - sd));
+      if (sw > 0.) sk = max(sk, sw * (1. - smoothstep(5.5, 9.5, distance(vWP, uFold.xyz))));
       if (sk * uSee * 1.02 > fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) + 0.01) discard; }`);
   }
   fs = fs.replace('#include <lights_lambert_pars_fragment>', LAMBERT_PARS);

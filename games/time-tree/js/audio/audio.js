@@ -228,7 +228,7 @@ export class AudioSys {
   // ---------- the game's events, as sounds ----------
   hook(bus) {
     const app = this.app, on = (ev, fn) => bus.on(ev, (e) => { if (this.ctx) fn(e || {}); });
-    const P = () => app.player.pos, steed = () => (app.riding && app.riding.mount ? app.riding.mount.pos : P()), boss = () => (app.boss ? app.boss.pos : P());
+    const P = () => app.player.pos, steed = () => { const R = app.riding, m = R && (R.stag || R).mount; return m && m.pos ? m.pos : P(); }, boss = () => (app.boss ? app.boss.pos : P());
     const play = (n, o) => this.play(n, o);
     const ROBOT = { drone: 1, hound: 1, holo: 1, sentinel: 1 };
     hookArms(this, on);   // (every weapon: swings, blows, special moves, finding and improving them)

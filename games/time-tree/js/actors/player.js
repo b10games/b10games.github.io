@@ -83,6 +83,7 @@ export class Player {
   hurt(dmg, from, knock = 6) {
     if (this.mode === 'dash' && this.iframes > 0 && this.g.combat) { this.g.combat.timeSlip(from); return false; }
     if (this.iframes > 0 || this.mode === 'ko' || this.g.god) return false;
+    if (this.ride && this.ride.guard) dmg = Math.max(1, Math.round(dmg * this.ride.guard));      // (behind Burdock's shell)
     if (this.armorK || this.armGuard !== 1) dmg = Math.max(1, Math.round(dmg * (this.armorK || 1) * this.armGuard));
     // (Guardian armour: a shield of hard light takes the whole blow)
     const G = this.g.gear; if (G && G.beforeHurt(dmg) === 0) { this.iframes = 0.5; return false; }

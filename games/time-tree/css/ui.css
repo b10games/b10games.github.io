@@ -253,7 +253,15 @@ kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); 
 .ridePanel.dragon .rIcon { background: radial-gradient(circle at 50% 35%, rgba(96, 140, 190, .85), rgba(18, 30, 58, .9)); box-shadow: inset 0 0 0 2px rgba(190, 226, 255, .7), 0 0 14px rgba(150, 205, 255, .4); }
 .ridePanel.dragon b { color: #d3ecff; }
 .ridePanel.dragon .spBar i { background: linear-gradient(90deg, #ffffff, #bfe6ff, #8fb8ff); box-shadow: 0 0 8px rgba(160, 210, 255, .8); }
+.skill.steed.beetle { box-shadow: inset 0 0 0 2px rgba(190, 236, 120, .6), 0 0 14px rgba(150, 220, 90, .34), 0 6px 14px rgba(0, 0, 0, .4); }
+.skills { position: relative; }
+.steedRow { position: absolute; right: 150px; bottom: 84px; display: flex; gap: 10px; align-items: center; padding: 9px 12px 9px 12px; border-radius: 40px; background: rgba(8, 14, 32, .55); box-shadow: 0 8px 26px rgba(0, 0, 0, .4); }
+.steedRow .skill { width: 50px; height: 50px; opacity: .55; transition: transform .12s, opacity .12s; } .steedRow .skill.sel { opacity: 1; transform: scale(1.18); }
+.steedRow > span { display: flex; flex-direction: column; min-width: 104px; padding: 0 6px; font: 700 12px/1.25 var(--ui); color: rgba(235, 244, 255, .75); text-shadow: 0 1px 3px #000; } .steedRow > span b { font-size: 16px; color: #fff; }
 .skill.car { box-shadow: inset 0 0 0 2px rgba(255, 140, 220, .55), 0 0 14px rgba(255, 110, 210, .32), 0 6px 14px rgba(0, 0, 0, .4); }
+.ridePanel.beetle .rIcon { background: radial-gradient(circle at 50% 35%, rgba(84, 130, 60, .88), rgba(12, 34, 22, .9)); box-shadow: inset 0 0 0 2px rgba(196, 238, 130, .6), 0 0 14px rgba(150, 220, 90, .36); }
+.ridePanel.beetle b { color: #dcf5a6; }
+.ridePanel.beetle .spBar i { background: linear-gradient(90deg, #f6ffd8, #bfe86a, #6fc24a); box-shadow: 0 0 8px rgba(160, 226, 90, .7); }
 .ridePanel.car .rIcon { background: radial-gradient(circle at 50% 35%, rgba(120, 40, 110, .85), rgba(28, 8, 30, .9)); box-shadow: inset 0 0 0 2px rgba(255, 140, 220, .55), 0 0 14px rgba(255, 110, 210, .35); }
 .ridePanel.car b { color: #ffc2ee; }
 .ridePanel.car .spBar i { background: linear-gradient(90deg, #ffe4f6, #ff8adf, #ff4fc4); box-shadow: 0 0 8px rgba(255, 110, 210, .75); }
