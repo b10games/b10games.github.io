@@ -8,7 +8,7 @@ class Puppet(Rig):
     """rig.act(...) = rig.clip(...) plus
     feet = {foot bone: fn(t) -> (x, y, z, rx, ry, rz, w)}: the ankle stays x, y, z metres from its place in the rest pose, whatever the body does (upper and lower leg = its
            parents, solved here); r = turn of the foot in degrees; w = 1 planted .. 0 free (then the keys of the leg count). Values left out are 0 (w: 1).
-    soft = {bone: (Hz, damping, gravity)}: the bone lags behind and swings on; `wind` = metres that its tip is pushed. self.soft is used when nothing is given."""
+    soft = {bone: (Hz, damping, gravity[, most degrees = 40])}: the bone lags behind and swings on; `wind` = metres that its tip is pushed. self.soft is used when nothing is given."""
 
     def __init__(self, bones, name='rig', soft=None):
         super().__init__(bones, name); self.soft = soft or {}; self._feet, self._soft, self._loop, self._wind = {}, {}, False, V((0, 0, 0))
@@ -49,13 +49,13 @@ class Puppet(Rig):
                     p = [own.slerp(q, w), [x * (1 - w) for x in p[1]], p[2]]
                 m = self.matrix(b, p, mp)
                 if b in soft:
-                    hz, damp, grav = soft[b]; w = 2 * pi * hz; h = m @ self.head[b]; d = m @ self.tail[b] - h; reach = max(.2, d.length); goal = h + d.normalized() * reach + self._wind
+                    hz, damp, grav, most = (*soft[b], 40)[:4]; w = 2 * pi * hz; h = m @ self.head[b]; d = m @ self.tail[b] - h; reach = max(.2, d.length); goal = h + d.normalized() * reach + self._wind
                     if b not in state: state[b] = [goal.copy(), V((0, 0, 0)), goal.copy()]
                     P, vel, old = state[b]; k = 6; dt = 1 / fps / k
                     if step:
                         for i in range(k):
                             vel += ((old.lerp(goal, (i + 1) / k) - P) * w * w - vel * 2 * damp * w + V((0, 0, -grav))) * dt; P += vel * dt
-                    state[b] = [P, vel, goal.copy()]; q = d.rotation_difference(P - h); ax, an = q.to_axis_angle(); q = Quaternion(ax, max(-1.2, min(1.2, an)))
+                    state[b] = [P, vel, goal.copy()]; q = d.rotation_difference(P - h); ax, an = q.to_axis_angle(); q = Quaternion(ax, max(-rad(most), min(rad(most), an)))
                     rp = mp.to_quaternion(); own = p[0] if isinstance(p[0], Quaternion) else Euler([rad(a) for a in p[0]], 'XYZ').to_quaternion()
                     p[0] = rp.inverted() @ q @ rp @ own; m = self.matrix(b, p, mp)
                 mats[b], pose[b] = m, p
@@ -75,20 +75,51 @@ def stride(speed, dur, duty=.6, lift=.12, phase=0, side=0, toe=25, heel=15):
     return f
 
 
+def _pad(v): return tuple(v) + (0, 0, 0, 0, 0, 0, 1)[len(v):]
+
+
+def path(keys):
+    """a curve for `feet`: [(time, (x, y, z, rx, ry, rz, w), ease)] -> fn(t)"""
+    ch = [[(k[0], float(_pad(k[1])[i]), k[2] if len(k) > 2 else 'auto') for k in keys] for i in range(7)]
+    return lambda t: tuple(kb._hermite(c, t) for c in ch)
+
+
+def wave(keys, dur, phase=0, flip=False):
+    """a closed curve for `feet` in loops: [(0..1, (x, y, z, rx, ry, rz, w))] -> fn(t); phase .5 = half a cycle later, flip = for the other side"""
+    ch = [[(k[0], float(_pad(k[1])[i]), 'auto') for k in keys] for i in range(7)]
+    for c in ch:
+        if c[-1][0] < 1: c.append((c[0][0] + 1, c[0][1], 'auto'))
+    ch = [kb._loop_slopes(c, 1) for c in ch]; k = -1 if flip else 1
+    def f(t):
+        v = [kb._hermite(c, (t / dur + phase) % 1) for c in ch]; return (v[0] * k, v[1], v[2], v[3], v[4] * k, v[5] * k, v[6])
+    return f
+
+
+def still(t): return (0, 0, 0)
+
+
 def tile(outline, t=.02, inset=.01, col=BONE, edge=None):
     """a flat piece without a back, for eyes and markings that lie on a surface: outline [(x, z), ...] seen from the front, its face looks to -Y. t = 0: only the face"""
     if sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(outline, outline[1:] + outline[:1])) < 0: outline = outline[::-1]
-    n = len(outline); bm = bmesh.new(); f = [bm.verts.new((p[0], -t, p[1])) for p in (kb._offset(outline, inset) if t and inset else outline)]; front = bm.faces.new(f)
+    n = len(outline); bm = bmesh.new(); f = [bm.verts.new((p[0], -t, p[1])) for p in (kb._offset(outline, inset) if t and inset else outline)]; bm.faces.new(f)
     if t:
         b = [bm.verts.new((p[0], 0, p[1])) for p in outline]
         for i in range(n): bm.faces.new([b[i], b[(i + 1) % n], f[(i + 1) % n], f[i]])
-    bm.normal_update(); p = Part(bm, edge or col); front[p.lay] = kb._paint_id(col); return p
+    bm.normal_update(); p = Part(bm, edge or col); bm.faces.ensure_lookup_table(); bm.faces[0][p.lay] = kb._paint_id(col); return p
 
 
 def chop(part, co, no, col):
     """takes a corner off (the side the normal points to) like a chisel; the cut shows `col`, the raw material"""
     co, no = V(co), V(no).normalized(); part.cut(co, no, keep='neg'); bmesh.ops.recalc_face_normals(part.bm, faces=part.bm.faces); part.bm.normal_update()
     return part.paint(col, lambda c, n: abs((c - co).dot(no)) < 1e-4 and n.dot(no) > .99)
+
+
+def clean(part, angle=1.5):
+    """after zigzag, patch and chop: joins faces of one colour that lie in one plane again (saves many triangles, looks the same)"""
+    for f in part.bm.faces: f.material_index = f[part.lay]
+    bmesh.ops.dissolve_limit(part.bm, angle_limit=rad(angle), verts=part.bm.verts, edges=part.bm.edges, delimit={'MATERIAL'})
+    for f in part.bm.faces: f.material_index = 0
+    return part
 
 
 def drop(part, where):

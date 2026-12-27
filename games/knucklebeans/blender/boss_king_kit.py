@@ -3,10 +3,10 @@ import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(
 from kb import *
 
 IV, IVD = C('#f3ebdc', 'satin'), C('#d9cedb', 'satin')            # polished marble, its shaded parts
-RAW, RAWL, RAWD = C('#b9adc6'), C('#d2c8d6'), C('#8b82a8')        # marble as it came out of the mountain, fresh cuts, old cuts
+RAW, RAWL, RAWD = C('#c0b4cb'), C('#d8cedb'), C('#9d92b6')        # marble as it came out of the mountain, fresh cuts, old cuts
 NAVY, NAVYL, NAVYD = C('#26327a', 'satin'), C('#3a4a9e', 'satin'), C('#161c47')
-GO, GOD = C('#f5b83d', 'gold'), C('#b9741f', 'gold')
-ROSE, ROSES, HOT = C('#ff4d8d', 'glow'), C('#e23a7c', 'soft'), C('#ff9cc0', 'hot')
+GO, GOD = C('#ffcf5a', 'gold'), C('#d08c30', 'gold')
+ROSE, ROSES, HOT = C('#ff3f84', 'glow'), C('#f03a80', 'soft'), C('#ff8cb6', 'hot')
 DARK = C('#2a2145')
 
 
@@ -77,9 +77,17 @@ def skin(part, pts, w=.1, col=ROSE, look=(0, -1, 0), off=.012, seed=1, step=.25,
     return Part(bm, col)
 
 
+def strokes(part, at, way, n, gap, L, w=.3, col=RAWD, look=(0, -1, 0), seed=1):
+    """n marks of the chisel side by side: long cuts of different length on the surface of `part`; way = direction of a cut, gap = step from one to the next"""
+    r = random.Random(seed); at, way, gap = V(at), V(way).normalized(), V(gap); out = Part(None, None)
+    for i in range(n):
+        o = at + gap * i + way * r.uniform(-.15, .15) * L; l = L * r.uniform(.6, 1); out + skin(part, [o - way * l / 2, o + way * l * r.uniform(-.1, .1), o + way * l / 2], w * r.uniform(.8, 1.2), col, look, .02, seed + i, L * 2)
+    return out
+
+
 def mesh(points, faces, col=IV):
     """a skin from a list (or dict) of points and faces of their names; a face may end with a colour"""
-    bm = bmesh.new(); names = points if isinstance(points, dict) else dict(enumerate(points)); vs = {k: bm.verts.new(p) for k, p in names.items()}; p = Part(bm, None); lay = p.lay
+    p = Part(None, None); bm = p.bm; lay = p.lay; names = points if isinstance(points, dict) else dict(enumerate(points)); vs = {k: bm.verts.new(q) for k, q in names.items()}
     for f in faces:
         c = col
         if isinstance(f[-1], tuple): c, f = f[-1], f[:-1]
@@ -119,13 +127,97 @@ FACE = [  # half a face, from the middle outwards: hairline, forehead, brow, und
 ]
 
 
-def lock(way, r, col=IV, flat=.5, n=5, turn=0, seed=1, side=(1, 0, 0)):
+def lock(way, r, col=IV, flat=.5, n=5, turn=0, seed=1, side=(1, 0, 0), ks=(.62, 1, .86, .5, .25)):
     """a carved lock of hair: thick at the root, pointed at the end, with a ridge"""
-    m = len(way); return loft([R(p, r * k, r * k * flat, turn=turn) for p, k in zip(way, [.62, 1, .86, .5, .25][:m - 1] + [0])], n, col, side=side, jit=r * .05, seed=seed)
+    m = len(way); return loft([R(p, r * k, r * k * flat, turn=turn) for p, k in zip(way, list(ks)[:m - 1] + [0])], n, col, side=side, jit=r * .05, seed=seed)
 
 
-def face(finished_only=False):
-    """[(part, bone)]: the whole carved face without the raw stone on it"""
-    out = []; half = outward(grid([[V(p) for p in r] for r in FACE], IV, lambda i, k: DARK if i in (3, 4) and 1 <= k <= 3 else (IVD if i == 3 or (i == 4 and k == 0) else IV)), (0, .3, -.3))
-    out.append((join(half, half.mirror()), 'head'))
+def face():
+    """[(part, bone)]: the whole carved face, without the raw stone that still covers one half of it"""
+    out = []; add = lambda p, b='head', both=True: out.extend([(p, b), (p.mirror(), swap_lr(b))] if both else [(p, b)])
+    half = outward(grid([[V(p) for p in r] for r in FACE], IV, lambda i, k: DARK if i in (3, 4) and 1 <= k <= 3 else IVD if i in (2, 3) else IV), (0, .3, -.3))
+    add(half.simplify(4))
+    add(hull([(.10, -1.17, .13), (.12, -1.32, .16), (.11, -1.24, .33), (.40, -1.32, .27), (.42, -1.22, .46), (.38, -1.14, .20), (.72, -1.12, .43), (.70, -.98, .54), (.98, -.74, .30), (.92, -.66, .40), (.70, -.98, .30)], IV), 'browL')
+    add(hull([(.15, -1.03, .10), (.20, -1.12, .02), (.40, -1.12, .04), (.62, -1.00, .05), (.86, -.72, -.05), (.84, -.66, .08), (.62, -.90, .22), (.35, -1.02, .20), (.40, -1.09, .12), (.62, -.98, .13)], IVD), 'lidL')           # heavy eyelid
+    add(mesh([(.19, -1.035, -.02), (.36, -1.055, .10), (.60, -.975, .10), (.80, -.76, -.04), (.60, -.93, -.13), (.36, -1.02, -.14)], [(0, 5, 4, 1), (1, 4, 2), (2, 4, 3)], ROSES), 'eyeL')
+    add(mesh([(.36, -1.075, -.02), (.46, -1.055, .09), (.56, -1.005, -.01), (.46, -1.025, -.11)], [(0, 3, 2, 1)], C('#ff7fae', 'glow')), 'eyeL')
+    add(hull([(.16, -1.05, -.16), (.36, -1.10, -.17), (.62, -.98, -.17), (.86, -.70, -.10), (.60, -.98, -.27), (.34, -1.09, -.29), (.60, -.86, -.20), (.34, -.95, -.22)], IV))                                              # tired lower lid
+    add(hull([(.10, -1.36, -.62), (.27, -1.22, -.60), (.30, -1.16, -.78), (.12, -1.32, -.84), (.24, -1.30, -.72), (.20, -1.08, -.70)], IV))                                                                                     # side of the nose
+    ear = join(plate([(-.13, -.20), (-.02, -.34), (.10, -.20), (.17, .12), (.06, .28), (-.10, .22)], .12, .04, IV, IVD), plate([(-.05, -.12), (.03, -.18), (.09, .10), (.0, .15)], .06, .02, IVD).move(0, -.06, 0)); add(ear.rot(0, 0, 68).move(1.02, .12, -.16))
+    # moustache and beard: big carved locks that sweep together into a golden ring
+    add(hull([(0, -1.16, -1.36), (.42, -1.02, -1.36), (.74, -.62, -1.05), (.96, -.20, -.76), (.94, .10, -1.10), (.72, -.16, -1.72), (.40, -.62, -2.12), (0, -.85, -2.36), (0, -1.24, -1.9), (.36, -1.08, -1.9)], IVD), 'jaw')
+    add(hull([(.0, -1.31, -1.22), (.24, -1.24, -1.21), (.19, -1.24, -1.36), (0, -1.32, -1.40), (0, -1.12, -1.2), (.2, -1.05, -1.36)], IVD), 'jaw')
+    for w, r, f, k, c in (([(.94, -.16, -.40), (1.10, -.34, -.92), (.98, -.60, -1.44), (.62, -.86, -2.02)], .32, .55, 1, IV), ([(.74, -.70, -.92), (.94, -.82, -1.36), (.74, -1.00, -1.86), (.34, -1.06, -2.38)], .31, .60, 2, IVD),
+                          ([(.44, -1.02, -1.30), (.54, -1.20, -1.66), (.40, -1.24, -2.04), (.14, -1.12, -2.48)], .27, .66, 3, IV)): add(lock(w, r, c, f, 5, 14 * k, k, ks=(.7, 1, .8)), 'jaw')
+    add(lock([(0, -1.18, -1.36), (0, -1.38, -1.72), (0, -1.36, -2.08), (0, -1.14, -2.50)], .25, IVD, .7, 5, 18, 4, ks=(.7, 1, .8)), 'jaw', False)
+    add(lock([(.0, -1.36, -.90), (.24, -1.44, -1.02), (.56, -1.28, -1.22), (.80, -1.04, -1.50), (.86, -.98, -1.80)], .20, IV, .75, 5, 20, 2, ks=(.7, 1, .95, .6)))
+    add(lock([(.06, -1.30, -1.06), (.30, -1.34, -1.18), (.52, -1.24, -1.42), (.58, -1.18, -1.72)], .13, IVD, .8, 5, 5, 3, ks=(.7, 1, .8)))
+    add(lock([(.02, -1.10, -2.36), (.16, -1.14, -2.62), (.17, -1.10, -2.95), (.05, -1.02, -3.30)], .19, IV, .8, 5, 10, 6), 'jaw')
+    add(loft([R((.0, -1.09, -2.52), .30, .28), R((0, -1.10, -2.46), .36, .34), R((0, -1.10, -2.32), .37, .35), R((0, -1.09, -2.26), .31, .29)], 8, GO, flat=True), 'jaw', False)
     return out
+
+
+def hair(sides='LR'):
+    """long carved waves behind the ears"""
+    out = []; L = []
+    for i, (a, b, c, d, r) in enumerate([((.84, -.30, .95), (1.16, -.08, .45), (1.22, .10, -.35), (1.30, -.02, -1.25), .30), ((.90, .20, 1.0), (1.24, .42, .3), (1.34, .50, -.7), (1.44, .36, -1.75), .36),
+                                         ((.62, .70, 1.0), (1.0, .96, .2), (1.08, 1.02, -.9), (1.16, .82, -2.1), .38), ((.24, .92, 1.0), (.42, 1.26, .1), (.46, 1.28, -1.1), (.44, 1.06, -2.35), .38)]):
+        L.append(lock([a, b, c, d], r, IV if i % 2 == 0 else IVD, .55, 5, 24 * i, i + 3, side=(0, 1, 0) if i < 2 else (1, 0, 0), ks=(.8, 1, .92)))
+    cap = hull([(0, -.6, 1.2), (.7, -.4, 1.2), (.95, .3, 1.0), (.7, .85, .9), (0, 1.12, .9), (.9, .4, -.6), (.62, .85, -.9), (0, 1.08, -1.0), (.7, .3, -1.4), (0, .7, -1.7)], IVD)
+    for p in L + [cap]:
+        if 'L' in sides: out.append((p, 'head'))
+        if 'R' in sides: out.append((p.mirror(), 'head'))
+    return out
+
+
+def prong(x, h, w, lean, col=GO, inlay=NAVY, gemc=None, seed=1):
+    """one point of the crown, shaped like a chisel's blade, standing at angle x (degrees, 0 = front, + = left)"""
+    o = [(-w * .42, 0), (w * .42, 0), (w * .58, h * .42), (w * .30, h * .78), (w * .04, h), (-w * .34, h * .74), (-w * .55, h * .40)]
+    p = plate(o, .17, .05, col, GOD, bulge=.035)
+    if inlay: p + plate([(-w * .20, h * .16), (w * .20, h * .16), (w * .27, h * .42), (0, h * .74), (-w * .26, h * .40)], .06, .03, inlay).move(0, -.115, 0)
+    if gemc: p + gem(w * .24, w * .3, 6, col=gemc).rot(90, 0, 0).move(0, -.16, h * .40)
+    return p.rot(-lean, 0, 0).move(0, -1.20, 1.44).rot(0, 0, x)
+
+
+def crown(raw=True):
+    """the heavy crown: finished gold on his left, still a rough ring of stone on his right"""
+    out = Part(None, None)
+    band = loft([R((0, 0, 1.02), 1.10, 1.17), R((0, 0, 1.12), 1.20, 1.27), R((0, 0, 1.40), 1.23, 1.30), R((0, 0, 1.52), 1.15, 1.22)], 14, GO, flat=True, cap0=False, cap1=False, jit=.012)
+    band + loft([R((0, 0, 1.52), 1.15, 1.22), R((0, 0, 1.40), 1.02, 1.08), R((0, .02, 1.33), .62, .66, col=ROSES), R((0, 0, 1.25), .3, .3), R((0, 0, 1.25), 0)], 14, IVD, flat=True, cap0=False, jit=.02)      # open skull: light inside, only to be seen when he bows
+    for i, (x, y, h, r) in enumerate(((.02, -.05, .62, .20), (.34, .22, .42, .15), (-.36, .12, .46, .16), (-.12, .42, .36, .13), (.18, -.42, .38, .14), (-.30, -.34, .32, .12))): band + crystal((x, y, 1.22), (x * 1.5, y * 1.5, 1.24 + h), r, 5, .55, .8, (ROSE, ROSES)[i % 2], i)
+    band + loft([R((0, 0, 1.17), 1.245, 1.315), R((0, 0, 1.21), 1.275, 1.345), R((0, 0, 1.31), 1.28, 1.35), R((0, 0, 1.35), 1.25, 1.32)], 14, NAVY, flat=True, cap0=False, cap1=False)
+    out + band
+    out + prong(0, 1.95, .62, 5, gemc=ROSE)
+    for a, h, w, l in ((34, 1.35, .46, 9), (64, 1.62, .54, 12), (97, 1.18, .46, 14), (130, 1.30, .50, 12), (163, .95, .44, 10)): out + prong(a, h, w, l)
+    for a, h, w, l in ((-163, .95, .44, 10), (-130, 1.30, .50, 12)) + (() if raw else ((-34, 1.35, .46, 9), (-64, 1.62, .54, 12), (-97, 1.18, .46, 14))): out + prong(a, h, w, l)
+    if raw:
+        for a, h, w, d, s in ((-31, 1.15, .50, .42, 3), (-60, 1.85, .62, .50, 4), (-94, 1.45, .66, .50, 5)):
+            b = brick((-w / 2, w / 2), (-d / 2, d / 2), (-.42, h), (RAW, RAWD, RAW)[s % 3], 7, .14, s, .10); b.rot(-6, 0, 0).move(0, -1.24, 1.46).rot(0, 0, a); out + b
+    return out.rot(-3, 3, 0, about=(0, 0, 1.2))
+
+
+def raw_mask():
+    """the stone that still lies on his right half: big flat strokes, thicker than the finished face, broken off in steps along the middle"""
+    P = []; add = lambda p, b='head': P.append((p, b))
+    add(slab([(-.04, -1.24, .62), (-.20, -1.27, 1.12), (.04, -1.2, 1.1), (-.62, -1.32, 1.12), (-1.12, -.84, 1.10), (-1.22, -.2, 1.08), (-.66, -1.33, .42), (-.16, -1.30, .40), (-1.14, -.86, .42), (-1.24, -.2, .40), (-.2, -.7, .7), (-1.0, 0, .7)], RAW, 5, .10, 5))          # forehead
+    add(slab([(-.08, -1.30, .02), (-.02, -1.32, .34), (-.24, -1.50, .10), (-.20, -1.48, .44), (-.70, -1.42, .06), (-.68, -1.40, .50), (-1.20, -.92, .10), (-1.18, -.92, .52), (-1.32, -.2, .10), (-1.3, -.2, .5), (-.2, -.9, .2), (-1.0, -.1, .3)], RAWL, 6, .09, 7), 'browR')      # lintel over the eye
+    add(slab([(-.12, -1.20, -.30), (-.20, -1.42, -.36), (-.70, -1.34, -.30), (-1.20, -.86, -.26), (-1.32, -.2, -.24), (-.22, -1.36, -.86), (-.66, -1.30, -.98), (-1.14, -.80, -.98), (-1.24, -.15, -.98), (-.3, -.8, -.6), (-1.0, 0, -.6)], RAW, 6, .10, 9))                            # cheek
+    add(hull([(-.12, -1.05, .10), (-1.1, -.72, .12), (-1.12, -.70, -.34), (-.12, -1.05, -.36), (-.6, -.5, 0), (-.6, -1.12, -.1)], DARK))
+    add(mesh([(-.20, -1.13, -.13), (-.42, -1.21, -.05), (-.78, -1.10, -.04), (-1.02, -.84, -.10), (-.76, -1.09, -.19), (-.42, -1.20, -.21)], [(0, 1, 5), (1, 4, 5), (1, 2, 4), (2, 3, 4)], ROSES), 'eyeR')
+    add(mesh([(-.40, -1.235, -.13), (-.60, -1.20, -.09), (-.78, -1.125, -.12), (-.60, -1.195, -.17)], [(0, 1, 2, 3)], C('#ff7fae', 'glow')), 'eyeR')
+    add(slab([(.05, -1.42, -.92), (-.10, -1.46, -1.60), (.06, -1.36, -2.10), (-.16, -1.30, -2.72), (-.52, -1.40, -.94), (-.60, -1.34, -1.7), (-.52, -1.18, -2.5), (-1.08, -.92, -1.0), (-1.02, -.84, -1.7), (-.82, -.78, -2.2), (-1.12, -.1, -1.0), (-.95, 0, -1.7), (-.3, -.5, -2.3), (-.1, -.9, -1.0)], RAW, 9, .12, 11), 'jaw')
+    add(slab([(-1.12, -.62, 1.16), (-1.16, -.66, -1.5), (-1.62, -.30, 1.3), (-1.66, -.36, -1.35), (-1.60, .9, 1.36), (-1.70, .95, -1.6), (-.4, 1.30, 1.3), (-.4, 1.36, -1.7), (-.5, 0, 0), (-.95, -.3, -2.0), (-1.3, .8, -2.2)], RAWD, 10, .22, 13))                                       # the block at his temple
+    for i, x in enumerate((-.34, -.60, -.86)): add(hull([(x - .04, -1.38 + .16 * i, -1.10), (x + .05, -1.40 + .16 * i, -1.14), (x, -1.44 + .16 * i, -1.7), (x + .02, -1.22 + .14 * i, -2.3), (x, -1.1 + .1 * i, -1.6)], RAWD), 'jaw')
+    return P
+
+
+def king_head(m, k=1, at=(0, 0, 0), raw=True, tilt=(0, 0, 0)):
+    """puts the head into a model: k = half the width of the face in metres, at = the point between the eyes. Bones: head jaw browL browR lidL lidR eyeL eyeR crown"""
+    P = face() + hair('L' if raw else 'LR') + (raw_mask() if raw else []) + [(crown(raw), 'crown')]
+    for p, b in P: m.add(p.scale(k).rot(*tilt).move(at), b)
+
+
+HEAD_BONES = lambda k, at, parent='neck': [(n, p, V(h) * k + V(at), V(t) * k + V(at)) for n, p, h, t in [
+    ('head', parent, (0, .15, -1.3), (0, .15, 1.0)), ('jaw', 'head', (0, .1, -1.0), (0, -.9, -1.5)), ('crown', 'head', (0, 0, 1.2), (0, 0, 2.2)),
+    ('browL', 'head', (.12, -1.0, .2), (.9, -.7, .4)), ('browR', 'head', (-.12, -1.0, .2), (-.9, -.7, .4)), ('lidL', 'head', (.5, -.6, .0), (.5, -.9, .0)), ('lidR', 'head', (-.5, -.6, .0), (-.5, -.9, .0)),
+    ('eyeL', 'head', (.48, -.9, -.02), (.48, -1.1, -.02)), ('eyeR', 'head', (-.48, -.9, -.02), (-.48, -1.1, -.02))]]

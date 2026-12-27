@@ -30,8 +30,10 @@ const bean = assets.rigged('bean', facet({ tints: { 1: '#ffb02e', 2: '#fff0cf', 
 const foes = [0, 1].map(() => { const g = new THREE.Group(); g.add(assets.obj('f_chipper', 'chipper')); stage.add(g); return g; });
 const fx = window.fx = new Fx(S, { groundAt, camera: cam }), ctx = { THREE, V, fx, bean, foes, groundAt, E };
 window.info = { sets: Object.keys(SETS) };
+/** are all shaders built by warm()? counts the programs before and after every effect was played */
+window.warmTest = () => { place({ ground: "grass" }); E.resize(160, 120); E.render(); const n = () => E.r.info.programs.length, a = n(); fx.warm(E.r, cam); E.render(); const b = n(), late = []; for (const k in SETS) if (k !== "speed") for (const r of SETS[k]) { const c0 = n(); fx.clear(); ctx.t = 0; ctx.r = r; ctx.d = {}; r.run(ctx); for (let i = 0; i < 12; i++) { ctx.t += .04; r.tick?.(ctx, .04); fx.update(.04); if (i % 4 === 1) E.render(.04); } if (n() > c0) late.push(r.name); } return { world: a, warmed: b, after: n(), late }; };
 
-const VIEWS = { game: [[0, 4.6, -7.6], [0, 1, 1.2]], near: [[0, 2.7, -4.6], [0, 1, .6]], side: [[-7.5, 2.6, .8], [0, 1.1, .8]], front: [[1.5, 3.4, 8], [0, 1, .6]], top: [[0, 12, -.1], [0, 0, .6]], far: [[0, 8.5, -14], [0, 1, 3.5]], hit: [[-1.2, 2.3, -2.6], [0, .95, 1.6]], big: [[0, 11, -18], [0, 2.5, 4]], low: [[-3, 1.2, -5], [0, 1.2, 1]] };
+const VIEWS = { game: [[0, 4.6, -7.6], [0, 1, 1.2]], near: [[0, 2.7, -4.6], [0, 1, .6]], side: [[-7.5, 2.6, .8], [0, 1.1, .8]], front: [[1.5, 3.4, 8], [0, 1, .6]], top: [[0, 12, -.1], [0, 0, .6]], far: [[0, 8.5, -14], [0, 1, 3.5]], hit: [[-1.2, 2.3, -2.6], [0, .95, 1.6]], big: [[0, 11, -18], [0, 2.5, 4]], low: [[-3, 1.2, -5], [0, 1.2, 1]], diag: [[-5.6, 4.2, -2.2], [.6, .6, 3.6]], swing: [[-.9, 3.3, -5], [.1, .8, .9]], tall: [[-7, 4.4, -8], [0, 3.6, 3]] };
 function place(r) {
   const g = r.ground || 'grass'; for (const k in grounds) grounds[k].visible = k === g; E.mood(r.mood || GROUND[g][2]); flat = !!r.flat; const [p, l] = Array.isArray(r.cam) ? r.cam : VIEWS[r.cam || 'game']; cam.position.set(...p); cam.lookAt(...l); E.focus.set(0, 0, 0);
   bean.root.visible = r.bean !== false; bean.root.position.set(0, groundAt(0, 0), 0); mixer.stopAllAction(); if (bean.clips[r.pose || 'fist_idle']) { mixer.clipAction(bean.clips[r.pose || 'fist_idle']).play(); mixer.setTime(.1); }

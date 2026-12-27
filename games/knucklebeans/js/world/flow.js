@@ -51,7 +51,10 @@ export class Flow {
   }
   /** the direction to go from here (out.x, out.z); r = radius of the body. Returns about how many metres it is, or Infinity if there is no way */
   dir(x, z, out, r = .5) {
-    const { A, g, node, w } = this, go = (tx, tz) => { const l = Math.hypot(tx - x, tz - z) || 1; out.x = (tx - x) / l; out.z = (tz - z) / l; return l; }; r = Math.min(r, .9);
+    const { A, g, node, w } = this, body = r, go = (tx, tz) => {
+      const l = Math.hypot(tx - x, tz - z) || 1; let u = (tx - x) / l, v = (tz - z) / l;
+      if (g.at(x, z) < body + .3) { const { nx, nz } = g, k = u * nx + v * nz; if (k < 0) { u -= nx * k; v -= nz * k; let m = Math.hypot(u, v); if (m < .25) { const e = nz * u - nx * v < 0 ? -1 : 1; u = nz * e; v = -nx * e; m = 1; } u = u / m + nx * .05; v = v / m + nz * .05; } }      // along the wall, not into it
+      const m = Math.hypot(u, v) || 1; out.x = u / m; out.z = v / m; return l; }; r = Math.min(r, .9);
     let near = null, nd = 1e9; for (const b of A.beans) { const d = Math.hypot(b.x - x, b.z - z); if (d < nd) { nd = d; near = b; } }
     if (!near) { out.x = out.z = 0; return Infinity; }
     if (g.clear(x, z, near.x, near.z, r * .9)) return go(near.x, near.z);

@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>world test</title>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<style>body{margin:0;background:#222}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// Opens the world alone (see worldshot.mjs for pictures, worldtest.mjs for numbers).
+import * as THREE from 'three';
+import { Engine } from '../js/core/engine.js';
+import { World } from '../js/world/world.js';
+import { assets } from '../js/core/assets.js';
+import { facet } from '../js/core/facet.js';
+const Q = new URLSearchParams(location.search), E = window.E = new Engine(document.getElementById('c'), { quality: +(Q.get('q') ?? 2) });
+const t0 = performance.now(), W = window.W = new World(E); await W.load(); window.loadMs = Math.round(performance.now() - t0); window.THREE = THREE; W.quality(+(Q.get('q') ?? 2));
+await assets.load('bean'); const rig = assets.rigged('bean', facet({ tints: { 1: '#ffb02e', 2: '#fff0cf', 3: '#ff6b57', 4: '#3a3550' } })), bean = window.bean = rig.root; E.scene.add(bean);
+const mix = new THREE.AnimationMixer(bean); if (rig.clips.idle) mix.clipAction(rig.clips.idle).play();
+/** o: { at: [x, z] (local to the region), yaw (degrees, 0 = towards +z, 180 = north), back 8, up 5, look (height aimed at) } or { eye: [..], aim: [..], fov }. t: seconds of life before the picture */
+window.view = (o, t = .5) => {
+  const r = W.regions[o.r ?? W.region]; if (o.r !== undefined && o.r !== W.region) { W.setRegion(o.r); W.mood(o.r); }
+  E.camera.fov = o.fov || 58; E.camera.updateProjectionMatrix(); bean.visible = o.bean !== false;
+  const at = o.at || [0, 0], x = r.center.x + at[0], z = r.center.z + at[1], p = new THREE.Vector3(x, 0, z); if (!o.free) W.push(p, .5); p.y = W.groundY(p.x, p.z); const yaw = (o.yaw ?? 180) * Math.PI / 180; bean.position.copy(p); bean.rotation.y = yaw + (o.turn || 0); mix.update(.4); E.focus.copy(p);
+  if (o.eye) { E.camera.position.set(o.eye[0] + r.center.x, o.eye[1] + r.center.y, o.eye[2] + r.center.z); E.camera.lookAt(o.aim[0] + r.center.x, o.aim[1] + r.center.y, o.aim[2] + r.center.z); if (o.sun) E.focus.copy(r.center); }
+  else { const b = o.back ?? 8, u = o.up ?? 5; E.camera.position.set(p.x - Math.sin(yaw) * b, p.y + u, p.z - Math.cos(yaw) * b); E.camera.lookAt(p.x + Math.sin(yaw) * 2, p.y + (o.look ?? 1.7), p.z + Math.cos(yaw) * 2); }
+  for (let i = 0; i < Math.max(1, t * 20); i++) W.update(1 / 20, E.camera); E.render(1 / 60); return { calls: E.r.info.render.calls, tris: E.r.info.render.triangles, at: [p.x, p.y, p.z].map(v => +v.toFixed(2)) };
+};
+window.ready = true;
+</script>

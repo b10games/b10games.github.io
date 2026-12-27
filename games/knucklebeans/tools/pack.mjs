@@ -11,6 +11,18 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const doc = await io.read(src), root = doc.getRoot();
 for (const m of root.listMeshes()) for (const p of m.listPrimitives()) { p.setMaterial(null); for (const s of p.listSemantics()) if (s.startsWith('COLOR_') && s !== 'COLOR_0') p.setAttribute(s, null); }
 for (const m of root.listMaterials()) m.dispose();
+// Blender writes every bone into every clip: what never leaves the rest pose is thrown away (the last key of one channel keeps the length)
+for (const a of root.listAnimations()) {
+  const still = [], all = a.listChannels(); let end = 0, kept = 0;
+  for (const c of all) {
+    const s = c.getSampler(), n = c.getTargetNode(), t = s.getInput().getArray(), v = s.getOutput().getArray(), p = c.getTargetPath(); end = Math.max(end, t[t.length - 1]);
+    const r = p === 'translation' ? n.getTranslation() : p === 'rotation' ? n.getRotation() : p === 'scale' ? n.getScale() : null; if (!r) { kept = Math.max(kept, t[t.length - 1]); continue; }
+    let same = true; const w = r.length; for (let i = 0; i < v.length && same; i += w) { const q = p === 'rotation' && v[i] * r[0] + v[i + 1] * r[1] + v[i + 2] * r[2] + v[i + 3] * r[3] < 0 ? -1 : 1; for (let k = 0; k < w; k++) if (Math.abs(v[i + k] * q - r[k]) > 2e-4) { same = false; break; } }
+    if (same) still.push([c, t[t.length - 1]]); else kept = Math.max(kept, t[t.length - 1]);
+  }
+  if (kept < end - 1e-4) { const i = still.findIndex(c => c[1] >= end - 1e-4); if (i >= 0) still.splice(i, 1); }
+  for (const [c] of still) { const s = c.getSampler(); c.dispose(); if (s.listParents().every(p => p.propertyType === 'Root' || p === a)) s.dispose(); }
+}
 if (flag !== '--raw') {
   await doc.transform(dedup(), resample({ tolerance: 6e-4 }), prune({ keepLeaves: true, keepAttributes: true, keepSolidTextures: false }));
   await doc.transform(quantize({ quantizePosition: 14, quantizeColor: 12, quantizeTexcoord: 10, quantizeWeight: 8 }), reorder({ encoder: MeshoptEncoder, target: 'size' }));

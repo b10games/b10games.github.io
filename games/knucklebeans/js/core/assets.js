@@ -17,7 +17,7 @@ export const assets = {
   get: n => files.get(n),
   load(name) {
     if (files.has(name)) return Promise.resolve(files.get(name));
-    if (!wait.has(name)) wait.set(name, loader.loadAsync(base + name + '.glb' + (this.version ? '?v=' + this.version : '')).then(g => { g.scene.updateMatrixWorld(true); files.set(name, g); wait.delete(name); return g; }, e => { wait.delete(name); throw e; }));
+    if (!wait.has(name)) wait.set(name, loader.loadAsync(base + name + '.glb' + (this.version ? '?v=' + this.version : '')).then(g => { g.scene.traverse(o => { if (o.isMesh && !o.geometry.attributes.normal) o.geometry.computeVertexNormals(); }); g.scene.updateMatrixWorld(true); files.set(name, g); wait.delete(name); return g; }, e => { wait.delete(name); throw e; }));
     return wait.get(name);
   },
   find(file, name) { const g = files.get(file); let r = null; if (g) g.scene.traverse(o => { if (!r && real(o) === name) r = o; }); return r; },
