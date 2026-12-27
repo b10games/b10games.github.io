@@ -14,7 +14,10 @@ const WATER = `
 const ICE = `
 { vec3 wI = (vec4(normalize(-vViewPosition), 0.) * viewMatrix).xyz; float wE = abs(wI.y), wF = pow(1. - wE, 4.); vec3 wS = mix(wLow, wMid, smoothstep(.02, .42, wE));
   float wB = sin(wI.x / (wE + .12) * 2.1 + wI.z * 3. + kbTime * .12) * .5 + .5; wS += vec3(.10, .55, .50) * smoothstep(.72, .78, wB) * .35 * (1. - wF);
-  outgoingLight = mix(outgoingLight, wS, .16 + .5 * wF); diffuseColor.a = mix(.60, .84, wF); }`;
+  outgoingLight = mix(outgoingLight, wS, .16 + .5 * wF); diffuseColor.a = mix(.60, .84, wF);
+  outgoingLight = mix(vec3(.085, .075, .27), outgoingLight, .38 + .62 * wShade); diffuseColor.a = mix(.9, diffuseColor.a, wShade); }`;
+// keeps how much sun there is, so that shadows can be seen on something transparent
+const SHADE = 'float wShade = 1.;\n' + THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*;)/, 'wShade = $1 directLight.color *= wShade;');
 let M = null;
 /** the shared materials */
 export function materials() {
@@ -23,7 +26,7 @@ export function materials() {
     s.vertexShader = s.vertexShader.replace('#define USE_UV', ''); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vZ;').replace('float kbE = ', WATER + '\nfloat kbE = ');
   } }), ice: mat({ see: false, tone: 0, key: 'ice', transparent: true, patch: s => {
     s.uniforms.wLow = { value: new THREE.Color(MOODS.glass.low) }; s.uniforms.wMid = { value: new THREE.Color(MOODS.glass.mid) };
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 wLow, wMid;').replace('#include <opaque_fragment>', ICE + '\n#include <opaque_fragment>');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 wLow, wMid;').replace('#include <lights_fragment_begin>', SHADE).replace('#include <opaque_fragment>', ICE + '\n#include <opaque_fragment>');
   } }) };
 }
 const SOFT = /^(grass|flower|reed|tuft)/, SWAY = /^(blossom|bush|pine|dead)/, m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e3 = new THREE.Euler(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3(), col = new THREE.Color();

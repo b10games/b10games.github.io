@@ -35,13 +35,21 @@ def canyon(x, y, r, z1, seed, ry=None, z0=-1.5, n=10, slope=.07):
     ring(z1 - .9, d); ring(z1 - .86, d - .5, '#e89a60', .10); ring(z1 - .1, d - .42); ring(z1 + .12, d + .5); return loft(rs, n, TER, flat=True)
 
 
+POSTS = [P.dir[OUT] * 47.2 + V((P.dir[OUT].y, -P.dir[OUT].x)) * s * 5.6 for s in (-1, 1)]
+def beside(x, y, r):
+    """further to the side until the posts of the gate are free"""
+    a, d = math.degrees(math.atan2(x, y)), math.hypot(x, y)
+    while min((V((x, y)) - p).length for p in POSTS) < r * 1.08 + 1.4: a += .5 if a > OUT else -.5; x, y = polar(a, d)
+    return x, y
+
+
 TOPS = []; a = -170
 while a < 190:
     if not wall(a): a += 2; continue
     g = min(abs((a - c + 180) % 360 - 180) for c in (OUT, BACK)); r = q.uniform(5.2, 8.4); low = any(abs((a - e + 180) % 360 - 180) < 9 for g_ in GAP for e in g_); hi = q.uniform(9, 14) + 5.5 * math.exp(-((a - 20) / 22) ** 2) + 4 * math.exp(-(((a - 95 + 180) % 360 - 180) / 30) ** 2) - (5 if low else 0); vil = 47 < a < 113; hi = q.uniform(2.2, 4.4) if vil else hi
     if g < 10: a += 2; continue
-    x, y = polar(a, P.edge(a) + r * .84 + .2); P.add(canyon(x, y, r, hi, int(a * 11) + 5000, r * q.uniform(.85, 1.1))); TOPS.append((x, y, r, hi + .12))
-    if q.random() < .55: b = a + q.uniform(-4, 4); rr = r * q.uniform(.4, .6); x, y = polar(b, P.edge(b) + rr * .75 + .1); P.add(canyon(x, y, rr, hi * q.uniform(.28, .5), int(a * 7) + 900, n=8))
+    x, y = beside(*polar(a, P.edge(a) + r * .84 + .2), r); P.add(canyon(x, y, r, hi, int(a * 11) + 5000, r * q.uniform(.85, 1.1))); TOPS.append((x, y, r, hi + .12))
+    if q.random() < .55: b = a + q.uniform(-4, 4); rr = r * q.uniform(.4, .6); x, y = beside(*polar(b, P.edge(b) + rr * .75 + .1), rr); P.add(canyon(x, y, rr, hi * q.uniform(.28, .5), int(a * 7) + 900, n=8))
     if q.random() < .5 and not vil: b = a + q.uniform(-5, 5); x, y = polar(b, P.edge(b) + r * 1.9 + 3); P.add(canyon(x, y, r * .8, hi * q.uniform(1.15, 1.45), int(a * 5) + 300, n=8, z0=2))
     a += r * 1.48 / 47 * 57.3
 for i, (x, y, r, z) in enumerate(TOPS):

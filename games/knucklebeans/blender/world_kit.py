@@ -174,9 +174,10 @@ def boulder(size, seed, col, top=None, dark=None, n=18, boxy=.45, sink=.25):
 
 
 def crag(x, y, w, d, z0, z1, seed, cols, snow=.62, n=10, sharp=.2, lean=None, root=0):
-    """a cut mountain: ridges and gullies in turn, snow with a jagged lower edge. cols: foot, rock, snow; root: how far a point of rock hangs down below it"""
+    """a cut mountain: ridges and gullies in turn, snow with a jagged lower edge. cols: foot, rock, snow. root: only the point of rock that hangs down below it, so long"""
     q = random.Random(seed); S = [(1 + sharp if i % 2 else 1 - sharp * .7) + q.uniform(-.1, .1) for i in range(n)]; t = q.uniform(0, 60); H = z1 - z0; l = V(lean) if lean else V((q.uniform(-.12, .12) * w, 0))
-    return loft(([R((x - l.x, y - l.y, z0 - root), w * .22, d * .22, col=cols[0], turn=t, shape=S)] if root else []) + [R((x, y, z0), w, d, col=cols[0], turn=t, shape=S), R((x + l.x * .3, y + l.y * .3, z0 + H * .38), w * .66, d * .66, col=cols[1], turn=t + 3, shape=S), R((x + l.x * .7, y + l.y * .7, z0 + H * snow), w * .36, d * .36, col=cols[2], turn=t + 5, shape=S, zig=H * .035), R((x + l.x, y + l.y, z0 + H * .86), w * .13, d * .13, turn=t + 9, shape=S), R((x + l.x * 1.1, y + l.y * 1.1, z1), 0)], n, cols[1], flat=True)
+    if root: return loft([R((x - l.x, y - l.y, z0 - root), w * .22, d * .22, turn=t, shape=S), R((x, y, z0), w, d, turn=t, shape=S)], n, cols[0], flat=True, cap1=False)
+    return loft([R((x, y, z0), w, d, col=cols[0], turn=t, shape=S), R((x + l.x * .3, y + l.y * .3, z0 + H * .38), w * .66, d * .66, col=cols[1], turn=t + 3, shape=S), R((x + l.x * .7, y + l.y * .7, z0 + H * snow), w * .36, d * .36, col=cols[2], turn=t + 5, shape=S, zig=H * .035), R((x + l.x, y + l.y, z0 + H * .86), w * .13, d * .13, turn=t + 9, shape=S), R((x + l.x * 1.1, y + l.y * 1.1, z1), 0)], n, cols[1], flat=True, cap0=False)
 
 
 def cluster(at, specs, seed=1, n=6):

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 
 export const facetUniforms = {                       // shared by every facet material
   kbTime: { value: 0 }, kbRim: { value: new THREE.Color('#ffffff') }, kbRimPow: { value: .3 }, kbGlow: { value: 1 },
+  kbSky: { value: new THREE.Color() }, kbGnd: { value: new THREE.Color() },      // light from above and below for the simple material (low quality has no light room)
 };
 export const facetOptions = { cheap: false };         // cheap: simple light (low quality)
 
@@ -16,7 +17,7 @@ varying float vZone;
 vZone = uv.x * 16.;
 #endif
 `, FRAG = `
-uniform vec3 kbRim; uniform float kbRimPow, kbGlow, kbFlash, kbTime; uniform vec3 kbFlashCol;
+uniform vec3 kbRim, kbSky, kbGnd; uniform float kbRimPow, kbGlow, kbFlash, kbTime; uniform vec3 kbFlashCol;
 #ifdef KB_ZONES
 varying float vZone; uniform vec3 kbTint[8];
 #endif
@@ -32,6 +33,9 @@ int kbZ = int(vZone); if (kbZ > 0 && kbZ < 8) diffuseColor.rgb *= kbTint[kbZ];
 float kbE = kbK > .5 ? 0. : kbK > .35 ? 1.1 : kbK > .25 ? 2.3 : 4.2;
 `, FRAG_END = `
 float kbNV = 1. - saturate(dot(normal, normalize(vViewPosition)));
+#ifdef KB_CHEAP
+outgoingLight += diffuseColor.rgb * mix(kbGnd, kbSky, .5 + .5 * dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz));
+#endif
 if (kbK > .55 && kbK < .65) outgoingLight += diffuseColor.rgb * (.22 + 1.1 * kbNV * kbNV);
 outgoingLight += diffuseColor.rgb * kbE * kbGlow;
 outgoingLight += kbRim * kbRimPow * kbNV * kbNV * kbNV * (.55 + .45 * (viewMatrix * vec4(0., 1., 0., 0.)).y * normal.y);
@@ -43,7 +47,7 @@ outgoingLight = mix(outgoingLight, kbFlashCol, kbFlash);
 /** opts: tints {1: '#..', 2: '#..'} (colour zones), double (both sides), transparent, opacity, patch(shader) (more changes), key (needed with patch) */
 export function facet(opts = {}) {
   const m = facetOptions.cheap ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .8, metalness: 0 });
-  if (opts.double) m.side = THREE.DoubleSide;
+  if (opts.double) m.side = THREE.DoubleSide; if (facetOptions.cheap) m.defines = { ...(m.defines || {}), KB_CHEAP: 1 };
   if (opts.transparent) { m.transparent = true; m.opacity = opts.opacity ?? 1; if (opts.depthWrite === false) m.depthWrite = false; }
   const u = m.userData.u = { kbFlash: { value: 0 }, kbFlashCol: { value: new THREE.Color(1, 1, 1) } };
   if (opts.tints) { u.kbTint = { value: Array.from({ length: 8 }, () => new THREE.Color(1, 1, 1)) }; m.defines = { ...(m.defines || {}), KB_ZONES: 1 }; m.userData.tint = t => { for (const k in t) u.kbTint.value[k].set(t[k]); }; m.userData.tint(opts.tints); }

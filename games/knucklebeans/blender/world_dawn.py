@@ -67,15 +67,16 @@ def strata(k):
     return A if k % 2 else B
 
 
-CAP = dict(col='#98c878', side='#58a95a', h=.75, out=.35, teeth=.34, dome=.25); tops = []
+CAP = dict(col='#98c878', side='#58a95a', h=.75, out=.35, teeth=.34, dome=.25); tops = []; POST = V((sin(rad(19.1)), cos(rad(19.1)))) * 47.2 + V((cos(rad(19.1)), -sin(rad(19.1)))) * 5.6      # the gate post on the right: no cliff may swallow it
 a = -110
 while a < 102:
     if GAP[0] - 3 < a < GAP[1] + 5: a = GAP[1] + 5
     g = abs(a - 19.1); hi = 6.5 + 4.2 * q.random() + 3.5 * math.exp(-((a - 19) / 16) ** 2) + 3 * math.exp(-((a + 72) / 14) ** 2) - 3.0 * math.exp(-((a - 95) / 22) ** 2) - 2.5 * math.exp(-((a + 105) / 14) ** 2) - 2 * math.exp(-((a + 43) / 8) ** 2); r = q.uniform(4.6, 7.0)
     if g < 9.5: a = 28.8; continue
-    x, y = polar(a, edge_r(a) + r * .86 + .3); z = height(*polar(a, edge_r(a))); m = mesa(x, y, r, z - 1.2, z + hi, strata(int(a * 7)), CAP, 10, int(a * 13) + 900, ry=r * q.uniform(.8, 1.15)); P.add(m); tops.append((x, y, z + hi + .55, r))
+    x, y = polar(a + (2.0 if a == 28.8 else 0), edge_r(a) + r * .86 + .3); z = height(*polar(a, edge_r(a))); m = mesa(x, y, r, z - 1.2, z + hi, strata(int(a * 7)), CAP, 10, int(a * 13) + 900, ry=r * q.uniform(.8, 1.15)); P.add(m); tops.append((x, y, z + hi + .55, r))
     if q.random() < .7:     # a lower block in front of it or a higher one behind
-        b = a + q.uniform(-3, 3); rr = r * q.uniform(.45, .62); d = edge_r(b) + rr * .8 + .2; x, y = polar(b, d); h2 = hi * q.uniform(.28, .5); P.add(mesa(x, y, rr, z - 1, z + h2, strata(int(a * 3)), CAP, 8, int(a * 5) + 77)); tops.append((x, y, z + h2 + .5, rr * .6))
+        b = a + q.uniform(-3, 3); rr = r * q.uniform(.45, .62); d = edge_r(b) + rr * .8 + .2; x, y = polar(b, d); h2 = hi * q.uniform(.28, .5)
+        if (V((x, y)) - POST).length > rr + 1.8: P.add(mesa(x, y, rr, z - 1, z + h2, strata(int(a * 3)), CAP, 8, int(a * 5) + 77)); tops.append((x, y, z + h2 + .5, rr * .6))
     a += (r * 1.52) / 47 * 57.3
 # the outside of the plateau, down into the mist
 def skirt(rim, f, rows, seed=1):

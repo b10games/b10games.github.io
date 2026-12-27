@@ -34,14 +34,18 @@ for i, (a0, a1) in enumerate(((44, 138), (46.5, 134.5), (50, 124), (57, 119))):
     T.layer(arc(21.6 + 2.8 * i, 36.4 - .95 * i, a0, a1, 14), SEAT if i % 2 else '#99a1da', .12 + .34 * (i + 1), .1, '#5f68b4'); T.layer(arc(21.75 + 2.8 * i, 22.2 + 2.8 * i, a0 + .8, a1 - .8, 14), SEAT_L, None)
 
 # ------------------------------------------------------------------ mountains around
-CR1, CR2 = (SLATE_D, SLATE, SNOW), ('#3a3f7a', SLATE_L, SNOW); a = -170
+CR1, CR2 = (SLATE_D, SLATE, SNOW), ('#3a3f7a', SLATE_L, SNOW)
+def mount(root, *k): P.add(crag(*k), 'cliffs'); P.add(crag(*k, *[(.62, 10, .2, None)[i] for i in range(len(k) - 8, 4)], root), 'skirt')      # the ice mirrors what stands above it, so the roots are a part of the skirt
+
+
+a = -170
 while a < 190:
     if not wall(a): a += 2; continue
     g = min(abs((a - c + 180) % 360 - 180) for c in (OUT, BACK)); w = q.uniform(6.6, 9.4)
     if g < 12: a += 2; continue
-    hi = q.uniform(11, 17) + 7 * math.exp(-(((a - 270 + 180) % 360 - 180) / 24) ** 2) + 3 * math.exp(-((a - 23) / 10) ** 2); x, y = polar(a, P.edge(a) + w * .82); u = V((x, y)).normalized(); P.add(crag(x, y, w, w * .9, -1.6, hi, int(a * 13) + 4000, CR1 if q.random() < .6 else CR2, q.uniform(.48, .62), 9, .17, u * w * .22, 15), 'cliffs')
+    hi = q.uniform(11, 17) + 7 * math.exp(-(((a - 270 + 180) % 360 - 180) / 24) ** 2) + 3 * math.exp(-((a - 23) / 10) ** 2); x, y = polar(a, P.edge(a) + w * .82); u = V((x, y)).normalized(); mount(15, x, y, w, w * .9, -1.6, hi, int(a * 13) + 4000, CR1 if q.random() < .6 else CR2, q.uniform(.48, .62), 9, .17, u * w * .22)
     b = a + q.uniform(3, 6); x, y = polar(b, P.edge(b) + 2.0); P.add(mesa(x, y, q.uniform(2.0, 3.0), -1, q.uniform(1.2, 3.2), [(.6, 0, SLATE), (.4, .2, SLATE_L)], dict(col=SNOW, side=SNOW_D, h=.5, out=.35, teeth=.16, dome=.25), 7, int(a * 5) + 99), 'cliffs')
-    if q.random() < .6: x, y = polar(a + q.uniform(-6, 6), P.edge(a) + w * 2.1); P.add(crag(x, y, w * 1.25, w, -4, hi * q.uniform(1.25, 1.7), int(a * 3) + 90, CR2, .5, 9, .2, None, 20), 'cliffs')
+    if q.random() < .6: x, y = polar(a + q.uniform(-6, 6), P.edge(a) + w * 2.1); mount(20, x, y, w * 1.25, w, -4, hi * q.uniform(1.25, 1.7), int(a * 3) + 90, CR2, .5, 9, .2)
     a += w * 1.32 / 47 * 57.3
 P.add(skirt(RIM, T.z, [(-.45, .35, .1, .12, '#eef4ff'), (-1.7, .1, .3, .3, S3), (-6, .4, 1.1, .5, '#6a70b5'), (-15, 1.1, 1.7, .8, SLATE), (-36, 2, 4, 1.5, SLATE_D)], 6), 'skirt')
 
@@ -62,10 +66,10 @@ A.append(gem(1.15, 1.6, 8, (0, 0, 0), PINK_L).rot(90, 0, 0).move(0, -2.0, 21.2))
 CH = [ring(2.3, .16, 12, 4, SIL).move(0, 0, 0), ring(1.3, .12, 10, 4, SIL_D).move(0, 0, 1.4), crystal((0, 0, 1.0), (0, 0, -2.5), .62, 6, .45, .4, PINK_L), *[rope((cos(k * pi / 3) * 2.3, sin(k * pi / 3) * 2.3, 0), (0, 0, 4.2), 0, .05, SIL_D, 1) for k in range(6)]]
 for k in range(10): b = k * 36; CH.append(crystal((cos(rad(b)) * 2.3, sin(rad(b)) * 2.3, .75), (cos(rad(b)) * 2.3, sin(rad(b)) * 2.3, -1.25 - .35 * (k % 2)), .25, 5, .45, .3, ICE_L if k % 2 else PINK_L))
 A.append(join(*CH, rope((0, 0, 4.1), (0, 0, 8.4), 0, .09, SIL_D, 1)).move(0, -3.6, 11.9)); A.append(tube([(0, -1.5, 20.6), (0, -2.6, 20.9), (0, -3.6, 20.2)], [.35, .28, .16], 5, SIL_D))
-WX = -37.3; P.add(join(*A).rot(0, 0, 90).move(WX, 4, 0)); P.box(WX - 12, 4, 12.6, 13.2); P.circle(-41.5, 18.6, 1.4)
+WX = -37.3; P.add(join(*A).rot(0, 0, 90).move(WX, 4, 0)); P.box(WX - 12, 4, 12.6, 13.2)
 for s in (-1, 1): P.circle(WX + .9, 4 + s * 14.1, 2.3); T.around(WX + .9, 4 + s * 14.1, 2.2, 10)
-for y, w, h, sd in ((-13, 9, 21, 3), (22, 9.5, 23, 5), (4, 12, 25, 8), (-4, 8, 19, 11), (12.5, 8, 20, 14)): P.add(crag(WX - 11 - abs(4 - y) * .06, y, w, w * .8, -2, h, sd, CR1, .55, 10, .16, None, 17), 'cliffs')
-for y, w, h in ((-9.4, 3.6, 13), (17.4, 3.6, 12)): P.add(mesa(WX - 3.6, y, w, -1, h, [(.5, 0, SLATE), (.2, .3, SLATE_L), (.3, .25, SLATE)], dict(col=SNOW, side=SNOW_D, h=.8, out=.5, teeth=.3, dome=.4), 8, int(h)), 'cliffs')
+for y, w, h, sd in ((-13, 9, 21, 3), (22, 9.5, 23, 5), (4, 12, 25, 8), (-4, 8, 19, 11), (12.5, 8, 20, 14)): mount(17, WX - 11 - abs(4 - y) * .06, y, w, w * .8, -2, h, sd, CR1, .55, 10, .16)
+for y, w, h in ((-9.4, 3.6, 13), (17.4, 3.6, 12)): P.circle(WX - 3.6, y, w); P.add(mesa(WX - 3.6, y, w, -1, h, [(.5, 0, SLATE), (.2, .3, SLATE_L), (.3, .25, SLATE)], dict(col=SNOW, side=SNOW_D, h=.8, out=.5, teeth=.3, dome=.4), 8, int(h)), 'cliffs')
 
 # ------------------------------------------------------------------ the columns behind the seats
 def column(h, seed, whole):
@@ -93,7 +97,7 @@ g = P.dir[BACK] * 45.8; sd = V((g.y, -g.x)).normalized()                        
 for s, c, h in ((1, ICE, 15), (-1, PINK, 13)): b = g + sd * s * 7.6; t = g - sd * s * 1.6; P.add(crystal((b.x, b.y, -1.5), (t.x, t.y, h), 1.7, 6, .5, .85, c, 7 + s)); P.add(cluster((b.x + sd.x * s * .8, b.y + sd.y * s * .8, -.2), ((200, 30, 5, .9, ICE_L), (20, 34, 4, .8, VIO)), 9 + s)); P.circle(b.x, b.y, 2.2)
 
 # ------------------------------------------------------------------ pines, stones, snow
-for k, x, y, s in (('a', -33, 31, 1.1), ('b', -29, 35, 1.1), ('a', -21, 39.5, .95), ('c', -27, 29.5, 1.1), ('a', 26, 34, 1.05), ('b', 20.5, 37.5, 1.1), ('c', 24, 30.5, 1.0), ('b', 6.5, 42.5, 1.05), ('a', 29, -31.5, 1.15), ('b', 25, -37, 1.1), ('b', 34, -26, 1.1), ('c', 22.5, -30.5, 1.1), ('a', -30, -31, 1.1), ('b', -24.5, -37.5, 1.1), ('c', -21, -29, 1.05), ('b', -36.5, -20, 1.1), ('a', 5.5, -43, 1.0), ('b', 1.5, -39.5, .9), ('c', 9, -38, 1.0), ('c', -38, 25.5, 1.1), ('b', 16, 43, 1.0)): P.stand('pine_' + k, x, y, s=s, solid=dict(a=.6, b=.5, c=.35)[k])
+for k, x, y, s in (('a', -33, 31, 1.1), ('b', -29, 35, 1.1), ('a', -26, 37, .95), ('c', -27, 29.5, 1.1), ('a', 26, 34, 1.05), ('b', 20.5, 37.5, 1.1), ('c', 24, 30.5, 1.0), ('b', 6.5, 42.5, 1.05), ('a', 29, -31.5, 1.15), ('b', 25, -37, 1.1), ('b', 34, -26, 1.1), ('c', 22.5, -30.5, 1.1), ('a', -30, -31, 1.1), ('b', -24.5, -37.5, 1.1), ('c', -21, -29, 1.05), ('b', -36.5, -20, 1.1), ('a', 5.5, -43, 1.0), ('b', 1.5, -39.5, .9), ('c', 9, -38, 1.0), ('c', -38, 25.5, 1.1), ('b', 16, 43, 1.0)): P.stand('pine_' + k, x, y, s=s, solid=dict(a=.6, b=.5, c=.35)[k])
 for n_, x, y, s, r_ in (('slate_a', -20.5, 31.5, 1.0, 1.8), ('slate_c', 14.5, 34.5, 1.15, 1.35), ('slate_a', 14, -36, 1.05, 1.8), ('slate_c', -35, -13, 1.2, 1.35), ('slate_c', 36, -33, 1.2, 1.35), ('slate_a', -13, -34, .95, 1.8), ('slate_a', -37, 21, 1.0, 1.8), ('ice_a', 20.5, -24.5, 1.0, .9), ('ice_a', -28, -22.5, 1.1, .9), ('pink_a', -25.5, 24.5, 1.1, .8), ('pink_a', 33.5, 33, 1.2, .8), ('pink_a', 10.5, -30.5, 1.05, .8), ('ice_a', -9, 40, 1.05, .9), ('pink_a', -40.5, -9, 1.1, .8), ('ice_a', 41, -20, 1.2, .9)): P.stand(n_, x, y, s=s, solid=r_)
 def pick(q, x, y, e): g = q.random(); return 'pink_b' if g < .05 else 'ice_b' if g < .13 else 'slate_b' if g < .27 else 'pine_c' if g < .30 and e < 4 else 'flower_i' if g < .42 else 'tuft_i'
 P.scatter(230, lambda x, y, near: 0 if 40 < math.degrees(math.atan2(x - BOSS.x, y - BOSS.y)) % 360 < 141 and math.hypot(x - BOSS.x, y - BOSS.y) < 37 else near * .7 + max(0, n2(x, y, 9, 13) - .3) * (.5 if math.hypot(x - BOSS.x, y - BOSS.y) > 21 else 0), pick, [l['poly'] for l in T.L[1:] if l['col'] in (ROAD, I1, '#e9f1ff')], .5)

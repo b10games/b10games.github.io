@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 
 const LOOK = [
-  { top: ['#d8c09c', '#e3d0ae', '#86ad72'], side: '#c99a7c', low: '#a8705c', rail: ['#d9736b', '#f1dfc0'], glow: '#ffe76a' },
-  { top: ['#d9b88c', '#c69767', '#e3cda6'], side: '#b9512f', low: '#7a2e3b', rail: ['#2fa79a', '#f8dca6'], glow: '#3df0e6' },
-  { top: ['#c9d8f4', '#dfe9fb', '#b1c5ea'], side: '#8296d2', low: '#4a4f8f', rail: ['#7fd0ff', '#cfc8f0'], glow: '#ff9fe6' },
+  { top: ['#a98a6b', '#b89a78', '#6c9658'], side: '#8d6650', low: '#7a4d42', rail: ['#d9736b', '#d9c09a'], glow: '#ffe76a' },
+  { top: ['#b87f57', '#a4633f', '#c79a6c'], side: '#8f3d28', low: '#6a2836', rail: ['#2fa79a', '#e0bd88'], glow: '#3df0e6' },
+  { top: ['#a3b4de', '#b6c6ea', '#8fa3d4'], side: '#6f82c4', low: '#4a4f8f', rail: ['#7fd0ff', '#cfc8f0'], glow: '#ff9fe6' },
   { top: ['#b4aac9', '#cbc3dc', '#a297bb'], side: '#746c9c', low: '#3b3a66', rail: ['#f1ebe2', '#2b3270'], glow: '#ffdc8f' }];
 export const GLOW = LOOK.map(l => l.glow);
 
