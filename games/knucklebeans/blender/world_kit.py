@@ -173,11 +173,130 @@ def boulder(size, seed, col, top=None, dark=None, n=18, boxy=.45, sink=.25):
     return p
 
 
+def bands(part, levels, tilt=(.03, .02)):
+    """layers of rock that go through everything at the same height: levels [(z, colour from there on)], from below"""
+    for z, _ in levels[1:]: part.cut((0, 0, z), (tilt[0], tilt[1], 1))
+    n = V((tilt[0], tilt[1], 1)).normalized()
+    for z, c in levels: part.paint(c, lambda p, m: (p - V((0, 0, z))).dot(n) > -.01)
+    return part
+
+
+def skirt(rim, f, rows, seed=1):
+    """the outside of a plateau, down into the mist. rows: (height, out, how uneven, zigzag, colour above it)"""
+    r = random.Random(seed); n = len(rim); bm = bmesh.new(); lay = bm.faces.layers.int.new('c'); prev = [bm.verts.new((p.x, p.y, f(p.x, p.y))) for p in rim]; w = [r.uniform(-1, 1) for _ in rim]; w = [(w[i - 1] + w[i] * 2 + w[(i + 1) % n]) / 4 for i in range(n)]
+    for dz, out, amp, zig, col in rows:
+        row = []
+        for i, p in enumerate(rim): d = p.normalized(); s = out + w[i] * amp + r.uniform(-.1, .1) * abs(amp); row.append(bm.verts.new((p.x + d.x * s, p.y + d.y * s, f(p.x, p.y) * (1 if dz > -3 else 0) + dz + (zig if i % 2 else -zig) + r.uniform(-.06, .06) * abs(dz) * .5)))
+        for i in range(n): j = (i + 1) % n; x = bm.faces.new((prev[i], prev[j], row[j], row[i])); x[lay] = kb._paint_id(col)
+        prev = row
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return Part(bm, None)
+
+
+def _sheet(rows, uvs, cols, seed, up=None):
+    bm = bmesh.new(); lay = bm.faces.layers.int.new('c'); uv = bm.loops.layers.uv.new('zone'); r = random.Random(seed); cs = [kb._paint_id(c) for c in cols]; v = [[bm.verts.new(p) for p in row] for row in rows]; at = {v[i][k]: uvs[i][k] for i in range(len(rows)) for k in range(len(rows[0]))}
+    for i in range(len(rows) - 1):
+        for k in range(len(rows[0]) - 1):
+            a, b, c, d = v[i][k], v[i][k + 1], v[i + 1][k + 1], v[i + 1][k]
+            for t in ((a, c, b), (a, d, c)) if (i + k) % 2 else ((a, d, b), (b, d, c)): f = bm.faces.new(t); f[lay] = r.choice(cs)
+    bm.normal_update()
+    if up is not None and sum(f.normal.dot(V(up)) * f.calc_area() for f in bm.faces) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    for f in bm.faces:
+        for l in f.loops: l[uv].uv = at[l.vert]
+    return Part(bm, None)
+
+
+WATERS = tuple(C(c, 'satin') for c in ('#35bdb9', '#45cbc3', '#2fb0b4'))
+def ribbon(line, w, z, cols=WATERS, seed=4, step=1.6):
+    """water that runs along a line; z(x, y): its level; uv: metres along it / 128, 0..1 across"""
+    r = random.Random(seed); n = len(line); rows = []
+    for i, p in enumerate(line): d = (line[min(n - 1, i + 1)] - line[max(0, i - 1)]).normalized(); s = V((-d.y, d.x)); rows.append([(p.x + s.x * w * k + r.uniform(-.2, .2) * (abs(k) < 1), p.y + s.y * w * k + r.uniform(-.2, .2) * (abs(k) < 1), z(p.x, p.y)) for k in (-1, -.35, .3, 1)])
+    return _sheet(rows, [[(i * step / 128, k / 3) for k in range(4)] for i in range(n)], cols, seed, (0, 0, 1))
+
+
+def pool(cx, cy, r, z, cols=WATERS, seed=4, n=18):
+    q = random.Random(seed); rows = [[(cx + sin(2 * pi * i / n) * r * k * q.uniform(.96, 1.04), cy + cos(2 * pi * i / n) * r * k * q.uniform(.96, 1.04), z) for i in range(n)] for k in (1, .55, .1)]
+    for row in rows: row.append(row[0])
+    return _sheet(rows, [[(.97 + i / n * .029, v) for i in range(n + 1)] for v in (0, .25, .5)], cols, seed, (0, 0, 1))
+
+
+def fall(x, y, z0, z1, w, turn, out=.8, cols=tuple(C(c, 'satin') for c in ('#45cbc3', '#7fe3d6', '#35bdb9')), seed=8, m=7):
+    """falling water (or ice) that looks to -Y before it is turned"""
+    r = random.Random(seed); rows = [[((k / 3 - .5) * w * (1 + .18 * i / m) + r.uniform(-.12, .12), -out * smooth(i / m * 3) - r.uniform(0, .35) * (k in (1, 2)) - i / m * .5, z0 + (z1 - z0) * i / m) for k in range(4)] for i in range(m + 1)]
+    return _sheet(rows, [[(.5 + i * abs(z1 - z0) / m / 200, k / 3) for k in range(4)] for i in range(m + 1)], cols, seed, (0, -1, 0)).rot(0, 0, turn).move(x, y, 0)
+
+
+def strokes(n, w, h, at, turn, col, seed=1):
+    """marks of a chisel on a rough face that looks to -Y"""
+    r = random.Random(seed); return join(*[box((.07, .10, r.uniform(.35, .7) * h), (0, 0, 0), .02, col=col).rot(0, r.uniform(18, 34), 0).move((i / (n - 1) - .5) * w + r.uniform(-.05, .05), 0, r.uniform(-.15, .15) * h) for i in range(n)]).rot(0, 0, turn).move(at)
+
+
+def rope(a, b, sag=1, r=.05, col='#7a5a44', n=5):
+    A, B = V(a), V(b); return tube([A.lerp(B, i / n) - V((0, 0, sag * 4 * (i / n) * (1 - i / n))) for i in range(n + 1)], r, 3, col, cap0=False, cap1=False)
+
+
+def pillar(seed, stone, dark, b1, b2, light, glow):
+    """one side of a gate: a crooked monolith with a glowing stone on top"""
+    A = [loft([R((0, 0, -1), 1.75, 1.55, col=dark), R((0, 0, .9), 1.6, 1.42, turn=3), R((0, 0, 1.0), 1.28, 1.12, col=stone, turn=3), R((.05, 0, 3.6), 1.12, 1.0, col=b1, turn=7, zig=.14), R((.06, 0, 4.3), 1.08, .96, col=light, turn=7, zig=.14), R((.16, 0, 6.6), .92, .82, turn=10), R((.18, 0, 6.7), 1.22, 1.08, col=b2, turn=10), R((.2, 0, 7.3), 1.12, 1.0, col=stone, turn=10), R((.24, 0, 7.9), .6, .54, turn=14)], 6, stone, flat=True, jit=.05, seed=seed),
+         crystal((.26, 0, 8.1), (.3, 0, 10.3), .52, 6, .45, .25, glow)]
+    for i, z in enumerate((1.5, 3.4, 5.0)): A += [plate([(-.12, 0), (.12, .1), (.16, .9), (0, 1.15), (-.16, .8)], .1, .03, glow).rot(-3).move(-.1 + .1 * i, -1.13 + .07 * i, z)]
+    return join(*A)
+
+
 # ------------------------------------------------------------------ a place: many parts, one shade
+DARK = (.30, .25, .46)
+def bake(parts, ghosts=(), reach=8, ao=.72, rays=28, opts={}, floor=None, hide=()):
+    """Shades parts {name: bmesh} together and makes objects of them. All faces of one colour that meet in a corner at less than about 45 degrees share one shade there: few numbers, small files.
+    The small differences between facets come from the shader (js/world/mats.js). opts: {name: dict(ao, reach, gain, fade)}; floor: a Terrain, what lies below it is thrown away; hide: names of objects that lose their buried faces."""
+    if floor:
+        rim = floor.rim; hf = np.vectorize(floor.h, otypes=[float])
+        for n in hide:
+            b = parts[n]; b.verts.index_update(); A = np.array([v.co for v in b.verts]); m = inside(rim, A[:, 0], A[:, 1]); low = np.zeros(len(A), bool)
+            if m.any(): X, Y = A[m, 0], A[m, 1]; low[m] = A[m, 2] < hf(X, Y) + floor.off(X, Y, 0) - .04
+            bmesh.ops.delete(b, geom=[f for f in b.faces if all(low[v.index] for v in f.verts)], context='FACES')
+    V3, F3 = [], []
+    for b in list(parts.values()) + list(ghosts):
+        bmesh.ops.triangulate(b, faces=b.faces, quad_method='SHORT_EDGE', ngon_method='EAR_CLIP'); bad = [f for f in b.faces if f.calc_area() < 1e-7]
+        if bad: bmesh.ops.delete(b, geom=bad, context='FACES')
+        b.verts.index_update(); b.normal_update(); k = len(V3); V3 += [v.co.copy() for v in b.verts]; F3 += [[k + v.index for v in f.verts] for f in b.faces]
+    tree = BVHTree.FromPolygons(V3, F3, all_triangles=True); out = []; dirs = []
+    for i in range(rays): u = (i + .5) / rays; r = math.sqrt(u); a = i * 2.39996; dirs.append(V((r * cos(a), r * sin(a), math.sqrt(1 - u))))
+    for name, bm in parts.items():
+        o = dict(ao=ao, reach=reach, gain=1, fade=None); o.update(opts.get(name, {})); lay = bm.faces.layers.int['c']; rc = o['reach']; memo = {}; sets = {}; gone = []; faces = []
+        for f in bm.faces:
+            n = f.normal; x = n.orthogonal().normalized(); y = n.cross(x); c = f.calc_center_median(); pid = f[lay]; glow = kb._PAINTS[pid][3] < .5; key = (round(n.x * 20), round(n.y * 20), round(n.z * 20), round(c.dot(n) * 4)); mine = []; shut = 0
+            def look(p):
+                occ = hit = 0
+                for d in dirs:
+                    h = tree.ray_cast(p, x * d.x + y * d.y + n * d.z, rc)
+                    if h[0] is not None: occ += 1 - h[3] / rc; hit += 1
+                return 1 - min(1, occ / rays * 1.6), hit == rays
+            for v in f.verts:
+                mk = (v.index, key); q = memo.get(mk)
+                if q is None: q = memo[mk] = look(v.co.lerp(c, min(.12, .25 / max(.01, (v.co - c).length))) + n * .012)
+                shut += q[1]; mine.append((v, q[0]))
+            if shut == 3 and name in hide and all(look(c.lerp(v.co, t) + n * .012)[1] for v in f.verts for t in (0, .5)): gone.append(f); continue
+            row = []
+            for v, q in mine:
+                G = sets.setdefault((v.index, pid), []); g = next((g for g in G if g[0].normalized().dot(n) > .7), None)
+                if not g: g = [V((0, 0, 0)), 0, 0]; G.append(g)
+                w = f.calc_area() ** .5; g[0] += n * w; g[1] += q * w; g[2] += w; row.append((g, v.co))
+            faces.append((row, kb._PAINTS[pid], glow))
+        if gone: bmesh.ops.delete(bm, geom=gone, context='FACES')
+        cols = []
+        for row, (r, g_, b_, k, z), glow in faces:
+            for g, co in row:
+                q3 = 1 if glow else 1 - o['ao'] * (1 - round(g[1] / g[2] * 30) / 30); q = [max(0, min(1, ch * o['gain'] * (DARK[i] + (1 - DARK[i]) * q3))) if not glow else ch for i, ch in enumerate((r, g_, b_))]
+                if o['fade'] and not glow: t = o['fade'](co); q = [q[i] + (t[1][i] - q[i]) * round(t[0] * 40) / 40 for i in range(3)]
+                cols.append((kb._lin(q[0]), kb._lin(q[1]), kb._lin(q[2]), k))
+        me = bpy.data.meshes.new(name); bm.to_mesh(me); [me.uv_layers.remove(u) for u in list(me.uv_layers) if u.name != 'zone' or not name.startswith('water')]; ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); me.color_attributes.active_color = ca; ca.data.foreach_set('color', [w for c in cols for w in c]); me.attributes.remove(me.attributes['c'])
+        ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob); out.append(ob); print(f'  {name}: {len(me.polygons)} triangles' + (f', {len(gone)} buried ones left out' if gone else ''))
+    return out
+
+
 class Place:
     """Collects parts per object. ghost(): only casts shade (things the game puts there itself)."""
 
-    def __init__(self): self.bm, self.g = {}, []; self.data = dict(solids=[], props={}, edge=[])
+    def __init__(self): self.bm, self.g, self.T = {}, [], None; self.data = dict(solids=[], props={}, edge=[])
 
     def add(self, part, obj='scenery'):
         b = self.bm.get(obj)
@@ -197,41 +316,64 @@ class Place:
         if model: self.ghost(model.copy().scale(s, s, s * sy).rot(0, 0, turn).move(x, y, z))
         if solid: self.circle(x, y, solid * s)
 
-    def build(self, reach=8, ao=.72, rays=32, vary=.03, light=.07, seed=3, opts={}):
-        """makes the objects; opts: {object name: dict(ao=, vary=, reach=)}"""
-        V3, F3 = [], []
-        for b in list(self.bm.values()) + [p.bm for p in self.g]:
-            bmesh.ops.triangulate(b, faces=b.faces, quad_method='SHORT_EDGE', ngon_method='EAR_CLIP'); b.verts.index_update(); k = len(V3); V3 += [v.co.copy() for v in b.verts]; F3 += [[k + v.index for v in f.verts] for f in b.faces]
-        tree = BVHTree.FromPolygons(V3, F3, all_triangles=True); rnd = random.Random(seed); out = []; dirs = []
-        for i in range(rays): u = (i + .5) / rays; r = math.sqrt(u); a = i * 2.39996; dirs.append(V((r * cos(a), r * sin(a), math.sqrt(1 - u))))
-        dark = (.30, .25, .46)
-        for name, bm in self.bm.items():
-            o_ = dict(ao=ao, vary=vary, reach=reach, light=light, fade=None); o_.update(opts.get(name, {})); bad = [f for f in bm.faces if f.calc_area() < 1e-7]
-            if bad: bmesh.ops.delete(bm, geom=bad, context='FACES_ONLY')
-            bm.normal_update(); lay = bm.faces.layers.int['c']; tone = {}; cols = []; rc = o_['reach']; memo = {}
-            for f in bm.faces:
-                n = f.normal; x = n.orthogonal().normalized(); y = n.cross(x); c = f.calc_center_median(); r, g, b, k, z = kb._PAINTS[f[lay]]; glow = k < .5
-                key = (round(n.x * 20), round(n.y * 20), round(n.z * 20), round(c.dot(n) * 4)); j = 1 if glow else tone.setdefault(key, 1 + rnd.uniform(-o_['vary'], o_['vary']))
-                for v in f.verts:
-                    s = 1
-                    if not glow and o_['ao'] > 0:
-                        mk = (v.index, key); s = memo.get(mk)
-                        if s is None:
-                            p = v.co.lerp(c, min(.12, .25 / max(.01, (v.co - c).length))) + n * .012; occ = 0
-                            for d in dirs:
-                                h = tree.ray_cast(p, x * d.x + y * d.y + n * d.z, rc)
-                                if h[0] is not None: occ += 1 - h[3] / rc
-                            s = memo[mk] = 1 - o_['ao'] * min(1, occ / rays * 1.6)
-                    up = 0 if glow else n.z; q = [max(0, min(1, ch * j * (1 + o_['light'] * up) * (dark[i] + (1 - dark[i]) * s))) for i, ch in enumerate((r, g, b))]
-                    if up < 0: q[2] = min(1, q[2] * (1 - o_['light'] * .5 * up))
-                    if o_['fade'] and not glow: t = o_['fade'](v.co); q = [q[i] + (t[1][i] - q[i]) * t[0] for i in range(3)]
-                    cols.append((kb._lin(q[0]), kb._lin(q[1]), kb._lin(q[2]), k))
-            me = bpy.data.meshes.new(name); bm.to_mesh(me); [me.uv_layers.remove(u) for u in list(me.uv_layers) if u.name != 'zone']; ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); me.color_attributes.active_color = ca; ca.data.foreach_set('color', [w for c in cols for w in c]); me.attributes.remove(me.attributes['c'])
-            o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); out.append(o); print(f'  {name}: {len(me.polygons)} triangles')
-        return out
+    def build(self, floor=None, hide=('scenery', 'skirt'), **k): return bake(self.bm, [p.bm for p in self.g], floor=floor, hide=[h for h in hide if h in self.bm], **k)
 
     def save(self, name, **more):
         """js/world/<name>.js: outlines, solids and where the props stand, measured from the middle of the region"""
         d = {**self.data, **more}; n = {k: len(v) // 6 for k, v in d['props'].items()}
         with open(os.path.join(WORLD, name + '.js'), 'w') as f: f.write(f'// Written by blender/world_{name}.py. props: x, y, z, turn, size, stretch; solids: x, z, r or x, z, half width, half depth, turn\nexport default ' + json.dumps(d, separators=(',', ':')) + ';\n')
         print('  props', n, 'solids', len(d['solids']))
+
+
+class Region(Place):
+    """What all regions share. ways: directions (degrees from north to the east) of the bridges, 48 m from the middle, with the height of the floor there."""
+
+    def __init__(self, seed, ways, r=46, dents=(), wob=(2.2, 1.0)):
+        super().__init__(); self.q = random.Random(seed); self.seed, self.ways, self.r, self.dents, self.wob, self.models = seed, ways, r, dents, wob, {}; self.dir = {a: V((sin(rad(a)), cos(rad(a)))) for a, _ in ways}
+
+    def edge(self, a):
+        """how far one can walk in a direction"""
+        a = (a + 180) % 360 - 180; r = self.r + self.wob[0] * n2(sin(rad(a)) * 3, cos(rad(a)) * 3, 1, self.seed) + self.wob[1] * n2(sin(rad(a)) * 9, cos(rad(a)) * 9, 1, self.seed + 2)
+        for c, w, d in self.dents: r -= d * math.exp(-(((a - c + 180) % 360 - 180) / w) ** 2)
+        for c, _ in self.ways: w = math.exp(-(((a - c + 180) % 360 - 180) / 7) ** 2); r = r * (1 - w) + 47 * w
+        return r
+
+    def level(self, x, y, h):
+        """a height that becomes flat where the bridges begin"""
+        for a, z in self.ways: w = flat((V((x, y)) - self.dir[a] * 48).length, 5, 16); h = h * (1 - w) + z * w
+        return h
+
+    def rim(self, wall=lambda a: False, n=132, lip=1.5, wide=3.5, jagged=.35):
+        out = []; self.wall = wall
+        for i in range(n):
+            a = i * 360 / n; g = [c for c, _ in self.ways if abs((a - c + 180) % 360 - 180) < 5.2]
+            if g: d = self.dir[g[0]]; out.append(d * 48.05 + V((d.y, -d.x)) * math.tan(rad((a - g[0] + 180) % 360 - 180)) * 48.05)
+            else: out.append(V(polar(a, self.edge(a) + (wide if wall(a) else lip + jagged * (1 if i % 2 else -1)))))
+        self.rim_ = out; self.data['edge'] = [round(v, 2) for a in range(0, 360, 4) for v in (lambda p: (p[0], -p[1]))(polar(a, self.edge(a)))]; return out
+
+    def free_way(self, a, w): return all(abs((a - c + 180) % 360 - 180) > w for c, _ in self.ways)
+
+    def model(self, name):
+        from world_props import LIB
+        return self.models.get(name) or self.models.setdefault(name, LIB[name]())
+
+    def stand(self, name, x, y, turn=None, s=1, sy=1, solid=0, sink=0, z=None):
+        self.prop(name, x, y, (self.T.z(x, y) if z is None else z) - sink, self.q.uniform(0, 360) if turn is None else turn, s, sy, self.model(name), solid)
+        if solid and z is None: self.T.around(x, y, solid * s)
+
+    def taken(self, x, y, m=.25): return any(math.hypot(x - s[0], -y - s[1]) < (s[2] if len(s) == 3 else max(s[2], s[3])) + m for s in self.data['solids'])
+
+    def scatter(self, n, want, pick, avoid=(), gap=.35, tries=7000):
+        """small things: want(x, y, near) -> 0..1 how much is wanted there (near: 0..1 close to the edge or to something that stands there), pick(random, x, y, edge distance) -> name"""
+        q = self.q; k = 0
+        for _ in range(tries):
+            a, d = q.uniform(0, 360), math.sqrt(q.random()) * 52; x, y = polar(a, d); e = self.edge(a) - d; near = max(0, 1 - abs(e) / 7, .9 if any(math.hypot(x - s[0], -y - s[1]) < s[2] + 1.6 for s in self.data['solids'] if len(s) == 3) else 0); X, Y = np.array([x]), np.array([y])
+            if q.random() > want(x, y, near) or not inside(self.rim_, X, Y)[0] or dist(self.rim_, X, Y)[0] < .5 or self.taken(x, y) or any(inside(p, X, Y)[0] or dist(p, X, Y)[0] < gap for p in avoid): continue
+            self.prop(pick(q, x, y, e), x, y, self.T.z(x, y), q.uniform(0, 360), q.uniform(.8, 1.35), q.uniform(.85, 1.25)); k += 1
+            if k >= n: break
+        return k
+
+    def gate(self, a, part, z=0, r=1.75):
+        """two pillars at a way"""
+        d = self.dir[a]; side = V((d.y, -d.x))
+        for s in (-1, 1): p = d * 47.2 + side * s * 5.6; self.add(part(s).scale(-s, 1, 1).rot(0, 0, -a + s * 14).move(p.x, p.y, z)); self.circle(p.x, p.y, r)

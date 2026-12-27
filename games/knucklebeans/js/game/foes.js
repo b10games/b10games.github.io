@@ -8,7 +8,7 @@ import { propOf } from './helpers.js';
 
 const V3 = THREE.Vector3, out = { x: 0, z: 0 }, CELL = 3;
 export const FOES = {};                 // all enemy files that are loaded
-export const FOE_IDS = ['chipper', 'burrgle', 'beakon', 'grumpstump', 'scuttler', 'sandfin', 'totemite', 'pricklefist', 'glazewing', 'glassknight', 'fusewick', 'frostweaver', 'chiselguard', 'sandclock'];
+export const FOE_IDS = ['chipper', 'burrgle', 'beakon', 'grumpstump', 'scuttler', 'sandfin', 'totemite', 'pricklefist', 'glazewing', 'glassknight', 'fusewick', 'frostweaver', 'chiselguard', 'sandclock', 'totemask'];
 export async function loadFoe(id) {
   if (FOES[id]) return FOES[id]; try { const [m] = await Promise.all([import('./foes/' + id + '.js'), assets.load('f_' + id)]); FOES[id] = m.default; return m.default; } catch (e) { console.warn('enemy', id, String(e).slice(0, 160)); return null; }
 }
@@ -26,7 +26,7 @@ export class Foes {
   make(type, id, x, z, o = {}) {
     const D = FOES[type], s = (o.scale || D.scale || 1) * (o.champ ? 1.6 : 1), max = o.hp || Math.round(D.hp * this.run.hpK * (o.champ ? 11 : 1) * (o.scale && o.scale < 1 ? o.scale : 1)), y = this.run.ground(x, z);
     const f = { id, type, def: D, pos: new V3(x, y, z), yaw: Math.random() * TAU, y0: y, vx: 0, vz: 0, wx: 0, wz: 0, kx: 0, kz: 0, vy: 0, air: false, hp: max, max, r: D.r * s, h: D.h * s, scale: s, mass: D.mass * (o.champ ? 4 : 1) * s, champ: o.champ || null, small: !!(o.scale && o.scale < 1), big: D.size === 'l' || !!o.champ, boss: false, dead: false, st: 'spawn', t: 0, d: {}, cds: {}, move: null, haste: o.champ === 'haste' ? 1.45 : 1, stunT: 0, slowT: 0, slowK: 1, burn: 0, burnT: 0, burnD: 0, cold: 0, iceT: 0, shock: 0, weakT: 0, weakX: 1, guard: 0, guardT: 0, flash: 0, stop: 0, burst: 0, burstYaw: 0, force: 0, status: 0, clip: null, ct: 0, loop: true, cs: 1, clip0: null, t0: 0, loop0: true, mix: 0, fade: .1, squash: 0, sqv: 0, clipName: '', shieldHp: o.champ === 'shield' ? max * .5 : 0, spread: Math.random() };
-    this.list.push(f); this.ids.set(id, f); this.crowd(type); const C = this.crowds[type]; this.clip(f, C.clip('spawn') ? 'spawn' : 'idle', { loop: !C.clip('spawn') }); this.run.fx.ring({ at: f.pos, r: f.r * 2.2, color: o.champ ? '#ffd23f' : D.colors[0], life: .45, kind: 'dust' }); this.run.fx.puff({ at: f.pos, n: 5, color: '#cdb893', size: .22, life: .5, up: 1.6, spread: f.r }); this.run.sfx('e_spawn', { at: f.pos, vol: .35 });
+    this.list.push(f); this.ids.set(id, f); this.crowd(type); const C = this.crowds[type], own = C.clip('spawn'); f.own = !!own; f.born = own ? own.dur : .62; this.clip(f, own ? 'spawn' : 'idle', { loop: !own }); this.run.fx.ring({ at: f.pos, r: f.r * 2.2, color: o.champ ? '#ffd23f' : D.colors[0], life: .45, kind: 'dust' }); this.run.fx.puff({ at: f.pos, n: 5, color: '#cdb893', size: .22, life: .5, up: 1.6, spread: f.r }); this.run.sfx('e_spawn', { at: f.pos, vol: .35 });
     if (o.champ) { const k = propOf('crown'); if (k) { f.crown = k; k.scale.setScalar(.8 + f.r * .5); this.run.scene.add(k); } } return f;
   }
   clip(f, name, { loop = true, fade = .12, speed = 1, again = false } = {}) {
@@ -52,7 +52,7 @@ export class Foes {
     if (f.burnT > 0) { f.burnT -= dt; if (host && (f.burnN = (f.burnN ?? .5) - dt) <= 0) { f.burnN = .5; this.apply(f, { dmg: f.burnD * .5, by: f.burnBy, dot: 'fire' }); if (f.dead) return; } } if (f.cold > 0 && f.iceT <= 0) f.cold = Math.max(0, f.cold - dt * .12); if (f.burn > 0 && f.burnT <= 0) f.burn = Math.max(0, f.burn - dt * .15); if (f.shock > 0) f.shock = Math.max(0, f.shock - dt * .2); if (f.shockT > 0) f.shockT -= dt; if (f.weakT > 0) f.weakT -= dt; if (f.guardT > 0) f.guardT -= dt; if (f.iceT > 0 && (f.iceT -= dt) <= 0) f.cold = 0;
     if (host || !run.net.active) f.status = f.iceT > 0 ? 3 : f.shockT > 0 ? 4 : f.burnT > 0 ? 1 : f.cold > .15 || f.slowT > 0 ? 2 : 0;
     if (f.champ) this.#champ(f, dt, host);
-    if (f.st === 'spawn') { if (f.t > .62) { f.st = 'idle'; f.t = 0; } }
+    if (f.st === 'spawn') { if (f.t > f.born) { f.st = 'idle'; f.t = 0; } }
     else if (f.stunT > 0) { f.stunT -= dt; if (f.stunT <= 0) { f.st = 'idle'; f.t = 0; } }
     else if (!frozen) {
       if (f.move) { const M = f.move; if (host && M.def.turn && f.target && !f.target.dead) H.face(f, f.target, 9 * M.def.turn, k); if (!M.step(k)) { f.move = null; f.st = 'idle'; f.t = 0; f.wx = f.wz = 0; } }
@@ -97,7 +97,7 @@ export class Foes {
     if (f.hp <= 0) this.kill(f, h);
   }
   slow(f, k, s) { if (f.boss) k = 1 - (1 - k) * .4; if (k < f.slowK || f.slowT < .1) f.slowK = k; f.slowT = Math.max(f.slowT, s); }
-  kill(f, h) { if (f.dead) return; const y = h.kx || h.kz ? Math.atan2(h.kx, h.kz) : f.yaw + Math.PI, q = clamp(Math.hypot(h.kx || 0, h.kz || 0) * .9 + 2.5, 3, 13); this.run.tell({ t: 'kl', i: f.id, b: h.by ?? null, y: round(y), q: round(q) }); this.fall(f, h.by, y, q); this.run.onKill(f, h.by); }
+  kill(f, h) { if (f.dead) return; const y = h.kx || h.kz ? Math.atan2(h.kx, h.kz) : f.yaw + Math.PI, q = clamp(Math.hypot(h.kx || 0, h.kz || 0) * .9 + 2.5, 3, 13); this.run.tell({ t: 'kl', i: f.id, b: h.by ?? null, y: round(y), q: round(q) }); this.fall(f, h.by, y, q); if (f.def.onDeath) call(f.def.onDeath, f, this.H); this.run.onKill(f, h.by); }
   /** every machine: it bursts into its own faces */
   fall(f, by, yaw, force) {
     f.dead = true; f.hp = 0; this.halt(f); f.burst = .001; f.burstYaw = yaw; f.force = force; f.flash = .7; f.kx = f.kz = 0; const at = f.pos.clone(); at.y += f.h * .5; if (f.crown) { f.crown.removeFromParent(); f.crown = null; } f.aura?.stop?.(); const n = this.run.killsNow = (this.run.killsNow || 0) + 1;
@@ -112,7 +112,7 @@ export class Foes {
   // ---------- draw ----------
   draw(cam) {
     for (const k in this.crowds) this.crowds[k].begin(); const c = cam.position;
-    for (const f of this.list) { if (f.boss || Math.abs(f.pos.x - c.x) + Math.abs(f.pos.z - c.z) > 150) continue; const s = f.st === 'spawn' ? grow(f.t / .5) : 1, d = VIEW; d.x = f.pos.x; d.y = f.pos.y + (f.st === 'spawn' ? -(1 - Math.min(1, f.t / .35)) * f.h * .5 : 0); d.z = f.pos.z; d.yaw = f.yaw; d.scale = f.scale * s; d.clip = f.clip; d.t = f.ct; d.loop = f.loop; d.clip0 = f.clip0; d.t0 = f.t0; d.loop0 = f.loop0; d.mix = f.mix; d.flash = f.flash; d.burst = f.burst; d.burstYaw = f.burstYaw; d.force = f.force; d.status = f.status; d.gold = f.champ ? 1 : 0; d.h = f.h; d.squash = f.squash; this.crowds[f.type].add(d); }
+    for (const f of this.list) { if (f.boss || Math.abs(f.pos.x - c.x) + Math.abs(f.pos.z - c.z) > 150) continue; const rise = f.st === 'spawn' && !f.own, s = rise ? grow(f.t / .5) : 1, d = VIEW; d.x = f.pos.x; d.y = f.pos.y + (rise ? -(1 - Math.min(1, f.t / .35)) * f.h * .5 : 0); d.z = f.pos.z; d.yaw = f.yaw; d.scale = f.scale * s; d.clip = f.clip; d.t = f.ct; d.loop = f.loop; d.clip0 = f.clip0; d.t0 = f.t0; d.loop0 = f.loop0; d.mix = f.mix; d.flash = f.flash; d.burst = f.burst; d.burstYaw = f.burstYaw; d.force = f.force; d.status = f.status; d.gold = f.champ ? 1 : 0; d.h = f.h; d.squash = f.squash; this.crowds[f.type].add(d); }
     for (const k in this.crowds) this.crowds[k].end();
   }
   clear() { for (const f of this.list) { this.halt(f); f.crown?.removeFromParent(); f.aura?.stop?.(); f.gone?.(); } this.list.length = 0; this.ids.clear(); this.grid.clear(); }

@@ -5,7 +5,7 @@ export default {
   colors: ['#ff6540', '#ffe0a6', '#38264f'],
   sfx: { hurt: 'hit_wood', die: 'shatter_s' },
   attacks: {
-    hop: { clip: 'attack', dur: 1.3, range: 2.7, cd: 1.5, turn: .15, at: [
+    hop: { clip: 'attack', dur: 1.3, range: 2.7, cd: 1.5, aim: .3, at: [
       [.02, a => a.warn({ circle: .85, ahead: 2.2 }, .5)],
       [.36, a => { a.jump(1.65, .5, .16); a.sfx('e_nip'); }],
       [.52, a => { a.hurt({ circle: .85, ahead: .55 }, 7, { kb: 3 }); a.fx.puff({ at: a.pt(.6, 0, .1), n: 5, color: DUST, size: .16, life: .45, up: 1.4, spread: .5 }); }],

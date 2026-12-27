@@ -14,7 +14,7 @@ await assets.load('bean'); const rig = assets.rigged('bean', facet({ tints: { 1:
 const mix = new THREE.AnimationMixer(bean); if (rig.clips.idle) mix.clipAction(rig.clips.idle).play();
 /** o: { at: [x, z] (local to the region), yaw (degrees, 0 = towards +z, 180 = north), back 8, up 5, look (height aimed at) } or { eye: [..], aim: [..], fov }. t: seconds of life before the picture */
 window.view = (o, t = .5) => {
-  const r = W.regions[o.r ?? W.region]; if (o.r !== undefined && o.r !== W.region) { W.setRegion(o.r); W.mood(o.r); }
+  const r = W.regions[o.r ?? W.region]; if (o.r !== undefined && o.r !== W.region) { W.setRegion(o.r); W.mood(o.r); W.sky.t = o.r; }
   E.camera.fov = o.fov || 58; E.camera.updateProjectionMatrix(); bean.visible = o.bean !== false;
   const at = o.at || [0, 0], x = r.center.x + at[0], z = r.center.z + at[1], p = new THREE.Vector3(x, 0, z); if (!o.free) W.push(p, .5); p.y = W.groundY(p.x, p.z); const yaw = (o.yaw ?? 180) * Math.PI / 180; bean.position.copy(p); bean.rotation.y = yaw + (o.turn || 0); mix.update(.4); E.focus.copy(p);
   if (o.eye) { E.camera.position.set(o.eye[0] + r.center.x, o.eye[1] + r.center.y, o.eye[2] + r.center.z); E.camera.lookAt(o.aim[0] + r.center.x, o.aim[1] + r.center.y, o.aim[2] + r.center.z); if (o.sun) E.focus.copy(r.center); }

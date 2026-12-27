@@ -40,7 +40,7 @@ P.data['edge'] = [round(v, 2) for a in range(0, 360, 4) for v in (lambda p: (p[0
 T = Terrain(RIM, height, TURF, .2, 4.6, 4)
 for pts, amp, c in (((( -30, -24), (-14, -27), (-9, -36), (-20, -44), (-36, -36)), .55, 0), (((14, -24), (30, -27), (42, -30), (36, -40), (20, -44), (9, -34)), .55, 0), (((-44, -4), (-32, 4), (-27, -6), (-34, -17), (-45, -14)), .55, 0),
                     (((26, 2), (36, 12), (45, 8), (46, -8), (34, -13), (24, -8)), .55, 0), (((-14, 33), (0, 34), (4, 42), (-8, 46), (-20, 40)), .5, 0), (((27, 34), (36, 30), (34, 40), (26, 43)), .5, 0)):
-    T.layer(jag(curve(pts, 2.6, True), amp, int(pts[0][0]) + 99), '#86cb63', .2)
+    T.layer(jag(curve(pts, 2.6, True), amp, int(pts[0][0]) + 99), '#98c878', .2)
 way = [curve(p, 2.2) for p in ([(-5, -52), (-3, -38), (-5.5, -27), (-2, -13), (1, -4)], [(9, 25), (10, 34), (13.6, 41), (17.2, 51)], [(-13, 13), (-25, 11), (-33, 8.5)])]
 for l, w, s in zip(way, (4.4, 4.6, 2.8), (3, 5, 9)): T.layer(strip(l, w, .34, s), PATH, .02, .24, SOIL)
 T.layer(strip(BROOK, lambda t: 4.6 + .7 * sin(t * 19), .28, 21), '#4fae9f', -.55, .75, PATH_D)
@@ -67,7 +67,7 @@ def strata(k):
     return A if k % 2 else B
 
 
-CAP = dict(col='#86cb63', side='#58a95a', h=.75, out=.35, teeth=.34, dome=.25); tops = []
+CAP = dict(col='#98c878', side='#58a95a', h=.75, out=.35, teeth=.34, dome=.25); tops = []
 a = -110
 while a < 102:
     if GAP[0] - 3 < a < GAP[1] + 5: a = GAP[1] + 5
@@ -190,7 +190,7 @@ def crossing():
             if big: A += [gem(.26, .5, 6, (s * 1.95, u * 4.5, z + h + .32), CORAL)]
         for i in range(4):
             a, b = (i / 4) * 2 - 1, ((i + 1) / 4) * 2 - 1; za, zb = .62 * (1 - a * a), .62 * (1 - b * b); l = 2.25; A += [box((.24, l * .98, .2), (0, 0, 0), .05, jit=.015, seed=i, col=ROSE).rot(math.degrees(math.atan2(zb - za, l)), 0, 0).move(s * 1.95, (a + b) / 2 * 4.5, (za + zb) / 2 + .66)]
-    A += [loft([R((0, u * 4.4, -.85), .0) if False else R((x, u * 1.9, -1.1), .5, .7, sq=4), R((x, u * 1.7, .35), .42, .55, sq=4)], 6, CREAM_D) for x in (-1.1, 1.1) for u in (-1, 1)]
+    A += [loft([R((x, u * 1.9, -1.1), .5, .7, sq=4), R((x, u * 1.7, .35), .42, .55, sq=4)], 6, CREAM_D) for x in (-1.1, 1.1) for u in (-1, 1)]
     return join(*A), join(*F)
 
 
@@ -276,5 +276,5 @@ for k in range(6000):       # grass grows at the borders and around things, the 
 P.add(T.build(), 'ground')
 P.data.update(boss=[bx, -by], entry=[ENTRY.x, -ENTRY.y])
 mist = lambda co: (smooth((-4 - co.z) / 26) * .85, (.80, .88, .93))
-obs = P.build(reach=7.5, opts={'ground': dict(ao=.62, vary=.022, light=.0), 'water': dict(ao=.25, vary=.05), 'skirt': dict(fade=mist, ao=.5)}) + S.build(reach=2, ao=.4)
+P.build(T, reach=7.5, opts={'ground': dict(ao=.62, gain=.935), 'water': dict(ao=.25), 'skirt': dict(fade=mist, ao=.5)}); S.build(reach=2, ao=.4)
 P.save('dawn'); export('world_dawn')

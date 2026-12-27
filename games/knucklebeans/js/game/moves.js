@@ -107,6 +107,8 @@ export class FoeCtx extends Ctx {
   dash(m, s = .15, dir) { const y = dir ?? this.f.yaw; this.f.dash = { vx: Math.sin(y) * m / s, vz: Math.cos(y) * m / s, t: s }; }
   jump(m, h, s = .5, dir) { const y = dir ?? this.f.yaw; this.f.dash = { vx: Math.sin(y) * m / s, vz: Math.cos(y) * m / s, t: s }; this.f.hop = { h, t: 0, s }; }
   zone(o) { return this.run.zone(this.f, o); }
+  /** another clip in the middle of an attack */
+  clip(name, o) { if (this.f.boss) this.f.clip(name, o); else this.run.foes.clip(this.f, name, { again: true, ...o }); }
   summon(type, n = 1, r = 3, o) { if (this.host) this.run.foes.summon(this.f, type, n, r, o); }
   guard(deg, s) { this.f.guard = deg; this.f.guardT = s; }
   shake(s, sec) { this.run.shakeAt(this.f.pos, s, sec); }

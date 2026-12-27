@@ -80,16 +80,91 @@ def reed():
     return join(*P)
 
 
+# ------------------------------------------------------------------ Amber Gorge
+SAND, TER, TER_D, MAR, CRE, ORA = '#e0a868', '#b9512f', '#94402f', '#7a2e3b', '#f8dca6', '#dd7a3d'
+TL, TL_L, TL_D, CYAN, DEAD = '#2fa79a', '#55c7b0', '#1f7a78', C('#3df0e6', 'soft'), '#f0e4d2'
+
+
+def rib(path, r, n=10, col=TL, light=TL_L):
+    """a cactus limb: ridges and grooves"""
+    p = loft([R(q, k, turn=5 * i, shape=[1.12, .86]) for i, (q, k) in enumerate(zip(path, r))], n, col); p.bm.normal_update(); return p
+
+
+def cactus(kind):
+    if kind == 'a':       # the tall one with arms
+        P = [rib([(0, 0, -.3), (.02, 0, .6), (-.03, .02, 1.9), (.05, 0, 3.0), (.06, 0, 3.6), (.06, 0, 3.85)], [.34, .44, .47, .44, .3, .08])]
+        P += [rib([(.25, 0, 1.3), (.75, -.05, 1.35), (.98, -.05, 1.75), (1.0, -.05, 2.5), (1.0, -.05, 2.75)], [.2, .25, .28, .25, .07], 8), rib([(-.25, .05, 1.8), (-.7, .1, 1.85), (-.88, .1, 2.2), (-.9, .1, 2.75), (-.9, .1, 2.95)], [.18, .22, .24, .2, .06], 8)]
+        for x, y, z, r in ((.06, 0, 3.85, .3), (1.0, -.05, 2.75, .22)): P.append(loft([R((x, y, z - .06), .04), R((x, y, z + .14), r, shape=[1.2, .55] * 5), R((x, y, z + .10), r * .4, col='#ffe27a'), R((x, y, z + .2), 0)], 10, '#ff7a6b', flat=True))
+        return join(*P)
+    P = []; r = random.Random(3); n = 9          # a rosette of thick cut blades
+    for i in range(n + 5):
+        a = i * 2.39996; k = i / (n + 4); l = 1.25 - .55 * k; t = V((cos(a) * l * (1 - k * .62), sin(a) * l * (1 - k * .62), .30 + .95 * k)); P.append(spike((cos(a) * .12, sin(a) * .12, .02), t, .24, 4, (cos(a) * .12, sin(a) * .12, -.10), 3, TL if i % 2 else TL_L, C('#ff8a5c'), .78, .03, .42, full=.55))
+    return join(*P)
+
+
+def dead(kind):
+    d = '#cdbba8'
+    if kind == 'a':
+        P = [loft([R((0, 0, -.3), .5, .44, col=d), R((.03, 0, .3), .3, .27, turn=12), R((.22, .03, 1.4), .24, .22, col=DEAD, turn=25), R((.05, .1, 2.6), .2, .18, turn=40), R((-.35, .12, 3.7), .13, .12, turn=55), R((-.45, .05, 4.9), 0)], 6, DEAD)]
+        P += [tube([(.18, .05, 1.5), (.9, -.15, 2.3), (1.25, -.2, 3.2), (1.75, -.25, 3.9)], [.16, .12, .08, .01], 5, DEAD), tube([(.95, -.15, 2.4), (1.6, .1, 2.6), (2.15, .15, 3.05)], [.09, .06, .01], 4, DEAD), tube([(.0, .1, 2.7), (-.75, .35, 3.1), (-1.35, .4, 3.0), (-1.75, .5, 3.4)], [.13, .09, .06, .01], 5, DEAD), tube([(-.3, .1, 3.6), (.2, -.2, 4.2), (.35, -.3, 4.8)], [.09, .06, .01], 4, DEAD)]
+        return join(*P, *[spike((0, 0, .2), (cos(a) * .95, sin(a) * .95, -.08), .15, 4, col=d) for a in (.4, 2.3, 4.4)])
+    return join(loft([R((-1.6, 0, .25), .38, .36, col=d), R((-.7, .06, .3), .3, .28, turn=15), R((.7, -.05, .42), .22, .2, col=DEAD, turn=30), R((1.7, .1, .8), .13, .12, turn=45), R((2.4, .0, 1.35), 0)], 6, DEAD, side=(0, 0, 1)), tube([(.4, 0, .45), (.8, .5, .95), (.9, .8, 1.6)], [.13, .08, .01], 5, DEAD), tube([(1.2, 0, .6), (1.5, -.5, 1.0), (1.9, -.8, 1.15)], [.1, .06, .01], 4, DEAD), *[spike((-1.5, 0, .25), (-1.95, sin(a) * .8, .3 + cos(a) * .7), .13, 4, col=d) for a in (.2, 1.5, 2.8, 4.6)])
+
+
+STRATA = [(-9, MAR), (.55, TER_D), (1.35, TER), (2.3, CRE), (2.65, ORA), (4.0, TER)]
+def rock(kind):
+    if kind == 'a': return join(bands(boulder((2.9, 2.3, 2.5), 31, TER, n=22), [(-9, MAR), (.45, TER), (1.05, CRE), (1.28, ORA)]), bands(boulder((1.3, 1.1, 1.0), 8, TER), [(-9, TER_D), (.4, ORA)]).move(1.5, -.75, 0))
+    if kind == 'b': return bands(boulder((1.0, .8, .75), 12, TER, n=14), [(-9, TER_D), (.3, ORA)])
+    P = []; z = -.1; q = random.Random(6)          # balanced stones
+    for i, (w, h, c) in enumerate(((2.0, 1.15, MAR), (1.35, .75, CRE), (1.65, .95, TER), (.95, .6, ORA))): P.append(chunk((w, w * .85, h), 16, 40 + i, c, boxy=.6).rot(q.uniform(-7, 7), q.uniform(-7, 7), i * 50).move(q.uniform(-.12, .12), q.uniform(-.12, .12), z + h / 2)); z += h * .86
+    return join(*P)
+
+
+def gems(kind, main, light, dark, big=2.4):
+    """a cluster of crystals out of a dark stone"""
+    r = random.Random(len(kind) * 7 + ord(kind[-1])); P = [boulder((1.5, 1.2, .7), 5, dark, n=14)]
+    for i, (a, t, h, w) in enumerate(((0, 6, 1, .34), (60, 26, .72, .27), (150, 30, .6, .24), (230, 24, .8, .28), (310, 34, .5, .2), (20, 48, .38, .16), (190, 52, .34, .15))[:7 if kind == 'a' else 4]):
+        d = V((sin(rad(t)) * cos(rad(a)), sin(rad(t)) * sin(rad(a)), cos(rad(t)))); b = V((cos(rad(a)), sin(rad(a)), 0)) * t * .009; P.append(crystal(b - d * .2, b + d * h * big, w * big / 2.4, 6, .66, .7, light if i % 3 == 1 else main, 3 + i))
+    return join(*P)
+
+
+def mask(k, w, h, c, e):
+    """one carved face of a totem. c: main, second, light; e: colour of the eyes"""
+    a, b, l = c; d = w * .82; P = [box((w, d, h), (0, 0, h / 2), .12, (.94, .94), .03, k, a), box((w * 1.1, d * 1.08, .14), (0, 0, .05), .04, col=b, seed=k)]; y = -d / 2
+    if k == 0:    # the angry one: heavy brows, beak
+        for s in (-1, 1): P += [box((w * .46, .22, h * .17), (0, 0, 0), .04, col=l).rot(0, s * 17, 0).move(s * w * .24, y - .05, h * .74), box((w * .24, .1, h * .15), (0, 0, 0), .03, col=e).rot(0, s * 10, 0).move(s * w * .25, y - .02, h * .57), plate([(0, 0), (.75, .18), (1.15, .62), (.62, .52), (.78, .92), (.12, .62)], .16, .05, b, l).scale(s, 1, 1).move(s * w * .45, 0, h * .3)]
+        P += [spike((0, y + .05, h * .6), (0, y - .5, h * .28), .2, 4, col=l, segs=2), box((w * .5, .1, h * .10), (0, y - .02, h * .15), .03, col=INK)]
+    elif k == 1:  # the big mouth
+        for s in (-1, 1): P += [box((w * .28, .12, h * .20), (0, 0, 0), .04, col=INK).move(s * w * .25, y - .01, h * .72), box((w * .13, .1, h * .10), (0, 0, 0), .02, col=e).move(s * w * .24, y - .06, h * .72)]
+        P += [plate([(-w * .4, h * .46), (w * .4, h * .46), (w * .33, h * .12), (-w * .33, h * .12)], .16, .05, INK, l).move(0, y, 0)] + [spike((x * w, y - .07, h * .47), (x * w, y - .1, h * .29), .075, 4, col=l, segs=1) for x in (-.27, -.09, .09, .27)] + [box((w * .16, .24, h * .16), (0, y - .06, h * .57), .04, col=b)]
+        P += [plate([(0, 0), (.5, -.1), (.42, .55), (0, .7)], .3, .07, b).scale(s, 1, 1).move(s * w * .48, 0, h * .25) for s in (-1, 1)]
+    else:         # the calm one: closed eyes, a sun on its forehead
+        for s in (-1, 1): P += [box((w * .34, .12, h * .07), (0, 0, 0), .02, col=INK).rot(0, s * -8, 0).move(s * w * .25, y - .01, h * .52), box((w * .38, .16, h * .08), (0, 0, 0), .03, col=l).rot(0, s * -8, 0).move(s * w * .25, y - .02, h * .63)]
+        P += [plate([(cos(pi * i / 7) * (.36 if i % 2 else .20), sin(pi * i / 7) * (.36 if i % 2 else .20)) for i in range(14)], .12, .03, e).move(0, y - .04, h * .84), box((w * .15, .22, h * .30), (0, y - .06, h * .42), .04, (.6, 1), col=b), box((w * .30, .1, h * .07), (0, y - .02, h * .17), .02, col=l)]
+    zz = [(-.46, .30), (-.23, .56), (0, .30), (.23, .56), (.46, .30)]; P.append(plate([(x * w, z * h) for x, z in zz] + [(x * w, (z + .20) * h) for x, z in reversed(zz)], .1, .02, (l, l, b)[k]).move(0, d / 2 + .01, 0))
+    return join(*P)
+
+
+def totem(kind):
+    G = C(GOLD, 'gold'); X = dict(a=((TL, MAR, CRE), 0, 1.5, (CRE, TER, TL), 1, 1.35, (ORA, TL_D, CRE), 2, 1.2), b=((MAR, ORA, CRE), 1, 1.55, (TL, CRE, ORA), 2, 1.4, (CRE, MAR, TER), 0, 1.25), c=((CRE, TL, MAR), 2, 1.5, (ORA, MAR, CRE), 0, 1.4))[kind]
+    P = [loft([R((0, 0, -.5), 1.0, sq=4), R((0, 0, .32), .92, sq=4, turn=4), R((0, 0, .4), .74, sq=4, turn=4)], 6, TER_D, flat=True)]; z = .35; r = random.Random(ord(kind))
+    for i in range(0, len(X), 3): h = X[i + 2]; P.append(mask(X[i + 1], 1.42 - .1 * i / 3, h, X[i], CYAN if i == 0 else G).rot(r.uniform(-3, 3), r.uniform(-3, 3), r.uniform(-9, 9)).move(0, 0, z)); z += h + .03
+    P += [loft([R((0, 0, z), .55, sq=3), R((0, 0, z + .18), .62, sq=3, turn=8), R((0, 0, z + .3), .3, sq=3)], 6, MAR, flat=True)] + ([spike((0, .1, z + .1), (sin(rad(a)) * 1.0, .15, z + .1 + cos(rad(a)) * 1.25), .2, 4, col=c, segs=2, flat=.4, full=.6) for a, c in ((-58, TL), (-28, CRE), (0, ORA), (28, CRE), (58, TL))] if kind != 'c' else [crystal((0, 0, z + .2), (.05, 0, z + 1.2), .26, 6, .5, .4, CYAN)])
+    return join(*P)
+
+
 LIB = {
     'blossom_a': lambda: blossom('a'), 'blossom_b': lambda: blossom('b'), 'blossom_c': lambda: blossom('c'), 'bush_a': lambda: bush('a'), 'bush_b': lambda: bush('b'),
     'grass_a': lambda: tuft(1, ['#5fb257', '#7cc65c'], 6), 'grass_b': lambda: tuft(2, ['#93cf5a', '#b3dc66'], 5, .42), 'reed': reed,
     'flower_a': lambda: flower(1, '#fff3e2'), 'flower_b': lambda: flower(2, CORAL), 'flower_c': lambda: flower(4, '#ffd25e', '#ff8a5c'),
+    'cactus_a': lambda: cactus('a'), 'cactus_b': lambda: cactus('b'), 'dead_a': lambda: dead('a'), 'dead_b': lambda: dead('b'), 'rock_a': lambda: rock('a'), 'rock_b': lambda: rock('b'), 'rock_c': lambda: rock('c'),
+    'cyan_a': lambda: gems('a', C('#35d6d6', 'gem'), CYAN, TER_D), 'cyan_b': lambda: gems('b', C('#35d6d6', 'gem'), CYAN, TER_D, 1.2), 'tuft_a': lambda: tuft(7, ['#d6a24c', '#efc873'], 6, .5, .6), 'tuft_b': lambda: tuft(9, ['#c98a4a', '#e2b264'], 5, .34, .8),
+    'totem_a': lambda: totem('a'), 'totem_b': lambda: totem('b'), 'totem_c': lambda: totem('c'),
     'stone_a': lambda: stone('a'), 'stone_b': lambda: stone('b'), 'stone_c': lambda: stone('c'),
 }
-NOGROUND = ('grass', 'flower', 'reed')
+NOGROUND = ('grass', 'flower', 'reed', 'tuft')
 
 if __name__ == '__main__':
-    only = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     for name, fn in LIB.items():
-        m = Model(name); m.add(fn()); soft = name.startswith(NOGROUND); m.build(ao=.45 if soft else .62, reach=None if not soft else .3, rays=24, vary=.05 if soft else .035)
+        soft = name.startswith(NOGROUND); g = bmesh.new(); bmesh.ops.create_grid(g, x_segments=1, y_segments=1, size=60); bake({name: fn().bm}, [] if soft else [g], ao=.45 if soft else .62, reach=.3 if soft else 2.2, rays=24)
     export('world_props')

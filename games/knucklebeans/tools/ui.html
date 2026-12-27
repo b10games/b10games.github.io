@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Knucklebeans interface test</title>
+<!-- Every screen of the interface with made-up data: open tools/ui.html?s=lobby (names: tools/uimock.mjs). Pictures: node tools/uishot.mjs -->
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#8fd0f7}#bg{position:fixed;inset:0;background:linear-gradient(#5fb0ee,#ffe3c4 58%,#79cf6b 58%,#3fae86) 50%/cover}#pick{position:fixed;left:50%;bottom:2px;transform:translateX(-50%);z-index:99;font:12px sans-serif;opacity:.6}</style>
+<div id="bg"></div>
+<script type="module">
+import { UI } from '../js/ui/ui.js'; import { makeApp, SCENES } from './uimock.mjs';
+const bg = n => { const u = window.KB_BG?.[n]; document.getElementById('bg').style.backgroundImage = u ? `url(${u})` : ''; };
+const app = window.app = makeApp(), ui = window.ui = app.ui = new UI(app); await document.fonts.load('20px Knuckle'); await document.fonts.load('20px Signika');
+window.scene = async n => { const s = SCENES[n]; for (const w of [...ui.wins]) { ui.shut(w, true); w.el.classList.remove('on', 'bye'); } ui.build.hide(); ui.notes.list.replaceChildren(); app.reset(); ui.set({ me: app.me, party: null, friends: app.friendList }); bg(s.bg || 'game'); await s.go(ui, app); return s.wait || 500; };
+if (!window.KB_BG) { const p = document.createElement('select'); p.id = 'pick'; for (const n in SCENES) p.append(new Option(n)); p.onchange = () => { window.scene(p.value); p.blur(); }; document.body.append(p); const n = new URLSearchParams(location.search).get('s') || 'lobby'; p.value = n; window.scene(n); }
+window.ready = true;
+</script></html>

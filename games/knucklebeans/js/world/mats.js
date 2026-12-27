@@ -18,12 +18,16 @@ const WIND = `
   wF *= wS * (1. + .25 * sin(kbTime * 5. + position.x * 3. + wO.z)); transformed += (transpose(mat3(instanceMatrix)) * wF) / max(.01, dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz)); transformed.y -= dot(wF, wF) * .4; }
 #endif
 `;
-/** see: may get holes in front of the bean; sway: metres that a point one metre above the ground moves in the wind; the rest as in facet() */
-export function mat({ see = true, sway = 0, patch, key = '', ...o } = {}) {
-  return facet({ ...o, key: 'w' + (see ? 's' : '') + (sway ? 'v' + sway : '') + key, patch: s => {
+// every facet gets a tone of its own from the direction it looks to; tops are a little lighter
+const TONE = `
+{ vec3 wN = (vec4(normal, 0.) * viewMatrix).xyz; if (kbK > .5) diffuseColor.rgb *= 1. + .07 * wN.y + TONE * (sin(wN.x * 13.7 + wN.y * 9.1) + sin(wN.z * 17.3 - wN.y * 11.9 + wN.x * 5.3)); }`;
+/** see: may get holes in front of the bean; sway: metres that a point one metre above the ground moves in the wind; tone: how much facets differ; the rest as in facet() */
+export function mat({ see = true, sway = 0, tone = .016, patch, key = '', ...o } = {}) {
+  return facet({ ...o, key: 'w' + (see ? 's' : '') + (sway ? 'v' + sway : '') + 't' + tone + key, patch: s => {
     Object.assign(s.uniforms, U);
     if (sway) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float kbTime, wWind;\n#define SWAY ' + sway.toFixed(4)).replace('#include <begin_vertex>', '#include <begin_vertex>' + WIND);
     if (see) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 wFocus, wUp;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + SEE);
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>' + TONE.replace('TONE', tone.toFixed(4)));
     if (patch) patch(s);
   } });
 }

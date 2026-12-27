@@ -21,7 +21,7 @@ export class World {
   }
   async load(progress = () => {}) {
     this.ground.areas.length = this.ground.solids.length = this.ground.tiles.length = 0;
-    const READY = ['dawn']; await Promise.all([assets.load('world_props'), this.sky.load()]);
+    const READY = ['dawn', 'gorge']; await Promise.all([assets.load('world_props'), this.sky.load()]);
     for (const r of this.regions) { if (READY.includes(r.id)) { const [d] = await Promise.all([import(`./${r.id}.js`), assets.load('world_' + r.id)]); build(this, r, d.default); } else grey.region(this, r); progress((r.i + 1) / 5); await 0; }
     this.bridges = BRIDGES.map((q, i) => { const b = new Bridge(this.ground, q); b.skin(grey.deck(b, i)); this.group.add(b.mesh); b.onDone = () => this.flow.map(b.line, 8); return b; });
     this.ground.build(); this.flow = new Flow(this.ground); for (const r of this.regions) for (const p of [r.center, r.entry, r.bossSpot]) p.y = this.groundY(p.x, p.z);

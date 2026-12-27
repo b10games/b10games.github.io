@@ -1,0 +1,90 @@
+// Puts everything together: loading, lobby, runs, party, settings and what is kept on this computer.
+import * as THREE from 'three';
+import { Engine } from './core/engine.js';
+import { assets } from './core/assets.js';
+import { Input } from './core/input.js';
+import { Stage } from './core/stage.js';
+import { save, beanLevel } from './core/save.js';
+import { clamp } from './core/util.js';
+import { UI } from './ui/ui.js';
+import { World } from './world/world.js';
+import { Fx } from './fx/fx.js';
+import { Run } from './game/run.js';
+import { UPGRADES } from './game/upgrades.js';
+import { FOE_IDS, loadFoe } from './game/foes.js';
+import { BOSS_IDS, loadBoss } from './game/boss.js';
+import { beanBank, loadWeapon } from './game/beanmodel.js';
+
+export const VERSION = '1';
+const WEAPONS = ['greatblade', 'axes', 'hammer', 'scythe', 'chainball', 'mitts'], SILENT = { sfx() {}, music() {}, listener() {}, volume() {}, intensity() {}, start() {}, add() {}, update() {} };
+const Q = new URLSearchParams(location.search), wait = s => new Promise(r => setTimeout(r, s * 1000));
+
+class App {
+  constructor() {
+    const d = save.load(); this.version = VERSION; assets.version = VERSION; this.data = d; this.settings = d.settings; if (this.settings.quality === null) this.settings.quality = guess(); this.stats = d.stats; this.known = new Set(d.known); this.owned = new Set(d.owned); this.look = d.look; this.looks = []; this.weapons = {}; this.weaponIds = []; this.upgrades = UPGRADES; this.audio = SILENT; this.run = null; this.party = null; this.crowds = {}; this.busy = false;
+    this.act = this.#actions(); this.engine = new Engine(document.getElementById('c'), { quality: this.settings.quality }); this.stage = new Stage(); this.input = new Input(this.engine.canvas); this.input.sens = this.settings.mouse; this.input.invert = this.settings.invert; this.ui = new UI(this); this.ui.show('loading'); this.tick = this.tick.bind(this); this.last = performance.now(); this.slow = 0;
+    this.input.onLock = on => { if (!on && this.run && !this.run.over && !this.ui.open && this.run.live && !this.unlocking) this.pause(true); this.unlocking = false; }; this.input.onStart = () => this.run && this.pause(!this.paused);
+    addEventListener('keydown', e => { if (e.code === 'Escape' && this.run && !this.run.over && !this.ui.open) this.pause(true); if (e.code === 'Tab' && this.run && this.run.live) { e.preventDefault(); if (!e.repeat && !this.ui.open) this.ui.build.show(this.run.build()); } }); addEventListener('keyup', e => { if (e.code === 'Tab') this.ui.build.hide(); });
+    document.addEventListener('visibilitychange', () => { this.last = performance.now(); if (document.hidden && this.run && !this.run.over) this.pause(true); }); addEventListener('pointerdown', () => this.audio.start?.(), { capture: true }); addEventListener('keydown', () => this.audio.start?.(), { capture: true });
+  }
+  // ---------- loading ----------
+  async load() {
+    const ui = this.ui; let done = 0; const parts = 8, step = t => ui.load(++done / parts, t); ui.load(.03, 'Waking up the beans'); assets.load('things');
+    try { const m = await import('./audio/audio.js'); this.audio = m.audio || new m.Audio(); this.audio.volume?.(this.settings); } catch (e) { console.warn('no sound', e.message); }
+    await assets.load('bean'); beanBank(); await assets.load('things'); step('Carving the land'); this.world = new World(this.engine); await this.world.load(k => ui.load((1 + k * 3) / parts)); done = 4; this.world.quality(this.settings.quality);
+    this.fx = new Fx(this.engine.scene, { groundAt: (x, z) => this.world.groundY(x, z), camera: this.engine.camera }); this.fx.quality = this.settings.quality; step('Sharpening things'); await Promise.all(WEAPONS.map(id => this.#weapon(id))); this.weaponIds = WEAPONS.filter(id => this.weapons[id]); step('Teaching manners to enemies');
+    await Promise.all(FOE_IDS.slice(0, 4).map(loadFoe)); step('Setting the table'); try { const m = await import('./game/looks.js'); this.cos = m; await m.load?.(); this.looks = m.LOOKS || []; } catch (e) { this.cos = null; } try { const m = await import('./world/lobby.js'); this.place = new m.LobbyPlace(this); await this.place.load(); } catch (e) { console.warn('no lobby', e.message); this.place = null; } step('Ready');
+    this.rest = this.#later(); this.last = performance.now(); requestAnimationFrame(this.tick); this.toLobby(); this.ready = true;
+    if (Q.get('mode')) this.play(Q.get('mode'), { quick: Q.has('fast') });
+  }
+  async #weapon(id) { try { const m = (await import(`./game/weapons/${id}.js`)).default; await loadWeapon(id); this.weapons[id] = m; } catch (e) { if (!/Failed to fetch|404|Importing/.test(String(e.message))) console.error('weapon', id, e); } }
+  /** the other regions come while the player looks at the lobby */
+  async #later() { for (const id of FOE_IDS.slice(4)) await loadFoe(id); for (const id of BOSS_IDS) await loadBoss(id); }
+  // ---------- lobby ----------
+  me() { const L = beanLevel(this.data.xp); return { id: 'me', name: this.data.name || 'Bean', level: L.level, xp: L.xp, xpText: `${L.have} / ${L.need}`, glints: this.data.glints, canRename: true }; }
+  toLobby() { this.stage.clear(); this.unlocking = true; this.input.unlock(); this.input.on = false; this.ui.set({ me: this.me(), party: null }); this.ui.show('lobby'); this.world.reset(); this.engine.fade = 0; this.audio.music('lobby'); this.place?.show(true); }
+  // ---------- a run ----------
+  async play(mode, o = {}) {
+    if (this.busy || this.run) return; this.busy = true; this.audio.sfx('ui_go'); if (!o.quick) await this.fade(1, .35); if (this.rest) { let ok = false; this.rest.then(() => { ok = true; }); await wait(0); if (!ok) { this.ui.show('loading'); this.ui.load(.9, 'Waking up the enemies'); await this.rest; } this.rest = null; }
+    this.place?.show(false); this.begin({ mode, players: [{ id: 'me', name: this.me().name, look: this.wear(), you: true, color: this.look.color }], quick: o.quick });
+  }
+  begin(o) { this.ui.show('run'); this.stage.clear(); this.run = new Run(this, o); this.run.quickStart = o.quick; this.run.begin(); this.input.clear(); this.input.lock(); this.paused = false; this.busy = false; this.fade(0, .6); }
+  wear() { return this.cos?.wear?.(this.look) || {}; }
+  /** a form was played: it shows up in the codex */
+  played(w, f) { const id = f === 'base' ? w : w + '_' + f; this.audio.sfx('ui_equip'); if (!this.known.has(id)) { this.known.add(id); this.data.known = [...this.known]; save.write(); } const s = this.stats.weapons[w] = this.stats.weapons[w] || { runs: 0, wins: 0, best: null }; if (f === 'base') s.runs++; else s.best = id; }
+  pause(on) {
+    const R = this.run; if (!R || R.over || on === !!this.paused || on && this.ui.open) return; this.paused = on; const solo = !R.net.active;
+    if (on) { this.ui.pause.show({ solo }); this.unlocking = true; this.input.unlock(); this.input.clear(); if (solo) R.frozen = true; else R.rest(true); } else { this.ui.pause.hide(); if (solo) R.frozen = false; else R.rest(false); this.input.clear(); this.input.lock(); }
+  }
+  /** the run has ended: count it, show the results */
+  async runOver(R, win) {
+    const S = this.stats, me = R.me, d = this.data, from = beanLevel(d.xp), quick = R.mode.id === 'quick', glints = Math.round(R.kills * .12 + R.bossesDown * 25 + R.champions * 10 + R.level * 2 + (win ? quick ? 90 : 180 : 0)), xp = Math.round(R.time * .35 + R.bossesDown * 60 + R.level * 6 + (win ? 200 : 0));
+    S.runs++; S.kills += me.count.kills; S.bosses += R.bossesDown; S.champions += R.champions; S.lifts += me.count.lifts; S.played += Math.round(R.played); S.bestCombo = Math.max(S.bestCombo, R.bestCombo); S.bestDamage = Math.max(S.bestDamage, Math.round(me.count.dmg)); if (win) { S.wins++; S.kings++; if (quick) S.quickWins++; else if (!S.fastest || R.time < S.fastest) S.fastest = Math.round(R.time); const w = S.weapons[me.weapon.id]; if (w) w.wins++; } d.glints += glints; d.xp += xp; const unlocked = this.cos?.unlocks?.(this) || []; save.write();
+    await wait(win ? 6 : 3.4); if (this.run !== R) return; this.unlocking = true; this.input.unlock(); const to = beanLevel(d.xp), choice = await this.ui.results.show({ win, mode: R.mode.id, time: R.time, region: R.world.regions[R.region].name, level: R.level, kills: R.kills, champions: R.champions, bosses: R.bossesDown, damage: Math.round(me.count.dmg), combo: R.bestCombo, weapon: me.weapon.id === 'fists' ? null : me.weapon.id, forms: R.forms, up: Object.entries(me.up).map(([id, step]) => ({ id, step })), glints, bean: { from: { level: from.level, xp: from.xp }, to: { level: to.level, xp: to.xp } }, unlocked, again: !R.net.active,
+      party: R.beans.size > 1 ? [...R.beans.values()].map(b => ({ name: b.name, you: b.local, color: b.color, weapon: b.weapon.id, form: b.formId, level: R.level, kills: b.count.kills, damage: Math.round(b.count.dmg), lifts: b.count.lifts, downs: b.count.downs })) : undefined });
+    const mode = R.mode.id; await this.leave(); if (choice === 'again') this.play(mode);
+  }
+  /** back to the lobby */
+  async leave() { await this.fade(1, .35); this.run?.dispose(); this.run = null; this.paused = false; this.toLobby(); await this.fade(0, .5); }
+  async fade(to, s) { const from = this.engine.fade, t0 = performance.now(); for (;;) { const k = clamp((performance.now() - t0) / 1000 / s); this.engine.fade = from + (to - from) * k; if (k >= 1) return; await new Promise(r => setTimeout(r, 16)); } }
+  // ---------- what the interface wants ----------
+  #actions() {
+    const A = this; return {
+      screen: n => A.place?.screen?.(n), play: m => A.party ? A.party.play(m) : A.play(m), ready: on => A.party?.ready(on), joinRun: () => A.party?.joinRun(), watch: () => A.party?.watch(), openParty: () => A.party?.open?.(), leaveParty: () => A.party?.leave(), kick: id => A.party?.kick(id), join: async () => 'Parties open soon.', friends() {}, inviteFriend() {}, rename: n => { A.data.name = String(n || '').trim().slice(0, 14); save.write(); A.ui.set({ me: A.me() }); },
+      resume: () => A.pause(false), leaveRun: () => { A.ui.pause.hide(); A.leave(); }, reroll: () => A.run?.reroll(), note() {}, setting: (k, v) => A.setting(k, v), tryLook: (c, id) => A.place?.tryLook?.(c, id), equip: (c, id) => { A.look[c] = id; save.write(); A.place?.tryLook?.(c, null); }, buy: async (c, id) => A.cos?.buy?.(A, c, id) ?? 'Not for sale.', quit: () => { location.href = '../../'; },
+    };
+  }
+  setting(k, v) { this.settings[k] = v; save.write(); if (k === 'quality') { this.engine.setQuality(v); this.world?.quality(v); if (this.fx) this.fx.quality = v; } else if (k === 'mouse') this.input.sens = v; else if (k === 'invert') this.input.invert = v; else if (k === 'shake') { if (this.run) this.run.cam.shakeOn = v; } else if (['master', 'music', 'sfx'].includes(k)) this.audio.volume?.(this.settings); }
+  // ---------- every frame ----------
+  tick(now) {
+    requestAnimationFrame(this.tick); const dt = Math.min(.1, (now - this.last) / 1000); this.last = now; if (dt <= 0) return; this.frame(dt); this.#speed(dt);
+  }
+  frame(dt) { if (this.run) this.run.update(dt); else { this.place ? this.place.update(dt) : this.world.update(dt, this.engine.camera); this.fx.update(dt); } this.stage.update(dt); this.audio.update?.(dt); this.engine.render(dt); }
+  /** too slow for this machine: fewer pixels, a little at a time */
+  #speed(dt) { if (!this.run || document.hidden) return; this.avg = (this.avg ?? .016) * .97 + dt * .03; if ((this.speedT = (this.speedT || 0) - dt) > 0) return; this.speedT = 2; const E = this.engine; if (this.avg > .027 && E.scale > .6) { E.scale = Math.max(.6, E.scale - .12); E.resize(); this.speedT = 4; } else if (this.avg < .0175 && E.scale < 1) { E.scale = Math.min(1, E.scale + .06); E.resize(); this.speedT = 8; } }
+}
+/** a first guess for the quality of this machine */
+function guess() { try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'), n = e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : ''; g.getExtension('WEBGL_lose_context')?.loseContext(); if (/swiftshader|llvmpipe|software/i.test(n)) return 0; if (/Mali|Adreno|PowerVR|Intel/i.test(n) && !/Arc/i.test(n)) return 1; return 2; } catch (e) { return 1; } }
+
+const app = window.KB = new App(); app.THREE = THREE;
+app.load().catch(e => { console.error(e); app.ui.load(0, 'Something went wrong. Please load the page again.'); });

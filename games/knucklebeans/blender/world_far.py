@@ -3,7 +3,7 @@ The King's origin is the same as in boss_king1.py: the middle of the seat's fron
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from world_kit import *
 
-BODY, LIGHT, RAW, NAVY, GO, ROSE = '#5b5290', '#8d84bd', '#6f679f', '#262c66', C('#ffc64a', 'gold'), C('#ff4d8d', 'hot')
+BODY, LIGHT, RAW, NAVY, GO, ROSE = '#3a3170', '#5f5598', '#4a4182', '#1b1f52', C('#ffc64a', 'gold'), C('#ff4d8d', 'hot')
 
 rig = Rig([('root', None, (0, 6, 0), (0, 6, 2)), ('hips', 'root', (0, 6.5, 8), (0, 6.3, 10)), ('chest', 'hips', (0, 6.3, 10.5), (0, 5.6, 16.6)), ('neck', 'chest', (0, 5.4, 17), (0, 4.6, 18.6)), ('head', 'neck', (0, 4.6, 18.8), (0, 4.4, 24)),
            ('armL1', 'chest', (7.6, 5.6, 16.4), (12.9, 3.6, 9.9)), ('armL2', 'armL1', (12.9, 3.6, 9.9), (11.6, -4.6, 3.6)), ('armR1', 'chest', (-7.6, 5.6, 16.4), (-12.9, 3.6, 9.9)), ('armR2', 'armR1', (-12.9, 3.6, 9.9), (-11.6, -4.6, 3.6))], 'king_rig')
@@ -21,14 +21,14 @@ for s, (c1, r) in ((1, (LIGHT, 2.6)), (-1, (RAW, 3.5))):
     m.add(loft([R((s * 12.35, -1.6, 5.9), 2.35), R((s * 11.9, -3.2, 4.6), 2.45)], 6, GO), 'arm%s2' % S); m.add(chunk((4.2, 5.4, 2.8), 18, 3 + s, c1, (s * 11.6, -6.2, 2.4), .6), 'arm%s2' % S)
 def H(p, b): m.add(p.scale(1.22, about=(0, 4.6, 18.6)), b)
 H(loft([R((0, 5.2, 18.2), 1.9), R((0, 4.4, 19.0), 2.3, 2.2, col=LIGHT), R((0, 4.0, 20.4), 2.35, 2.45, turn=6), R((0, 4.1, 22.4), 2.3, 2.5, turn=10), R((0, 4.3, 23.4), 2.0, 2.2, turn=10)], 8, BODY), 'head')
-H(loft([R((0, 2.0, 20.0), 1.9, 1.0), R((0, 1.7, 18.6), 1.7, .95), R((.1, 1.9, 17.2), 1.0, .7), R((.1, 2.3, 15.8), 0)], 7, '#b9b2dc', side=(1, 0, 0)), 'head')                                   # the beard
+H(loft([R((0, 2.0, 20.0), 1.9, 1.0), R((0, 1.7, 18.6), 1.7, .95), R((.1, 1.9, 17.2), 1.0, .7), R((.1, 2.3, 15.8), 0)], 7, '#7f76b4', side=(1, 0, 0)), 'head')                                   # the beard
 H(hull([(-2.0, 1.75, 21.25), (2.0, 1.75, 21.25), (-2.1, 1.35, 21.9), (2.1, 1.35, 21.9), (0, 1.2, 21.35), (-2.2, 2.8, 22.6), (2.2, 2.8, 22.6)], LIGHT), 'head'); H(spike((0, 1.7, 21.3), (0, .9, 19.7), .55, 4, col=LIGHT, segs=1), 'head')
 H(chunk((2.6, 3.8, 5.4), 16, 12, RAW, (-2.2, 4.8, 22.2), .55), 'head')                                                                                             # raw stone still covers one side
 H(loft([R((.2, 4.2, 22.9), 2.55, 2.75), R((.2, 4.2, 23.9), 2.75, 2.95)], 9, GO), 'head')
 for i, (a, h) in enumerate(((0, 4.6), (38, 3.3), (76, 3.8), (-38, 3.4), (-76, 2.2), (120, 3.0), (180, 3.4))): x, y = sin(rad(a)) * 2.5 + .2, 4.2 - cos(rad(a)) * 2.7; H(crystal((x, y, 23.5), (x * 1.12, y - .1 * cos(rad(a)), 23.6 + h), .72, 4, .3, .9, GO), 'head')
 rig.bind(m.build(ao=.5))
 e = Model('king_eyes')
-for s in (-1, 1): e.add(plate([(-.85, -.05), (-.2, -.34), (.75, -.2), (.95, .42), (0, .28)] if s > 0 else [(.85, -.05), (.2, -.34), (-.75, -.2), (-.95, .42), (0, .28)], .5, .1, ROSE).move(s * 1.12, 1.62, 20.95).scale(1.22, about=(0, 4.6, 18.6)), 'head')
+for s in (-1, 1): e.add(plate([(-.85, -.05), (-.2, -.34), (.75, -.2), (.95, .42), (0, .28)] if s > 0 else [(.85, -.05), (.2, -.34), (-.75, -.2), (-.95, .42), (0, .28)], .5, .1, ROSE).scale(1.25).move(s * 1.15, 1.5, 20.95).scale(1.22, about=(0, 4.6, 18.6)), 'head')
 rig.bind(e.build(ao=0))
 SLEEP = {'chest': (13, 0, 0), 'neck': (17, 0, 0), 'head': (25, 4, -6), 'armL1': (-13, 0, 0), 'armR1': (-13, 0, 0)}
 def pose(name, p, amp, dur=6):
@@ -45,7 +45,7 @@ rig.clip('stand', 5, [(0, {'hips': {'l': (0, -2.2, 3.6)}, 'chest': (14, 0, 0), '
 export('world_king', [rig.obj, m.obj, e.obj])
 
 # ------------------------------------------------------------------ the mountain below him, seen from far away: he sits at its edge, everything in front of him goes down
-WHITE, SHADE, ROCK, ROCK_D, SNOW, GOLDD = '#e9e2f2', '#bdb4d6', '#6a68a8', '#4a4a86', '#f4f2ff', C('#e8b04a', 'gold')
+WHITE, SHADE, ROCK, ROCK_D, SNOW, GOLDD = '#f6f0fb', '#cdc4e2', '#6a68a8', '#4a4a86', '#f4f2ff', C('#e8b04a', 'gold')
 M = Place(); r = random.Random(9)
 def back(half):          # the throne: carved on one side, still a block on the other
     if half: return plate([(0, 0), (13.5, 0), (14.4, 21), (11.8, 27), (13.8, 37), (8.6, 32), (7.4, 42), (3.4, 37), (0, 50)], 5, .9, WHITE, SHADE)

@@ -5,9 +5,9 @@ import { Tile } from './ground.js';
 import { mat, plain, triangles } from './mats.js';
 
 const WATER = `
-{ float wA = vZ.x * 128., wS = kbTime * 1.1, wV = abs(vZ.y - .5), wL = floor(wA * .42 - wS * .42 + wV * 1.2), wR = fract(sin(wL * 12.9) * 437.5), wB = fract(wA * .42 - wS * .42 + wV * 1.2);
+{ float wA = vZ.x > .969 ? (vZ.x - .97) * 1500. : vZ.x * 128., wS = kbTime * 1.1, wV = abs(vZ.y - .5), wL = floor(wA * .42 - wS * .42 + wV * 1.2), wR = fract(sin(wL * 12.9) * 437.5), wB = fract(wA * .42 - wS * .42 + wV * 1.2);
   float wF = step(.84, wB) * step(.45, wR) * step(abs(vZ.y - .2 - wR * .6), .10 + .1 * fract(wR * 7.));
-  float wE = .5 - wV + .035 * abs(fract(wA * .9) - .5) * 2. + .012 * sin(kbTime * 1.8 + wA); wF = max(wF * .8, 1. - step(.055, wE));
+  float wE = .5 - wV + .035 * abs(fract(wA * .9) - .5) * 2. + .012 * sin(kbTime * 1.8 + wA); if (vZ.x > .969) wF = step(abs(fract(vZ.y * 5. - kbTime * .12 + .05 * abs(fract(wA * .22) - .5)) - .5), .035) * step(.5, fract(sin(floor(wA * .11) * 7.1) * 91.7)); wF = max(wF * .8, 1. - step(.055, wE));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.70, .97, .92), wF * .7); }`;
 let M = null;
 /** the shared materials */

@@ -77,6 +77,19 @@ def skin(part, pts, w=.1, col=ROSE, look=(0, -1, 0), off=.012, seed=1, step=.25,
     return Part(bm, col)
 
 
+def trim(part, pts, w, t, col=GO, look=(0, -1, 0), deep=5., step=9.):
+    """a solid moulding that follows the surface of `part`: w wide, t high, with bevelled edges and pointed ends"""
+    tree = BVHTree.FromBMesh(part.bm); look = V(look).normalized(); way = []; pts = [V(p) for p in pts]
+    for a, b in zip(pts, pts[1:]): k = max(1, round((b - a).length / step)); way += [a.lerp(b, j / k) for j in range(k)]
+    hits = [h for h in (tree.ray_cast(p + look * deep, -look, deep * 3) for p in way + [pts[-1]]) if h[0] is not None]; q = Part(None, col); bm = q.bm; rows = []; m = len(hits)
+    for i, h in enumerate(hits):
+        d = (hits[min(m - 1, i + 1)][0] - hits[max(0, i - 1)][0]).normalized(); n = (h[1] + (hits[min(m - 1, i + 1)][1] + hits[max(0, i - 1)][1]) * .5).normalized(); s = n.cross(d).normalized(); k = .55 if i in (0, m - 1) else 1
+        rows.append([bm.verts.new(h[0] + s * w * a * k + n * t * b) for a, b in ((-.5, -.6), (-.5, .35), (-.28, 1), (.28, 1), (.5, .35), (.5, -.6))])
+    for a, b in zip(rows, rows[1:]):
+        for i in range(6): j = (i + 1) % 6; bm.faces.new((a[i], b[i], b[j], a[j]))
+    bm.faces.new(rows[0]); bm.faces.new(rows[-1][::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); q.paint(col); return q
+
+
 def strokes(part, at, way, n, gap, L, w=.3, col=RAWD, look=(0, -1, 0), seed=1):
     """n marks of the chisel side by side: long cuts of different length on the surface of `part`; way = direction of a cut, gap = step from one to the next"""
     r = random.Random(seed); at, way, gap = V(at), V(way).normalized(), V(gap); out = Part(None, None)

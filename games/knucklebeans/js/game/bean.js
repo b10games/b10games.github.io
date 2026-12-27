@@ -57,7 +57,7 @@ export class Bean {
     if (!this.paused && !this.safe) { run.world.move(this.pos, dx, dz, this.r); if (this.act !== 'dodge') run.foes.block(this); } this.#gravity(dt);
   }
   #gravity(dt) {
-    const y = this.run.world.groundY(this.pos.x, this.pos.z); this.y0 = y; if (this.float > 0) { this.float -= dt; this.vy = Math.max(this.vy, -1.5); }
+    const y = this.run.ground(this.pos.x, this.pos.z); this.y0 = y; if (this.float > 0) { this.float -= dt; this.vy = Math.max(this.vy, -1.5); }
     if (this.air) { this.airT += dt; this.vy -= G * dt * (this.slam ? 2.4 : 1); this.pos.y += this.vy * dt; if (this.pos.y <= y && this.vy <= 0) { this.pos.y = y; this.air = false; this.slam = false; this.jumps = 0; const v = -this.vy; this.vy = 0; this.landed = v; if (v > 5) { this.model.sq.kick(-v * .28); this.run.fx.puff({ at: this.pos, n: 4, color: '#e9dcc0', size: .16, life: .4, up: .7, spread: .8 }); this.run.sfx('land', { at: this.pos, vol: .5 }); if (!this.move && this.act === 'free') this.model.anim.low.play(this.model.clip('land'), { fade: .05, loop: false, again: true }).once = .16; } } }
     else if (y < this.pos.y - .9) { this.air = true; this.vy = 0; this.airT = 0; } else this.pos.y = Math.abs(y - this.pos.y) > .5 ? y : damp(this.pos.y, y, 22, dt);
     if (!this.air && this.act === 'free') { this.safeAt = this.safeAt || new V3(); if (!this.run.holeAt?.(this.pos.x, this.pos.z)) this.safeAt.copy(this.pos); } if (this.pos.y < (this.safeAt?.y ?? 0) - 9) this.fell();
