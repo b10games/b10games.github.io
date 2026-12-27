@@ -140,14 +140,3 @@ class Act:
             vals[b] = list(zip(q, thin(l, lambda a, z: (a - z).length / tl, lambda a, z, t: a.lerp(z, t)), thin(k, lambda a, z: (a - z).length / .01, lambda a, z, t: a.lerp(z, t))))
         return self.rig._bake(name, dur, lambda b, t: vals[b][min(N, round(t * fps))], set(self.rig.head), fps)
 
-
-def mirror(keys, pairs, flip):
-    """the same movement on the other side. pairs: controls that change places [('L', 'R'), ...] by prefix; flip: control -> signs, e.g. {'lean': (1, -1, -1)}"""
-    out = []; sw = dict(pairs) | {b: a for a, b in pairs}
-    for k in keys:
-        d = {}
-        for n, v in k[1].items():
-            m, e = (n.split('@') + [None])[:2]; s = flip.get(m); m2 = sw.get(m, m); v = v if isinstance(v, (tuple, list)) else (v,)
-            d[m2 + ('@' + e if e else '')] = tuple(a * b for a, b in zip(v, s)) if s else v
-        out.append((k[0], d) + tuple(k[2:]))
-    return out
