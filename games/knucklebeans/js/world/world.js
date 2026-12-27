@@ -66,6 +66,8 @@ export class World {
   /** the bridge from region i to i + 1 builds itself; returns the seconds until one can walk on it */
   openGate(i, now = false) { return this.bridges[i].start(now); }
   gateOpen(i) { return this.bridges[i].done; }
+  /** where to go next on the way from region i to i + 1: the foot of the bridge, then along it, then into the region */
+  lead(i, x, z) { const b = this.bridges[i], N = this.regions[i + 1], s = b.along(x, z); if (Math.hypot(x - N.center.x, z - N.center.z) < N.radius + 1) return N.center; if (!b.done || b.off > b.half + 1.5 || s < .02) return b.pts[1]; return s > .94 ? N.entry : b.pts[Math.min(24, Math.ceil(s * 24) + 2)]; }
   bridgeAt(x, z) { return this.bridges.findIndex(b => b.done && b.along(x, z) > .01 && b.along(x, z) < .99 && b.off < b.half + .6); }
   onBridge(x, z) { return this.bridgeAt(x, z) >= 0; }
   /** how far up the way a point is: 0..3 = in region 0..3, in between = on the bridge to the next one */

@@ -43,7 +43,7 @@ export function clang(run, f, b) { run.fx.hit({ at: at.set(f.pos.x + Math.sin(f.
 export function hurtBeans(run, f, shape, dmg, o) {
   const b = run.me; if (!b || b.dead || !run.live) return false; if (o.once?.has(b)) return false; origin({ ...shape, at: o.at || shape.at, yaw: o.yaw ?? shape.yaw }, f, 1, Q); const y = o.y ?? (f.boss || !(o.at || shape.at) ? run.ground(Q.x, Q.z) : Q.y);
   if (b.pos.y > y + (o.y1 ?? 2.4) || b.pos.y + b.h < y - 1.4 || !inShape(shape, Q, b.pos.x, b.pos.z, b.r * .8)) return false; o.once?.add(b);
-  return b.hurt(dmg * run.foeDmg * (f.champ ? 1.3 : 1), { x: o.pull ? 2 * b.pos.x - Q.x : Q.x, z: o.pull ? 2 * b.pos.z - Q.z : Q.z, kb: o.kb ?? 4, up: o.up, stun: o.stun, slow: o.slow });
+  return b.hurt(dmg * run.foeDmg * (f.champ ? 1.3 : 1), { x: o.pull ? 2 * b.pos.x - Q.x : Q.x, z: o.pull ? 2 * b.pos.z - Q.z : Q.z, kb: o.kb ?? 4, up: o.up, stun: o.stun, slow: o.slow, by: f });
 }
 
 // ---------- things that enemies shoot ----------
@@ -64,7 +64,7 @@ export class Shots {
     for (const s of L) {
       s.t += dt; const o = s.o; if (o.g) s.v.y -= o.g * dt; if (o.homing && s.t < (o.homeT ?? 1.6)) { const b = run.nearestBean(s.pos); if (b) { SC.set(b.pos.x - s.pos.x, b.pos.y + .8 - s.pos.y, b.pos.z - s.pos.z).normalize().multiplyScalar(s.v.length()); s.v.lerp(SC, clamp(o.homing * dt)); } }
       s.pos.addScaledVector(s.v, dt); const y = run.ground(s.pos.x, s.pos.z), b = run.me; let end = s.t >= s.life || s.dead || s.pos.y < y - .1 || !o.g && !o.through && !run.world.free(s.pos.x, s.pos.z, .05) && s.pos.y < y + 2.5;
-      if (!end && o.dmg && b && !b.dead && b.inv <= 0 && Math.hypot(b.pos.x - s.pos.x, b.pos.z - s.pos.z) < s.r + b.r && s.pos.y > b.pos.y - .3 && s.pos.y < b.pos.y + b.h + .3) { b.hurt(o.dmg * run.foeDmg * (s.f.champ ? 1.3 : 1), { x: s.pos.x - s.v.x, z: s.pos.z - s.v.z, kb: o.kb ?? 3, slow: o.slow, stun: o.stun }); end = !o.pierce; }
+      if (!end && o.dmg && b && !b.dead && b.inv <= 0 && Math.hypot(b.pos.x - s.pos.x, b.pos.z - s.pos.z) < s.r + b.r && s.pos.y > b.pos.y - .3 && s.pos.y < b.pos.y + b.h + .3) { b.hurt(o.dmg * run.foeDmg * (s.f.champ ? 1.3 : 1), { by: s.f, x: s.pos.x - s.v.x, z: s.pos.z - s.v.z, kb: o.kb ?? 3, slow: o.slow, stun: o.stun }); end = !o.pierce; }
       if (end) { if (o.onEnd) call(o.onEnd, s.pos, s.a); else run.fx.hit({ at: s.pos, size: .7 + s.size, color: s.color, kind: 'light' }); s.obj?.removeFromParent(); continue; } L[n++] = s;
       if (s.obj) { s.obj.position.copy(s.pos); if (o.spin) s.obj.rotation.x += o.spin * dt; else s.obj.quaternion.setFromUnitVectors(UP, SC.copy(s.v).normalize()); } else if (m < 160) { QT.setFromUnitVectors(UP, SC.copy(s.v).normalize()); const z = s.size * (1 + .12 * Math.sin(s.t * 30)); this.mesh.setMatrixAt(m, M4.compose(s.pos, QT, SC.set(z, z, z * 1.15))); this.mesh.setColorAt(m, COL.set(s.color)); m++; }
     }

@@ -16,7 +16,7 @@ export class Pickups {
   }
   #shard(at, v, i, k) { if (v <= 0) return; const a = Math.random() * TAU, s = (1.2 + Math.random() * 2.2) * k; this.shards.push({ x: at.x, y: at.y + .5, z: at.z, vx: Math.sin(a) * s, vy: 4 + Math.random() * 3.5, vz: Math.cos(a) * s, v, i, t: 0, r: Math.random() * TAU, goal: null }); }
   /** host: puts a thing down. kind: heart | chest */
-  drop(kind, x, z, o = {}) { const id = this.next = (this.next || 0) + 1; this.run.tell({ t: 'dr', i: id, k: kind, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, o }); this.put(id, kind, x, z, o); }
+  drop(kind, x, z, o = {}) { const at = this.run.me.pos.clone(); at.x = x; at.z = z; this.run.world.push(at, 1); x = at.x; z = at.z; const id = this.next = (this.next || 0) + 1; this.run.tell({ t: 'dr', i: id, k: kind, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, o }); this.put(id, kind, x, z, o); }
   put(id, kind, x, z, o = {}) {
     const p = new THREE.Vector3(x, 0, z); this.run.world.push(p, kind === 'chest' ? 1 : .4); p.y = this.run.ground(p.x, p.z); const g = new THREE.Group(), body = propOf(kind); if (body) g.add(body); let lid = null; if (kind === 'chest') { lid = propOf('chest_lid'); if (lid) { lid.position.set(0, .58, -.40); g.add(lid); } g.rotation.y = this.run.cam.yaw + Math.PI; g.scale.setScalar(1.25); } g.position.copy(p); this.run.scene.add(g);
     this.things.push({ id, kind, pos: p, obj: g, lid, t: 0, o, open: 0 }); this.run.fx.ring({ at: p, r: kind === 'chest' ? 2.4 : 1, color: kind === 'chest' ? '#ffd75e' : '#ff8aa5', life: .5, kind: 'glow' });
