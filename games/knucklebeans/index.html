@@ -6,12 +6,34 @@
 <title>Knucklebeans - B10GAMES</title>
 <meta name="description" content="Start with your fists. End as a legend. A 3D co-op action roguelite for 1-4 beans.">
 <meta name="theme-color" content="#1d1b2e">
-<style>html, body { margin: 0; height: 100%; background: #1d1b2e; overflow: hidden; overscroll-behavior: none } #c { position: fixed; inset: 0; display: block; outline: none } noscript, #old { position: fixed; inset: 0; display: grid; place-items: center; color: #f6efe2; font: 600 20px system-ui; text-align: center; padding: 20px }</style>
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<meta property="og:title" content="Knucklebeans">
+<meta property="og:description" content="Start with your fists. End as a legend. A 3D co-op action roguelite for 1-4 beans.">
+<meta property="og:image" content="https://b10games.github.io/img/knucklebeans.jpg">
+<style>html, body { margin: 0; height: 100%; background: #1d1b2e; overflow: hidden; overscroll-behavior: none } #c { position: fixed; inset: 0; display: block; outline: none } noscript, #old { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; color: #f6efe2; background: #1d1b2e; font: 600 20px system-ui; text-align: center; padding: 20px } #old[hidden] { display: none }</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
 <canvas id="c" tabindex="0"></canvas>
 <noscript>Knucklebeans needs JavaScript.</noscript>
-<script type="module" src="js/main.js"></script>
+<div id="old" hidden></div>
+<script data-page="56f216ed">
+// A browser may keep files for ten minutes, and would then mix old and new ones after an update. files.json
+// (written by tools/stamp.mjs) says which version of every file is the newest: ask for exactly those.
+(async page => {
+  const T = 'https://cdn.jsdelivr.net/npm/three@0.170.0/', map = { three: T + 'build/three.module.js', 'three/addons/': T + 'examples/jsm/' }, say = t => { const e = document.getElementById('old'); e.textContent = t; e.hidden = false; };
+  const add = (tag, o, text) => { const e = Object.assign(document.createElement(tag), o); if (text) e.textContent = text; document.head.append(e); return e; };
+  try { const g = document.createElement('canvas').getContext('webgl2'); if (!g) throw 0; g.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) { say('Knucklebeans needs a browser that can draw in 3D (WebGL 2). Please try a newer browser, or turn on hardware acceleration in its settings.'); return; }
+  let F = null; try { const r = await fetch('files.json', { cache: 'no-store' }); if (r.ok) F = await r.json(); } catch (e) { /* (then without versions) */ }
+  // (this page can be an old copy itself: load it again, once)
+  try { if (F && F.page !== page && !sessionStorage.kb_again) { sessionStorage.kb_again = 1; location.reload(); return; } delete sessionStorage.kb_again; } catch (e) { /* (no storage) */ }
+  const V = window.KB_FILES = F ? F.v : {}, at = f => f + (V[f] ? '?v=' + V[f] : '');
+  for (const f in V) if (f.endsWith('.js')) map['./' + f] = './' + at(f);
+  add('script', { type: 'importmap' }, JSON.stringify({ imports: map }));
+  for (const f in V) if (f.endsWith('.js')) add('link', { rel: 'modulepreload', href: at(f) });
+  add('script', { type: 'module', src: at('js/main.js'), onerror() { say('Could not load the game. Check your connection, then reload the page.'); } });
+})(document.currentScript.dataset.page);
+</script>
+<script src="/account.js" defer></script>
+<script src="/stats.js" data-game="knucklebeans" defer></script>
 </body>
 </html>

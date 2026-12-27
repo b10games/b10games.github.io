@@ -1,0 +1,42 @@
+// The whole game in Node, without a page and without drawing: many players in one program, with one clock that runs as fast as the machine can.
+//   import { boot, step, NET, apps } from './headless.mjs';  const A = await boot({ name: 'Ada' });  A.act.play('quick');  await step(30, { bots: true });
+// A is the App of main.js. three.js, the world, enemies, bosses, weapons, upgrades and the party code are the real ones; page, sound and pictures are stand-ins (headless-parts.mjs).
+import { registerHooks } from 'node:module'; import { pathToFileURL, fileURLToPath } from 'node:url'; import fs from 'node:fs'; import path from 'node:path';
+const here = path.dirname(fileURLToPath(import.meta.url)), GAME = pathToFileURL(path.resolve(here, '..') + '/').href, PARTS = pathToFileURL(path.join(here, 'headless-parts.mjs')).href, V = pathToFileURL((process.env.KB_VENDOR || '/tmp/claude-0/s/796632787297/scratchpad/kb/vendor') + '/node_modules/three/').href;
+const SWAP = ['js/core/engine.js', 'js/core/stage.js', 'js/ui/ui.js', 'js/audio/audio.js', ...(process.env.KB_FX ? [] : ['js/fx/fx.js'])].map(f => GAME + f), OWN = ['js/core/save.js', 'js/net/together.js', 'js/net/party.js'].map(f => GAME + f);
+registerHooks({ resolve(s, c, next) { if (s === 'three') return { url: V + 'build/three.module.js', shortCircuit: true }; if (s.startsWith('three/addons/')) return { url: V + 'examples/jsm/' + s.slice(13), shortCircuit: true }; const r = next(s, c); if (SWAP.includes(r.url)) return { ...r, url: PARTS }; const n = /[?&]player=(\d+)/.exec(c.parentURL || ''); if (n && OWN.includes(r.url)) return { ...r, url: r.url + '?player=' + n[1] }; return r; } });
+// ---------- one clock ----------
+export const clock = { now: 1000 }; const timers = new Map(), rafs = []; let ids = 0; const realImmediate = globalThis.setImmediate, wallNow = performance.now.bind(performance);
+const put = (f, ms, every) => { const id = ++ids; timers.set(id, { at: clock.now + Math.max(0, +ms || 0), f, every: every ? Math.max(1, +ms || 1) : 0 }); return id; }; const G = globalThis;
+G.setTimeout = (f, ms, ...a) => put(() => f(...a), ms); G.setInterval = (f, ms, ...a) => put(() => f(...a), ms, true); G.clearTimeout = G.clearInterval = id => timers.delete(id); performance.now = () => clock.now; G.requestAnimationFrame = f => { rafs.push(f); return rafs.length; }; G.cancelAnimationFrame = () => {};
+const flush = () => new Promise(r => realImmediate(r));
+// ---------- a page that is not there ----------
+const el = () => ({ style: {}, addEventListener() {}, removeEventListener() {}, append() {}, remove() {}, getContext: () => null, requestPointerLock() {}, width: 1, height: 1, tagName: 'CANVAS' });
+G.window = G; G.addEventListener = () => {}; G.removeEventListener = () => {}; G.innerWidth = 1280; G.innerHeight = 720; G.devicePixelRatio = 1; G.location = { search: '', pathname: '/', origin: 'http://test', href: '' }; G.history = { replaceState() {} }; G.document = { hidden: false, addEventListener() {}, removeEventListener() {}, getElementById: el, createElement: el, body: el(), pointerLockElement: null, exitPointerLock() {} }; G.ProgressEvent = class { constructor(t, o) { Object.assign(this, { type: t }, o); } }; G.self = G;
+try { Object.defineProperty(G.navigator, 'getGamepads', { value: () => [], configurable: true }); } catch (e) { G.navigator = { userAgent: 'node', getGamepads: () => [] }; }
+const web = G.fetch; G.fetch = async q => { const u = typeof q === 'string' ? q : q.url; if (!u.startsWith('file:')) return web(q); const f = fileURLToPath(u.split('?')[0]); if (!fs.existsSync(f)) return { status: 404, statusText: 'not there: ' + path.basename(f), url: u, headers: { get: () => null } }; const b = fs.readFileSync(f); return { status: 200, url: u, headers: { get: () => null }, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), text: async () => b.toString(), json: async () => JSON.parse(b.toString()) }; };
+// ---------- the internet: PeerJS in one program ----------
+export const NET = { lag: 45, jitter: 15, bytes: 0, count: 0, biggest: 0, kinds: {} }; const peers = new Map(); let pn = 0;
+class Ears { constructor() { this.h = {}; } on(k, f) { (this.h[k] ||= []).push(f); return this; } emit(k, ...a) { for (const f of this.h[k] || []) f(...a); } }
+class Conn extends Ears { constructor(peer) { super(); this.peer = peer; this.open = false; this.next = 0; } later(f) { this.next = Math.max(this.next, clock.now + NET.lag + Math.random() * NET.jitter); put(f, this.next - clock.now); } send(m) { if (!this.open) return; const s = JSON.stringify(m); NET.bytes += s.length; NET.count++; const k = m.t === 'r' ? 'r' : m.t; NET.kinds[k] = (NET.kinds[k] || 0) + s.length; if (s.length > NET.biggest) { NET.biggest = s.length; NET.big = k; } const o = this.other; this.later(() => { if (o.open) o.emit('data', JSON.parse(s)); }); } close() { if (!this.open) return; this.open = false; const o = this.other; this.later(() => { if (o.open) { o.open = false; o.emit('close'); } }); this.emit('close'); } }
+G.Peer = class extends Ears {
+  constructor(id) { super(); this.id = typeof id === 'string' ? id : 'r' + ++pn; this.conns = []; this.destroyed = false; put(() => { if (this.destroyed) return; if (peers.has(this.id)) { this.emit('error', { type: 'unavailable-id' }); return; } peers.set(this.id, this); this.emit('open', this.id); }, 80); }
+  connect(to) { const a = new Conn(to); put(() => { const t = peers.get(to); if (!t) { this.emit('error', { type: 'peer-unavailable' }); return; } const b = new Conn(this.id); a.other = b; b.other = a; t.conns.push(b); this.conns.push(a); t.emit('connection', b); put(() => { a.open = b.open = true; b.emit('open'); a.emit('open'); }, 60); }, 80); return a; }
+  destroy() { if (this.destroyed) return; this.destroyed = true; if (peers.get(this.id) === this) peers.delete(this.id); for (const c of this.conns) c.close(); } reconnect() {}
+};
+// ---------- players ----------
+export const apps = [], errors = []; let booted = 0; const realError = console.error; export const missing = []; console.error = (...a) => { const t = a.map(x => x?.stack || String(x)).join(' '); if (/ERR_MODULE_NOT_FOUND|not there: /.test(t)) { missing.push(a.slice(0, 2).join(' ')); return; } if (errors.length < 40) errors.push(t); if (process.env.KB_LOUD) realError(t); }; const warn = console.warn; console.warn = (...a) => { const t = a.join(' '); if (!/no lobby|no sound|THREE\.|ERR_MODULE_NOT_FOUND|Cannot find module/.test(t)) errors.push('warn: ' + t); }; process.on('unhandledRejection', e => errors.push('rejected: ' + (e?.stack || e)));
+export const { Bot } = await import('./bot.js');
+/** starts one more game; o: { name, search } */
+export async function boot(o = {}) { const n = ++booted; G.location.search = o.search || ''; await import(GAME + 'js/main.js?player=' + n); const A = G.KB; A.n = n; A.data.name = o.name || 'P' + n; for (let i = 0; i < 4000 && !A.ready; i++) { await step(1 / 60, { only: [] }); } if (!A.ready) throw new Error('did not start: ' + errors.join('\n')); let rest = !A.rest; A.rest?.then(() => { rest = true; }, e => { rest = true; errors.push(String(e)); }); for (let i = 0; i < 4000 && !rest; i++) await flush(); A.ui.set({ me: A.me() }); apps.push(A); return A; }
+/** everybody plays for so many seconds. o: { bots: true | false | (app) => bool, skill, dt, each(app), until() }; returns true when until() was */
+export async function step(sec, o = {}) {
+  const dt = o.dt || 1 / 60, end = clock.now + sec * 1000 - .5; let n = 0;
+  while (clock.now < end) {
+    clock.now += dt * 1000; const due = []; for (const [id, t] of timers) if (t.at <= clock.now) due.push([id, t]); due.sort((a, b) => a[1].at - b[1].at || a[0] - b[0]); for (const [id, t] of due) { if (!timers.has(id)) continue; if (t.every) t.at += t.every; else timers.delete(id); t.f(); }
+    for (const A of o.only || apps) { const R = A.run; if (R && !R.over) { const on = typeof o.bots === 'function' ? o.bots(A) : o.bots; if (on && !A.paused) { if (A.bot?.run !== R) A.bot = new Bot(R, { skill: o.skill ?? A.skill ?? .7 }); A.bot.update(dt); } else if (!A.hands) for (const k of ['up', 'back', 'left', 'right', 'attack', 'use', 'jump', 'dodge', 'power', 'sig', 'ult']) R.input.down[k] = false; } o.each?.(A, dt); }
+    for (const f of rafs.splice(0)) f(clock.now); await flush(); n++; if (o.until && o.until()) return true;
+  }
+  return false;
+}
+export const wall = () => wallNow();

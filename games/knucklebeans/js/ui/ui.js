@@ -97,9 +97,9 @@ const MENUS = ['lobby', 'locker', 'codex', 'stats'];
 export class UI {
   constructor(app = {}) {
     this.app = app; this.state = { me: {}, party: null, friends: { state: 'load', list: [] } }; this.screen = null; this.wins = []; setGlyphs(GLYPHS);
-    const v = app.version ? '?v=' + app.version : '';
-    for (const f of ['ui', 'menu', 'run']) if (!document.querySelector(`link[href*="css/${f}.css"]`)) document.head.append(h('link', { rel: 'stylesheet', href: new URL(`../../css/${f}.css`, import.meta.url).href + v }));
-    this.el = h('div#ui'); document.body.append(this.el); fit(); addEventListener('resize', fit); loadAtlas(v);
+    const newest = f => { const v = globalThis.KB_FILES?.[f]; return v ? '?v=' + v : ''; };
+    for (const f of ['ui', 'menu', 'run']) if (!document.querySelector(`link[href*="css/${f}.css"]`)) document.head.append(h('link', { rel: 'stylesheet', href: new URL(`../../css/${f}.css`, import.meta.url).href + newest(`css/${f}.css`) }));
+    this.el = h('div#ui'); document.body.append(this.el); fit(); addEventListener('resize', fit); loadAtlas(newest);
     this.hud = new Hud(this); this.top = new Top(this); this.lobby = new Lobby(this); this.locker = new Locker(this); this.codex = new Codex(this); this.stats = new Stats(this);
     this.build = new Build(this); this.cards = new Cards(this); this.evolve = new Evolve(this); this.results = new Results(this);
     this.pause = new Pause(this); this.party = new Party(this); this.settings = new Settings(this); this.help = new Help(this); this.notes = new Note(this); this.loading = new Loading(this);

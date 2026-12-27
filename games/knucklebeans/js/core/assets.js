@@ -8,16 +8,17 @@ import { facet } from './facet.js';
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map(), wait = new Map();
 const base = new URL('../../assets/', import.meta.url).href;
 let shared = null;
+/** '?v=...' of a file: index.html knows the newest versions, so that old and new files are never mixed */
+export const newest = f => { const v = globalThis.KB_FILES?.[f]; return v ? '?v=' + v : ''; };
 const plain = () => (shared = shared || facet());
 const real = o => o.userData.name || o.name;
 
 export const assets = {
-  version: '',                                              // added to the address so that new models are never mixed with old ones
   has: n => files.has(n),
   get: n => files.get(n),
   load(name) {
     if (files.has(name)) return Promise.resolve(files.get(name));
-    if (!wait.has(name)) wait.set(name, loader.loadAsync(base + name + '.glb' + (this.version ? '?v=' + this.version : '')).then(g => { g.scene.traverse(o => { if (o.isMesh && !o.geometry.attributes.normal) o.geometry.computeVertexNormals(); }); g.scene.updateMatrixWorld(true); files.set(name, g); wait.delete(name); return g; }, e => { wait.delete(name); throw e; }));
+    if (!wait.has(name)) wait.set(name, loader.loadAsync(base + name + '.glb' + newest('assets/' + name + '.glb')).then(g => { g.scene.traverse(o => { if (o.isMesh && !o.geometry.attributes.normal) o.geometry.computeVertexNormals(); }); g.scene.updateMatrixWorld(true); files.set(name, g); wait.delete(name); return g; }, e => { wait.delete(name); throw e; }));
     return wait.get(name);
   },
   find(file, name) { const g = files.get(file); let r = null; if (g) g.scene.traverse(o => { if (!r && real(o) === name) r = o; }); return r; },

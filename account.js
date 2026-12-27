@@ -48,10 +48,11 @@
     'buttcraft': 'Buttcraft',
     'buttcraft-low-quality': 'Buttcraft Low Quality Version',
     'turbo-royale': 'Turbo Royale',
-    'yellow-circle-clicker': 'Yellow Circle Clicker'
+    'yellow-circle-clicker': 'Yellow Circle Clicker',
+    'knucklebeans': 'Knucklebeans'
   };
   // Games where friends can play together with a party code.
-  var PARTY = { 'b10games-wobble-': 'wobble-dash', 'b10games-buttcraft-': 'buttcraft', 'b10games-btd-': 'beans-tower-defense', 'b10games-peak-': 'powder-peak', 'b10games-beandis-': 'bean-disaster', 'b10games-beandun-': 'bean-dungeons' };
+  var PARTY = { 'b10games-wobble-': 'wobble-dash', 'b10games-buttcraft-': 'buttcraft', 'b10games-btd-': 'beans-tower-defense', 'b10games-peak-': 'powder-peak', 'b10games-beandis-': 'bean-disaster', 'b10games-beandun-': 'bean-dungeons', 'b10games-knuckle-': 'knucklebeans' };
 
   // ---------- small helpers ----------
   function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
@@ -355,6 +356,31 @@
     }).then(function () { return dropRequest(name); });
   }
 
+  // Invitations: a friend asks you into their party. They are forgotten after three minutes.
+  var INVITE_MS = 180000, CODE = /^(\d{5}|[A-Z0-9]{6})$/;
+  function invite(name, code) {
+    if (!acct) return Promise.reject(new Error('Log in to invite friends.'));
+    if (!isFriend(name)) return Promise.reject(new Error(name + ' is not on your friends list.'));
+    code = String(code || '').toUpperCase();
+    if (!CODE.test(code)) return Promise.reject(new Error('There is no party to invite to.'));
+    var me = acct.name, now = Date.now();
+    return idOf(name).then(function (id) {
+      return get('v-' + id).catch(function () { return null; }).then(function (list) {
+        list = (Array.isArray(list) ? list : []).filter(function (v) { return v && v.from && now - v.at < INVITE_MS && lower(v.from) !== lower(me); });
+        list.push({ from: me, game: GAME, code: code, at: now });
+        return put('v-' + id, list.slice(-10));
+      });
+    });
+  }
+  // Invitations that came in: [{ from, game, code, at }], only from your own friends.
+  function invites() {
+    if (!acct) return Promise.resolve([]);
+    var now = Date.now();
+    return get('v-' + acct.id).then(function (list) {
+      return (Array.isArray(list) ? list : []).filter(function (v) { return v && v.from && isFriend(v.from) && GAMES[v.game] && CODE.test(v.code) && Math.abs(now - v.at) < INVITE_MS; });
+    });
+  }
+
   // Where are my friends? [{ name, skin, online, game, gameName, party, at }]
   function friends() {
     if (!acct) return Promise.resolve([]);
@@ -398,7 +424,7 @@
     login: login, logout: logout, deleteAccount: deleteAccount, setSkin: setSkin,
     addFriend: addFriend, removeFriend: removeFriend, isFriend: isFriend,
     requests: requests, acceptRequest: acceptRequest, declineRequest: dropRequest,
-    friends: friends, joinUrl: joinUrl, sync: function () { return sync(); },
+    friends: friends, joinUrl: joinUrl, invite: invite, invites: invites, sync: function () { return sync(); },
     on: function (f) { handlers.push(f); }
   };
 })();

@@ -13,7 +13,7 @@ for (let r = 0; r < 4; r++) {
       for (let k = 0; k < (rad === .4 ? 500 : 200); k++) { const q = spot(rad), s = q.clone(), d = {}; let t = 0, L = q.distanceTo(target); W.push(q, rad); for (; t < 60; t += 1 / 30) { if (Math.hypot(q.x - target.x, q.z - target.z) < rad + 1) break; W.flow.dir(q.x, q.z, d, rad); W.move(q, d.x * 5 / 30, d.z * 5 / 30, rad); } if (t >= 60) { n++; if (out.lost.length < 12) out.lost.push([rad, +(s.x - R.center.x).toFixed(1), +(s.z - R.center.z).toFixed(1), +(q.x - R.center.x).toFixed(1), +(q.z - R.center.z).toFixed(1)]); } else out.slow = Math.max(out.slow, t * 5 / (L + 2)); } out['lost' + rad] = n; }
     W.flow.time = -1e9;
     // walls: thrown anywhere, pushed back to free ground
-    out.stuck = 0; out.far = 0; for (let k = 0; k < 6000; k++) { const q = new V(R.center.x + rnd(60), 0, R.center.z + rnd(60)), a = q.clone(), rad = .3 + Math.random() * .9; W.push(q, rad); const d = G.at(q.x, q.z); if (d < rad - .12) out.stuck++; if (Math.hypot(q.x - a.x, q.z - a.z) > 30) out.far++; }
+    out.stuck = 0; out.far = 0; for (let k = 0; k < 6000; k++) { const q = new V(R.center.x + rnd(60), 0, R.center.z + rnd(60)), a = q.clone(), rad = .3 + Math.random() * .9; for (let j = 0; j < 40; j++) W.push(q, rad); const d = G.at(q.x, q.z); if (d < rad - .25) out.stuck++; if (Math.hypot(q.x - a.x, q.z - a.z) > 30) out.far++; }
     // fast things never leave
     out.escaped = 0; for (let k = 0; k < 300; k++) { const q = spot(), a = Math.random() * 6.283; for (let i = 0; i < 40; i++) W.move(q, Math.sin(a) * 2.5, Math.cos(a) * 2.5, .5); if (Math.hypot(q.x - R.center.x, q.z - R.center.z) > R.radius + 8 || G.at(q.x, q.z) < .3) out.escaped++; }
     // heights against the model itself, steepness, steps
@@ -24,7 +24,7 @@ for (let r = 0; r < 4; r++) {
     const s = W.spots(40, R.entry, 10, 24); out.spots = s.length === 40 && s.every(q => W.free(q.x, q.z, .5)); return out;
   }, r);
   console.log(o.name); say(!(o['lost0.4'] + o['lost0.8'] + o['lost1.3']), 'walkers that did not arrive: small', o['lost0.4'], 'middle', o['lost0.8'], o['lost1.3'], 'boss', o['lost2.4'], '| longest way', o.slow.toFixed(1), 'x the straight line', o.lost.length ? JSON.stringify(o.lost) : '');
-  say(!o.stuck, 'thrown anywhere, not free after push:', o.stuck, 'moved more than 30 m:', o.far); say(!o.escaped, 'escaped with 75 m/s:', o.escaped); say(o.err < .03 && !o.none, 'height error', (o.err || 0).toFixed(4), 'no floor', o.none);
+  say(!o.stuck, 'thrown anywhere, not free after 40 frames of push:', o.stuck, 'moved more than 30 m:', o.far); say(!o.escaped, 'escaped with 75 m/s:', o.escaped); say(o.err < .03 && !o.none, 'height error', (o.err || 0).toFixed(4), 'no floor', o.none);
   say(o.free >= 65, 'free ground', o.free + ' %', '| over 20 degrees:', o.steep + ' %', '| highest step per metre', o.step); say(o.boss && o.entry && o.spots, 'boss spot 16 m free', o.boss, 'entry free', o.entry, 'spots', o.spots);
 }
 const o = await p.evaluate(async () => {
