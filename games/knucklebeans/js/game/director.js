@@ -51,7 +51,7 @@ export class Director {
   // ---------- bosses ----------
   boss() {
     const r = this.run, id = ['doodledoom', 'totempest', 'prism', 'king'][r.region]; this.phase = 'boss'; for (const f of r.foes.list) if (!f.dead && !f.champ && Math.random() < .75) r.foes.apply(f, { dmg: 1e9 }); if (!BOSSES[id]) { console.warn('no boss', id); this.beaten(); return; }
-    const at = r.world.regions[r.region].bossSpot; r.tell({ t: 'bo', id, x: at.x, z: at.z }); r.startBoss(id, at);
+    const at = r.world.regions[r.region].bossSpot; r.tell({ t: 'bo', id, x: at.x, z: at.z, k: r.bossHpK }); r.startBoss(id, at);
   }
   /** the boss of this region is gone */
   beaten() { const r = this.run; if (r.region >= 3) { r.finish(true); return; } this.phase = 'gate'; this.gateT = 0; r.tell({ t: 'gt', i: r.region }); r.openGate(r.region); }

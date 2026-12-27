@@ -131,6 +131,20 @@ export default {
   }
 }
 ```
+**More fields** (all optional) that the game understands:
+- form: `spd` (speed of all its moves, 1) · `range` (how far away it looks for an enemy to aim at, m; long weapons 6-8) · `near` (distance it wants to have to its target after a lunge, m; default 1.15 from skin to skin) · `backstep: true` (dodge without direction goes back) ·
+  `stats: { spd: .95, area: 1.1, ... }` (factors on the numbers of `baseStats` in `js/game/upgrades.js`) · `mul(c, foe, h)` → extra damage factor · `off(c)` when the form is put away (stop your handles here) · `on.get(c)` when it is taken (runs on every machine).
+- move: `lock: true` (a dodge cannot break it; only for grabs and ultimates) · `air: true` (the bean is in the air during it) · `range` (own aiming distance). The clip is stretched to nothing: `clip` plays at the speed of the move, so its length must be `dur`; `hold` loops jump inside the clip as well.
+- `c.combo` counts hits of the combo, `c.kind` is 'combo' | 'power' | 'sig' | 'ult' | 'air', `c.down` = the button is held right now. `c.k` = size factor from upgrades: `c.pt`, shapes and effect sizes grow by themselves, distances you compute yourself must be multiplied by `c.k`.
+- Hits from `tick`, `c.ent` and timers: give `tag: 'zone'` and `stop: 0`, `soft: true` for damage that ticks (no shards, no loud sound). Several enemies hit by one swing are one call of `c.hit`, not one per enemy. Use `once: new Set()` for things that travel.
+- The world freezes while cards are shown and slows down in some moments: use `dt`, `c.after` and `c.ent`, never `setTimeout` or the clock.
+
+**Balance** (level 1, no upgrades, one enemy, combo only: `dmg × sum of x ÷ sum of cut`): base forms about **45 damage per second**, level 10 forms about **75**, level 20 forms about **120**; weapons that hit many at once a little less, single target ones more. Power moves: 3-5 seconds of combo damage in one go, `cd` 4-7 s. Signatures: 6-8 seconds, `cd` 9-14.
+Ultimates: 15-20 seconds of damage in a big area, `charge` 35-50, 2-4 s long, the greatest thing the player has seen so far. Small enemies have 24 life at the start, 130 at level 10, 320 at level 20 (your level adds about +5.5 % damage each); the crowd is 10, 45, 80 enemies. Strong weapons are fun: rather too strong than too weak.
+
+**Look at it in the real game**: `tools/slot.sh node tools/film.mjs --weapon hammer --form a --do combo,combo,combo --frames 18 --every .06 --view game --out <your folder>/a.jpg` (see the top of the file: views, held buttons, enemies around, level).
+`tools/slot.sh node tools/play.mjs --out <your folder> --until 40 --shots 20,40 --js "app.run.me.setWeapon(app.weapons.hammer, 'a')"` lets a robot fight with it. `js/game/fists.js` is a small finished example.
+
 `tick` runs every frame while the form is held (on every machine), `on.hit / on.kill / on.dodge / on.hurt` when things happen (local machine only).
 Models in `assets/w_<id>.glb`: one object per form (`hammer`, `hammer_a`, `hammer_b`, `hammer_a1`, ...), **origin at the grip of the right hand, the weapon points up (+Y), its front edge looks to +Z**;
 two-handed ones have an empty called `<form>_grip2` where the left hand holds; an empty `<form>_tip` and `<form>_base` mark the two ends of the cutting edge (for the ribbon). Weapons for both hands: `<form>_L` and `<form>_R`.
@@ -154,7 +168,9 @@ Clips in `f_<id>.glb`: `idle`, `move`, one per attack, `hit`, `spawn` (optional)
 `a.warn(shape, seconds, {at, yaw})` red danger area that fills up · `a.hurt(shape, damage, { kb, up, stun, slow })` hurts the beans in the shape (each machine checks its own bean) ·
 `a.shoot({ from, dir|to, speed, r, dmg, life, color, size, arc, homing, model, onEnd })` · `a.dash(metres, seconds)` · `a.jump(metres ahead, height, seconds)` · `a.zone({ at, r, life, dps, slow, color })` · `a.summon(type, n, r)`.
 `H` (only the host): `H.dt H.rand() H.beans() H.target(f) H.dist(f) H.angle(f) H.chase(f,{stop,speed,strafe,keep}) H.flee H.wander H.move(f,dx,dz,speed) H.face(f,bean|{x,z},rate) H.tryAttack(f,name,{range,cd}) H.attack(f,name) H.near(f,r) H.spawn(type,x,z,o)`.
-Foe fields: `id type x y z yaw vx vz hp max st('idle'|'move'|'attack'|'stun') t d{}` (`d` is yours, host only).
+Foe fields: `id type pos yaw vx vz hp max st('spawn'|'idle'|'attack'|'stun') t d{}` (`d` is yours, host only).
+`onDeath(f, H)` (host) when it breaks, `onBlock(f, a)` (host) when a hit bounces off. `a.clip(name, {loop, fade, speed})` another clip in the middle of an attack. A clip `spawn` is played in full and does the whole appearance by itself.
+Test: `tools/slot.sh node tools/film.mjs --foe scuttler --do snip --view side --out ...` (`--do think`, `spawn`, `stun`, `die`).
 
 ### 4.4 A boss file
 Like an enemy (same `a` and `H`), but with its own animated model and more:
@@ -182,6 +198,9 @@ More for bosses (enemies may use what makes sense for them):
 - `a.zone({ at, r, life, dps, slow, hole: true })`: `hole` = the floor is gone there: beans fall, take some damage and are put back at the rim. Bring your own look for the hole.
 
 Every big attack: warning area on the ground + wind-up pose + sound, at least 0.7 s before it hurts. After heavy attacks the boss is open for 1.5-3 s (an opening is part of the design).
+`pose(a, t, dt)` of a move runs after the animation of the frame (bend bones there). `body: false` = only the parts can be hit. Parts may also have `at` (offset from the bone), `name` and `show: false` (HUD), `share` (how much of the damage to a part with its own hp also hurts the boss, .5). `b.lift` = metres above the ground, `b.free = true` = you move `b.pos` yourself.
+Test: `tools/slot.sh node tools/film.mjs --boss doodledoom --do peck --view game --out ...` (`--do intro`, `think`, `stun`, `die`, `--data '{...}'`).
+
 Bosses are weaker to clever play, not only to damage: each has one thing the players can *do* (break masks, find the real one, ...).
 
 ---

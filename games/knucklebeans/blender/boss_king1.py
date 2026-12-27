@@ -22,7 +22,7 @@ def bones():
         f = lambda p: (p[0] * x, p[1], p[2])
         B += [('shoulder' + s, 'chest', f((4.6, 6.2, 16.8)), f((8.6, 6.2, 17.2))), ('arm%s1' % s, 'root', f(on(SHO, ELB, .06)), f(on(SHO, ELB, .74))), ('arm%s2' % s, 'root', f(ELB), f(ELB + V((0, 0, 1)))),
               ('arm%s3' % s, 'root', f(on(ELB, WRI, .14)), f(on(ELB, WRI, .72))), ('clamp' + s, 'root', f(on(ELB, WRI, .74)), f(on(ELB, WRI, .97))), ('hand' + s, 'root', f(WRI), f(WRI + V((0, KNU, 0))))]
-        for i in range(1, 5): B.append(('link%s%d' % (s, i), 'root', f((9, 12, 2 + i * 2)), f((9, 12, 3 + i * 2))))      # light between the stones: one metre long, stretched by the animator
+        for i in range(1, 5): B.append(('link%s%d' % (s, i), 'root', f((9, 12, 2 + i * 2)), f((9, 12, 3 + i * 2))))      # light between the stones: one metre long, stretched by the game (king.js)
         for n, (fx, w, L) in FING.items():
             p = WRI + V((fx, KNU, .05)); pa = 'hand' + s
             for i, l in enumerate(L): B.append(('%s%s%d' % (n, s, i + 1), pa, f(p), f(p + V((0, -l, 0))))); p = p + V((0, -l, 0)); pa = '%s%s%d' % (n, s, i + 1)
@@ -195,9 +195,6 @@ L1, L2 = (ELB - SHO).length, (WRI - ELB).length
 FLAT = (0, -1, 0, 0, 0, -1)                                     # a hand: where the fingers point, where the palm looks
 BASE = dict(lean=(4, 0, 0), chest=(0, 0, 0), slide=(0, 0, 0), head=(2, 0, 0), jaw=0, brow=(0, 0), lid=(.12, .12), look=(0, 0), open=0, burst=0, crown=(0, 0, 0), chis=0,
             L=(12.6, -5.2, 2.35), R=(-12.8, -5.6, 2.45), La=(-.10, -1, -.16, 0, .16, -1), Ra=(.10, -1, -.16, 0, .16, -1), Lp=(1, .5, .35), Rp=(-1, .5, .35), Lc=(.16, .14, .16, .2), Rc=(.14, .16, .14, .16), Lt=.1, Rt=.1, Ls=5, Rs=4, sho=(0, 0))
-SWAP = [('L', 'R'), ('La', 'Ra'), ('Lp', 'Rp'), ('Lc', 'Rc'), ('Lt', 'Rt'), ('Ls', 'Rs')]
-FLIP = dict(lean=(1, -1, -1), chest=(1, -1, -1), slide=(-1, 1, 1), head=(1, -1, -1), look=(-1, 1), L=(-1, 1, 1), R=(-1, 1, 1), La=(-1, 1, 1, -1, 1, 1), Ra=(-1, 1, 1, -1, 1, 1), Lp=(-1, 1, 1), Rp=(-1, 1, 1))
-def other(keys): return [(k[0], {('sho' + n[3:] if n.startswith('sho') else n): (v[::-1] if n.startswith('sho') else v) for n, v in k[1].items()}) + tuple(k[2:]) for k in mirror(keys, SWAP, FLIP)]
 HOME = (eul((4, -5, 0)), V((-15, 5, 10)))                       # where the chisel stands
 
 
@@ -219,14 +216,11 @@ def solve(p, c, t):
         f = c[S + 'a']; RH = turned((0, -1, 0), (0, 0, -1), f[:3], f[3:]); out = V((x, -.3, .1)) * br * 6
         p.put('arm%s1' % S, R1, A + e1 * (.06 * L1 + (a1 - L1) * .35) + out * .5); p.put('arm%s2' % S, slerp(R1, R2, .5), E + out * .8); p.put('arm%s3' % S, R2, E + e2 * (.14 * L2 + (a2 - L2) * .55) + out)
         p.put('clamp' + S, R2, W - e2 * .26 * L2 + out); p.put('hand' + S, RH, W + out)
-        ends = [(A, p.P['arm%s1' % S]), (p.P['arm%s1' % S] + e1 * 5.9, E - e1 * 1.2), (E + e2 * 1.2, p.P['arm%s3' % S]), (p.P['arm%s3' % S] + e2 * 6, p.P['clamp' + S])]
-        for j, (v, w) in enumerate(ends):
-            g = w - v; m = g.length if g.dot(e1 if j < 2 else e2) > 0 else .02; p.put('link%s%d' % (S, j + 1), turned((0, 0, 1), (0, -1, 0), g if m > .02 else e1, (0, -1, .2)), v, (max(.45, 1.15 - m * .05), max(.02, m), max(.45, 1.15 - m * .05)))
         spread = c[S + 's'][0]
         for j, fn in enumerate(('idx', 'mid', 'rin', 'pin')):
             k = c[S + 'c'][j]; y = (-1.2, -.35, .45, 1.3)[j] * spread * x
-            p.fk('%s%s1' % (fn, S), (k * 78, 0, y)); p.fk('%s%s2' % (fn, S), (k * 98, 0, 0)); p.fk('%s%s3' % (fn, S), (k * 62, 0, 0))
-        k = c[S + 't'][0]; p.fk('thu%s1' % S, (16 * k, -38 * k * x, 46 * k * x)); p.fk('thu%s2' % S, (10 * k, -26 * k * x, 42 * k * x)); p.fk('thu%s3' % S, (0, -10 * k * x, 46 * k * x))
+            p.fk('%s%s1' % (fn, S), (k * 78, 0, y))      # king.js bends the other two joints with it: k * 98 and k * 62 degrees
+        k = c[S + 't'][0]; p.fk('thu%s1' % S, (16 * k, -38 * k * x, 46 * k * x))      # king.js: k * (10, -26, 42) and k * (0, -10, 46) degrees
     if c['chis'][0] > .5: R = p.R['handR']; p.put('chisel', R @ turned((0, 0, -1), (0, -1, 0), (-1, 0, -.12), (0, -.3, -1)), p.pt('handR', (-WRI.x + .1, WRI.y - 3.6, WRI.z - 1.45)))
     else: p.put('chisel', *HOME)
     for i, b in enumerate(('cloak1', 'cloak2', 'cloak3')): p.fk(b, (-lx * (.30, .2, .15)[i] if lx < 40 else -8, 0, 0))
@@ -243,6 +237,7 @@ def h(S, pos=None, aim=None, **k):
 
 
 def clips(a):
+    """moves of one hand are made for his left one (_L); king.js mirrors them for the other"""
     def breathe(n=1, k=1.): 
         def f(t, c): s = sin(2 * pi * t * n); c['lean'][0] -= 1.3 * k * s; c['head'][0] += 1.6 * k * sin(2 * pi * t * n - .7); c['sho'][0] += .16 * k * s; c['sho'][1] += .14 * k * sin(2 * pi * t * n - .4); c['slide'][2] += .12 * k * s
         return f
@@ -256,39 +251,39 @@ def clips(a):
             (.95, {'lean': (-7, -6, 11), 'head': (12, 0, 15), 'sho': (1.2, 0), 'slide': (0, 1.0, .6), 'brow': (-.8, -.8), **h('L', (A[0] + 3.5, A[1] + 9.5, 21.5), (-.1, -.62, .8, 0, -.8, -.6), **FIST), 'Lp': (1, .4, .8)}, 'out'),
             (1.08, {**h('L', (A[0] + 3.2, A[1] + 9, 22.2), (-.1, -.55, .85, 0, -.85, -.55))}, 'inout'),
             (1.20, {'lean': (17, 4, -6), 'head': (6, 0, 10), 'sho': (-.8, 0), 'slide': (0, -1.6, -.4), **h('L', (A[0], A[1] + 3.2, 2.0), (0, -1, -.05, 0, .05, -1), c=(1, 1, 1, 1))}, 'in'),
-            (1.27, {**h('L', (A[0], A[1] + 3.2, 2.5))}, 'out'), (1.40, {**h('L', (A[0], A[1] + 3.2, 2.0)), 'lean': (15, 4, -5)}), (2.5, {'lean': (13, 3, -4), 'head': (4, 0, 9), **h('L', (A[0], A[1] + 3.2, 2.0), (0, -1, -.05, 0, .05, -1), **FIST), 'brow': (-.4, -.4), 'slide': (0, -1.4, -.3), 'sho': (-.6, 0)}),
-            (2.95, {'lean': (6, 0, 2), **h('L', (12.5, -14, 6), (-.1, -1, -.05, 0, .05, -1), c=(.5, .5, .5, .5), t=.4, s=3)})]
-    a.clip('slam_L', 3.5, slam); a.clip('slam_R', 3.5, other(slam))
+            (1.27, {**h('L', (A[0], A[1] + 3.2, 2.5))}, 'out'), (1.40, {**h('L', (A[0], A[1] + 3.2, 2.0)), 'lean': (15, 4, -5)}), (3.4, {'lean': (13, 3, -4), 'head': (4, 0, 9), **h('L', (A[0], A[1] + 3.2, 2.0), (0, -1, -.05, 0, .05, -1), **FIST), 'brow': (-.4, -.4), 'slide': (0, -1.4, -.3), 'sho': (-.6, 0)}),
+            (3.85, {'lean': (6, 0, 2), **h('L', (12.5, -14, 6), (-.1, -1, -.05, 0, .05, -1), c=(.5, .5, .5, .5), t=.4, s=3)})]
+    a.clip('slam_L', 4.4, slam)
     # --- palm sweep: the hand stands on its edge and wipes across, round the throne at 25 m; from 1.25 to 2.15 s
     def arc(deg, z=2.6, r=25): return (r * sin(rad(deg)), -r * cos(rad(deg)) + 3.5 * cos(rad(deg)), z)
     def edge(deg, back=0): a_ = rad(deg); f = V((sin(a_ + back), -cos(a_ + back), -.10)); n = V((-cos(a_ + back), -sin(a_ + back), 0)); return (*f, *n)
     sweep = [(.4, {'lean': (0, -4, 12), 'head': (6, 0, 20), **h('L', (19, -8, 9), edge(50), **OPEN)}, 'inout'), (.95, {'lean': (2, -8, 24), 'head': (8, 0, 14), 'slide': (1.2, 0, 0), 'sho': (.8, 0), 'brow': (-.7, -.7), 'Lp': (1, .9, .5), **h('L', arc(70, 4.2, 26), edge(66, .12), **OPEN)}, 'out'),
              (1.22, {'lean': (5, -9, 27), 'head': (8, 0, 12), **h('L', arc(74, 2.7, 26), edge(70, .2), **OPEN)}), (1.70, {'lean': (13, 0, 2), 'head': (6, 0, 2), 'Lp': (1, .7, .6), **h('L', arc(4, 2.6, 25), edge(4, -.25), c=(.10, .08, .10, .12), t=0, s=12)}, 'lin'),
-             (2.14, {'lean': (12, 7, -24), 'head': (5, 0, -14), 'slide': (-1.6, -1, 0), **h('L', arc(-62, 2.8, 25), edge(-58, -.3), c=(.12, .1, .12, .14), t=0, s=10)}, 'lin'), (2.34, {**h('L', arc(-70, 4.2, 24), edge(-66, .15)), 'lean': (10, 8, -27)}, 'out'),
-             (3.0, {'lean': (8, 5, -18), 'head': (4, 0, -12), 'brow': (-.3, -.3), **h('L', (-13, -20, 5.2), (-.35, -1, -.15, -.6, 0, -1), c=(.2, .2, .2, .2), t=.1, s=6)}), (3.6, {'lean': (5, 1, -4), **h('L', (5, -16, 7.5), (-.1, -1, -.1, -.2, .1, -1))})]
-    a.clip('sweep_L', 4.2, sweep); a.clip('sweep_R', 4.2, other(sweep))
+             (2.14, {'lean': (12, 7, -24), 'head': (5, 0, -14), 'slide': (-1.6, -1, 0), **h('L', arc(-62, 2.8, 25), edge(-58, -.3), c=(.12, .1, .12, .14), t=0, s=10)}, 'lin'), (2.34, {**h('L', arc(-70, 4.0, 24), edge(-66, .15)), 'lean': (10, 8, -27)}, 'out'), (2.6, {**h('L', arc(-68, 2.5, 24), edge(-64, .1), c=(.2, .18, .2, .22), t=.1, s=8)}), (3.6, {'lean': (9, 7, -24), 'brow': (-.3, -.3), **h('L', arc(-68, 2.5, 24), edge(-64, .1), c=(.24, .22, .24, .26), t=.1, s=8)}),
+             (4.1, {'lean': (8, 5, -18), 'head': (4, 0, -12), 'brow': (-.3, -.3), **h('L', (-13, -20, 5.2), (-.35, -1, -.15, -.6, 0, -1), c=(.2, .2, .2, .2), t=.1, s=6)}), (4.55, {'lean': (5, 1, -4), **h('L', (5, -16, 7.5), (-.1, -1, -.1, -.2, .1, -1))})]
+    a.clip('sweep_L', 5.1, sweep)
     # --- flick: middle finger behind the thumb, let go at 1.05 s, twice more at 1.55 and 2.05
     F = (10.5, -10.5, 2.9); fa = (-.08, -1, .10, -.25, -.1, -1); cock = dict(c=(.34, .86, .30, .30), t=.95, s=4); shot = dict(c=(.30, .02, .28, .28), t=.55, s=4)
     flick = [(.40, {'lean': (9, -4, 7), 'head': (13, 6, 13), 'brow': (-.5, .4), **h('L', (F[0] + .6, F[1] + 2.5, 4.0), fa, **cock)}, 'inout'), (.95, {'lean': (11, -5, 8), 'head': (15, 9, 12), 'slide': (.4, -.8, -.5), **h('L', (F[0], F[1] + 1.6, F[2]), fa, **cock)}, 'out')]
     for t in (1.05, 1.55, 2.05): flick += [(t - .10, {**h('L', (F[0], F[1] + 1.6, F[2]), fa, **cock)}, 'inout'), (t, {**h('L', (F[0], F[1] + .4, F[2] + .5), (-.08, -1, .24, -.25, -.24, -1), **shot)}, 'in'), (t + .16, {**h('L', (F[0], F[1] + .9, F[2] + .3), fa, **shot)})]
     flick += [(2.5, {'lean': (8, -2, 4), 'head': (8, 2, 8)})]
-    a.clip('flick_L', 3.0, flick); a.clip('flick_R', 3.0, other(flick))
+    a.clip('flick_L', 3.0, flick)
     # --- grab: a cage of fingers falls on (9, -24) at 1.45 s, closes, lifts, opens
     CL = dict(c=(.30, .26, .30, .36), t=.45, s=20)
     grab = [(.5, {'lean': (3, -3, 6), 'head': (10, 0, 14), **h('L', (A[0] + 2, A[1] + 7, 12), (0, -1, -.1, 0, .1, -1), **CL)}, 'inout'), (1.15, {'lean': (0, -4, 8), 'head': (14, 2, 13), 'sho': (.8, 0), 'brow': (.6, -.6), 'slide': (0, .6, .4), **h('L', (A[0], A[1] + 4.2, 13.5), (0, -1, .05, 0, -.05, -1), c=(.22, .18, .22, .28), t=.3, s=22)}, 'out'),
             (1.45, {'lean': (15, 3, -3), 'slide': (0, -1.4, -.4), 'sho': (-.5, 0), **h('L', (A[0], A[1] + 4.0, 4.3), (0, -1, -.05, 0, .05, -1), c=(.42, .38, .42, .48), t=.55, s=20)}, 'in'), (1.62, {**h('L', c=(.72, .70, .72, .76), t=.85, s=6)}, 'snap'), (2.0, {'lean': (13, 2, -2), **h('L', (A[0], A[1] + 4.0, 4.3), c=(.74, .72, .74, .78), t=.88, s=5)}),
             (2.45, {'lean': (2, -2, 6), 'head': (8, 0, 13), 'brow': (.3, -.8), **h('L', (A[0], A[1] + 6, 13), (0, -1, .1, 0, -.1, -1), c=(.74, .72, .74, .78), t=.88, s=5)}, 'inout'), (2.75, {**h('L', c=(.05, .0, .05, .1), t=0, s=20)}, 'snap'), (3.1, {**h('L', (A[0] + 1, A[1] + 9, 10), (0, -1, -.1, 0, .1, -1))})]
-    a.clip('grab_L', 3.9, grab); a.clip('grab_R', 3.9, other(grab))
+    a.clip('grab_L', 3.9, grab)
     # --- clap: both palms meet at (0, -23) at 1.35 s
     pal = lambda x: (-.04 * x, -1, .02, -x, 0, -.02)
     def two(tm, d, pos, aim, e='auto', **k): r = (tm, {**d, **h('L', pos, aim, **k), **h('R', (-pos[0], pos[1], pos[2]), (-aim[0], aim[1], aim[2], -aim[3], aim[4], aim[5]), **k)}, e); return r
-    a.clip('clap', 3.8, [two(.45, {'lean': (-3, 0, 0), 'head': (8, 0, 0)}, (18, -12, 8), pal(1), 'inout', **OPEN), two(1.05, {'lean': (-9, 0, 0), 'chest': (-5, 0, 0), 'head': (16, 0, 0), 'brow': (-.8, -.8), 'sho': (1, 1), 'slide': (0, 1.2, .5), 'Lp': (1, .9, .4), 'Rp': (-1, .9, .4)}, (25, -19, 6.5), pal(1), 'out', **OPEN),
+    a.clip('clap', 4.3, [two(.45, {'lean': (-3, 0, 0), 'head': (8, 0, 0)}, (18, -12, 8), pal(1), 'inout', **OPEN), two(1.05, {'lean': (-9, 0, 0), 'chest': (-5, 0, 0), 'head': (16, 0, 0), 'brow': (-.8, -.8), 'sho': (1, 1), 'slide': (0, 1.2, .5), 'Lp': (1, .9, .4), 'Rp': (-1, .9, .4)}, (25, -19, 6.5), pal(1), 'out', **OPEN),
                          two(1.18, {}, (25.6, -19, 6.2), pal(1)), two(1.35, {'lean': (15, 0, 0), 'chest': (4, 0, 0), 'head': (4, 0, 0), 'sho': (-.6, -.6), 'slide': (0, -1.8, -.4)}, (.95, -19.5, 4.4), pal(1), 'in', c=(.02, 0, .02, .04), t=0, s=6), two(1.42, {}, (1.6, -19.5, 4.5), pal(1), 'out'), two(1.52, {}, (.95, -19.5, 4.4), pal(1)),
-                         two(2.5, {'lean': (12, 0, 0), 'head': (4, 0, 0), 'brow': (-.3, -.3)}, (1.2, -19, 4.2), pal(1), c=(.1, .08, .1, .12), t=0, s=4), two(3.1, {'lean': (6, 0, 0)}, (8, -12, 6.5), (-.1, -1, -.05, -.5, 0, -1), c=(.2, .2, .2, .2), t=.1, s=5)])
+                         two(3.1, {'lean': (12, 0, 0), 'head': (4, 0, 0), 'brow': (-.3, -.3)}, (1.2, -19, 4.2), pal(1), c=(.1, .08, .1, .12), t=0, s=4), two(3.65, {'lean': (6, 0, 0)}, (8, -12, 6.5), (-.1, -1, -.05, -.5, 0, -1), c=(.2, .2, .2, .2), t=.1, s=5)])
     # --- both fists: the floor jumps at 1.55 s, at (+-6, -15)
     up = (0, -.45, .9, 0, -.9, -.45); dn = (0, -1, -.05, 0, .05, -1)
-    a.clip('quake', 4.0, [two(.45, {'lean': (6, 0, 0), 'head': (6, 0, 0)}, (11, -8, 7), dn, 'inout', c=(.7, .7, .7, .7), t=.6, s=1), two(1.25, {'lean': (-14, 0, 0), 'chest': (-7, 0, 0), 'head': (-6, 0, 0), 'jaw': 16, 'brow': (-1, -1), 'sho': (1.6, 1.6), 'slide': (0, 1.6, 1)}, (8.5, -2, 27), up, 'out', **FIST), two(1.40, {'head': (-8, 0, 0)}, (8.3, -1.5, 27.6), up, **FIST),
-                          two(1.55, {'lean': (22, 0, 0), 'chest': (6, 0, 0), 'head': (-4, 0, 0), 'sho': (-1, -1), 'slide': (0, -2.4, -.7)}, (6, -11.8, 2.0), dn, 'in', **FIST), two(1.62, {}, (6, -11.8, 2.6), dn, 'out'), two(1.76, {'lean': (20, 0, 0)}, (6, -11.8, 2.0), dn), two(2.9, {'lean': (17, 0, 0), 'chest': (3, 0, 0), 'head': (-2, 0, 0), 'jaw': 4, 'brow': (-.4, -.4), 'slide': (0, -2.2, -.6)}, (6, -11.8, 2.0), dn, **FIST), two(3.4, {'lean': (9, 0, 0)}, (10, -9, 5), dn, c=(.4, .4, .4, .4), t=.3, s=3)])
+    a.clip('quake', 4.6, [two(.45, {'lean': (6, 0, 0), 'head': (6, 0, 0)}, (11, -8, 7), dn, 'inout', c=(.7, .7, .7, .7), t=.6, s=1), two(1.25, {'lean': (-14, 0, 0), 'chest': (-7, 0, 0), 'head': (-6, 0, 0), 'jaw': 16, 'brow': (-1, -1), 'sho': (1.6, 1.6), 'slide': (0, 1.6, 1)}, (8.5, -2, 27), up, 'out', **FIST), two(1.40, {'head': (-8, 0, 0)}, (8.3, -1.5, 27.6), up, **FIST),
+                          two(1.55, {'lean': (22, 0, 0), 'chest': (6, 0, 0), 'head': (-4, 0, 0), 'sho': (-1, -1), 'slide': (0, -2.4, -.7)}, (6, -11.8, 2.0), dn, 'in', **FIST), two(1.62, {}, (6, -11.8, 2.6), dn, 'out'), two(1.76, {'lean': (20, 0, 0)}, (6, -11.8, 2.0), dn), two(3.5, {'lean': (17, 0, 0), 'chest': (3, 0, 0), 'head': (-2, 0, 0), 'jaw': 4, 'brow': (-.4, -.4), 'slide': (0, -2.2, -.6)}, (6, -11.8, 2.0), dn, **FIST), two(4.0, {'lean': (9, 0, 0)}, (10, -9, 5), dn, c=(.4, .4, .4, .4), t=.3, s=3)])
     # --- the giant chisel: takes it from beside the throne (.55 s), stabs the floor, draws a line, 1.6 to 2.7 s. carve: from (0, -66) towards himself; carve_side: from his right to his left at 26 m
     G = (-10.4, 5.6, 11.6); gr = (0, .1, -.1, .0, 1, 0); hold = dict(c=(.92, .92, .92, .92), t=.9, s=0)
     # the point of the chisel sits 9.3 m from the grip on the little finger's side: a hand that draws has its thumb up, the point down and a little ahead
@@ -301,7 +296,7 @@ def clips(a):
     a.clip('carve', 4.9, draw((0, -62), (0, -8.5), 0, 0)); a.clip('carve_side', 4.9, draw((-30, -21), (31, -21), 25, -35))
     # --- a clamp breaks: the arm jerks up, he looks at it
     jerk = [(.10, {'lean': (-8, -8, 14), 'head': (-4, 0, 24), 'jaw': 18, 'brow': (1, 1), 'sho': (1.5, 0), **h('L', (17, -12, 13), (.3, -.7, .7, .3, -.7, -.7), **OPEN)}, 'snap'), (.55, {'lean': (-5, -6, 16), 'head': (12, 0, 28), 'jaw': 8, 'brow': (.6, .6), **h('L', (14.5, -9, 14.5), (.1, -.4, .9, -.3, 1, .4), c=(.3, .35, .4, .45), t=.3, s=12)}, 'inout'), (1.0, {'head': (14, 0, 27), **h('L', (14, -8.6, 14.2), (.1, -.35, .9, -.4, 1, .4), c=(.5, .55, .6, .6), t=.4, s=8)})]
-    a.clip('hurt_L', 1.7, jerk); a.clip('hurt_R', 1.7, other(jerk))
+    a.clip('hurt_L', 1.7, jerk)
     # --- bow: both clamps gone; he falls forward, crown and forehead hit the floor at 1.15 s
     limp = lambda k=0: {**h('L', (15.5, -9.5 - k, 1.5), (.55, -1, -.02, .15, 0, 1), c=(.25, .3, .32, .35), t=.1, s=9), **h('R', (-15.0, -10.5 - k, 1.6), (-.45, -1, -.02, -.1, 0, 1), c=(.3, .28, .3, .3), t=.1, s=8)}
     LOW = {'lean': (78, 5, -4), 'chest': (6, 0, 0), 'slide': (.6, -6.6, -1.7), 'head': (13, 8, 24), 'jaw': 7, 'brow': (.5, .4), 'lid': (.55, .4), 'crown': (3, 2, 0)}
@@ -325,6 +320,6 @@ def clips(a):
 
 
 if __name__ == '__main__':
-    rig = build(); clips(Act(rig, solve, BASE, tol=(.3, .03)))
+    rig = build(); clips(Act(rig, solve, BASE, tol=(.35, .04), loose=[b for b in rig.head if b[:3] in ('idx', 'mid', 'rin', 'pin', 'thu', 'clo')]))
     if 'KB_OUT' in os.environ: kb.ASSETS = os.environ['KB_OUT']
     export('b_king1')

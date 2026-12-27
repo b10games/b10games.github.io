@@ -11,7 +11,7 @@ export const DODGE = { dur: .42, dist: 5.2, safe: .32 };
 
 export class Bean {
   constructor(run, info, local) {
-    this.run = run; this.id = info.id; this.name = info.name; this.color = info.color || '#ffb02e'; this.local = local; this.isBean = true; this.model = new BeanModel(info.look); this.model.obj.traverse(o => { o.castShadow = true; }); run.scene.add(this.model.obj);
+    this.run = run; this.info = info; this.id = info.id; this.name = info.name; this.color = info.color || '#ffb02e'; this.local = local; this.isBean = true; this.model = new BeanModel(info.look); this.model.obj.traverse(o => { o.castShadow = true; }); run.scene.add(this.model.obj);
     this.pos = new V3(); this.vel = new V3(); this.yaw = 0; this.y0 = 0; this.vy = 0; this.air = false; this.airT = 0; this.r = .45; this.h = 1.5; this.scale = 1; this.jumps = 0;
     this.up = {}; this.buffs = new Map(); this.stats = baseStats(); this.hp = 100; this.shield = 0; this.act = 'free'; this.actT = 0; this.inv = 0; this.stunT = 0; this.slowT = 0; this.slowK = 1; this.stop = 0;
     this.move = null; this.combo = 0; this.comboT = 0; this.cd = { power: 0, sig: 0 }; this.cdMax = { power: 1, sig: 1 }; this.charge = 0; this.dodges = 2; this.dodgeDir = 0; this.sprint = 0; this.still = 0; this.lift = 0; this.leftT = 0; this.paused = false; this.safe = false; this.lives = 0;
@@ -115,21 +115,27 @@ export class Bean {
     if (!o.zone && !(M && M.def.armor) && !S.steady) { if (big) this.knock(yaw, o); else if (!M || M.t < .12) { if (M) this.stopMove(true); this.flinch(yaw); if (yaw !== null && o.kb) this.shove(-Math.sin(yaw), -Math.cos(yaw), o.kb * .2, .16); } }
     if (this.form.on?.hurt) call(this.form.on.hurt, this.fctx, o); this.fire('hurt', dmg, o); return true;
   }
-  flinch() { this.model.anim.up.play(this.model.clip('hurt'), { fade: .04, loop: false, again: true, speed: 1.1 }).once = .3; this.model.setMood('hurt', .4); this.run.tell({ t: 'ac', a: 'hurt' }); }
+  flinchLook() { this.model.anim.up.play(this.model.clip('hurt'), { fade: .04, loop: false, again: true, speed: 1.1 }).once = .3; this.model.setMood('hurt', .4); }
+  flinch() { this.flinchLook(); this.run.tell({ t: 'ac', a: 'hurt' }); }
   knock(yaw, o) { this.stopMove(true); this.act = 'knock'; this.actT = Math.max(.62, o.stun || 0); this.inv = Math.max(this.inv, this.actT + .9); if (yaw !== null) { this.yaw = yaw; this.shove(-Math.sin(yaw), -Math.cos(yaw), (o.kb || 7) * .42, .45); } if (o.up || !this.air) this.leap(o.up || 4.5); this.knockLook(); this.run.tell({ t: 'ac', a: 'knock', y: this.yaw }); }
   knockLook() { const c = this.model.clip('knock'); this.model.anim.low.play(c, { fade: .05, loop: false, again: true }); this.model.anim.up.play(c, { fade: .05, loop: false, again: true }); this.model.setMood('dizzy', 1.2); }
   goDown() { this.stopMove(true); this.hp = 0; this.count.downs++; this.act = 'down'; this.leftT = 30; this.lift = 0; this.downLook(); this.run.tell({ t: 'ac', a: 'down' }); this.run.beanDown(this); }
   downLook() { const c = this.model.clip('down'); this.model.anim.low.play(c, { fade: .12, loop: true, again: true }); this.model.anim.up.play(c, { fade: .12, loop: true, again: true }); this.model.setMood('sad', 0); }
+  /** nobody came in time: gone until the boss is beaten or the next region is reached */
+  goOut() { this.act = 'out'; this.lift = 0; this.run.fx.shards({ at: tmp.copy(this.pos).setY(this.pos.y + .5), n: 14, color: this.model.look.body, speed: 3, up: 6, size: .12, life: 1, glow: .3, grav: 3 }); this.model.obj.visible = false; }
+  /** appears out of a beam of light */
+  arrive() { const F = this.run.fx; this.y0 = this.pos.y; this.safeAt = (this.safeAt || new V3()).copy(this.pos); this.queue.length = 0; F.pillar({ at: this.pos, r: .8, h: 8, color: this.color, life: .7 }); F.ring({ at: this.pos, r: 3, color: this.color, life: .5, kind: 'glow' }); this.run.sfx('region', { at: this.pos, vol: .5 }); }
   /** back on its feet with a part of its life */
-  rise(k = .5) { this.act = 'getup'; this.actT = .7; this.hp = this.maxHp * k; this.inv = 2.2; this.lift = 0; this.model.setMood('happy', 1.5); const c = this.model.clip('revive'); this.model.anim.low.play(c, { fade: .1, loop: false, again: true }); this.model.anim.up.play(c, { fade: .1, loop: false, again: true }); }
+  rise(k = .5) { this.model.obj.visible = true; this.act = 'getup'; this.actT = .7; this.hp = this.maxHp * k; this.inv = 2.2; this.lift = 0; this.model.setMood('happy', 1.5); const c = this.model.clip('revive'); this.model.anim.low.play(c, { fade: .1, loop: false, again: true }); this.model.anim.up.play(c, { fade: .1, loop: false, again: true }); }
   heal(n) { if (!this.local || this.dead || n <= 0) return; const a = this.hp; this.hp = Math.min(this.maxHp, this.hp + n * this.stats.heal); if (this.hp - a >= 1) this.run.fx.num({ at: tmp.copy(this.pos).setY(this.pos.y + 1.9), text: '+' + Math.round(this.hp - a), kind: 'heal' }); }
   addShield(n, max) { this.shield = Math.min(max, Math.max(this.shield, 0) + n); }
   // ---------- friends: what their machine told ----------
+  hear(s) { const q = this.queue, t = s[0]; if (q.length && t <= q[q.length - 1].t) return; q.push({ t, x: s[1], y: s[2], z: s[3], yaw: s[4], hp: s[5], mx: s[6], sh: s[7], f: s[8] | 0 }); if (q.length > 14) q.splice(0, q.length - 14); this.using = !!(s[8] & 8); this.paused = !!(s[8] & 4); this.safe = !!(s[8] & 32); }
   #follow(dt) {
     const q = this.queue, t = this.run.net.now() - .13; while (q.length > 2 && q[1].t <= t) q.shift(); if (!q.length) return; const a = q[0], b = q[1]; const x = this.pos.x, z = this.pos.z;
     if (b) { const k = clamp((t - a.t) / Math.max(.001, b.t - a.t), 0, 1.4), far = Math.hypot(b.x - a.x, b.z - a.z) > 9; this.pos.set(far ? b.x : a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, far ? b.z : a.z + (b.z - a.z) * k); this.yaw = a.yaw + angle(b.yaw - a.yaw) * k; } else { this.pos.set(a.x, a.y, a.z); this.yaw = a.yaw; }
     this.y0 = this.run.world.groundY(this.pos.x, this.pos.z); if (dt > 0) { this.vel.x = damp(this.vel.x, (this.pos.x - x) / dt, 12, dt); this.vel.z = damp(this.vel.z, (this.pos.z - z) / dt, 12, dt); }
-    const s = b || a, air = !!(s.f & 1); if (air !== this.air) { this.air = air; if (!air && this.act === 'free') this.model.sq.kick(-3); } this.hp = s.hp; this.netMax = s.mx; this.shield = s.sh; if (this.move) this.move.down = !!(s.f & 2); this.paused = !!(s.f & 4); this.safe = !!(s.f & 32);
+    const s = b || a, air = !!(s.f & 1); if (air !== this.air) { this.air = air; if (!air && this.act === 'free') this.model.sq.kick(-3); } this.hp = s.hp; this.netMax = s.mx; this.shield = s.sh; if (this.move && performance.now() / 1000 - (this.heardMove || 0) > .3) this.move.down = !!(s.f & 2);
   }
   // ---------- how it looks ----------
   trail(on, o = {}) {

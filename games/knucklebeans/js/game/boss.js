@@ -62,7 +62,7 @@ export class Boss {
   tickBoss(k, frozen) {
     const run = this.run, host = run.host, dt = k; if (this.film) { if (!this.film.step(dt)) this.film = null; }
     if (this.st === 'spawn' || this.st === 'dead') { this.wait -= dt; if (this.wait <= 0) { if (this.st === 'spawn') { this.st = 'idle'; this.t = 0; run.bossReady(this); } else if (!this.done) { this.done = true; run.bossGone(this); } } }
-    if (host) this.#go(dt); else this.#follow(dt);
+    if (host || this.dash || this.hop) this.#go(dt); else this.#follow(dt);
     if (!this.move && this.st !== 'spawn' && this.st !== 'dead') { const v = Math.hypot(this.vx, this.vz); if (this.stunT > 0) this.play('stun', { fade: .12 }); else if (this.said) { if (v > .6 && this.bank.clips.move && this.said !== 'move') this.said = null; } else this.play(v > .35 && this.bank.clips.move ? 'move' : 'idle', { fade: .25, speed: v > .35 ? clamp(v / (this.def.speed || 4), .5, 1.8) : 1 }); }
     const e = this.move && this.anim.low.top; if (e && this.move.def.clip && e.clip.name === this.move.def.clip) { e.held = true; e.t = this.move.t * (this.move.def.rate || 1); }
     this.anim.update(dt); this.anim.apply(); this.obj.position.copy(this.pos); this.obj.rotation.y = this.yaw; this.mat.userData.u.kbFlash.value = this.flash * .55; this.obj.updateMatrixWorld(true); if (this.move?.def.pose) call(this.move.def.pose, this.move.c, this.move.t, dt); if (this.def.tick) call(this.def.tick, this, dt, this.actx);

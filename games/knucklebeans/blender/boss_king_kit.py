@@ -65,7 +65,7 @@ def skin(part, pts, w=.1, col=ROSE, look=(0, -1, 0), off=.012, seed=1, step=.25,
     for p in way:
         h = tree.ray_cast(p + look * deep, -look, deep * 3)
         if h[0] is not None: hits.append((h[0], h[1]))
-    if len(hits) < 2: return Part(None, col)
+    if len(hits) < 3: return Part(None, col)
     bm = bmesh.new(); m = len(hits); rows = []
     for i, (p, n) in enumerate(hits):
         t = (hits[min(m - 1, i + 1)][0] - hits[max(0, i - 1)][0]).normalized(); s = n.cross(t).normalized(); q = 0 if i in (0, m - 1) else w * r.uniform(.6, 1.15) * (.55 + .45 * sin(pi * i / (m - 1)))

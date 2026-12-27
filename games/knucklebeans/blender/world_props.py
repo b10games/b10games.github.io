@@ -96,9 +96,9 @@ def cactus(kind):
         P += [rib([(.25, 0, 1.3), (.75, -.05, 1.35), (.98, -.05, 1.75), (1.0, -.05, 2.5), (1.0, -.05, 2.75)], [.2, .25, .28, .25, .07], 8), rib([(-.25, .05, 1.8), (-.7, .1, 1.85), (-.88, .1, 2.2), (-.9, .1, 2.75), (-.9, .1, 2.95)], [.18, .22, .24, .2, .06], 8)]
         for x, y, z, r in ((.06, 0, 3.85, .3), (1.0, -.05, 2.75, .22)): P.append(loft([R((x, y, z - .06), .04), R((x, y, z + .14), r, shape=[1.2, .55] * 5), R((x, y, z + .10), r * .4, col='#ffe27a'), R((x, y, z + .2), 0)], 10, '#ff7a6b', flat=True))
         return join(*P)
-    P = []; r = random.Random(3); n = 9          # a rosette of thick cut blades
-    for i in range(n + 5):
-        a = i * 2.39996; k = i / (n + 4); l = 1.25 - .55 * k; t = V((cos(a) * l * (1 - k * .62), sin(a) * l * (1 - k * .62), .30 + .95 * k)); P.append(spike((cos(a) * .12, sin(a) * .12, .02), t, .24, 4, (cos(a) * .12, sin(a) * .12, -.10), 3, TL if i % 2 else TL_L, C('#ff8a5c'), .78, .03, .42, full=.55))
+    P = []; r = random.Random(3); n = 7          # a rosette of thick cut blades
+    for i in range(n + 4):
+        a = i * 2.39996; k = i / (n + 3); l = 1.25 - .55 * k; t = V((cos(a) * l * (1 - k * .62), sin(a) * l * (1 - k * .62), .30 + .95 * k)); P.append(spike((cos(a) * .12, sin(a) * .12, .02), t,   .27, 4, (cos(a) * .12, sin(a) * .12, -.10), 2, TL if i % 2 else TL_L, C('#ff8a5c'), .78, .03, .42, full=.55))
     return join(*P)
 
 
@@ -153,6 +153,44 @@ def totem(kind):
     return join(*P)
 
 
+# ------------------------------------------------------------------ Glasspeak
+SNOW, SNOW_D, SLATE, SLATE_L, SLATE_D = '#f2f7ff', '#c3d3f2', '#4a4f8f', '#6a70b5', '#2c2f63'
+ICE, ICE_L, ICE_D, PINK, PINK_L, VIO = C('#7fd0ff', 'gem'), C('#cdefff', 'gem'), C('#4f9be6', 'gem'), C('#ff7fdc', 'gem'), C('#ff9fe6', 'soft'), C('#9b86ff', 'gem')
+
+
+def pine(kind):
+    """a pine of cut glass with snow on it"""
+    n, h, w = dict(a=(5, 8.2, 2.1), b=(4, 5.2, 1.65), c=(3, 2.9, 1.1))[kind]; q = random.Random(ord(kind)); c = [C(k, 'satin') for k in ('#5fa9d8', '#4b8fcb', '#7cc3e6')]
+    P = [loft([R((0, 0, -.3), .10 * w + .12, col=SLATE_D), R((0, 0, h * .16), .08 * w + .05, turn=20), R((0, 0, h * .5), .06 * w)], 5, SLATE)]
+    for i in range(n):
+        t = i / n; z = h * (.13 + .80 * t); r = w * (1 - t * .80); H = h * .40 * (1 - t * .32); S = [(1.16 if k % 2 else .84) * q.uniform(.93, 1.07) for k in range(10)]; u = q.uniform(0, 40); d = (q.uniform(-.05, .05) * w, q.uniform(-.05, .05) * w)
+        P.append(loft([R((d[0], d[1], z + H * .16), r * .30, col=SLATE_L, turn=u), R((d[0], d[1], z), r, col=c[i % 3], turn=u, shape=S), R((d[0] * .5, d[1] * .5, z + H * .34), r * .62, col=SNOW, turn=u, shape=S, zig=H * .05), R((0, 0, z + H * (1 if i < n - 1 else .92)), 0 if i == n - 1 else r * .10, turn=u)], 10, c[0], flat=True))
+    return join(*P)
+
+
+def slate(kind):
+    if kind == 'a': return join(boulder((3.0, 2.4, 2.3), 13, SLATE, SLATE_L, SLATE_D, 22).cut((0, 0, 1.15), (.12, -.16, 1), SNOW), boulder((1.4, 1.2, 1.0), 9, SLATE_L, SNOW, SLATE_D, 14).move(1.6, -.7, 0))
+    if kind == 'b': return boulder((1.1, .9, .75), 17, SLATE_L, SNOW, SLATE_D, 14)
+    return join(*[loft([R((x, y, -.4), w, w * .8, col=SLATE_D, turn=t), R((x, y, h * .3), w * .95, w * .74, col=SLATE, turn=t), R((x + l, y, h), w * .7, w * .55, turn=t), R((x + l, y, h + .01), w * .8, w * .64, col=SNOW, turn=t), R((x + l * 1.1, y, h + .28), w * .55, w * .42, turn=t)], 6, SLATE, flat=True) for x, y, w, h, t, l in ((0, 0, .8, 3.4, 10, .15), (.95, -.3, .62, 2.1, 40, .2), (-.8, .2, .55, 1.4, 70, -.15))])
+
+
+# ------------------------------------------------------------------ The Unfinished Throne
+MB, MB_L, MB_D, RAW, RAW_D, NV, NV_L = '#d2c9dc', '#f1ebe2', '#a59bbf', '#b9afcb', '#8d86a8', '#2b3270', '#4a54a6'
+GD, GD_D, STL, LIT, ROSY = C('#f7bd45', 'gold'), C('#c98a2e', 'gold'), C('#b3bce0', 'metal'), C('#ffdc8f', 'glow'), C('#ff5c98', 'glow')
+
+
+def lamp():
+    """a slim light on a post"""
+    return join(loft([R((0, 0, -.3), .46, col=NV, sq=3), R((0, 0, .22), .42, sq=3), R((0, 0, .3), .30, col=GD, sq=3), R((0, 0, .42), .16, col=MB, sq=3), R((0, 0, 2.3), .12, sq=3), R((0, 0, 2.36), .27, col=GD, sq=3), R((0, 0, 2.5), .30, sq=3), R((0, 0, 2.56), .12, sq=3)], 6, MB, flat=True), crystal((0, 0, 2.55), (0, 0, 3.55), .24, 6, .42, .5, LIT),
+                *[spike((cos(a) * .24, sin(a) * .24, 2.45), (cos(a) * .20, sin(a) * .20, 3.25), .05, 4, (cos(a) * .16, sin(a) * .16, 0), 2, GD) for a in (.5, 2.6, 4.7)])
+
+
+def cut_stone(kind):
+    if kind == 'a': return join(box((2.5, 2.2, 1.9), (0, 0, .8), .16, (.97, .97), .05, 4, RAW).cut((0, 0, 1.15), (.08, .05, 1), MB_L), strokes(6, 1.9, .8, (-.05, -1.12, .55), 0, RAW_D, 3), strokes(5, 1.6, .8, (1.27, 0, .55), 90, RAW_D, 5), chunk((.9, .8, .6), 12, 5, RAW, (1.65, -.95, .2)), chunk((.6, .7, .45), 10, 8, MB, (-1.55, .85, .15)))
+    if kind == 'b': return box((1.1, 1.0, .8), (0, 0, .3), .09, (.95, .95), .05, 9, MB).cut((0, 0, .45), (-.12, .1, 1), MB_L)
+    r = random.Random(5); return join(*[hull([(x + r.uniform(-.2, .2), y + r.uniform(-.2, .2), z) for z in (-.02, r.uniform(.08, .22)) for _ in range(4)], (MB_L, MB, RAW)[i % 3]) for i, (x, y) in enumerate(((0, 0), (.5, .2), (-.35, .4), (.15, -.45), (-.5, -.2)))])
+
+
 LIB = {
     'blossom_a': lambda: blossom('a'), 'blossom_b': lambda: blossom('b'), 'blossom_c': lambda: blossom('c'), 'bush_a': lambda: bush('a'), 'bush_b': lambda: bush('b'),
     'grass_a': lambda: tuft(1, ['#5fb257', '#7cc65c'], 6), 'grass_b': lambda: tuft(2, ['#93cf5a', '#b3dc66'], 5, .42), 'reed': reed,
@@ -160,6 +198,10 @@ LIB = {
     'cactus_a': lambda: cactus('a'), 'cactus_b': lambda: cactus('b'), 'dead_a': lambda: dead('a'), 'dead_b': lambda: dead('b'), 'rock_a': lambda: rock('a'), 'rock_b': lambda: rock('b'), 'rock_c': lambda: rock('c'),
     'cyan_a': lambda: gems('a', C('#35d6d6', 'gem'), CYAN, TER_D), 'cyan_b': lambda: gems('b', C('#35d6d6', 'gem'), CYAN, TER_D, 1.2), 'tuft_a': lambda: tuft(7, ['#d6a24c', '#efc873'], 6, .5, .6), 'tuft_b': lambda: tuft(9, ['#c98a4a', '#e2b264'], 5, .34, .8),
     'totem_a': lambda: totem('a'), 'totem_b': lambda: totem('b'), 'totem_c': lambda: totem('c'),
+    'pine_a': lambda: pine('a'), 'pine_b': lambda: pine('b'), 'pine_c': lambda: pine('c'), 'slate_a': lambda: slate('a'), 'slate_b': lambda: slate('b'), 'slate_c': lambda: slate('c'),
+    'ice_a': lambda: gems('a', ICE, ICE_L, SLATE, 3.4), 'ice_b': lambda: gems('b', ICE, ICE_L, SNOW_D, 1.3), 'pink_a': lambda: gems('a', PINK, PINK_L, SLATE, 2.6), 'pink_b': lambda: gems('b', PINK, PINK_L, SNOW_D, 1.0),
+    'tuft_i': lambda: tuft(11, ['#a9cdf2', '#dcecff'], 6, .5, .5), 'flower_i': lambda: flower(6, '#ffb3ec', '#ffffff', 6),
+    'lamp': lamp, 'block_a': lambda: cut_stone('a'), 'block_b': lambda: cut_stone('b'), 'block_c': lambda: cut_stone('c'), 'tuft_n': lambda: tuft(13, ['#5e6bb0', '#8b93d6'], 6, .5, .7), 'flower_n': lambda: flower(8, C('#ff8cb6', 'soft'), LIT, 3),
     'stone_a': lambda: stone('a'), 'stone_b': lambda: stone('b'), 'stone_c': lambda: stone('c'),
 }
 NOGROUND = ('grass', 'flower', 'reed', 'tuft')

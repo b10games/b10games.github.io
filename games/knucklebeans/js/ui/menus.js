@@ -34,7 +34,7 @@ export class Pause {
   show(o = {}) {
     const ui = this.ui, v = ui.hud.v, leave = async () => { if (await ui.ask({ title: 'Leave the run?', text: 'All weapons and upgrades of this run are gone. You keep the Glints you have earned.', yes: 'LEAVE', no: 'STAY', danger: true })) { this.hide(); ui.act('leaveRun'); } };
     const item = (t, ic, on, kind) => btn(t, { icon: ic, kind, cls: 'item', cut: { c: [18, 8, 24, 8], b: 5, w: 4, s: 12, drop: 8 }, on });
-    fill(this.el, h('div.dark'), h('div.pl', h('h1', 'PAUSED'), h('p', o.solo === false ? 'Your friends keep fighting.' : 'The Carvings wait politely.'), item('CONTINUE', 'play', () => this.esc(), 'go'), item('SETTINGS', 'gear', () => { ui.sfx('ui_open'); ui.settings.show(); }), item('HOW TO PLAY', 'eye', () => { ui.sfx('ui_open'); ui.help.show(); }), item('LEAVE RUN', 'leave', leave)), h('div.pb', ui.build.view({ weapon: v.weapon, form: v.form, up: v.up, stats: o.stats })));
+    fill(this.el, h('div.dark'), h('div.pmenu', h('h1', 'PAUSED'), h('p', o.solo === false ? 'Your friends keep fighting.' : 'The Carvings wait politely.'), item('CONTINUE', 'play', () => this.esc(), 'go'), item('SETTINGS', 'gear', () => { ui.sfx('ui_open'); ui.settings.show(); }), item('HOW TO PLAY', 'eye', () => { ui.sfx('ui_open'); ui.help.show(); }), item('LEAVE RUN', 'leave', leave)), h('div.pb', ui.build.view({ weapon: v.weapon, form: v.form, up: v.up, stats: o.stats })));
     ui.sfx('ui_open'); ui.raise(this);
   }
   hide() { if (!this.ui.wins.includes(this)) return; this.ui.shut(this); this.shut(true); }

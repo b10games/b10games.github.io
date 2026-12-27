@@ -94,6 +94,7 @@ export class Ground {
       for (const e of this.extra) { const x = p.x - e.x, z = p.z - e.z, l = Math.hypot(x, z), s = r + e.r - l; if (s > .003) { ok = false; if (l > 1e-4) { p.x += x / l * s; p.z += z / l * s; } else p.x += s; } }
       if (ok) return hit; hit = true;
     }
+    if (this.at(p.x, p.z) < r - .25) { let m = null, b = 1e9; for (const a of this.areas) if (a.mid) { const l = Math.hypot(a.mid.x - p.x, a.mid.z - p.z); if (l < b) { b = l; m = a.mid; } } if (b > 1) { p.x += (m.x - p.x) / b; p.z += (m.z - p.z) / b; } }      // in a pocket that is too narrow: step by step towards the middle
     return hit;
   }
   free(x, z, r = .5) {

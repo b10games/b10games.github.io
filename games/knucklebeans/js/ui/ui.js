@@ -19,6 +19,7 @@
    ui.build.show(data) / ui.build.hide()        while Tab is held: { weapon, form, up: [{ id, step }], stats: [['Damage', '+35 %'], ...] }
 
    ui.lobby.plates([{ id, x, y, name, level, ready, leader, you, hint }])    every frame; x, y = screen pixels just above the bean's head
+   ui.lobby.room()                 { x, y, w, h } the part of the screen that no panel covers: the beans should stand in its middle (the party panel covers the left side)
    ui.lobby.count(3)               big 3 2 1 before a run, null = gone
 
    ui.hud.set({ ... })             every frame, cheap: only what changed touches the page
@@ -65,13 +66,15 @@
    app.weapons     { hammer: <the weapon file, SPEC 4.2>, ... }        form icons and models are called hammer, hammer_a, hammer_a1 ... in assets/w_hammer.glb
    app.upgrades    { ember: { name, rarity: 'common' | 'rare' | 'epic' | 'legendary', text: 'one text' | ['step 1', 'step 2', 'step 3'] | step => text, tags: ['fire'], max: 3 } }      **bold** in texts
    app.known       Set or object of the forms played so far: 'hammer', 'hammer_a' ...
-   app.looks       [{ id: 'hat', name: 'Hats', items: [{ id, name, rarity, price: 300 | need: 'Reach Bean Level 5', color: '#..' | colors: [..], icon }] }]
+   app.looks       [{ id: 'hat', name: 'Hats', items: [{ id, name, rarity, price: 300 | need: 'Reach Bean Level 5', color: '#..' | colors: [..], icon,
+                   model: { file, obj } (a 3D picture in the tile, asked for with still: true) }] }]
    app.look        { hat: 'crown', color: 'sun' }  worn now           app.owned  Set or object of 'hat:crown'
    app.stats       { runs, wins, quickWins, kills, bosses, champions, kings, bestCombo, bestDamage, fastest (s), played (s), lifts, weapons: { hammer: { runs, wins, best: 'hammer_a1' } } }
    app.settings    { quality: 0..3, shake: 0..1, numbers: true, names: true, master: 0..1, music: 0..1, sfx: 0..1, mouse: .2..3, invert: false }
    app.audio       .sfx(name)          app.version   text added to file addresses (?v=)
    app.stage       .mount(el, { file: 'w_hammer', obj: 'hammer_a', spin: true, tilt, zoom, dark })  .unmount(el)      el = <div class="view3d">: put a transparent canvas into it that fills it
                    (css is ready for "div.view3d > canvas"). If there is no object obj, show obj_L and obj_R together. dark = draw it as a dark shape.
+                   mount is called when el stands in the page with its full size (up to 700 pixels in the evolution). unmount(el) comes when it goes. still = one picture is enough.
 */
 import { h, fit, sleep, onTap } from './dom.js';
 import { setGlyphs } from './cut.js';
@@ -110,8 +113,8 @@ export class UI {
   sfx(name, o) { try { this.app.audio?.sfx?.(name, o); } catch (e) { /* no sound is no reason to stop */ } }
   weapon(id) { return this.app.weapons?.[id] || null; }
   known(id) { const k = this.app.known; return !!k && (k.has ? k.has(id) : !!k[id]); }
-  mount(el, o) { try { this.app.stage?.mount?.(el, o); } catch (e) { console.error(e); } return el; }
-  unmount(root) { for (const e of root.querySelectorAll('.view3d')) try { this.app.stage?.unmount?.(e); } catch (x) { console.error(x); } }
+  mount(el, o) { const go = () => { if (!el.isConnected || el._gone) return; try { this.app.stage?.mount?.(el, o); } catch (e) { console.error(e); } }; queueMicrotask(go); return el; }
+  unmount(root) { for (const e of root.querySelectorAll('.view3d')) if (!e._gone) try { e._gone = true; this.app.stage?.unmount?.(e); } catch (x) { console.error(x); } }
   // ---------- screens and windows ----------
   get open() { return this.wins.length > 0 || (!!this.screen && this.screen !== 'run'); }
   show(name) {

@@ -2,7 +2,7 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from world_props import *
 OUT, BACK = 14.6, 199.1; P = Region(21, [(OUT, 0), (BACK, 0)], 46, dents=((262, 16, 3), (72, 26, 5.5))); q = P.q; BOSS = V((1, 1))
-S1, S2, S3, ROAD = '#dca567', '#e9bd86', '#cd9055', '#ecd0a0'
+S1, S2, S3, ROAD = '#d9b083', '#e6c79d', '#c99a70', '#f0dfbf'
 
 
 def height(x, y):
@@ -15,11 +15,11 @@ def wall(a): a = (a + 180) % 360 - 180; return not any(g0 < b < g1 for g0, g1 in
 RIM = P.rim(wall); T = P.T = Terrain(RIM, height, S1, .12, 4.8, 5)
 for pts, c in (((( -36, -18), (-22, -24), (-18, -36), (-32, -36)), S2), (((18, -24), (34, -20), (40, -30), (28, -40), (16, -36)), S2), (((-30, 24), (-16, 27), (-10, 40), (-26, 38)), S3), (((26, 14), (36, 20), (32, 34), (22, 30)), S2), (((30, -14), (42, -12), (42, 2), (31, 2)), S3)): T.layer(jag(curve(pts, 2.8, True), .6, int(pts[0][0]) + 50), c, .12)
 road = curve([polar(BACK, 52), polar(BACK, 40), (-9, -28), (-3, -15)], 2.2), curve([(5, 18), (9, 30), polar(OUT, 42), polar(OUT, 52)], 2.2)
-for l, s in zip(road, (3, 8)): T.layer(strip(l, 4.6, .4, s), ROAD, .0, .22, '#b77a48')
-bx, by = BOSS; T.layer(jag(circle(bx, by, 18.6, 40), .75, 3), '#c98852', .12); T.layer(jag(circle(bx, by, 17.3, 40, .5), .75, 5), '#efd2a2', .12); T.layer(jag(circle(bx, by, 16.2, 40), .55, 4), S1, .12)
-for i in range(8): a = i * 45 + 14; T.layer([V(polar(a - 9, 13.6, bx, by)), V(polar(a, 15.2, bx, by)), V(polar(a + 9, 13.6, bx, by)), V(polar(a, 11.4, bx, by))], '#d2955c' if i % 2 else '#eec48e', .12)
-T.layer(jag(circle(bx, by, 5.2, 16), .7, 8), '#eec48e', .12); T.layer(jag(circle(bx, by, 3.0, 12), .5, 9), '#d2955c', .12)
-OAS = (-33.5, 9.5); T.layer(jag(circle(*OAS, 6.6, 20, 0, .5, 4), .4, 2), '#b77a48', -.42, 1.2, '#efcf9a'); P.add(pool(*OAS, 7.0, height(*OAS) - .2), 'water')
+for l, s in zip(road, (3, 8)): T.layer(strip(l, 4.6, .4, s), ROAD, .0, .22, '#b27a58')
+bx, by = BOSS; T.layer(jag(circle(bx, by, 18.6, 40), .75, 3), '#bd7d5a', .12); T.layer(jag(circle(bx, by, 17.3, 40, .5), .75, 5), '#f0dfbf', .12); T.layer(jag(circle(bx, by, 16.2, 40), .55, 4), S1, .12)
+for i in range(8): a = i * 45 + 14; T.layer([V(polar(a - 9, 13.6, bx, by)), V(polar(a, 15.2, bx, by)), V(polar(a + 9, 13.6, bx, by)), V(polar(a, 11.4, bx, by))], '#cd9a74' if i % 2 else '#e8cba4', .12)
+T.layer(jag(circle(bx, by, 5.2, 16), .7, 8), '#e8cba4', .12); T.layer(jag(circle(bx, by, 3.0, 12), .5, 9), '#cd9a74', .12)
+OAS = (-33.5, 9.5); T.layer(jag(circle(*OAS, 6.6, 20, 0, .5, 4), .4, 2), '#b27a58', -.36, 1.4, '#f0dfbf'); P.add(pool(*OAS, 7.0, height(*OAS) - .17), 'water')
 for x, y, r, s in ((-40, -8, 4.5, 3), (39, -24, 4.2, 5), (24, 40, 3.6, 7), (-8, 44, 3.4, 9)): T.layer(jag(circle(x, y, r, 12, 0, .8, s), .45, s), '#c4693f', .42, .3, MAR)      # shelves of rock
 
 # ------------------------------------------------------------------ the canyon
@@ -28,22 +28,26 @@ def canyon(x, y, r, z1, seed, ry=None, z0=-1.5, n=10, slope=.07):
     """a cliff whose stripes lie at the same height everywhere"""
     q_ = random.Random(seed); S = outline(n, seed, .17); t = q_.uniform(0, 360); ry = ry or r; rs = []; d = 0; zs = [z for z, _ in LEV if z0 + .3 < z < z1 - .6]; step = False
     def ring(z, ins, col=None, zg=0): k = ins + slope * (z - z0); rs.append(R((x, y, z), max(.3, r - k), max(.3, ry - k * ry / r), col=col, turn=t, shape=[v * (1 + q_.uniform(-.035, .035)) for v in S], zig=zg))
+    if z0 == -1.5: rs.append(R((x, y, -13 - r), r * .45, ry * .45, col=TER_D, turn=t, shape=S)); rs.append(R((x, y, -6), r * .92, ry * .92, col=MAR, turn=t, shape=S))
     ring(z0, -.2, LEV[0][1] if z0 < .9 else [c for z, c in LEV if z <= z0][-1])
     for z in zs:
         c = [c for a, c in LEV if a == z][0]; hard = c == CRE; ring(z - .02, d); d = -.28 if hard else q_.uniform(.0, .22); ring(z + .02, d, c, .09 if hard else 0)
     ring(z1 - .9, d); ring(z1 - .86, d - .5, '#e89a60', .10); ring(z1 - .1, d - .42); ring(z1 + .12, d + .5); return loft(rs, n, TER, flat=True)
 
 
-a = -170
+TOPS = []; a = -170
 while a < 190:
     if not wall(a): a += 2; continue
-    g = min(abs((a - c + 180) % 360 - 180) for c in (OUT, BACK)); r = q.uniform(5.2, 8.4); low = any(abs((a - e + 180) % 360 - 180) < 9 for g_ in GAP for e in g_); hi = q.uniform(9, 14) + 5.5 * math.exp(-((a - 20) / 22) ** 2) + 4 * math.exp(-(((a - 95 + 180) % 360 - 180) / 30) ** 2) - (5 if low else 0)
+    g = min(abs((a - c + 180) % 360 - 180) for c in (OUT, BACK)); r = q.uniform(5.2, 8.4); low = any(abs((a - e + 180) % 360 - 180) < 9 for g_ in GAP for e in g_); hi = q.uniform(9, 14) + 5.5 * math.exp(-((a - 20) / 22) ** 2) + 4 * math.exp(-(((a - 95 + 180) % 360 - 180) / 30) ** 2) - (5 if low else 0); vil = 47 < a < 113; hi = q.uniform(2.2, 4.4) if vil else hi
     if g < 10: a += 2; continue
-    x, y = polar(a, P.edge(a) + r * .84 + .2); P.add(canyon(x, y, r, hi, int(a * 11) + 5000, r * q.uniform(.85, 1.1)))
+    x, y = polar(a, P.edge(a) + r * .84 + .2); P.add(canyon(x, y, r, hi, int(a * 11) + 5000, r * q.uniform(.85, 1.1))); TOPS.append((x, y, r, hi + .12))
     if q.random() < .55: b = a + q.uniform(-4, 4); rr = r * q.uniform(.4, .6); x, y = polar(b, P.edge(b) + rr * .75 + .1); P.add(canyon(x, y, rr, hi * q.uniform(.28, .5), int(a * 7) + 900, n=8))
-    if q.random() < .5: b = a + q.uniform(-5, 5); x, y = polar(b, P.edge(b) + r * 1.9 + 3); P.add(canyon(x, y, r * .8, hi * q.uniform(1.15, 1.45), int(a * 5) + 300, n=8, z0=2))
+    if q.random() < .5 and not vil: b = a + q.uniform(-5, 5); x, y = polar(b, P.edge(b) + r * 1.9 + 3); P.add(canyon(x, y, r * .8, hi * q.uniform(1.15, 1.45), int(a * 5) + 300, n=8, z0=2))
     a += r * 1.48 / 47 * 57.3
-for a, d, r, h in ((-20, 78, 9, 7), (-38, 92, 12, 11), (142, 80, 9, 5), (234, 84, 10, 9)): x, y = polar(a, d); P.add(canyon(x, y, r, h, int(a) + 700, z0=-26, n=9, slope=.05), 'skirt')      # buttes out in the mist
+for i, (x, y, r, z) in enumerate(TOPS):
+    for k in range(1 + (i % 3 == 0)):
+        a_, d = q.uniform(0, 360), r * q.uniform(.1, .6); n_ = ('cactus_a', 'dead_a', 'cyan_a', 'cactus_a', 'rock_c', 'cactus_b')[(i * 2 + k * 3) % 6]; u = V((x, y)).normalized() * -r * .3; P.stand(n_, x + u.x + cos(rad(a_)) * d, y + u.y + sin(rad(a_)) * d, s=q.uniform(1.0, 1.5), z=z - .1)
+for a, d, r, h in ((-20, 78, 9, 7), (-38, 92, 12, 11), (142, 80, 9, 5)): x, y = polar(a, d); P.add(canyon(x, y, r, h, int(a) + 700, z0=-26, n=9, slope=.05), 'skirt')      # buttes out in the mist
 P.add(skirt(RIM, T.z, [(-.5, .3, .1, .1, '#e89a60'), (-.6, -.1, .2, .1, S3), (-3.4, .2, .6, .12, TER), (-4.0, .5, .7, .14, CRE), (-8.5, .2, 1.1, .1, ORA), (-9.4, .6, 1.2, .2, MAR), (-17, .8, 2, .5, TER), (-36, 2, 4, 1.2, TER_D)], 6), 'skirt')
 
 # ------------------------------------------------------------------ the great arch over the oasis
@@ -73,16 +77,18 @@ def flags(a, b, sag, n=8, cols=(TL, CRE, MAR, ORA)):
     return join(*O)
 
 
-PIL = [(34, 24, 3.5, 9.3), (40.5, 9.5, 3.0, 7.6), (36, -6.5, 3.3, 8.8)]; tops = []
+PIL = [(33, 25, 3.5, 7.6), (40, 9.5, 4.1, 9.4), (36, -8, 3.3, 6.8)]; tops = []; LT = [(-40, MAR), (.9, TER_D), (1.5, CRE), (1.9, TL), (3.0, CRE), (3.4, ORA), (5.6, CRE), (6.0, TER)]
 for i, (x, y, r, h) in enumerate(PIL):
-    P.add(canyon(x, y, r, h, 60 + i, n=10, slope=.06)); P.circle(x, y, r + .25); T.around(x, y, r + .2, 12, 1.2); z = h + .12; tops.append(V((x, y, z))); R0 = r + .15
-    P.add(loft([R((x, y, z - .32), R0 * .9, turn=i * 20), R((x, y, z - .02), R0 * 1.12, turn=i * 20), R((x, y, z + .10), R0 * 1.12, turn=i * 20)], 9, WOOD, flat=True)); f = math.degrees(math.atan2(y, x)) + 90
-    P.add(tent(r * .74, 3.5 + .3 * i, (CRE, TL, CRE)[i], (MAR, CRE, TL)[i], i + 3).rot(0, 0, f + 180 - 90 + (-90)).move(x + .5, y + .2, z + .1))
-    for k in range(9): a_ = k * 40 + i * 20; px, py = x + cos(rad(a_)) * R0 * 1.02, y + sin(rad(a_)) * R0 * 1.02; P.add(box((.13, .13, .95), (px, py, z + .5), .03, col='#8a5a44'))
-    lx, ly = V((x, y)).normalized() * -1 * (r + .32); lt = math.degrees(math.atan2(-y, -x)); P.add(join(*[box((.09, .09, h + .6), (0, s * .32, h / 2), .02, col=WOOD) for s in (-1, 1)], *[box((.07, .72, .09), (0, 0, .5 + j * .62), .02, col='#a86a44') for j in range(int(h / .62))]).rot(0, -3, lt).move(x + lx, y + ly, height(x, y)))
-for i, j, s in ((0, 1, 1.0), (1, 2, 1.1)): d = (tops[j] - tops[i]); e = V((d.x, d.y, 0)).normalized(); P.add(rope_bridge(tops[i] + e * PIL[i][2] * 1.05 + V((0, 0, .12)), tops[j] - e * PIL[j][2] * 1.05 + V((0, 0, .12)), s))
-P.add(flags(tops[0] + V((-2, 2.5, 3.2)), (19.5, 47, 12), 1.8, 9)); P.add(flags(tops[2] + V((0, -2.6, 3.4)), (35, -31, 9.5), 2.0, 10)); P.add(flags(tops[0] + V((0, 0, 4.1)), tops[1] + V((0, 0, 4.2)), 1.0, 7))
-for x, y, z in ((36.5, 17, 6.9), (39.4, 15, 6.4), (38.9, 3.5, 6.6), (37.2, -1, 7.1)): P.add(join(rope((x, y, z + 1.0), (x, y, z + .3), 0, .025, '#7a5a44', 1), crystal((x, y, z - .35), (x, y, z + .32), .22, 6, .5, .3, CYAN)))
+    P.add(bands(canyon(x, y, r, h, 60 + i, n=10, slope=.05), LT, (.01, 0))); P.circle(x, y, r + .25); T.around(x, y, r + .2, 12, 1.2); z = h + .12; tops.append(V((x, y, z))); R0 = r + .15; f = math.degrees(math.atan2(-y, -x))
+    P.add(loft([R((x, y, z - .5), R0 * .85, turn=i * 20), R((x, y, z - .02), R0 * 1.3, turn=i * 20), R((x, y, z + .16), R0 * 1.3, turn=i * 20)], 10, WOOD, flat=True))
+    P.add(tent(r * 1.02, (4.6, 6.0, 4.4)[i], (CRE, TL, CRE)[i], (MAR, CRE, TL)[i], i + 3).rot(0, 0, f + 90).move(x + .3, y, z + .14))
+    for k in range(10): a_ = k * 36 + 18 + f; px, py = x + cos(rad(a_)) * R0 * 1.2, y + sin(rad(a_)) * R0 * 1.2; P.add(box((.14, .14, 1.1), (px, py, z + .6), .03, col='#8a5a44'))
+    for k in range(9): a0, a1 = [rad(k * 36 + 18 + f + 36 * u) for u in (0, 1)]; P.add(rope((x + cos(a0) * R0 * 1.2, y + sin(a0) * R0 * 1.2, z + 1.05), (x + cos(a1) * R0 * 1.2, y + sin(a1) * R0 * 1.2, z + 1.05), .16, .04, '#8a6248', 2))
+    lx, ly = V((x, y)).normalized() * -(r + .32); P.add(join(*[box((.09, .09, h + .6), (0, s * .32, h / 2), .02, col=WOOD) for s in (-1, 1)], *[box((.07, .72, .09), (0, 0, .5 + j * .62), .02, col='#a86a44') for j in range(int(h / .62))]).rot(0, -3, f).move(x + lx, y + ly, height(x, y)))
+P.add(join(tube([(0, 0, 0), (.1, 0, 5.2), (.05, 0, 8.4)], [.16, .13, .08], 5, WOOD), *[plate([(0, 0), (2.6 - i * .5, -.25 - i * .1), (1.9 - i * .4, -.62), (2.5 - i * .5, -1.05), (0, -1.0)], .07, .02, c).rot(0, 0, 200).move(.08, 0, 8.2 - i * 1.25) for i, c in enumerate((TL, CRE, MAR))]).move(42.6, 12.2, 9.4))
+for i, j, s in ((0, 1, 1.0), (1, 2, 1.1)): d = (tops[j] - tops[i]); e = V((d.x, d.y, 0)).normalized(); P.add(rope_bridge(tops[i] + e * PIL[i][2] * 1.3 + V((0, 0, .12)), tops[j] - e * PIL[j][2] * 1.3 + V((0, 0, .12)), s, 1.5))
+P.add(flags(tops[0] + V((.3, 0, 4.6)), (17.5, 47, 11), 2.2, 11)); P.add(flags(tops[2] + V((.3, 0, 4.4)), (33, -33, 9.0), 2.2, 11)); P.add(flags(tops[0] + V((.3, 0, 4.9)), tops[1] + V((.3, 0, 6.1)), 1.6, 9)); P.add(flags(tops[2] + V((.3, 0, 4.7)), tops[1] + V((.3, 0, 6.1)), 1.6, 9))
+for x, y, z in ((35.4, 18.6, 7.0), (37.6, 15.4, 7.3), (38.6, 3.0, 6.5), (37.2, -2.0, 5.9)): P.add(join(rope((x, y, z + 1.0), (x, y, z + .3), 0, .025, '#7a5a44', 1), crystal((x, y, z - .35), (x, y, z + .32), .22, 6, .5, .3, CYAN)))
 def stall(c1, c2, seed):
     O = [box((.14, .14, 2.3 if y < 0 else 2.8), (x, y, 1.1 if y < 0 else 1.35), .03, col=WOOD) for x in (-1.5, 1.5) for y in (-1, 1)]
     for i in range(6): O.append(hull([(-1.75 + i * .585, -1.35, 2.2), (-1.165 + i * .585, -1.35, 2.2), (-1.75 + i * .585, 1.2, 2.85), (-1.165 + i * .585, 1.2, 2.85), (-1.75 + i * .585, -1.35, 2.12), (-1.165 + i * .585, -1.35, 2.12), (-1.46 + i * .585, -1.42, 1.8), (-1.75 + i * .585, 1.2, 2.77), (-1.165 + i * .585, 1.2, 2.77)], c1 if i % 2 else c2))
@@ -90,7 +96,7 @@ def stall(c1, c2, seed):
 
 
 for x, y, t, c1, c2 in ((40.6, 17.8, 62, TL, CRE), (38.5, -16, 112, CRE, MAR)): P.add(stall(c1, c2, int(y) + 40).rot(0, 0, t + 180 - 180 + 0).rot(0, 0, 0).move(x, y, T.z(x, y))); P.circle(x, y, 1.7); T.around(x, y, 1.7, 8)
-P.gate(OUT, lambda s: pillar(5 + s, ORA, MAR, CRE, TL, TER, CYAN))
+P.gate(OUT, lambda s: pillar(5 + s, TL, TL_D, CRE, MAR, TL_L, CYAN))
 # an arch over the way in
 g = P.dir[BACK] * 46.5; sd = V((g.y, -g.x)).normalized(); f0, f1 = g + sd * 7.2, g - sd * 7.2; P.add(arch([(f0.x, f0.y, -2.5), (f0.x, f0.y, 3), (g.x + sd.x * 5, g.y + sd.y * 5, 7.6), (g.x, g.y, 9.6), (g.x - sd.x * 5, g.y - sd.y * 5, 8.0), (f1.x, f1.y, 3), (f1.x, f1.y, -2.5)], [3.2, 2.5, 1.9, 1.6, 1.8, 2.6, 3.4], 7))
 for c in (f0, f1): P.circle(c.x, c.y, 2.9)
@@ -103,7 +109,7 @@ def pick(q, x, y, e):
     g = q.random(); return 'cactus_b' if g < .05 and e < 6 else 'cyan_b' if g < .09 else 'rock_b' if g < .28 else 'tuft_a' if g < .72 else 'tuft_b'
 
 
-P.scatter(300, lambda x, y, near: near * .7 + max(0, n2(x, y, 9, 13) - .30) * (.5 if math.hypot(x - bx, y - by) > 20 else 0), pick, [l['poly'] for l in T.L[1:] if l['col'] in (ROAD, '#b77a48')])
+P.scatter(300, lambda x, y, near: near * .7 + max(0, n2(x, y, 9, 13) - .30) * (.5 if math.hypot(x - bx, y - by) > 20 else 0), pick, [l['poly'] for l in T.L[1:] if l['col'] in (ROAD, '#b27a58')])
 P.add(T.build(), 'ground'); P.data.update(boss=[bx, -by], entry=[polar(BACK, 38)[0], -polar(BACK, 38)[1]])
 mist = lambda co: (smooth((-4 - co.z) / 26) * .85, (.95, .82, .66))
-P.build(reach=8, rays=28, opts={'ground': dict(ao=.62, vary=.022, light=0), 'water': dict(ao=.2, vary=.05), 'skirt': dict(fade=mist, ao=.45)}); P.save('gorge'); export('world_gorge')
+P.build(T, reach=8, opts={'ground': dict(ao=.62, gain=.935), 'water': dict(ao=.2), 'skirt': dict(fade=mist, ao=.45)}); P.save('gorge'); export('world_gorge')

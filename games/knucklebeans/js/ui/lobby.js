@@ -3,7 +3,9 @@ import { h, btn, slab, fill, num, replay, clamp, mmss, onTap } from './dom.js';
 import { icon, beanFace } from './symbols.js';
 import { cut, wordSvg } from './cut.js';
 import { mark } from './logo.js';
+import { myColor } from './data.js';
 
+const HUGE = { c: [40, 18, 46, 16], b: 9, w: 6, drop: 18, planes: 3, z: { y: 116, amp: 13, step: 27, end: -6 } };          // PLAY and its brothers: two tones with a jagged edge
 const TABS = [['lobby', 'PLAY', 'play'], ['locker', 'LOCKER', 'hanger'], ['codex', 'WEAPONS', 'swords'], ['stats', 'STATS', 'chart']];
 
 export class Top {
@@ -34,28 +36,27 @@ export class Lobby {
   }
   enter() { this.sig = ''; this.draw(); }
   draw() {
-    if (this.ui.screen !== 'lobby') return; const { me, party } = this.ui.state, sig = JSON.stringify([me.name, me.level, me.canRename, party]); if (sig === this.sig) return; this.sig = sig; const ui = this.ui;
-    const list = party?.members?.length ? party.members : [{ ...me, you: true, leader: true }], self = list.find(m => m.you) || list[0], lead = !party || !!self.leader, late = list.filter(m => !m.ready && !m.leader && !m.you);
+    if (this.ui.screen !== 'lobby') return; const { me, party } = this.ui.state, sig = JSON.stringify([me.name, me.level, me.canRename, party, myColor(this.ui)]); if (sig === this.sig) return; this.sig = sig; const ui = this.ui;
+    const list = party?.members?.length ? party.members : [{ color: myColor(ui), ...me, you: true, leader: true }], self = list.find(m => m.you) || list[0], lead = !party || !!self.leader, late = list.filter(m => !m.ready && !m.leader && !m.you);
     fill(this.head, h('h2', 'PARTY'), h('span.cnt', list.length + ' / 4'), party?.code && h('button.code', { type: 'button', title: 'Invite friends', onclick: () => ui.party.show() }, party.code));
     fill(this.list, [0, 1, 2, 3].map(i => list[i] ? this.#slot(list[i], lead, !!party) : this.#empty(i)));
     fill(this.foot, party ? btn('LEAVE PARTY', { icon: 'leave', cls: 'small', on: async () => { if (await ui.ask({ title: 'Leave the party?', yes: 'LEAVE', no: 'STAY' })) { ui.sfx('ui_leave'); ui.act('leaveParty'); } } }) : btn('JOIN WITH A CODE', { icon: 'next', cls: 'small', on: () => ui.party.show('join') }));
     const wait = lead && late.length;
     if (party?.running) {
       fill(this.info, slab('div.note', { c: [16, 8, 20, 8], b: 4, planes: 1 }, icon('swords'), h('div', h('b', 'YOUR PARTY IS PLAYING'), h('span', (party.mode === 'quick' ? 'Quick Game' : 'Normal run') + (party.time != null ? ' · ' + mmss(party.time) + ' left' : '')))));
-      fill(this.acts, party.watch && btn('WATCH', { icon: 'eye', cls: 'mid', on: () => ui.act('watch') }), party.join && btn('JOIN RUN', { kind: 'go', cls: 'huge', cut: { c: [40, 18, 46, 16], b: 9, w: 6, drop: 18, shine: true }, on: () => { ui.sfx('ui_go'); ui.act('joinRun'); } }));
+      fill(this.acts, party.watch && btn('WATCH', { icon: 'eye', cls: 'mid', on: () => ui.act('watch') }), party.join && btn('JOIN RUN', { kind: 'go', cls: 'huge', cut: { ...HUGE, shine: true }, more: h('span.sub', icon('party'), 'WITH YOUR PARTY'), on: () => { ui.sfx('ui_go'); ui.act('joinRun'); } }));
     } else if (lead) {
       fill(this.info, wait ? slab('div.note.wait', { c: [16, 8, 20, 8], b: 4, planes: 1 }, icon('clock'), h('div', h('b', 'NOT READY YET'), h('span', late.map(m => m.name).join(', ')))) : null);
       const go = mode => () => { if (wait) { ui.sfx('ui_error'); replay(this.info, 'shake'); return; } ui.sfx('ui_go'); ui.act('play', mode); };
-      fill(this.acts, btn('QUICK GAME', { cls: 'mid', cut: { c: [22, 10, 26, 9], b: 6, w: 4, drop: 12 }, more: h('span.sub', icon('clock'), '10 MIN'), on: go('quick') }), btn('PLAY', { kind: wait ? 'light' : 'go', cls: 'huge', cut: { c: [40, 18, 46, 16], b: 9, w: 6, drop: 18, planes: 3, shine: !wait }, more: h('span.sub', icon('clock'), '20 MIN'), on: go('normal') }));
+      fill(this.acts, btn('QUICK GAME', { cls: 'mid', cut: { c: [22, 10, 26, 9], b: 6, w: 4, drop: 12 }, more: h('span.sub', icon('clock'), '10 MIN'), on: go('quick') }), btn('PLAY', { kind: wait ? 'light' : 'go', cls: 'huge', cut: { ...HUGE, shine: !wait }, more: h('span.sub', icon('clock'), '20 MIN'), on: go('normal') }));
     } else {
       fill(this.info, slab('div.note', { c: [16, 8, 20, 8], b: 4, planes: 1 }, icon('crown'), h('div', h('b', self.ready ? 'WAITING FOR THE LEADER' : 'ARE YOU READY?'), h('span', (list.find(m => m.leader)?.name || 'The leader') + ' starts the run'))));
-      fill(this.acts, btn(self.ready ? 'READY!' : 'READY', { icon: self.ready ? 'check' : null, kind: self.ready ? 'ok' : 'go', cls: 'huge', cut: { c: [40, 18, 46, 16], b: 9, w: 6, drop: 18, planes: 3, shine: !self.ready }, more: h('span.sub', self.ready ? 'PRESS TO CANCEL' : 'TELL THE LEADER'), on: () => { ui.sfx(self.ready ? 'ui_unready' : 'ui_ready'); ui.act('ready', !self.ready); } }));
+      fill(this.acts, btn(self.ready ? 'READY!' : 'READY', { icon: self.ready ? 'check' : null, kind: self.ready ? 'ok' : 'go', cls: 'huge', cut: { ...HUGE, shine: !self.ready }, more: h('span.sub', self.ready ? 'PRESS TO CANCEL' : 'TELL THE LEADER'), on: () => { ui.sfx(self.ready ? 'ui_unready' : 'ui_ready'); ui.act('ready', !self.ready); } }));
     }
   }
   #slot(m, lead, inParty) {
     const ui = this.ui, busy = m.state === 'run';
-    return cut(h('div.slot' + (m.you ? '.you' : ''), h('span.pic', beanFace(m.color)), h('span.nm', h('b', m.name || 'Bean', m.leader && inParty && icon('crown')), h('span', 'Level ' + (m.level ?? 1), !m.you && m.ping != null && h('em', m.ping + ' ms'))),
-      inParty && h('span.st' + (busy ? '.run' : m.ready || m.leader ? '.ok' : ''), busy ? 'PLAYING' : m.leader ? 'LEADER' : m.ready ? 'READY' : 'NOT READY'),
+    return cut(h('div.slot' + (m.you ? '.you' : ''), h('span.pic', beanFace(m.color)), h('span.nm', h('b', m.name || 'Bean', m.leader && inParty && icon('crown')), h('span', inParty && h('i.st' + (busy ? '.run' : m.ready || m.leader ? '.ok' : ''), busy ? 'PLAYING' : m.leader ? 'LEADER' : m.ready ? 'READY' : 'NOT READY'), 'Level ' + (m.level ?? 1), !m.you && m.ping != null && h('em', m.ping + ' ms'))),
       m.you && m.canRename !== false && this.ui.state.me.canRename && h('button.mini', { type: 'button', title: 'Change your name', onclick: () => ui.party.rename() }, icon('pen')),
       lead && !m.you && inParty && h('button.mini.kick', { type: 'button', title: 'Remove from the party', onclick: async () => { if (await ui.ask({ title: `Remove ${m.name}?`, text: 'They go back to their own lobby.', yes: 'REMOVE', no: 'KEEP', danger: true })) ui.act('kick', m.id); } }, icon('kick'))),
     { c: [12, 6, 18, 6], b: 3, w: 2.5, planes: 1, seed: 'slot' + m.name });
@@ -71,5 +72,7 @@ export class Lobby {
     }
     for (const [id, e] of this.pool) if (!seen.has(id)) { e.el.remove(); this.pool.delete(id); }
   }
+  /** the part of the screen that nothing covers (pixels): the beans should stand in its middle */
+  room() { const k = parseFloat(document.documentElement.style.fontSize) || 100, x = 5 * k, y = 1.4 * k; return { x, y, w: innerWidth - x - .3 * k, h: innerHeight - y - 2.4 * k }; }
   count(n) { this.counter.innerHTML = n == null ? '' : wordSvg(n > 0 ? String(n) : 'GO!', { color: '#ffc83d', color2: '#ff8a3c', depth: 18, wild: 1.6 }); if (n != null) { replay(this.counter, 'pop'); this.ui.sfx(n > 0 ? 'ui_count' : 'ui_go'); } }
 }

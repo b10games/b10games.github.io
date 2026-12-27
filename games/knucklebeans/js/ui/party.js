@@ -7,7 +7,7 @@ export class Party {
   constructor(ui) { this.ui = ui; this.el = h('div.win.center.party'); ui.el.append(this.el); this.sig = ''; }
   show(at) {
     const ui = this.ui; if (!ui.state.party?.code && at !== 'join') ui.act('openParty'); ui.act('friends');
-    this.code = h('div.pcode'); this.friends = h('div.fl'); this.err = h('p.err'); this.input = h('input', { type: 'text', maxlength: 40, placeholder: 'BEAN42', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Party code', oninput: () => { this.err.textContent = ''; } });
+    this.code = h('div.pcode'); this.friends = h('div.friends'); this.err = h('p.err'); this.input = h('input', { type: 'text', maxlength: 40, placeholder: 'BEAN42', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Party code', oninput: () => { this.err.textContent = ''; } });
     fill(this.el, h('div.dark'), slab('div.sheet', { c: [38, 16, 44, 14], b: 7, w: 6, planes: 2, drop: 10, z: { y: 104, amp: 20, step: 40, end: 12 } }, h('div.sh', h('h2', 'PLAY TOGETHER'), btn('', { icon: 'close', cls: 'sq small', title: 'Close', on: () => this.esc() })), h('div.cols',
       h('div.c', h('h3', 'YOUR PARTY'), this.code, h('h3', 'JOIN A PARTY'), h('div.join', cut(h('label.field', this.input), { c: [12, 6, 14, 6], b: 4, w: 2, planes: 0 }), this.joinB = btn('JOIN', { kind: 'go', cls: 'mid', on: () => this.#join() })), this.err),
       h('div.c', h('h3', 'FRIENDS ONLINE'), this.friends)))); this.sig = ''; ui.raise(this); this.draw(); if (at === 'join') this.input.focus();

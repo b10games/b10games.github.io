@@ -59,7 +59,7 @@ export class Foes {
       else if (host && run.live) { f.wx = f.wz = 0; H.dt = k; H.f = f; if (f.def.think) call(f.def.think, f, k, H); else H.chase(f, {}); }
     }
     if (f.boss) { f.tickBoss(k, frozen); return; }
-    if (host) this.#go(f, dt, k, frozen); else this.#follow(f, dt);
+    if (!host && f.net) f.yaw = dampAngle(f.yaw, f.net.yaw, 12, dt); if (host || f.dash || f.hop) this.#go(f, dt, k, frozen); else if (f.mine > 0) { f.mine -= dt; this.#go(f, dt, k, frozen); } else this.#follow(f, dt);
     const m = f.squash; f.sqv += (-m * 260 - f.sqv * 15) * Math.min(dt, .03); f.squash = clamp(m + f.sqv * Math.min(dt, .03), -.4, .5);
     if (!f.move) { const v = Math.hypot(f.vx, f.vz); if (f.stunT > 0) this.clip(f, f.stunT > .3 && this.crowds[f.type].clip('stun') ? 'stun' : 'hit', { loop: f.stunT > .3, fade: .05 }); else if (f.st !== 'spawn') this.clip(f, v > .35 ? 'move' : 'idle', { fade: .16, speed: v > .35 ? clamp(v / (f.def.speed || 4) / Math.sqrt(f.scale), .5, 2) : 1 }); }
     if (!frozen) f.ct += k * f.cs; if (f.mix > 0) { f.t0 += k; f.mix = Math.max(0, f.mix - dt / Math.max(.02, f.fade)); if (!f.mix) f.clip0 = null; }
@@ -67,10 +67,10 @@ export class Foes {
   #go(f, dt, k, frozen) {
     const w = this.run.world, a = f.air || frozen || f.stunT > 0 || f.move && !f.dash ? 0 : 1, ac = (f.def.accel || 9) * dt; if (frozen || f.stunT > 0 || f.move) { f.vx = damp(f.vx, 0, 12, dt); f.vz = damp(f.vz, 0, 12, dt); } else if (a) { f.vx += (f.wx - f.vx) * Math.min(1, ac); f.vz += (f.wz - f.vz) * Math.min(1, ac); }
     let dx = f.vx * k, dz = f.vz * k; if (f.dash && !frozen) { const t = Math.min(k, f.dash.t); dx += f.dash.vx * t; dz += f.dash.vz * t; if ((f.dash.t -= k) <= 0) f.dash = null; } const kv = Math.hypot(f.kx, f.kz); if (kv > .05) { dx += f.kx * dt; dz += f.kz * dt; const q = Math.exp(-(f.air ? 1.6 : 7) * dt); f.kx *= q; f.kz *= q; if (f.bowl) this.#bowl(f, kv); } else f.bowl = null;
-    if (dx || dz) { const wall = w.move(f.pos, dx, dz, Math.min(f.r, 1.2)); if (wall && kv > 7 && !f.big) { this.apply(f, { dmg: f.max * .08, by: f.lastBy, stun: .5 }); f.kx *= -.3; f.kz *= -.3; } }
-    const y = this.run.ground(f.pos.x, f.pos.z, f); f.y0 = y; if (f.hop) { const j = f.hop; j.t += k; const u = clamp(j.t / j.s); f.pos.y = y + 4 * j.h * u * (1 - u); if (u >= 1) f.hop = null; } else if (f.air) { f.vy -= 24 * dt; f.pos.y += f.vy * dt; if (f.pos.y <= y) { f.pos.y = y; f.air = false; f.sqv -= 2.4; if (f.vy < -9) this.apply(f, { dmg: Math.min(f.max * .12, 40), by: f.lastBy, dot: 'fall' }); } } else f.pos.y = f.def.fly ? damp(f.pos.y, y + (f.fly ?? f.def.fly), 5, dt) : damp(f.pos.y, y, 20, dt);
+    if (dx || dz) { const wall = w.move(f.pos, dx, dz, Math.min(f.r, 1.2)); if (wall && kv > 7 && !f.big && this.run.host) { this.apply(f, { dmg: f.max * .08, by: f.lastBy, stun: .5 }); f.kx *= -.3; f.kz *= -.3; } }
+    const y = this.run.ground(f.pos.x, f.pos.z, f); f.y0 = y; if (f.hop) { const j = f.hop; j.t += k; const u = clamp(j.t / j.s); f.pos.y = y + 4 * j.h * u * (1 - u); if (u >= 1) f.hop = null; } else if (f.air) { f.vy -= 24 * dt; f.pos.y += f.vy * dt; if (f.pos.y <= y) { f.pos.y = y; f.air = false; f.sqv -= 2.4; if (f.vy < -9 && this.run.host) this.apply(f, { dmg: Math.min(f.max * .12, 40), by: f.lastBy, dot: 'fall' }); } } else f.pos.y = f.def.fly ? damp(f.pos.y, y + (f.fly ?? f.def.fly), 5, dt) : damp(f.pos.y, y, 20, dt);
   }
-  #follow(f, dt) { const n = f.net; if (!n) return; const x = f.pos.x, z = f.pos.z, k = 1 - Math.exp(-11 * dt); n.x += n.vx * dt; n.z += n.vz * dt; if (Math.hypot(n.x - x, n.z - z) > 7) { f.pos.x = n.x; f.pos.z = n.z; } else { f.pos.x += (n.x - x) * k; f.pos.z += (n.z - z) * k; } f.pos.y = damp(f.pos.y, this.run.ground(f.pos.x, f.pos.z) + n.y, 16, dt); f.yaw = dampAngle(f.yaw, n.yaw, 12, dt); f.vx = damp(f.vx, n.vx, 12, dt); f.vz = damp(f.vz, n.vz, 12, dt); }
+  #follow(f, dt) { const n = f.net; if (!n) return; const x = f.pos.x, z = f.pos.z, k = 1 - Math.exp(-11 * dt); n.x += n.vx * dt; n.z += n.vz * dt; if (Math.hypot(n.x - x, n.z - z) > 7) { f.pos.x = n.x; f.pos.z = n.z; } else { f.pos.x += (n.x - x) * k; f.pos.z += (n.z - z) * k; } f.pos.y = damp(f.pos.y, this.run.ground(f.pos.x, f.pos.z) + n.y, 16, dt); f.vx = damp(f.vx, n.vx, 12, dt); f.vz = damp(f.vz, n.vz, 12, dt); }
   /** an enemy that flies into others (upgrade Domino) */
   #bowl(f, v) { if (v < 4) { f.bowl = null; return; } const B = f.bowl; this.each(f.pos.x, f.pos.z, f.r + 1, g => { if (g === f || g.boss || B.once.has(g) || Math.hypot(g.pos.x - f.pos.x, g.pos.z - f.pos.z) > f.r + g.r + .3) return; B.once.add(g); this.run.fx.hit({ at: g.pos.clone().setY(g.pos.y + g.h * .5), size: 1, kind: 'blunt' }); this.apply(g, { dmg: B.dmg, by: B.by, kx: f.kx * .8, kz: f.kz * .8, stun: .3, num: true }); }); }
   /** they do not stand inside each other */
@@ -82,9 +82,9 @@ export class Foes {
   // ---------- attacks ----------
   attack(f, name, data) { const def = (f.def.attacks || f.def.moves)?.[name]; if (!def) return false; const s = Math.random() * 1e6 | 0; this.run.tell({ t: 'fa', i: f.id, n: name, s, d: data, y: round(f.yaw), x: round(f.pos.x), z: round(f.pos.z) }); this.begin(f, name, s, data); return true; }
   begin(f, name, seed, data) {
-    const def = (f.def.attacks || f.def.moves)?.[name]; if (!def) return; this.halt(f); const a = new FoeCtx(this.run, f, seed, data); f.move = new MoveRun(def, a, { speed: 1 }); f.st = 'attack'; f.t = 0; f.atk = name; f.vx *= .3; f.vz *= .3; if (def.clip) this.clip(f, def.clip, { loop: !!def.loop, fade: def.fade ?? .1, again: true, speed: 1 });
+    const def = (f.def.attacks || f.def.moves)?.[name]; if (!def) return; this.halt(f, true); const a = new FoeCtx(this.run, f, seed, data); f.move = new MoveRun(def, a, { speed: 1 }); f.st = 'attack'; f.t = 0; f.atk = name; f.vx *= .3; f.vz *= .3; if (def.clip) this.clip(f, def.clip, { loop: !!def.loop, fade: def.fade ?? .1, again: true, speed: 1 });
   }
-  halt(f) { if (f.move) { const m = f.move; f.move = null; m.stop(true); } f.dash = null; if (f.hop) { f.hop = null; if (!f.boss) { f.air = true; f.vy = 0; } } }
+  halt(f, quiet) { if (f.move) { const m = f.move; f.move = null; m.stop(true); if (!quiet && this.run.host && !f.boss && !f.dead) this.run.tell({ t: 'hf', i: f.id }); } f.dash = null; if (f.hop) { f.hop = null; if (!f.boss) { f.air = true; f.vy = 0; } } }
   // ---------- damage (host) ----------
   /** h: { dmg, by, crit, kx, kz, up, stun, burn, frost, shock, weak, dot, num } */
   apply(f, h) {
@@ -95,6 +95,13 @@ export class Foes {
     if (h.up && f.mass < 5 && !f.def.fly) { const u = h.up / Math.sqrt(Math.max(.6, f.mass)); if (u > 2) { f.air = true; f.vy = Math.max(f.vy, Math.min(11, u)); if (!f.move || !armored(f)) this.halt(f); } }
     const flinch = f.def.size === 's' && !f.champ ? .26 : f.def.size === 'm' && !f.champ && kb > 1.6 ? .24 : 0, st = Math.max(h.stun ? h.stun / (f.champ ? 3 : f.big ? 1.6 : 1) : 0, h.dot ? 0 : flinch); if (st > 0 && !(f.move && armored(f) && !h.stun) && f.st !== 'spawn') { this.halt(f); f.stunT = Math.max(f.stunT, st); f.st = 'stun'; f.t = 0; if (!f.boss) this.clip(f, 'hit', { loop: false, fade: .03, again: true }); }
     if (f.hp <= 0) this.kill(f, h);
+  }
+  /** on the machine of a guest: shows at once what the host will say a moment later */
+  guess(f, h) {
+    f.hitAt = performance.now() / 1000; if (f.boss || f.dead || f.shieldHp > 0) return; const kb = Math.hypot(h.kx || 0, h.kz || 0) / f.mass, safe = f.move && armored(f) && !h.stun; if (kb) { f.kx = clamp(f.kx + h.kx / f.mass, -24, 24); f.kz = clamp(f.kz + h.kz / f.mass, -24, 24); }
+    if (h.up && f.mass < 5 && !f.def.fly) { const u = h.up / Math.sqrt(Math.max(.6, f.mass)); if (u > 2) { f.air = true; f.vy = Math.max(f.vy, Math.min(11, u)); if (!safe) this.halt(f, true); } }
+    const flinch = f.def.size === 's' && !f.champ ? .26 : f.def.size === 'm' && !f.champ && kb > 1.6 ? .24 : 0, st = Math.max(h.stun ? h.stun / (f.champ ? 3 : f.big ? 1.6 : 1) : 0, flinch); if (st > 0 && !safe && f.st !== 'spawn') { this.halt(f, true); f.stunT = Math.max(f.stunT, st); f.st = 'stun'; f.t = 0; this.clip(f, 'hit', { loop: false, fade: .03, again: true }); }
+    if (kb > .3 || f.air) f.mine = Math.max(f.mine || 0, .16 + Math.min(.25, (this.run.net.ping || 60) / 1000));
   }
   slow(f, k, s) { if (f.boss) k = 1 - (1 - k) * .4; if (k < f.slowK || f.slowT < .1) f.slowK = k; f.slowT = Math.max(f.slowT, s); }
   kill(f, h) { if (f.dead) return; const y = h.kx || h.kz ? Math.atan2(h.kx, h.kz) : f.yaw + Math.PI, q = clamp(Math.hypot(h.kx || 0, h.kz || 0) * .9 + 2.5, 3, 13); this.run.tell({ t: 'kl', i: f.id, b: h.by ?? null, y: round(y), q: round(q) }); this.fall(f, h.by, y, q); if (f.def.onDeath) call(f.def.onDeath, f, this.H); this.run.onKill(f, h.by); }

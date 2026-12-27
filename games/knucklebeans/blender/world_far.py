@@ -54,11 +54,7 @@ def back(half):          # the throne: carved on one side, still a block on the 
 
 M.add(join(back(1), back(0)).move(0, 15.5, 0), 'mountain'); M.add(plate([(0, 5), (7.5, 5), (8, 22), (6, 27), (6, 33), (3, 30), (0, 40)], .8, .2, '#33397c', GOLDD).move(0, 12.7, 0), 'mountain')
 for x, h, w in ((18.5, 28, 2.6), (23, 17, 2.4), (-19, 22, 3), (-23.5, 12, 2.5)): M.add(loft([R((x, 13, -4), w * 1.2, sq=3), R((x, 13, h * .3), w, sq=3, col=WHITE), R((x, 13, h * .34), w * 1.2, sq=3, col=GOLDD), R((x, 13, h * .4), w * .9, sq=3, col=WHITE), R((x, 13, h * .92), w * .75, sq=3)] + ([R((x, 13, h * 1.18), 0)] if x > 0 else [R((x + .8, 13, h), w * .5, sq=3)]), 6, SHADE), 'mountain')
-def peak(x, y, w, d, z0, z1, seed, snow=.62, n=10, sharp=.2):
-    """a cut mountain: ridges and gullies in turn, snow with a jagged lower edge"""
-    q = random.Random(seed); S = [(1 + sharp if i % 2 else 1 - sharp * .7) + q.uniform(-.1, .1) for i in range(n)]; t = q.uniform(0, 60); H = z1 - z0; lean = q.uniform(-.12, .12) * w
-    return loft([R((x, y, z0), w, d, col=ROCK_D, turn=t, shape=S), R((x + lean * .3, y, z0 + H * .38), w * .66, d * .66, col=ROCK, turn=t + 3, shape=S), R((x + lean * .7, y, z0 + H * snow), w * .36, d * .36, col=SNOW, turn=t + 5, shape=S, zig=H * .035), R((x + lean, y, z0 + H * .86), w * .13, d * .13, turn=t + 9, shape=S), R((x + lean * 1.1, y, z1), 0)], n, ROCK, flat=True)
-
+def peak(x, y, w, d, z0, z1, seed, snow=.62, n=10, sharp=.2): return crag(x, y, w, d, z0, z1, seed, (ROCK_D, ROCK, SNOW), snow, n, sharp)
 
 G = [(1.16 if i % 2 else .88) + r.uniform(-.09, .09) for i in range(16)]
 M.add(loft([R((0, 18, -78), 104, 46, col=ROCK_D, shape=G), R((1, 16, -46), 70, 34, col=ROCK, turn=3, shape=G), R((0, 14, -27), 50, 26, col=ROCK, turn=5, shape=G), R((0, 12.5, -15), 37, 19.5, col=SHADE, turn=6, shape=[(v + 1) / 2 for v in G], zig=1.8), R((0, 12, -8.5), 32, 17.5, turn=6), R((0, 12, -8.2), 29.5, 16, col=WHITE, turn=6), R((0, 12, -.7), 27, 14.5, turn=6), R((0, 12, 0), 25.5, 13.5, turn=6)], 16, ROCK, flat=True), 'mountain')
@@ -78,9 +74,9 @@ def cloud(seed, n):
 
 
 from world_props import tier
-for k, (s, n) in {'cloud_a': (3, 5), 'cloud_b': (8, 4), 'cloud_c': (5, 3)}.items(): c = Model(k); c.add(cloud(s, n)); c.build(ao=.35, ground=False)
-mo = Model('moon'); mo.add(blob(1, sub=3, jit=.012, flat=5, seed=2, col='#fff4dc')); b = mo.bm; q = random.Random(4)
+for k, (s, n) in {'cloud_a': (3, 5), 'cloud_b': (8, 4), 'cloud_c': (5, 3)}.items(): bake({k: cloud(s, n).bm}, ao=.35, reach=6, rays=24)
+b = blob(1, sub=3, jit=.012, flat=5, seed=2, col='#fff4dc').bm; q = random.Random(4)
 for i in range(9): d = V((q.uniform(-1, 1), -1, q.uniform(-1, 1))).normalized(); a = q.uniform(.12, .3); [f.__setitem__(b.faces.layers.int['c'], kb._paint_id('#e8d6cf' if i % 3 else '#d8c6d6')) for f in b.faces if (f.calc_center_median().normalized() - d).length < a]
-mo.build(ao=0, ground=False, vary=.03)
-objs = M.build(reach=26, ao=.6, rays=24) + [bpy.data.objects[k] for k in ('cloud_a', 'cloud_b', 'cloud_c', 'moon')]
+bake({'moon': b}, ao=0)
+objs = M.build(reach=26, ao=.6, rays=24, hide=()) + [bpy.data.objects[k] for k in ('cloud_a', 'cloud_b', 'cloud_c', 'moon')]
 export('world_far', objs, clips=False)

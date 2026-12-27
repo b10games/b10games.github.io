@@ -43,7 +43,7 @@ for pts, amp, c in (((( -30, -24), (-14, -27), (-9, -36), (-20, -44), (-36, -36)
     T.layer(jag(curve(pts, 2.6, True), amp, int(pts[0][0]) + 99), '#98c878', .2)
 way = [curve(p, 2.2) for p in ([(-5, -52), (-3, -38), (-5.5, -27), (-2, -13), (1, -4)], [(9, 25), (10, 34), (13.6, 41), (17.2, 51)], [(-13, 13), (-25, 11), (-33, 8.5)])]
 for l, w, s in zip(way, (4.4, 4.6, 2.8), (3, 5, 9)): T.layer(strip(l, w, .34, s), PATH, .02, .24, SOIL)
-T.layer(strip(BROOK, lambda t: 4.6 + .7 * sin(t * 19), .28, 21), '#4fae9f', -.55, .75, PATH_D)
+T.layer(strip(BROOK, lambda t: 4.6 + .7 * sin(t * 19), .28, 21), '#4fae9f', -.50, 1.05, PATH_D)
 # the sun clock's floor: a ring of slabs, a rosy band, twelve rays
 bx, by = BOSS; T.layer(jag(circle(bx, by, 17.4, 44, 0, .15), .30, 3), SLAB_D, .15, .3, SOIL); T.layer(circle(bx, by, 16.2, 26, 0, .12, 2), SLAB, .15); T.layer(circle(bx, by, 11.4, 22, .3, .1, 4), '#d6ad92', .15); T.layer(circle(bx, by, 10.5, 22, .3, .1, 4), SLAB, .15)
 for i in range(12):
@@ -122,7 +122,7 @@ def clock():
     A += [plate(fin, 1.15, .22, st, CREAM_L).cut((0, 0, 3.1), (.15, 0, 1), ROSE).cut((0, 0, 3.75), (.15, 0, 1), st).cut((0, 0, 6.6), (.12, 0, 1), OCHRE).cut((0, 0, 7.05), (.12, 0, 1), CREAM_L)]
     A += [blade([(-3.0, .9), (-2.62, 2.6), (-1.9, 5.8), (-1.2, 9.4), (-.55, 12.3), (-.3, 11.7), (-.75, 9.3), (-1.45, 5.7), (-2.15, 2.5), (-2.45, .9)], None, .7, gold, gold, .14)]
     for s in (-1, 1):       # a sun on each side
-        k = 12; A += [plate([(cos(2 * pi * i / k / 2) * (1.15 if i % 2 else .66), sin(2 * pi * i / k / 2) * (1.15 if i % 2 else .66)) for i in range(k * 2)], .16, .05, gold).move(-.35, s * .62, 5.2) if False else plate([(cos(pi * i / 10) * (1.2 if i % 2 else .68), sin(pi * i / 10) * (1.2 if i % 2 else .68)) for i in range(20)], .16, .04, gold).move(-.35, s * .62, 5.15), gem(.42, .3, 7, (0, 0, 0), C('#ffe76a', 'soft')).rot(90 * s, 0, 0).move(-.35, s * .72, 5.15)]
+        A += [plate([(cos(pi * i / 10) * (1.2 if i % 2 else .68), sin(pi * i / 10) * (1.2 if i % 2 else .68)) for i in range(20)], .16, .04, gold).move(-.35, s * .62, 5.15), gem(.42, .3, 7, (0, 0, 0), C('#ffe76a', 'soft')).rot(90 * s, 0, 0).move(-.35, s * .72, 5.15)]
     A += [ring(4.7, .24, 22, 4, gold, .5, 20, 318, .03).rot(58, 0, 24).move(0, 0, 5.3), ring(5.5, .3, 20, 4, st, .55, -62, 196, .05).rot(24, 0, 0).rot(0, 0, 70).move(0, 0, 4.9)]
     r = random.Random(5)
     for i in range(6): a = 205 + i * 21; A += [box((.9, .6, .55), (0, 0, 0), .1, jit=.06, seed=i, col=st if i % 2 else CREAM_D).rot(r.uniform(-30, 30), r.uniform(-30, 30), a).move(cos(rad(a)) * (5.6 + r.uniform(-.5, .9)), sin(rad(a)) * (5.6 + r.uniform(-.5, .9)), r.uniform(-.05, .25))]
@@ -197,19 +197,11 @@ def crossing():
 cx, cy, ct = -2.4, -13.6, 4; A, F = crossing(); z = .12
 for part, ob in ((A, 'scenery'), (F, 'floor_bridge')): P.add(part.rot(0, 0, ct).move(cx, cy, z), ob)
 for s in (-1, 1): p = Matrix.Rotation(rad(ct), 3, 'Z') @ V((s * 2.0, 0, 0)); P.box(cx + p.x, cy + p.y, .26, 4.75, ct)
-for i, (x, y) in enumerate(((-27.2, 11.6), (-25.4, 10.6), (-23.8, 11.4), (-22.2, 10.5))): P.add(chunk((1.35, 1.2, .9), 14, i + 5, SLAB, boxy=.6).cut((0, 0, .18), (0, .05, 1), keep='neg').paint_top(CREAM_L, .8).rot(0, 0, i * 70).move(x, y, .02), 'floor_bridge')
-
-
-def pillar(seed, s=1):
-    """one side of the gate: a crooked monolith with a glowing stone on top"""
-    m = loft([R((0, 0, -1), 1.75, 1.55, col=CREAM_D), R((0, 0, .9), 1.6, 1.42, turn=3), R((0, 0, 1.0), 1.28, 1.12, col=CREAM, turn=3), R((.05, 0, 3.6), 1.12, 1.0, col=ROSE, turn=7, zig=.14), R((.06, 0, 4.3), 1.08, .96, col=CREAM_L, turn=7, zig=.14), R((.16, 0, 6.6), .92, .82, turn=10), R((.18, 0, 6.7), 1.22, 1.08, col=OCHRE, turn=10), R((.2, 0, 7.3), 1.12, 1.0, col=CREAM, turn=10), R((.24, 0, 7.9), .6, .54, turn=14)], 6, CREAM, flat=True, jit=.05, seed=seed)
-    A = [m, crystal((.26, 0, 8.1), (.3, 0, 10.3), .52, 6, .45, .25, C('#ffe76a', 'soft'))]
-    for i in range(3): A += [plate([(-.12, 0), (.12, .1), (.16, .9), (0, 1.15), (-.16, .8)], .1, .03, C('#ffe76a', 'soft')).rot(-3).move(-.1 + .1 * i, -1.13 + .07 * i, 1.5 + i * 1.9 if i < 2 else 5.0)]
-    return join(*A)
+for i, (x, y) in enumerate(((-27.2, 11.6), (-25.4, 10.6), (-23.8, 11.4), (-22.2, 10.5))): P.add(chunk((1.35, 1.2, .9), 14, i + 5, SLAB, boxy=.6).cut((0, 0, .18), (0, .05, 1), keep='neg').paint_top(CREAM_L, .8).rot(0, 0, i * 70).move(x, y, -.32), 'floor_bridge')
 
 
 side = V((GDIR.y, -GDIR.x))
-for s in (-1, 1): p = GDIR * 47.2 + side * s * 5.6; P.add(pillar(3 + s).scale(s * -1, 1, 1).rot(0, 0, -19.1 + s * 14).move(p.x, p.y, 0)); P.circle(p.x, p.y, 1.75)
+for s in (-1, 1): p = GDIR * 47.2 + side * s * 5.6; P.add(pillar(3 + s, ROSE, '#a84f52', CREAM_L, OCHRE, '#f0a196', C('#ffe76a', 'soft')).scale(s * -1, 1, 1).rot(0, 0, -19.1 + s * 14).move(p.x, p.y, 0)); P.circle(p.x, p.y, 1.75)
 
 # ------------------------------------------------------------------ water
 def water(line, w, lift, name, drop=None):
@@ -251,7 +243,9 @@ for s in (-1, 1): d = V((sin(rad(ft)), -cos(rad(ft)))); u = V((d.y, -d.x)); p = 
 for i in range(7): x, y = fx + q.uniform(-2.2, 2.2), fy + q.uniform(-2.6, .4); P.add(boulder((q.uniform(.8, 1.5), q.uniform(.7, 1.2), q.uniform(.6, 1.0)), i + 60, CREAM, CREAM_L, BAND, 14).rot(0, 0, i * 50).move(x + 1.6 * d.x, y + 1.6 * d.y, bz - .2))
 
 # ------------------------------------------------------------------ trees, stones, grass
-for name, x, y, s in (('blossom_a', -14, -25, 1), ('blossom_b', 21.5, -8.5, .95), ('blossom_a', 31, -30, 1.05), ('blossom_c', 12, -41, 1.1), ('blossom_a', -39, -17.5, 1.05), ('blossom_b', -21.5, -39, 1.0), ('blossom_c', -17.5, 27.5, 1.05), ('blossom_a', -9, 41.5, .95), ('blossom_b', 40.5, 8, 1.05), ('blossom_c', 41, -24.5, 1), ('blossom_b', 31, 36.5, 1), ('blossom_c', 3.5, 39.5, .95), ('blossom_b', -33.5, -3.5, .9)):
+TREES = (('blossom_a', -14, -25, 1), ('blossom_b', 21.5, -8.5, .95), ('blossom_a', 31, -30, 1.05), ('blossom_c', 12, -41, 1.1), ('blossom_a', -39, -17.5, 1.05), ('blossom_b', -21.5, -39, 1.0), ('blossom_c', -17.5, 27.5, 1.05), ('blossom_a', -9, 41.5, .95), ('blossom_b', 40.5, 8, 1.05), ('blossom_c', 41, -24.5, 1), ('blossom_b', 31, 36.5, 1), ('blossom_c', 3.5, 39.5, .95), ('blossom_b', -33.5, -3.5, .9))
+for i, (name, x, y, s) in enumerate(TREES): T.layer(jag(circle(x + .5, y - .4, 2.3 * s, 9, i * 25, .28, i), .5, i, soft=0), '#dfa392', None); T.layer(jag(circle(x + 2.9 * cos(i * 2.1), y + 2.9 * sin(i * 2.1), .8, 6, i * 9, .3, i + 30), .2, i, soft=0), '#dfa392', None)
+for name, x, y, s in TREES:
     stand(name, x, y, s=s, sy=q.uniform(.95, 1.1), solid=.5 if name[-1] == 'a' else .36, sink=.05)
 for x, y, z, r in tops:
     if r < 2: continue

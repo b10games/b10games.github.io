@@ -5,12 +5,12 @@ import { Ground } from './ground.js';
 import { Flow } from './flow.js';
 import { Bridge } from './bridge.js';
 import { U } from './mats.js';
-import * as grey from './grey.js';
+import { deck, GLOW } from './deck.js';
 import { build } from './region.js';
 import { assets } from '../core/assets.js';
 import { Sky } from './sky.js';
 
-const V = THREE.Vector3, tmp = new V();
+const V = THREE.Vector3, way = {};
 
 export class World {
   constructor(engine) {
@@ -21,15 +21,19 @@ export class World {
   }
   async load(progress = () => {}) {
     this.ground.areas.length = this.ground.solids.length = this.ground.tiles.length = 0;
-    const READY = ['dawn', 'gorge']; await Promise.all([assets.load('world_props'), this.sky.load()]);
-    for (const r of this.regions) { if (READY.includes(r.id)) { const [d] = await Promise.all([import(`./${r.id}.js`), assets.load('world_' + r.id)]); build(this, r, d.default); } else grey.region(this, r); progress((r.i + 1) / 5); await 0; }
-    this.bridges = BRIDGES.map((q, i) => { const b = new Bridge(this.ground, q); b.skin(grey.deck(b, i)); this.group.add(b.mesh); b.onDone = () => this.flow.map(b.line, 8); return b; });
+    await Promise.all([assets.load('world_props'), this.sky.load()]);
+    for (const r of this.regions) { const [d] = await Promise.all([import(`./${r.id}.js`), assets.load('world_' + r.id)]); build(this, r, d.default); progress((r.i + 1) / 5); await 0; }
+    this.bridges = BRIDGES.map((q, i) => { const b = new Bridge(this.ground, q); b.skin(deck(b, i), GLOW[i + 1]); this.group.add(b.mesh); b.onDone = () => this.flow.map(b.line, 8); return b; });
     this.ground.build(); this.flow = new Flow(this.ground); for (const r of this.regions) for (const p of [r.center, r.entry, r.bossSpot]) p.y = this.groundY(p.x, p.z);
     this.setRegion(0); progress(1);
   }
   // --- what is seen
   /** shows region i, the one before and the one after it */
-  setRegion(i) { this.region = i; for (const r of this.regions) r.group.visible = Math.abs(r.i - i) < 2; if (this.bridges) this.bridges.forEach((b, k) => { b.mesh.visible = k === i || k === i - 1; }); }
+  setRegion(i) { this.region = i; for (const r of this.regions) r.group.visible = Math.abs(r.i - i) < 2; if (this.bridges) this.bridges.forEach((b, k) => { b.mesh.visible = k === i || k === i - 1; }); this.#detail(i); }
+  /** small things only where the party is, and on the other side as soon as the bridge begins to build itself */
+  #detail(t) {
+    for (const r of this.regions) { const near = Math.abs(t - r.i) < .97 || (r.i === Math.round(t) + 1 && this.bridges?.[r.i - 1].t > 0); for (const m of r.many || []) m.visible = near && (!m.userData.soft || Math.abs(t - r.i) < .8); if (r.mirror) r.mirror.visible = this.q > 1 && Math.abs(t - r.i) < .02; }
+  }
   /** blends light, sky and fog to region i (or to a mood by its name) */
   mood(i, seconds = 0) {
     const to = typeof i === 'string' ? i : this.regions[i].mood, from = this.blend ? (this.blend.k < .5 ? this.blend.from : this.blend.to) : this.now || to;
@@ -48,12 +52,12 @@ export class World {
   free(x, z, r = .5) { return this.ground.free(x, z, r); }
   /** something round that stands in the way for a while; call .free() when it is gone */
   block(x, z, r) { const e = { x, z, r, free: () => { const i = this.ground.extra.indexOf(e); if (i >= 0) this.ground.extra.splice(i, 1); } }; this.ground.extra.push(e); return e; }
-  /** n good places to appear: free, inside the region, min..max metres from `from`, not on top of each other */
+  /** n good places to appear: free, inside the region, with a way to the beans, min..max metres from `from`, not on top of each other */
   spots(n, from, min = 10, max = 24, rand = Math.random) {
     const out = [], c = this.regions[this.region].center;
     for (let k = 0, gap = 2.4; out.length < n && k < 600; k++) {
       if (k % 60 === 59) { gap *= .75; max *= 1.12; } const a = rand() * Math.PI * 2, d = min + (max - min) * Math.sqrt(rand()), x = from.x + Math.sin(a) * d, z = from.z + Math.cos(a) * d;
-      if (Math.hypot(x - c.x, z - c.z) > this.regions[this.region].radius + 4 || !this.free(x, z, k < 300 ? 1.6 : .8) || out.some(p => Math.hypot(p.x - x, p.z - z) < gap)) continue; out.push(new V(x, this.groundY(x, z), z));
+      if (Math.hypot(x - c.x, z - c.z) > this.regions[this.region].radius + 4 || !this.free(x, z, k < 300 ? 1.6 : .8) || this.flow.dir(x, z, way, .6) === Infinity || out.some(p => Math.hypot(p.x - x, p.z - z) < gap)) continue; out.push(new V(x, this.groundY(x, z), z));
     }
     while (out.length < n) { const p = out.length ? out[Math.floor(rand() * out.length)].clone() : new V(from.x, 0, from.z); p.x += rand() - .5; p.z += rand() - .5; this.push(p, .6); p.y = this.groundY(p.x, p.z); out.push(p); }
     return out;
@@ -70,7 +74,8 @@ export class World {
   update(dt, camera = this.engine.camera) {
     const f = this.engine.focus, B = this.blend; if (B) { B.k = Math.min(1, B.k + dt / B.s); this.engine.mood(B.from, B.to, B.k * B.k * (3 - 2 * B.k)); if (B.k >= 1) { this.blend = null; this.engine.mood(B.to); } }
     camera.updateMatrixWorld(); U.wFocus.value.copy(f).setY(f.y + .9).applyMatrix4(camera.matrixWorldInverse); U.wUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
-    this.sky.update(dt, camera, this.way(f.x, f.z)); for (const b of this.bridges) b.update(dt); for (const r of this.regions) if (r.sails && r.group.visible) r.sails.children[0].rotation.z -= dt * .35;
+    const t = this.way(f.x, f.z); this.#detail(t); this.sky.update(dt, camera, t); for (const b of this.bridges) b.update(dt); this.time = (this.time || 0) + dt;
+    for (const r of this.regions) if (r.group.visible) { if (r.sails) r.sails.children[0].rotation.z -= dt * .35; if (r.floats) { r.floats.userData.y ??= r.floats.position.y; r.floats.position.y = r.floats.userData.y + Math.sin(this.time * .45) * .7; } }
   }
   reset() { this.bridges.forEach(b => b.close()); this.ground.extra.length = 0; this.king('sleep'); this.setRegion(0); this.mood(0); }
 }

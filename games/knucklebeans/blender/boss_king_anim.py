@@ -101,7 +101,7 @@ def thin(vals, err, mid):
 class Act:
     """solve(p, c, t) puts the bones of a Pose p from the controls c (dict name -> tuple). base = the controls at rest"""
 
-    def __init__(self, rig, solve, base, chains=None, tol=(.12, .004)): self.rig, self.solve, self.base, self.chains, self.tol = rig, solve, base, chains or (lambda: []), tol      # tol: degrees and metres that may get lost
+    def __init__(self, rig, solve, base, chains=None, tol=(.12, .004), loose=()): self.rig, self.solve, self.base, self.chains, self.tol, self.loose = rig, solve, base, chains or (lambda: []), tol, set(loose)      # tol: degrees and metres that may get lost (4 x as much for the bones in `loose`)
 
     def clip(self, name, dur, keys, loop=False, back=True, add=None, fps=30, start=None):
         """keys [(time, {control or 'control@ease': value}, ease)]. Everything starts from the rest controls (or `start`), and goes back there at the end when back=True. add(t, c) changes the controls at the end"""
@@ -130,8 +130,9 @@ class Act:
                 p = Pose(self.rig); c = at(min(dur, f * dt)); self.solve(p, c, f * dt); [x.step(p, dt, c) for x in ch]
                 if q == rounds - 1: out[f] = p.out()
         if loop: out[N] = out[0]
-        tr, tl = rad(self.tol[0]), self.tol[1]; vals = {}
+        vals = {}
         for b in self.rig.head:
+            m = 4 if b in self.loose else 1; tr, tl = rad(self.tol[0]) * m, self.tol[1] * m
             q = [o[b][0].copy() for o in out]; l = [V(o[b][1]) for o in out]; k = [V(o[b][2]) for o in out]
             for i in range(1, N + 1):
                 if q[i].dot(q[i - 1]) < 0: q[i].negate()

@@ -138,3 +138,37 @@ def eye(w, h, glow, dark, slant=.5, pupil=None, t=.03):
 def flip(part):
     """the other side's twin of a part that is still at the origin (bones stay as they are)"""
     return part.mat(Matrix.Diagonal((-1, 1, 1, 1)))
+
+
+# ------------------------------------------------------------------ the three-sided blocks of totemite and totemask
+SUN, SUN_D, RED, RED_D, BLUE, BLUE_D, POST, TRIM, LIT, TEAR = C('#f7ab0c', 'soft'), '#d9731c', C('#d60a35', 'soft'), '#8f1238', C('#0f56e6', 'soft'), '#143a9c', C('#4a2350', 'satin'), '#ffeccb', C('#fff07a', 'glow'), C('#8ff4ff', 'glow')
+
+
+def hexa(k, z, f=1):
+    """the outline of a block: three long sides (the first looks to -Y) and three short corners"""
+    w, r = .33 * k * f, .3175 * k * f; o = []
+    for q in range(3):
+        c, s = cos(q * 2 * pi / 3), sin(q * 2 * pi / 3); o += [(x * c + r * s, x * s - r * c, z) for x in (-w, w)]
+    return o
+
+
+def mask_block(k=1.0):
+    """a wooden block (its foot is at z = 0) with three carved faces: laughing in front, raging on its left (120 degrees), weeping on its right"""
+    h = .58; b = hull(hexa(1, 0, .9) + hexa(1, .05) + hexa(1, h - .05) + hexa(1, h, .9), POST); q = 2 * pi / 3
+    for i, c in enumerate((SUN, RED, BLUE)): b.paint(c, lambda _, n, i=i: n.x * sin(q * i) - n.y * cos(q * i) > .97)
+    b = join(b, drop(hull(hexa(1, h - .10, 1.02) + hexa(1, h - .075, 1.12) + hexa(1, h - .02, 1.10) + hexa(1, h, .96), TRIM), lambda c, n: abs(n.z) > .99))
+    two = lambda o, t, col, y=0: [tile(o, t, t * .4, col).move(0, y, 0), tile([(-x, z) for x, z in o], t, t * .4, col).move(0, y, 0)]
+    laugh = [*two([(-.265, .275), (-.165, .395), (-.055, .30), (-.085, .265), (-.165, .335), (-.235, .245)], .02, POST), tile([(-.285, .235), (-.12, .20), (.12, .20), (.285, .235), (.22, .09), (.09, .025), (-.09, .025), (-.22, .09)], .0, 0, '#6b1440').move(0, -.004, 0),
+             tile([(-.245, .222), (-.02, .197), (-.03, .135), (-.20, .150)], .015, .004, TRIM), tile([(.045, .197), (.245, .222), (.20, .150), (.05, .135)], .015, .004, TRIM), tile([(-.12, .075), (.02, .095), (.13, .07), (.07, .03), (-.07, .03)], 0, 0, '#ff6f8d').move(0, -.007, 0), *two([(-.315, .245), (-.285, .285), (-.255, .235), (-.285, .19)], 0, SUN_D, -.002)]
+    rage = [tile([(-.315, .47), (-.06, .335), (0, .365), (.06, .335), (.315, .47), (.29, .365), (.075, .255), (0, .29), (-.075, .255), (-.29, .365)], .05, .012, POST), *two([(-.265, .345), (-.08, .255), (-.095, .205), (-.235, .25)], 0, LIT, -.004), hull([(-.05, 0, .19), (.05, 0, .19), (-.03, 0, .30), (.03, 0, .30), (0, -.07, .20), (0, -.04, .29)], RED_D),
+            tile([(-.25, .165), (.25, .165), (.285, .03), (.18, .01), (-.18, .01), (-.285, .03)], .02, .005, TRIM), tile([(-.265, .085), (-.19, .120), (-.12, .060), (-.045, .115), (.03, .060), (.10, .115), (.18, .060), (.27, .095), (.27, .065), (.18, .030), (.10, .085), (.03, .030), (-.045, .085), (-.12, .030), (-.19, .090), (-.265, .055)], 0, 0, '#6b1440').move(0, -.024, 0)]
+    weep = [*two([(-.29, .345), (-.035, .465), (-.025, .41), (-.27, .295)], .03, BLUE_D), *two([(-.265, .275), (-.065, .345), (-.055, .285), (-.12, .235), (-.225, .22)], 0, LIT, -.004), *two([(-.225, .235), (-.13, .245), (-.12, .06), (-.155, .012), (-.215, .05)], 0, TEAR, -.008), tile([(-.095, .03), (-.085, .11), (0, .155), (.085, .11), (.095, .03), (.045, .07), (0, .085), (-.045, .07)], .02, .005, POST)]
+    for i, f in enumerate((laugh, rage, weep)): b = join(b, join(*f).move(0, -.3175, 0).rot(0, 0, 120 * i))
+    return b.scale(k)
+
+
+def stub(x, y=0, k=1):
+    """one of their feet: a broad stump with two pale toes"""
+    p = hull([(-.09, -.15, 0), (.09, -.15, 0), (-.10, .10, 0), (.10, .10, 0), (-.08, -.12, .07), (.08, -.12, .07), (-.08, .09, .13), (.08, .09, .13)], '#c98a4e')
+    for q in (-.048, .048): join(p, hull([(q - .042, -.21, 0), (q + .042, -.21, 0), (q - .046, -.12, 0), (q + .046, -.12, 0), (q - .03, -.17, .075), (q + .03, -.17, .075), (q, -.10, .085)], TRIM))
+    return drop(p, lambda c, n: n.z < -.95).scale(k).move(x, y, 0)

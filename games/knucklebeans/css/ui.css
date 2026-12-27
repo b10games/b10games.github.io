@@ -1,7 +1,7 @@
 /* KNUCKLEBEANS interface: letters, colours, cut shapes, buttons. 1rem = 100 pixels of a 1920 x 1080 picture (js/ui/dom.js, fit). */
 @font-face { font-family: Knuckle; src: url(../fonts/knuckle.woff2) format('woff2'); font-display: block; }
 @font-face { font-family: Signika; src: url(../fonts/signika.woff2) format('woff2'); font-weight: 300 700; font-display: block; }
-#ui { --ink: #1d1b2e; --ink0: #100e1c; --ink2: #2a2745; --ink3: #403b68; --bone: #f6efe2; --dim: #a9a3c9; --sun: #ffc83d; --coral: #ff6b57; --mint: #4df0c0; --heart: #ff4f7b; --bad: #ff3b30; --ok: #8be36b;
+#ui { --ink: #1d1b2e; --ink0: #100e1c; --ink2: #2a2745; --ink3: #403b68; --bone: #f6efe2; --dim: #a9a3c9; --sun: #ffc83d; --coral: #ff6b57; --mint: #4df0c0; --heart: #ff4f7b; --bad: #ff3b30; --ok: #8be36b; --line1: .018rem 0 0 #1d1b2e, -.018rem 0 0 #1d1b2e, 0 -.018rem 0 #1d1b2e, .013rem .013rem 0 #1d1b2e, -.013rem .013rem 0 #1d1b2e, 0 .04rem 0 #1d1b2e;
   position: fixed; inset: 0; z-index: 10; overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none; color: var(--bone); font: 500 .22rem/1.3 Signika, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 /* resets weigh nothing (:where), so every class below wins over them */
 :where(#ui) *, :where(#ui) *::before, :where(#ui) *::after { box-sizing: border-box; font-synthesis: none; }
@@ -33,16 +33,17 @@
 
 /* ---------- buttons ---------- */
 .btn { position: relative; display: inline-block; font-family: Knuckle, sans-serif; font-size: .25rem; line-height: 1; text-transform: uppercase; white-space: nowrap; }
-.btn .in { display: flex; align-items: center; justify-content: center; gap: .12rem; padding: .17rem .28rem .19rem; transition: transform .07s; } .btn .tp { transition: transform .07s; } .btn .bs { transition: transform .12s; }
+.btn > .in { display: flex; align-items: center; justify-content: center; gap: .12rem; padding: .17rem .28rem .19rem; transition: transform .07s; } .btn .tp { transition: transform .07s; } .btn .bs { transition: transform .12s; }
 .btn.plain { --c: #454070; --hi: #cfc9ff; --lo: #120f26; --x: #1a1730; } .btn.go { --c: #ffc83d; --hi: #fff6c4; --lo: #c25516; --x: #a4571c; color: #241a2e; } .btn.light { --c: #f6efe2; --hi: #fff; --lo: #7a6f9c; --x: #8c82a2; color: #241f3a; }
 .btn.ok { --c: #8be36b; --hi: #f4ffd4; --lo: #1f7d5c; --x: #2c7c56; color: #14321f; } .btn.bad { --c: #e4513f; --hi: #ffc7a2; --lo: #53102f; --x: #6e1f33; }
-.btn:hover .in, .btn:hover .tp { transform: translateY(-.03rem); } .btn.plain:hover { --c: #5b559a; } .btn.go:hover { --c: #ffd558; } .btn.light:hover { --c: #fffaf0; } .btn.bad:hover { --c: #f5614d; } .btn.ok:hover { --c: #9df07c; }
-.btn:active .in, .btn:active .tp { transform: translateY(.055rem) !important; }
-.btn.small { font-size: .2rem; } .btn.small .in { padding: .13rem .2rem .145rem; gap: .09rem; } .btn.mid { font-size: .32rem; } .btn.mid .in { padding: .2rem .38rem .22rem; } .btn.big { font-size: .42rem; } .btn.big .in { padding: .27rem .5rem .29rem; }
-.btn.sq .in { padding: .16rem; width: .66rem; height: .66rem; font-size: .34rem; } .btn.sq.small .in { width: .54rem; height: .54rem; font-size: .25rem; padding: .1rem; } .btn .sub { display: flex; align-items: center; gap: .07rem; font: 600 .2rem/1 Signika, sans-serif; letter-spacing: .02em; opacity: .85; }
-.btn.off { --c: #35324f; --hi: #77709e; --x: #17142a; color: #8d87b0; cursor: default; } .btn.off:hover .in, .btn.off:hover .tp { transform: none; }
-.btn.huge { font-size: .92rem; } .btn.huge .in { flex-direction: column; gap: .1rem; min-width: 4.3rem; height: 1.52rem; padding: .04rem .4rem .02rem; } .btn.huge .lb { display: flex; align-items: center; } .btn.huge .sub { font-size: .24rem; }
-.btn.huge:active .in, .btn.huge:active .tp { transform: translateY(.13rem) !important; } .btn.huge:hover .in, .btn.huge:hover .tp { transform: translateY(-.05rem); }
+.btn:hover > .in, .btn:hover .tp { transform: translateY(-.03rem); } .btn.plain:hover { --c: #5b559a; } .btn.go:hover { --c: #ffd558; } .btn.light:hover { --c: #fffaf0; } .btn.bad:hover { --c: #f5614d; } .btn.ok:hover { --c: #9df07c; }
+.btn:active > .in, .btn:active .tp { transform: translateY(.055rem) !important; }
+.btn.small { font-size: .2rem; } .btn.small > .in { padding: .13rem .2rem .145rem; gap: .09rem; } .btn.mid { font-size: .32rem; } .btn.mid > .in { padding: .2rem .38rem .22rem; } .btn.big { font-size: .42rem; } .btn.big > .in { padding: .27rem .5rem .29rem; }
+.btn.sq > .in { padding: .16rem; width: .66rem; height: .66rem; font-size: .34rem; } .btn.sq.small > .in { width: .54rem; height: .54rem; font-size: .25rem; padding: .1rem; } .btn .sub { display: flex; align-items: center; gap: .07rem; font: 600 .2rem/1 Signika, sans-serif; letter-spacing: .02em; opacity: .85; }
+.btn.off { --c: #35324f; --hi: #77709e; --x: #17142a; color: #8d87b0; cursor: default; } .btn.off:hover > .in, .btn.off:hover .tp { transform: none; }
+.btn.huge { font-size: .96rem; } .btn.huge > .in { flex-direction: column; justify-content: flex-start; gap: 0; min-width: 4.5rem; height: 1.74rem; padding: .16rem .4rem 0; } .btn.huge .lb { display: flex; align-items: center; height: .94rem; } .btn.huge .sub { height: .5rem; font: 400 .27rem/1 Knuckle, sans-serif; opacity: 1; } .btn.huge .sub .ico { width: .32rem; height: .32rem; }
+.btn.go.huge { --c: #ff9a2e; --hi: #ffe08a; --lo: #b8401c; --c2: #ffc83d; --hi2: #fff6c4; --lo2: #d9681c; } .btn.go.huge:hover { --c: #ffab42; --c2: #ffd75c; } .btn.light.huge { --c: #d9d0dd; --c2: #f6efe2; --hi2: #fff; --lo2: #7a6f9c; } .btn.light.huge:hover { --c: #e6deea; --c2: #fffaf0; } .btn.ok.huge { --c: #58c06a; --c2: #8be36b; --hi2: #f4ffd4; --lo2: #1f7d5c; } .btn.ok.huge:hover { --c: #66cf74; --c2: #9df07c; }
+.btn.huge:active > .in, .btn.huge:active .tp { transform: translateY(.13rem) !important; } .btn.huge:hover > .in, .btn.huge:hover .tp { transform: translateY(-.05rem); }
 
 /* ---------- keys ---------- */
 .key { --c: #f6efe2; --hi: #fff; --lo: #7a6f9c; --x: #7d7396; color: #241f3a; display: inline-flex; align-items: center; justify-content: center; min-width: .34rem; height: .34rem; padding: 0 .08rem; font: 400 .19rem/1 Knuckle, sans-serif; flex: none; } .key .in { transform: translateY(-.005rem); }

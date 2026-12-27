@@ -173,6 +173,40 @@ def boulder(size, seed, col, top=None, dark=None, n=18, boxy=.45, sink=.25):
     return p
 
 
+def crag(x, y, w, d, z0, z1, seed, cols, snow=.62, n=10, sharp=.2, lean=None, root=0):
+    """a cut mountain: ridges and gullies in turn, snow with a jagged lower edge. cols: foot, rock, snow; root: how far a point of rock hangs down below it"""
+    q = random.Random(seed); S = [(1 + sharp if i % 2 else 1 - sharp * .7) + q.uniform(-.1, .1) for i in range(n)]; t = q.uniform(0, 60); H = z1 - z0; l = V(lean) if lean else V((q.uniform(-.12, .12) * w, 0))
+    return loft(([R((x - l.x, y - l.y, z0 - root), w * .22, d * .22, col=cols[0], turn=t, shape=S)] if root else []) + [R((x, y, z0), w, d, col=cols[0], turn=t, shape=S), R((x + l.x * .3, y + l.y * .3, z0 + H * .38), w * .66, d * .66, col=cols[1], turn=t + 3, shape=S), R((x + l.x * .7, y + l.y * .7, z0 + H * snow), w * .36, d * .36, col=cols[2], turn=t + 5, shape=S, zig=H * .035), R((x + l.x, y + l.y, z0 + H * .86), w * .13, d * .13, turn=t + 9, shape=S), R((x + l.x * 1.1, y + l.y * 1.1, z1), 0)], n, cols[1], flat=True)
+
+
+def cluster(at, specs, seed=1, n=6):
+    """great crystals out of one spot. specs: (direction, tilt, length, thickness, colour)"""
+    o = V(at); P = []
+    for i, (a, t, h, w, c) in enumerate(specs): d = V((sin(rad(t)) * sin(rad(a)), sin(rad(t)) * cos(rad(a)), cos(rad(t)))); b = o + V((sin(rad(a)), cos(rad(a)), 0)) * w * .8 * (i > 0); P.append(crystal(b - d * h * .12, b + d * h, w, n, .70, .78, c, seed + i))
+    return join(*P)
+
+
+def split(part, cols):
+    """takes the faces with these colours out of a part and returns them as a new part"""
+    ids = {kb._paint_id(c) for c in cols}; new = part.copy(); l0, l1 = part.bm.faces.layers.int['c'], new.bm.faces.layers.int['c']
+    bmesh.ops.delete(part.bm, geom=[f for f in part.bm.faces if f[l0] in ids], context='FACES'); bmesh.ops.delete(new.bm, geom=[f for f in new.bm.faces if f[l1] not in ids], context='FACES'); return new
+
+
+_box, _loft = box, kb.loft
+def loft(*a, **k):
+    """kb.loft that never comes out inside out"""
+    p = _loft(*a, **k)
+    if p.bm.calc_volume(signed=True) < 0: bmesh.ops.reverse_faces(p.bm, faces=p.bm.faces)
+    return p
+
+
+kb.loft = loft
+def box(size=(1, 1, 1), c=(0, 0, 0), bev=.08, taper=(1, 1), jit=0, seed=1, col=BONE, shear=(0, 0)):
+    """like kb.box, but small bars (bevel under 5 cm) are plain: 12 triangles instead of 44"""
+    if bev > .045: return _box(size, c, bev, taper, jit, seed, col, shear)
+    r = random.Random(seed); x, y, z = [v / 2 for v in size]; return hull([(a * x * (taper[0] if k > 0 else 1) + r.uniform(-jit, jit), b * y * (taper[1] if k > 0 else 1) + r.uniform(-jit, jit), k * z) for a in (-1, 1) for b in (-1, 1) for k in (-1, 1)], col).move(*c)
+
+
 def bands(part, levels, tilt=(.03, .02)):
     """layers of rock that go through everything at the same height: levels [(z, colour from there on)], from below"""
     for z, _ in levels[1:]: part.cut((0, 0, z), (tilt[0], tilt[1], 1))
@@ -372,6 +406,12 @@ class Region(Place):
             self.prop(pick(q, x, y, e), x, y, self.T.z(x, y), q.uniform(0, 360), q.uniform(.8, 1.35), q.uniform(.85, 1.25)); k += 1
             if k >= n: break
         return k
+
+    def save(self, name, **more):
+        """closes the narrow pockets between things and the edge before it writes"""
+        for s in list(self.data['solids']):
+            if len(s) == 3: x, y, r = s[0], -s[1], s[2]; a, d = math.degrees(math.atan2(x, y)), math.hypot(x, y); e = self.edge(a); g = e - d - r; (d > 20 and -r < g < 1.1) and self.circle(*polar(a, e), max(.4, g + .25))
+        super().save(name, **more)
 
     def gate(self, a, part, z=0, r=1.75):
         """two pillars at a way"""
