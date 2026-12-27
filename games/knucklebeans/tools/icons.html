@@ -1,0 +1,96 @@
+<!doctype html><meta charset="utf-8"><title>icon atlas</title>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<body style="margin:0;background:#222">
+<script type="module">
+// Draws the pictures of tools/icons.mjs: upgrades from the icon file, weapon forms from assets/w_<id>.glb.
+import * as THREE from 'three';
+import { assets } from '../js/core/assets.js';
+import { facet, makeEnv, facetUniforms } from '../js/core/facet.js';
+import { MOODS } from '../js/core/palette.js';
+const CELL = 128, SS = 4, BIG = CELL * SS, MARGIN = 6;
+const R = new THREE.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true }); R.toneMapping = THREE.NeutralToneMapping; R.setPixelRatio(1); R.setSize(BIG, BIG); R.setClearColor(0, 0);
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+const mood = { ...MOODS.studio, mid: '#8f86d0', low: '#6a5fa8', ground: '#4a4478', top: '#cfe0ff', sun: [-.62, .75, .55], sunCol: '#ffe6c4', rim: '#cfe0ff' };
+const S = new THREE.Scene(); S.environment = makeEnv(R, mood).texture; S.environmentIntensity = .85;
+const light = (col, pow, x, y, z) => { const l = new THREE.DirectionalLight(col, pow); l.position.set(x, y, z).multiplyScalar(6); S.add(l); return l; };
+const key = light('#ffe2b8', 2.9, -.65, .75, .6); light('#8fb2ff', .9, .9, -.15, .35); light('#bcd8ff', 1.8, .6, .55, -.8);
+key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -.0005; key.shadow.normalBias = .02; const sc = key.shadow.camera; sc.left = sc.bottom = -2.5; sc.right = sc.top = 2.5; sc.near = .1; sc.far = 20; sc.updateProjectionMatrix();
+facetUniforms.kbRim.value.set('#dbe6ff'); facetUniforms.kbRimPow.value = .55; R.toneMappingExposure = 1.02;
+const mat = facet();
+
+const cam = new THREE.PerspectiveCamera(18, 1, .1, 200), v = new THREE.Vector3();
+/** looks at `root` from `dir` and crops the view so that its outline fills the square */
+function frame(root, dir) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root), c = box.getCenter(new THREE.Vector3()), rad = box.getSize(new THREE.Vector3()).length() / 2;
+  cam.clearViewOffset(); cam.position.copy(c).addScaledVector(dir, rad * 7); cam.near = rad; cam.far = rad * 14; cam.lookAt(c); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  root.traverse(m => { if (!m.isMesh) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).project(cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); } });
+  const side = Math.max(x1 - x0, y1 - y0) / 2 * CELL / (CELL - 2 * MARGIN), cx = (x0 + x1) / 4 + .5, cy = .5 - (y0 + y1) / 4;
+  cam.setViewOffset(1, 1, cx - side / 2, cy - side / 2, side, side);
+  key.target.position.copy(c); key.position.copy(c).add(new THREE.Vector3(-.65, .75, .6).multiplyScalar(6)); S.add(key.target);
+}
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+function shot(root, dir) {
+  S.add(root); frame(root, dir); R.render(S, cam); S.remove(root);
+  // 4x down in two halvings, then a thin ink edge so that the shape stands on any card
+  let src = R.domElement; for (let s = BIG / 2; s >= CELL; s /= 2) { const c = canvas(s, s), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, s, s); src = c; }
+  const ink = canvas(CELL, CELL), x = ink.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#15112b'; x.fillRect(0, 0, CELL, CELL);
+  const out = canvas(CELL, CELL), o = out.getContext('2d'); o.globalAlpha = .75; for (let i = 0; i < 12; i++) o.drawImage(ink, Math.cos(i * Math.PI / 6) * 1.8, Math.sin(i * Math.PI / 6) * 1.8); o.globalAlpha = 1; o.drawImage(src, 0, 0);
+  return out;
+}
+
+const ICON_DIR = new THREE.Vector3(.40, .34, 1).normalize(), WEAPON_DIR = new THREE.Vector3(0, .12, 1).normalize();
+/** one weapon piece, turned so that its broad side looks at us and its front edge points to the right */
+function piece(file, name) {
+  const o = assets.obj(file, name, mat); if (!o) return null;
+  o.updateMatrixWorld(true); const s = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+  const flat = new THREE.Group(); flat.add(o); if (s.x < s.z) o.rotation.y = Math.PI / 2; return flat;
+}
+const wrap = (o, roll, yaw = 0, pitch = 0) => { const a = new THREE.Group(), b = new THREE.Group(); a.add(o); a.rotation.z = roll; b.add(a); b.rotation.set(pitch, yaw, 0, 'YXZ'); return b; };
+const centred = g => { g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), h = new THREE.Group(); g.position.sub(c); h.add(g); h.userData.size = b.getSize(new THREE.Vector3()); return h; };
+const D = Math.PI / 180;
+function form(file, name, id) {
+  const has = n => !!assets.find(file, n), right = has(name + '_R') ? name + '_R' : has(name) ? name : null, left = has(name + '_L') ? name + '_L' : null;
+  if (!right) return null;
+  const root = new THREE.Group();
+  if (id === 'mitts') {              // gauntlets (they punch along +Y, the back of the right hand is +X): backs to us, fists crossed upwards
+    const mitt = (n, yaw, roll) => { const o = assets.obj(file, n, mat), g = new THREE.Group(); o.rotation.y = yaw; g.add(o); return centred(wrap(g, roll, -roll * .5, 14 * D)); };
+    const r = mitt(right, -90 * D, -34 * D), w = Math.max(r.userData.size.x, r.userData.size.y);
+    if (left) { const l = mitt(left, 90 * D, 34 * D); l.position.set(w * .27, -w * .07, w * .35); r.position.set(-w * .27, w * .07, -w * .35); root.add(l); }
+    root.add(r); return root;
+  }
+  if (left) {                        // a pair: crossed, both edges outwards
+    const a = piece(file, right), b = piece(file, left); b.rotation.y = Math.PI;
+    const r = centred(wrap(a, -40 * D, -14 * D)), l = centred(wrap(b, 40 * D, 14 * D)), w = r.userData.size.x;
+    r.position.set(w * .17, 0, w * .12); l.position.set(-w * .17, 0, -w * .12); root.add(l, r); return root;
+  }
+  const main = centred(wrap(piece(file, right), -45 * D, -20 * D, 4 * D)); root.add(main);
+  const ball = has(name + '_ball') && piece(file, name + '_ball');
+  if (ball) {                        // chain weapons: the ball big in front, the handle behind
+    const b = centred(ball), len = main.userData.size.length(), k = len * .52 / Math.max(b.userData.size.x, b.userData.size.y);
+    b.scale.setScalar(k); b.position.set(len * .16, -len * .08, len * .35); main.position.set(-len * .1, len * .06, 0); root.add(b);
+  }
+  return root;
+}
+
+window.draw = async ({ names, weapons, forms }) => {
+  const cells = [], done = [];
+  await assets.load('__icons');
+  for (const n of names) { const o = assets.obj('__icons', n, mat); if (!o) continue; cells.push(shot(o, ICON_DIR)); done.push(n); }
+  for (const id of weapons) {
+    await assets.load('w_' + id);
+    for (const f of forms) { const g = form('w_' + id, id + f, id); if (g) { cells.push(shot(g, WEAPON_DIR)); done.push(id + f); } }
+  }
+  const cols = Math.min(12, cells.length), rows = Math.ceil(cells.length / cols), atlas = canvas(cols * CELL, rows * CELL), x = atlas.getContext('2d');
+  cells.forEach((c, i) => x.drawImage(c, i % cols * CELL, (i / cols | 0) * CELL));
+  let q = .94, webp = atlas.toDataURL('image/webp', q); while (webp.length * .75 > 345000 && q > .5) webp = atlas.toDataURL('image/webp', q -= .04);
+  // a contact sheet as the cards show it: 150 px on dark purple, and the same at 44 px
+  const sheet = canvas(8 * 150, Math.ceil(cells.length / 8) * 150), y = sheet.getContext('2d'); y.fillStyle = '#2b2850'; y.fillRect(0, 0, sheet.width, sheet.height); y.imageSmoothingQuality = 'high';
+  cells.forEach((c, i) => { const px = i % 8 * 150, py = (i / 8 | 0) * 150; y.drawImage(c, px + 11, py + 4, 128, 128); y.fillStyle = '#d6d0ec'; y.font = '12px sans-serif'; y.fillText(done[i], px + 6, py + 145); });
+  const small = canvas(12 * 50, Math.ceil(cells.length / 12) * 50), z = small.getContext('2d'); z.fillStyle = '#2b2850'; z.fillRect(0, 0, small.width, small.height); z.imageSmoothingQuality = 'high';
+  cells.forEach((c, i) => z.drawImage(c, i % 12 * 50 + 3, (i / 12 | 0) * 50 + 3, 44, 44));
+  return { names: done, cols, rows, q, webp, sheet: sheet.toDataURL('image/png'), small: small.toDataURL('image/png') };
+};
+window.ready = true;
+</script>
