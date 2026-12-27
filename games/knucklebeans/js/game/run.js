@@ -66,7 +66,7 @@ export class Run {
     this.fx.num({ at, text: n < 1e4 ? n : n < 1e5 ? (n / 1e3).toFixed(1) + 'k' : Math.round(n / 1e3) + 'k', kind, size: 1 - Math.min(.42, this.numN * .03) });
   }
   announce(text, o) { this.ui?.hud?.big?.(text, o); }
-  emote(b, id) { if (b.local) { id = b.info?.emote || pick(['dance1', 'dance2', 'cheer', 'flip', 'laugh', 'wave']); this.tell({ t: 'em', e: id }); } const c = b.model.clip(id) || b.model.clip('dance1'); if (!c) return; b.emote = c.name; b.emoteT = Math.max(2.2, c.dur); b.model.setMood('happy', 2.5); if (b.local) this.cam.punch(1); }
+  emote(b, id) { if (b.local) { const mine = b.info?.look?.emote; id = mine && Math.random() < .6 ? mine : pick(['dance1', 'dance2', 'cheer', 'flip', 'laugh', 'wave']); this.tell({ t: 'em', e: id }); } const c = b.model.clip(id) || b.model.clip('dance1'); if (!c) return; b.emote = c.name; b.emoteT = Math.max(2.2, c.dur); b.model.setMood('happy', 2.5); if (b.local) this.cam.punch(1); }
   // ---------- areas that stay ----------
   /** o: { at, r, life, dps, slow, color, hole, look: false } hurts the beans that stand in it (each machine its own bean) */
   zone(f, o) {
@@ -162,7 +162,7 @@ export class Run {
   /** host: everything somebody needs who comes in now */
   full() {
     const r = v => Math.round(v * 100) / 100; return { mode: this.mode.id, seed: this.seed, time: r(this.time), region: this.region, level: this.level, kills: this.kills, rage: this.rage, asked: !!this.asked, down: this.bossesDown, champions: this.champions, hpK: this.bossHpK, foes: this.foes.list.filter(f => !f.dead && !f.boss).map(f => [f.id, f.type, r(f.pos.x), r(f.pos.z), Math.ceil(f.hp), Math.round(f.max), f.champ || 0, f.small ? r(f.scale) : 0]), things: this.pickups.things.filter(q => !q.open).map(q => [q.id, q.kind, r(q.pos.x), r(q.pos.z)]),
-      beans: [...this.beans.values()].map(b => ({ id: b.id, name: b.name, color: b.color, look: b.info.look, w: b.weapon.id, f: b.formId, up: b.up, act: b.dead ? b.act : 0, x: r(b.pos.x), z: r(b.pos.z), count: b.count })) };
+      beans: [...this.beans.values()].map(b => ({ id: b.id, name: b.name, color: b.color, look: b.info.raw, w: b.weapon.id, f: b.formId, up: b.up, act: b.dead ? b.act : 0, x: r(b.pos.x), z: r(b.pos.z), count: b.count })) };
   }
   /** somebody comes in while the others are in the middle of it */
   resume(q) {

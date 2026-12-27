@@ -199,7 +199,7 @@ def bass(s):
 def things():
     m = Model('mitts_mini'); BLUE, YEL, WHITE, DARK = C('#2f66e0', 'satin'), C('#ffc51f'), C('#f6f9ff'), C('#1b1f42', 'metal')        # one of the eight
     m.add(mini(1, BLUE, L(BLUE, .14), (0, 0, 0))); m.add(loft([R((b, -w, u), r, r, col=YEL) for b, w, u, r in ((.0, .27, -.02, .09), (-.24, .30, .17, .13), (-.33, .02, .25, .06))], 5, YEL))
-    j = drum([(.10, .24), (-.06, .27, WHITE), (-.14, .22, DARK), (-.34, .30)], 6, YEL); j.inset(lambda c, n: n.z < -.9 and c.z < -.3, .05, -.06, C('#8ff4ff', 'hot')); m.add(j)
+    j = drum([(.10, .24), (-.06, .27, WHITE), (-.14, .22, DARK), (-.34, .27, DARK)], 6, YEL); j.inset(lambda c, n: n.z < -.9 and c.z < -.3, .10, -.08, C('#2f9be8', 'hot')); m.add(j)
     for a in (0, 90, -90): m.add(fin([(.20, .06), (.62, -.34), (.60, -.54), (.24, -.26)], a, .06, YEL if a else WHITE, WHITE, .02))
     m.build(ground=False)
     g = Mitt('mitts_gfist', 1); g.n = 'mitts_gfist'; g.m.name = 'mitts_gfist'; A, B = C('#cfc4ff'), C('#ffffff'); palm(g, A); fingers(g, A, B); thumb(g, A, 1, B); g.add(drum([(-.42, .30, B), (-.36, .335, A), (-.22, .275, B), (-.18, .30, A), (-.08, .25, A), (.0, .22)], 8, A)); g.m.build(ao=.35, ground=False)      # a hand of the titan, closed

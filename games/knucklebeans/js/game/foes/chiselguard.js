@@ -4,7 +4,7 @@ const C = ['#2a3a9c', '#ffc53a', '#cf2a48', '#fff0d2'], LIGHT = '#fff3c4', STEEL
 /** turns to its target, slowly, and takes the red mark along */
 const aim = (a, rate, dt) => {
   const f = a.f, b = f.target; if (a.host && b && !b.dead) { const q = ((Math.atan2(b.pos.x - f.pos.x, b.pos.z - f.pos.z) - f.yaw + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI; f.yaw += Math.max(-rate * dt, Math.min(rate * dt, q)); }
-  a.w?.move?.(f.pos, f.yaw);
+  a.w?.move?.(a.far ? a.pt(a.far) : f.pos, f.yaw);
 };
 const step = a => { const f = a.f, b = f.target; if (a.host && b) { const d = Math.hypot(b.pos.x - f.pos.x, b.pos.z - f.pos.z) - 1.7; if (d > .1) a.dash(Math.min(1.5, d), .42); } a.sfx('step', { vol: .6, pitch: .7 }); };
 const sweep = (a, dir, dmg) => { a.hurt({ arc: WIDE, r: R }, dmg, { kb: 5, up: 1 }); a.fx.slash({ at: a.pt(0, 0, 1.1), yaw: a.f.yaw, r: R, w: .85, from: -100 * dir, to: 100 * dir, color: STEEL, core: '#ffffff', life: .26 }); a.sfx('clang', { vol: .25, pitch: 1.4 }); a.shake(.1, .12); };
@@ -23,7 +23,7 @@ export default {
       [3.14, a => hat(a, .9)], [3.84, a => a.sfx('boing', { vol: .3, pitch: 1.5 })]],
       tick(a, t, dt) { aim(a, t < .5 || t > .9 && t < 1.3 ? 2.6 : t > 1.7 && t < 2.3 ? 1.5 : 0, dt); } },
     slam: { clip: 'slam', dur: 2.9, range: 3.7, cd: 3, aim: .8, armor: true, at: [
-      [0, a => { a.w = a.warn(FLAT, .95); a.sfx('e_warn', { vol: .6, pitch: .65 }); }], [.80, a => { a.w = null; a.sfx('swing_l', { pitch: .75 }); }],
+      [0, a => { a.w = a.warn(FLAT, .95); a.far = FLAT.ahead; a.sfx('e_warn', { vol: .6, pitch: .65 }); }], [.80, a => { a.w = null; a.sfx('swing_l', { pitch: .75 }); }],
       [.95, a => {
         const at = a.pt(FLAT.ahead, 0, .05); a.hurt(FLAT, 20, { kb: 6, up: 7, stun: .35 }); a.fx.crack({ at, yaw: a.f.yaw, r: 2.3, w: .4, color: '#4b2f7d', glow: '#ff8fc4', life: 1.6 }); a.fx.ring({ at, r: 2.4, color: '#e9dcff', life: .45, kind: 'dust' }); a.fx.shards({ at, n: 12, colors: MARBLE, speed: 5, up: 6, size: .16, life: .8 });
         a.sfx('quake_s'); a.sfx('clang', { vol: .5, pitch: .7 }); a.shake(.32, .3); }],
