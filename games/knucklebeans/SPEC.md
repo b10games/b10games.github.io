@@ -142,6 +142,18 @@ export default {
 **Balance** (level 1, no upgrades, one enemy, combo only: `dmg × sum of x ÷ sum of cut`): base forms about **45 damage per second**, level 10 forms about **75**, level 20 forms about **120**; weapons that hit many at once a little less, single target ones more. Power moves: 3-5 seconds of combo damage in one go, `cd` 4-7 s. Signatures: 6-8 seconds, `cd` 9-14.
 Ultimates: 15-20 seconds of damage in a big area, `charge` 35-50, 2-4 s long, the greatest thing the player has seen so far. Small enemies have 24 life at the start, 130 at level 10, 320 at level 20 (your level adds about +5.5 % damage each); the crowd is 10, 45, 80 enemies. Strong weapons are fun: rather too strong than too weak.
 
+**Learned from the hammer** (read this before you write a weapon)
+1. `hold` on a combo hit loops as long as the button is down, and many players just hold it. Limit it in `tick` with `c.run_.t = hold.to + .001` (see CHARGE in `hammer.js`).
+2. Gravity does not get faster with attack speed: a slam after a jump can hit while the bean is still in the air. See `land(T)` (the time line waits for the feet) and `dive(v)` (falls fast) in `hammer.js`.
+3. Flat horizontal slashes are seen edge-on from the game camera (a thin line). Use pitch 15, tilt +-7, w about 1.4.
+4. Real `kind` names. hit: steel blunt crit glass wood metal fire ice bolt void light. slash: steel fire ice void wind light water spirit moon.
+5. `c.hit` returns [] on the other machines, so nothing you SEE may depend on its result; use `c.foes` / `c.nearest` for that.
+6. `on.hit` is also called for 'zone' hits. Check `h.tag`, or a hit that causes a hit never ends.
+7. A line or a ring of zones hits the same foe several times: share one `once: new Set()` between them.
+8. Booms: r above 5 reaches the camera and whitens the screen. Rock rings: h under .9 and life under .3.
+9. Burn does 3 % of max life per tick, so a test target with giant life shows absurd numbers.
+10. `loft` in kb.py: a ring's `col` stays for all following rings until another `col` is given. `view.mjs --view side` puts several objects on top of each other.
+
 **Look at it in the real game**: `tools/slot.sh node tools/film.mjs --weapon hammer --form a --do combo,combo,combo --frames 18 --every .06 --view game --out <your folder>/a.jpg` (see the top of the file: views, held buttons, enemies around, level).
 `tools/slot.sh node tools/play.mjs --out <your folder> --until 40 --shots 20,40 --js "app.run.me.setWeapon(app.weapons.hammer, 'a')"` lets a robot fight with it. `js/game/fists.js` is a small finished example.
 

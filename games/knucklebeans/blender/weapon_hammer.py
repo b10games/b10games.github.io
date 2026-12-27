@@ -139,7 +139,7 @@ def vulcan():
     """a volcano lying on its side: its foot is what hits, its crater looks back at you (and up, when it has come down)"""
     m = Model('hammer_a2'); h = 1.24; RED = C('#8c3a30', 'satin')
     handle(m, -.60, h - .20, C('#4a2430'), ASH, r=.064, w=(-.52, .16)); m.add(loft([R((0, 0, -.92), 0), R((0, 0, -.78), .086, turn=15), R((0, 0, -.68), .130, turn=5), R((0, 0, -.60), .100), R((0, 0, -.57), .06)], 6, OBSID, flat=True)); m.add(loft([R((0, 0, -.672), .140, turn=5), R((0, 0, -.640), .138, turn=5)], 6, LAVA, flat=True))
-    m.add(fwd([R((0, .02, -.40), 0, col=HOT), R((0, .02, -.47), .20, .20, turn=5, col=HOT), R((0, .02, -.70), .245, .245, turn=5, zig=.075), R((0, .02, -.68), .315, .315, turn=5, zig=.075), R((0, .02, -.46), .350, .350, turn=14), R((0, .01, -.16), .405, .405, turn=2), R((0, 0, .14), .495, .495, turn=13), R((0, 0, .36), .600, .600, turn=4), R((0, 0, .41), .560, .560, turn=4)], 10, OBSID, h, jit=.012, seed=4, cap0=False))
+    m.add(fwd([R((0, .02, -.40), 0, col=HOT), R((0, .02, -.47), .20, .20, turn=5, col=HOT), R((0, .02, -.70), .245, .245, turn=5, zig=.075, col=OBSID_L), R((0, .02, -.68), .315, .315, turn=5, zig=.075, col=OBSID), R((0, .02, -.46), .350, .350, turn=14), R((0, .01, -.16), .405, .405, turn=2), R((0, 0, .14), .495, .495, turn=13), R((0, 0, .36), .600, .600, turn=4), R((0, 0, .41), .560, .560, turn=4)], 10, OBSID, h, jit=.012, seed=4, cap0=False))
     foot = fwd([R((0, 0, .44), .52, .52, turn=8), R((0, 0, .47), .660, .660, turn=8), R((0, 0, .62), .675, .675, turn=3), R((0, 0, .74), .560, .560, turn=6)], 10, OBSID_L, h, jit=.012, seed=9); foot.simplify(5)
     m.add(split(foot, [((.10, 0, h + .06), (1, 0, .55)), ((-.10, 0, h - .08), (-.30, 0, 1))], .058, HOT)); m.add(fwd([R((0, 0, .38), .585, .585), R((0, 0, .50), .600, .600)], 10, HOT, h, cap0=False, cap1=False)); m.add(fwd([R((0, 0, .46), .40, .40), R((0, 0, .70), .46, .46)], 7, HOT, h))
     for a, l, w in ((100, 1, 1.15), (28, .80, .9), (172, .92, 1), (238, .72, .85), (318, 1, 1)):                                                                                              # lava runs down from the crater
@@ -228,13 +228,13 @@ def continent():
     m = Model('continent'); r = random.Random(9); n = 9; top = [(cos(2 * pi * i / n) * r.uniform(1.75, 2.25), sin(2 * pi * i / n) * r.uniform(1.75, 2.25)) for i in range(n)]
     body = lump([(x, y, .30) for x, y in top] + [(x * 1.04, y * 1.04, .02) for x, y in top] + [(x * .80, y * .80, -.55) for x, y in top] + [(x * .42 + .1, y * .42, -1.15) for x, y in top[::2]] + [(.2, .1, -1.55), (-.15, -.1, -1.45)], ROCK_D)
     body.cut((0, 0, -.62), (.12, .06, 1), ROCK).cut((0, 0, -.28), (-.06, .10, 1), SAND_D).cut((0, 0, -.02), (.05, .04, 1), SAND)
-    m.add(split(body, [((.3, 0, 0), (1, .5, .15)), ((-.5, .3, 0), (-.35, 1, .2)), ((.0, -.7, 0), (.45, 1, -.2))], .10, ROCK_D)); m.add(lump([(x * .82, y * .82, .20) for x, y in top] + [(x * .62, y * .62, -.55) for x, y in top] + [(0, 0, -1.2)], AMBER))
+    m.add(split(body, [((.3, 0, 0), (1, .5, .15)), ((-.5, .3, 0), (-.35, 1, .2)), ((.0, -.7, 0), (.45, 1, -.2))], .12, LIT)); m.add(lump([(x * .82, y * .82, .20) for x, y in top] + [(x * .62, y * .62, -.55) for x, y in top] + [(0, 0, -1.2)], AMBER))
     for x, y, k, s in ((.7, .8, .8, 1), (-.9, .5, .55, 2), (-.3, -1.0, .65, 3), (1.1, -.5, .45, 4)): m.add(loft([R((0, 0, -.1), .34 * k + .1, turn=s * 17), R((.03, 0, k * .55), .22 * k + .06, turn=s * 17 + 12), R((.05 * s, 0, k), 0)], 5, ROCK if s % 2 else ROCK_D, flat=True).cut((0, 0, k * .58), (.2, .1, 1), SAND).move(x, y, .28))
     m.build(ground=False, ao=.55)
 
 
 def lava_things():
-    m = Model('lavarock'); b = chunk((.86, .80, .78), 18, 6, OBSID, boxy=.35); m.add(split(b, [((.03, 0, .02), (1, .4, .3)), ((0, .05, 0), (-.3, 1, .5)), ((0, 0, -.06), (.3, -.4, 1))], .085, C('#5a2a35'))); m.add(blob((.30, .29, .28), sub=1, col=C('#ff8a2a', 'glow'))); m.build(ground=False)
+    m = Model('lavarock'); b = chunk((.86, .80, .78), 18, 6, OBSID, boxy=.35); m.add(split(b, [((.03, 0, .02), (1, .4, .3)), ((0, .05, 0), (-.3, 1, .5)), ((0, 0, -.06), (.3, -.4, 1))], .10, C('#ff7a1c', 'glow'))); m.add(blob((.30, .29, .28), sub=1, col=C('#ff8a2a', 'glow'))); m.build(ground=False)
     m = Model('vent'); n = 8; m.add(loft([R((0, 0, -.25), 1.02, turn=5), R((0, 0, .02), .92, turn=5), R((.02, 0, .26), .62, turn=14), R((.0, .02, .50), .40, turn=6, zig=.06), R((0, .02, .40), .27, turn=6, col=HOT), R((0, .02, .33), 0)], n, OBSID, flat=True, stagger=False, jit=.03, seed=4))
     for a, l in ((.3, 1), (2.2, .8), (4.1, .95), (5.3, .6)): m.add(loft([R((cos(a) * .36, sin(a) * .36, .46), .055, .03), R((cos(a) * .60, sin(a) * .60, .29), .075, .03), R((cos(a + .1) * .92 * l, sin(a + .1) * .92 * l, .06), .085, .03), R((cos(a + .1) * 1.16 * l, sin(a + .1) * 1.16 * l, .0), .02, .02)], 4, C('#ff7a22', 'glow'), side=(-sin(a), cos(a), 0)))
     for a, k in ((1.2, .5), (3.2, .65), (4.8, .42)): m.add(spike((cos(a) * .72, sin(a) * .72, -.05), (cos(a) * .98, sin(a) * .98, k), .17, 5, (0, 0, 0), 2, OBSID_L))
@@ -255,7 +255,12 @@ def storm_things():
     m.add(ring(1.18, .13, 15, 4, C('#c85bff', 'glow'), .022, jit=.03).rot(18, 10, 0)); m.add(ring(.92, .055, 13, 4, C('#ffffff', 'glow'), .018, jit=.02).rot(18, 10, 0)); m.build(ground=False, ao=0)
 
 
+def scrap():
+    """a piece of iron that circles around the magnet"""
+    m = Model('iron'); m.add(chunk((.40, .30, .56), 12, 4, IRON, boxy=.35)); m.add(box((.50, .10, .34), (.10, .06, .02), .03, (.7, .8), .01, 2, IRON_D).rot(18, 24, 30)); m.add(spike((0, 0, .1), (-.08, .06, .56), .13, 4, (.05, 0, 0), 2, IRON_D)); m.add(gem(.10, .16, 5, (-.06, -.16, -.08), C('#c85bff', 'glow'))); m.build(ground=False)
+
+
 if __name__ == '__main__':
     for f in (thumper, quakemaul, worldbreaker, vulcan, thunderhead, stormsinger, magnetars): f()
-    column('pillar1', 3, 1.35, .30); column('pillar2', 8, 1.05, .34); continent(); lava_things(); storm_things()
+    column('pillar1', 3, 1.35, .30); column('pillar2', 8, 1.05, .34); continent(); lava_things(); storm_things(); scrap()
     export('w_hammer')
