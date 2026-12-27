@@ -257,18 +257,18 @@ varying vec2 vL; flat varying vec4 vA, vB, vC;
 void main() {
   float t = uT - iA.w; if (t < 0. || uT >= iC.z) { GONE; return; } float k = iB.x, m = .2, s = position.x, q = position.y, r = iB.y, w = iB.z; vec2 l;
   if (k > 1.5 && k < 2.5) l = vec2((q - .5) * (w + 2. * m), s * (r + 2. * m) - m);
-  else { float a = (s - .5) * (k > .5 && k < 1.5 ? min(TAU, 2. * w + .5) : TAU), d = k > 2.5 ? mix(max(0., r - m), r + w + m, q) : q * (r + m); l = vec2(sin(a), cos(a)) * d; }
+  else { float a = (s - .5) * (k > .5 && k < 1.5 ? min(TAU, 2. * w + .5) : TAU), d = k > 2.5 ? mix(max(0., r - m), r + w + m, q) : iC.w > 0. ? mix(max(0., iC.w - m), r + m, q) : q * (r + m); l = vec2(sin(a), cos(a)) * d; }
   vL = l; vA = vec4(t, iB.w, iC.y, iC.z - uT); vB = vec4(iB.xyz, iC.w); vC = iD; vec2 p = rot(-iC.x) * l + iA.xz; gl_Position = pull(viewMatrix * vec4(p.x, (iD.w > .5 ? iA.y : gnd(p)) + .06, p.y, 1.), .3);
 }`, frag = x => `
 varying vec2 vL; flat varying vec4 vA, vB, vC;
 void main() {
   float t = vA.x, k = vB.x, r = vB.y, w = vB.z, d = length(vL), a = atan(vL.x, vL.y), f = clamp(t / vA.y, 0., 1.), e, g, b;
   if (k < .5) { e = r - d; g = d / r; b = (a / TAU + .5) * floor(TAU * r / .5 + .5); }
-  else if (k < 1.5) { float s = d * sin(clamp(w - abs(a), -1.57, 1.57)); e = min(r - d, s); g = d / r; b = r - d < s ? a * r * 2. : d * 2.; }
+  else if (k < 1.5) { float s = d * sin(clamp(w - abs(a), -1.57, 1.57)), o0 = min(r - d, vB.w > 0. ? d - vB.w : 1e3); e = min(o0, s); g = (d - vB.w) / (r - vB.w); b = o0 < s ? a * r * 2. : d * 2.; }
   else if (k < 2.5) { float s = w * .5 - abs(vL.x), z = min(vL.y, r - vL.y); e = min(s, z); g = vL.y / r; b = s < z ? vL.y * 2. : vL.x * 2.; }
   else { e = min(d - r, r + w - d); g = (d - r) / w; b = (a / TAU + .5) * floor(TAU * (r + w) / .5 + .5); }
   float px = fwidth(e), lw = max(clamp(.05 + .012 * r, .07, .15), 1.6 * px), th = lw * 1.5 * (1. - abs(fract(b) - .5) * 2.), pop = 1. + 1.2 * (1. - outq(t / .16)), line = on(lw * pop + th - e) * on(e), ink = on(e + max(.05, 1.4 * px)) * (1. - on(e)), full = on(e);
-  float fr = (f - g) * (k > 2.5 ? w : r) + .12 * (1. - abs(fract(b * .5) - .5) * 4.) * step(f, .999), fill = on(fr) * full, edge = on(max(.06, 1.5 * px) - abs(fr)) * full * step(f, .995);
+  float fr = (f - g) * (k > 2.5 ? w : r - vB.w) + .12 * (1. - abs(fract(b * .5) - .5) * 4.) * step(f, .999), fill = on(fr) * full, edge = on(max(.06, 1.5 * px) - abs(fr)) * full * step(f, .995);
   vec3 c = vC.rgb; float al = full * .2; vec3 o = c * .8; o = mix(o, c * .95, fill); al = max(al, fill * .56); o = mix(o, vec3(1.6, 1.15, .55), edge); al = max(al, edge); o = mix(o, c * 1.5, line); al = max(al, line); o = mix(o, vec3(.05, .01, .04), ink); al = max(al, ink * .75);
   float bl = t - vA.y; if (bl >= 0.) { float h = vA.z > 0. ? 1. : 0., n = 1. - clamp(bl / .13, 0., 1.); vec3 hot = mix(c * 1.6, vec3(3., 2.7, 2.1), n); o = mix(o, hot, mix(1., n, h)); al = mix(full * n, max(al * (.8 + .2 * sin(t * 14.)), full * n), h); al *= clamp(vA.w / .1, 0., 1.); }
   ${x ? 'al = max(line, ink) * .34 * (bl < 0. ? 1. : 0.) * clamp(vA.w / .1, 0., 1.);' : ''}

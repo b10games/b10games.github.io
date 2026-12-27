@@ -141,7 +141,7 @@ def flip(part):
 
 
 # ------------------------------------------------------------------ the three-sided blocks of totemite and totemask
-SUN, SUN_D, RED, RED_D, BLUE, BLUE_D, POST, TRIM, LIT, TEAR = C('#f7ab0c', 'soft'), '#d9731c', C('#d60a35', 'soft'), '#8f1238', C('#0f56e6', 'soft'), '#143a9c', C('#4a2350', 'satin'), '#ffeccb', C('#fff07a', 'glow'), C('#8ff4ff', 'glow')
+SUN, SUN_D, RED, RED_D, BLUE, BLUE_D, POST, TRIM, LIT, TEAR = C('#ffc313', 'satin'), '#f2542d', C('#e3143c', 'satin'), '#8f1238', C('#2462f2', 'satin'), '#143a9c', C('#4a2350', 'satin'), '#ffeccb', C('#fff07a', 'glow'), C('#8ff4ff', 'glow')
 
 
 def hexa(k, z, f=1):

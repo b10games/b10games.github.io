@@ -1,4 +1,5 @@
 // Pricklefist: dances round you like a boxer. Four blows straight ahead, then it hangs over its knees and pants. A huge right that nearly throws it over. And when somebody stands behind it, all its spines fly off - and it covers itself until they have grown again.
+// Beaten too much it hides behind its mitts: three punches on them, and it shoves back. A heavy blow or a visit from behind leaves it dizzy.
 const DUST = '#f3cf95', SPINE = '#ffb27a';
 const JAB = { line: 1.95, w: .9 }, HOOK = { arc: 150, r: 1.9 }, UPPER = { circle: 1, ahead: 1 };
 const step = a => { a.dash(.5, .1); a.fx.puff({ at: a.pt(-.2, 0, .1), n: 3, color: DUST, size: .18, life: .4, up: .7, spread: .4 }); };
@@ -35,9 +36,25 @@ export default {
         for (let i = 0; i < 10; i++) { const y = a.f.yaw + i * .6283, from = a.f.pos.clone(); from.x += Math.sin(y) * .6; from.z += Math.cos(y) * .6; from.y += .95; a.shoot({ from, yaw: y, speed: 9.5, r: .28, dmg: 9, life: .62, color: SPINE, size: .24 }); } }],
       [.98, a => { a.f.weakT = 1.15; a.f.weakX = 1.6; a.sfx('land'); }],
       ...[2.18, 2.26, 2.34].map((t, i) => [t, a => a.sfx('boing', { vol: .25, pitch: 1.5 + i * .2 })])] },
+    block: { clip: 'block', loop: true, fade: .08, dur: 1.8, turn: .15, armor: true,
+      at: [[0, a => { a.guard(130, 1.8); a.hp = a.f.hp; a.f.d.blocks = 0; a.f.st = 'idle'; a.sfx('e_shield', { vol: .5, pitch: .9 }); }]],
+      tick(a) { if (a.host && a.hp - a.f.hp > a.f.max * .06) { a.f.d.open = true; a.run_.stop(true); } },
+      end(a) { a.guard(0, 0); } },
+    counter: { clip: 'counter', fade: .05, dur: 1.7, armor: true, at: [
+      [.02, a => { a.warn({ line: 2.6, w: 1.8, ahead: .3 }, .74); a.sfx('e_warn', { pitch: 1.2 }); }],
+      [.66, step],
+      [.76, a => { blow(a, { line: 2.4, w: 1.8 }, 16, { kb: 13, up: 3 }, .8); a.shake(.2, .15); a.fx.puff({ at: a.pt(1.3, 0, 1), n: 8, color: '#ffeccb', size: .24, life: .35, up: .4, spread: .8 }); }],
+      [.96, a => { a.f.weakT = .6; a.f.weakX = 1.5; }]] },
+    dizzy: { clip: 'stun', loop: true, fade: .06, dur: 1.2, armor: true, at: [
+      [0, a => { a.f.weakT = 1.2; a.f.weakX = 1.5; const at = a.pt(.5, 0, 1.5); a.sfx('hit_heavy', { pitch: 1.1 }); a.fx.hit({ at, size: 1.5, kind: 'blunt' }); a.fx.shards({ at, n: 8, colors: ['#d3103e', '#ffeccb'], speed: 5, up: 4, size: .1, life: .6 }); }]] },
   },
+  onBlock(f, a) { if (++f.d.blocks >= 3 && f.atk === 'block') { f.d.blocks = 0; a?.run.foes.attack(f, 'counter'); } },
   think(f, dt, H) {
-    const d = f.d, dist = H.dist(f); d.side ??= H.rand() < .5 ? -1 : 1; d.wait = (d.wait ?? .4 + H.rand() * .8) - dt;
+    const d = f.d, dist = H.dist(f); d.side ??= H.rand() < .5 ? -1 : 1;
+    if (d.open) { d.open = false; H.attack(f, 'dizzy'); return; }
+    d.sore = Math.max(0, (d.sore || 0) - f.max * .04 * dt) + Math.max(0, (d.hp ?? f.hp) - f.hp); d.hp = f.hp;       // how much it has been beaten lately
+    if ((d.cover = (d.cover || 0) - dt) <= 0 && d.sore > f.max * .15 && dist < 3.6) { d.cover = 6.5; d.sore = 0; d.wait = .2; H.attack(f, 'block'); return; }
+    d.wait = (d.wait ?? .4 + H.rand() * .8) - dt;
     if ((d.turn = (d.turn ?? 2) - dt) <= 0) { d.turn = 1.2 + H.rand() * 2; d.side = -d.side; }
     if (d.wait <= 0) {
       const go = dist < 2.8 && Math.abs(H.angle(f)) > 1.7 || dist < 3.4 && d.last === 'combo' && H.rand() < .5 ? 'needles' : dist < 3.5 ? 'combo' : 'haymaker';

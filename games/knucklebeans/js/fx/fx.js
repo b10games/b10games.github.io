@@ -187,7 +187,7 @@ export class Fx {
   }
   warn(o) {
     const k = o.circle !== undefined ? 0 : o.arc !== undefined ? 1 : o.line !== undefined ? 2 : 3, num = (v, d) => typeof v === 'number' ? v : d, r = k === 0 ? num(o.circle, o.r ?? 2) : k === 1 ? o.r ?? 3 : k === 2 ? num(o.line, o.r ?? o.len ?? 6) : num(o.ring, o.r ?? 3), w = k === 1 ? num(o.arc, 90) * RAD / 2 : o.w ?? 1.6, time = o.time ?? .8, hold = o.hold || 0, all = time + (hold ? hold : .14), P = this.p.warn, d = P.d, h = { i: -1 }, C = rgb(o.color || '#ff3b30'), t = this.t;
-    let i = P.take(0, all, h); const s = i; d[i++] = o.at.x; d[i++] = o.at.y; d[i++] = o.at.z; d[i++] = t; d[i++] = k; d[i++] = r; d[i++] = w; d[i++] = time; d[i++] = o.yaw || 0; d[i++] = hold; d[i++] = t + all; d[i++] = 0; d[i++] = C[0] * 1.1; d[i++] = C[1] * 1.1; d[i++] = C[2] * 1.1; d[i++] = o.flat ? 1 : 0;
+    let i = P.take(0, all, h); const s = i; d[i++] = o.at.x; d[i++] = o.at.y; d[i++] = o.at.z; d[i++] = t; d[i++] = k; d[i++] = r; d[i++] = w; d[i++] = time; d[i++] = o.yaw || 0; d[i++] = hold; d[i++] = t + all; d[i++] = k === 1 ? o.r0 || 0 : 0; d[i++] = C[0] * 1.1; d[i++] = C[1] * 1.1; d[i++] = C[2] * 1.1; d[i++] = o.flat ? 1 : 0;
     return { get alive() { return h.i >= 0; }, stop: () => { if (h.i < 0) return; const e = Math.min(P.end[h.i], this.t + .08); P.end[h.i] = e; d[s + 10] = e; P.touch(h.i); }, move: (at, yaw) => { if (h.i < 0) return; if (at) { d[s] = at.x; d[s + 1] = at.y; d[s + 2] = at.z; } if (yaw !== undefined) d[s + 8] = yaw; P.touch(h.i); } };
   }
 

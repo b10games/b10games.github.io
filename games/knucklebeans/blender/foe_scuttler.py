@@ -8,7 +8,7 @@ BONES = [('root', None, (0, 0, 0), (0, 0, .1)), ('hips', 'root', (0, .04, .46), 
 for s, x in (('L', 1), ('R', -1)):
     BONES += [('eye' + s, 'body', (.16 * x, -.24, .78), (.20 * x, -.34, 1.18))]
     for i, y in enumerate((-.10, .09, .27)):
-        BONES += [('leg%d%s1' % (i, s), 'hips', (.36 * x, y, .47), (.68 * x, y * 1.6, .70)), ('leg%d%s2' % (i, s), 'leg%d%s1' % (i, s), (.68 * x, y * 1.6, .70), (.90 * x, y * 2.5 + .02, .05)), ('tip%d%s' % (i, s), 'leg%d%s2' % (i, s), (.90 * x, y * 2.5 + .02, .05), (.94 * x, y * 2.7 + .02, .0))]
+        BONES += [('leg%d_%s1' % (i, s), 'hips', (.36 * x, y, .47), (.68 * x, y * 1.6, .70)), ('leg%d_%s2' % (i, s), 'leg%d_%s1' % (i, s), (.68 * x, y * 1.6, .70), (.90 * x, y * 2.5 + .02, .05)), ('tip%d%s' % (i, s), 'leg%d_%s2' % (i, s), (.90 * x, y * 2.5 + .02, .05), (.94 * x, y * 2.7 + .02, .0))]
 rig = Puppet(BONES, soft={'eyeL': (3.6, .16, 0, 34), 'eyeR': (3.2, .16, 0, 34)}); m = Model('scuttler')
 
 # the shell: three plates one over the other, a pale belly, thorns at the rim
@@ -56,8 +56,8 @@ hi = hull([(.76, -.58, .66), (.96, -.58, .66), (.76, -.60, .78), (.96, -.60, .78
 # six legs
 for i, y in enumerate((-.10, .09, .27)):
     a, k, f = V((.32, y, .47)), V((.68, y * 1.6, .70)), V((.90, y * 2.5 + .02, .0)); r = (.072, .078, .07)[i]
-    m.both(tube([a, a.lerp(k, .55) + V((0, 0, .02)), k + V((.02, 0, .01))], [r, r * .95, r * .8], 5, SHELL_D if i == 1 else SHELL, cap0=False), 'leg%dL1' % i)
-    m.both(loft([R(k + V((-.02, 0, .03)), r * .9), R(k.lerp(f, .35), r * .9, col=CREAM, zig=.02), R(f, 0)], 4, SHELL_D if i == 1 else SHELL), 'leg%dL2' % i)
+    m.both(tube([a, a.lerp(k, .55) + V((0, 0, .02)), k + V((.02, 0, .01))], [r, r * .95, r * .8], 5, SHELL_D if i == 1 else SHELL, cap0=False), 'leg%d_L1' % i)
+    m.both(loft([R(k + V((-.02, 0, .03)), r * .9), R(k.lerp(f, .35), r * .9, col=CREAM, zig=.02), R(f, 0)], 4, SHELL_D if i == 1 else SHELL), 'leg%d_L2' % i)
 rig.bind(m.build(ao=.6, reach=.40))
 
 # ------------------------------------------------------------------ clips
