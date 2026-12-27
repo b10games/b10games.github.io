@@ -35,7 +35,7 @@ class App {
     try { const m = await import('./audio/audio.js'); this.audio = m.audio || new m.Audio(); this.audio.volume?.(this.settings); } catch (e) { console.warn('no sound', e.message); }
     await assets.load('bean'); beanBank(); await assets.load('things'); step('Carving the land'); this.world = new World(this.engine); await this.world.load(k => ui.load((1 + k * 3) / parts)); done = 4; this.world.quality(this.settings.quality);
     this.fx = new Fx(this.engine.scene, { groundAt: (x, z) => this.world.groundY(x, z), camera: this.engine.camera }); this.fx.quality = this.settings.quality; step('Sharpening things'); await Promise.all(WEAPONS.map(id => this.#weapon(id))); this.weaponIds = WEAPONS.filter(id => this.weapons[id]); step('Teaching manners to enemies');
-    await Promise.all(FOE_IDS.slice(0, 4).map(loadFoe)); step('Setting the table'); try { const m = await import('./game/looks.js'); this.cos = m; await m.load?.(); this.looks = m.LOOKS || []; } catch (e) { this.cos = null; } try { const m = await import('./world/lobby.js'); this.place = new m.LobbyPlace(this); await this.place.load(); } catch (e) { console.warn('no lobby', e.message); this.place = null; } step('Ready');
+    await Promise.all(FOE_IDS.slice(0, 4).map(loadFoe)); step('Setting the table'); try { const m = await import('./game/looks.js'); this.cos = m; await m.load?.(); this.looks = m.LOOKS || []; Object.assign(this.look, m.full(this.look)); } catch (e) { this.cos = null; } try { const m = await import('./world/lobby.js'); this.place = new m.LobbyPlace(this); await this.place.load(); } catch (e) { console.warn('no lobby', e.message); this.place = null; } step('Ready');
     this.rest = this.#later(); this.last = performance.now(); requestAnimationFrame(this.tick); this.toLobby(); this.ready = true;
     if (Q.get('mode')) this.play(Q.get('mode'), { quick: Q.has('fast') }); else if (Q.get('join')) this.#comeIn(cleanCode(Q.get('join')));
   }
@@ -47,7 +47,7 @@ class App {
   async #comeIn(code) { history.replaceState(null, '', location.pathname); this.ui.note({ title: 'Joining the party', text: 'Looking for ' + code + ' ...', busy: true }); const r = await this.team.join(code); this.ui.note(null); if (r !== true) { this.audio.sfx('ui_error'); this.ui.toast(r, { icon: 'party', time: 6 }); } }
   get name() { return this.data.name || window.B10Account?.user?.name?.slice(0, 14) || 'Bean'; }
   /** what friends see of me */
-  profile() { return { name: this.name, color: this.wear().body || '#ffb02e', look: this.look, level: beanLevel(this.data.xp).level, key: this.data.key }; }
+  profile() { return { name: this.name, color: this.wear().body || '#ffb02e', look: this.look, level: beanLevel(this.data.xp).level, key: this.data.key, em: this.place?.em }; }
   /** the beans in the lobby: { id, name, level, look, ready, leader, you } */
   members() { return this.team.members() || [{ ...this.me(), look: this.look, you: true, leader: true, color: this.wear().body || '#ffb02e' }]; }
   me() { const L = beanLevel(this.data.xp); return { id: 'me', name: this.name, color: this.wear().body || '#ffb02e', level: L.level, xp: L.xp, xpText: `${L.have} / ${L.need}`, glints: this.data.glints, canRename: true }; }
@@ -60,7 +60,7 @@ class App {
   async start(o) {
     if (this.busy || this.run) return; this.busy = true; this.input.lock(); const S = o.net, off = () => S && this.team.sync !== S;
     if (o.wait) for (let last = 0, s; (s = o.wait()) > .4;) { const n = Math.ceil(s - .4); if (n !== last && n <= 3) { last = n; this.ui.lobby.count(n); this.audio.sfx('count'); } await wait(.05); if (off()) break; } this.ui.lobby.count(null); if (off()) { this.busy = false; this.mouse(false); return; }
-    if (!o.quick) await this.fade(1, .35); if (this.rest) { let ok = false; this.rest.then(() => { ok = true; }); await wait(0); if (!ok) { this.ui.show('loading'); this.ui.load(.9, 'Waking up the enemies'); this.engine.fade = 0; await this.rest; this.engine.fade = 1; } this.rest = null; }
+    if (!o.quick) { const s = this.place?.launch?.(); if (s) await wait(s); await this.fade(1, .35); } if (this.rest) { let ok = false; this.rest.then(() => { ok = true; }); await wait(0); if (!ok) { this.ui.show('loading'); this.ui.load(.9, 'Waking up the enemies'); this.engine.fade = 0; await this.rest; this.engine.fade = 1; } this.rest = null; }
     if (off()) { this.busy = false; this.toLobby(); this.fade(0, .4); return; } this.place?.show(false); this.begin(o);
   }
   begin(o) { this.ui.show('run'); this.stage.clear(); const R = this.run = new Run(this, o); R.quickStart = o.quick; if (o.full) R.resume(o.full); else R.begin(); o.net?.attach(R); this.input.clear(); this.input.lock(); this.paused = false; this.busy = false; this.fade(0, .6); if (document.hidden) { this.pause(true); this.beat.set(!!R.sync); } }

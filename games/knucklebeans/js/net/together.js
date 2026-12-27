@@ -12,7 +12,7 @@ export class Together {
   get on() { return !!this.party.code; }
   get leader() { return !this.on || this.party.leader; }
   /** the beans that stand in the lobby */
-  members() { return this.on ? this.party.list().sort((a, b) => (b.id === this.party.leaderId) - (a.id === this.party.leaderId)).map(m => ({ id: m.id, name: m.name, level: m.level, look: m.look, color: m.color, ready: m.ready, leader: m.id === this.party.leaderId, you: m.id === this.party.id, busy: m.busy })) : null; }
+  members() { return this.on ? this.party.list().sort((a, b) => (b.id === this.party.leaderId) - (a.id === this.party.leaderId)).map(m => ({ id: m.id, name: m.name, level: m.level, look: m.look, color: m.color, ready: m.ready, leader: m.id === this.party.leaderId, you: m.id === this.party.id, em: m.em, busy: m.busy })) : null; }
   /** tells the interface */
   show() {
     const P = this.party, A = this.app, f = P.info || {}, running = !!f.run && !A.run; if (!P.code) { A.ui.set({ party: null }); return; } this.shown = performance.now();

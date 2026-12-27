@@ -119,7 +119,7 @@ export class Sync {
   good() { const R = this.run; return !!R && R.live && !R.over && !R.boss && !R.choice && !R.gate && !R.queue.length && R.film <= 0 && !R.frozen; }
   #letIn(id) {
     const R = this.run, M = this.party.members.get(id); if (!M || R.beans.has(id)) return; const k = M.key && this.kept.get(M.key) || null, near = R.prey[0]?.pos || R.world.regions[R.region].entry, at = near.clone(); at.x += Math.random() * 3 - 1.5; at.z += Math.random() * 3 - 1.5; R.world.push(at, .5);
-    this.party.sendTo(id, { t: 'in', ...R.full(), you: k, x: r2(at.x), z: r2(at.z) }); const p = { id, name: M.name, color: M.color, look: M.look }, b = R.join(p); if (k) R.dress(b, k); b.pos.copy(at); b.arrive(); this.out.push({ t: 'jn', p, k, x: r2(at.x), z: r2(at.z), by: undefined }); this.flush(); this.ids.add(id); R.announce(M.name + ' is here!', { color: M.color, time: 1.4 }); this.onChange?.();
+    this.party.sendTo(id, { t: 'in', ...R.full(), you: k, x: r2(at.x), z: r2(at.z) }); const p = { id, name: M.name, color: M.color, look: R.app.wear(M.look) }, b = R.join(p); if (k) R.dress(b, k); b.pos.copy(at); b.arrive(); this.out.push({ t: 'jn', p, k, x: r2(at.x), z: r2(at.z), by: undefined }); this.flush(); this.ids.add(id); R.announce(M.name + ' is here!', { color: M.color, time: 1.4 }); this.onChange?.();
   }
   /** somebody left the run; what they had is kept in case they come back */
   gone(id, key) { const R = this.run, b = R?.beans.get(id); this.ids.delete(id); this.wish.delete(id); if (!b) return; if (key) this.kept.set(key, { w: b.weapon.id, f: b.formId, up: { ...b.up }, count: { ...b.count } }); R.announce(b.name + ' left', { color: '#c7cbe8', time: 1.4 }); this.out.push({ t: 'lf', i: id }); R.leave(id); this.onChange?.(); }

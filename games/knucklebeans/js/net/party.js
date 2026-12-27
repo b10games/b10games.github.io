@@ -7,7 +7,7 @@ const text = (v, n, d) => (typeof v === 'string' ? v : '').replace(/[<>\u0000-\u
 /** what a player tells about themselves; anything odd is dropped */
 function clean(p) {
   p = p || {}; const look = {}; if (p.look && typeof p.look === 'object') for (const k of Object.keys(p.look).slice(0, 12)) { const v = p.look[k]; if (typeof v === 'string' && v.length < 40 && /^[a-z]{1,12}$/i.test(k)) look[k] = v.replace(/[<>]/g, ''); }
-  return { name: text(p.name, 16, 'Bean'), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#ffb02e', look, level: Math.min(99, Math.max(1, p.level | 0)), ready: !!p.ready, busy: !!p.busy, key: text(p.key, 16, '').replace(/[^a-z0-9]/gi, '') };
+  return { name: text(p.name, 16, 'Bean'), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#ffb02e', look, level: Math.min(99, Math.max(1, p.level | 0)), ready: !!p.ready, busy: !!p.busy, em: /^[a-z0-9]{2,10}:\d{1,6}$/.test(p.em) ? p.em : undefined, key: text(p.key, 16, '').replace(/[^a-z0-9]/gi, '') };
 }
 
 export class Party {

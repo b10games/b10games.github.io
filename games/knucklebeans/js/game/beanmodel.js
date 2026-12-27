@@ -23,7 +23,12 @@ export class BeanModel {
     this.anim = new Animator(B.names.map(n => this.b[n]), B, mask); this.held = []; this.parts = {}; this.sq = new Spring(260, 15, 0); this.sx = new Spring(60, 6); this.sz = new Spring(60, 6); this.roll = 0; this.lean = 0; this.legs = 0; this.blink = 2; this.mood = 'calm'; this.moodT = 0; this.f = FACE.calm.slice(); this.lookYaw = this.lookPitch = 0; this.t = Math.random() * 9; this.now = '';
     this.setLook(look || {});
   }
-  setLook(l) { const c = this.look = { ...LOOK, ...l }; this.mat.userData.tint({ 1: c.body, 2: c.belly, 3: c.glove, 4: c.sash }); }
+  setLook(l) { const c = this.look = { ...LOOK, ...l }; this.mat.userData.tint({ 1: c.body, 2: c.belly, 3: c.glove, 4: c.sash }); this.#dress(c.parts || []); }
+  /** hat, face and back: [{ file, name, bone, at, spin, sway }] */
+  #dress(list) {
+    const key = JSON.stringify(list); if (key === this.dressed) return; this.dressed = key; for (const q of this.worn || []) q.obj.removeFromParent(); this.worn = []; if (!list.length) return; if (!this.mat2) { this.mat2 = facet(); this.mat2.userData.u.kbFlash = this.mat.userData.u.kbFlash; this.mat2.userData.u.kbFlashCol = this.mat.userData.u.kbFlashCol; }
+    for (const p of list) { const o = this.b[p.bone] && assets.has(p.file) && assets.obj(p.file, p.name, this.mat2); if (!o) continue; if (p.at) o.position.set(...p.at); this.b[p.bone].add(o); this.worn.push({ obj: o, spin: p.spin || 0, sway: p.sway || 0 }); }
+  }
   /** turns a bone further, in degrees around the model's axes (x: forward / back, y: turn left +, z: tilt) */
   turn(name, x, y, z) { const b = this.b[name], p = pre[name]; if (!b) return; q.setFromEuler(e.set(x * RAD, y * RAD, z * RAD)); v.set(q.x, q.y, q.z).applyQuaternion(PI.copy(p).invert()); b.quaternion.premultiply(q.set(v.x, v.y, v.z, q.w)); }
   /** list of { file, name, bone }; the first one that has a tip is the weapon's edge */
@@ -44,6 +49,7 @@ export class BeanModel {
     this.t += dt; this.anim.update(dt); this.anim.apply(); this.legs += angle(s.legs - this.legs) * (1 - Math.exp(-14 * dt)); if (Math.abs(this.legs) > .02) { const d = this.legs / RAD; this.turn('hips', 0, d, 0); this.turn('body1', 0, -d, 0); }
     if (Math.abs(this.lookYaw) + Math.abs(this.lookPitch) > .01) this.turn('body3', this.lookPitch / RAD * .6, this.lookYaw / RAD * .6, 0);
     this.sx.to = clamp(s.ahead * 7 - s.rise * 1.5, -40, 74); this.sz.to = clamp(s.side * -6 + s.spin * 5, -50, 50); const a = this.sx.step(dt), b = this.sz.step(dt), w = Math.sin(this.t * 9) * Math.min(9, Math.abs(s.ahead) * 1.4); this.turn('sash1', a * .55 + w, 0, b * .5); this.turn('sash2', a * .5 - w * 1.4, 0, b * .5);
+    for (const p of this.worn) { if (p.spin) p.obj.rotation.y += p.spin * (1 + Math.abs(s.ahead) * .5) * dt; if (p.sway) p.obj.rotation.set((a * .8 + w * .5 + Math.sin(this.t * 1.7) * 1.5) * p.sway * RAD, 0, b * .3 * p.sway * RAD); }
     const k = 1 - Math.exp(-13 * dt); this.roll += (clamp(s.spin * -.035 * s.ahead, -.26, .26) - this.roll) * k; const u = this.sq.step(dt); this.body.scale.set(1 - u * .55, 1 + u, 1 - u * .55); this.body.rotation.set(0, 0, this.roll);
     this.#face(dt);
   }
@@ -52,6 +58,6 @@ export class BeanModel {
     this.blink -= dt; if (this.blink < -.13) this.blink = 1.4 + Math.random() * 3.6; const open = Math.max(.08, f[2] * (this.blink < 0 ? Math.abs(this.blink + .065) / .065 : 1)), b = this.b;
     b.eyeL.scale.set(1, open, 1); b.eyeR.scale.set(1, open, 1); this.turn('browL', 0, 0, f[0]); this.turn('browR', 0, 0, -f[0]); b.browL.position.y += f[1]; b.browR.position.y += f[1]; b.mouth.scale.set(f[3], f[4] * (1 - 2 * f[5]) || .01, 1);
   }
-  dispose() { this.hold([]); this.obj.removeFromParent(); this.mat.dispose(); }
+  dispose() { this.hold([]); this.obj.removeFromParent(); this.mat.dispose(); this.mat2?.dispose(); }
 }
 const ZERO = { legs: 0, side: 0, ahead: 0, spin: 0, rise: 0 }, PI = new THREE.Quaternion();
