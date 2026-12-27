@@ -48,7 +48,7 @@ export class Boss {
   soak(d, p) { d *= this.weakAll || 1; if (p?.weak) d *= p.weak; if (this.stunT > 0) d *= 1.25; return d; }
   /** host: h.dmg arrives */
   takeBoss(h) {
-    if (this.st === 'spawn' || this.dead) return; if (h.burn && this.burnT <= 0) { this.burn += h.burn * .3; if (this.burn >= 1) { this.burn = 0; this.burnT = 4; this.burnN = .3; this.burnD = h.dmg * .6 * (h.burnX || 1); this.burnBy = h.by; } } if (h.frost) { this.cold += h.frost * .12; if (this.cold >= 1) { this.cold = 0; this.run.foes.slow(this, .5, 3); } }
+    if (this.st === 'spawn' || this.dead) return; if (h.burn && this.burnT <= 0) { this.burn += h.burn * .3; if (this.burn >= 1) { this.burn = 0; this.burnT = 4; this.burnN = .3; this.burnD = Math.min(h.dmg * .6, this.max * .006) * (h.burnX || 1); this.burnBy = h.by; } } if (h.frost) { this.cold += h.frost * .12; if (this.cold >= 1) { this.cold = 0; this.run.foes.slow(this, .5, 3); } }
     this.lastBy = h.by ?? this.lastBy; const p = h.part && this.parts[h.part]; if (p?.max && !p.broken) { p.hp -= h.dmg; if (p.hp <= 0) { this.run.tell({ t: 'bp', p: p.id }); this.break(p.id); } h.dmg *= p.share ?? .5; }
     this.hp -= h.dmg; if (h.dot === 'fire') this.run.number(this, h.dmg, 'burn'); this.#phase(); if (this.hp > 0) return; const last = !this.def.forms || this.formN >= this.def.forms.length - 1; if (last) { this.run.tell({ t: 'bd' }); this.die(); } else { this.hp = 1; if (!this.empty) { this.empty = true; this.halt(); call(this.def.onEmpty || ((b, H) => H.nextForm(b)), this, this.run.foes.H); } }
   }

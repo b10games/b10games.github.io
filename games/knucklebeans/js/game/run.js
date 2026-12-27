@@ -59,7 +59,12 @@ export class Run {
   strike(b, shape, o, c) { return strike(this, b, shape, o, c); }
   hurtBeans(f, shape, dmg, o) { return hurtBeans(this, f, shape, dmg, o || {}); }
   shakeAt(p, s, sec) { const d = Math.hypot(p.x - this.cam.focus.x, p.z - this.cam.focus.z); this.cam.shake(s * clamp(1.25 - d / 34), sec); }
-  number(f, dmg, kind) { if (this.showNumbers) this.fx.num({ at: tmp.copy(f.pos).setY(f.pos.y + Math.min(f.h, 5) + .3), text: Math.max(1, Math.round(dmg)), kind }); }
+  number(f, dmg, kind) { if (this.showNumbers) this.num(tmp.copy(f.pos).setY(f.pos.y + Math.min(f.h, 5) + .3), dmg, kind); }
+  /** a damage number: smaller and fewer when very much happens at once, short when it is long */
+  num(at, dmg, kind) {
+    const t = this.clock, n = Math.max(1, Math.round(dmg)); this.numN = Math.max(0, (this.numN || 0) - (t - (this.numT ?? t)) * 45); this.numT = t; if (this.numN > 14 && kind !== 'crit' && kind !== 'big' || this.numN > 24) return; this.numN++;
+    this.fx.num({ at, text: n < 1e4 ? n : n < 1e5 ? (n / 1e3).toFixed(1) + 'k' : Math.round(n / 1e3) + 'k', kind, size: 1 - Math.min(.42, this.numN * .03) });
+  }
   announce(text, o) { this.ui?.hud?.big?.(text, o); }
   emote(b, id) { if (b.local) { id = b.info?.emote || pick(['dance1', 'dance2', 'cheer', 'flip', 'laugh', 'wave']); this.tell({ t: 'em', e: id }); } const c = b.model.clip(id) || b.model.clip('dance1'); if (!c) return; b.emote = c.name; b.emoteT = Math.max(2.2, c.dur); b.model.setMood('happy', 2.5); if (b.local) this.cam.punch(1); }
   // ---------- areas that stay ----------
