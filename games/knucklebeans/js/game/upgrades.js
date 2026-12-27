@@ -6,7 +6,7 @@ import { propOf, spin } from './helpers.js';
 
 export const baseStats = () => ({ hp: 100, regen: 0, taken: 1, heal: 1, dmg: 1, atk: 1, spd: 1, crit: .05, critX: 1.75, area: 1, kb: 1, dodges: 2, dodgeCd: 2.1, dodgeDist: 1, dodgeSafe: 1, jumps: 1, jump: 1, cdr: 1, charge: 1, luck: 0, xp: 1, scale: 1, burn: 0, frost: 0, shock: 0, finale: 1, boss: 1, steady: false, level: 1 });
 export function sumStats(b) {
-  const S = baseStats(); S.level = b.run?.level || 1; for (const id in b.up) UPGRADES[id]?.stats?.(S, b.up[id], b);
+  const S = baseStats(); S.level = b.run?.level || 1; S.hp += 4 * (S.level - 1); for (const id in b.up) UPGRADES[id]?.stats?.(S, b.up[id], b);
   for (const [, u] of b.buffs) { if (u.dmg) S.dmg += u.dmg; if (u.atk) S.atk += u.atk; if (u.spd) S.spd += u.spd; if (u.def) S.taken *= 1 - u.def; if (u.crit) S.crit += u.crit; if (u.area) S.area += u.area; } const f = b.form?.stats; if (f) for (const k in f) if (typeof S[k] === 'number') S[k] *= f[k];
   S.hp = Math.max(20, Math.round(S.hp)); S.spd = clamp(S.spd, .4, 2); S.atk = clamp(S.atk, .4, 3); return S;
 }

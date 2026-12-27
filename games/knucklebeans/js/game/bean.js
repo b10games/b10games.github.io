@@ -157,7 +157,7 @@ export class Bean {
     if (this.fightT > 0) this.fightT -= dt; if (this.emote) { this.emoteT -= dt; if (v > .8 || this.move || this.act !== 'free' || this.emoteT <= 0) this.emote = null; else { A.low.play(m.clip(this.emote), { fade: .15 }); A.up.play(m.clip(this.emote), { fade: .15 }); } }
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw); LK.legs = legs; LK.ahead = this.vel.x * s + this.vel.z * c; LK.side = this.vel.x * c - this.vel.z * s; LK.spin = clamp(dy, -9, 9); LK.rise = this.air ? this.vy : 0; m.update(dt, LK);
     if (this.act === 'free' && v > 2 && !this.air) { this.stepD = (this.stepD || 0) + v * dt; if (this.stepD > 1.9) { this.stepD = 0; this.run.sfx('step', { at: this.pos, vol: this.local ? .35 : .18 }); if (v > 7) this.run.fx.puff({ at: this.pos, n: 1, color: '#e6dabd', size: .16, life: .4, up: .5, spread: .3 }); } }
-    const blink = this.inv > 0 && this.act !== 'dodge' && this.lastHurt !== undefined && this.run.time - this.lastHurt < 1.2; const U = m.mat.userData.u.kbFlash; U.value = blink ? (Math.sin(this.run.time * 44) > .2 ? .35 : 0) : damp(U.value, 0, 14, dt);
+    const blink = this.inv > 0 && this.act !== 'dodge' && this.lastHurt !== undefined && this.run.time - this.lastHurt < 1.2; const U = m.mat.userData.u.kbFlash; U.value = blink ? (this.run.time - this.lastHurt < .09 ? .75 : Math.sin(this.run.time * 40) > .3 ? .16 : 0) : damp(U.value, 0, 14, dt);
   }
   dispose() { this.stopMove(true); this.trail(false); this.model.dispose(); }
 }

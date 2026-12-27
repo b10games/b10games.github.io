@@ -24,7 +24,7 @@ export class Director {
   get minutes() { return this.run.time / this.M.total * 20; }
   get expected() { return line(this.M.level, this.run.time); }
   /** how strong enemies are now */
-  scale() { const r = this.run, m = Math.min(this.minutes, 24), n = r.beans.size; r.hpK = (1 + .30 * m + .034 * m * m) * (1 + .32 * (n - 1)) * (r.hard || 1); r.foeDmg = (.85 + .075 * m) * (1 + .12 * r.rage); r.bossHpK = this.M.bossHp * (1 + .8 * (n - 1)) * (r.hard || 1); r.tokens = 2 + Math.floor(m / 4) + (r.rage > 2 ? 2 : 0); }
+  scale() { const r = this.run, m = Math.min(this.minutes, 24), n = r.beans.size; r.hpK = (1 + .30 * m + .034 * m * m) * (1 + .32 * (n - 1)) * (r.hard || 1); r.foeDmg = (.64 + .09 * m) * (1 + .12 * r.rage); r.bossHpK = this.M.bossHp * (1 + .8 * (n - 1)) * (r.hard || 1); r.tokens = 2 + Math.floor(m / 4) + (r.rage > 2 ? 2 : 0); }
   update(dt) {
     const r = this.run, t = r.time, R = r.region, inR = t - this.enterT; this.scale(); const over = t - this.M.total; if (over > 0) { const g = Math.floor(over / 10) + 1; if (g > r.rage) { r.setRage(g); } }
     if (this.phase === 'roam') {

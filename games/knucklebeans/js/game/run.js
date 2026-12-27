@@ -189,7 +189,12 @@ export class Run {
     this.prey.length = 0; for (const b of this.beans.values()) if (!b.dead && !b.safe) this.prey.push(b); me.using = I.held('use') && this.canPlay && !me.dead;
     for (const b of this.beans.values()) b.update(dt); this.foes.update(dt); this.shots.update(dt); this.#zones(dt); this.#ents(dt); this.pickups.update(dt);
     if (this.host && this.live && dt > 0) { if (this.beans.size > 1) this.#lifting(dt); if (this.film <= 0) this.director.update(dt); } this.sync?.update(real);
-    const T = me.act === 'out' ? this.prey[0] || me : me; this.engine.focus.copy(T.pos); this.world.flow.update([...this.beans.values()]); this.world.update(dt || real * .15, this.engine.camera); this.cam.update(real, T.pos, T.vel, T.scale); this.foes.draw(this.engine.camera); this.fx.update(dt); this.app.audio?.listener?.(this.cam.focus, this.cam.yaw); this.#hud(real);
+    const T = me.act === 'out' ? this.prey[0] || me : me; this.engine.focus.copy(T.pos); this.world.flow.update([...this.beans.values()]); this.world.update(dt || real * .15, this.engine.camera); this.cam.update(real, T.pos, T.vel, T.scale); this.foes.draw(this.engine.camera); this.fx.update(dt); this.app.audio?.listener?.(this.cam.focus, this.cam.yaw); this.#music(real); this.#hud(real);
+  }
+  /** the music follows the fight: how many are near, champions, bosses */
+  #music(dt) {
+    if ((this.beatT = (this.beatT || 0) - dt) > 0) return; this.beatT = .4; const a = this.app.audio, c = this.cam.focus; if (!a?.intensity) return; let n = 0, champ = false; for (const f of this.foes.list) if (!f.dead && !f.boss && Math.abs(f.pos.x - c.x) + Math.abs(f.pos.z - c.z) < 22) { n++; champ ||= !!f.champ; }
+    const B = this.boss && !this.boss.dead ? (this.film > 0 ? .8 : 1) : 0, want = this.over || this.choice ? .2 : Math.max(B, champ ? .85 : 0, clamp(.18 + n / 26, .18, .95)); this.beat = damp(this.beat ?? .2, want, want > (this.beat ?? 0) ? 1.6 : .5, .4); a.intensity(this.beat);
   }
   #ents(dt) { if (!dt) return; const L = this.ents; let n = 0; const m = L.length; for (let i = 0; i < m; i++) { const e = L[i]; e.t += dt; let on = e.t < (e.life ?? 1e9); if (on && e.update) on = call(e.update, e, dt, e.t) !== false; if (on && !e.dead) L[n++] = e; else { if (e.end) call(e.end, e); e.obj?.removeFromParent(); } } for (let i = m; i < L.length; i++) L[n++] = L[i]; L.length = n; }
   // ---------- what the screen tells ----------

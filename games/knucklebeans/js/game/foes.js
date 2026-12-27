@@ -53,6 +53,7 @@ export class Foes {
     if (host || !run.net.active) f.status = f.iceT > 0 ? 3 : f.shockT > 0 ? 4 : f.burnT > 0 ? 1 : f.cold > .15 || f.slowT > 0 ? 2 : 0;
     if (f.champ) this.#champ(f, dt, host);
     if (f.st === 'spawn') { if (f.t > f.born) { f.st = 'idle'; f.t = 0; } }
+    else if (f.dead) f.move = null; // a boss in its last film
     else if (f.stunT > 0) { f.stunT -= dt; if (f.stunT <= 0) { f.st = 'idle'; f.t = 0; } }
     else if (!frozen) {
       if (f.move) { const M = f.move; if (host && M.def.turn && f.target && !f.target.dead) H.face(f, f.target, 9 * M.def.turn, k); if (!M.step(k)) { f.move = null; f.st = 'idle'; f.t = 0; f.wx = f.wz = 0; } }

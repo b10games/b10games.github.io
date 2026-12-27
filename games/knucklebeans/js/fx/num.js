@@ -23,7 +23,7 @@ function atlas() {
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t;
 }
 // size in metres, seconds, colours above and below, way (0 pop and drift, 1 jolt, 2 rise, 3 slam)
-const KIND = { hit: [.5, .62, '#ffffff', '#ffd98a', 0], crit: [.86, .95, '#fff6c8', '#ffab1c', 1], hurt: [.6, .8, '#ffd9d0', '#ff3b30', 1], heal: [.54, .95, '#f0ffd9', '#4fdc74', 2], info: [.42, 1, '#ffffff', '#8fd2ff', 2], miss: [.38, .7, '#eef1f8', '#98a2bd', 0], big: [1.15, 1.35, '#fff6c8', '#ff7a2a', 3] };
+const KIND = { hit: [.37, .62, '#ffffff', '#ffd98a', 0], crit: [.6, .9, '#fff6c8', '#ffab1c', 1], hurt: [.5, .8, '#ffd9d0', '#ff3b30', 1], heal: [.46, .95, '#f0ffd9', '#4fdc74', 2], info: [.42, 1, '#ffffff', '#8fd2ff', 2], miss: [.38, .7, '#eef1f8', '#98a2bd', 0], big: [.95, 1.35, '#fff6c8', '#ff7a2a', 3] };
 
 export class Numbers {
   constructor(fx) {

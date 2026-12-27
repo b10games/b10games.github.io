@@ -31,7 +31,7 @@ export class Boss {
   // ---------- films ----------
   intro() { const I = this.def.intro; this.halt(); this.st = 'spawn'; this.t = 0; this.wait = I?.dur || 2; if (I?.clip) this.play(I.clip, { loop: false, fade: 0, again: true }); this.film = new MoveRun({ at: I?.at || [], dur: this.wait, tick: I?.tick }, new FoeCtx(this.run, this, 3, {})); this.run.bossFilm(this, I); }
   die() {
-    if (this.dead) return; this.halt(); this.dead = true; this.hp = 0; this.st = 'dead'; this.t = 0; this.targets.length = 0; const E = this.def.outro; this.wait = E?.dur || 2.4; if (E?.clip) this.play(E.clip, { loop: false, fade: .15, again: true }); this.film = new MoveRun({ at: E?.at || [], dur: this.wait, tick: E?.tick }, new FoeCtx(this.run, this, 9, {})); this.run.bossFilm(this, E, true);
+    if (this.dead) return; this.dead = true; this.halt(); this.hp = 0; this.stunT = 0; this.st = 'dead'; this.t = 0; this.targets.length = 0; const E = this.def.outro; this.wait = E?.dur || 2.4; if (E?.clip) this.play(E.clip, { loop: false, fade: .15, again: true }); this.film = new MoveRun({ at: E?.at || [], dur: this.wait, tick: E?.tick }, new FoeCtx(this.run, this, 9, {})); this.run.bossFilm(this, E, true);
   }
   halt() { if (this.move) { const m = this.move; this.move = null; m.stop(true); } this.dash = null; if (this.hop) { this.hop = null; } }
   // ---------- being hit ----------
@@ -56,7 +56,7 @@ export class Boss {
   enter(n) { this.phase = n; if (this.def.onPhase) call(this.def.onPhase, this, n, this.actx); this.run.bossPhase(this, n); }
   break(id) { const p = this.parts[id]; if (!p || p.broken) return; p.broken = true; p.hp = 0; this.run.cam.shake(.3, .3); if (this.def.onPartBreak) call(this.def.onPartBreak, this, id, this.actx); }
   mend(id) { const p = this.parts[id]; if (p) { p.broken = false; p.hp = p.max; } }
-  stunFor(s) { this.halt(); this.stunT = s; this.st = 'stun'; this.t = 0; this.play('stun', { fade: .12, again: true }); this.run.sfx('hit_crit', { at: this.pos, pitch: .7 }); }
+  stunFor(s) { if (this.dead) return; this.halt(); this.stunT = s; this.st = 'stun'; this.t = 0; this.play('stun', { fade: .12, again: true }); this.run.sfx('hit_crit', { at: this.pos, pitch: .7 }); }
   toForm(n) { this.halt(); this.formN = n; this.empty = false; this.stunT = 0; this.phase = 0; this.#model(this.#form(n)); this.max = this.hp = Math.round(this.def.hp * this.run.bossHpK); this.weakAll = 1; this.targets.length = 0; this.cds = {}; if (this.def.music) this.run.app.audio.music(this.def.music); this.intro(); }
   // ---------- every frame ----------
   tickBoss(k, frozen) {
