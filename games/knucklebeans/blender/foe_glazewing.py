@@ -1,6 +1,7 @@
-"""Glazewing (region 3): a stained glass window that learned to fly -> assets/f_glazewing.glb"""
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib'))
-from kb import *
+"""Glazewing (region 3): a stained glass window that learned to fly. One pane of its right wing is broken: that is why it only ever flies in curves to the right.
+When it is tired it hangs itself upside down in the air, wrapped in its wings. -> assets/f_glazewing.glb"""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from foe_kit_a import *
 
 LEAD, LEAD2 = C('#2a1a48', 'satin'), C('#4a2f7d', 'satin')
 ROSE, WINE, CORAL, AMBER, TEAL, PALE = C('#ff3d9a', 'gem'), C('#8f1470', 'gem'), C('#ff6f8b', 'gem'), C('#ffb63a', 'gem'), C('#25c7b7', 'gem'), C('#ffd9ee', 'gem')
@@ -21,7 +22,7 @@ for s, x in (('L', 1), ('R', -1)):
 W = {'S': {'body': .5, 'wingL1': .5}, 'E': {'wingL1': .5, 'wingL2': .5}, 'W': {'wingL2': .6, 'wingL3': .2, 'wingL4': .2}, 'F1': {'wingL3': 1}, 'N1': {'wingL3': .5, 'wingL4': .5}, 'F2': {'wingL4': 1}, 'N2': {'wingL4': .85, 'wingL2': .15},
      'F3': {'wingL4': .6, 'wingL2': .4}, 'N3': {'wingL2': .7, 'wingL1': .3}, 'F4': {'wingL2': .3, 'wingL1': .7}, 'N4': {'wingL1': .6, 'body': .4}, 'B': {'body': 1}}
 def fit(p): return V((p[0] * K, p[1] * K, p[2] * K + UP))
-rig = Rig([BONES[0]] + [(n, q, fit(a), fit(b)) for n, q, a, b in BONES[1:]])
+rig = Puppet([BONES[0]] + [(n, q, fit(a), fit(b)) for n, q, a, b in BONES[1:]], soft={'earL': (3.6, .2, 0, 30), 'earR': (3.2, .2, 0, 30), 'tail1': (1.9, .3, 0, 40), 'tail2': (1.6, .25, 0, 50)})
 m = Model('glazewing')
 
 
@@ -117,4 +118,54 @@ m.both(hull([(.032, -.350, 1.700), (.046, -.352, 1.668), (.150, -.262, 1.700), (
 m.both(spike((.028, -.325, 1.585), (.036, -.345, 1.50), .017, 3, segs=1, col=PALE), 'head')
 for v in m.bm.verts: v.co = fit(v.co)
 o = m.build(ao=.5, reach=.3); rig.bind(o)
+
+# ------------------------------------------------------------------ clips
+S = lambda u: sin(2 * pi * u)
+def wings(*v, r=None):
+    """(up, forward) in degrees for shoulder, elbow, outer finger, inner finger; r = other values for its right wing"""
+    o = {}
+    for s, x, q in (('L', -1, v), ('R', 1, r or v)):
+        for i, (u, f) in enumerate(q): o['wing%s%d' % (s, i + 1)] = (0, u * x, f * x)
+    return o
+def flap(u, k=1):
+    """one beat: u = 0 the wings are up and back, .5 down in front; they fold on the way up. The broken right wing has to beat harder"""
+    def one(u, k):
+        s, s2, s3, f = cos(2 * pi * u), cos(2 * pi * (u - .10)), cos(2 * pi * (u - .20)), max(0, -S(u - .05)); return [((24 * s + 2) * k, (-42 * s + 8) * k), ((12 * s2 - 30 * f) * k, (-20 * s2 - 8 * f) * k), ((10 * s3 - 20 * f) * k, -24 * s3 * k), ((8 * s3 - 4 * f) * k, -20 * s3 * k)]
+    return wings(*one(u, k), r=one(u - .03, k * 1.14))
+def beat(phase, much=lambda t: 1, bob=.055):
+    """adds beating wings to the keys: phase(t) in beats, much(t) 0..1; the body goes up while the wings go down"""
+    def f(t, b, r, l, s):
+        k = much(t); u = phase(t)
+        if b.startswith('wing'): q = flap(u)[b]; return [r[i] + q[i] * k for i in range(3)], l, s
+        if b == 'body': return [r[0] + 5 * S(u + .1) * k, r[1], r[2]], [l[0], l[1], l[2] - bob * cos(2 * pi * (u - .12)) * k], s
+        if b == 'head': return [r[0] - 6 * S(u + .06) * k, r[1], r[2]], l, s
+    return f
+OPEN = wings((22, -8), (14, -4), (14, 0), (10, 0)); GLIDE = wings((14, 4), (4, -6), (6, -10), (2, -8)); ARROW = wings((8, -52), (-34, -24), (-40, -18), (-12, -10)); BRAKE = wings((30, 52), (14, 26), (12, 34), (6, 24)); WRAP = wings((-14, 74), (-22, 66), (-10, 44), (4, 30)); FLAT = wings((0, 0), (0, 0), (0, 0), (0, 0))
+def B(rx=0, ry=0, rz=0, x=0, y=0, z=0): return {'body': {'r': (rx, ry, rz), 'l': (x, y, z)}}
+FEET = lambda a: {'footL': (a, 0, 0), 'footR': (a, 0, 0)}
+HOVER = {**B(12), 'head': (-8, 0, 0), **FLAT, **FEET(20)}
+
+D = 1.76
+rig.act('idle', D, [(0, {**HOVER, **B(12, 5, -7, -.05), 'head': (-8, 0, 16)}), (D * .22, {'head': (-6, 8, 22)}), (D * .5, {**B(10, -6, 7, .05), 'head': (-10, 0, -14)}), (D * .72, {'head': (-4, -10, -24)})], loop=True, add=beat(lambda t: t / .44))
+# two beats and a glide, always lying a little on its right side
+D, w = 1.2, .34
+glide = lambda t: smooth((t - 2 * w + .06) / .16) * (1 - smooth((t - D + .16) / .16))
+rig.act('move', D, [(0, {**B(44, -10, 0, 0, 0, -.04), 'head': (-38, 6, -5), **FLAT, **FEET(50)}), (2 * w, {**B(38, -13, 0, 0, 0, .08), 'head': (-34, 8, -8), **FLAT}), (2 * w + .16, {**B(50, -24, 0, 0, 0, .07), 'head': (-44, 16, -12), **GLIDE}), (D - .14, {**B(52, -20, 0, 0, 0, -.05), **GLIDE})], loop=True,
+        add=beat(lambda t: t / w if t < D * .8 else 3 + (t - D) / w, lambda t: 1 - glide(t)))
+# rears up and shows itself like a window (- .55), shoots past in a curve (.62 - 1.3), brakes, comes down the last bit like a leaf (- 2.2)
+flutter = lambda t: smooth((t - 1.46) / .14) * .95
+rig.act('swoop', 2.2, [(0, HOVER), (.10, {**B(22, 0, 0, 0, 0, -.12), 'head': (-20, 0, 0), **wings((-20, 30), (-10, 10), (-8, 10), (0, 8))}), (.34, {**B(-22, 0, 0, 0, .16, .34), 'head': (22, 0, 0), **OPEN, **FEET(-10)}, 'back'), (.54, {**B(-27, 0, 0, 0, .20, .37), 'head': (26, 0, 0), **wings((26, -14), (16, -8), (15, -4), (11, -4))}), (.64, {**B(74, -12, 0, 0, -.10, -.34), 'head': (-58, 4, -6), **ARROW, **FEET(60)}, 'in'),
+    (.82, {**B(82, -34, 0, 0, 0, -.44), 'head': (-66, 24, -14)}), (1.12, {**B(76, -40, 0, 0, 0, -.40), 'head': (-60, 28, -16), **wings((12, -46), (-26, -20), (-34, -14), (-10, -8))}), (1.30, {**B(40, -20, 0, 0, 0, -.18)}), (1.44, {**B(-38, 10, -14, 0, .10, .10), 'head': (24, 0, 10), **BRAKE, **FEET(-30)}, 'out'), (1.60, {**B(-20, 22, 16, .05, .08, -.02), 'head': (30, 16, -18), **wings((6, 10), (0, 6), (0, 4), (0, 0))}),
+    (1.78, {**B(-12, -20, -14, -.06, .06, -.16), 'head': (24, -18, 16)}), (1.98, {**B(-2, 12, 6, .04, .02, -.08), 'head': (4, 8, -10), **FLAT}), (2.2, HOVER)], drag={'wingL2': .02, 'wingR2': .02, 'wingL3': .035, 'wingR3': .035, 'wingL4': .035, 'wingR4': .035}, add=beat(lambda t: (t - 2.2) / .2, flutter, .03))
+# somersault, wraps itself up, sways and sleeps (.4 - 2.3); wakes with a start, falls out of it
+SWAY = [(.5 + i * .3, {**B(4 * S(i * .25 + .1), 180 + 7 * S(i / 3), 9 * S(i / 6), .05 * S(i / 3), 0, .10)}) for i in range(7)]
+rig.act('hang', 2.9, [(0, HOVER), (.12, {**B(-6, -16, 0, 0, 0, -.10), **OPEN}), (.36, {**B(0, 198, 0, 0, 0, .16), 'head': (0, 0, 0), **wings((-8, 48), (-14, 40), (-6, 26), (2, 20)), **FEET(0)}, 'inout'), (.50, {**B(0, 178, 0, 0, 0, .10), **WRAP, **FEET(-14)}, 'back'), *SWAY, (1.1, {'head': (0, 0, 14), **WRAP}), (1.7, {'head': (4, 0, -10), **wings((-14, 70), (-22, 61), (-10, 40), (4, 26))}), (2.3, {**WRAP, 'head': (0, 0, 0)}),
+    (2.38, {**B(0, 180, 0, 0, 0, .20), 'head': (-34, 0, 0), **wings((0, 36), (-6, 20), (0, 10), (4, 8))}, 'snap'), (2.46, {**B(0, 180, 6, 0, 0, .16), 'head': (-30, 0, 20)}), (2.54, {'head': (-30, 0, -20)}), (2.62, {**B(6, 140, 0, 0, 0, -.02), 'head': (-10, 0, 0), **OPEN}, 'in'), (2.80, {**B(-14, -6, 0, 0, 0, -.14), **wings((-24, 40), (-10, 20), (-6, 14), (0, 10))}, 'out'), (2.9, HOVER)])
+rig.act('hit', .32, [(0, HOVER), (.05, {**B(-42, 14, 20, 0, .16, .06), 'head': (34, -16, -18), **wings((12, 56), (-6, 40), (-10, 40), (-4, 30), r=[(-18, 40), (-20, 34), (-16, 30), (-6, 20)]), **FEET(-40)}, 'snap'), (.17, {**B(-6, -10, -8, 0, .04, -.06), 'head': (4, 6, 8), **OPEN}), (.32, HOVER)])
+# falls out of the sky as a bundle, bursts open just above the floor
+rig.act('spawn', .85, [(0, {**B(0, 180, 0, 0, 0, 2.6), 'head': (0, 0, 0), **WRAP, **FEET(-14)}), (.26, {**B(0, 180, 180, 0, 0, .10)}, 'in'), (.34, {**B(10, 110, 260, 0, 0, -.16), **wings((-6, 40), (-10, 24), (0, 10), (4, 8))}, 'lin'), (.48, {**B(-28, 0, 360, 0, .06, .26), 'head': (18, 0, 0), **OPEN, **FEET(-20)}, 'out'), (.64, {**B(-6, 0, 360, 0, 0, .10), **wings((-24, 42), (-8, 18), (-4, 14), (0, 10))}), (.85, {**HOVER, **B(12, 0, 360)})], add=beat(lambda t: (t - .85) / .44, lambda t: smooth((t - .62) / .2)))
+# one wing beats like mad, the other hangs: round and round, just above the floor
+D = 1.2
+rig.act('stun', D, [(0, {**B(-10, 26, 0, .04, 0, -.42), 'head': (26, 14, 20), **FEET(-20)}), (D * .25, {**B(-4, 34, 90, 0, .04, -.50), 'head': (30, -10, -16)}), (D * .5, {**B(-10, 26, 180, -.04, 0, -.42), 'head': (26, 14, 20)}), (D * .75, {**B(-4, 34, 270, 0, -.04, -.50), 'head': (30, -10, -16)}), (D, {**B(-10, 26, 360, .04, 0, -.42), 'head': (26, 14, 20)})], loop=True,
+        add=lambda t, b, r, l, s: ([r[i] + (flap(t / .2, .8)[b][i] if 'R' in b else wings((-34, 10), (-24, 8), (-20, 0), (-6, 0))[b][i]) for i in range(3)], l, s) if b.startswith('wing') else None)
 export('f_glazewing')
