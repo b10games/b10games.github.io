@@ -45,10 +45,10 @@ export class Boss {
     if (best) return best; if (this.def.body === false) return null; return inShape(shape, O, this.pos.x, this.pos.z, this.r, k) && this.pos.y < y1 + 2 ? true : null;
   }
   /** changes the damage by where and when it hits */
-  soak(d, p) { d *= this.weakAll || 1; if (p?.weak) d *= p.weak; if (this.stunT > 0) d *= 1.25; return d; }
+  soak(d, p) { d *= this.weakAll || 1; if (p?.weak) d *= p.weak; if (this.stunT > 0) d *= 1.25; const c = this.max * .035; return d > c ? c * (1 + Math.log(d / c)) : d; }
   /** host: h.dmg arrives */
   takeBoss(h) {
-    if (this.st === 'spawn' || this.dead) return; if (h.burn && this.burnT <= 0) { this.burn += h.burn * .3; if (this.burn >= 1) { this.burn = 0; this.burnT = 4; this.burnN = .3; this.burnD = Math.min(h.dmg * .6, this.max * .006) * (h.burnX || 1); this.burnBy = h.by; } } if (h.frost) { this.cold += h.frost * .12; if (this.cold >= 1) { this.cold = 0; this.run.foes.slow(this, .5, 3); } }
+    if (this.st === 'spawn' || this.dead) return; const T = this.run.clock; this.heat = Math.max(0, (this.heat || 0) - (T - (this.heatT ?? T)) * .03); this.heatT = T; h.dmg /= 1 + Math.max(0, this.heat - .12) * 12; this.heat += h.dmg / this.max; // a very strong bean still gets a fight, not a flash if (h.burn && this.burnT <= 0) { this.burn += h.burn * .3; if (this.burn >= 1) { this.burn = 0; this.burnT = 4; this.burnN = .3; this.burnD = Math.min(h.dmg * .6, this.max * .006) * (h.burnX || 1); this.burnBy = h.by; } } if (h.frost) { this.cold += h.frost * .12; if (this.cold >= 1) { this.cold = 0; this.run.foes.slow(this, .5, 3); } }
     this.lastBy = h.by ?? this.lastBy; const p = h.part && this.parts[h.part]; if (p?.max && !p.broken) { p.hp -= h.dmg; if (p.hp <= 0) { this.run.tell({ t: 'bp', p: p.id }); this.break(p.id); } h.dmg *= p.share ?? .5; }
     this.hp -= h.dmg; if (h.dot === 'fire') this.run.number(this, h.dmg, 'burn'); this.#phase(); if (this.hp > 0) return; const last = !this.def.forms || this.formN >= this.def.forms.length - 1; if (last) { this.run.tell({ t: 'bd' }); this.die(); } else { this.hp = 1; if (!this.empty) { this.empty = true; this.halt(); call(this.def.onEmpty || ((b, H) => H.nextForm(b)), this, this.run.foes.H); } }
   }
@@ -57,7 +57,7 @@ export class Boss {
   break(id) { const p = this.parts[id]; if (!p || p.broken) return; p.broken = true; p.hp = 0; this.run.cam.shake(.3, .3); if (this.def.onPartBreak) call(this.def.onPartBreak, this, id, this.actx); }
   mend(id) { const p = this.parts[id]; if (p) { p.broken = false; p.hp = p.max; } }
   stunFor(s) { if (this.dead) return; this.halt(); this.stunT = s; this.st = 'stun'; this.t = 0; this.play('stun', { fade: .12, again: true }); this.run.sfx('hit_crit', { at: this.pos, pitch: .7 }); }
-  toForm(n) { this.halt(); this.formN = n; this.empty = false; this.stunT = 0; this.phase = 0; this.#model(this.#form(n)); this.max = this.hp = Math.round(this.def.hp * this.run.bossHpK); this.weakAll = 1; this.targets.length = 0; this.cds = {}; if (this.def.music) this.run.app.audio.music(this.def.music); this.intro(); }
+  toForm(n) { this.halt(); this.heat = 0; this.formN = n; this.empty = false; this.stunT = 0; this.phase = 0; this.#model(this.#form(n)); this.max = this.hp = Math.round(this.def.hp * this.run.bossHpK); this.weakAll = 1; this.targets.length = 0; this.cds = {}; if (this.def.music) this.run.app.audio.music(this.def.music); this.intro(); }
   // ---------- every frame ----------
   tickBoss(k, frozen) {
     const run = this.run, host = run.host, dt = k; if (this.film) { if (!this.film.step(dt)) this.film = null; }
