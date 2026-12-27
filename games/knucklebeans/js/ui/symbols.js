@@ -76,7 +76,7 @@ export const has = n => !!(I[n] || I[ALIAS[n]] || atlas?.at.has(n));
 // some upgrades are called like a symbol of the menus (crown, clock, storm ...): the picture is only for those who ask with tags
 const ARMS = /^(greatblade|axes|hammer|scythe|chainball|mitts)/, pictured = (n, tags) => !!atlas?.at.has(n) && (!!tags || !I[n] || ARMS.test(n));
 const dress = (e, n, tags) => {
-  if (pictured(n, tags)) { const i = atlas.at.get(n), x = i % atlas.cols, y = i / atlas.cols | 0; e.className = 'ico pic'; e.replaceChildren(); e.style.cssText = `background:url("${atlas.url}") ${atlas.cols > 1 ? x / (atlas.cols - 1) * 100 : 0}% ${atlas.rows > 1 ? y / (atlas.rows - 1) * 100 : 0}% / ${atlas.cols * 100}% ${atlas.rows * 100}%`; return; }
+  if (pictured(n, tags)) { const i = atlas.at.get(n), x = i % atlas.cols, y = i / atlas.cols | 0; e.className = 'ico atl'; e.replaceChildren(); e.style.cssText = `background:url("${atlas.url}") ${atlas.cols > 1 ? x / (atlas.cols - 1) * 100 : 0}% ${atlas.rows > 1 ? y / (atlas.rows - 1) * 100 : 0}% / ${atlas.cols * 100}% ${atlas.rows * 100}%`; return; }
   const base = String(n || '').split('_')[0], k = I[n] ? n : I[ALIAS[n]] ? ALIAS[n] : (tags || []).map(t => I[t] ? t : ALIAS[t]).find(t => I[t]) || (I[base] ? base : 'gem'); e.className = 'ico i-' + k; e.innerHTML = shape(k);
 };
 /** an icon element; tags help to find something fitting while there is no picture yet */

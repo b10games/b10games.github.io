@@ -56,7 +56,7 @@ export class Foes {
     else if (f.dead) f.move = null; // a boss in its last film
     else if (f.stunT > 0) { f.stunT -= dt; if (f.stunT <= 0) { f.st = 'idle'; f.t = 0; } }
     else if (!frozen) {
-      if (f.move) { const M = f.move; if (host && M.def.turn && f.target && !f.target.dead) H.face(f, f.target, 9 * M.def.turn, k); if (!M.step(k)) { f.move = null; f.st = 'idle'; f.t = 0; f.wx = f.wz = 0; } }
+      if (f.move) { const M = f.move; if (host && M.def.turn && f.target && !f.target.dead) H.face(f, f.target, 9 * M.def.turn, k); if (!M.step(k)) { f.move = null; if (!f.dead) { f.st = 'idle'; f.t = 0; f.wx = f.wz = 0; } } }
       else if (host && run.live) { f.wx = f.wz = 0; H.dt = k; H.f = f; if (f.def.think) call(f.def.think, f, k, H); else H.chase(f, {}); }
     }
     if (f.boss) { f.tickBoss(k, frozen); return; }

@@ -65,7 +65,7 @@ export class Run {
   // ---------- areas that stay ----------
   /** o: { at, r, life, dps, slow, color, hole, look: false } hurts the beans that stand in it (each machine its own bean) */
   zone(f, o) {
-    const at = o.at.clone(); at.y = this.world.groundY(at.x, at.z); const z = { f, at, r: o.r || 2, t: 0, tick: .15, life: o.life ?? 3, dps: o.dps || 0, slow: o.slow, off: false, mul: f?.champ ? 1.3 : 1, stop: () => { z.off = true; } }; if (o.hole) { z.hole = { x: at.x, z: at.z, r: z.r }; this.holes.push(z.hole); }
+    const at = new V3(o.at.x, 0, o.at.z); at.y = this.world.groundY(at.x, at.z); const z = { f, at, r: o.r || 2, t: 0, tick: .15, life: o.life ?? 3, dps: o.dps || 0, slow: o.slow, off: false, mul: f?.champ ? 1.3 : 1, stop: () => { z.off = true; } }; if (o.hole) { z.hole = { x: at.x, z: at.z, r: z.r }; this.holes.push(z.hole); }
     if (o.look !== false && !o.hole) { this.fx.decal({ at, r: z.r, kind: o.slow && !o.dps ? 'frost' : 'puddle', color: o.color, life: z.life }); z.color = o.color || '#ff8a4a'; } this.zones.push(z); return z;
   }
   #zones(dt) {
