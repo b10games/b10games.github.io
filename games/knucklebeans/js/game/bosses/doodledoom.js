@@ -5,7 +5,7 @@ import { origin } from '../moves.js';
 import { clamp, lerp, rng, smooth, RAD, TAU } from '../../core/util.js';
 
 export const hostOf = a => a.run.foes.H, spot = (a, x, z) => new V3(x, a.ground(x, z), z), r2 = v => Math.round(v * 100) / 100;
-const V3 = THREE.Vector3, P = new V3(), Q = new V3(), CORAL = '#ff6656', PEACH = '#ffb38f', GOLD = '#ffc83d', SUN = '#ffe15a', TEAL = '#16a99c', MINT = '#7ff0d8', NAVY = '#2b3d9c', DUST = '#e9d8b0';
+const V3 = THREE.Vector3, P = new V3(), Q = new V3(), M0 = new THREE.Matrix4(), M1 = new THREE.Matrix4(), CORAL = '#ff6656', PEACH = '#ffb38f', GOLD = '#ffc83d', SUN = '#ffe15a', TEAL = '#16a99c', MINT = '#7ff0d8', NAVY = '#2b3d9c', DUST = '#e9d8b0';
 const PLUME = [TEAL, '#4fdcc0', NAVY, '#4c68d6', '#ffb52c', '#ff8a48'], SOIL = ['#8a6b4c', '#c9a877', '#6fbf62', '#a8845c'];
 
 // ---------- things made here ----------
@@ -46,6 +46,8 @@ export function surges(b, dt, a) {
 }
 /** the camera of a farewell keeps step with the clip: alone, the last blow is shown in slow motion, but the camera knows only real time */
 export function inStep(a, t) { const F = a.run.cam?.film; if (F) F.t = t; }
+/** in his films the camera may fly right through a bean: that bean is not drawn meanwhile (`on` false: all are back) */
+export function seeThrough(b, on) { const H = b.data.hid = b.data.hid || new Set(), e = b.run.cam?.eye; for (const q of b.run.beans.values()) { const o = q.model?.obj; if (!o) continue; const near = on && e && Math.hypot(q.pos.x - e.x, q.pos.y + .9 - e.y, q.pos.z - e.z) < 2.3; if (near && o.visible) { o.visible = false; H.add(q); } else if (!near && H.delete(q) && q.act !== 'out') o.visible = true; } }
 export function dust(a, at, r, n = 9) { a.fx.puff({ at, n, color: DUST, size: .35 + r * .09, up: 1.3, spread: r * .6, life: .7 }); }
 function stuck(a, on) { const b = a.f; b.data.stuck = on; b.weakAll = on ? 1.35 : 1; }
 /** feathers fly off him, just for the look */
@@ -151,15 +153,15 @@ export default {
   },
   tick(b, dt, a) {
     const d = b.data; if (!d.surges) { d.surges = []; d.ripples = []; d.quills = []; d.eggs = []; d.stars = []; b.rig.root.traverse(o => { if (['egg', 'feather', 'star'].includes(o.userData.name || o.name)) o.visible = false; }); }
-    d.time = (d.time || 0) + dt; eggs(b, dt, a); if (b.dead && d.eggs.length) for (const q of d.eggs) { if (!q.gone) { off(b, q); a.fx.puff({ at: q.at, n: 6, color: '#ffefc6', size: .3, life: .5 }); } }
+    d.time = (d.time || 0) + dt; seeThrough(b, !!b.film); eggs(b, dt, a); if (b.dead && d.eggs.length) for (const q of d.eggs) { if (!q.gone) { off(b, q); a.fx.puff({ at: q.at, n: 6, color: '#ffefc6', size: .3, life: .5 }); } }
     surges(b, dt, a);
     d.ripples = d.ripples.filter(q => { q.d += dt * (q.rise ? 13 : 22); const k = clamp((q.rise ? 13 - q.d : 17 - q.d) / 6); if (k <= 0) { a.remove(q.m); return false; } const s = Math.sin(q.yaw), c = Math.cos(q.yaw), o = q.m; o.position.set(q.x + s * q.d, q.rise ? q.y + (q.d - 2.4) * .55 : lerp(q.y, a.ground(q.x, q.z) + 1.15, clamp(q.d / 9)), q.z + c * q.d); o.rotation.set(q.rise ? -.5 : 0, q.yaw, 0, 'YXZ'); const w = q.d * (q.rise ? .62 : .74) * (.35 + .65 * k); o.scale.set(w, q.rise ? w : Math.min(w, 1.5) * (.3 + .7 * k), 1); return true; });
     d.quills = d.quills.filter(q => { q.t += dt; if (q.t > 20 || b.dead) { a.remove(q.o); return false; } if (q.hot) q.o.rotation.z = Math.sin(d.time * 60) * .12; if (q.t > q.life) { a.fx.shards({ at: q.o.position, n: 4, colors: PLUME, speed: 2, up: 2, size: .12, life: .5 }); a.remove(q.o); return false; } return true; });
     const dizzy = !b.dead && (b.stunT > 0 || d.stuck || d.dizzy); d.dz = clamp((d.dz || 0) + (dizzy ? dt * 5 : -dt * 6)); if (d.dz > 0 && !d.stars.length) for (let i = 0; i < 3; i++) d.stars.push(a.add(prop(a, 'star', 1)));
     if (d.stars.length) { const p = bone(b, 'head', Q), up = b.def.r && b.move?.def === MOVES.dive ? 1.6 : 2.1; d.stars.forEach((o, i) => { const w = d.time * 3.6 + i * TAU / 3; o.visible = d.dz > .02; o.position.set(p.x + Math.sin(w) * 1.5, p.y + up + Math.sin(w * 2) * .18, p.z + Math.cos(w) * 1.5); o.rotation.y = d.time * 5 + i; o.scale.setScalar(1.25 * d.dz); }); }
-    if (d.away) b.bones.chick.scale.setScalar(.001);
+    if (b.dead) { const r = b.bones.root, c = b.bones.chick; M0.compose(r.position, r.quaternion, r.scale).invert(); M1.compose(c.position, c.quaternion, c.scale).premultiply(M0).decompose(c.position, c.quaternion, c.scale); if (d.away) c.scale.setScalar(.001); b.obj.updateMatrixWorld(true); }   // the big one tips over with the root bone; the chick inside must not
     if (d.blaze) { if (!d.flame && !b.dead) d.flame = a.fx.flame({ follow: () => bone(b, 'comb', new V3()), r: .8, h: 1.7, color: '#ff8a2e', core: SUN, life: 1e6 }); if (b.dead && d.flame) { d.flame.stop(); d.flame = null; d.blaze = false; } if (b.move?.def !== MOVES.ignite) b.bones.blaze.scale.setScalar(1 + .07 * Math.sin(d.time * 9)); }
     const e = b.anim.low.top; if (e?.clip.name === 'move') { const n = Math.floor((e.t / .84) * 2 + .1); if (n !== d.foot) { d.foot = n; a.sfx('step', { pitch: .45, vol: .8 }); a.shake(.1, .12); a.fx.puff({ at: a.pt(.6, n % 2 ? .9 : -.9), n: 2, color: DUST, size: .3, spread: .4, up: .6, life: .4 }); } }
   },
-  gone(b) { b.data.flame?.stop(); b.data.flame = null; },
+  gone(b) { seeThrough(b, false); b.data.flame?.stop(); b.data.flame = null; },
 };

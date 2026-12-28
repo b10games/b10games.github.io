@@ -4,7 +4,7 @@
 // The body: every block is a bone of its own. Each frame a curve is drawn from the floor to the head, and the blocks are threaded on it (`shape` and `thread`), so he can stand, bite, fall and swim with any number of blocks.
 import * as THREE from 'three';
 import { clamp, lerp, damp, smooth, easeOut, rng, RAD, TAU } from '../../core/util.js';
-import { hostOf, spot, r2, build, prop, mark, follow, surge, surges, dust, inStep } from './doodledoom.js';
+import { hostOf, spot, r2, build, prop, mark, follow, surge, surges, dust, inStep, seeThrough } from './doodledoom.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, P = new V3(), P2 = new V3(), T3 = new V3(), q0 = new Q4(), q1 = new Q4(), X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
 const SAND = ['#f0a254', '#dd7a3d', '#f8c98a', '#b9512f'], DUST = '#f3cf9a', STONE = ['#a394c4', '#6f5f94', '#ffeccb'], CYAN = '#3df0e6';
@@ -168,7 +168,7 @@ export default {
     choose(b, H, [['bite', g < far && off < .6 ? 3 : 0, { d: to, n: ph ? 1 + (H.rand() * (ph + 1) | 0) : 1 }], ['stone', on('stone') && g < 15 && off < 1 ? 3 : 0, { w: rows(b, H, ph ? 5 : 3) }], ['fire', on('fire') && g < 11 && off < 1 ? 3.2 : 0, { side }], ['wind', on('wind') && g < 13 ? 2.8 : 0], ['thunder', on('thunder') ? 3 : 0, { n: 4 + (ph > 1) }], ['whip', n < 3 && g < 7 ? 2.6 : 0, { side }], ['dig', g > far ? 2 : .5, { n: ph && H.rand() < .35 ? 2 : 1 }], ['coil', ph && n < 4 || ph > 1 ? 2.2 : 0, { x: r2(t.pos.x), z: r2(t.pos.z), w: r2(H.rand() * TAU), dir: side }]]);
   },
   tick(b, dt, a) {
-    const d = setup(b.data), mv = b.move, t = mv?.t || 0; if (!d.ready) { d.ready = true; b.rig.root.traverse(o => { if ((o.userData.name || o.name) === 'mound') o.visible = false; }); d.mound = a.add(prop(a, 'mound', 1)); } d.time += dt; d.spinT += dt; d.jump += dt;
+    const d = setup(b.data), mv = b.move, t = mv?.t || 0; if (!d.ready) { d.ready = true; b.rig.root.traverse(o => { if ((o.userData.name || o.name) === 'mound') o.visible = false; }); d.mound = a.add(prop(a, 'mound', 1)); } d.time += dt; d.spinT += dt; d.jump += dt; seeThrough(b, !!b.film);
     // where he wants to be
     const w = { L: tall(d), B: .1, S: 0, hk: 0, sw: .16, rate: 5, curve: 'pole', D: 5, tug: 0, coil: null }, cast = mv?.def.mask || null; d.castT = cast ? (d.castId === cast ? d.castT + dt : 0) : 0; d.castId = cast; d.look = 0; d.flat = false; let mx = 0, mz = 0, big = 1;
     if (b.st === 'spawn') {
@@ -192,5 +192,5 @@ export default {
     for (const q of [...d.rocks]) { q.t += dt; q.o.scale.y = Math.min(1, .02 + q.t / .11) + .18 * Math.max(0, Math.sin(Math.min(1, q.t / .3) * Math.PI)); if (q.t > q.life - .8) q.o.position.x = q.at.x + Math.sin(q.t * 60) * .04; if (q.t > q.life || b.dead) crumble(a, q); }
     b.obj.updateMatrixWorld(true);
   },
-  gone(b) { for (const q of b.data.rocks || []) q.wall?.free?.(); if (b.data.rocks) b.data.rocks.length = 0; },
+  gone(b) { seeThrough(b, false); for (const q of b.data.rocks || []) q.wall?.free?.(); if (b.data.rocks) b.data.rocks.length = 0; },
 };
