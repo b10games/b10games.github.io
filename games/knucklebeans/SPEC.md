@@ -181,7 +181,7 @@ Clips in `f_<id>.glb`: `idle`, `move`, one per attack, `hit`, `spawn` (optional)
 `a.shoot({ from, dir|to, speed, r, dmg, life, color, size, arc, homing, model, onEnd })` · `a.dash(metres, seconds)` · `a.jump(metres ahead, height, seconds)` · `a.zone({ at, r, life, dps, slow, color })` · `a.summon(type, n, r)`.
 `H` (only the host): `H.dt H.rand() H.beans() H.target(f) H.dist(f) H.angle(f) H.chase(f,{stop,speed,strafe,keep}) H.flee H.wander H.move(f,dx,dz,speed) H.face(f,bean|{x,z},rate) H.tryAttack(f,name,{range,cd}) H.attack(f,name) H.near(f,r) H.spawn(type,x,z,o)`.
 Foe fields: `id type pos yaw vx vz hp max st('spawn'|'idle'|'attack'|'stun') t d{}` (`d` is yours, host only).
-`onDeath(f, H)` (host) when it breaks, `onBlock(f, a)` (host) when a hit bounces off. `a.clip(name, {loop, fade, speed})` another clip in the middle of an attack. A clip `spawn` is played in full and does the whole appearance by itself.
+`onDeath(f, H)` (host) when it breaks, `onFall(f, run)` (every machine) at the same moment – for a zone or an effect that everybody has to see and feel, `onBlock(f, a)` (host) when a hit bounces off. `a.clip(name, {loop, fade, speed})` another clip in the middle of an attack. A clip `spawn` is played in full and does the whole appearance by itself.
 Test: `tools/slot.sh node tools/film.mjs --foe scuttler --do snip --view side --out ...` (`--do think`, `spawn`, `stun`, `die`).
 
 ### 4.4 A boss file

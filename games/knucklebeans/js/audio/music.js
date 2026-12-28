@@ -37,7 +37,9 @@ export const DRUMS = {
 
 // ---------- tracks ----------
 // ch: one chord per bar · lead: notes per bar (8 per 4/4 bar, 6 per 3/4 bar; - holds, . rests)
-// riff: chord tones 0 1 2 3(=octave) per step · bass: R root, F fifth, O octave, T third · beat/soft: drum lanes, 16 steps (12 in 3/4)
+// riff: chord tones 0 1 2 3(=octave) per step · bass: R root (or the note after the /), F fifth, O octave, T third · beat/soft: drum lanes, 16 steps (12 in 3/4), o = half as loud
+// fill: drums of the fill at the end of a section (first time round, second, after B), or turn: own lanes for that bar · crash: drum that opens the third section
+// pad: when the chord is struck ('. x x', like the bass) · duo: a second voice, written like the lead · a section can have its own riff, bass, beat, soft, pad, turn and ins
 export const sec = (ch, lead, more) => ({ ch: ch.split(' '), lead: lead.split('|').map(b => b.trim().split(/\s+/)), ...more });
 export const TRACKS = {
   lobby: {
@@ -148,12 +150,14 @@ export const TRACKS = {
 
 // ---------- notes ----------
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const CHORDS = { m: [0, 3, 7], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11], 6: [0, 4, 7, 9], m6: [0, 3, 7, 9], add9: [0, 2, 4, 7], sus: [0, 5, 7], sus2: [0, 2, 7], dim: [0, 3, 6], dim7: [0, 3, 6, 9], aug: [0, 4, 8] };
+const pitch = (r, acc) => (PC[r] + (acc === '#' ? 1 : acc === 'b' ? -1 : 0) + 12) % 12;
 const midi = n => { const m = /^([A-G])([#b]?)(\d)$/.exec(n); return PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12 * (+m[3] + 1); };
+/** 'Dm7', 'A7/C#': root, tones above it, and what the bass plays: R lowest note, T next one above it, F the one next to a fifth */
 function chord(name) {
-  const [, r, acc, q] = /^([A-G])([#b]?)(.*)$/.exec(name);
-  const root = (PC[r] + (acc === '#' ? 1 : acc === 'b' ? -1 : 0) + 12) % 12;
-  const iv = q === 'm' ? [0, 3, 7] : q === 'm7' ? [0, 3, 7, 10] : q === 'maj7' ? [0, 4, 7, 11] : q === 'sus' ? [0, 5, 7] : [0, 4, 7];
-  return { root, iv };
+  const [, r, acc, q, b, bacc] = /^([A-G])([#b]?)([^/]*)(?:\/([A-G])([#b]?))?$/.exec(name), root = pitch(r, acc), iv = CHORDS[q] || [0, 4, 7], low = b ? pitch(b, bacc) : root;
+  const up = iv.map(k => (root + k - low + 12) % 12).sort((x, y) => x - y);
+  return { root, iv, low, steps: { R: 0, O: 12, T: up.find(k => k > 2), F: up.reduce((x, y) => Math.abs(y - 7) < Math.abs(x - 7) ? y : x) } };
 }
 
 const cache = new Map();
@@ -195,7 +199,7 @@ export class Player {
   jobs() {
     const { bar, next, queue } = this, want = new Map();
     this.queue = [];
-    const bars = (this.def.intro ? this.def[this.def.intro].ch.length : 0) + this.def.form.length * 8;
+    const bars = (this.def.intro ? this.def[this.def.intro].ch.length : 0) + this.def.form.length * 16;     // twice round: the second time the partner instrument plays
     for (let i = 0; i < bars; i++) this.build();
     for (const n of this.queue) want.set(n.ins + n.m, n);
     Object.assign(this, { bar, next, queue });
@@ -232,52 +236,41 @@ export class Player {
     let S, i, loop = 0, name;
     if (this.bar < intro) { name = d.intro; S = d[name]; i = this.bar; }
     else { const k = this.bar - intro; loop = k / len | 0; name = d.form[(k % len) / 8 | 0]; S = d[name]; i = k % 8; }
-    const part = (this.bar - intro) % len / 8 | 0, ch = chord(S.ch[i]), q = this.queue;
+    const part = (this.bar - intro) % len / 8 | 0, ch = chord(S.ch[i]), q = this.queue, I = { ...d.ins, ...S.ins };
     const add = (pos, ins, m, l, vel, layer) => q.push({ t: t0 + pos * dur, ins, m, len: l * dur, vel, layer });
-    const tone = k => ch.iv[k % ch.iv.length] + 12 * (k / ch.iv.length | 0);
+    const tone = k => ch.iv[k % ch.iv.length] + 12 * (k / ch.iv.length | 0), on = (j, n) => j * beats % n === 0;   // on: this step is a beat
+    const line = (steps, fn) => steps.forEach((s, j) => { if (s === '.' || s === '-') return; let l = 1; while (steps[j + l] === '-') l++; fn(s, j, l, steps.length); });   // '.' rests, '-' holds the note before
 
     // pad: close voicing around middle C
-    for (const iv of ch.iv) add(0, d.ins.pad, 53 + (ch.root + iv - 5 + 24) % 12, .98, 1, 0);
-
-    // steps: '-' in the bass lane holds the note before
-    const bass = d.bass.split(' '), low = 36 + (ch.root + 8) % 12 - 8;
-    bass.forEach((s, j) => {
-      if (s === '.' || s === '-') return;
-      let n = 1; while (bass[j + n] === '-') n++;
-      add(j / bass.length, d.ins.bass, low + ({ R: 0, F: 7, O: 12, T: ch.iv[1] })[s], n / bass.length * .95, 1, 0);
-    });
+    line((S.pad || d.pad || 'x').split(' '), (s, j, l, n) => { for (const iv of ch.iv) add(j / n, I.pad, 53 + (ch.root + iv - 5 + 24) % 12, l / n * .98, on(j, n) ? 1 : .8, 0); });
+    line((S.bass || d.bass).split(' '), (s, j, l, n) => add(j / n, I.bass, 36 + (ch.low + 8) % 12 - 8 + ch.steps[s], l / n * .95, 1, 0));
 
     // riff: every second time round it starts half a bar later
-    const riff = d.riff.split(' '), shift = loop % 2 ? riff.length / 2 : 0;
+    const riff = (S.riff || d.riff).split(' '), shift = loop % 2 ? riff.length / 2 : 0;
     riff.forEach((_, j) => {
       const s = riff[(j + shift) % riff.length];
       if (s === '.') return;
       const sw = d.swing && j % 2 ? d.swing / riff.length : 0;
-      add(j / riff.length + sw, d.ins.riff, 60 + ch.root - (ch.root > 6 ? 12 : 0) + tone(+s), .9 / riff.length * 2, j % 4 ? .7 : .9, 2);
+      add(j / riff.length + sw, I.riff, 60 + ch.root - (ch.root > 6 ? 12 : 0) + tone(+s), .9 / riff.length * 2, on(j, riff.length) ? .9 : .7, 2);
     });
 
     // drums, with a fill at the end of every section
-    const fill = i === 7;
-    for (const [lanes, layer] of [[S.beat || d.beat, 1], [d.soft, 0]]) for (const lane in lanes) {
+    const turn = i === 7 && (S.turn || d.turn), fill = i === 7 && !turn;
+    for (const [lanes, layer] of [[S.beat || d.beat, 1], [S.soft || d.soft, 0], [turn || {}, 1]]) for (const lane in lanes) {
       const p = lanes[lane];
       for (let j = 0; j < p.length; j++) {
-        if (p[j] !== 'x') continue;
+        if (p[j] !== 'x' && p[j] !== 'o') continue;
         const sw = d.swing && j % 4 === 2 ? d.swing / p.length * 2 : 0;
-        add(j / p.length + sw, lane, 60, .1, j % 4 ? .75 : 1, layer);
+        add(j / p.length + sw, lane, 60, .1, (on(j, p.length) ? 1 : .75) * (p[j] === 'o' ? .5 : 1), layer);
       }
     }
-    if (fill) for (let j = 0; j < 4; j++) add(.75 + j / 16, (name === 'B' ? 'u' : loop % 2 ? 't' : 'd'), 60, .1, .5 + j * .16, 1);
-    if (i === 0 && part > 1) add(0, 'C', 60, .1, 1, 1);
+    if (fill) for (let j = 0; j < 4; j++) add(.75 + j / 16, (d.fill || 'dtu')[name === 'B' ? 2 : loop % 2], 60, .1, .5 + j * .16, 1);
+    if (i === 0 && part > 1) add(0, d.crash || 'C', 60, .1, 1, 1);
 
     // lead: the third section's partner instrument takes over every other time; the first round of A rests half
-    const notes = S.lead[i], alt = (loop + (part === 1 ? 1 : 0)) % 2 === 1;
+    const alt = (loop + (part === 1 ? 1 : 0)) % 2 === 1, voices = alt ? [I.alt, I.lead] : [I.lead, I.alt];
     const rest = name !== d.intro && loop % 2 === 1 && part === 0 && i < 4;
-    if (!rest) notes.forEach((n, j) => {
-      if (n === '.' || n === '-') return;
-      let l = 1; while (notes[j + l] === '-') l++;
-      const sw = d.swing && j % 2 ? d.swing / notes.length : 0;
-      add(j / notes.length + sw, alt ? d.ins.alt : d.ins.lead, midi(n), l / notes.length * .94, j % 2 ? .85 : 1, 3);
-    });
+    if (!rest) [S.lead, S.duo].forEach((v, k) => v && line(v[i], (s, j, l, n) => add(j / n + (d.swing && j % 2 ? d.swing / n : 0), voices[k], midi(s), l / n * .94, (on(j, n) ? 1 : .85) * (k ? .75 : 1), 3)));
 
     q.sort((a, b) => a.t - b.t);
     this.bar++; this.next = t0 + dur;
