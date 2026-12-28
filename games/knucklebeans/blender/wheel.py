@@ -144,6 +144,11 @@ sp = Model('spot'); sp.add(loft([R((0, .42, 0), .20, col=NV_D), R((0, .30, 0), .
 po = Model('pole'); po.add(tube([(0, 0, -.62), (0, 0, -3.3)], [.07, .09], 6, NV_L)); [po.add(tube([(0, 0, -2.6), (cos(k * 2.094) * .8, sin(k * 2.094) * .8, -3.5)], .06, 5, NV)) for k in range(3)]; po.build(ao=.3, ground=False)
 ca = Model('cannon'); ca.add(loft([R((0, 0, 0), .24, col=GD_D), R((0, 0, .12), .27, col=COR, turn=6), R((0, 0, .42), .30, col=CRE, zig=.05, turn=10), R((0, 0, .62), .33, col=COR, zig=.05, turn=10), R((0, 0, .86), .38, col=GD, turn=12), R((0, 0, 1.0), .42, turn=12), R((0, 0, .98), .34, col=NV_D, turn=12), R((0, 0, .5), .2, turn=12)], 10, COR, flat=True)); ca.build(ao=.5, ground=False)
 
+# ------------------------------------------------------------------ the star behind the sign that has won (tint 1 = main colour, 3 = dark)
+bu = Model('burst')
+def star(n, a, b, off=0): return [(sin((k + off) * pi / n) * (a if k % 2 == 0 else b), cos((k + off) * pi / n) * (a if k % 2 == 0 else b)) for k in range(2 * n)]
+bu.add(plate(star(14, 1.02, .74), .06, .03, C('#ffffff', zone=3), C('#ffffff', zone=3)).move(0, .10, 0)); bu.add(plate(star(14, .86, .62, .5), .08, .035, C('#ffffff', zone=1), C('#ffffff', 'soft', zone=1), bulge=.10).move(0, .03, 0)); bu.build(ao=.25, ground=False)
+
 # ------------------------------------------------------------------ the audience, seen from behind: small Carvings that throw their arms up (origin = their feet)
 D1, D2, D3, D4 = '#3a2a66', '#4d3580', '#2c2150', '#5f3f96'
 def fan(name, w_, h_, col, dark, head, *more):
@@ -151,7 +156,10 @@ def fan(name, w_, h_, col, dark, head, *more):
     for x in (-1, 1): m.add(tube([(x * w_ * .40, 0, h_ * .54), (x * w_ * .70, -.02, h_ * .76), (x * w_ * .62, -.05, h_ * 1.06)], [.075, .06, .05], 5, dark)); m.add(chunk((.22, .2, .24), 12, 5 + x, col, (x * w_ * .61, -.05, h_ * 1.14)))
     for x in more: m.add(x)
     m.build(ao=.5, vary=.06)
+# their sign: a bean with two eyes, on both sides
+SIGN = plate([(-.21, -.17), (.20, -.19), (.23, .16), (.10, .22), (-.22, .17)], .04, .015, '#cdbb98', '#8f7a62')
+for d in (-1, 1): SIGN + plate([(-.07, -.13), (.07, -.13), (.12, -.05), (.10, .06), (.06, .13), (-.05, .13), (-.10, .06), (-.12, -.05)], .02, .012, '#ff9d2e', '#d9701e').move(0, d * .028, .01); [SIGN + plate([(-.022, -.034), (.022, -.034), (.022, .034), (-.022, .034)], .012, .004, '#2a1a3a').move(x, d * .043, .045) for x in (-.04, .04)]
 fan('fan_a', .80, 1.25, D1, D3, join(chunk((.52, .46, .46), 14, 3, D2, (0, 0, .98)), *[spike((x, .02, 1.12), (x * 1.5, .06, 1.12 + h1), .09, 5, col=D4) for x, h1 in ((-.16, .30), (0, .44), (.16, .30))]))
 fan('fan_b', .66, 1.55, D2, D3, join(chunk((.44, .42, .56), 14, 7, D1, (0, 0, 1.24)), spike((-.14, 0, 1.40), (-.40, .04, 1.72), .08, 5, (-.10, 0, 0), col=D4), spike((.14, 0, 1.40), (.40, .04, 1.72), .08, 5, (.10, 0, 0), col=D4)))
-fan('fan_c', .98, 1.02, D3, '#231a42', join(chunk((.70, .54, .44), 16, 9, D1, (0, 0, .80)), *[crystal((x, .04, .94), (x * 1.25, .10, 1.18 + (.12 if x == 0 else 0)), .09, 5, .5, .5, D4) for x in (-.22, 0, .22)]), join(plate([(-.26, -.16), (.26, -.16), (.30, .20), (.12, .26), (-.30, .18)], .05, .02, '#d8c8a8', '#a08a70').rot(0, 8, 0).move(.62, -.12, 1.42), tube([(.60, -.06, .95), (.62, -.10, 1.34)], .03, 4, '#6e4030')))
+fan('fan_c', .98, 1.02, D3, '#231a42', join(chunk((.70, .54, .44), 16, 9, D1, (0, 0, .80)), *[crystal((x, .04, .94), (x * 1.25, .10, 1.18 + (.12 if x == 0 else 0)), .09, 5, .5, .5, D4) for x in (-.22, 0, .22)]), join(SIGN.rot(0, 8, 0).move(.62, -.12, 1.40), tube([(.60, -.06, .95), (.62, -.10, 1.34)], .03, 4, '#6e4030')))
 export('wheel')

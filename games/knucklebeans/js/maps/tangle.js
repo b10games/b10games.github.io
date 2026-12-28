@@ -15,12 +15,12 @@ export default {
   bridges: [{ bow: 4, half: 3.2 }, { bow: -4, half: 3.2 }, { bow: 4, half: 3.2 }],
   moods: {
     puffcap:    { sun: [-.70, .52, .42], sunCol: '#ffe3b0', sunPow: 2.6, top: '#3aa6a8', mid: '#8fdcc4', low: '#fff0cf', ground: '#7fb890', fog: '#c4ead6', fogNear: 45, fogFar: 330, amb: 1.0, rim: '#fff0c4', rimPow: .35, exposure: .97 },
-    lantern:    { sun: [.45, .62, -.55], sunCol: '#a8dcff', sunPow: 1.9, top: '#071530', mid: '#0f3a58', low: '#2f8a86', ground: '#2c5a6a', fog: '#1a4a60', fogNear: 32, fogFar: 260, amb: 1.0, rim: '#8fe6ff', rimPow: .6, exposure: 1.12 },
-    thornwater: { sun: [.40, .80, .42], sunCol: '#fff2c4', sunPow: 2.9, top: '#1e9ab4', mid: '#79d8cc', low: '#f8f6c4', ground: '#a8c48a', fog: '#d4efd4', fogNear: 60, fogFar: 440, amb: 1.0, rim: '#fff6d0', rimPow: .3, exposure: .94 },
-    heartwood:  { sun: [-.62, .34, -.55], sunCol: '#ffb870', sunPow: 2.9, top: '#4a2a7a', mid: '#d9607a', low: '#ffc070', ground: '#c08a70', fog: '#f0a07c', fogNear: 70, fogFar: 480, amb: 1.0, rim: '#ffd08a', rimPow: .55, exposure: 1.0 },
+    lantern:    { sun: [.45, .62, -.55], sunCol: '#9fd6ff', sunPow: 1.5, top: '#071530', mid: '#0f3a58', low: '#2f8a86', ground: '#1f4658', fog: '#164459', fogNear: 30, fogFar: 240, amb: .95, rim: '#8fe6ff', rimPow: .55, exposure: 1.08 },
+    thornwater: { sun: [.40, .80, .42], sunCol: '#fff4d6', sunPow: 2.9, top: '#1e94b8', mid: '#79d4d4', low: '#f8f6d8', ground: '#9cbc94', fog: '#d4efe0', fogNear: 60, fogFar: 440, amb: 1.0, rim: '#fff6d0', rimPow: .3, exposure: .94 },
+    heartwood:  { sun: [-.62, .34, -.55], sunCol: '#ffc48a', sunPow: 3.1, top: '#3f2a80', mid: '#c95a8a', low: '#ffc07a', ground: '#8a6488', fog: '#e89a8c', fogNear: 70, fogFar: 480, amb: 1.0, rim: '#ffd08a', rimPow: .55, exposure: 1.0 },
   },
   sky: {
-    figure: { file: 'far_motherthorn', eyes: '#c8ff5a', far: [60, 30, -900], lift: 14, size: 4, turn: 0, mount: 'worldtree', until: 1.75, solid: 5 }, far: 'far_tangle',
+    figure: { file: 'far_motherthorn', eyes: '#c8ff5a', far: [300, 60, -900], lift: 14, size: 4, turn: 0, mount: 'worldtree', until: 1.75, solid: 5 }, far: 'far_tangle',
     sea: [[.52, .66, .60], [.16, .30, .38], [.62, .74, .66], [.86, .60, .52]], clouds: [.34, .55, .40, .30], stars: [0, .8, 0, .35], aurora: [0, .25, 0, 0], birds: { until: 2.7, colors: ['#fff3dc', '#8fd8c4'] },
     air: [{ c: ['#dfffe6', '#ffe9b0'], s: .045, v: [.25, .30, .15], w: 1.3, k: 1.3, shape: 'spark' }, { c: ['#ffd27a', '#c8ff7a'], s: .055, v: [.15, .12, .1], w: 2.2, k: 3.2, shape: 'spark', blink: 1.6, own: 1 }, { c: ['#ff8fc4', '#fff0a8'], s: .085, v: [.9, -.55, .4], w: 1.1, k: .95 }, { c: ['#ff9a4d', '#ffd05a'], s: .12, v: [1.6, -.8, .7], w: 1.2, k: 1.0 }],
   },

@@ -4,12 +4,12 @@ import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(
 from kb import *
 import kb
 
-PL0, PL1, PL2, PL3, CREAM, CREAM_D = '#38203f', '#5b2f66', '#84488a', '#c791c2', '#f4e7c6', '#d8bd92'
+PL0, PL1, PL2, PL3, CREAM, CREAM_D = '#432650', '#6b3a7b', '#9a569f', '#d79fd0', '#f4e7c6', '#d8bd92'
 TE0, TE1, TE2, LIME, LIME_L = '#12423f', '#1d655a', '#38966f', '#a6d94c', '#dcf58a'
 MA0, MA1, MA2, MA3 = '#7d1a55', '#d92f7c', '#ff5fa8', '#ffb3d6'
 YE0, YE1, YE2, YE3 = '#b8741c', '#eeaa2a', '#ffd84a', '#fff3b0'
-VI0, VI1, VI2, VI3, SKIN = '#2c2c80', '#5558de', '#8a8aff', '#d9d8ff', '#e9e4ff'
-BARK0, BARK1, BARK2, MOUTH = '#4a3040', '#755257', '#a88579', '#45133d'
+VI0, VI1, VI2, VI3, SKIN = '#2c2c80', '#5558de', '#8a8aff', '#d9d8ff', '#fbf6ff'
+BARK0, BARK1, BARK2, MOUTH = '#3d2a47', '#694c6c', '#96798f', '#45133d'
 EYE, SEED, SEED_L = C('#e8ff6a', 'glow'), C('#ffcf3a', 'glow'), C('#fff2a0', 'glow')
 
 
@@ -49,8 +49,8 @@ def round_y(rings, n, col, lo=1, hi=1, start=0, **k):
 SEG, NECK, THIGH, SHIN = .84, 6, 1.45, 2.45
 HOME = dict(bi=V((0, -8, 0)), sp=V((8, 0, 0)), si=V((-8, 0, 0)))          # where the necks stand in the rest pose
 FACE = dict(bi=dict(u=(0, .22, .08), j=(0, .22, 0), t=(0, -.1, .04), m=(0, .1, .15), bL=(.5, -.95, .74), bR=(-.5, -.95, .74), e=(0, -1.0, .62)),
-            sp=dict(p=(0, .05, 0), t=(0, -.1, 0), c=(0, -.35, -.18), e=(0, -.5, .62), l=(0, -.5, 1.0)),
-            si=dict(r=(0, 0, .28), m=(0, -.46, .64), e=(0, -.46, 1.04), l=(0, -.46, 1.10), q=(0, .1, 1.75)))
+            sp=dict(p=(0, .05, 0), t=(0, -.1, 0), c=(0, -.35, -.18), e=(0, -.6, .90), l=(0, -.6, 1.30)),
+            si=dict(r=(0, 0, .28), m=(0, -.70, .66), e=(0, -.70, 1.10), l=(0, -.70, 1.17), q=(0, .1, 1.75)))
 UP = dict(bi_t='bi_j', bi_bL='bi_u', bi_bR='bi_u', bi_e='bi_u')
 SCALE, LEAF = [30, 90, 150, 210, 270, 330], [52, 131, 222, 308]
 def ring_at(deg, r, z): return V((sin(rad(deg)) * r, -cos(rad(deg)) * r, z))
@@ -116,32 +116,34 @@ def spit():
         bent = i == 1; path = [(.3, -.04), (.80, -.24), (1.10, -.66), (1.02, -1.12)] if bent else [(.3, -.04), (.82, -.16), (1.24, -.12), (1.56 - .1 * (i % 2), .12)]
         put(star(i * 60 + (6 if i in (2, 5) else -2), path, [.24, .46, .38, 0], YE2, back=YE1, tip=YE3, at=2, zig=.08, cup=.2, rib=.03), 'p')
     # the trumpet: outside, frill, and the dark inside
-    t = loft([R((0, 0, z), r, col=c, zig=q, shape=s) for z, r, c, q, s in ((0, .54, YE1, 0, None), (.46, .42, None, 0, None), (.88, .47, None, 0, None), (1.14, .64, YE3, .05, None), (1.40, 1.0, YE1, 0, [1, .84]), (1.30, .72, YE0, 0, None), (.95, .40, MOUTH, 0, None), (.55, .2, None, 0, None))], 12, YE1, flat=True, start=0)
-    put(t.rot(90, 0, 0).jitter(.02, 3), 't')
+    t = loft([R((0, 0, z), r, col=c, zig=q, shape=s) for z, r, c, q, s in ((0, .50, YE1, 0, None), (.42, .36, None, 0, None), (.80, .38, None, 0, None), (1.02, .52, YE3, .05, None), (1.24, .82, YE1, 0, [1, .84]), (1.15, .60, YE0, 0, None), (.84, .34, MOUTH, 0, None), (.50, .16, None, 0, None))], 12, YE1, flat=True, start=0)
+    put(t.rot(90, 0, 0).jitter(.02, 3).rot(9, 0, 0).move(0, 0, -.12), 't')
     def ball(r, k=1): return round_y([(-.1, r * .8, r * .9), (.16, r, r * 1.14), (.30, r * .62, r * .72)], 8, BONE, start=.5).scale(k)
-    for x, z, r, px in ((.42, .70, .36, -.13), (-.40, .60, .27, .10)):
-        at = V((x, -.42, z)); put(ball(r).paint(YE0, lambda c, n: n.y > -.1).move(at), 'e'); put(hull([V((px + a * r * .36, y, b * r * .5 - .02)) for a, b in ((-1, 0), (0, -1), (1, 0), (0, 1)) for y in (-.28, -.34)], PL0).move(at), 'e')
+    for x, z, r, px in ((.40, .96, .42, -.15), (-.42, .84, .31, .12)):
+        at = V((x, -.52, z)); put(ball(r).paint(YE0, lambda c, n: n.y > -.1).move(at), 'e'); put(hull([V((px + a * r * .36, y, b * r * .5 - .02)) for a, b in ((-1, 0), (0, -1), (1, 0), (0, 1)) for y in (-.28, -.34)], PL0).move(at), 'e')
         put(ball(r, 1.13).cut((0, 0, r * .10), (.25 if x > 0 else -.3, 0, 1), keep='pos').paint(YE1).paint(YE0, lambda c, n: n.z < -.5).move(at), 'l'); put(ball(r, 1.12).cut((0, 0, -r * .50), (0, 0, 1), keep='neg').paint(PL3).move(at), None)
-    put(chunk((.56, .56, .52), 18, 5, YE3, (.62, -.46, -.26), .2).paint(YE2, lambda c, n: n.z < -.2), 'c', True)
+    put(chunk((.56, .56, .52), 18, 5, YE3, (.60, -.46, -.30), .2).paint(YE2, lambda c, n: n.z < -.2), 'c', True)
 
 
 # ------------------------------------------------------------------ SING: the diva
 def sing():
     put = on('si')
     put(loft([R((0, 0, -.12), .17), R((0, 0, .2), .19), R((0, .0, .5), .16)], 7, TE1), None)
-    put(loft([R((0, .0, .36), .13, .12), R((0, -.02, .5), .32, .30), R((0, -.02, .78), .52, .46), R((0, .02, 1.12), .57, .52), R((0, .06, 1.45), .46, .46), R((0, .1, 1.72), .2, .2)], 10, SKIN, start=0).map(lambda p: V((p.x, max(p.y, -.40 - .10 * (1 - abs(p.x))), p.z))).patch((.33, -.4, .80), (.35, -1, 0), [(-.12, 0), (0, .07), (.13, .02), (.02, -.08)], '#ffb8e0').patch((-.33, -.4, .80), (-.35, -1, 0), [(-.13, .02), (0, .07), (.12, 0), (-.02, -.08)], '#ffb8e0'), None)
+    putf = lambda p, *q: put(p.scale(1.12, 1.12, 1.12, about=(0, 0, .4)).move(0, -.17, .02), *q)
+    putf(loft([R((0, .0, .36), .13, .12), R((0, -.02, .5), .32, .30), R((0, -.02, .78), .52, .46), R((0, .02, 1.12), .57, .52), R((0, .06, 1.45), .46, .46), R((0, .1, 1.72), .2, .2)], 10, SKIN, start=0).map(lambda p: V((p.x, max(p.y, -.40 - .10 * (1 - abs(p.x))), p.z))).patch((.33, -.4, .80), (.35, -1, 0), [(-.12, 0), (0, .07), (.13, .02), (.02, -.08)], '#ff9ed6').patch((-.33, -.4, .80), (-.35, -1, 0), [(-.13, .02), (0, .07), (.12, 0), (-.02, -.08)], '#ff9ed6'), None)
+    putf(hull([(-.07, -.40, .80), (.07, -.40, .80), (0, -.62, .82), (0, -.44, 1.06), (.05, -.36, .74), (-.05, -.36, .74)], '#e4d6ff'), None)
     dia = lambda a, b, t, c: plate([(-a, 0), (0, -b), (a, 0), (0, b)], t, .015, c)
-    put(dia(.19, .17, .08, C('#8dfff0', 'glow')).rot(0, 0, 12).move((.235, -.47, 1.04)), 'e', True); put(dia(.07, .11, .13, VI0).rot(0, 0, 12).move((.225, -.475, 1.04)), 'e', True)
-    lid = plate([(-.21, .02), (-.12, -.10), (.02, -.14), (.17, -.08), (.23, .04), (.12, .15), (-.10, .16)], .12, .03, VI2).rot(0, 0, 12).move((.235, -.48, 1.05)); put(lid, 'l', True)
-    put(join(*[spike((x, 0, z), (x2, -.05, z2), .035, 3, col=VI0, segs=2, full=.4) for x, z, x2, z2 in ((-.16, -.07, -.21, -.20), (0, -.13, .0, -.29), (.12, -.10, .20, -.27), (.19, -.03, .38, -.17))], plate([(-.24, -.01), (-.13, -.12), (.02, -.165), (.18, -.10), (.26, .04), (.17, -.03), (.02, -.08), (-.12, -.045)], .15, .01, VI0)).rot(0, 0, 12).move((.235, -.48, 1.05)), 'l', True)
-    put(spike((.10, -.50, 1.24), (.44, -.36, 1.33), .035, 4, bend=(0, -.02, .10), segs=3, col=VI0, full=1.4), None, True)
-    lips = ring(.115, .05, 8, 4, '#c23fc6').scale(1, .92, 1).rot(90, 0, 0) + hull([V((cos(rad(i * 45)) * .12, y, sin(rad(i * 45)) * .11)) for i in range(8) for y in (0, .05)], MOUTH); put(lips.move((0, -.52, .64)), 'm')
-    put(dia(.035, .045, .05, VI0).move((.24, -.45, .58)), None)
+    putf(dia(.19, .17, .08, C('#8dfff0', 'glow')).rot(0, 0, 12).move((.235, -.47, 1.04)), 'e', True); putf(dia(.07, .11, .13, VI0).rot(0, 0, 12).move((.225, -.475, 1.04)), 'e', True)
+    lid = plate([(-.21, .02), (-.12, -.10), (.02, -.14), (.17, -.08), (.23, .04), (.12, .15), (-.10, .16)], .12, .03, VI2).rot(0, 0, 12).move((.235, -.48, 1.05)); putf(lid, 'l', True)
+    putf(join(*[spike((x, 0, z), (x2, -.05, z2), .035, 3, col=VI0, segs=2, full=.4) for x, z, x2, z2 in ((-.16, -.07, -.21, -.20), (0, -.13, .0, -.29), (.12, -.10, .20, -.27), (.19, -.03, .38, -.17))], plate([(-.24, -.01), (-.13, -.12), (.02, -.165), (.18, -.10), (.26, .04), (.17, -.03), (.02, -.08), (-.12, -.045)], .15, .01, VI0)).rot(0, 0, 12).move((.235, -.48, 1.05)), 'l', True)
+    putf(spike((.10, -.50, 1.24), (.44, -.36, 1.33), .035, 4, bend=(0, -.02, .10), segs=3, col=VI0, full=1.4), None, True)
+    lips = ring(.13, .06, 8, 4, '#c23fc6').scale(1, .92, 1).rot(90, 0, 0) + hull([V((cos(rad(i * 45)) * .12, y, sin(rad(i * 45)) * .11)) for i in range(8) for y in (0, .05)], MOUTH); putf(lips.move((0, -.52, .64)), 'm')
+    putf(dia(.035, .045, .05, VI0).move((.24, -.45, .58)), None)
     # the bell: her hat and her hair
     def lobe(deg, path, w, at=4, k=1): return petal([(0, -r, z) for r, z in path], w, VI0, front=(0, 1, -.2), back=[VI1, VI2, VI2, VI1], tip=VI3, at=at, zig=.08, cup=.40, t=.07, rib=.03).rot(0, 0, deg)
     for i, w in enumerate((100, -97, 155, -152)): k = 1 + .06 * (i % 2); put(lobe(w, [(.08, 1.84), (.50, 1.76), (.92, 1.42), (1.08, .94), (1.22 * k, .52), (1.68 * k, .30 + .05 * i)], [.10, .40, .62, .62, .44, 0]), None)
-    for w, z in ((49, .84), (-52, .96)): put(lobe(w, [(.08, 1.84), (.52, 1.76), (.90, 1.46), (1.06, 1.12), (1.46, z)], [.10, .34, .46, .36, 0], 3), None)
-    put(petal([(0, -.05, 1.86), (0, -.42, 1.76), (0, -.66, 1.50), (0, -.60, 1.26)], [.12, .24, .20, 0], VI1, front=(0, 1, 0), back=[VI2, VI1, VI1, VI2], cup=.3), None)
+    for w, z in ((60, .86), (-62, .98)): put(lobe(w, [(.08, 1.90), (.56, 1.84), (.98, 1.52), (1.14, 1.14), (1.54, z)], [.10, .34, .44, .36, 0], 3), None)
+    put(petal([(0, -.05, 1.90), (0, -.46, 1.90), (0, -.82, 1.68), (0, -.84, 1.46)], [.12, .30, .24, 0], VI1, front=(0, 1, 0), back=[VI2, VI1, VI1, VI2], cup=.3), None)
     put(loft([R((0, .02, 1.74), .24), R((0, .06, 1.96), .16), R((.03, .16, 2.18), .08), R((.12, .20, 2.36), .05), R((.26, .14, 2.40), .035), R((.32, .06, 2.30), 0)], 6, TE1), 'q')
     for s, h in ((1, 0), (-1, .14)):
         pts = [(s * .1, .05, 1.86), (s * .34, -.05, 2.22 + h), (s * .72, -.22, 2.34 + h), (s * 1.02, -.36, 2.14 + h)]; put(tube(pts, [.045, .035, .03, .025], 4, VI2), 'q'); put(crystal(V(pts[-1]) + V((0, 0, .06)), V(pts[-1]) + V((s * .05, -.03, -.26)), .10, 5, .6, .3, C('#9ff6ff', 'glow')), 'q')
@@ -177,7 +179,7 @@ def bulb():
     m.add(loft([R((0, 0, 1.98), .30), R((0, 0, 2.2), .56), R((0, 0, 2.44), .50), R((0, 0, 2.56), .2)], 8, TE1, jit=.03), 'bulb')
     # the heart: a seed in the shape of a heart
     half = lambda s: hull([V((s * x, y, z)) for x, z, d in ((-.04, 0, .06), (.30, .34, .16), (.46, .70, .20), (.40, .98, .16), (.22, 1.08, .12), (-.06, .86, .14), (-.06, .4, .2)) for y in (-d, d)] + [V((s * .2, -.32, .66)), V((s * .2, .32, .66))], SEED)
-    m.add((half(1) + half(-1)).paint(SEED_L, lambda c, n: n.z > .35).move((0, 0, .72)), 'heart')
+    m.add((half(1) + half(-1)).paint(SEED_L, lambda c, n: n.z > .35).scale(1.3).move((0, 0, .66)), 'heart')
     IN = ([.56, 1.20, 1.50, 1.30, .86, .74, .98], [.05, .32, .92, 1.56, 2.12, 2.56, 2.98], [.36, .74, .94, .76, .46, .26, 0]); OUT = ([.60, 1.42, 1.78, 1.58, 1.34, 1.52], [.0, .26, .84, 1.42, 1.84, 2.22], [.40, .88, 1.08, .82, .42, 0])
     for i, w in enumerate(SCALE):
         r, z, hw = OUT if i % 2 else IN; k = 1 + .05 * math.sin(i * 2.4); torn = i == 5

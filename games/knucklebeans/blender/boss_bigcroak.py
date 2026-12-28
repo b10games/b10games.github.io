@@ -6,9 +6,9 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from foe_kit_a import *
 
 SK, SK_L, SK_D, SK_K = C('#2f9a84', 'satin'), C('#57c79a', 'satin'), C('#1f7078', 'satin'), '#17475e'
-LIP, CREAM, CREAM_D, PALE = C('#a9efc2', 'satin'), '#fff0d6', '#efcf9f', '#d8ffd2'
+LIP, CREAM, CREAM_D, PALE, PEACH = C('#a9efc2', 'satin'), '#fff0d6', '#efcf9f', C('#ffdca6', 'satin'), C('#ffb08e', 'satin')
 CO, CO_L, CO_D, VI, VI_L, VI_D = C('#ff7f6a', 'satin'), '#ffb08a', '#cf4a55', C('#8f63d8', 'satin'), '#c9adfa', '#573a9a'
-AMB, AMB_D, WINE, WINE_D, TG, TG_L = C('#ffb62e', 'soft'), '#e07a1f', '#7a1f45', '#451029', C('#ff6f8d', 'satin'), C('#ffa3b4', 'satin')
+AMB, WINE, WINE_D, TG, TG_L = C('#e39a2a', 'soft'), '#7a1f45', '#451029', C('#ff6f8d', 'satin'), C('#ffa3b4', 'satin')
 LEAF, LEAF_L = '#8fc94a', '#c4e86a'
 WOOD1, WOOD2, WARM, MINT, BONEC = '#a8744a', '#5a4038', C('#ffd27a', 'glow'), C('#9dffcf', 'glow'), '#fff6df'
 T = (0, 0, 0)
@@ -87,13 +87,13 @@ def tuft(at, n, h, seed=1, cols=(LEAF, LEAF_L), lean=.55):
 
 m = Model('bigcroak')
 # ------------------------------------------------------------------ the trunk
-trunk = shell([(.0, .55, 1.85, 1.55, 7, 0, 2.3), (.55, .50, 2.66, 2.20, 9, .3, 2.5), (1.35, .58, 2.72, 2.28, 9, .05, 2.3), (2.15, .80, 2.34, 1.96, 8, .5, 2.3), (2.90, 1.05, 1.70, 1.46, 7, .2, 2.2), (3.36, 1.18, .85, .75, 5, 0, 2)], SK, 4, .07)
+trunk = shell([(.0, .55, 1.85, 1.55, 7, 0, 2.3), (.55, .62, 2.66, 2.08, 9, .3, 2.5), (1.35, 1.02, 2.70, 1.84, 9, .05, 2.3), (2.15, 1.08, 2.32, 1.68, 8, .5, 2.3), (2.90, 1.05, 1.70, 1.46, 7, .2, 2.2), (3.36, 1.18, .85, .75, 5, 0, 2)], SK, 4, .07)
 trunk.zigzag((0, .85, 2.10), (0, .16, 1), 2.4, .30, 8, above=SK_D, turn=.2)
 for d, o in (((1, .25, .0), [(-.75, .42), (-.30, .18), (.05, .46), (.40, .12), (.95, .30), (.55, -.12), (.70, -.50), (.15, -.22), (-.25, -.52), (-.40, -.10)]), ((-1, .25, .0), [(-.95, .30), (-.40, .12), (-.05, .46), (.30, .18), (.75, .42), (.40, -.10), (.25, -.52), (-.15, -.22), (-.70, -.50), (-.55, -.12)]), ((.55, 1, -.05), [(-.5, .5), (0, .2), (.5, .45), (.35, 0), (.6, -.45), (.05, -.2), (-.45, -.5), (-.3, 0)]), ((-.6, 1, -.1), [(-.55, .4), (-.1, .22), (.35, .5), (.32, .02), (.5, -.4), (0, -.22), (-.5, -.45), (-.32, -.02)])):
     d = V(d); trunk.patch(V((0, .6, 1.25)) + V((d.x * 2.5, d.y * 1.6, d.z)), d, o, SK_D, depth=1.2)
-m.add(clean(trunk), 'mass')
-belly = shell([(.0, -.40, 1.75, 1.35, 8, .5, 2.4), (.45, -.50, 2.24, 1.90, 9, 0, 2.4), (1.0, -.45, 2.18, 1.82, 9, .5, 2.3), (1.5, -.35, 1.60, 1.35, 7, .2, 2.2)], CREAM, 9, .06)
-belly.zigzag((0, -1.10, .80), (0, -1, 0), 1.85, .24, 8, below=SK, turn=.1); belly.patch((0, -2.36, .50), (0, -1, .1), [(-.09, -.16), (0, -.05), (.10, -.15), (.05, 0), (.13, .13), (0, .06), (-.12, .15), (-.05, 0)], CREAM_D, depth=.7); m.add(clean(belly), 'belly')
+trunk.paint(WINE_D, lambda c, n: c.y < .1 and .95 < c.z < 2.9 and n.y < -.35); m.add(clean(trunk), 'mass')
+belly = shell([(.0, -.40, 1.75, 1.35, 8, .5, 2.4), (.45, -.50, 2.24, 1.90, 9, 0, 2.4), (.88, -.42, 2.10, 1.66, 9, .5, 2.3), (1.12, -.2, 1.50, 1.10, 7, .2, 2.2)], CREAM, 9, .06)
+belly.zigzag((0, -1.10, .80), (0, -1, 0), 1.85, .24, 8, below=SK, turn=.1); belly.patch((0, -2.36, .50), (0, -1, .1), [(-.09, -.16), (0, -.05), (.10, -.15), (.05, 0), (.13, .13), (0, .06), (-.12, .15), (-.05, 0)], CREAM_D, depth=.7); belly.paint(WINE_D, lambda c, n: n.z > .5 and c.z > .85); m.add(clean(belly), 'belly')
 
 # ------------------------------------------------------------------ the head: a big blunt wedge, thick lips all around, an open mouth inside
 def on(pts, d=0): return [(x, y, mz(y, d)) for x, y in pts]
@@ -114,8 +114,7 @@ jaw.inset(lambda c, n: n.z > .8 and abs(c.x) < .5, .38, -.52, WINE); jaw.paint(C
 jaw.zigzag((0, -1.0, 1.50), (0, .275, .96), 2.4, .13, 10, above=SK_L, where=lambda c: math.hypot(c.x / 2.3, (c.y + .2) / 2.2) > .78); m.add(clean(jaw), 'jaw')
 m.add(lips([.05, .15, .17, .16, .15, .15], SK_L, 1.0, -.13), 'jaw')
 y = -2.30; m.add(hull([(1.16, y, mz(y) - .1), (1.50, y + .14, mz(y) - .1), (1.20, y + .2, mz(y) - .1), (1.18, y - .16, mz(y) + .30), (1.46, y - .02, mz(y) + .42), (1.30, y + .10, mz(y) + .36), (1.52, y - .06, mz(y)), (1.24, y - .16, mz(y))], BONEC), 'jaw')
-throat = shell([(1.05, .35, 1.9, .7, 7, 0, 2), (1.5, .30, 2.2, .75, 8, .5, 2), (2.2, .35, 1.8, .7, 7, 0, 2)], WINE_D, 2); m.add(throat, 'mass')
-m.add(shell([(.42, -1.72, .70, .42, 6, 0, 2), (.66, -1.80, 1.22, .62, 8, .5, 2.2), (.98, -1.72, 1.36, .70, 8, 0, 2.2), (1.30, -1.45, 1.10, .60, 7, .5, 2)], PALE, 6, .04), 'sac')
+m.add(shell([(.42, -1.72, .70, .42, 6, 0, 2), (.66, -1.80, 1.22, .62, 8, .5, 2.2), (.98, -1.72, 1.36, .70, 8, 0, 2.2), (1.30, -1.45, 1.10, .60, 7, .5, 2)], PALE, 6, .04).zigzag((0, -1.75, .84), (0, 0, 1), 1.4, .07, 9, below=PEACH), 'sac')
 
 # the tongue: thick and flat, its tip is a paddle
 def tgw(co): u = max(0, min(7, (TG0.y - co.y) / -TGD.y)); i = min(6, int(u)); k = u - i; return {f'tg{i}': 1 - k, f'tg{i + 1}': k}
@@ -127,14 +126,16 @@ ex, ey, ez = EYE
 m.both(shell([(ez - 1.0, ey + .15, 1.12, 1.15, 7, 0, 2.2), (ez - .62, ey + .10, 1.02, 1.04, 7, .5, 2.1), (ez - .34, ey + .14, .84, .84, 7, 0, 2)], SK, 12, .04).move(ex - .04, 0, 0), 'eyeL')
 m.both(ball(EYE, .80, 9, AMB, 3), 'eyeL')
 look = V((.24, -1, .0)).normalized()
-def on_eye(part, bone, d): part.rot(0, 0, math.degrees(math.atan2(look.x, -look.y))).move(V(EYE) + look * d); m.both(part, bone)
-on_eye(tile([(-.44, -.04), (-.30, -.20), (.30, -.20), (.44, -.04), (.34, .15), (-.34, .15)], .05, .03, INK), 'pupL', .77); on_eye(tile([(-.24, .02), (-.08, -.02), (-.05, .09), (-.21, .10)], 0, 0, C('#fff6d8', 'soft')), 'pupL', .83)
-TILT = 9; lid = ball(EYE, .90, 9, SK_D, 5); lid.cut(EYE, (0, -sin(rad(TILT)), -cos(rad(TILT))), keep='neg'); lid.bm.normal_update(); lid.paint(SK_K, lambda c, n: n.z < -.5); m.both(lid, 'lidL')
-m.both(loft([R((ex + sin(a) * .92, ey - cos(a) * .92 * cos(rad(TILT)), ez + cos(a) * .92 * sin(rad(TILT)) + .04), k * .8, k) for a, k in ((rad(d), q) for d, q in ((-112, .05), (-76, .14), (-30, .20), (18, .21), (62, .17), (108, .05)))], 5, LIP, side=(0, 0, 1)), 'lidL')
+def on_eye(x0, x1, zs, R, col):
+    """a piece of the pupil that lies on the ball: from x0 to x1, zs = (low, high) at both ends"""
+    p = tile([(x0, zs[0]), (x1, zs[2]), (x1, zs[3]), (x0, zs[1])], .06, .015, col); p.map(lambda v: V((v.x, -math.sqrt(R * R - v.x * v.x - v.z * v.z) + (.05 if v.y > .02 else 0), v.z))); m.both(p.rot(0, 0, math.degrees(math.atan2(look.x, -look.y))).move(V(EYE)), 'pupL')
+on_eye(-.46, -.20, (-.05, .06, -.24, .20), .83, INK); on_eye(-.20, .20, (-.24, .20, -.24, .20), .83, INK); on_eye(.20, .46, (-.24, .20, -.05, .06), .83, INK); on_eye(-.24, -.06, (.0, .09, -.02, .10), .855, C('#fff6d8', 'soft'))
+TILT = 9; lid = ball(EYE, .95, 9, SK_D, 5); lid.cut(EYE, (0, -sin(rad(TILT)), -cos(rad(TILT))), keep='neg'); lid.bm.normal_update(); lid.paint(SK_K, lambda c, n: n.z < -.5); m.both(lid, 'lidL')
+m.both(loft([R((ex + sin(a) * .96, ey - cos(a) * .96 * cos(rad(TILT)), ez + cos(a) * .96 * sin(rad(TILT)) + .04), k * .8, k) for a, k in ((rad(d), q) for d, q in ((-112, .05), (-76, .14), (-30, .20), (18, .21), (62, .17), (108, .05)))], 5, LIP, side=(0, 0, 1)), 'lidL')
 
 # ------------------------------------------------------------------ arms and hands
 def limb(path, rs, n, col, seed, squash=1, jit=.05): return loft([R(p, r, r * squash, turn=11 * i) for i, (p, r) in enumerate(zip(path, rs))], n, col, jit=jit, seed=seed)
-arm = limb([(1.66, -.20, 1.95), (2.14, -.56, 1.74), (2.72, -.92, 1.42), (3.10, -1.14, 1.16)], [.56, .74, .66, .34], 6, SK, 3); arm.zigzag((2.36, -.70, 1.62), (.80, -.48, -.42), .72, .15, 5, above=SK_D); m.both(clean(arm), 'armL')
+arm = limb([(1.66, -.20, 1.95), (2.14, -.56, 1.74), (2.72, -.92, 1.42), (3.10, -1.14, 1.16)], [.56, .74, .66, .34], 6, SK, 3); arm.zigzag((2.36, -.70, 1.62), (.80, -.48, -.42), .72, .15, 5, above=SK_D); arm.paint(WINE_D, lambda c, n: c.x < 2.0 and n.x < .15 and c.z > 1.45); m.both(clean(arm), 'armL')
 fore = limb([(3.16, -.98, 1.34), (2.94, -1.36, 1.02), (2.54, -1.80, .70), (2.20, -2.18, .44), (2.12, -2.28, .36)], [.30, .54, .50, .42, .2], 6, SK_D, 5); fore.zigzag((2.62, -1.72, .76), (-.62, -.66, -.46), .52, .15, 5, above=SK_L); m.both(clean(fore), 'foreL')
 m.both(hull([(1.62, -2.10, .04), (2.62, -2.02, .04), (2.76, -2.56, .02), (2.20, -2.90, .02), (1.58, -2.72, .02), (1.88, -2.02, .60), (2.42, -1.98, .58), (2.56, -2.44, .44), (1.80, -2.56, .46)], SK_L), 'handL')
 def digit(b, a, L, w, h, bone):
@@ -232,7 +233,7 @@ if __name__ == '__main__':
     # ---- everyday life
     A('idle', 3.6, [(t, D(sac=.72 + .16 * (i % 2))) for i, t in enumerate([.0, .16, .32, .48, .64, 1.5, 1.66, 1.82, 1.98, 2.14])] + [(1.7, D(sq=.955, hd=2)), (.9, D(pup=(0, 0))), (1.1, D(pup=(16, 4))), (2.2, D(pup=(16, 4))), (2.4, D(pup=(-12, 2))), (3.2, D(pup=(-12, 2)))]
       + [(2.5, D(lid=LAZY)), (2.72, D(lid=(62, 30))), (2.95, D(lid=(62, 34))), (3.25, D(lid=LAZY))], loop=True)
-    W = 2.3; k = dict(duty=.62, lift=.36)
+    W = 2.6; k = dict(duty=.62, lift=.36, toe=5, heel=4)
     A('move', 1.0, [(0, D(l=(.10, 0, .30), r=(0, -4.5, 5), m=(0, 3, 0), sq=.97, hd=(2, -2, -4))), (.25, D(l=(0, 0, .42), sq=1.04)), (.5, D(l=(-.10, 0, .30), r=(0, 4.5, -5), m=(0, -3, 0), sq=.97, hd=(2, 2, 4))), (.75, D(l=(0, 0, .42), sq=1.04))], loop=True, first=D(lid=(8, 0), jaw=2),
       feet={'footL': stride(W, 1, side=.0, phase=.55, **k), 'handR': stride(W, 1, phase=.62, **k), 'footR': stride(W, 1, phase=.05, **k), 'handL': stride(W, 1, phase=.12, **k)})
     r = [(t * .3, D(m=(5 * cos(t * pi / 3), 6 * sin(t * pi / 3), 0), hd=(-9 + 5 * cos(t * pi / 3 + 1), 7 * sin(t * pi / 3 + 1), 0), pup=(20 * cos(t * pi / 1.5), 16 * sin(t * pi / 1.5)))) for t in range(6)]
@@ -260,7 +261,7 @@ if __name__ == '__main__':
     for t in (.55, 1.45, 2.35): hh += [(t, T), (t + .15, (.3, .5, .4, 30, 0, 0, .9)), (t + .52, (.2, -.1, .15)), (t + .60, T)]; hf += [(t, T), (t + .15, (.1, 1.0, .2, 55, 0, 0, .9)), (t + .4, (.2, .5, .4, 20)), (t + .56, (0, -.1, .1)), (t + .62, T)]
     A('hops', 4.5, [q for t in (.55, 1.45, 2.35) for q in hop(t)] + [(3.05, D(sq=.52, hd=-2, jaw=10, lid=(30, 44))), (3.2, D(sq=.68))] + [(3.35 + .22 * i, D(sq=.62 + .07 * (i % 2), jaw=10 + 5 * (i % 2), sac=.72 + .3 * (i % 2))) for i in range(5)] + [(4.30, D(sq=1.05, jaw=0, sac=.72, hd=3, lid=(6, 6)))], first=D(), feet={**both('hand', hh), **both('foot', hf)})
     # ---- the croak: his throat becomes a balloon, three times it gives everything
-    big = (1.42, 2.15, 1.9); less = (1.2, 1.55, 1.5)
+    big = (1.42, 2.15, 1.7); less = (1.2, 1.55, 1.35)
     A('croak', 4.3, [(.35, D(l=(0, .1, .25), sq=.95, hd=-6, jaw=0, sac=.9, lid=(24, 20)), 'out'), (.90, D(l=(0, .25, .55), r=(-7, 0, 0), sq=1.06, hd=-9, jaw=0, sac=big, lid=(50, 46)), 'inout')] + [q for t in (1.0, 1.8, 2.6) for q in ((t - .05, D(l=(0, .28, .58), sac=big, jaw=0, hd=-9, sq=1.06, lid=(50, 46))), (t + .06, D(l=(0, -.12, .45), sac=less, jaw=20, hd=-26, sq=.98, lid=(8, 8)), 'snap'), (t + .34, D(jaw=17, hd=-22)), (t + .62, D(l=(0, .28, .58), sac=big, jaw=0, hd=-9, sq=1.06, lid=(50, 46)), 'inout'))][:-1]
       + [(3.2, D(l=T, r=T, sac=.6, jaw=9, hd=4, sq=.84, lid=(34, 26)), 'inout'), (3.45, D(sq=.92, sac=.9)), (3.7, D(sq=.86, sac=.65)), (3.95, D(sq=.95, sac=.85, jaw=4))], feet=both('hand', [(0, T), (.9, (0, .30, 0)), (3.0, (0, .30, 0)), (3.25, T)]))
     # ---- spore cough
@@ -277,18 +278,18 @@ if __name__ == '__main__':
     A('kick', 1.9, [(.28, D(hd=(0, 0, 14), pup=(24, 0), lid=(-30, 0))), (.58, D(l=(0, .35, 0), sq=.76, hd=(4, 0, 10), jaw=0), 'inout'), (.72, D(l=(0, -.75, .55), r=(17, 0, 0), sq=1.06, hd=(-18, 0, 0), jaw=8, lid=WIDE, pup=(0, 0)), 'snap'), (.95, D(l=(0, -.65, .45), r=(14, 0, 0), sq=1.0)), (1.25, D(l=(0, 0, 0), r=T, sq=.86, hd=6, jaw=0, lid=(10, 10))), (1.5, D(sq=1.03, hd=0))], feet=both('foot', [(0, T), (.45, T), (.60, (0, -.2, 0)), (.72, (.15, 2.9, 1.15, 75), 'snap'), (.92, (.1, 2.7, 1.1, 70)), (1.22, T)]))
 
     # ---- the trick: he has swallowed a puffball. Yum. Oh. Oh no. BOOM. On his back 2.35 .. 6.35, rolls over again
-    UP = 3.42; BK = (0, 172, 0)
-    rock = [(2.35 + .5 * i, D(r=(3 * (-1) ** i, 172 + 6 * (-1) ** i, 0), l=(.10 * (-1) ** i, 0, UP), hd=(-14 + 5 * (-1) ** i, 0, 5 * (-1) ** i), pup=(18 * (-1) ** i, 10), bel=(1.12 + .05 * (-1) ** i, 1.22 - .06 * (-1) ** i, 1.1))) for i in range(1, 8)]
-    flat = {k: {'s': (1.25, .42, 1.25)} for k in ('house', 'capA', 'capB', 'capC', 'capD')}; tall = {k: {'s': 1} for k in flat}
+    UP = 3.95; BK = (0, 172, 0)
+    rock = [(2.35 + .5 * i, D(r=(3 * (-1) ** i, 172 + 6 * (-1) ** i, 0), l=(.10 * (-1) ** i, 0, UP), hd=(-14 + 5 * (-1) ** i, 0, 5 * (-1) ** i), pup=(18 * (-1) ** i, 10), bel=(1.10 + .04 * (-1) ** i, 1.08, 1.62 - .10 * (-1) ** i))) for i in range(1, 8)]
+    flat = {k: {'r': (0, x, 0), 's': (1.15, .55, 1.15)} for k, x in (('house', -26), ('capA', 24), ('capB', 0), ('capC', 40), ('capD', -40))}; tall = {k: {'r': T, 's': 1} for k in flat}
     def legs(ph, k): return [(0, T), (1.62, T), (1.74, (.2, .1, .1, 0, 0, 0, .6)), (1.86, FREE), (6.75, FREE), (7.05, (.1, .1, .3, 0, 0, 0, .7)), (7.2, T)]
     lim = {}
     for i in range(9):
         t = 2.35 + .5 * i; w = (-1) ** i
-        for k, s in (('L', 1), ('R', -1)): lim.setdefault(i, {}).update({'arm' + k: (10 * w * s, s * (-26 + 16 * w * s), 0), 'fore' + k: (0, s * (-30 - 14 * w * s), 0), 'hand' + k: (0, s * (30 + 20 * w), 0), 'thigh' + k: (-18 - 14 * w * s, s * 12, 0), 'shin' + k: (30 + 22 * w * s, 0, 0), 'foot' + k: (24 - 26 * w * s, 0, 0)})
+        for k, s in (('L', 1), ('R', -1)): lim.setdefault(i, {}).update({'arm' + k: (16 + 10 * w * s, s * (-6 + 12 * w * s), 0), 'fore' + k: (38 + 16 * w * s, s * -14, 0), 'hand' + k: (-34 + 22 * w, 0, 0), 'thigh' + k: (-14 - 14 * w * s, s * 34, 0), 'shin' + k: (30 + 22 * w * s, 0, 0), 'foot' + k: (24 - 26 * w * s, 0, 0)})
     REST = {b + k: T for b in ('arm', 'fore', 'hand', 'thigh', 'shin', 'foot') for k in 'LR'}
-    A('feast', 7.4, [(0, REST), (.12, D(hd=-14, jaw=0, sac=1.5, sq=1.04), 'snap'), (.34, D(hd=-6, sac=1.0, bel=1.12)), (.46, D(sac=.72, bel=1.22, sq=.95)), (.55, D(jaw=7, hd=2, lid=(50, 50), **SLURP)), (.78, D(jaw=7, lid=(54, 54), **SLURP)), (.92, D(jaw=0, **IN)), (1.05, D(lid=(54, 54), bel=1.16)), (1.14, D(lid=WIDE, pup=(0, 14), eye=1.15, bel=1.34, sq=1.0, hd=4), 'snap'), (1.26, D(bel=1.22, m=(0, 3, 0))), (1.38, D(bel=1.46, m=(0, -4, 0), pup=(0, 0))), (1.50, D(bel=1.34, m=(0, 4, 0))), (1.62, D(l=T, r=T, bel=1.62, sq=1.08, m=T, hd=-8, jaw=0, eye=1.25, lid=WIDE), 'inout'),
-      (1.72, D(l=(0, 0, .8), r=(0, 6, 0), sq=1.16, hd=-32, jaw=30, bel=1.2, sac=1.2), 'snap'), (2.02, D(l=(0, 0, 3.9), r=(0, 96, 0), sq=.98, **tall, bel=1.1)), (2.35, D(l=(0, 0, UP), r=BK, sq=.72, hd=-14, jaw=15, lid=(-20, 30), eye=1, **flat, **HANG), 'in'), (2.52, D(l=(0, 0, UP + .32), sq=.90)), (2.72, D(l=(0, 0, UP), sq=.80, sac=.72))] + rock + [(2.35 + .5 * i, d) for i, d in lim.items()]
-      + [(6.05, D(lid=(20, 40), jaw=15, sq=.80, **HANG, **flat)), (6.35, D(l=(.5, 0, UP + .1), r=(0, 196, 0), sq=.86, lid=AWAKE, jaw=4, **IN), 'inout'), (6.62, D(l=(-.7, 0, 3.0), r=(0, 100, 0), sq=.95, hd=0, bel=1), 'in'), (6.88, D(l=(-.2, 0, .9), r=(0, 14, 0), sq=1.08, **tall)), (6.98, {**REST, **D(l=T, r=T, sq=.74, jaw=2, lid=(30, 30), pup=(0, 0))}, 'in'), (7.16, D(sq=1.06, hd=(0, 0, 8))), (7.28, D(sq=.98, hd=(0, 0, -6)))],
+    A('feast', 7.4, [(0, REST), (.12, D(hd=-14, jaw=0, sac=1.5, sq=1.04), 'snap'), (.34, D(hd=-6, sac=1.0, bel=1.12)), (.46, D(sac=.72, bel=1.22, sq=.95)), (.55, D(jaw=7, hd=2, lid=(50, 50), **SLURP)), (.78, D(jaw=7, lid=(54, 54), **SLURP)), (.92, D(jaw=0, **IN)), (1.05, D(lid=(54, 54), bel=1.16)), (1.14, D(lid=WIDE, pup=(0, 14), eye=1.15, bel=(1.3, 1.25, 1.02), sq=1.0, hd=4), 'snap'), (1.26, D(bel=1.22, m=(0, 3, 0))), (1.38, D(bel=(1.42, 1.36, 1.05), m=(0, -4, 0), pup=(0, 0))), (1.50, D(bel=1.34, m=(0, 4, 0))), (1.62, D(l=T, r=T, bel=(1.55, 1.5, 1.08), sq=1.08, m=T, hd=-8, jaw=0, eye=1.25, lid=WIDE), 'inout'),
+      (1.72, D(l=(0, 0, .8), r=(0, 6, 0), sq=1.16, hd=-32, jaw=30, bel=1.2, sac=1.2), 'snap'), (2.02, D(l=(0, 0, 3.9), r=(0, 96, 0), sq=.98, **tall, bel=1.1)), (2.35, D(l=(0, 0, UP), r=BK, sq=.80, hd=-14, jaw=15, lid=(-20, 30), eye=1, **flat, **HANG), 'in'), (2.52, D(l=(0, 0, UP + .32), sq=1.02)), (2.72, D(l=(0, 0, UP), sq=.93, sac=.72))] + rock + [(2.35 + .5 * i, d) for i, d in lim.items()]
+      + [(6.05, D(lid=(20, 40), jaw=15, sq=.93, **HANG, **flat)), (6.35, D(l=(.5, 0, UP + .1), r=(0, 196, 0), sq=.86, lid=AWAKE, jaw=4, **IN), 'inout'), (6.62, D(l=(-.7, 0, 3.0), r=(0, 100, 0), sq=.95, hd=0, bel=1), 'in'), (6.88, D(l=(-.2, 0, .9), r=(0, 14, 0), sq=1.08, **tall)), (6.98, {**REST, **D(l=T, r=T, sq=.74, jaw=2, lid=(30, 30), pup=(0, 0))}, 'in'), (7.16, D(sq=1.06, hd=(0, 0, 8))), (7.28, D(sq=.98, hd=(0, 0, -6)))],
       feet={k + s: path(legs(0, 0)) for k in ('hand', 'foot') for s in 'LR'})
 
     # ---- wide awake now
@@ -300,11 +301,11 @@ if __name__ == '__main__':
     # ---- the entrance: a hill with a little house that snores. An eye opens. A firefly passes by. Then the hill gets up
     tuck = [(0, (-.62, .95, 0)), (3.05, (-.62, .95, 0)), (3.35, (.05, -.1, .3)), (3.5, T)]; ft = [(0, (-.55, .4, 0)), (3.05, (-.55, .4, 0)), (3.35, (.05, 0, .15)), (3.5, T)]
     A('intro', 5.4, [(.7, D(sq=.90, sac=.95)), (1.4, D(sq=.80, sac=.7, lid=SHUT, pup=(0, 0))), (1.52, D(lid=(62, 20))), (1.75, D(lid=(62, 14), pup=(0, 0))), (1.88, D(pup=(-24, 0), lid=(62, 0))), (2.2, D(pup=(-20, -8), sq=.86)), (2.42, D(pup=(10, -10), hd=6, lid=(62, 0), jaw=0)), (2.50, D(hd=-10, jaw=17, sq=.92, lid=(50, -20)), 'snap'), (2.66, D(hd=4, jaw=0, sq=.84, sac=1.2)), (2.82, D(sac=.72, lid=(62, 40))), (3.02, D(l=T, r=T, sq=.74, hd=10, lid=(40, 30)), 'inout'), (3.4, D(l=(0, .1, .45), r=(-5, 0, 0), sq=1.12, hd=-6, lid=(20, 6), jaw=0, pup=(0, 0))),
-      (3.62, D(l=(0, .2, .45), sq=1.05, hd=-2, jaw=0, sac=1.1, lid=(30, 20)))] + [(3.86, D(l=(0, -.1, .55), r=(-10, 0, 0), sq=1.14, hd=-33, jaw=30, sac=1.5, lid=(-10, -14), eye=1.1), 'snap')] + [(3.96 + .1 * i, D(hd=(-32 + 2 * (-1) ** i, 0, 0), jaw=29 - 2.5 * (-1) ** i)) for i in range(7)] + [(4.75, D(l=T, r=T, sq=.86, hd=2, jaw=0, sac=.72, lid=(24, 10), eye=1), 'inout'), (5.0, D(sq=1.04)), (5.2, D(sq=.99))], first=D(sq=.78, lid=SHUT, hd=8), feet={**both('hand', tuck), **both('foot', ft)})
+      (3.62, D(l=(0, .2, .45), sq=1.05, hd=-2, jaw=0, sac=1.1, lid=(30, 20)))] + [(3.86, D(l=(0, -.1, .55), r=(-10, 0, 0), sq=1.14, hd=-33, jaw=30, sac=1.0, lid=(-10, -14), eye=1.1), 'snap')] + [(3.96 + .1 * i, D(hd=(-32 + 2 * (-1) ** i, 0, 0), jaw=29 - 2.5 * (-1) ** i)) for i in range(7)] + [(4.75, D(l=T, r=T, sq=.86, hd=2, jaw=0, sac=.72, lid=(24, 10), eye=1), 'inout'), (5.0, D(sq=1.04)), (5.2, D(sq=.99))], first=D(sq=.78, lid=SHUT, hd=8), feet={**both('hand', tuck), **both('foot', ft)})
     # ---- the farewell: a hiccup, he swells up, a last look at us, and off he goes like a balloon
     air = lambda t, x, y, z, a, b, c, q=.8: (t, D(l=(x, y, z), r=(a, b, c), sq=(q, q, q)), 'lin')
     paddle = [(1.2 + .16 * i, {**{'arm' + k: (0, s * -20, s * 26 * (-1) ** i * s) for k, s in (('L', 1), ('R', -1))}, **{'thigh' + k: (24 * (-1) ** i * s, s * 10, 0) for k, s in (('L', 1), ('R', -1))}, 'handL': (0, 30 * (-1) ** i, 0), 'handR': (0, 30 * (-1) ** i, 0)}) for i in range(14)]
-    A('die', 4.6, [(0, REST), (.18, D(sq=1.12, l=(0, 0, .2), hd=-10, jaw=4, lid=WIDE), 'snap'), (.36, D(l=T, sq=.92, hd=2, jaw=0, lid=AWAKE)), (.62, D(sq=1.0)), (.72, D(sq=1.18, l=(0, 0, .3), hd=-12, jaw=4, lid=WIDE), 'snap'), (.92, D(l=T, sq=(1.05, .95, 1.05), hd=2, jaw=0)), (1.15, D(sq=(1.18, 1.12, 1.18), bel=1.35, sac=1.5, eye=1.1, l=(0, 0, .1))), (1.55, D(sq=(1.36, 1.30, 1.36), bel=1.5, sac=1.7, eye=1.2, l=(0, 0, .9), r=(-6, 4, 0), pup=(0, 18))), (2.0, D(l=(0, 0, 1.7), r=(-4, -5, 0), pup=(12, 14))), (2.35, D(l=(0, 0, 2.1), r=(-2, 4, 0), sq=(1.42, 1.36, 1.42), jaw=0, hd=0, pup=(0, 0), lid=(-20, 30))), (2.5, D(hd=4, lid=(-62, -62))),
+    A('die', 4.6, [(0, REST), (.18, D(sq=1.12, l=(0, 0, .2), hd=-10, jaw=4, lid=WIDE), 'snap'), (.36, D(l=T, sq=.92, hd=2, jaw=0, lid=AWAKE)), (.62, D(sq=1.0)), (.72, D(sq=1.18, l=(0, 0, .3), hd=-12, jaw=4, lid=WIDE), 'snap'), (.92, D(l=T, sq=(1.05, .95, 1.05), hd=2, jaw=0)), (1.15, D(sq=(1.18, 1.12, 1.18), bel=(1.3, 1.3, 1.05), sac=1.5, eye=1.1, l=(0, 0, .1))), (1.55, D(sq=(1.36, 1.30, 1.36), bel=(1.45, 1.4, 1.1), sac=1.7, eye=1.2, l=(0, 0, .9), r=(-6, 4, 0), pup=(0, 18))), (2.0, D(l=(0, 0, 1.7), r=(-4, -5, 0), pup=(12, 14))), (2.35, D(l=(0, 0, 2.1), r=(-2, 4, 0), sq=(1.42, 1.36, 1.42), jaw=0, hd=0, pup=(0, 0), lid=(-20, 30))), (2.5, D(hd=4, lid=(-62, -62))),
       (2.62, D(l=(0, .6, 2.6), r=(-20, 0, 0), sq=(1.2, 1.2, 1.2), jaw=26, hd=-22, sac=.7, bel=1.1), 'snap'), air(2.85, 3.4, 2.0, 6.2, -50, 40, 60, 1.0), air(3.08, -2.6, 4.5, 8.0, 20, -60, 160, .9), air(3.32, 2.2, 8, 13, -40, 70, 260, .8), air(3.6, -1, 16, 22, 10, 160, 400, .7), air(4.0, 0, 34, 38, -30, 300, 620, .55), air(4.3, 0, 48, 50, -30, 380, 760, .02), (4.6, D(sq=.02))] + paddle, end=False, feet={k + s: path([(0, T), (1.15, T), (1.3, FREE), (4.6, FREE)]) for k in ('hand', 'foot') for s in 'LR'})
     export('b_bigcroak')
 

@@ -16,6 +16,39 @@ def arc(pts, step=1.6):
     return out + [P[-1]]
 
 
+def open_rim(P, wall, d=.45):
+    """the outline of the floor, a little longer at the ways, so that no gap is left to a bent bridge"""
+    R = P.rim(wall)
+    for p in R:
+        for c, _ in P.ways:
+            if abs((math.degrees(math.atan2(p.x, p.y)) - c + 180) % 360 - 180) < 5.2: p += P.dir[c] * d
+    return R
+
+
+def patches(T, RIM, n, cols, seed, ok, size=(1.3, 3.8)):
+    """moss in two tones: jagged spots all over the floor. ok(x, y, r): may one lie here?"""
+    q = random.Random(seed); k = 0
+    for _ in range(n * 14):
+        x, y = polar(q.uniform(0, 360), math.sqrt(q.random()) * 46); r = q.uniform(*size)
+        if k >= n or not one(inside, RIM, x, y) or one(dist, RIM, x, y) < r + .4 or not ok(x, y, r): continue
+        m = 2 * max(4, round(r * 1.7)); t = q.uniform(0, 6.28); e = q.uniform(.55, .95); S = [(1.0 if i % 2 else .78) * q.uniform(.86, 1.10) for i in range(m)]
+        for f, c in ((1, cols[k % len(cols)][0]), (.60, cols[k % len(cols)][1])):
+            P = [V((sin(2 * pi * i / m) * r * v * f, cos(2 * pi * i / m) * r * e * v * f)) for i, v in enumerate(S)]; T.layer([V((x + a.x * cos(t) - a.y * sin(t), y + a.x * sin(t) + a.y * cos(t))) for a in P], c, None)
+        k += 1
+
+
+def off_ways(ways, w): return lambda x, y, r: min((V((x, y)) - p).length for l in ways for p in l) > w + r
+def mound(r, h, seed, cols, n=11, lobes=3, at=(0, 0, 0), tilt=(0, 0), dome=1.0):
+    """a full, jagged cloud of leaves with smaller ones that lean on it. cols: main, light, dark; at: the middle of its underside"""
+    q = random.Random(seed); a, b, c = cols
+    def lump(r, h, n):
+        S = [1 + q.uniform(-.14, .14) for _ in range(n)]; t = q.uniform(0, 60); T = [1 + (v - 1) * .6 for v in S]
+        return loft([R((0, 0, -.16 * h), r * .50, col=c, turn=t), R((0, 0, 0), r * .92, turn=t, shape=S), R((0, 0, .20 * h), r * 1.0, col=a, turn=t + 6, shape=S, zig=.10 * h), R((0, 0, .56 * h * dome), r * .80, col=b, turn=t + 12, shape=T, zig=.09 * h), R((0, 0, .86 * h), r * .42, turn=t + 18), R((0, 0, h), 0)], n, a, flat=True)
+    P = [lump(r, h, n)]; t = q.uniform(0, 360)
+    for i in range(lobes): w = rad(t + i * 360 / lobes + q.uniform(-22, 22)); k = q.uniform(.46, .62); P.append(lump(r * k, h * q.uniform(.55, .75), max(6, n - 4)).rot(q.uniform(-10, 10), q.uniform(-10, 10), 0).move(cos(w) * r * .74, sin(w) * r * .74, q.uniform(-.12, .22) * h))
+    return join(*P).rot(tilt[0], tilt[1], 0).move(at)
+
+
 # ------------------------------------------------------------------ mushrooms
 DOME, BELL, FLAT, HAT = [(.36, .90), (.68, .62), (.92, .28)], [(.26, .80), (.56, .52), (.84, .27)], [(.48, .93), (.80, .68), (.96, .30)], [(.20, .74), (.44, .44), (.74, .20)]
 def cap(r, h, cols, n=12, seed=1, form=DOME, tilt=(0, 0), zig=.07, lip=.075, hole=.16, wave=.08, bend=(0, 0), deep=.24):
@@ -68,12 +101,12 @@ def sc_(k): return ('#efe2f4', '#b79bc8', '#7f6a9a') if k == 'lila' else (CRM, C
 
 
 # ------------------------------------------------------------------ leaves
-def _leaf(tris, cols):
-    """thin leaves that can be seen from both sides. tris: (a, b, c, number of the colour)"""
+def _leaf(tris, cols, two=False):
+    """thin leaves. two: both sides are made (scenery); else the material has to be two-sided (props). tris: (a, b, c, number of the colour)"""
     bm = bmesh.new(); lay = bm.faces.layers.int.new('c'); ids = [kb._paint_id(c) for c in cols]
     for a, b, c, k in tris:
         n = (V(b) - V(a)).cross(V(c) - V(a)); n = n.normalized() * .008 if n.length > 1e-9 else V((0, 0, .008))
-        for q in ((V(a) + n, V(b) + n, V(c) + n), (V(a) - n, V(c) - n, V(b) - n)): f = bm.faces.new([bm.verts.new(p) for p in q]); f[lay] = ids[k]
+        for q in ((V(a) + n, V(b) + n, V(c) + n), (V(a) - n, V(c) - n, V(b) - n)) if two else ((V(a), V(b), V(c)),): f = bm.faces.new([bm.verts.new(p) for p in q]); f[lay] = ids[k]
     return Part(bm, None)
 
 
@@ -92,14 +125,14 @@ def fern(kind):
     return join(*[frond(l * r.uniform(.78, 1.12), w * r.uniform(.9, 1.1), i * 360 / N + r.uniform(-12, 12), c, n, lift * r.uniform(.8, 1.12), .74 * lift, twist=r.uniform(-.2, .2) * l) for i in range(N)])
 
 
-def blade_leaf(l, w, a, cols, lift=.9, droop=.75, base=.05):
+def blade_leaf(l, w, a, cols, lift=.9, droop=.75, base=.05, two=False):
     """a broad leaf with a fold. cols: left half, right half, tip"""
     d, s = V((cos(rad(a)), sin(rad(a)), 0)), V((-sin(rad(a)), cos(rad(a)), 0))
     def P(t, k=0): return d * (base + l * (t - .1 * t * t)) + s * k * w + V((0, 0, l * (lift * t - droop * t * t) + abs(k) * w * .34))
     A, B, D, E = P(0), P(.34), P(.70), P(1.0); T = []
     for g, c in ((1, 0), (-1, 1)):
         o = lambda *q: q if g < 0 else (q[1], q[0], q[2]); L0, L1 = P(.26, g * .86), P(.62, g * 1.0); L2 = P(.86, g * .52); T += [(*o(A, B, L0), c), (*o(B, L1, L0), c), (*o(B, D, L1), c), (*o(D, L2, L1), 2), (*o(D, E, L2), 2)]
-    return _leaf(T, cols)
+    return _leaf(T, cols, two)
 
 
 def broad(kind):
@@ -193,8 +226,8 @@ LAMP, LAMP2, LAMP3, FRAME = C('#ffb64d', 'soft'), C('#ff8a3c', 'soft'), C('#ffe2
 def paper(kind):
     """a paper lantern; it hangs from the origin"""
     top = tube([(0, 0, 0), (0, 0, -.16)], .012, 3, FRAME, cap0=False, cap1=False)
-    if kind == 'a': return join(top, loft([R((0, 0, -.12), .08, col=FRAME), R((0, 0, -.20), .21), R((0, 0, -.24), .21, col=LAMP), R((0, 0, -.42), .37), R((0, 0, -.62), .40, col=LAMP3), R((0, 0, -.78), .37, col=LAMP), R((0, 0, -.98), .20, col=FRAME), R((0, 0, -1.04), .19), R((0, 0, -1.08), .05)], 8, LAMP, flat=True), spike((0, 0, -1.05), (0, 0, -1.42), .05, 4, col=LAMP2, segs=1))
-    if kind == 'b': return join(top, loft([R((0, 0, -.10), .10, col=FRAME), R((0, 0, -.18), .22), R((0, 0, -.22), .19, col=LAMP2), R((0, 0, -.40), .27), R((0, 0, -.58), .21, col=LAMP), R((0, 0, -.80), .29, col=LAMP2), R((0, 0, -1.0), .21, col=LAMP), R((0, 0, -1.2), .26, col=LAMP2), R((0, 0, -1.36), .18, col=FRAME), R((0, 0, -1.44), .16), R((0, 0, -1.46), .02)], 6, LAMP2, flat=True), *[spike((x, 0, -1.42), (x * 1.6, 0, -1.8), .03, 3, col=AMB_L, segs=1) for x in (-.07, .07)])
+    if kind == 'a': return join(top, loft([R((0, 0, -.14), .20, col=FRAME), R((0, 0, -.24), .22, col=LAMP), R((0, 0, -.44), .39, col=LAMP3), R((0, 0, -.78), .39, col=LAMP), R((0, 0, -.98), .20, col=FRAME), R((0, 0, -1.08), .06)], 7, LAMP, flat=True), spike((0, 0, -1.05), (0, 0, -1.42), .05, 3, col=LAMP2, segs=1))
+    if kind == 'b': return join(top, loft([R((0, 0, -.12), .20, col=FRAME), R((0, 0, -.20), .19, col=LAMP2), R((0, 0, -.42), .28), R((0, 0, -.62), .20, col=LAMP), R((0, 0, -.84), .30, col=LAMP2), R((0, 0, -1.06), .20, col=LAMP), R((0, 0, -1.26), .27, col=FRAME), R((0, 0, -1.38), .10)], 6, LAMP2, flat=True), spike((0, 0, -1.36), (0, 0, -1.8), .04, 3, col=AMB_L, segs=1))
     if kind == 'c': return join(top, loft([R((0, 0, -.12), .05, col=FRAME), R((0, 0, -.2), .14, col=LAMP), R((0, 0, -.56), .42, col=LAMP3), R((0, 0, -.64), .42, col=LAMP2), R((0, 0, -1.0), .12, col=FRAME), R((0, 0, -1.1), 0)], 5, LAMP, flat=True))
     return join(top, loft([R((0, 0, -.08), .05, col=FRAME, sq=4), R((0, 0, -.30), .34, sq=4), R((0, 0, -.36), .30, sq=4), R((0, 0, -.37), .22, col=LAMP3, sq=4), R((0, 0, -.82), .18, sq=4), R((0, 0, -.83), .24, col=FRAME, sq=4), R((0, 0, -.90), .20, sq=4)], 4, FRAME, flat=True), *[box((.03, .03, .5), (x, y, -.6), .01, col=FRAME) for x in (-.15, .15) for y in (-.15, .15)])
 
@@ -217,21 +250,92 @@ def toro(s=1):
     return join(*P)
 
 
+# ------------------------------------------------------------------ houses
+def door(w=1.25, h=2.1, c='#4fa08a'):
+    A = [(-w / 2, 0), (w / 2, 0), (w / 2, h * .62), (w * .27, h * .90), (0, h), (-w * .27, h * .90), (-w / 2, h * .62)]; return join(plate([(x * 1.32, z * 1.14 - .05) for x, z in A], .34, .08, BRK_D, BRK), plate(A, .44, .05, c, FERN_D), *[box((.05, .06, h * .74), (x, -.24, h * .42), .01, col=FERN_D) for x in (-w * .17, w * .17)], gem(.09, .1, 6, (w * .30, -.28, h * .42), C(GOLD, 'gold')))
+
+
+def window(s=.8, turn=0):
+    A = [(cos(rad(a)) * s * k, sin(rad(a)) * s * k) for a, k in ((22, 1), (68, 1.08), (112, .98), (158, 1), (202, 1.05), (248, .97), (292, 1.03), (338, 1))]; return join(plate([(x * 1.32, z * 1.32) for x, z in A], .26, .07, BRK, BRK_L), plate(A, .34, .03, WARM), box((s * 1.8, .1, .11), (0, -.18, 0), .02, col=BRK_D), box((.11, .1, s * 1.8), (0, -.18, 0), .02, col=BRK_D)).rot(0, turn, 0)
+
+
+def on(p, r, z, a, lean=0, at=(0, 0)): return p.rot(lean, 0, 0).move(0, -r, 0).rot(0, 0, a).move(at[0], at[1], z)             # onto a round wall; a: degrees from -Y to the left
+def steps(n=3, w=1.9): return join(*[box((w + .28 * i, .62, .34), (.05 * (i % 2), -.35 - i * .52, .42 - i * .2), .07, jit=.05, seed=i, col=(GRY_L, GRY, '#a4b8a6')[i % 3]) for i in range(n)])
+def porch(): return join(box((.1, 1.0, .1), (0, -.5, 0), .02, col=BRK_D), box((.09, .09, .55), (0, -.12, -.25), .02, col=BRK_D).rot(-38, 0, 0), paper('a').scale(.62).move(0, -.9, 0))
+
+
+def rail(r, z, a0, a1, n, col=BRK):
+    """a round balcony with a railing"""
+    O = []
+    for i in range(n):
+        u = a0 + (a1 - a0) * i / (n - 1); x, y = sin(rad(u)) * r, -cos(rad(u)) * r; O.append(box((.13, .13, 1.0), (x, y, z + .5), .02, col=BRK_D))
+        if i: v = u - (a1 - a0) / (n - 1); O.append(rope((x, y, z + .92), (sin(rad(v)) * r, -cos(rad(v)) * r, z + .92), .07, .05, col, 2))
+    return join(*O)
+
+
+def cascade(x, y, z0, z1, w, turn, out=1.0, cols=('#7fe0d8', '#c4f4ea', '#4fc8c4', '#e8fffa'), seed=8, n=7, m=5):
+    """falling water that looks to -Y before it is turned: strips of their own colour, some in front of the others, white at the top and at the foot"""
+    q = random.Random(seed); C4 = [C(c, 'satin') for c in cols]; bm = bmesh.new(); lay = bm.faces.layers.int.new('c'); uv = bm.loops.layers.uv.new('zone'); W = [q.uniform(.6, 1.4) for _ in range(n)]; k = w / sum(W); X = [-w / 2]
+    for v in W: X.append(X[-1] + v * k)
+    H = z1 - z0
+    for i in range(n):
+        d = q.uniform(0, .34); c = C4[(i * 2 + seed) % 3] if i % 2 else C4[2 if i % 4 else 0]; row = []
+        for j in range(m + 1):
+            t = j / m; f = -out * smooth(min(1, t * 3)) - d - t * out * .55; g = 1 + .16 * t; row.append((bm.verts.new((X[i] * g - .03, f, z0 + H * t)), bm.verts.new((X[i + 1] * g + .03, f + q.uniform(-.1, .1), z0 + H * t))))
+        for j in range(m):
+            f_ = bm.faces.new((row[j][0], row[j + 1][0], row[j + 1][1], row[j][1])); f_[lay] = kb._paint_id(C4[3] if j == 0 and i % 2 or j == m - 1 and i % 3 else c)
+            for l, (u, v) in zip(f_.loops, ((j, 0), (j + 1, 0), (j + 1, 1), (j, 1))): l[uv].uv = (.5 + u / m * abs(H) / 200, (i + v) / n)
+    bm.normal_update()
+    if sum(f.normal.y for f in bm.faces) > 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    return Part(bm, None).rot(0, 0, turn).move(x, y, 0)
+
+
+def span(a, b, sag, w=1.2, cols=(BRK, BRK_L, BRK_D)):
+    """a bridge of planks on ropes"""
+    A, B = V(a), V(b); L = (B - A).length; n = max(3, round(L / .95)); d = (B - A).normalized(); s = V((-d.y, d.x, 0)).normalized() * w / 2; yaw = math.degrees(math.atan2(d.y, d.x)); O = []
+    def f(t, u=0): return A.lerp(B, t) - V((0, 0, sag * 4 * t * (1 - t) - u))
+    for i in range(n): t = (i + .5) / n; k = (f(min(1, t + .02)) - f(max(0, t - .02))).z; O.append(box((.62, w * (1.06 if i % 3 else .94), .1), (0, 0, 0), .025, col=cols[i % 2]).rot(0, -math.degrees(math.atan2(k, L * .04)), yaw).move(f(t)))
+    for k in (-1, 1): O.append(rope(A + s * k + V((0, 0, .9)), B + s * k + V((0, 0, .9)), sag * .92, .05, cols[2], 7)); O += [rope(f(t) + s * k, f(t) + s * k + V((0, 0, .9)), 0, .035, cols[2], 1) for t in (.12, .31, .5, .69, .88)]
+    return join(*O)
+
+
+def hut(seed=1, cols=(DK, DK_L, DK_D), roof=(SH, SH_L, SH_D), r=1.75, face=0):
+    """a small round house on a round floor; the tree is at +Y, its door looks to -Y"""
+    q = random.Random(seed); A = [loft([R((0, 0, -.35), r + .75, col=cols[2]), R((0, 0, -.05), r + 1.15), R((0, 0, .1), r + 1.1, col=cols[1]), R((0, 0, .12), .5)], 11, cols[0], flat=True), rail(r + .98, .1, 26, 334, 9, cols[0])]
+    A += [root([(sin(a) * (r + .5), -cos(a) * (r + .5) , -.3), (sin(a) * r * .8, .4 - cos(a) * r * .4, -1.7), (sin(a) * .5, 2.0, -3.4)], [.16, .2, .26], seed + i, cols, None, 5) for i, a in enumerate((-.9, 0, .9))]
+    A.append(loft([R((0, 0, .1), r * .92, col=cols[0]), R((0, 0, .5), r, col=cols[1], zig=.06), R((0, 0, 2.3), r * .94, turn=4), R((0, 0, 2.45), r * .6)], 9, cols[1], flat=True, jit=.03, seed=seed))
+    A += [on(door(.85, 1.6, '#c9683f'), r - .06, .1, face), on(window(.40), r - .04, 1.35, face + 62), on(window(.36), r - .04, 1.45, face - 66), on(paper('a').scale(.7), r + .55, 2.35, face + 30)]
+    for i, (z, k, h) in enumerate(((2.15, 1.62, 1.2), (2.95, 1.12, 1.15), (3.7, .66, 1.3))): A.append(tier(r * k, h, (q.uniform(-.1, .1), q.uniform(-.1, .1), z), roof, 11 - i, seed * 3 + i, .24, (q.uniform(-4, 4), q.uniform(-4, 4))))
+    return join(*A)
+
+
 # ------------------------------------------------------------------ Thornwater Ruins
-SAN, SAN_L, SAN_D, MAG, MAG_L, YEL, TEAR = '#cdbd90', '#e2d3a8', '#a08a66', '#ff4fa0', '#ffa0cc', '#ffd84a', C('#ffe45c', 'soft')
+SAN, SAN_L, SAN_D, S_DARK, MAG, MAG_L, YEL, TEAR = '#cdbd90', '#e2d3a8', '#a08a66', '#75684e', '#ff4fa0', '#ffa0cc', '#ffd84a', C('#ffe45c', 'soft')
 HEAD = 3.6                   # height of the head above the ground: js/world/maps/tangle.js opens and closes everything around this point
 def bloom(kind):
     """a flower as tall as a house wants to be"""
-    a, b, m = dict(a=(MAG, MAG_L, YEL), b=(MAG_L, '#fff0f4', MAG), c=(YEL, '#fff2a8', '#ff8a3c'))[kind]; r = random.Random(ord(kind)); P = [tube([(0, 0, -.3), (.10, .05, 1.0), (-.06, 0, 2.3), (0, 0, HEAD)], [.17, .14, .11, .13], 6, '#4f9a5c')]; o = V((0, 0, HEAD))
+    a, b, m = dict(a=(MAG, MAG_L, YEL), b=(MAG_L, '#fff0f4', MAG), c=(YEL, '#fff2a8', '#ff8a3c'))[kind]; r = random.Random(ord(kind)); P = [tube([(0, 0, -.3), (.10, .05, 1.0), (-.06, 0, 2.3), (0, 0, HEAD)], [.22, .18, .15, .17], 6, '#4f9a5c')]; o = V((0, 0, HEAD))
     P += [blade_leaf(1.5 * r.uniform(.8, 1.1), .42, a_ + r.uniform(-15, 15), ('#5fae64', '#4a9458', '#9ccf7a'), 1.0, .85).move(0, 0, z) for a_, z in ((20, .1), (140, .2), (255, .05), (320, 1.0))]
     P.append(loft([R(o - V((0, 0, .16)), .13), R(o + V((0, 0, .06)), .34, zig=.05), R(o + V((0, 0, .18)), .22)], 8, '#4f9a5c', flat=True))
-    for k, n, l, w, up, c in ((0, 8, 1.75, .46, 30, a), (1, 6, 1.15, .36, 55, b)):
+    for k, n, l, w, up, c in ((0, 8, 2.05, .58, 26, a), (1, 6, 1.35, .44, 52, b)):
         for i in range(n):
             an = i * 360 / n + k * 22 + r.uniform(-4, 4); d, s = V((cos(rad(an)), sin(rad(an)), 0)), V((-sin(rad(an)), cos(rad(an)), 0)); u = d * cos(rad(up)) + V((0, 0, sin(rad(up)))); z = V((0, 0, 1)); l_ = l * r.uniform(.92, 1.08)
             Q = lambda t, q=0: o + u * l_ * t + s * q * w - z * .30 * l_ * t * t + z * abs(q) * w * .30; A, B, D, E = Q(.05), Q(.42), Q(.78), Q(1.0); T = []
             for g in (-1, 1): f = lambda *q: q if g < 0 else (q[1], q[0], q[2]); L0, L1, L2 = Q(.24, g * .62), Q(.55, g * 1.0), Q(.86, g * .66); T += [(*f(A, B, L0), 2), (*f(B, L1, L0), 0), (*f(B, D, L1), 0), (*f(D, L2, L1), 1), (*f(D, E, L2), 1)]
             P.append(_leaf(T, (c, mix(c, '#ffffff', .35), mix(c, '#7a1f5c' if kind != 'c' else '#e0782a', .5))))
-    P.append(loft([R(o + V((0, 0, .1)), .24, col=m), R(o + V((0, 0, .42)), .30, col=TEAR), R(o + V((0, 0, .62)), .16), R(o + V((0, 0, .66)), 0)], 7, m, flat=True)); return join(*P)
+    P.append(loft([R(o + V((0, 0, .1)), .34, col=m), R(o + V((0, 0, .5)), .42, col=TEAR), R(o + V((0, 0, .8)), .24), R(o + V((0, 0, .88)), 0)], 7, m, flat=True)); return join(*P)
+
+
+def bastion(w, d, h, seed=1, cols=(SAN, SAN_L, SAN_D, S_DARK), turf=None, tiers=2, relief=None):
+    """a piece of the temple wall that looks to -Y: a foot, one or two storeys with a ledge between them, a thick cornice. relief: colours of a carved flower"""
+    a, b, c, e = cols; q = random.Random(seed); S = [1 + q.uniform(-.035, .035) for _ in range(12)]; z = 0; rs = [R((0, 0, -3), w * .53, d * .53, col=e, sq=7, shape=S), R((0, 0, .09 * h), w * .52, d * .52, sq=7, shape=S), R((0, 0, .10 * h), w * .485, d * .475, col=a, sq=7, shape=S)]; H = h * .78 / tiers
+    for i in range(tiers): z = .10 * h + H * i; k = 1 - .07 * i; rs += [R((0, 0, z + H * .80), w * (.475 * k - .012), d * (.455 * k - .02), sq=7, shape=S), R((0, 0, z + H * .81), w * .505 * k, d * .50 * k, col=c, sq=7, shape=S), R((0, 0, z + H * .93), w * .505 * k, d * .50 * k, sq=7, shape=S), R((0, 0, z + H), w * (.475 * k - .02), d * (.46 * k - .02), col=(b, a)[i % 2], sq=7, shape=S)]
+    k = 1 - .07 * (tiers - 1); rs += [R((0, 0, .90 * h), w * .52 * k, d * .53 * k, col=b, sq=7, shape=S), R((0, 0, .985 * h), w * .53 * k, d * .54 * k, sq=7, shape=S), R((0, 0, h), w * .49 * k, d * .48 * k, sq=7, shape=S)]; P = [loft(rs, 12, a, flat=True, jit=.05, seed=seed)]
+    if turf: P.append(loft([R((0, 0, h - .5), w * .50 * k, d * .52 * k, col=turf[1], sq=7, shape=S, zig=.35), R((0, 0, h - .02), w * .54 * k, d * .56 * k, sq=7, shape=S), R((0, 0, h + .28), w * .53 * k, d * .55 * k, col=turf[0], sq=7, shape=S), R((0, 0, h + .55), w * .40 * k, d * .40 * k, sq=5)], 12, turf[0], flat=True))
+    if relief:
+        r = min(w * .30, H * .36); o = V((0, -d * .47, .10 * h + H * .42))
+        for i, (c_, u) in enumerate(((c, 1.12), (relief[0], .94), (relief[1], .52), (relief[2], .24))): S2 = [1.12, .74] * 6 if i < 3 else None; P.append(loft([R(o + V((0, .3, 0)), r * u, shape=S2), R(o - V((0, .06 + .07 * i, 0)), r * u, shape=S2), R(o - V((0, .12 + .07 * i, 0)), r * u * .8, shape=S2)], 12 if i < 3 else 8, c_, side=(1, 0, 0)))
+    return join(*P)
 
 
 def ruin(kind):
@@ -244,14 +348,16 @@ def ruin(kind):
     return join(shaft(5.2).rot(0, 88, 0).move(-3.0, 0, .52), chunk((1.5, 1.5, 1.2), 14, 9, SAN, (2.9, .3, .35), .7), vine([(-1.8 + t * .7, sin(t * 1.4) * .5, 1.18 - .1 * (t % 2)) for t in range(6)], .05, 7, IVY, 9))
 
 
-def vine(pts, r=.06, seed=1, cols=(FERN, FERN_L), n=10, size=.30, flowers=None):
+def vine(pts, r=.06, seed=1, cols=(FERN, FERN_L), n=10, size=.30, flowers=None, two=True):
     """a thin branch with leaves"""
-    q = random.Random(seed); pts = [V(p) for p in pts]; P = [tube(pts, [r * (1.1 - .7 * i / len(pts)) for i in range(len(pts))], 4, cols[0], cap0=False)]; N = len(pts) - 1; T = []
+    q = random.Random(seed); pts = [V(p) for p in pts]; P = [tube(pts, [r * (1.1 - .7 * i / len(pts)) for i in range(len(pts))], 4, cols[0], cap0=False)]; N = len(pts) - 1; T, F = [], []
     for i in range(n):
         u = N * (i + q.uniform(.2, .8)) / n; k = min(N - 1, int(u)); p = pts[k].lerp(pts[k + 1], u - k); d = (pts[k + 1] - pts[k]).normalized(); o = d.orthogonal().normalized(); o.rotate(Quaternion(d, q.uniform(0, 6.28))); l = size * q.uniform(.7, 1.3); s = d.cross(o) * l * .42; m = p + o * l * .5 + d * l * .2; e = p + o * l + d * l * .1
         T += [(p, m + s, e, i % 2), (p, e, m - s, i % 2)]
-        if flowers and i % 3 == 0: P.append(loft([R((0, 0, -.03), 0), R((0, 0, .05), size * .5, shape=[1.2, .55] * 5), R((0, 0, .02), size * .12, col=YEL), R((0, 0, .06), 0)], 10, flowers, flat=True).aim(o).move(p + o * .06))
-    return join(*P, _leaf(T, cols))
+        if flowers and i % 3 == 0:
+            u = o.orthogonal().normalized(); w = o.cross(u); g = size * q.uniform(.55, .8); c = p + o * .10
+            for j in range(5): a = 1.2566 * j; F.append((c, c + (u * cos(a) + w * sin(a)) * g + o * g * .3, c + (u * cos(a + .95) + w * sin(a + .95)) * g * .8 + o * g * .3, 0)); F.append((c + o * .05, c + (u * cos(a) + w * sin(a)) * g * .3 + o * g * .22, c + (u * cos(a + 1.2566) + w * sin(a + 1.2566)) * g * .3 + o * g * .22, 1))
+    return join(*P, _leaf(T, cols, two), *([_leaf(F, (flowers, YEL), two)] if F else []))
 
 
 # ------------------------------------------------------------------ Heartwood Crown
@@ -265,9 +371,9 @@ def cloud(r, h, seed, cols, n=12, tilt=(0, 0), at=(0, 0, 0), k=2):
 def twig(kind):
     """a young shoot of the world tree"""
     c = AUT[dict(a=0, b=1, c=2)[kind]]; B = (BK, BK_L, BK_D)
-    if kind == 'a': return join(root([(0, 0, -.3), (.05, 0, .9), (-.2, .1, 2.0), (.1, .05, 3.2)], [.34, .22, .17, .10], 3, B, None, 6), root([(-.1, .05, 1.6), (.5, -.2, 2.2), (1.0, -.3, 2.6)], [.13, .10, .05], 4, B, None, 5), cloud(1.45, 1.5, 5, c, 12, at=(.05, 0, 3.0)), cloud(.9, .95, 9, c, 10, (0, 10), (1.05, -.3, 2.45), 1))
-    if kind == 'b': return join(root([(0, 0, -.3), (-.1, 0, .7), (.25, .05, 1.7)], [.24, .16, .09], 5, B, None, 6), cloud(1.05, 1.15, 12, c, 10, (0, 8), (.25, 0, 1.55)))
-    return join(root([(0, 0, -.3), (.1, 0, 1.4), (-.15, 0, 3.0), (.1, 0, 4.4)], [.34, .24, .18, .10], 7, B, None, 6), cloud(1.5, 1.3, 21, c, 12, at=(0, 0, 2.6), k=1), cloud(1.15, 1.6, 23, c, 10, at=(.05, 0, 3.8)))
+    if kind == 'a': return join(root([(0, 0, -.3), (.05, 0, .9), (-.2, .1, 2.0), (.1, .05, 3.2)], [.34, .22, .17, .10], 3, B, None, 6), root([(-.1, .05, 1.6), (.5, -.2, 2.2), (1.0, -.3, 2.6)], [.13, .10, .05], 4, B, None, 5), mound(1.45, 1.7, 5, c, 11, 3, (.05, 0, 2.7)), mound(.8, .9, 9, c, 8, 1, (1.05, -.3, 2.3)))
+    if kind == 'b': return join(root([(0, 0, -.3), (-.1, 0, .7), (.25, .05, 1.7)], [.24, .16, .09], 5, B, None, 6), mound(1.05, 1.3, 12, c, 10, 2, (.25, 0, 1.3)))
+    return join(root([(0, 0, -.3), (.1, 0, 1.4), (-.15, 0, 3.0), (.1, 0, 4.4)], [.34, .24, .18, .10], 7, B, None, 6), mound(1.5, 1.1, 21, c, 11, 1, (0, 0, 2.4)), mound(1.1, 1.7, 23, c, 10, 2, (.05, 0, 3.5)))
 
 
 def leaves(kind):

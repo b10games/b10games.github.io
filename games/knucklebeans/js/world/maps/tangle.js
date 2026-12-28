@@ -1,0 +1,95 @@
+// What lives in the magic forest (TANGLEWILD): shafts of light, mist and smoke in the glade · lanterns that swing and light the ground, a black pond that mirrors them, fireflies · flowers that open and close,
+// spray at the waterfalls · leaves the evening sun shines through, sap that glows in waves.
+import * as THREE from 'three';
+import { mat, plain } from '../mats.js';
+import { water } from '../region.js';
+import { facetOptions } from '../../core/facet.js';
+
+const V4 = THREE.Vector4, C = v => new THREE.Color(v), X_ = {}, once = (k, f) => X_[k] ||= f(), glsl = s => (s.toFixed ? s.toFixed(3) : s);
+const WHERE = '#include <project_vertex>\nvec4 tW = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\ntW = instanceMatrix * tW;\n#endif\nvT = (modelMatrix * tW).xyz;';
+const own = (s, { head = '', begin = '', color = '', end = '' }) => {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vT;' + (/uniform float kbTime/.test(s.vertexShader) ? '' : '\nuniform float kbTime;')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + begin).replace('#include <project_vertex>', WHERE);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vT;' + head).replace('float kbE = ', color + '\nfloat kbE = ').replace('#include <opaque_fragment>', end + '\n#include <opaque_fragment>');
+};
+
+// ------------------------------------------------------------------ the light of the lanterns on everything around them
+const LAMPS = 18, lamps = { value: Array.from({ length: LAMPS }, () => new V4(0, -999, 0, 1)) }, lampOn = { value: 1 }, lampCol = { value: C('#ffb45e') };
+const GLOW = `
+{ vec3 tN = (vec4(normal, 0.) * viewMatrix).xyz; float tS = 0.; for (int i = 0; i < ${LAMPS}; i++) { vec3 d = tLamp[i].xyz - vT; float q = dot(d, d), r = tLamp[i].w; if (q < r * r) { float l = sqrt(q), f = 1. - l / r; tS += f * f * (.30 + .70 * max(0., dot(tN, d) / l)); } }
+  outgoingLight += mix(diffuseColor.rgb, vec3(.42, .36, .30), .38) * tLampC * (1.7 * tS * tOn * (.94 + .06 * sin(kbTime * 2.3 + vT.x * .2))); }`;
+const lit = (o, key) => mat({ ...o, key: 'lamp' + key, patch: s => { s.uniforms.tLamp = lamps; s.uniforms.tOn = lampOn; s.uniforms.tLampC = lampCol; own(s, { head: `uniform vec4 tLamp[${LAMPS}]; uniform float tOn; uniform vec3 tLampC;`, end: GLOW }); } });
+const SWING = `
+#ifdef USE_INSTANCING
+{ vec3 o = instanceMatrix[3].xyz; float a = kbTime * 1.05 + o.x * .37 + o.z * .23; transformed.xz -= transformed.y * vec2(.11 * sin(a) + .05 * sin(a * 2.3 + o.y), .09 * cos(a * .83 + o.z)); vL = .84 + .16 * sin(kbTime * (1.5 + fract(o.x) * 2.) + o.z); }
+#endif`;
+const lantern = () => mat({ see: false, key: 'lantern', patch: s => { s.uniforms.tOn = lampOn; own(s, { begin: SWING, head: 'varying float vL; uniform float tOn;', color: 'diffuseColor.rgb *= kbK < .5 ? vL * (.12 + .88 * tOn) : 1.;' }); s.vertexShader = s.vertexShader.replace('varying vec3 vT;', 'varying vec3 vT; varying float vL;'); } });
+// what is mirrored is only drawn where the pond is: the line from the eye to it has to go through the water
+const POND = { value: new V4() }, PONDY = { value: 0 };
+const below = (swing) => mat({ see: false, key: 'pond' + swing, patch: s => { s.uniforms.tPond = POND; s.uniforms.tPondY = PONDY; s.uniforms.tOn = lampOn; own(s, { begin: swing ? SWING : '', head: 'uniform vec4 tPond; uniform float tPondY, tOn;' + (swing ? 'varying float vL;' : ''), color: '{ vec3 e = cameraPosition, q = mix(e, vT, (tPondY - e.y) / (vT.y - e.y)); if (length((q.xz - tPond.xy) / tPond.zw) > 1.) discard; }' + (swing ? 'diffuseColor.rgb *= kbK < .5 ? vL * (.12 + .88 * tOn) : 1.;' : '') }); if (swing) s.vertexShader = s.vertexShader.replace('varying vec3 vT;', 'varying vec3 vT; varying float vL;'); } });
+
+// the water itself: black, the flatter one looks the more of a mirror; rings run out from the feet of the bean
+const FOOT = { value: new THREE.Vector3() }, SKY = { value: C('#2f8a86') };
+const pond = () => mat({ see: false, tone: 0, key: 'black', transparent: true, patch: s => { s.uniforms.tFoot = FOOT; s.uniforms.tSky = SKY; s.uniforms.tPond = POND; own(s, { head: 'uniform vec3 tFoot, tSky; uniform vec4 tPond; float oct(vec2 p) { p = abs(p); return max(max(p.x, p.y), (p.x + p.y) * .7071); }', end: `
+{ vec3 e = normalize(vT - cameraPosition); float g = abs(e.y), F = pow(1. - g, 2.5), a = oct(vT.xz - tFoot.xy), t = fract(kbTime * .7), w = tFoot.z * (step(abs(a - .5 - t * 2.4), .05) * (1. - t) + step(abs(a - .5 - fract(t + .5) * 2.4), .05) * (1. - fract(t + .5)));
+  float l = vT.x * .8 + vT.z * .6, m = vT.x * -.6 + vT.z * .8, s = step(.93, sin(l * 1.1 + sin(m * .35 + kbTime * .2) * 1.3 + kbTime * .35)) * step(.55, sin(m * .62 - kbTime * .16 + floor(l * .35) * 2.1));
+  outgoingLight = mix(vec3(.006, .022, .036), tSky * .30, F * .55) + tSky * (.32 * w + .20 * s); diffuseColor.a = clamp(mix(.80, .30, F) + .5 * w + .3 * s, 0., 1.); }` }); } });
+
+// ------------------------------------------------------------------ flowers, leaves, sap
+const BLOOM = `
+#ifdef USE_INSTANCING
+{ vec3 o = instanceMatrix[3].xyz, h = transformed - vec3(0., 3.6, 0.); float r = length(h.xz), w = smoothstep(.26, .62, r) * smoothstep(-.9, -.2, h.y), k = sin(kbTime * .42 + o.x * .31 + o.z * .17), A = w * mix(1.02, -.12, smoothstep(-.55, .55, k)), c = cos(A), s = sin(A);
+  if (w > 0.) { vec2 d = h.xz / max(r, .001); float r2 = r * c - h.y * s, y2 = r * s + h.y * c; h = vec3(d.x * max(.12, r2), y2, d.y * max(.12, r2)); transformed = h + vec3(0., 3.6, 0.); } }
+#endif`;
+const bloom = () => mat({ sway: .016, double: true, key: 'bloom', patch: s => own(s, { begin: BLOOM }) });
+const LEAF = { value: new THREE.Vector3(0, 1, 0) }, LEAFC = { value: C('#ff9a4a') };
+const leaves = () => mat({ key: 'leaves', patch: s => { s.uniforms.tSun = LEAF; s.uniforms.tSunC = LEAFC; own(s, { head: 'uniform vec3 tSun, tSunC;', end: '{ vec3 n = (vec4(normal, 0.) * viewMatrix).xyz; float b = max(0., -dot(n, tSun)), v = max(0., dot(normalize(vT - cameraPosition), tSun)); outgoingLight += diffuseColor.rgb * tSunC * (.30 * b + .55 * pow(v, 3.) * (.35 + .65 * b)); }' }); } });
+const SAP = 'if (kbK < .35) diffuseColor.rgb *= .62 + .38 * sin(kbTime * 1.3 - length(vT.xz - tHeart) * .33);';
+const heart = { value: new THREE.Vector2() }, sap = (o, key) => mat({ ...o, key: 'sap' + key, patch: s => { s.uniforms.tHeart = heart; own(s, { head: 'uniform vec2 tHeart;', color: SAP }); } });
+
+// ------------------------------------------------------------------ light, mist, smoke, spray, fireflies: flat pieces that fade
+const FACE = { p: [-1, 0, 0, 1, 0, 0, 1, .22, 0, -1, .22, 0, 1, .7, 0, -1, .7, 0, 1, 1, 0, -1, 1, 0], i: [0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5, 5, 4, 6, 5, 6, 7] }, FAN = n => { const p = [0, 0, 0], i = []; for (let k = 0; k < n; k++) { const a = k / n * 6.2832, r = k % 2 ? .86 : 1; p.push(Math.sin(a) * r, 1, Math.cos(a) * r); i.push(0, k + 1, (k + 1) % n + 1); } return { p, i }; };
+const cards = (L, r, n, shape, vert, u = {}, blending) => { const o = L.sky.quads(n, shape, 'void main() { gl_FragColor = vec4(vC, vK * uA); }', 'uniform vec3 uC; uniform float uA;' + vert, { uC: { value: C('#fff') }, uA: { value: 1 }, ...u }, blending); r.group.add(o); o.renderOrder = 4; return o; };
+const EYE = 'vec3 R = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), U = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);', OUT = 'gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.); }';
+/** beams that fall through the leaves: from a ring around the middle up towards the sun */
+const shafts = (L, r, n, color, pow, sun, [r0, r1] = [10, 48], w = 2.2, len = 44) => cards(L, r, n, FACE, `uniform vec3 uS; void main() { float a = (seed.x + seed.y * .013) * 6.2832, d = mix(${glsl(r0)}, ${glsl(r1)}, sqrt(seed.y)); vec3 b = vec3(sin(a) * d, -1., cos(a) * d), e = (modelMatrix * vec4(b, 1.)).xyz - cameraPosition, X = normalize(cross(uS, e)); float y = position.y, g = ${glsl(w)} * (.35 + 1.1 * seed.z);
+  vec3 p = b + uS * y * ${glsl(len)} + X * position.x * g * (1. + .5 * y); float t = .55 + .45 * sin(kbTime * (.16 + .2 * seed.w) + seed.x * 40.); vC = uC; vK = t * (y < .01 ? 0. : y < .5 ? 1. : y < .9 ? .62 : 0.) * smoothstep(4., 14., length(e)); ${OUT}`, { uC: { value: C(color) }, uA: { value: pow }, uS: { value: new THREE.Vector3(...sun).normalize() } }, THREE.AdditiveBlending);
+/** flat sheets of mist that creep over the floor */
+const mist = (L, r, n, color, pow, [r0, r1], y = .5, size = 9) => cards(L, r, n, FAN(9), `void main() { float a = seed.x * 6.2832 + kbTime * .006 * (seed.y - .5), d = mix(${glsl(r0)}, ${glsl(r1)}, seed.z), g = ${glsl(size)} * (.6 + .8 * seed.w), s = sin(seed.y * 40.), c = cos(seed.y * 40.); vec3 p = vec3(sin(a) * d, ${glsl(y)} + seed.w * .9, cos(a) * d) + vec3(position.x * c - position.z * s, 0., (position.x * s + position.z * c) * .7) * g * vec3(position.y); p.xz += vec2(sin(kbTime * .11 + seed.w * 9.), cos(kbTime * .09 + seed.x * 9.)) * 2.;
+  vC = uC; vK = (1. - position.y) * (.7 + .3 * sin(kbTime * .3 + seed.x * 30.)); ${OUT}`, { uC: { value: C(color) }, uA: { value: pow } });
+const smoke = (L, r, at, color) => cards(L, r, 9 * at.length, FAN(7), `uniform vec3 uP[${at.length}]; void main() { float n = floor(seed.x * ${glsl(at.length)}), t = fract(seed.y + seed.w + kbTime * .055), g = (.35 + 2.1 * t) * (.8 + .4 * seed.z), b = seed.z * 6.28 + kbTime * .2; ${EYE} vec3 o = uP[int(n)], p = o + vec3(t * 3.2 + sin(kbTime * .5 + seed.w * 9.) * .5 * t, t * 9., t * 1.4); vec2 q = mat2(cos(b), sin(b), -sin(b), cos(b)) * position.xz; p += (R * q.x + U * q.y) * g;
+  vC = uC; vK = smoothstep(0., .12, t) * smoothstep(1., .35, t) * (1. - .55 * position.y); ${OUT}`, { uC: { value: C(color) }, uA: { value: .55 }, uP: { value: at.map(v => new THREE.Vector3(...v)) } });
+const spray = (L, r, at, color) => cards(L, r, 16 * at.length, FAN(7), `uniform vec3 uP[${at.length}]; void main() { float n = floor(seed.x * ${glsl(at.length)}), t = fract(seed.y + seed.w + kbTime * (.28 + .2 * seed.z)), g = (.35 + 1.0 * t) * (.7 + .6 * seed.z), b = seed.z * 6.28; ${EYE} vec3 o = uP[int(n)], p = o + vec3((seed.w - .5) * 4.6, .1 + t * (1.2 + seed.y * 1.8), (seed.z - .5) * 3.2) * vec3(1. + t * .4, 1., 1. + t * .4); vec2 q = mat2(cos(b), sin(b), -sin(b), cos(b)) * position.xz; p += (R * q.x + U * q.y) * g;
+  vC = uC; vK = smoothstep(0., .15, t) * smoothstep(1., .3, t) * (1. - .7 * position.y); ${OUT}`, { uC: { value: C(color) }, uA: { value: .5 }, uP: { value: at.map(v => new THREE.Vector3(...v)) } });
+const flies = (L, r, n, color, [x, z, w, d]) => cards(L, r, n, { p: [0, 1, 0, .8, 0, 0, 0, -1, 0, -.8, 0, 0], i: [0, 1, 2, 0, 2, 3] }, `void main() { ${EYE} float t = kbTime * (.25 + .3 * seed.w), k = smoothstep(.1, .9, sin(kbTime * (1. + seed.y) + seed.x * 40.)); vec3 p = vec3(${glsl(x)} + (seed.x - .5) * ${glsl(w)} + sin(t + seed.z * 20.) * 2.4, .5 + seed.y * 3.4 + sin(t * 1.7 + seed.x * 9.) * .5, ${glsl(z)} + (seed.z - .5) * ${glsl(d)} + cos(t * .9 + seed.y * 20.) * 2.4); p += (R * position.x + U * position.y) * (.045 + .04 * seed.w) * (.4 + .6 * k); vC = uC * (.35 + 2.6 * k); vK = .25 + .75 * k; ${OUT}`, { uC: { value: C(color) } });
+
+let night = 1;
+export default {
+  material(name, X, r) {
+    if (r.id === 'lantern') {
+      if (/^lantern/.test(name)) return once('lantern', lantern);
+      if (name === 'floor_ice') return once('pond', pond);
+      if (name === 'ground') return once('l0', () => lit({ see: false }, 0));
+      if (/^(scenery|skirt|toro|fungi|mossy)/.test(name)) return once('l1', () => lit({}, 1));
+      if (/^(soft|grass)/.test(name)) return once('l2', () => lit({ sway: .13, double: true }, 2));
+    }
+    if (r.id === 'thornwater') { if (/^tree_bloom/.test(name)) return once('bloom', bloom); if (/^water/.test(name)) return once('water3', () => water([.86, 1, .97], 't3')); if (name === 'vines') return once('vines', () => mat({ double: true, key: 'vines' })); }
+    if (r.id === 'puffcap' && /^water/.test(name)) return once('water1', () => water([.80, 1, .92], 't1'));
+    if (r.id === 'heartwood') { if (name === 'leaves') return once('leaves', leaves); if (name === 'ground') return once('sap0', () => sap({ see: false }, 0)); if (/^(sap|scenery)/.test(name)) return once('sap1', () => sap({}, 1)); }
+    if (/^soft_/.test(name)) return once('soft', () => mat({ sway: .13, double: true, key: 'd' })); if (/^(tree_fern|bush_broad|tree_curl)/.test(name)) return once('fern', () => mat({ sway: .03, double: true, key: 'd' }));
+  },
+  build(L, r, data) {
+    const M = L.map.moods[r.mood], c = r.center;
+    if (r.id === 'puffcap') { shafts(L, r, 30, '#ffe6ae', .15, M.sun, [6, 52], 2.4, 46); mist(L, r, 20, '#dff5ea', .30, [20, 50], .3, 11); smoke(L, r, data.smoke, '#fff4e4'); }
+    if (r.id === 'lantern') {
+      data.lamps.forEach((l, i) => { if (i < LAMPS) lamps.value[i].set(c.x + l[0], c.y + l[1], c.z + l[2], l[3]); }); const [x, z, w, d] = data.pond; POND.value.set(c.x + x, c.z + z, w, d); PONDY.value = c.y + data.mirror;
+      shafts(L, r, 16, '#8fd0ff', .11, M.sun, [4, 34], 2.6, 50); mist(L, r, 16, '#5fb8c8', .20, [22, 50], .2, 10); flies(L, r, 70, '#e6ff9a', [x, z, w * 2.3, d * 2.2]);
+      for (const m of r.many) if (/^lantern/.test(m.name)) m.castShadow = false; r.mirror.traverse(o => { if (o.isMesh) o.material = once(/^lantern/.test(o.name) ? 'p1' : 'p0', () => below(/^lantern/.test(o.name) ? 1 : 0)); });
+    }
+    if (r.id === 'thornwater') { spray(L, r, data.falls.map(([x, z]) => [x, 0, z]), '#f4fffb'); shafts(L, r, 12, '#fff3c0', .07, M.sun, [26, 50], 2.6, 40); }
+    if (r.id === 'heartwood') { LEAF.value.set(...M.sun).normalize(); heart.value.set(c.x + data.boss[0], c.z + data.boss[1]); shafts(L, r, 14, '#ffc48a', .10, M.sun, [16, 50], 2.6, 46); }
+  },
+  update(L, dt) {
+    const f = L.engine.focus, on = L.world.region === 1 && L.regions[1].group.visible && f.y < PONDY.value + .3 && Math.hypot((f.x - POND.value.x) / POND.value.z, (f.z - POND.value.y) / POND.value.w) < 1; FOOT.value.set(f.x, f.z, Math.min(1, Math.max(0, FOOT.value.z + (on ? 3 : -3) * dt)));
+    const boss = L.map.moods[L.world.now] === undefined; night += ((boss ? .12 : 1) - night) * Math.min(1, dt * 2.5); lampOn.value = night;
+  },
+};

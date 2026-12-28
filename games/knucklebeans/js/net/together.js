@@ -39,6 +39,8 @@ export class Together {
     }
     const m = { t: 'start', mode, map, seed: Math.random() * 1e6 | 0, at: P.now() + 3.4, players: P.list().map(p => ({ id: p.id, name: p.name, color: p.color, look: p.look })) }; P.sendAll(m); this.#start(m);
   }
+  /** the leader lets the wheel choose: everybody in the lobby sees the same film */
+  spin(o) { if (this.on && this.party.leader) this.party.sendAll({ t: 'wheel', ...o }); }
   #start(m) {
     const P = this.party, A = this.app; if (A.run || A.busy) return; const S = this.sync = new Sync(P, P.leader); if (P.leader) { for (const p of m.players) if (p.id !== P.id) S.ids.add(p.id); S.onChange = () => this.info(); this.mode = m.mode; }
     P.ready = false; P.busy = true; P.update(); A.start({ mode: m.mode, map: m.map, seed: m.seed, wait: () => m.at - P.now(), players: m.players.map(p => ({ ...p, look: A.wear(p.look), raw: p.look, you: p.id === P.id })), net: S, host: P.leader }); if (P.leader) this.info();
@@ -52,6 +54,7 @@ export class Together {
   #got(m, from) {
     const A = this.app, P = this.party; switch (m.t) {
       case 'start': if (!P.leader) this.#start(m); return;
+      case 'wheel': if (!P.leader && from === P.leaderId) A.film({ map: String(m.map), seed: m.seed | 0 }); return;
       case 'in?': if (P.leader) { if (this.sync && A.run && !A.run.over) this.sync.wish.add(from); else P.sendTo(from, { t: 'in-no' }); } return;
       case 'in-off': this.sync?.wish.delete(from); return;
       case 'in-no': if (this.waiting) { this.waiting = false; A.ui.note(null); A.ui.toast('That run is over', { icon: 'clock' }); } return;

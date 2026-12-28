@@ -8,7 +8,7 @@ import { save, beanLevel } from './core/save.js';
 import { again, clamp, later } from './core/util.js';
 import { UI } from './ui/ui.js';
 import { World } from './world/world.js';
-import { foesOf, mapOf } from './maps/index.js';
+import { foesOf, mapOf, MAPS } from './maps/index.js';
 import { Fx } from './fx/fx.js';
 import { Run } from './game/run.js';
 import { UPGRADES } from './game/upgrades.js';
@@ -55,10 +55,23 @@ class App {
   /** the lobby floats at the edge of the chosen map: as soon as that is loaded, everything behind the beans changes */
   async follow() {
     const id = this.mapId; this.ui.set({ map: id, mapLoad: !this.has(id) }); if (!this.has(id)) { try { await this.need(id); } catch (e) { console.warn('map', id, e.message); if (this.mapId === id) { this.ui.toast('This map could not be loaded. Check your internet connection.', { icon: 'ping', time: 5 }); if (this.team.leader && this.world.map.id !== id) this.setMap(this.world.map.id); } return; } this.team.party.update(); }
-    if (this.mapId !== id) return; this.ui.set({ mapLoad: false }); if (this.world.map.id === id || this.run || this.busy || this.leaving) return; if (!await this.fade(1, .22) || this.mapId !== id || this.run || this.busy) return; this.#stand(id); this.fade(0, .45);
+    if (this.mapId !== id) return; this.ui.set({ mapLoad: false }); if (this.world.map.id === id || this.run || this.busy || this.leaving || this.show) return; if (!await this.fade(1, .22) || this.mapId !== id || this.run || this.busy || this.show) return; this.#stand(id); this.fade(0, .45);
   }
   /** shows a map that is loaded, and forgets the enemies of the others */
   #stand(id) { if (this.world.map.id !== id) { this.world.use(id); const keep = new Set(foesOf(this.world.map)); for (const k in this.crowds) if (!keep.has(k)) { this.crowds[k].mesh?.removeFromParent(); this.crowds[k].dispose?.(); delete this.crowds[k]; } } this.place?.move(); }
+  // ---------- the wheel that chooses a map ----------
+  /** gets the film ready (js/world/wheel.js) */
+  #wheel() { return this.wheelWait ||= again(i => import('./world/wheel.js' + later(i))).then(m => { const w = new m.WheelFilm(this); return w.load().then(() => this.wheel = w); }).catch(e => { this.wheelWait = null; throw e; }); }
+  /** RANDOMIZE: only the leader can say so, and everybody in the lobby sees it */
+  spin() { if (!this.team.leader || this.run || this.busy || this.show || this.leaving) return; const o = { map: MAPS[Math.random() * MAPS.length | 0].id, seed: Math.random() * 1e6 | 0 }; this.team.spin(o); this.film(o); }
+  async film({ map, seed }) {
+    if (this.run || this.busy || this.show || this.leaving || !this.ready) return; const S = this.show = { map }, all = this.members().filter(m => !m.busy), first = all.find(m => m.leader) || all[0], ui = this.ui, off = () => this.show !== S; this.need(map).catch(() => {});
+    try { const [w] = await Promise.all([this.#wheel(), this.fade(1, .28)]); if (off()) return; this.place?.show(false); this.world.show(false); this.stage.clear(); ui.wheel.name = all.length > 1 ? first.name : ''; ui.show('wheel'); w.onWin = () => { ui.wheel.win(map); this.audio.music(null, { fade: .05 }); }; w.open({ map, seed, maps: MAPS, me: this.wear(first.look), friends: all.filter(m => m !== first).map(m => this.wear(m.look)) }); await new Promise(r => { S.done = w.onEnd = r; }); }
+    catch (e) { console.error(e); if (!off()) ui.toast('The wheel picks ' + mapOf(map).name, { icon: 'gate', time: 4 }); }
+    if (off()) return; this.#dark(); if (this.team.leader) { this.data.map = mapOf(map).id; save.write(); this.team.info(); } this.show = null; if (this.has(this.mapId)) this.#stand(this.mapId); this.toLobby(); this.engine.fade = 1; this.fade(0, .5);
+  }
+  /** takes the film away */
+  #dark() { this.wheel?.close(); this.world.show(true); }
   // ---------- lobby ----------
   /** opened with the link of a party */
   async #comeIn(code) { history.replaceState(null, '', location.pathname); this.ui.note({ title: 'Joining the party', text: 'Looking for ' + code + ' ...', busy: true }); const r = await this.team.join(code); this.ui.note(null); if (r !== true) { this.audio.sfx('ui_error'); this.ui.toast(r, { icon: 'party', time: 6 }); } }
@@ -75,7 +88,7 @@ class App {
   }
   /** o: what a Run needs and { map, wait(): seconds until everybody begins, full: the state of a run that is already going } */
   async start(o) {
-    if (this.busy || this.run) return; this.busy = true; this.input.lock(); const S = o.net, off = () => S && this.team.sync !== S, map = mapOf(o.map).id; this.need(map).catch(() => {});
+    if (this.busy || this.run) return; if (this.show) { this.show = null; this.#dark(); this.toLobby(); } this.busy = true; this.input.lock(); const S = o.net, off = () => S && this.team.sync !== S, map = mapOf(o.map).id; this.need(map).catch(() => {});
     if (o.wait) for (let last = 0, s; (s = o.wait()) > .4;) { const n = Math.ceil(s - .4); if (n !== last && n <= 3) { last = n; this.ui.lobby.count(n); this.audio.sfx('count'); } await wait(.05); if (off()) break; } this.ui.lobby.count(null); if (off()) { this.busy = false; this.mouse(false); return; }
     if (!o.quick) { const s = this.place?.launch?.(); if (s) await wait(s); await this.fade(1, .35); } if (!this.has(map)) { this.ui.show('loading'); this.ui.load(.3, 'On the way to ' + mapOf(map).name); let ok = true; try { await this.need(map); } catch (e) { ok = false; } if (!ok) { this.busy = false; this.toLobby(); this.fade(0, .4); this.ui.toast('This map could not be loaded. Check your internet connection.', { icon: 'ping', time: 5 }); if (S) this.team.left(null); return; } this.engine.fade = 1; }
     if (off()) { this.busy = false; this.toLobby(); this.fade(0, .4); return; } this.#stand(map); this.place?.show(false); this.begin(o);
@@ -106,7 +119,7 @@ class App {
   // ---------- what the interface wants ----------
   #actions() {
     const A = this; return {
-      screen: n => A.place?.screen?.(n), play: m => A.team.on ? A.team.play(m) : A.play(m), map: id => A.setMap(id), ready: on => A.team.ready(on), joinRun: () => A.team.joinRun(), watch() {}, openParty: () => A.team.open(), leaveParty: () => A.team.leave(), kick: id => A.team.kick(id), join: c => A.team.join(c), friends: () => A.team.load(), inviteFriend: n => A.team.invite(n), rename: n => { A.data.name = String(n || '').replace(/[<>]/g, '').trim().slice(0, 14); save.write(); A.ui.set({ me: A.me() }); A.team.party.update(); },
+      screen: n => A.place?.screen?.(n), play: m => A.team.on ? A.team.play(m) : A.play(m), map: id => A.setMap(id), maps: () => A.#wheel().catch(() => {}), wheel: () => A.spin(), skipWheel: () => A.wheel?.skip(), ready: on => A.team.ready(on), joinRun: () => A.team.joinRun(), watch() {}, openParty: () => A.team.open(), leaveParty: () => A.team.leave(), kick: id => A.team.kick(id), join: c => A.team.join(c), friends: () => A.team.load(), inviteFriend: n => A.team.invite(n), rename: n => { A.data.name = String(n || '').replace(/[<>]/g, '').trim().slice(0, 14); save.write(); A.ui.set({ me: A.me() }); A.team.party.update(); },
       resume: () => A.pause(false), leaveRun: () => { A.ui.pause.hide(); A.leave(); }, reroll: () => A.run?.reroll(), note: () => A.team.note(), setting: (k, v) => A.setting(k, v), taught: () => save.write(), tryLook: (c, id) => A.place?.tryLook?.(c, id), equip: (c, id) => { A.look[c] = id; save.write(); A.place?.tryLook?.(c, null); A.ui.set({ me: A.me() }); A.team.party.update(); }, buy: async (c, id) => A.cos?.buy?.(A, c, id) ?? 'Not for sale.', quit: () => { location.href = '../../'; },
     };
   }
@@ -115,7 +128,7 @@ class App {
   tick(now) {
     requestAnimationFrame(this.tick); const dt = Math.min(.1, (now - this.last) / 1000); this.last = now; if (dt <= 0) return; this.frame(dt); this.#speed(dt);
   }
-  frame(dt) { this.team.update(dt); this.ui.coach?.update(dt, this.run, this.input); if (this.run) { this.run.update(Math.min(dt, .05)); if (dt > .055 && this.run) this.run.update(dt - .05); } else { this.place ? this.place.update(dt) : this.world.update(dt, this.engine.camera); this.fx.update(dt); } this.stage.update(dt); this.audio.update?.(dt); this.engine.render(dt); }
+  frame(dt) { this.team.update(dt); this.ui.coach?.update(dt, this.run, this.input); if (this.run) { this.run.update(Math.min(dt, .05)); if (dt > .055 && this.run) this.run.update(dt - .05); } else { if (this.wheel?.on) this.wheel.update(dt); else if (this.place) this.place.update(dt); else this.world.update(dt, this.engine.camera); this.fx.update(dt); } this.stage.update(dt); this.audio.update?.(dt); this.engine.render(dt); }
   /** too slow for this machine: fewer pixels, a little at a time */
   #speed(dt) { if (!this.run || document.hidden) return; this.avg = (this.avg ?? .016) * .97 + dt * .03; if ((this.speedT = (this.speedT || 0) - dt) > 0) return; this.speedT = 2; const E = this.engine; if (this.avg > .027 && E.scale > .6) { E.scale = Math.max(.6, E.scale - .12); E.resize(); this.speedT = 4; } else if (this.avg < .0175 && E.scale < 1) { E.scale = Math.min(1, E.scale + .06); E.resize(); this.speedT = 8; } }
 }

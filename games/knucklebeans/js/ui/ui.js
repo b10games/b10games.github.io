@@ -3,7 +3,7 @@
 
    A. WHAT THE GAME CALLS
    ------------------------------------------------------------------------------------------------------------------------------------------------
-   ui.show(name)                   'loading' | 'lobby' | 'locker' | 'codex' | 'stats' | 'run' (the HUD) | null. Closes all windows. The player moves between lobby, locker, codex and
+   ui.show(name)                   'loading' | 'lobby' | 'locker' | 'codex' | 'stats' | 'wheel' (over the film) | 'run' (the HUD) | null. Closes all windows. The player moves between lobby, locker, codex and
                                    stats without the game: it only hears act.screen(name) (to move its camera).
    ui.screen   ui.open             the screen that is shown · true while the UI needs mouse and keys (all but a bare HUD): give the mouse free, ignore game input
    ui.load(k, text)                loading bar, k = 0..1
@@ -46,7 +46,8 @@
    ui.evolve.show({ level: 10 | 20, weapon: 'hammer', form: 'base', time, party }) -> Promise<'a' | 'b' | 'a1' ...>       the two paths come from app.weapons
    await ui.evolve.hide()          resolves when the payoff has been seen (about 2 s after the pick)        ui.evolve.set({ time, party })
    ui.pause.show({ solo: true }) / ui.pause.hide()       pause menu (settings and how to play are in it)
-   ui.settings.show()  ui.party.show()  ui.help.show()   windows, the UI opens them by itself too
+   ui.settings.show()  ui.party.show()  ui.help.show()  ui.maps.show()   windows, the UI opens them by itself too
+   ui.wheel.name = 'Bob'           before ui.show('wheel'): who spins ('' = I am alone) · ui.wheel.win(id, s)   it has stopped at this map, the last picture comes after s seconds
    ui.results.show({ win, mode: 'normal', map: 'climb', at: 0..3 (the region they reached), time, region, level, kills, champions, bosses, damage, combo, weapon: 'hammer', forms: ['base', 'a', 'a2'], up: [{ id, step }], glints: 120,
                      bean: { from: { level: 7, xp: .35 }, to: { level: 8, xp: .2 } }, unlocked: ['Rose Cape'], again: true,
                      party: [{ name, you, leader, color, weapon, form, level, kills, damage, lifts, downs }] })        -> Promise<'lobby' | 'again'>
@@ -55,6 +56,7 @@
    ------------------------------------------------------------------------------------------------------------------------------------------------
    act.screen(name)                the player went to 'lobby' | 'locker' | 'codex' | 'stats'
    act.play('normal' | 'quick')    PLAY was pressed (alone or as the leader)          act.ready(true | false)          act.map(id)   this map was chosen
+   act.maps()                      the window with the maps was opened: get the wheel ready          act.wheel()   RANDOMIZE        act.skipWheel()
    act.joinRun()  act.watch()      the party is playing without you
    act.openParty()                 a code is wanted: make the party, then ui.set({ party })         act.leaveParty()   act.kick(id)
    act.join(code)                  -> Promise<true | 'There is no party with that code.'>
@@ -94,6 +96,7 @@ import { Results } from './results.js';
 import { Settings, Pause, Help } from './menus.js';
 import { Note } from './note.js';
 import { Coach } from './coach.js';
+import { Maps, WheelScreen } from './maps.js';
 
 const MENUS = ['lobby', 'locker', 'codex', 'stats'];
 
@@ -105,8 +108,8 @@ export class UI {
     this.el = h('div#ui'); document.body.append(this.el); fit(); addEventListener('resize', fit); loadAtlas(newest);
     this.hud = new Hud(this); this.coach = new Coach(this); this.top = new Top(this); this.lobby = new Lobby(this); this.locker = new Locker(this); this.codex = new Codex(this); this.stats = new Stats(this);
     this.build = new Build(this); this.cards = new Cards(this); this.evolve = new Evolve(this); this.results = new Results(this);
-    this.pause = new Pause(this); this.party = new Party(this); this.settings = new Settings(this); this.help = new Help(this); this.notes = new Note(this); this.loading = new Loading(this);
-    this.screens = { loading: this.loading, lobby: this.lobby, locker: this.locker, codex: this.codex, stats: this.stats, run: this.hud };
+    this.maps = new Maps(this); this.wheel = new WheelScreen(this); this.pause = new Pause(this); this.party = new Party(this); this.settings = new Settings(this); this.help = new Help(this); this.notes = new Note(this); this.loading = new Loading(this);
+    this.screens = { loading: this.loading, lobby: this.lobby, locker: this.locker, codex: this.codex, stats: this.stats, wheel: this.wheel, run: this.hud };
     this.el.addEventListener('mousedown', e => { const a = document.activeElement; if (e.target.closest('input')) return; e.preventDefault(); if (a?.tagName === 'INPUT') a.blur(); });
     this.el.addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('keydown', e => this.#key(e), true);
@@ -139,7 +142,7 @@ export class UI {
   // ---------- facts ----------
   set(o = {}) {
     const s = this.state; if (o.me) Object.assign(s.me, o.me); if ('party' in o) s.party = o.party || null; for (const k of ['map', 'mapLoad', 'won']) if (k in o) s[k] = o[k]; if (o.friends) s.friends = { list: [], ...o.friends };
-    if (MENUS.includes(this.screen)) this.top.set(); this.lobby.draw(); this.party.draw(); if (this.screen === 'locker') this.locker.draw();
+    if (MENUS.includes(this.screen)) this.top.set(); this.lobby.draw(); this.party.draw(); if (this.wins.includes(this.maps) && ('party' in o || 'map' in o)) this.maps.draw(); if (this.screen === 'locker') this.locker.draw();
   }
   load(k, text) { this.loading.set(k, text); }
   toast(text, o) { this.notes.toast(text, o); }

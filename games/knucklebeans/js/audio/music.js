@@ -146,6 +146,16 @@ export const TRACKS = {
     A: sec('F Am Bb C F Dm Gm C', 'A4 - C5 - F5 - - . | E5 - - - C5 - - . | D5 - F5 - Bb5 - A5 - | G5 - - - . . . . | A4 - C5 - A5 - G5 F5 | F5 - - - D5 - - . | Bb4 - D5 - G5 - F5 - | E5 - - - C5 - - .'),
     intro: 'I', form: 'AA',
   },
+  // the wheel that picks a map: I bars 1-4 (0-3 s) pizzicato on tiptoe, bars 5-6 (3-4.5 s) one trembling chord, then the gallop (it begins when the bean pulls: js/world/wheel.js), D minor (A, 6 s) and from 10.5 s D major; it goes round from the gallop
+  wheel: {
+    bpm: 160, gain: .82, beats: 2, key: 2, floor: 1, ins: { bass: 'bass', pad: 'pad', riff: 'marimba', lead: 'fiddle', alt: 'fiddle' }, turn: { s: 'oooxxxxx' },
+    riff: '0 . 0 0 2 . 2 1', bass: 'R . R R R . R F', beat: { t: 'x.oox.oo', k: 'x...x...', h: 'x.xxx.xx' }, soft: { r: 'x.x.x.x.' },
+    I: sec('Dm Dm Dm A7 G#dim7 G#dim7', 'D4 . F4 . | A4 . G#4 A4 | D4 . F4 . | Bb4 A4 E4 . | D5 F5 G#4 B4 D5 F5 G#4 B4 D5 F5 G#4 B4 D5 F5 G#4 B4 | G#5 B5 D5 F5 G#5 B5 D5 F5 G#5 B5 D5 F5 G#5 B5 D5 F5', { ins: { lead: 'pluck', alt: 'fiddle' }, pad: '.', riff: '. .', bass: 'R - - -', beat: { r: 'x.......' },
+      duo: sec('', '. . . . | . . . . | . . . . | . . . . | G#4 D5 F4 B4 G#4 D5 F4 B4 G#4 D5 F4 B4 G#4 D5 F4 B4 | D5 G#5 B4 F5 D5 G#5 B4 F5 D5 G#5 B4 F5 D5 G#5 B4 F5').lead }),
+    A: sec('Dm Dm Bb C Dm Dm Gm A7', 'D5 D5 D5 D5 D5 D5 D5 D5 | D5 D5 D5 D5 D5 D5 D5 D5 | F5 F5 F5 F5 F5 F5 F5 F5 | G5 G5 G5 G5 G5 G5 G5 G5 | A5 A5 A5 A5 A5 A5 A5 A5 | A5 A5 A5 A5 A5 A5 A5 A5 | Bb5 Bb5 Bb5 Bb5 Bb5 Bb5 Bb5 Bb5 | C#6 C#6 C#6 C#6 C#6 C#6 C#6 C#6'),
+    B: sec('D D G A D Bm G A7', 'F#5 F#5 F#5 F#5 F#5 F#5 F#5 F#5 | A5 A5 A5 A5 A5 A5 A5 A5 | B5 B5 B5 B5 B5 B5 B5 B5 | C#6 C#6 C#6 C#6 C#6 C#6 C#6 C#6 | D6 D6 D6 D6 D6 D6 D6 D6 | D6 D6 D6 D6 D6 D6 D6 D6 | B5 B5 B5 B5 D6 D6 D6 D6 | E6 E6 E6 E6 E6 E6 E6 E6', { beat: { t: 'x.xxx.xx', k: 'x...x...', s: '..xo..xx', h: 'x.x.x.x.' } }),
+    intro: 'I', form: 'ABBB',
+  },
 };
 
 // ---------- notes ----------

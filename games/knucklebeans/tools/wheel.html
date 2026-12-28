@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>wheel test</title>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<style>body{margin:0;background:#222}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// Plays the film of the wheel that picks a map (see wheelshot.mjs).
+import * as THREE from 'three';
+import { Engine } from '../js/core/engine.js'; import { assets } from '../js/core/assets.js'; import { Fx } from '../js/fx/fx.js'; import { beanBank } from '../js/game/beanmodel.js'; import { WheelFilm } from '../js/world/wheel.js'; import * as looks from '../js/game/looks.js';
+const Q = new URLSearchParams(location.search), ids = (Q.get('maps') || 'climb,tangle,court,ember,neon').split(','), maps = []; for (const i of ids) maps.push((await import('../js/maps/' + i + '.js')).default);
+const E = window.E = new Engine(document.getElementById('c'), { quality: +(Q.get('q') ?? 2) }), log = window.LOG = []; await assets.load('bean'); beanBank(); await looks.load();
+const fx = new Fx(E.scene, { groundAt: () => 0, camera: E.camera }), app = { engine: E, fx, audio: { sfx: (n, o) => log.push([+film.T.toFixed(2), n]) } }, film = window.F = new WheelFilm(app); await film.load();
+const wear = l => looks.wear(looks.full(l)); let seed = 7; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+window.open2 = o => { film.close(); film.open({ map: o.map || ids[0], seed: o.seed || 3, maps, me: wear(o.me || {}), friends: (o.friends || []).map(wear) }); return { win: film.winAt, end: film.endAt, ticks: film.S.ticks.length }; };
+/** goes on to the time t and draws */
+window.to = (t, h = 1 / 60) => { while (film.T < t - 1e-6) { const d = Math.min(h, t - film.T); film.update(d); fx.update(d); } E.render(1 / 60); return { T: +film.T.toFixed(2), calls: E.r.info.render.calls, tris: E.r.info.render.triangles }; };
+/** another camera for one picture: metres on the stage */
+window.cam = (pos, look, fov) => { const c = E.camera; c.fov = fov; c.position.set(pos[0], pos[1] + 900, pos[2]); c.up.set(0, 1, 0); c.lookAt(look[0], look[1] + 900, look[2]); c.updateProjectionMatrix(); c.updateMatrixWorld(); E.render(1 / 60); };
+window.ready = true;
+</script>

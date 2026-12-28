@@ -2,7 +2,7 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from props_tangle import *
 OUT = -22.5; P = Region(51, [(OUT, 0)], 46, dents=((262, 18, 2.5), (100, 20, 1.5)), lib=OWN); q = P.q; BOSS = V((2, 8)); bx, by = BOSS
-G1, G2, G3, G4, EARTH, EARTH_D = '#74b48c', '#93cd98', '#5b9f80', '#84c293', '#a98f6c', '#6f5743'
+G1, G2, G3, G4, EARTH, EARTH_D = '#57987f', '#6db08c', '#45826f', '#64a685', '#8f7a5e', '#5a463a'
 ENTRY = V((-3, -38)); TC, TA = V((11.5, -21.5)), 55; TD, TS = V((sin(rad(TA)), cos(rad(TA)))), V((-cos(rad(TA)), sin(rad(TA))))          # the hollow trunk: middle, direction, to its left
 BROOK = curve([(52, 21), (43, 17.5), (35, 10), (31, -1), (33.5, -13), (32, -24), (25.5, -33), (21.5, -43), (20, -57)], 1.6); BX, BY = np.array([p.x for p in BROOK]), np.array([p.y for p in BROOK])
 def brook(x, y): d = np.hypot(BX - x, BY - y); i = int(d.argmin()); return d[i], i / (len(BROOK) - 1)
@@ -14,24 +14,25 @@ def height(x, y):
     w = flat(math.hypot(x - bx, y - by), 18, 28); return P.level(x, y, h * (1 - w) + .1 * w)
 
 
-OPEN = [(-33, -11.5), (0, 15), (140, 224)]          # where the land is open: the gate, the view of the world tree, the way in
+OPEN = [(-33, -11.5), (9, 29), (140, 224)]          # where the land is open: the gate, the view of the world tree, the way in
 def wall(a): a = (a + 180) % 360 - 180; return not any(g0 < b < g1 for g0, g1 in OPEN for b in (a, a + 360))
-RIM = P.rim(wall); T = P.T = Terrain(RIM, height, G1, .12, 4.6, 5)
+RIM = open_rim(P, wall); T = P.T = Terrain(RIM, height, G1, .12, 4.6, 5)
 for pts, c in ((((-36, -14), (-24, -22), (-20, -36), (-34, -38)), G3), (((18, -30), (30, -36), (22, -46), (10, -42)), G3), (((-38, 8), (-26, 14), (-24, 30), (-38, 32)), G2), (((8, 32), (22, 28), (32, 36), (14, 45)), G3), (((-14, -20), (-22, -12), (-30, -6), (-20, -28)), G2), (((36, -10), (44, -6), (44, -24), (37, -22)), G2)): T.layer(jag(curve(pts, 2.8, True), .7, int(pts[0][0]) + 60), c, .12)
 WAYS = [curve(p, 1.9) for p in ([(-3, -53), (-3.4, -40), (-7.5, -29), (-7, -19), (-3.5, -9.5)], [(-3.5, 25.5), (-9, 33), polar(OUT, 42), polar(OUT, 52)], [(-15.5, 2), (-21, -5), (-25, -9)])]
 for l, w, s in zip(WAYS, (4.4, 4.6, 2.6), (3, 5, 9)): T.layer(strip(l, w, .42, s), EARTH, .02, .24, EARTH_D)
 T.layer(strip(BROOK, lambda t: 5.0 + .8 * sin(t * 19), .3, 21), '#3f9a8c', -.46, 1.15, '#8a7a5a')
+patches(T, RIM, 46, ((G2, '#82bd99'), (G3, '#396f60'), ('#4e8d78', '#64a486')), 5, lambda x, y, r: math.hypot(x - bx, y - by) > 20 + r and brook(x, y)[0] > 4 + r and off_ways(WAYS, 2.4)(x, y, r) and (V((x, y)) - TC).length > 10 + r)
 # the floor of the arena: the gills of a giant hat
 T.layer(jag(circle(bx, by, 18.9, 44, 0, .2), .5, 3), G3, .12); T.layer(jag(circle(bx, by, 17.5, 44, .5), .5, 5), G4, .12)
 for i in range(18):
-    a = i * 20 + 5; T.layer([V(polar(a + k, r, bx, by)) for k, r in ((-3.6, 5.0), (-4.6, 15.2), (0, 16.5), (4.6, 15.2), (3.6, 5.0))], '#6fae8b' if i % 2 else '#9bd3a0', None)
-    T.layer([V(polar(a + 10 + k, r, bx, by)) for k, r in ((-1.0, 9.6), (-2.2, 15.8), (0, 16.4), (2.2, 15.8), (1.0, 9.6))], '#5f9f80', None)
-T.layer(jag(circle(bx, by, 4.3, 18), .5, 8), '#6fae8b', .12); T.layer(jag(circle(bx, by, 2.6, 12), .4, 9), '#b4e0ac', .12)
+    a = i * 20 + 5; T.layer([V(polar(a + k, r, bx, by)) for k, r in ((-3.6, 5.0), (-4.6, 15.2), (0, 16.5), (4.6, 15.2), (3.6, 5.0))], '#55967d' if i % 2 else '#7cbd97', None)
+    T.layer([V(polar(a + 10 + k, r, bx, by)) for k, r in ((-1.0, 9.6), (-2.2, 15.8), (0, 16.4), (2.2, 15.8), (1.0, 9.6))], '#4a8b74', None)
+T.layer(jag(circle(bx, by, 4.3, 18), .5, 8), '#4f9079', .12); T.layer(jag(circle(bx, by, 2.6, 12), .4, 9), '#93cda0', .12)
 r = random.Random(8)
 for l, w in zip(WAYS, (1.15, 1.15, 0)):            # flat stones in the way
     for i, p in enumerate(l[1:-1]):
         if not w or not one(inside, RIM, *p): continue
-        d = (l[min(len(l) - 1, i + 2)] - l[i]).normalized(); s = V((-d.y, d.x)) * w * (1 if i % 2 else -1) * r.uniform(.5, .9); c = p + s; k = r.uniform(.72, 1.05); T.layer([V((c.x + sin(2 * pi * j / 7 + i) * k * r.uniform(.84, 1.12), c.y + cos(2 * pi * j / 7 + i) * k * r.uniform(.78, 1.05))) for j in range(7)], (GRY_L, '#a4b8a6', '#c2cdb8')[i % 3], .10, .12, GRY_D)
+        d = (l[min(len(l) - 1, i + 2)] - l[i]).normalized(); s = V((-d.y, d.x)) * w * (1 if i % 2 else -1) * r.uniform(.5, .9); c = p + s; k = r.uniform(.72, 1.05); T.layer([V((c.x + sin(2 * pi * j / 7 + i) * k * r.uniform(.84, 1.12), c.y + cos(2 * pi * j / 7 + i) * k * r.uniform(.78, 1.05))) for j in range(7)], ('#93a99c', '#869c90', '#a3b5a2')[i % 3], .10, .12, '#566b63')
 
 # ------------------------------------------------------------------ the edge: roots as high as houses, woven into each other
 def free(x, y, r): return all((V((x, y)) - P.dir[OUT] * 47.2 - V((P.dir[OUT].y, -P.dir[OUT].x)) * s * 5.6).length > r + 3 for s in (-1, 1))
@@ -48,20 +49,38 @@ while a < 190:
     if q.random() < .5: weave(a + q.uniform(-3, 3), w * q.uniform(.45, .65), h * q.uniform(.40, .62), q.uniform(.45, .75), int(a * 5) + 700, 1 if q.random() < .5 else -1)
     if q.random() < .55 and not low: x, y = polar(a + q.uniform(-4, 4), P.edge(a) + 5.6); free(x, y, 4) and P.add(crown((q.uniform(6, 9), q.uniform(5, 7), q.uniform(3.4, 5.6)), int(a) + 500, (x, y, .9), (FERN, '#5bb48c', FERN_D), 20))
     a += q.uniform(6.5, 9.5)
-GT = ('#7f9a88', '#97b09a', '#647f74')
-for i, (a, d, r_, z) in enumerate(((-86, 66, 4.0, 56), (-104, 82, 4.6, 62), (-70, 84, 3.6, 58), (-52, 72, 3.2, 54), (-122, 70, 3.6, 56), (-41, 96, 3.4, 58), (22, 74, 3.4, 56), (33, 92, 4.2, 62), (46, 68, 3.8, 58), (60, 86, 4.4, 60), (76, 70, 3.6, 56), (92, 88, 4.4, 62), (108, 68, 4.0, 58), (124, 84, 3.8, 58), (135, 74, 3.0, 50), (232, 76, 3.4, 54), (246, 92, 4.2, 60), (17, 104, 3.0, 56))):
-    x, y = polar(a, d); P.add(trunk(x, y, r_, -30, z, i + 60, GT, None, 9, 40, (q.uniform(-4, 4), q.uniform(-4, 4)), 0, rows=4, taper=.6), 'skirt')
-    for k in range(2):
-        b = q.uniform(0, 360); z1 = q.uniform(20, 34) + k * 6; l = q.uniform(8, 13); D = V((sin(rad(b)), cos(rad(b)), 0)); o = V((x, y, z1)); P.add(root([o, o + D * l * .5 + V((0, 0, l * .30)), o + D * l + V((0, 0, l * .42))], [r_ * .36, r_ * .24, r_ * .12], i * 3 + k, GT, None, 5), 'skirt'); P.add(cloud(q.uniform(6.5, 9.5), q.uniform(5, 7), i * 5 + k, ('#6fae96', '#8fc8a8', '#4f8f7e'), 10, (q.uniform(-6, 6), q.uniform(-6, 6)), o + D * l + V((0, 0, l * .40))), 'skirt')
-    P.add(cloud(q.uniform(10, 14), 9, i + 900, ('#6fae96', '#8fc8a8', '#4f8f7e'), 11, (q.uniform(-6, 6), q.uniform(-6, 6)), (x, y, z - 5)), 'skirt')
-P.add(skirt(RIM, T.z, [(-.5, .4, .1, .22, '#4f9a78'), (-.6, -.1, .2, .2, EARTH_D), (-3.2, .3, .7, .3, '#8a6f55'), (-3.9, -.2, .7, .2, EARTH_D), (-9, .5, 1.4, .5, '#7a6450'), (-18, 1.0, 2.2, .8, '#5f6f64'), (-36, 2, 4, 1.4, '#5a7a70')], 6), 'skirt')
-for i in range(26):          # roots that hang down from the edge
-    a = q.uniform(128, 236) if i < 18 else q.uniform(-34, 20); E = P.edge(a) + 1.7; l = q.uniform(4, 13); P.add(root([(*polar(a, E - .7), .15), (*polar(a + 1, E + .5), -.6), (*polar(a + q.uniform(-2, 3), E + .4), -l * .5), (*polar(a + q.uniform(-3, 4), E + .1), -l)], [.34, .38, .24, .05], i + 40, BARK1, MOSS1, 5), 'skirt')
+MIST = (('#6fae98', '#8ecbab', '#4f8f80'), ('#7fb8a4', '#a0d4b6', '#629c8c'), ('#92c4b2', '#b2dcc4', '#78ac9c'))
+def mist_tree(x, y, r_, z, seed, k):
+    """a grey-green trunk whose boughs carry clouds of leaves"""
+    c = (('#7d9a8a', '#93b09c', '#637f74'), ('#8ba89a', '#a0baa8', '#738f84'), ('#9fb8aa', '#b2c8b6', '#8aa498'))[k]; Q = random.Random(seed); l = (Q.uniform(-5, 5), Q.uniform(-5, 5)); P.add(trunk(x, y, r_, -30, z, seed, c, None, 9, 50, l, 0, rows=4, taper=.55), 'skirt')
+    for i in range(3 - k): b = rad(i * 100 + seed * 47); z1 = z * Q.uniform(.42, .85); L = Q.uniform(9, 15); t = (z1 + 30) / (z + 30); o = V((x + l[0] * t, y + l[1] * t, z1)); e = o + V((sin(b) * L, cos(b) * L, L * .42)); P.add(root([o, o.lerp(e, .5) + V((0, 0, L * .12)), e], [r_ * .38, r_ * .25, r_ * .12], seed + i, c, None, 5), 'skirt'); P.add(mound(Q.uniform(6.5, 9), Q.uniform(6, 8), seed * 3 + i, MIST[k], 9, 1, e - V((0, 0, 2.5))), 'skirt')
+    P.add(mound(Q.uniform(11, 14), Q.uniform(10, 13), seed * 5, MIST[k], 10, 2, (x + l[0], y + l[1], z - 7)), 'skirt')
+
+
+FOG = {'a': ('#f4dcc4', '#e6a08c', '#cf8078', '#f0dcc8', '#d8b8a4'), 'b': ('#f2e2c4', '#e8bf84', '#d09c68', '#f0dcc4', '#d8bc9c'), 'c': ('#ece0ea', '#bfaed4', '#9c8cb8', '#e6dcea', '#c4b4cc'), 'd': ('#e2f0dc', '#8fcab4', '#6fae9c', '#dcf0e0', '#a8ccb8')}
+def giant(x, y, h, cr, seed, k, more=1):
+    """a mushroom far behind, higher than any tree"""
+    Q = random.Random(seed); c = [mix(v, '#c4e6d6', .10 + .10 * more) for v in FOG[k]]; st = [mix(v, '#c4e6d6', .22) for v in ('#f0e2cc', '#cdbda4', '#6f9f8c')]; b = (Q.uniform(-.08, .08) * h, Q.uniform(-.08, .08) * h); f = (DOME, BELL, FLAT)[seed % 3]; ch = cr * (.72, 1.0, .5)[seed % 3]
+    P.add(stem(h + ch * .1 + 24, cr * .20, st, seed, 9, b, 1.5).move(x, y, -24), 'skirt'); P.add(cap(cr, ch, c, 13, seed, f, (Q.uniform(-6, 6), Q.uniform(-6, 6)), hole=.2, wave=.10).move(x + b[0], y + b[1], h), 'skirt')
+    for i in range(more): z = h * (.72 - .22 * i); P.add(cap(cr * (.62 - .12 * i), ch * .5, c, 11, seed * 3 + i, f, (Q.uniform(-7, 7), Q.uniform(-7, 7)), hole=.3).move(x + b[0] * .7, y + b[1] * .7, z), 'skirt')
+
+
+for a, d, h, cr, k, m in ((-96, 66, 25, 11.5, 'a', 2), (-66, 74, 34, 13, 'c', 2), (-118, 80, 30, 12, 'b', 1), (-50, 62, 19, 8, 'b', 1), (42, 68, 27, 12, 'a', 2), (58, 80, 38, 14, 'd', 2), (78, 63, 22, 10, 'b', 1), (100, 78, 33, 13, 'c', 2), (122, 66, 24, 10, 'a', 1), (1, 84, 30, 11, 'c', 1), (-134, 70, 17, 8, 'd', 1), (-80, 98, 44, 15, 'd', 1), (88, 100, 44, 15, 'a', 1)): giant(*polar(a, d), h, cr, int(a) + 200, k, m)
+for i, (a, d, r_, z, k) in enumerate(((-82, 60, 3.4, 50, 0), (-107, 73, 4.2, 58, 1), (-44, 82, 3.6, 56, 1), (-126, 92, 4.4, 60, 2), (-58, 96, 4.4, 62, 2), (47, 62, 3.4, 50, 0), (68, 72, 4.0, 58, 1), (90, 66, 3.6, 52, 0), (112, 88, 4.6, 62, 2), (132, 78, 3.4, 52, 1), (228, 82, 3.4, 52, 1), (36, 104, 4.4, 62, 2), (-34, 106, 3.8, 58, 2))): mist_tree(*polar(a, d), r_, z, i + 60, k)
+for i in range(44):                 # low woods that close the view between them
+    a = q.uniform(34, 138) if i % 2 else q.uniform(-138, -38); k = i % 3; d = (57, 68, 82)[k] + q.uniform(-3, 5); w = q.uniform(7, 10) + k * 2.5; P.add(mound(w, w * q.uniform(.75, 1.15) + k * 2, i + 300, MIST[k], 9, 1, (*polar(a, d), q.uniform(-4, -1) + k), (q.uniform(-5, 5), q.uniform(-5, 5))), 'skirt')
+P.add(skirt(RIM, T.z, [(-.42, .45, .1, .30, '#4f9a78'), (-.62, -.05, .2, .22, '#2f6f5c'), (-1.7, .22, .35, .30, '#7d6249'), (-2.0, -.12, .3, .12, '#4b3a34'), (-3.5, .35, .7, .45, '#94775a'), (-3.9, -.15, .6, .2, '#4b3a34'), (-7.2, .55, 1.1, .55, '#75604f'), (-7.7, -.2, .8, .3, '#43383a'), (-14, .8, 1.6, .7, '#5d6a62'), (-24, 1.4, 2.6, .9, '#557a70'), (-42, 2.4, 4, 1.4, '#5f8f84')], 6), 'skirt')
+def low(i, n): return q.uniform(126, 238) if i < n else q.uniform(-34, 20)
+for i in range(44):                 # roots that come out of the earth and hang down
+    a = low(i, 34); E = P.edge(a) + 1.75; l = q.uniform(3, 14); z = -q.uniform(.2, 2.6); w_ = q.uniform(.7, 1.25); P.add(root([(*polar(a, E - .8), z + .1), (*polar(a + q.uniform(-1, 1), E + .55), z - .4), (*polar(a + q.uniform(-2.5, 2.5), E + .5), z - l * .45), (*polar(a + q.uniform(-4, 4), E + .1), z - l)], [.34 * w_, .40 * w_, .25 * w_, .04], i + 40, BARK1, MOSS1, 5), 'skirt')
+for i in range(26): a = low(i, 21); E = P.edge(a) + 1.9; z = -q.uniform(1.2, 6); P.add(boulder((q.uniform(.7, 1.9), q.uniform(.6, 1.2), q.uniform(.5, 1.3)), i + 160, ('#8a9a90', '#9aa294', '#76877f')[i % 3], None, '#566b63', 14).rot(q.uniform(-20, 20), 0, -a).move(*polar(a, E), z), 'skirt')
+for i in range(18): a = low(i, 14); E = P.edge(a) + 1.95; z = -q.uniform(1.0, 5.5); [P.add(shelf(q.uniform(.5, .95) * (1 - .2 * k), .3, ('teal', 'amber', 'teal', 'peach')[i % 4], i * 3 + k, 9).rot(0, 0, 180 - a).move(*polar(a + k * 1.1, E), z + k * .75), 'skirt') for k in range(2)]
+for i in range(16): a = low(i, 13); E = P.edge(a) + 1.7; l = q.uniform(1.6, 4.5); P.add(vine([(*polar(a, E - .7), .25), (*polar(a + .5, E + .4), -.1), (*polar(a + .9, E + .55), -l * .5), (*polar(a + .5, E + .4), -l)], .06, i + 400, (FERN, FERN_L), 6 + int(l), .42), 'skirt')
 
 # ------------------------------------------------------------------ the fallen trunk
 def hollow():
     """lies along Y, its root plate at -Y; 6 m wide inside, open at both ends"""
-    n, L, Ri, Ro, zc = 16, 8.6, 3.62, 4.5, 2.05; q_ = random.Random(4); S = [(1.06 if i % 2 else .95) + q_.uniform(-.03, .03) for i in range(n)]; bm = bmesh.new(); lay = bm.faces.layers.int.new('c'); ID = {k: kb._paint_id(c) for k, c in dict(o=BRK, l=BRK_L, d=BRK_D, i='#6e4f3e', j='#5e4236', e=AMB_L, f='#c99a5e', m=MO, n=MO_L).items()}
+    n, L, Ri, Ro, zc = 16, 8.6, 3.62, 4.5, 2.05; q_ = random.Random(4); S = [(1.06 if i % 2 else .95) + q_.uniform(-.03, .03) for i in range(n)]; bm = bmesh.new(); lay = bm.faces.layers.int.new('c'); ID = {k: kb._paint_id(c) for k, c in dict(o=BRK, l=BRK_L, d=BRK_D, i='#6e4f3e', j='#5e4236', e='#d9bd92', f='#b8966c', m=MO, n=MO_L).items()}
     ys = [-L, -L * .62, -L * .2, L * .25, L * .66, L]; O, I = [], []
     for k, y in enumerate(ys):
         ro, ri = [], []
@@ -74,10 +93,10 @@ def hollow():
         for i in range(n):
             j = (i + 1) % n; t = q_.random()
             if (k, i) in HOLE:
-                for a, b in ((O[k][i], O[k][j]), (O[k][j], O[k + 1][j]), (O[k + 1][j], O[k + 1][i]), (O[k + 1][i], O[k][i])): m = {**{v: w for u, w_ in zip(O, I) for v, w in zip(u, w_)}}; quad(a, b, m[b], m[a], 'f')
+                for b, a in ((O[k][i], O[k][j]), (O[k][j], O[k + 1][j]), (O[k + 1][j], O[k + 1][i]), (O[k + 1][i], O[k][i])): m = {**{v: w for u, w_ in zip(O, I) for v, w in zip(u, w_)}}; quad(a, b, m[b], m[a], 'f')
                 continue
-            quad(O[k][i], O[k][j], O[k + 1][j], O[k + 1][i], 'o' if t < .5 else 'l' if t < .74 else 'd'); quad(I[k + 1][i], I[k + 1][j], I[k][j], I[k][i], 'i' if t < .6 else 'j')
-    for i in range(n): j = (i + 1) % n; quad(I[0][i], I[0][j], O[0][j], O[0][i], 'e' if i % 2 else 'f'); quad(O[5][i], O[5][j], I[5][j], I[5][i], 'e')
+            quad(O[k + 1][i], O[k + 1][j], O[k][j], O[k][i], 'o' if t < .5 else 'l' if t < .74 else 'd'); quad(I[k][i], I[k][j], I[k + 1][j], I[k + 1][i], 'i' if t < .6 else 'j')
+    for i in range(n): j = (i + 1) % n; quad(O[0][i], O[0][j], I[0][j], I[0][i], 'e' if i % 2 else 'f'); quad(I[5][i], I[5][j], O[5][j], O[5][i], 'e')
     bm.normal_update(); p = Part(bm, None)
     for f in bm.faces:
         c, m = f.calc_center_median(), f.normal
@@ -102,36 +121,14 @@ for s in (-1, 1): c = TC + TS * s * 4.05 + TD * .1; P.box(c.x, c.y, .62, 8.7, -T
 for i in range(9): e = TC + TS * (4.7 if i % 2 else -4.7) + TD * (i * 2 - 8); T.around(e.x, e.y, .3, 5)
 
 # ------------------------------------------------------------------ houses
-def door(w=1.25, h=2.1, c='#4fa08a'):
-    A = [(-w / 2, 0), (w / 2, 0), (w / 2, h * .62), (w * .27, h * .90), (0, h), (-w * .27, h * .90), (-w / 2, h * .62)]; return join(plate([(x * 1.32, z * 1.14 - .05) for x, z in A], .34, .08, BRK_D, BRK), plate(A, .44, .05, c, FERN_D), *[box((.05, .06, h * .74), (x, -.24, h * .42), .01, col=FERN_D) for x in (-w * .17, w * .17)], gem(.09, .1, 6, (w * .30, -.28, h * .42), C(GOLD, 'gold')))
-
-
-def window(s=.8, turn=0):
-    A = [(cos(rad(a)) * s * k, sin(rad(a)) * s * k) for a, k in ((22, 1), (68, 1.08), (112, .98), (158, 1), (202, 1.05), (248, .97), (292, 1.03), (338, 1))]; return join(plate([(x * 1.32, z * 1.32) for x, z in A], .26, .07, BRK, BRK_L), plate(A, .34, .03, WARM), box((s * 1.8, .1, .11), (0, -.18, 0), .02, col=BRK_D), box((.11, .1, s * 1.8), (0, -.18, 0), .02, col=BRK_D)).rot(0, turn, 0)
-
-
-def on(p, r, z, a, lean=0, at=(0, 0)): return p.rot(lean, 0, 0).move(0, -r, 0).rot(0, 0, a).move(at[0], at[1], z)             # onto a round wall; a: degrees from -Y to the left
 def dormer(s=1.0, c=COR_D): return join(box((1.5, 2.6, 1.5), (0, 1.1, .1), .1, col=CRM), window(.48).move(0, -.24, .12), *[box((1.35, 3.0, .16), (0, 0, 0), .04, col=c).rot(0, g * 40, 0).move(g * .52, 1.0, 1.12) for g in (-1, 1)]).scale(s)
 def chimney(h=2.2): return join(loft([R((0, 0, -1.2), .48, col=GRY_D, sq=3), R((.05, 0, 0), .44, col=GRY, sq=3), R((-.10, .05, h * .55), .38, sq=3, turn=8), R((.10, 0, h), .36, sq=3, turn=14), R((.10, 0, h + .02), .50, col=GRY_L, sq=3, turn=14), R((.10, 0, h + .24), .48, sq=3, turn=14)], 6, GRY, flat=True), cap(.62, .5, CAPS['peach'], 8, 3).move(.10, 0, h + .62), *[box((.07, .07, .5), (.10 + x, y, h + .42), .01, col=BRK_D) for x, y in ((-.28, .1), (.28, .1), (0, -.3))])
-def steps(n=3, w=1.9): return join(*[box((w + .28 * i, .62, .34), (.05 * (i % 2), -.35 - i * .52, .42 - i * .2), .07, jit=.05, seed=i, col=(GRY_L, GRY, '#a4b8a6')[i % 3]) for i in range(n)])
-def porch(): return join(box((.1, 1.0, .1), (0, -.5, 0), .02, col=BRK_D), box((.09, .09, .55), (0, -.12, -.25), .02, col=BRK_D).rot(-38, 0, 0), paper('a').scale(.62).move(0, -.9, 0))
-
-
 def cottage():
     """wide and cosy, with a small one that leans on it"""
     b = (.5, .2); A = [shroom(4.3, 2.05, 5.0, 3.7, 'coral', 12, DOME, 14, b, (-3, 4), foot=1.28, sc=(CRM, '#ead2ac', BRK), hb=(.5, .3)), frill(1.75, 1.5, 1.0, CRM_D, 12, 4).move(.4, .16, 3.85)]
     A += [on(door(), 2.5, .30, 0, -7), on(steps(), 2.75, .12, 0), on(window(.62), 2.08, 2.05, 62, -8), on(window(.55, 20), 2.10, 2.35, -58, -8), on(window(.6), 2.08, 2.1, 150, -8), on(porch(), 2.15, 2.75, 28), on(cap(1.25, .55, CAPS['peach'], 10, 8, FLAT, (9, 0)).cut((0, .5, 0), (0, 1, 0), keep='neg'), 2.4, 2.72, 0)]
     A += [on(dormer(1.05), 3.75, 5.45, 12, 0, b), on(dormer(.85), 3.55, 5.7, -64, 0, b), chimney(2.3).move(-1.3, 1.1, 7.0)]
     A += [shroom(2.5, 1.12, 2.5, 1.7, 'peach', 15, DOME, 11, (.3, -.1), (5, 8), foot=1.25, sc=(CRM, '#ead2ac', BRK)).move(4.1, 1.2, 0), on(window(.46), 1.16, 1.35, 20, -7, (4.1, 1.2)), on(window(.4), 1.18, 1.4, 100, -7, (4.1, 1.2))]; return join(*A)
-
-
-def rail(r, z, a0, a1, n, col=BRK):
-    """a round balcony with a railing"""
-    O = []
-    for i in range(n):
-        u = a0 + (a1 - a0) * i / (n - 1); x, y = sin(rad(u)) * r, -cos(rad(u)) * r; O.append(box((.13, .13, 1.0), (x, y, z + .5), .02, col=BRK_D))
-        if i: v = u - (a1 - a0) / (n - 1); O.append(rope((x, y, z + .92), (sin(rad(v)) * r, -cos(rad(v)) * r, z + .92), .07, .05, col, 2))
-    return join(*O)
 
 
 def tower():
@@ -143,14 +140,15 @@ def tower():
     A += [on(dormer(.85, AMB_D), 2.95, H + 1.35, 8, 0, b), on(dormer(.7, AMB_D), 2.75, H + 1.55, 100, 0, b), chimney(1.7).move(b[0] + 1.5, b[1] + .8, H + 2.1)]; return join(*A)
 
 
-HOUSES = [(cottage, (-27.5, -11), 38, ((0, 0, 2.7), (4.1, 1.2, 1.5)), 1.0), (tower, (39.5, -3.5), -78, ((0, 0, 2.6),), 1.0)]
-for fn, at, turn, S, s in HOUSES:
-    place(fn().scale(s), turn, at); m = Matrix.Rotation(rad(turn), 3, 'Z')
+HOUSES = [(cottage, (-29.5, -11), 40, ((0, 0, 2.7), (4.1, 1.2, 1.5)), 1.28), (tower, (40, -3.5), -78, ((0, 0, 2.6),), 1.22)]
+SMOKE = []
+for (fn, at, turn, S, s), top in zip(HOUSES, ((-1.2, 1.1, 10.4), (.3, 1.3, 14.6))):
+    place(fn().scale(s), turn, at); m = Matrix.Rotation(rad(turn), 3, 'Z'); p = m @ V(top) * s; SMOKE.append([round(v, 1) for v in (at[0] + p.x, p.z + T.z(*at), -at[1] - p.y)])
     for x, y, r in S: p = m @ V((x * s, y * s, 0)); P.circle(at[0] + p.x, at[1] + p.y, r * s); T.around(at[0] + p.x, at[1] + p.y, r * s, 12, 1.1)
 # the wild ones at the edge, as tall as towers
 for x, y, k in ((26.5, 34.5, dict(h=11.5, r=1.35, cr=5.2, ch=4.0, kind='coral', seed=31, bend=(.9, -.6), tilt=(4, 5), collar=.80, more=((7.0, 2.9, 1.5, 'peach', FLAT), (4.0, 2.1, 1.1, 'coral', FLAT)))), (34.5, 28, dict(h=7.4, r=1.0, cr=3.7, ch=2.9, kind='peach', seed=33, bend=(.8, .3), tilt=(-5, 7), collar=.75, more=((4.4, 1.9, 1.0, 'peach', FLAT),))), (20, 41, dict(h=6.2, r=.9, cr=3.0, ch=3.2, kind='amber', seed=35, form=BELL, bend=(-.5, .2), tilt=(3, -5), more=((3.6, 1.9, 1.1, 'amber', BELL),))),
                  (-30, 36.5, dict(h=10.2, r=1.25, cr=4.6, ch=4.6, kind='amber', seed=37, form=BELL, bend=(-.6, -.4), tilt=(-3, -4), more=((6.7, 3.2, 1.8, 'amber', BELL), (3.7, 2.2, 1.2, 'peach', BELL)))), (-39.5, 25, dict(h=12.6, r=1.55, cr=5.8, ch=3.4, kind='cream', seed=39, form=FLAT, n=14, bend=(1.2, -.6), tilt=(5, -4), collar=.82, more=((8.2, 3.0, 1.5, 'peach', FLAT), (4.8, 2.3, 1.2, 'cream', FLAT)))), (-41, 8, dict(h=8.0, r=1.1, cr=4.2, ch=3.4, kind='coral', seed=41, bend=(.7, .5), tilt=(-4, 6), collar=.76, more=((4.6, 2.2, 1.1, 'peach', DOME),))), (41, 28.5, dict(h=5.0, r=.7, cr=2.6, ch=1.8, kind='coral', seed=43, bend=(.3, .2), tilt=(4, 6), collar=.7))):
-    place(shroom(**{'n': 12, **k}), 0, (x, y)); P.circle(x, y, k['r'] * 1.45); T.around(x, y, k['r'] * 1.4, 10, 1.1)
+    place(shroom(**{'n': 12, **k}).scale(1.36), 0, (x, y)); P.circle(x, y, k['r'] * 1.95); T.around(x, y, k['r'] * 1.95, 10, 1.1)
 
 # ------------------------------------------------------------------ the gate: two crooked trunks with a shining hat
 def gate(s): return join(root([(0, 0, -1.2), (.05, 0, .6), (-.35, .1, 2.8), (.15, -.05, 5.0), (.55, 0, 6.8)], [1.75, 1.35, 1.0, .92, .80], 80 + s, n=9), *[root([(0, 0, .9), (sin(a) * 1.7, cos(a) * 1.7, .35), (sin(a) * 2.6, cos(a) * 2.6, -.5)], [.6, .42, .12], int(a * 7) + 9, n=5) for a in (.4, 1.9, 3.3, 4.9)], cap(2.1, 1.9, CAPS['teal'], 12, 7 + s, DOME, (0, 5)).move(.6, 0, 6.6), cap(1.05, .8, CAPS['teal'], 9, 9 + s, FLAT, (6, -4), hole=.6).move(-.2, .05, 4.0), shelf(.8, .34, 'peach', 5, 10).move(-.1, -1.05, 2.4), vine([(.3, -.9, 6.0), (.1, -1.15, 4.4), (-.5, -1.1, 2.9)], .06, 5, (FERN, FERN_L), 9, .36))
@@ -178,9 +176,9 @@ def pick(q, x, y, e):
     return 'soft_broad_a' if g < (.30 if b else .10) else 'soft_fern_a' if g < .30 else 'soft_fern_b' if g < .40 else ('mush_a', 'mush_b', 'mush_c')[int(g * 1000) % 3] if g < .455 else 'flower_t' if g < .52 else 'flower_u' if g < .57 else 'flower_v' if g < .62 else 'soft_curl' if g < .66 else 'mossy_b' if g < .69 else 'soft_clover_a' if g < .76 else 'grass_t' if g < .90 else 'grass_u'
 
 
-keep = [l['poly'] for l in T.L[1:] if l['col'] in (EARTH, '#3f9a8c')]; W = lambda x, y, near: 0 if math.hypot(x - bx, y - by) < 21.5 else near * .62 + max(0, n2(x, y, 9, 13) - .22) * .9 + max(0, 1 - (brook(x, y)[0] - 2.8) / 2) * .55
-P.scatter(430, W, pick, keep, .4, 9000); P.scatter(70, lambda x, y, near: max(0, n2(x, y, 7, 31) - .1) * 1.4 * (math.hypot(x - bx, y - by) < 19), lambda q, x, y, e: q.choice(['soft_clover_b', 'soft_clover_b', 'grass_u']), (), .4)
-P.add(T.build(), 'ground'); P.data.update(boss=[bx, -by], entry=[ENTRY.x, -ENTRY.y], smoke=[])
+keep = [l['poly'] for l in T.L[1:] if l['col'] in (EARTH, '#3f9a8c')]; W = lambda x, y, near: 0 if math.hypot(x - bx, y - by) < 21.5 else near * .66 + max(0, n2(x, y, 9, 13) - .12) * 1.1 + max(0, 1 - (brook(x, y)[0] - 2.8) / 2) * .55
+P.scatter(640, W, pick, keep, .4, 14000); P.scatter(70, lambda x, y, near: max(0, n2(x, y, 7, 31) - .1) * 1.4 * (math.hypot(x - bx, y - by) < 19), lambda q, x, y, e: q.choice(['soft_clover_b', 'soft_clover_b', 'grass_u']), (), .4)
+P.add(T.build(), 'ground'); P.data.update(boss=[bx, -by], entry=[ENTRY.x, -ENTRY.y], smoke=SMOKE)
 def mist(co): d = math.hypot(co.x, co.y); return max(smooth((-3 - co.z) / 24) * .92, smooth((d - 58) / 60) * .72), (.76, .91, .83)
 
 
