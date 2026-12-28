@@ -1,6 +1,6 @@
-// Finds the places behind the numbers of worldtest.mjs: high steps, points that push cannot free, pockets without a way out.   node tools/worldfind.mjs [region]
+// Finds the places behind the numbers of worldtest.mjs: high steps, points that push cannot free, pockets without a way out.   node tools/worldfind.mjs [region] [map]
 import { page, close } from './lib.mjs';
-const { p, errs } = await page('games/knucklebeans/tools/world.html?q=1', { w: 320, h: 180 }); await p.waitForFunction(() => window.ready);
+const { p, errs } = await page('games/knucklebeans/tools/world.html?q=1&map=' + (process.argv[3] || 'climb'), { w: 320, h: 180, map: process.argv[3] }); await p.waitForFunction(() => window.ready);
 for (const r of process.argv[2] ? [+process.argv[2]] : [0, 1, 2, 3]) console.log(JSON.stringify(await p.evaluate(r => {
   const W = window.W, R = W.regions[r], G = W.ground, V = window.THREE.Vector3, out = { name: R.name, steps: [], stuck: [], pockets: [] }, near = (l, x, z, d) => l.some(q => Math.hypot(q[0] - x, q[1] - z) < d), f = v => +v.toFixed(1); W.setRegion(r);
   const S = []; for (let x = -52; x < 52; x += .4) for (let z = -52; z < 52; z += .4) { const a = R.center.x + x, b = R.center.z + z; if (!W.free(a, b, .5)) continue; const y = W.groundY(a, b); for (const [u, v] of [[.5, 0], [0, .5]]) if (W.free(a + u, b + v, .5)) { const d = Math.abs(W.groundY(a + u, b + v) - y); if (d > .43) S.push([f(x), f(-z), +d.toFixed(2)]); } }

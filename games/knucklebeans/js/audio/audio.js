@@ -2,7 +2,8 @@
 // music is played live (music.js). Every call is harmless before start().
 import { Sketch, seeded, toBuffer } from './synth.js';
 import { SOUNDS } from './sounds.js';
-import { Player, TRACKS } from './music.js';
+import { Player, TRACKS, INST, DRUMS } from './music.js';
+import { again, later } from '../core/util.js';
 
 const MAX_VOICES = 28, SAME = 3, SAME_TIME = .06, NEAR = 6, FAR = 45;
 const PENTA = [0, 2, 4, 7, 9, 12];
@@ -149,6 +150,8 @@ export class Sound {
     g.setTargetAtTime(.72, t, .012); g.setTargetAtTime(1, t + .25, .15);
   }
 
+  /** brings the tunes of a map: tunes/<id>.js exports TRACKS and, if it needs them, INST and DRUMS (more instruments) */
+  async tunes(id) { if (!id || (this.maps ||= new Set()).has(id)) return; this.maps.add(id); try { const m = await again(i => import(`./tunes/${id}.js${later(i)}`)); Object.assign(INST, m.INST); Object.assign(DRUMS, m.DRUMS); Object.assign(TRACKS, m.TRACKS); } catch (e) { this.maps.delete(id); console.warn('no tunes', id, e.message); } }
   music(name, o = {}) {
     if (!this.ctx) { this.want = [name, o]; return; }
     if (name && !TRACKS[name]) { if (!this.warned.has(name)) { this.warned.add(name); console.warn('unknown music: ' + name); } return; }

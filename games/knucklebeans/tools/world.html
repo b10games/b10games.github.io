@@ -9,7 +9,7 @@ import { World } from '../js/world/world.js';
 import { assets } from '../js/core/assets.js';
 import { facet } from '../js/core/facet.js';
 const Q = new URLSearchParams(location.search), E = window.E = new Engine(document.getElementById('c'), { quality: +(Q.get('q') ?? 2) });
-const t0 = performance.now(), W = window.W = new World(E); await W.load(); window.loadMs = Math.round(performance.now() - t0); window.THREE = THREE; W.quality(+(Q.get('q') ?? 2));
+const t0 = performance.now(), W = window.W = new World(E), id = Q.get('map') || 'climb'; await W.load(id); W.use(id); window.loadMs = Math.round(performance.now() - t0); window.THREE = THREE; W.quality(+(Q.get('q') ?? 2));
 await assets.load('bean'); const rig = assets.rigged('bean', facet({ tints: { 1: '#ffb02e', 2: '#fff0cf', 3: '#ff6b57', 4: '#3a3550' } })), bean = window.bean = rig.root; E.scene.add(bean);
 const mix = new THREE.AnimationMixer(bean); if (rig.clips.idle) mix.clipAction(rig.clips.idle).play();
 /** o: { at: [x, z] (local to the region), yaw (degrees, 0 = towards +z, 180 = north), back 8, up 5, look (height aimed at) } or { eye: [..], aim: [..], fov }. t: seconds of life before the picture */

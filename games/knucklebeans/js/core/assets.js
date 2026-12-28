@@ -22,6 +22,8 @@ export const assets = {
     if (!wait.has(name)) wait.set(name, again(() => loader.loadAsync(base + name + '.glb' + newest('assets/' + name + '.glb'))).then(g => { g.scene.traverse(o => { if (o.isMesh && !o.geometry.attributes.normal) o.geometry.computeVertexNormals(); }); g.scene.updateMatrixWorld(true); files.set(name, g); wait.delete(name); return g; }, e => { wait.delete(name); throw e; }));
     return wait.get(name);
   },
+  /** forgets a file: what is still in the scene stays, the next load() gets it again */
+  drop(name) { const g = files.get(name); if (!g) return; files.delete(name); g.scene.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); },
   find(file, name) { const g = files.get(file); let r = null; if (g) g.scene.traverse(o => { if (!r && real(o) === name) r = o; }); return r; },
   names(file) { const l = []; const g = files.get(file); if (g) g.scene.traverse(o => { if (o.isMesh) l.push(real(o) || real(o.parent)); }); return l; },
   /** a copy of one object of a file, in a group whose origin is the object's origin */

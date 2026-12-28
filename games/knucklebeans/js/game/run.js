@@ -1,4 +1,4 @@
-// One run: from bare fists at the foot of the mountain to the throne at its top - or until every bean is on the ground.
+// One run: from bare fists at the beginning of a map to its last boss - or until every bean is on the ground.
 import * as THREE from 'three';
 import { assets } from '../core/assets.js';
 import { facet } from '../core/facet.js';
@@ -21,7 +21,7 @@ export const xpNeed = l => Math.round(6 + 4.6 * l + .62 * l * l);
 export class Run {
   /** o: { mode, seed, players: [{ id, name, color, look, you }], net, host } */
   constructor(app, o) {
-    this.app = app; this.engine = app.engine; this.scene = app.engine.scene; this.world = app.world; this.fx = app.fx; this.input = app.input; this.ui = app.ui; this.net = o.net || SOLO; this.host = o.host !== false; this.seed = o.seed || Math.random() * 1e6 | 0; this.mode = MODES[o.mode] || MODES.normal; this.group = null;
+    this.app = app; this.engine = app.engine; this.scene = app.engine.scene; this.world = app.world; this.map = app.world.map; this.fx = app.fx; this.input = app.input; this.ui = app.ui; this.net = o.net || SOLO; this.host = o.host !== false; this.seed = o.seed || Math.random() * 1e6 | 0; this.mode = MODES[o.mode] || MODES.normal; this.group = null;
     this.cam = new Cam(app.engine.camera); this.cam.shakeOn = app.settings?.shake ?? 1; this.cam.ground = (x, z) => this.world.groundY(x, z);
     Object.assign(this, { time: 0, clock: 0, played: 0, live: false, over: false, level: 1, xp: 0, region: 0, kills: 0, rage: 0, flow: 1, slow: 1, slowT: 0, frozen: false, film: 0, combo: 0, comboT: 0, comboMax: 1, bestCombo: 0, hpK: 1, bossHpK: 1, foeDmg: 1, tokens: 2, rerolls: 2, killsNow: 0, champions: 0, bossesDown: 0, boss: null, gate: null, forms: ['base'] });
     this.beans = new Map(); this.prey = []; this.baits = new Set(); this.timers = []; this.ents = []; this.zones = []; this.holes = []; this.queue = []; this.choice = null; this.weapons = app.weaponIds || []; this.out = { hits: [], hit: (f, h) => this.out.hits.push([f.boss ? 'boss' : f.id, h]) };
@@ -38,9 +38,9 @@ export class Run {
   /** everybody at the start of the region */
   place() { const e = this.world.regions[this.region].entry, c = this.world.regions[this.region].center, yaw = Math.atan2(c.x - e.x, c.z - e.z), L = [...this.beans.values()]; L.forEach((b, i) => { const s = (i - (L.length - 1) / 2) * 1.7; b.pos.set(e.x + Math.cos(yaw) * s, 0, e.z - Math.sin(yaw) * s); this.world.push(b.pos, .5); b.pos.y = this.ground(b.pos.x, b.pos.z); b.yaw = yaw; b.vel.set(0, 0, 0); b.safeAt = b.pos.clone(); }); this.cam.snap(this.me.pos, yaw); }
   begin() {
-    const R = this.world.regions[0], e = this.me.pos, yaw = this.me.yaw; this.engine.focus.copy(e); this.ui?.hud?.reset?.(); this.world.setRegion(0); this.world.mood(0); this.app.audio?.music?.('r1');
+    const R = this.world.regions[0], e = this.me.pos, yaw = this.me.yaw; this.engine.focus.copy(e); this.ui?.hud?.reset?.(); this.world.setRegion(0); this.world.mood(0); this.app.audio?.music?.(this.map.music[0]);
     const T = this.quickStart ? .2 : 4.2; this.film = T; if (T > 1) { this.cam.play([[0, { at: [-9, 13, -17], look: [0, 6, 60], fov: 62 }], [2.4, { at: [-3.2, 2.6, 4.4], look: [0, 1, 0], fov: 46 }], [4.2, { at: [0, 3.4, -7.5], look: [0, 1.6, 3], fov: 58 }]], T, e, yaw); for (const b of this.beans.values()) b.film('laugh'); }
-    this.after(T > 1 ? .5 : 0, () => this.ui?.hud?.region?.(R.name, 'Region 1')); this.after(T, () => { for (const b of this.beans.values()) if (b.act === 'film') b.act = 'free'; this.live = true; this.announce('FIGHT!', { sub: 'With your bare fists', color: '#ffd23f', time: 1.6 }); });
+    this.after(T > 1 ? .5 : 0, () => this.ui?.hud?.region?.(R.name, this.map.name)); this.after(T, () => { for (const b of this.beans.values()) if (b.act === 'film') b.act = 'free'; this.live = true; this.announce('FIGHT!', { sub: 'With your bare fists', color: '#ffd23f', time: 1.6 }); });
   }
   // ---------- small services ----------
   tell(m) { if (this.net.active) this.net.send(m); }
@@ -142,16 +142,16 @@ export class Run {
   bossReady() { this.film = 0; for (const q of this.beans.values()) q.inv = Math.min(q.inv, .6); }
   bossPhase(b, n) { this.cam.shake(.5, .5); this.sfx('boss_phase', { at: b.pos }); this.fx.ring({ at: b.pos, r: 12, color: b.def.colors?.[0] || '#fff', life: .7, kind: 'dust' }); if (this.host) for (let i = 0; i < this.beans.size; i++) { const a = n * 2 + i * Math.PI * 2 / this.beans.size; this.pickups.drop('heart', b.pos.x + Math.sin(a) * 5, b.pos.z + Math.cos(a) * 5); } }
   bossGone(b) {
-    const at = b.pos.clone(), last = b.type === 'king'; b.gone(); this.foes.list.splice(this.foes.list.indexOf(b), 1); this.foes.ids.delete('boss'); this.boss = null; this.film = 0; this.cam.extraTo = 0; this.bossesDown++; for (const q of this.beans.values()) { q.inv = 1; q.count.bosses++; if (q.act === 'out') this.revive(q, .5); else if (q.act === 'down') this.revive(q, .5); else if (q.local) q.heal(q.maxHp * .45); }
+    const at = b.pos.clone(), last = b.type === this.map.bosses[3]; b.gone(); this.foes.list.splice(this.foes.list.indexOf(b), 1); this.foes.ids.delete('boss'); this.boss = null; this.film = 0; this.cam.extraTo = 0; this.bossesDown++; for (const q of this.beans.values()) { q.inv = 1; q.count.bosses++; if (q.act === 'out') this.revive(q, .5); else if (q.act === 'down') this.revive(q, .5); else if (q.local) q.heal(q.maxHp * .45); }
     if (!this.host) return; if (last) { this.director.beaten(); return; } this.pickups.burst(at.setY(at.y + 1.5), 30 + this.region * 40, true); this.pickups.drop('chest', at.x, at.z); this.director.beaten();
   }
   setRage(n) { this.rage = n; this.tell({ t: 'ra', n }); this.raged(n); }
-  raged(n) { this.rage = n; if (n === 1) { this.announce('OVERTIME', { sub: 'The King is getting angry', color: '#ff5a5a', color2: '#ffb62e' }); this.sfx('king_roar'); } if (this.boss) this.boss.haste = 1 + Math.min(.6, .05 * n); }
+  raged(n) { this.rage = n; if (n === 1) { const [t, s] = this.map.words.rage; this.announce('OVERTIME', { sub: t, color: '#ff5a5a', color2: '#ffb62e' }); this.sfx(s); } if (this.boss) this.boss.haste = 1 + Math.min(.6, .05 * n); }
   // ---------- up the mountain ----------
   openGate(i) { const s = this.world.openGate(i), B = this.world.bridges?.[i]; this.gate = { i, t: 0 }; this.sfx('gate_open'); this.world.king(['eyes', 'head', 'stand'][i]); this.announce('THE WAY IS OPEN', { sub: 'To ' + this.world.regions[i + 1].name, color: '#ffe08a', time: 2.6 }); if (this.host) for (const f of this.foes.list) if (!f.dead && !f.boss) this.foes.apply(f, { dmg: 1e9 }); return s; }
   /** the first bean has arrived: everybody goes on */
   enter(n) {
-    if (n === this.region) return; this.region = n; this.gate = null; const R = this.world.regions[n]; this.world.setRegion(n); this.world.mood(n, 3.5); this.app.audio?.music?.('r' + (n + 1)); this.sfx('region'); this.ui?.hud?.region?.(R.name, 'Region ' + (n + 1)); this.director?.entered(); this.shots.clear(); for (const z of this.zones) z.off = true;
+    if (n === this.region) return; this.region = n; this.gate = null; const R = this.world.regions[n]; this.world.setRegion(n); this.world.mood(n, 3.5); this.app.audio?.music?.(this.map.music[n]); this.sfx('region'); this.ui?.hud?.region?.(R.name, 'Region ' + (n + 1)); this.director?.entered(); this.shots.clear(); for (const z of this.zones) z.off = true;
     const b = this.me, far = () => Math.hypot(b.pos.x - R.center.x, b.pos.z - R.center.z) > R.radius + 3; for (const q of this.beans.values()) if (q.act === 'out') { if (q.local) { q.pos.copy(R.entry); q.pos.y = this.ground(q.pos.x, q.pos.z); q.safeAt?.copy(q.pos); this.cam.snap(q.pos); } this.revive(q, .5); } this.after(this.net.active ? 7 : 2.5, () => { if (this.region === n && far() && !this.over) { this.fx.pillar({ at: b.pos, r: .8, h: 8, color: b.color, life: .6 }); b.pos.copy(R.entry); this.world.push(b.pos, .5); b.pos.y = this.ground(b.pos.x, b.pos.z); b.safeAt.copy(b.pos); b.air = false; this.cam.snap(b.pos); this.fx.pillar({ at: b.pos, r: .8, h: 8, color: b.color, life: .6 }); } });
     this.pickups.things.filter(q => q.pos.distanceTo(R.center) > R.radius + 12).forEach(q => { q.obj.removeFromParent(); this.pickups.things.splice(this.pickups.things.indexOf(q), 1); });
   }
@@ -162,12 +162,12 @@ export class Run {
   dress(b, k) { const W = this.app.weapons[k.w]; if (W) b.setWeapon(W, W.forms[k.f] ? k.f : 'base'); for (const id in k.up || {}) if (UPGRADES[id]) { b.up[id] = k.up[id]; const U = UPGRADES[id]; if (U.get && id !== 'wild' && id !== 'pebble') call(U.get, b, k.up[id], this); } b.recalc(); b.hp = b.maxHp; if (k.count) Object.assign(b.count, k.count); }
   /** host: everything somebody needs who comes in now */
   full() {
-    const r = v => Math.round(v * 100) / 100; return { mode: this.mode.id, seed: this.seed, time: r(this.time), region: this.region, level: this.level, kills: this.kills, rage: this.rage, asked: !!this.asked, down: this.bossesDown, champions: this.champions, hpK: this.bossHpK, foes: this.foes.list.filter(f => !f.dead && !f.boss).map(f => [f.id, f.type, r(f.pos.x), r(f.pos.z), Math.ceil(f.hp), Math.round(f.max), f.champ || 0, f.small ? r(f.scale) : 0]), things: this.pickups.things.filter(q => !q.open).map(q => [q.id, q.kind, r(q.pos.x), r(q.pos.z)]),
+    const r = v => Math.round(v * 100) / 100; return { mode: this.mode.id, map: this.map.id, seed: this.seed, time: r(this.time), region: this.region, level: this.level, kills: this.kills, rage: this.rage, asked: !!this.asked, down: this.bossesDown, champions: this.champions, hpK: this.bossHpK, foes: this.foes.list.filter(f => !f.dead && !f.boss).map(f => [f.id, f.type, r(f.pos.x), r(f.pos.z), Math.ceil(f.hp), Math.round(f.max), f.champ || 0, f.small ? r(f.scale) : 0]), things: this.pickups.things.filter(q => !q.open).map(q => [q.id, q.kind, r(q.pos.x), r(q.pos.z)]),
       beans: [...this.beans.values()].map(b => ({ id: b.id, name: b.name, color: b.color, look: b.info.raw, w: b.weapon.id, f: b.formId, up: b.up, act: b.dead ? b.act : 0, x: r(b.pos.x), z: r(b.pos.z), count: b.count })) };
   }
   /** somebody comes in while the others are in the middle of it */
   resume(q) {
-    Object.assign(this, { time: q.time, level: q.level, kills: q.kills, rage: q.rage, bossesDown: q.down, champions: q.champions, bossHpK: q.hpK, asked: q.asked }); this.film = 0; for (let i = 0; i < q.region; i++) this.world.openGate(i, true); if (q.region) this.world.king(['eyes', 'head', 'stand'][q.region - 1]); this.region = q.region; this.world.setRegion(q.region); this.world.mood(q.region); this.app.audio?.music?.('r' + (q.region + 1)); this.ui?.hud?.reset?.();
+    Object.assign(this, { time: q.time, level: q.level, kills: q.kills, rage: q.rage, bossesDown: q.down, champions: q.champions, bossHpK: q.hpK, asked: q.asked }); this.film = 0; for (let i = 0; i < q.region; i++) this.world.openGate(i, true); if (q.region) this.world.king(['eyes', 'head', 'stand'][q.region - 1]); this.region = q.region; this.world.setRegion(q.region); this.world.mood(q.region); this.app.audio?.music?.(this.map.music[q.region]); this.ui?.hud?.reset?.();
     for (const [id, type, x, z, hp, max, champ, s] of q.foes) { const f = this.foes.make(type, id, x, z, { hp: max, ...(champ ? { champ } : {}), ...(s ? { scale: s } : {}) }); f.hp = hp; f.st = 'idle'; } for (const [id, kind, x, z] of q.things) this.pickups.put(id, kind, x, z);
     for (const k of q.beans) { const b = this.beans.get(k.id); if (!b || b.local) continue; this.dress(b, k); b.pos.set(k.x, this.ground(k.x, k.z), k.z); if (k.act === 'down') { b.act = 'down'; b.downLook(); } else if (k.act === 'out') { b.act = 'out'; b.model.obj.visible = false; } }
     const b = this.me; if (q.you) this.dress(b, q.you); b.pos.set(q.x, this.ground(q.x, q.z), q.z); this.world.push(b.pos, .5); b.recalc(); b.hp = b.maxHp; b.inv = 2.5; b.arrive(); this.engine.focus.copy(b.pos); this.cam.snap(b.pos, b.yaw); this.live = true; this.announce(this.world.regions[q.region].name, { sub: q.you ? 'Welcome back' : 'You are in', color: '#ffe08a', time: 1.8 }); if (!q.you && q.asked) this.catchUp();
@@ -182,7 +182,7 @@ export class Run {
   finish(win) { if (this.over) return; this.tell({ t: 'fi', w: win ? 1 : 0, s: this.summary(), d: this.bossesDown, m: this.champions }); this.end(win); }
   summary() { return [...this.beans.values()].map(b => [b.id, b.weapon.id, b.formId, b.count.kills, Math.round(b.count.dmg), b.count.lifts, b.count.downs]); }
   end(win) {
-    this.over = true; this.live = false; this.won = win; this.ui.cards.hide?.(); this.choice = null; const b = this.me; this.app.audio?.music?.(win ? 'win' : 'lose'); this.announce(win ? 'VICTORY!' : 'THE KING STANDS', { sub: win ? 'The crown is off' : 'This time', color: win ? '#ffd23f' : '#c7cbe8', color2: win ? '#ff8a3c' : '#6f78b8', time: 3 });
+    this.over = true; this.live = false; this.won = win; this.ui.cards.hide?.(); this.choice = null; const b = this.me; this.app.audio?.music?.(win ? 'win' : 'lose'); this.announce(win ? 'VICTORY!' : this.map.words.lost[0], { sub: win ? this.map.words.won : this.map.words.lost[1], color: win ? '#ffd23f' : '#c7cbe8', color2: win ? '#ff8a3c' : '#6f78b8', time: 3 });
     if (win) { for (const q of this.beans.values()) { if (q.dead) this.revive(q, .5); q.film(pick(['win', 'dance1', 'dance2', 'cheer']), { loop: true }); q.model.setMood('happy', 0); q.model.hold([]); } this.cam.play([[0, { at: [2.4, 1.5, 4.6], look: [0, 1.1, 0], fov: 44 }], [6, { at: [-2.6, 1.7, 4.4], look: [0, 1.1, 0], fov: 40 }]], 60, b.pos, b.yaw); for (let i = 0; i < 9; i++) this.after(i * .45, () => { const p = tmp.copy(b.pos); p.x += (Math.random() - .5) * 8; p.z += (Math.random() - .5) * 8; p.y += 4 + Math.random() * 3; this.fx.shards({ at: p, n: 18, colors: ['#ffd23f', '#ff6b57', '#5fe3ff', '#7ff0a8', '#c58bff'], speed: 6, up: 4, size: .14, life: 2.2, glow: true, grav: 6 }); this.sfx('cheer', { vol: .4 }); }); }
     this.app.runOver?.(this, win);
   }

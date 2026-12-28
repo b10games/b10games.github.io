@@ -1,9 +1,11 @@
-// Checks the world with numbers: ways, walls, edges, heights, bridges, speed.   node tools/worldtest.mjs [--q 2]
+// Checks the world with numbers: ways, walls, edges, heights, bridges, speed.   node tools/worldtest.mjs [--map climb] [--only 1,2] (regions)
 import { page, close } from './lib.mjs';
-const { p, errs } = await page('games/knucklebeans/tools/world.html?q=1', { w: 320, h: 180 }); let bad = 0;
+const arg = k => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : null; }, map = arg('map') || 'climb', only = arg('only')?.split(',').map(Number);
+const { p, errs } = await page('games/knucklebeans/tools/world.html?q=1&map=' + map, { w: 320, h: 180, map }); let bad = 0;
 const say = (ok, ...t) => { if (!ok) bad++; console.log(ok ? '  ok ' : ' BAD ', ...t); };
 await p.waitForFunction(() => window.ready); console.log('load ms', await p.evaluate(() => window.loadMs));
 for (let r = 0; r < 4; r++) {
+  if (only && !only.includes(r)) continue;
   const o = await p.evaluate(async r => {
     const W = window.W, R = W.regions[r], G = W.ground, T = window.THREE, V = T.Vector3; W.setRegion(r); const out = { name: R.name }, rnd = n => (Math.random() - .5) * 2 * n, spot = (rad = .6) => { for (;;) { const x = R.center.x + rnd(R.radius + 4), z = R.center.z + rnd(R.radius + 4); if (W.free(x, z, rad)) return new V(x, 0, z); } };
     // ways: 500 walkers per target, small and big ones

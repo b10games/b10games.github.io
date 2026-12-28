@@ -1,12 +1,12 @@
-// The place in front of the game: a boxing ring on a small floating isle at the edge of Dawnfield. The beans of the party stand in it, wait, laugh and cheer,
-// react when they are clicked, and show what they wear. Interface: load(), show(on), screen(name), tryLook(cat, id), launch() -> seconds, update(dt).
+// The place in front of the game: a boxing ring on a small floating isle at the edge of the first region of the chosen map (its `lobby`: x, y, z, turn in degrees). The beans of the party stand in it, wait, laugh and cheer,
+// react when they are clicked, and show what they wear. Interface: load(), move() (to the map that is shown now), show(on), screen(name), tryLook(cat, id), launch() -> seconds, update(dt).
 import * as THREE from 'three';
 import { assets } from '../core/assets.js';
 import { mat } from './mats.js';
 import { BeanModel } from '../game/beanmodel.js';
 import { clamp, damp, dampAngle, pick, Spring } from '../core/util.js';
 
-const AT = new THREE.Vector3(-3, 3.5, 66), HEAD = 5.2 * Math.PI / 180, FOV = 34, T = Math.tan(FOV / 2 * Math.PI / 180);
+const FOV = 34, T = Math.tan(FOV / 2 * Math.PI / 180);
 // where the beans stand: [to the right, to the camera]; the first one is always this player
 const SLOTS = [[[0, .2]], [[-.80, .25], [.84, -.05]], [[0, .45], [-1.55, -.25], [1.55, -.25]], [[-.82, .45], [.86, .35], [-2.35, -.35], [2.4, -.4]]], WIDE = [1.7, 3.3, 4.9, 6.5];
 const EMOTES = ['dance1', 'wave', 'flip', 'dance2', 'laugh', 'cheer'], WAITS = ['wait1', 'wait2', 'wait3'];
@@ -14,7 +14,7 @@ const RACK = { greatblade: { y: .42, s: .80 }, axes: { y: .52, s: .95 }, hammer:
 const v = new THREE.Vector3(), w = new THREE.Vector3(), WAVE = `{ float fL = max(0., -position.y); transformed.z += sin(kbTime * 2.1 + position.y * 1.7 + PHASE) * .085 * fL + .02 * fL; transformed.x += sin(kbTime * 1.3 + position.y * .8 + PHASE) * .035 * fL; }`;
 
 export class LobbyPlace {
-  constructor(app) { this.app = app; this.g = new THREE.Group(); this.g.position.copy(AT); this.g.rotation.y = -HEAD; this.g.visible = false; this.beans = new Map(); this.t = 0; this.ask = 0; this.name = 'lobby'; this.bag = new Spring(9, .55); this.bagX = new Spring(9, .55); this.bell = new Spring(60, 2.2); this.view = null; this.mx = this.my = 0; }
+  constructor(app) { this.app = app; this.at = new THREE.Vector3(); this.g = new THREE.Group(); this.g.visible = false; this.beans = new Map(); this.t = 0; this.ask = 0; this.name = 'lobby'; this.bag = new Spring(9, .55); this.bagX = new Spring(9, .55); this.bell = new Spring(60, 2.2); this.view = null; this.mx = this.my = 0; }
   async load() {
     await assets.load('lobby'); const m = this.mat = mat({ see: false }), g = this.g, put = (n, p) => { const o = assets.obj('lobby', n, m); if (p) { const at = assets.find('lobby', p); o.children[0].position.set(0, 0, 0); o.position.copy(at.position); } g.add(o); return o; };
     put('isle').traverse(o => { o.castShadow = false; }); put('ring'); put('poles'); this.bagO = put('bag', 'bag_at'); this.bellO = put('bell', 'bell_at');
@@ -34,8 +34,9 @@ export class LobbyPlace {
       this.g.add(o);
     }
   }
+  move() { const W = this.app.world, [x, y, z, a] = W.map.lobby; this.at.set(x, y, z); this.g.position.copy(this.at); this.g.rotation.y = -a * Math.PI / 180; W.land.lobby(this.g.visible); if (this.g.visible) this.app.fx?.clear(); }
   show(on) {
-    const c = this.app.engine.camera; this.g.visible = on; if (this.app.fx) this.app.fx.clear(); if (on) { this.going = 0; this.view = null; this.ask = 0; this.name = 'lobby'; for (const b of this.beans.values()) this.#enter(b, b.i * .16 + .15); return; }
+    const c = this.app.engine.camera; this.g.visible = on; this.app.world.land.lobby(on); if (this.app.fx) this.app.fx.clear(); if (on) { this.going = 0; this.view = null; this.ask = 0; this.name = 'lobby'; for (const b of this.beans.values()) this.#enter(b, b.i * .16 + .15); return; }
     c.clearViewOffset(); this.app.engine.canvas.style.cursor = ''; this.app.ui.lobby.plates([]);
   }
   screen(n) { this.name = n; }
@@ -88,11 +89,11 @@ export class LobbyPlace {
     const E = this.app.engine, c = E.camera, R = this.#room(), W = innerWidth, H = innerHeight, dist = clamp(Math.max(R.tall / (2 * T * R.h / H), R.wide / (2 * T * (W / H) * R.w / W)), 3.6, 13), only = R.only && this.me, to = { d: dist, x: only ? this.me.pos.x : 0, z: only ? this.me.pos.z : 0, sx: R.x + R.w / 2 - W / 2, sy: R.y + R.h / 2 - H / 2 };
     const s = this.view = this.view || { ...to, d: dist + 2.2 }; for (const k in to) s[k] = damp(s[k], to[k], k === 'sx' || k === 'sy' ? 6 : 4, dt); this.dist = s.d + s.z; this.px = damp(this.px || 0, this.mx, 2.5, dt); this.py = damp(this.py || 0, this.my, 2.5, dt); this.shake = damp(this.shake || 0, 0, 8, dt); this.camX = s.x;
     const up = this.going ? (this.lift = damp(this.lift || 0, 1.1, 2.2, dt)) : (this.lift = 0), t = this.t; w.set(s.x + this.px * .28 + Math.sin(t * .23) * .07, 1.02 - this.py * .10 + Math.sin(t * .31) * .03 + up * .5 + Math.sin(t * 60) * this.shake, s.z + s.d - up * .8);
-    v.set(s.x + this.px * .05, .90 + up, s.z); c.fov = FOV; c.near = .1; c.position.copy(this.g.localToWorld(w)); c.up.set(0, 1, 0); c.lookAt(this.g.localToWorld(v)); c.aspect = W / H; c.setViewOffset(W, H, -s.sx, -s.sy, W, H); c.updateMatrixWorld(); E.focus.set(AT.x, AT.y + .5, AT.z);
+    v.set(s.x + this.px * .05, .90 + up, s.z); c.fov = FOV; c.near = .1; c.position.copy(this.g.localToWorld(w)); c.up.set(0, 1, 0); c.lookAt(this.g.localToWorld(v)); c.aspect = W / H; c.setViewOffset(W, H, -s.sx, -s.sy, W, H); c.updateMatrixWorld(); E.focus.set(this.at.x, this.at.y + .5, this.at.z);
   }
   update(dt) {
     dt = Math.min(dt, .06); this.t += dt; const A = this.app; if (!this.g.visible) { A.world.update(dt, A.engine.camera); return; } if ((this.ask -= dt) <= 0) { this.ask = .2; this.#members(); }
-    for (const b of this.beans.values()) this.#live(b, dt); this.g.position.y = AT.y + Math.sin(this.t * .55) * .035; this.bagO.rotation.set(this.bagX.step(dt), Math.sin(this.t * .4) * .3, this.bag.step(dt) + Math.sin(this.t * .9) * .025); this.bellO.rotation.x = this.bell.step(dt); this.g.updateMatrixWorld(true); this.#camera(dt); A.world.update(dt, A.engine.camera);
+    for (const b of this.beans.values()) this.#live(b, dt); this.g.position.y = this.at.y + Math.sin(this.t * .55) * .035; this.bagO.rotation.set(this.bagX.step(dt), Math.sin(this.t * .4) * .3, this.bag.step(dt) + Math.sin(this.t * .9) * .025); this.bellO.rotation.x = this.bell.step(dt); this.g.updateMatrixWorld(true); this.#camera(dt); A.world.update(dt, A.engine.camera);
     const L = []; if (this.name === 'lobby' && !this.going) for (const b of this.beans.values()) if (b.state === 'stand' && b.m) { const [x, y] = this.#screen(this.#at(b, 1.62 + b.top)); L.push({ id: b.id, x, y, name: b.m.name, level: b.m.level, ready: b.m.ready, leader: b.m.leader && this.beans.size > 1, you: b.m.you }); } A.ui.lobby.plates(L);
   }
 }

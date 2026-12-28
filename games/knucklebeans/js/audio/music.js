@@ -1,12 +1,12 @@
-// All music: original tunes written as data, played note by note by a small look-ahead scheduler.
+// All music: original tunes written as data, played note by note by a small look-ahead scheduler. The tunes of the other maps are in tunes/<map>.js and come with the map (audio.tunes(id)).
 // Layers by intensity: 0 = bass, pads, shaker · .5 = drums and riff · 1 = lead too.
 import { Sketch, SR, hz, seeded, toBuffer } from './synth.js';
 
 const DUR = 1.6;     // held notes are this long and loop
 
 // ---------- instruments: [seconds, release, level, recipe(S, f)]; `loop` ones can be held as long as needed ----------
-const held = (waves, o = {}) => (S, f) => { for (const [wave, mul, vol] of waves) S.tone({ dur: DUR, f: f * mul, wave, vol, a: o.a || .05, hold: DUR, lp: o.lp ? o.lp(f) : 0, vib: o.vib || 0, rate: 5.3 }); };
-const INST = {
+export const held = (waves, o = {}) => (S, f) => { for (const [wave, mul, vol] of waves) S.tone({ dur: DUR, f: f * mul, wave, vol, a: o.a || .05, hold: DUR, lp: o.lp ? o.lp(f) : 0, vib: o.vib || 0, rate: 5.3 }); };
+export const INST = {
   bass: [.9, .08, .5, (S, f) => { S.tone({ dur: .9, f, wave: 'saw', lp: f * 9, lpTo: f * 2, vol: .5, a: .004, curve: 2 }); S.tone({ dur: .9, f, vol: .8, a: .004, curve: 1.6 }); S.click(0, .12, 1200); }],
   sub: [2.4, .2, .5, held([['sine', 1, 1], ['tri', 2.003, .25], ['saw', 1.002, .18]], { a: .03, lp: f => f * 6 }), true],
   pad: [2.4, .7, .13, held([['saw', .995, .5], ['saw', 1.006, .5], ['tri', .5, .5]], { a: .25, lp: f => f * 4 }), true],
@@ -20,7 +20,7 @@ const INST = {
   whistle: [2.4, .12, .36, held([['sine', 1, 1], ['tri', 1.003, .3], ['sine', 2, .08]], { a: .035, vib: .007 }), true],
   fiddle: [2.4, .12, .25, held([['saw', 1, .6], ['saw', 1.007, .4]], { a: .05, vib: .01, lp: f => f * 5 }), true],
 };
-const DRUMS = {
+export const DRUMS = {
   k: [.8, S => { S.thump({ f: 160, to: 46, dur: .24, drive: 2 }); S.click(0, .35, 1800); }],
   s: [.42, S => { S.noise({ dur: .17, f: 2200, q: .7, vol: 1 }); S.thump({ f: 260, to: 160, dur: .09, vol: .7 }); }],
   h: [.13, S => S.noise({ dur: .045, type: 'hp', f: 7000, vol: 1, curve: 3 })],
@@ -38,7 +38,7 @@ const DRUMS = {
 // ---------- tracks ----------
 // ch: one chord per bar · lead: notes per bar (8 per 4/4 bar, 6 per 3/4 bar; - holds, . rests)
 // riff: chord tones 0 1 2 3(=octave) per step · bass: R root, F fifth, O octave, T third · beat/soft: drum lanes, 16 steps (12 in 3/4)
-const sec = (ch, lead, more) => ({ ch: ch.split(' '), lead: lead.split('|').map(b => b.trim().split(/\s+/)), ...more });
+export const sec = (ch, lead, more) => ({ ch: ch.split(' '), lead: lead.split('|').map(b => b.trim().split(/\s+/)), ...more });
 export const TRACKS = {
   lobby: {
     bpm: 94, swing: .2, key: 5, floor: .8, ins: { bass: 'bass', pad: 'pad', riff: 'marimba', lead: 'whistle', alt: 'pluck' },

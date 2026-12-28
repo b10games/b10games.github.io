@@ -41,9 +41,19 @@ outgoingLight = mix(outgoingLight, vec3(2.4, 2.3, 2.1), vHurt);
   };
 }
 
-/** one kind of enemy: new Crowd(file, max) after assets.load(file). Then every frame: begin(); add(...) for each; end(). */
+/** other colours for a model, triangle by triangle: skin = [[from, to], ...]. The shade that is baked into a face stays */
+function dye(C, skin) {
+  const L = skin.map(([a, b]) => [new THREE.Color(a), new THREE.Color(b)]), m = new THREE.Color();
+  for (let i = 0; i < C.length; i += 12) {
+    m.setRGB((C[i] + C[i + 4] + C[i + 8]) / 3, (C[i + 1] + C[i + 5] + C[i + 9]) / 3, (C[i + 2] + C[i + 6] + C[i + 10]) / 3); const n = Math.hypot(m.r, m.g, m.b) || 1; let best = null, bd = .3;
+    for (const [a, b] of L) { const k = (m.r * a.r + m.g * a.g + m.b * a.b) / (a.r * a.r + a.g * a.g + a.b * a.b), d = Math.hypot(m.r - a.r * k, m.g - a.g * k, m.b - a.b * k) / n + .16 * Math.abs(Math.log(Math.max(.05, k))); if (d < bd) { bd = d; best = [a, b]; } }
+    if (best) for (let j = i; j < i + 12; j += 4) { const [a, b] = best, k = (C[j] * a.r + C[j + 1] * a.g + C[j + 2] * a.b) / (a.r * a.r + a.g * a.g + a.b * a.b); C[j] = b.r * k; C[j + 1] = b.g * k; C[j + 2] = b.b * k; }
+  }
+}
+
+/** one kind of enemy: new Crowd(assets, file, max, skin) after assets.load(file). Then every frame: begin(); add(...) for each; end(). */
 export class Crowd {
-  constructor(assets, file, max = 128) {
+  constructor(assets, file, max = 128, skin) {
     const rig = assets.rigged(file); let mesh = rig.meshes[0]; this.max = max; rig.root.updateMatrixWorld(true);
     const bones = mesh.skeleton.bones, inv = mesh.skeleton.boneInverses, bank = new ClipBank(bones).add(rig.clips), N = bones.length; let rows = 0; this.clips = {};
     for (const n in bank.clips) { const c = bank.clips[n]; this.clips[n] = { row: rows, frames: c.frames, dur: c.dur }; rows += c.frames + 2; }
@@ -61,11 +71,12 @@ export class Crowd {
     const bt = new THREE.DataTexture(tex, N * 3, rows, THREE.RGBAFormat, THREE.FloatType); bt.needsUpdate = true;
     // every triangle for itself: three points, its centre, and a number of its own
     const src = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry, pos = src.attributes.position, col = src.attributes.color, ji = src.attributes.skinIndex, wt = src.attributes.skinWeight, n = pos.count, g = new THREE.InstancedBufferGeometry();
-    const P3 = new Float32Array(n * 3), C4 = new Uint16Array(n * 4), J2 = new Uint8Array(n * 2), W2 = new Uint8Array(n * 2), CE = new Float32Array(n * 4), NO = new Float32Array(n * 3), v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), cc = new THREE.Vector3(); const box = new THREE.Box3();
+    const P3 = new Float32Array(n * 3), CF = new Float32Array(n * 4), C4 = new Uint16Array(n * 4), J2 = new Uint8Array(n * 2), W2 = new Uint8Array(n * 2), CE = new Float32Array(n * 4), NO = new Float32Array(n * 3), v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), cc = new THREE.Vector3(); const box = new THREE.Box3();
     for (let i = 0; i < n; i++) {
-      v.fromBufferAttribute(pos, i); v.toArray(P3, i * 3); C4.set([col.getX(i), col.getY(i), col.getZ(i), col.itemSize > 3 ? col.getW(i) : 1].map(x => Math.round(Math.min(1, Math.max(0, x)) * 65535)), i * 4);
+      v.fromBufferAttribute(pos, i); v.toArray(P3, i * 3); CF.set([col.getX(i), col.getY(i), col.getZ(i), col.itemSize > 3 ? col.getW(i) : 1], i * 4);
       const w = [wt.getX(i), wt.getY(i), wt.getZ(i), wt.getW(i)], j = [ji.getX(i), ji.getY(i), ji.getZ(i), ji.getW(i)], o = [0, 1, 2, 3].sort((x, y) => w[y] - w[x]), t = w[o[0]] + w[o[1]] || 1; J2.set([j[o[0]], j[o[1]]], i * 2); const q = Math.round(w[o[0]] / t * 255); W2.set([q, 255 - q], i * 2);
     }
+    if (skin) dye(CF, skin); for (let i = 0; i < n * 4; i++) C4[i] = Math.round(Math.min(1, Math.max(0, CF[i])) * 65535);
     for (let i = 0; i < n; i += 3) { a.fromArray(P3, i * 3); b.fromArray(P3, i * 3 + 3); cc.fromArray(P3, i * 3 + 6); v.copy(a).add(b).add(cc).divideScalar(3); const r = (Math.sin(i * 12.9898) * 43758.5453) % 1, nn = b.clone().sub(a).cross(cc.clone().sub(a)).normalize(); for (let k = 0; k < 3; k++) { CE.set([v.x, v.y, v.z, Math.abs(r) + .01], (i + k) * 4); nn.toArray(NO, (i + k) * 3); } }
     g.setAttribute('position', new THREE.BufferAttribute(P3, 3)); g.setAttribute('normal', new THREE.BufferAttribute(NO, 3)); g.setAttribute('color', new THREE.BufferAttribute(C4, 4, true)); g.setAttribute('jo', new THREE.BufferAttribute(J2, 2)); g.setAttribute('jw', new THREE.BufferAttribute(W2, 2, true)); g.setAttribute('cen', new THREE.BufferAttribute(CE, 4));
     this.buf = {}; for (const k of ['iA', 'iB', 'iC', 'iD']) { const at = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, at); this.buf[k] = at; }

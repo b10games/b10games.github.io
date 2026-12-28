@@ -50,7 +50,7 @@ export class Help {
       p(1, h('div.a1', icon('fists'), icon('next'), icon('hammer'), icon('next'), icon('hammer_a', ['earth'])), '1 · GROW', h('p', 'Start with your fists. Broken Carvings drop shards; every level brings a new card. At ', h('b', 'level 10'), ' and ', h('b', '20'), ' your weapon takes a new path.')),
       p(2, h('div.a2', key('LMB'), key('RMB'), key('Q'), key('R')), '2 · HIT', h('p', h('b', 'LMB'), ' combo, ', h('b', 'RMB'), ' power move, ', h('b', 'Q'), ' signature, ', h('b', 'R'), ' ultimate. In the air LMB is a drop attack.')),
       p(3, h('div.a3', h('i.zone'), icon('bean'), icon('dodge')), '3 · MOVE', h('p', h('b', 'Red ground'), ' means a hit is coming. ', h('b', 'Shift'), ' dodges right through it. After a big attack a boss is open.')),
-      p(4, h('div.a4', icon('gate'), icon('next'), icon('boss')), '4 · CLIMB', h('p', 'Four regions, four bosses, 20 minutes. Lift up friends with ', h('b', 'E'), '. At the top waits the ', h('b', 'Unfinished King'), '.'))),
+      p(4, h('div.a4', icon('gate'), icon('next'), icon('boss')), '4 · GO ON', h('p', 'Every map has four regions and four bosses, in 20 minutes. Lift up friends with ', h('b', 'E'), '. At the end waits the one with the ', h('b', 'crown'), '.'))),
       h('div.row', btn('GOT IT', { kind: 'go', cls: 'mid', on: () => this.esc() })))); this.ui.raise(this);
   }
   esc() { this.ui.sfx('ui_close'); this.ui.shut(this); this.el.replaceChildren(); }

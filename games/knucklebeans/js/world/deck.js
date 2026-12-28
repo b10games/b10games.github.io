@@ -1,15 +1,8 @@
 // The stones of a bridge: cut slabs that fit together, stones along the border and lights. They start in the stone of one region and end in that of the next.
 import * as THREE from 'three';
 
-const LOOK = [
-  { top: ['#a98a6b', '#b89a78', '#6c9658'], side: '#8d6650', low: '#7a4d42', rail: ['#d9736b', '#d9c09a'], glow: '#ffe76a' },
-  { top: ['#b87f57', '#a4633f', '#c79a6c'], side: '#8f3d28', low: '#6a2836', rail: ['#2fa79a', '#e0bd88'], glow: '#3df0e6' },
-  { top: ['#a3b4de', '#b6c6ea', '#8fa3d4'], side: '#6f82c4', low: '#4a4f8f', rail: ['#7fd0ff', '#cfc8f0'], glow: '#ff9fe6' },
-  { top: ['#b4aac9', '#cbc3dc', '#a297bb'], side: '#746c9c', low: '#3b3a66', rail: ['#f1ebe2', '#2b3270'], glow: '#ffdc8f' }];
-export const GLOW = LOOK.map(l => l.glow);
-
-/** geometry in world coordinates for Bridge.skin(): every piece has its own number in uv.x */
-export function deck(b, i) {
+/** geometry in world coordinates for Bridge.skin(): every piece has its own number in uv.x. looks: { top: [3 colours], side, low, rail: [2], glow } of every region */
+export function deck(b, i, LOOK) {
   const pos = [], col = [], uv = [], c = new THREE.Color(), rnd = (k, s = 0) => { const v = Math.sin(k * 91.7 + s * 47.3 + i * 13.1) * 9631.7; return v - Math.floor(v); }; let id = 0;
   /** a point on the way: t along (0..24), u metres beside the middle, y metres above it */
   const P = (t, u, y = 0) => { const k = Math.max(0, Math.min(23, Math.floor(t))), f = t - k, p = b.pts[k], q = b.pts[k + 1], m = b.side(k), n = b.side(k + 1); return [p.x + (q.x - p.x) * f + (m.x + (n.x - m.x) * f) * u, p.y + (q.y - p.y) * f + y, p.z + (q.z - p.z) * f + (m.z + (n.z - m.z) * f) * u]; };

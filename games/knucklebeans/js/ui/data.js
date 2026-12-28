@@ -1,4 +1,5 @@
 import { clamp } from './dom.js';
+import { MAPS } from '../maps/index.js';
 // Reads weapons and upgrades in one form for all screens; whatever is missing gets a sensible stand-in.
 import { RARITY } from '../core/palette.js';
 export { RARITY };
@@ -31,9 +32,7 @@ export function upgrade(ui, over) {
   try { text = typeof t === 'function' ? t(step) : Array.isArray(t) ? t[Math.min(step, t.length) - 1] : t || ''; } catch (e) { text = ''; }
   return { id: u.id, name: u.name || u.id || 'Upgrade', rarity: RARITY[u.rarity] ? u.rarity : 'common', col: RARITY[u.rarity] || RARITY.common, text, tags: u.tags || [], step, max: u.max || (Array.isArray(t) ? t.length : 3), icon: u.icon || u.id };
 }
-const TINT = { DAWNFIELD: ['#fff3dc', '#ff8d85'], 'AMBER GORGE': ['#f8dca6', '#e0702f'], GLASSPEAK: ['#eaf3ff', '#c36bff'], 'THE UNFINISHED THRONE': ['#f6efe2', '#f5b83d'] };
-/** the regions in their order */
-export const LANDS = Object.keys(TINT);
-export const land = n => TINT[String(n || '').toUpperCase()] || ['#f6efe2', '#ffc83d'];
+/** the two colours of the name of a region */
+export const land = n => { n = String(n || '').toUpperCase(); for (const m of MAPS) for (const r of m.regions) if (r.name.toUpperCase() === n) return r.sign; return ['#f6efe2', '#ffc83d']; };
 /** a long title in two lines */
 export const lines = t => { t = String(t || ''); if (t.length <= 14 || !t.includes(' ')) return [t]; const w = t.split(' '); let best = 1, d = 99; for (let i = 1; i < w.length; i++) { const k = Math.abs(w.slice(0, i).join(' ').length - w.slice(i).join(' ').length); if (k < d) { d = k; best = i; } } return [w.slice(0, best).join(' '), w.slice(best).join(' ')]; };

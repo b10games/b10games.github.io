@@ -8,9 +8,12 @@ import { propOf } from './helpers.js';
 
 const V3 = THREE.Vector3, out = { x: 0, z: 0 }, CELL = 3;
 export const FOES = {};                 // all enemy files that are loaded
-export const FOE_IDS = ['chipper', 'burrgle', 'beakon', 'grumpstump', 'scuttler', 'sandfin', 'totemite', 'pricklefist', 'glazewing', 'glassknight', 'fusewick', 'frostweaver', 'chiselguard', 'sandclock', 'totemask'];
 export async function loadFoe(id) {
-  if (FOES[id]) return FOES[id]; try { const [m] = await Promise.all([again(i => import('./foes/' + id + '.js' + later(i))), assets.load('f_' + id)]); FOES[id] = m.default; return m.default; } catch (e) { console.warn('enemy', id, String(e).slice(0, 160)); return null; }
+  if (FOES[id]) return FOES[id];
+  try {
+    let D = (await again(i => import('./foes/' + id + '.js' + later(i)))).default; if (D.like) { const B = await loadFoe(D.like); D = { ...B, file: B.file || 'f_' + D.like, ...D, attacks: { ...B.attacks, ...D.attacks }, sfx: { ...B.sfx, ...D.sfx } }; } // the same enemy in other colours (skin) and with its own numbers and moves
+    await assets.load(D.file || 'f_' + id); return FOES[id] = D;
+  } catch (e) { console.warn('enemy', id, String(e).slice(0, 160)); return null; }
 }
 export const TRICKS = ['split', 'shield', 'fire', 'haste', 'frost'], TRICK_NAME = { split: 'Splitting', shield: 'Shielded', fire: 'Burning', haste: 'Frantic', frost: 'Freezing' };
 
@@ -18,7 +21,7 @@ export class Foes {
   constructor(run) { this.run = run; this.list = []; this.ids = new Map(); this.crowds = {}; this.grid = new Map(); this.next = 1; this.H = new Host(run, this); this.max = 110; }
   get(id) { return this.ids.get(id); }
   get alive() { let n = 0; for (const f of this.list) if (!f.dead && !f.boss) n++; return n; }
-  crowd(type) { let c = this.crowds[type]; if (!c) { const a = this.run.app; c = (a.crowds = a.crowds || {})[type]; if (!c) c = a.crowds[type] = new Crowd(assets, 'f_' + type, 128); this.crowds[type] = c; this.run.scene.add(c.mesh); } return c; }
+  crowd(type) { let c = this.crowds[type]; if (!c) { const a = this.run.app; c = (a.crowds = a.crowds || {})[type]; if (!c) c = a.crowds[type] = new Crowd(assets, FOES[type].file || 'f_' + type, 128, FOES[type].skin); this.crowds[type] = c; this.run.scene.add(c.mesh); } return c; }
   // ---------- appear ----------
   /** host: a new enemy. o: { champ: 'fire', scale, quick } */
   spawn(type, x, z, o = {}) { if (!FOES[type] || !o.champ && this.alive >= this.max) return null; const id = this.next++, f = this.make(type, id, x, z, o); this.run.tell({ t: 'sp', i: id, k: type, x: round(x), z: round(z), o: strip(o), h: f.max }); return f; }

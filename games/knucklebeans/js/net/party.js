@@ -7,11 +7,11 @@ const text = (v, n, d) => (typeof v === 'string' ? v : '').replace(/[<>\u0000-\u
 /** what a player tells about themselves; anything odd is dropped */
 function clean(p) {
   p = p || {}; const look = {}; if (p.look && typeof p.look === 'object') for (const k of Object.keys(p.look).slice(0, 12)) { const v = p.look[k]; if (typeof v === 'string' && v.length < 40 && /^[a-z]{1,12}$/i.test(k)) look[k] = v.replace(/[<>]/g, ''); }
-  return { name: text(p.name, 16, 'Bean'), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#ffb02e', look, level: Math.min(99, Math.max(1, p.level | 0)), ready: !!p.ready, busy: !!p.busy, em: /^[a-z0-9]{2,10}:\d{1,6}$/.test(p.em) ? p.em : undefined, key: text(p.key, 16, '').replace(/[^a-z0-9]/gi, '') };
+  return { name: text(p.name, 16, 'Bean'), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#ffb02e', look, level: Math.min(99, Math.max(1, p.level | 0)), ready: !!p.ready, busy: !!p.busy, em: /^[a-z0-9]{2,10}:\d{1,6}$/.test(p.em) ? p.em : undefined, has: /^[a-z]{2,12}$/.test(p.has) ? p.has : '', key: text(p.key, 16, '').replace(/[^a-z0-9]/gi, '') };
 }
 
 export class Party {
-  /** profile() -> { name, color, look, level, key }; events: roster, msg (m, from), joined, left (member), ended (why) */
+  /** profile() -> { name, color, look, level, key, em, has (the map that is loaded) }; events: roster, msg (m, from), joined, left (member), ended (why) */
   constructor(profile) { this.profile = profile; this.id = uid(10); this.ready = false; this.busy = false; this.handlers = {}; this.members = new Map(); this.conns = new Map(); this.peer = null; this.conn = null; this.code = null; this.leader = false; this.leaderId = null; this.offset = 0; this.best = 1e9; this.ping = 0; this.info = {}; }
   on(t, f) { (this.handlers[t] = this.handlers[t] || []).push(f); return this; }
   #emit(t, ...a) { for (const f of this.handlers[t] || []) try { f(...a); } catch (e) { console.error('party', t, e); } }

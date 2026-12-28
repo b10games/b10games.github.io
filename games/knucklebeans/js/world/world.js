@@ -1,39 +1,36 @@
-// The land of Facet: four regions on the way up the King's mountain.
+// The land of Facet: every map has four regions on the way to its last boss. World holds the maps that are loaded and shows one of them (land.js).
 import * as THREE from 'three';
-import { REGIONS, BRIDGES, THRONE } from './layout.js';
-import { Ground } from './ground.js';
-import { Flow } from './flow.js';
-import { Bridge } from './bridge.js';
+import { Land } from './land.js';
 import { U } from './mats.js';
-import { deck, GLOW } from './deck.js';
-import { build } from './region.js';
-import { assets } from '../core/assets.js';
-import { Sky } from './sky.js';
-import { again, later } from '../core/util.js';
+import { mapOf } from '../maps/index.js';
 
 const V = THREE.Vector3, way = {};
 
 export class World {
-  constructor(engine) {
-    this.engine = engine; this.group = new THREE.Group(); this.group.name = 'world'; engine.scene.add(this.group); this.region = 0; this.q = 2; this.blend = null; this.kingState = 'sleep';
-    this.regions = REGIONS.map((r, i) => ({ i, id: r.id, name: r.name, mood: r.mood, radius: r.radius, center: new V(...r.at), entry: new V(r.at[0] + r.entry[0], r.at[1], r.at[2] + r.entry[1]), bossSpot: new V(r.at[0] + r.boss[0], r.at[1], r.at[2] + r.boss[1]), group: new THREE.Group() }));
-    for (const r of this.regions) { r.group.name = r.id; r.group.position.copy(r.center); this.group.add(r.group); }
-    this.ground = new Ground(-72, -506, 160, 72); this.throne = { pos: new V(...THRONE.at), yaw: 0 }; this.sky = new Sky(this);
+  constructor(engine) { this.engine = engine; this.group = new THREE.Group(); this.group.name = 'world'; engine.scene.add(this.group); this.lands = new Map(); this.land = null; this.region = 0; this.q = 2; this.blend = null; this.kingState = 'sleep'; }
+  get map() { return this.land.map; }
+  get regions() { return this.land.regions; }
+  get bridges() { return this.land.bridges; }
+  get ground() { return this.land.ground; }
+  get flow() { return this.land.flow; }
+  get throne() { return this.land.throne; }
+  get sky() { return this.land.sky; }
+  // --- maps
+  has(id) { return !!this.lands.get(id)?.land.done; }
+  /** loads a map without showing it; asked again it is the same promise */
+  load(id, progress) {
+    let e = this.lands.get(id); if (!e) { const land = new Land(this, mapOf(id)); e = { land }; e.wait = land.load(progress).then(() => land.quality(this.q), x => { land.drop(); this.lands.delete(id); throw x; }); this.lands.set(id, e); } return e.wait;
   }
-  async load(progress = () => {}) {
-    this.ground.areas.length = this.ground.solids.length = this.ground.tiles.length = 0;
-    await Promise.all([assets.load('world_props'), this.sky.load()]);
-    for (const r of this.regions) { const [d] = await Promise.all([again(i => import(`./${r.id}.js${later(i)}`)), assets.load('world_' + r.id)]); build(this, r, d.default); progress((r.i + 1) / 5); await 0; }
-    this.bridges = BRIDGES.map((q, i) => { const b = new Bridge(this.ground, q); b.skin(deck(b, i), GLOW[i + 1]); this.group.add(b.mesh); b.onDone = () => this.flow.map(b.line, 8); return b; });
-    this.ground.build(); this.flow = new Flow(this.ground); for (const r of this.regions) for (const p of [r.center, r.entry, r.bossSpot]) p.y = this.groundY(p.x, p.z);
-    this.setRegion(0); progress(1);
+  /** shows a map that is loaded; besides it only the one before stays in memory */
+  use(id) {
+    const e = this.lands.get(id); if (!e?.land.done) return false; if (this.land === e.land) return true; const old = this.land; this.land = e.land; this.now = null; for (const [k, q] of this.lands) { q.land.group.visible = q === e; if (q !== e && q.land !== old && q.land.done) { q.land.drop(); this.lands.delete(k); } } this.reset(); return true;
   }
   // --- what is seen
   /** shows region i, the one before and the one after it */
-  setRegion(i) { this.region = i; for (const r of this.regions) r.group.visible = Math.abs(r.i - i) < 2; if (this.bridges) this.bridges.forEach((b, k) => { b.mesh.visible = k === i || k === i - 1; }); this.#detail(i); }
+  setRegion(i) { this.region = i; for (const r of this.regions) r.group.visible = Math.abs(r.i - i) < 2; this.bridges.forEach((b, k) => { b.mesh.visible = k === i || k === i - 1; }); this.#detail(i); }
   /** small things only where the party is, and on the other side as soon as the bridge begins to build itself */
   #detail(t) {
-    for (const r of this.regions) { const near = Math.abs(t - r.i) < .97 || (r.i === Math.round(t) + 1 && this.bridges?.[r.i - 1].t > 0); for (const m of r.many || []) m.visible = near && (!m.userData.soft || Math.abs(t - r.i) < .8); if (r.mirror) r.mirror.visible = this.q > 1 && Math.abs(t - r.i) < .02; }
+    for (const r of this.regions) { const near = Math.abs(t - r.i) < .97 || (r.i === Math.round(t) + 1 && this.bridges[r.i - 1].t > 0); for (const m of r.many || []) m.visible = near && (!m.userData.soft || Math.abs(t - r.i) < .8); if (r.mirror) r.mirror.visible = this.q > 1 && Math.abs(t - r.i) < .02; }
   }
   /** blends light, sky and fog to region i (or to a mood by its name) */
   mood(i, seconds = 0) {
@@ -43,7 +40,7 @@ export class World {
   show(on) { this.group.visible = on; }
   /** the figure far away: 'sleep' 'eyes' 'head' 'stand' 'gone' */
   king(state) { this.kingState = state; this.sky.setKing(state); }
-  quality(q) { this.q = this.sky.q = q; for (const r of this.regions) for (const m of r.many || []) if (m.userData.soft) m.count = Math.round(m.userData.all * [.3, .6, 1, 1][q]); }
+  quality(q) { this.q = q; for (const e of this.lands.values()) if (e.land.done) e.land.quality(q); }
   // --- what bodies need
   groundY(x, z) { const y = this.ground.y(x, z); return y > -1e8 ? y : this.regions[this.region].center.y - 40; }
   /** moves a Vector3 out of walls, props and the edge; true if it had to */
@@ -52,7 +49,7 @@ export class World {
   move(pos, dx, dz, r = .5) { const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / Math.max(.3, r * .8))); let hit = false; for (let i = 0; i < n; i++) { pos.x += dx / n; pos.z += dz / n; hit = this.ground.push(pos, r) || hit; } return hit; }
   free(x, z, r = .5) { return this.ground.free(x, z, r); }
   /** something round that stands in the way for a while; call .free() when it is gone */
-  block(x, z, r) { const e = { x, z, r, free: () => { const i = this.ground.extra.indexOf(e); if (i >= 0) this.ground.extra.splice(i, 1); } }; this.ground.extra.push(e); return e; }
+  block(x, z, r) { const L = this.ground.extra, e = { x, z, r, free: () => { const i = L.indexOf(e); if (i >= 0) L.splice(i, 1); } }; L.push(e); return e; }
   /** n good places to appear: free, inside the region, with a way to the beans, min..max metres from `from`, not on top of each other */
   spots(n, from, min = 10, max = 24, rand = Math.random) {
     const out = [], c = this.regions[this.region].center;
@@ -77,8 +74,7 @@ export class World {
   update(dt, camera = this.engine.camera) {
     const f = this.engine.focus, B = this.blend; if (B) { B.k = Math.min(1, B.k + dt / B.s); this.engine.mood(B.from, B.to, B.k * B.k * (3 - 2 * B.k)); if (B.k >= 1) { this.blend = null; this.engine.mood(B.to); } }
     camera.updateMatrixWorld(); U.wFocus.value.copy(f).setY(f.y + .9).applyMatrix4(camera.matrixWorldInverse); U.wUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse); if (this.filming) U.eFocus.value.set(0, 0, -.1); else U.eFocus.value.copy(U.wFocus.value);
-    const t = this.way(f.x, f.z); this.#detail(t); this.sky.update(dt, camera, t); for (const b of this.bridges) b.update(dt); this.time = (this.time || 0) + dt;
-    for (const r of this.regions) if (r.group.visible) { if (r.sails) r.sails.children[0].rotation.z -= dt * .35; if (r.floats) { r.floats.userData.y ??= r.floats.position.y; r.floats.position.y = r.floats.userData.y + Math.sin(this.time * .45) * .7; } }
+    const t = this.way(f.x, f.z); this.#detail(t); this.land.update(dt, camera, t);
   }
   reset() { this.bridges.forEach(b => b.close()); this.ground.extra.length = 0; this.king('sleep'); this.setRegion(0); this.mood(0); }
 }

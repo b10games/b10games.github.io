@@ -9,6 +9,7 @@
    ui.load(k, text)                loading bar, k = 0..1
    ui.set({ me, party, friends })  facts for all screens, give only what changed:
       me       { id, name, level, xp: 0..1, xpText: '340 / 900', glints, canRename }
+      map      'climb'  the map that is chosen (js/maps/index.js) · mapLoad: true while it is still loading · won: app.stats.maps
       party    null (alone) or { code: 'BEAN42', members: [{ id, name, level, ready, leader, you, color: '#ffb02e', ping, state: 'lobby' | 'run' }],
                                  running: false, mode: 'normal', time: 312, join: true, watch: true }       (running = the party is in a run without you)
       friends  { state: 'ok' | 'load' | 'out' (no site account) | 'error', list: [{ name, online, where: 'Knucklebeans', code: 'BEAN42' | null, asked }] }
@@ -46,14 +47,14 @@
    await ui.evolve.hide()          resolves when the payoff has been seen (about 2 s after the pick)        ui.evolve.set({ time, party })
    ui.pause.show({ solo: true }) / ui.pause.hide()       pause menu (settings and how to play are in it)
    ui.settings.show()  ui.party.show()  ui.help.show()   windows, the UI opens them by itself too
-   ui.results.show({ win, mode: 'normal', time, region, level, kills, champions, bosses, damage, combo, weapon: 'hammer', forms: ['base', 'a', 'a2'], up: [{ id, step }], glints: 120,
+   ui.results.show({ win, mode: 'normal', map: 'climb', at: 0..3 (the region they reached), time, region, level, kills, champions, bosses, damage, combo, weapon: 'hammer', forms: ['base', 'a', 'a2'], up: [{ id, step }], glints: 120,
                      bean: { from: { level: 7, xp: .35 }, to: { level: 8, xp: .2 } }, unlocked: ['Rose Cape'], again: true,
                      party: [{ name, you, leader, color, weapon, form, level, kills, damage, lifts, downs }] })        -> Promise<'lobby' | 'again'>
 
    B. WHAT THE UI CALLS: app.act.<name>(...) and reads: app.*        (everything optional)
    ------------------------------------------------------------------------------------------------------------------------------------------------
    act.screen(name)                the player went to 'lobby' | 'locker' | 'codex' | 'stats'
-   act.play('normal' | 'quick')    PLAY was pressed (alone or as the leader)          act.ready(true | false)
+   act.play('normal' | 'quick')    PLAY was pressed (alone or as the leader)          act.ready(true | false)          act.map(id)   this map was chosen
    act.joinRun()  act.watch()      the party is playing without you
    act.openParty()                 a code is wanted: make the party, then ui.set({ party })         act.leaveParty()   act.kick(id)
    act.join(code)                  -> Promise<true | 'There is no party with that code.'>
@@ -69,7 +70,8 @@
    app.looks       [{ id: 'hat', name: 'Hats', items: [{ id, name, rarity, price: 300 | need: 'Reach Bean Level 5', color: '#..' | colors: [..], icon,
                    model: { file, obj } (a 3D picture in the tile, asked for with still: true) }] }]
    app.look        { hat: 'crown', color: 'sun' }  worn now           app.owned  Set or object of 'hat:crown'
-   app.stats       { runs, wins, quickWins, kills, bosses, champions, kings, bestCombo, bestDamage, fastest (s), played (s), lifts, weapons: { hammer: { runs, wins, best: 'hammer_a1' } } }
+   app.stats       { runs, wins, quickWins, kills, bosses, champions, kings, bestCombo, bestDamage, fastest (s), played (s), lifts, weapons: { hammer: { runs, wins, best: 'hammer_a1' } },
+                     maps: { climb: { runs, wins, best: bosses beaten in the best run } } }
    app.settings    { quality: 0..3, shake: 0..1, numbers: true, names: true, master: 0..1, music: 0..1, sfx: 0..1, mouse: .2..3, invert: false }
    app.audio       .sfx(name)          app.version   text added to file addresses (?v=)
    app.stage       .mount(el, { file: 'w_hammer', obj: 'hammer_a', spin: true, tilt, zoom, dark })  .unmount(el)      el = <div class="view3d">: put a transparent canvas into it that fills it
@@ -136,7 +138,7 @@ export class UI {
   }
   // ---------- facts ----------
   set(o = {}) {
-    const s = this.state; if (o.me) Object.assign(s.me, o.me); if ('party' in o) s.party = o.party || null; if (o.friends) s.friends = { list: [], ...o.friends };
+    const s = this.state; if (o.me) Object.assign(s.me, o.me); if ('party' in o) s.party = o.party || null; for (const k of ['map', 'mapLoad', 'won']) if (k in o) s[k] = o[k]; if (o.friends) s.friends = { list: [], ...o.friends };
     if (MENUS.includes(this.screen)) this.top.set(); this.lobby.draw(); this.party.draw(); if (this.screen === 'locker') this.locker.draw();
   }
   load(k, text) { this.loading.set(k, text); }
