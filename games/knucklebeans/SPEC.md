@@ -371,6 +371,6 @@ With 120 ms of delay `online.mjs` reports enemies about 0.9 m apart: that is the
 
 **Not measured or not built**
 - Frame rate on a real graphics card and the sound by ear: only checked with numbers.
-- Invitations between friends with accounts go through the shared account service and have not been tried against the real one from the test machine; joining with a code has.
+- Parties were tried between two real browser pages with the PeerJS library and a PeerJS server on the test machine, not with the public PeerJS server. Invitations between friends with accounts have not been tried against the real account service either.
 - If the leader leaves, the run is over for everybody (no change of host).
 - Idea for later: harder "Crown" levels after a win (`r.hard` in `director.js` is already there for it).
