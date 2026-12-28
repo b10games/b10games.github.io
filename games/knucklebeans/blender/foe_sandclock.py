@@ -5,7 +5,7 @@ from foe_kit_a import *
 NAVY, NAVY_L, NAVY_D = C('#2a3a9c', 'satin'), C('#4d63d8', 'satin'), C('#161c52', 'satin')
 GO, GO_L, GO_D = C('#ffc53a', 'gold'), C('#ffe48a', 'gold'), C('#b96a22', 'gold')
 TEAL, TEAL_L, TEAL_D = C('#1fa9a4', 'satin'), C('#7df0d8', 'satin'), C('#0f6d86', 'satin')
-SAND, SAND_L, SAND_D = C('#ff8f2e', 'glow'), C('#ffd25a', 'glow'), C('#f2562f', 'glow')
+SAND, SAND_L, SAND_D = C('#f07f2c', 'gem'), C('#ffab3d', 'soft'), C('#d44a2e', 'gem')          # not brighter: the eyes have to win
 HOUR, HOUR_D, ROSE, EYE_, DARK = C('#ffe3ad', 'satin'), C('#d99a5b', 'satin'), C('#ff3f8e', 'gem'), C('#fffbe0', 'hot'), '#2a1440'
 Z, HI, RI, ORB = 1.52, .50, 1.0, 1.37                      # middle, height of the sand, the golden ring, the way of the hours
 BONES = [('root', None, (0, 0, 0), (0, 0, .1)), ('float', 'root', (0, 0, Z), (0, 0, Z + .3)), ('clock', 'float', (0, 0, Z), (0, 0, Z + .4)), ('sandA', 'clock', (0, 0, Z), (0, 0, Z + .4)), ('sandB', 'clock', (0, 0, Z - HI), (0, 0, Z - .1)), ('stream', 'clock', (0, 0, Z), (0, 0, Z - HI)),
