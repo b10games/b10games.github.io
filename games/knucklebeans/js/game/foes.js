@@ -25,7 +25,7 @@ export class Foes {
   summon(by, type, n, r, o) { for (let i = 0; i < n; i++) { const a = i / n * TAU + Math.random(), p = new V3(by.pos.x + Math.sin(a) * r, 0, by.pos.z + Math.cos(a) * r); this.run.world.push(p, .7); this.spawn(type, p.x, p.z, o); } }
   make(type, id, x, z, o = {}) {
     const D = FOES[type], s = (o.scale || D.scale || 1) * (o.champ ? 1.6 : 1), max = o.hp || Math.round(D.hp * this.run.hpK * (o.champ ? 11 : 1) * (o.scale && o.scale < 1 ? o.scale : 1)), y = this.run.ground(x, z);
-    const f = { id, type, def: D, pos: new V3(x, y, z), yaw: Math.random() * TAU, y0: y, vx: 0, vz: 0, wx: 0, wz: 0, kx: 0, kz: 0, vy: 0, air: false, hp: max, max, r: D.r * s, h: D.h * s, scale: s, mass: D.mass * (o.champ ? 4 : 1) * s, champ: o.champ || null, small: !!(o.scale && o.scale < 1), big: D.size === 'l' || !!o.champ, boss: false, dead: false, st: 'spawn', t: 0, d: {}, cds: {}, move: null, haste: o.champ === 'haste' ? 1.45 : 1, stunT: 0, slowT: 0, slowK: 1, burn: 0, burnT: 0, burnD: 0, cold: 0, iceT: 0, shock: 0, weakT: 0, weakX: 1, guard: 0, guardT: 0, flash: 0, stop: 0, burst: 0, burstYaw: 0, force: 0, status: 0, clip: null, ct: 0, loop: true, cs: 1, clip0: null, t0: 0, loop0: true, mix: 0, fade: .1, squash: 0, sqv: 0, clipName: '', shieldHp: o.champ === 'shield' ? max * .5 : 0, spread: Math.random() };
+    const f = { id, type, def: D, pos: new V3(x, y, z), yaw: Math.random() * TAU, y0: y, vx: 0, vz: 0, wx: 0, wz: 0, kx: 0, kz: 0, vy: 0, air: false, hp: max, max, r: D.r * s, h: D.h * s, scale: s, mass: D.mass * (o.champ ? 4 : 1) * s, champ: o.champ || null, small: !!(o.scale && o.scale < 1), big: D.size === 'l' || !!o.champ, boss: false, dead: false, st: 'spawn', t: 0, d: {}, cds: {}, move: null, haste: o.champ === 'haste' ? 1.45 : 1, stunT: 0, slowT: 0, slowK: 1, burn: 0, burnT: 0, burnD: 0, cold: 0, iceT: 0, shock: 0, weakT: 0, weakX: 1, guard: 0, guardT: 0, flash: 0, flashes: 0, glare: 1, stop: 0, burst: 0, burstYaw: 0, force: 0, status: 0, clip: null, ct: 0, loop: true, cs: 1, clip0: null, t0: 0, loop0: true, mix: 0, fade: .1, squash: 0, sqv: 0, clipName: '', shieldHp: o.champ === 'shield' ? max * .5 : 0, spread: Math.random() };
     this.list.push(f); this.ids.set(id, f); this.crowd(type); const C = this.crowds[type], own = C.clip('spawn'); f.own = !!own; f.born = own ? own.dur : .62; this.clip(f, own ? 'spawn' : 'idle', { loop: !own }); this.run.fx.ring({ at: f.pos, r: f.r * 2.2, color: o.champ ? '#ffd23f' : D.colors[0], life: .45, kind: 'dust' }); this.run.fx.puff({ at: f.pos, n: 5, color: '#cdb893', size: .22, life: .5, up: 1.6, spread: f.r }); this.run.sfx('e_spawn', { at: f.pos, vol: .35 });
     if (o.champ) { const k = propOf('crown'); if (k) { f.crown = k; k.scale.setScalar(.8 + f.r * .5); this.run.scene.add(k); } } return f;
   }
@@ -43,7 +43,7 @@ export class Foes {
     const run = this.run, H = this.H, host = run.host; this.index(); H.begin(dt);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const f = this.list[i]; if (f.dead && !f.boss) { f.burst += dt; f.flash = Math.max(0, f.flash - dt * 7); if (f.burst > 1.7) { this.list.splice(i, 1); this.ids.delete(f.id); } continue; }
-      f.flash = Math.max(0, f.flash - dt * 7.5); if (f.stop > 0) { f.stop -= dt; continue; } this.#one(f, dt, host, H);
+      f.flash = Math.max(0, f.flash - dt * 7.5); f.flashes += (f.flash - f.flashes) * Math.min(1, dt * 1.8); f.glare = 1 - .82 * clamp((f.flashes - .16) / .34); if (f.stop > 0) { f.stop -= dt; continue; } this.#one(f, dt, host, H);
     }
     if (host) this.#apart(dt);
   }
@@ -120,7 +120,7 @@ export class Foes {
   // ---------- draw ----------
   draw(cam) {
     for (const k in this.crowds) this.crowds[k].begin(); const c = cam.position;
-    for (const f of this.list) { if (f.boss || Math.abs(f.pos.x - c.x) + Math.abs(f.pos.z - c.z) > 150) continue; const rise = f.st === 'spawn' && !f.own, s = rise ? grow(f.t / .5) : 1, d = VIEW; d.x = f.pos.x; d.y = f.pos.y + (rise ? -(1 - Math.min(1, f.t / .35)) * f.h * .5 : 0); d.z = f.pos.z; d.yaw = f.yaw; d.scale = f.scale * s; d.clip = f.clip; d.t = f.ct; d.loop = f.loop; d.clip0 = f.clip0; d.t0 = f.t0; d.loop0 = f.loop0; d.mix = f.mix; d.flash = f.flash; d.burst = f.burst; d.burstYaw = f.burstYaw; d.force = f.force; d.status = f.status; d.gold = f.champ ? 1 : 0; d.h = f.h; d.squash = f.squash; this.crowds[f.type].add(d); }
+    for (const f of this.list) { if (f.boss || Math.abs(f.pos.x - c.x) + Math.abs(f.pos.z - c.z) > 150) continue; const rise = f.st === 'spawn' && !f.own, s = rise ? grow(f.t / .5) : 1, d = VIEW; d.x = f.pos.x; d.y = f.pos.y + (rise ? -(1 - Math.min(1, f.t / .35)) * f.h * .5 : 0); d.z = f.pos.z; d.yaw = f.yaw; d.scale = f.scale * s; d.clip = f.clip; d.t = f.ct; d.loop = f.loop; d.clip0 = f.clip0; d.t0 = f.t0; d.loop0 = f.loop0; d.mix = f.mix; d.flash = f.dead ? f.flash : f.flash * f.glare; d.burst = f.burst; d.burstYaw = f.burstYaw; d.force = f.force; d.status = f.status; d.gold = f.champ ? 1 : 0; d.h = f.h; d.squash = f.squash; this.crowds[f.type].add(d); }
     for (const k in this.crowds) this.crowds[k].end();
   }
   clear() { for (const f of this.list) { this.halt(f); f.crown?.removeFromParent(); f.aura?.stop?.(); f.gone?.(); } this.list.length = 0; this.ids.clear(); this.grid.clear(); }

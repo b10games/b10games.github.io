@@ -76,7 +76,7 @@ export class World {
   // --- every frame
   update(dt, camera = this.engine.camera) {
     const f = this.engine.focus, B = this.blend; if (B) { B.k = Math.min(1, B.k + dt / B.s); this.engine.mood(B.from, B.to, B.k * B.k * (3 - 2 * B.k)); if (B.k >= 1) { this.blend = null; this.engine.mood(B.to); } }
-    camera.updateMatrixWorld(); U.wFocus.value.copy(f).setY(f.y + .9).applyMatrix4(camera.matrixWorldInverse); U.wUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
+    camera.updateMatrixWorld(); U.wFocus.value.copy(f).setY(f.y + .9).applyMatrix4(camera.matrixWorldInverse); U.wUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse); if (this.filming) U.eFocus.value.set(0, 0, -.1); else U.eFocus.value.copy(U.wFocus.value);
     const t = this.way(f.x, f.z); this.#detail(t); this.sky.update(dt, camera, t); for (const b of this.bridges) b.update(dt); this.time = (this.time || 0) + dt;
     for (const r of this.regions) if (r.group.visible) { if (r.sails) r.sails.children[0].rotation.z -= dt * .35; if (r.floats) { r.floats.userData.y ??= r.floats.position.y; r.floats.position.y = r.floats.userData.y + Math.sin(this.time * .45) * .7; } }
   }

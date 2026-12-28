@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { assets } from '../core/assets.js';
 import { facet } from '../core/facet.js';
+import { seeThrough } from '../world/mats.js';
 import { ClipBank, Animator } from '../core/anim.js';
 import { FoeCtx, MoveRun, call, inShape } from './moves.js';
 import { again, clamp, damp, dampAngle, later } from '../core/util.js';
@@ -15,12 +16,12 @@ export async function loadBoss(id) {
 export class Boss {
   constructor(run, id, at, o = {}) {
     const D = this.base = BOSSES[id]; this.run = run; this.type = id; this.id = 'boss'; this.boss = true; this.big = true; this.champ = null; this.pos = at.clone(); this.pos.y = run.ground(at.x, at.z); this.yaw = o.yaw ?? Math.PI; this.y0 = this.pos.y; this.obj = new THREE.Group(); run.scene.add(this.obj); this.formN = 0; this.phase = 0; this.dead = false; this.done = false;
-    Object.assign(this, { vx: 0, vz: 0, wx: 0, wz: 0, kx: 0, kz: 0, mass: 60, st: 'spawn', t: 0, d: {}, cds: {}, move: null, haste: 1, stunT: 0, slowT: 0, slowK: 1, burn: 0, burnT: 0, burnD: 0, cold: 0, iceT: 0, shock: 0, shockT: 0, weakT: 0, weakX: 1, weakAll: 1, guard: 0, guardT: 0, flash: 0, stop: 0, status: 0, sqv: 0, spread: 0, targets: [], data: {}, tags: {}, solid: true, dash: null, hop: null, ghosted: false, lookYaw: 0 });
+    Object.assign(this, { vx: 0, vz: 0, wx: 0, wz: 0, kx: 0, kz: 0, mass: 60, st: 'spawn', t: 0, d: {}, cds: {}, move: null, haste: 1, stunT: 0, slowT: 0, slowK: 1, burn: 0, burnT: 0, burnD: 0, cold: 0, iceT: 0, shock: 0, shockT: 0, weakT: 0, weakX: 1, weakAll: 1, guard: 0, guardT: 0, flash: 0, flashes: 0, glare: 1, stop: 0, status: 0, sqv: 0, spread: 0, targets: [], data: {}, tags: {}, solid: true, dash: null, hop: null, ghosted: false, lookYaw: 0 });
     this.#model(this.#form(0)); this.max = this.hp = Math.round(this.def.hp * run.bossHpK); this.actx = new FoeCtx(run, this, 5, {}); if (o.quick) { this.st = 'idle'; this.play('idle'); } else this.intro();
   }
   #form(n) { const D = this.base, F = D.forms?.[n]; this.def = F ? { ...D, ...F, forms: D.forms, on: { ...D.on, ...F.on } } : D; this.def.moves = this.def.moves || D.moves; return this.def; }
   #model(D) {
-    const file = D.model || 'b_' + this.type; if (this.rig) this.rig.root.removeFromParent(); this.mat = this.mat || facet(); this.rig = assets.rigged(file, this.mat); const list = []; this.rig.root.traverse(o => { if (o.isBone) list.push(o); }); const seen = new Set(), names = list.map(b => b.userData.name || b.name), uniq = list.filter((b, i) => !seen.has(names[i]) && seen.add(names[i]));
+    const file = D.model || 'b_' + this.type; if (this.rig) this.rig.root.removeFromParent(); this.mat = this.mat || facet({ key: 'boss', patch: s => seeThrough(s) }); this.rig = assets.rigged(file, this.mat); const list = []; this.rig.root.traverse(o => { if (o.isBone) list.push(o); }); const seen = new Set(), names = list.map(b => b.userData.name || b.name), uniq = list.filter((b, i) => !seen.has(names[i]) && seen.add(names[i]));
     this.bank = banks[file] = banks[file] || new ClipBank(uniq).add(this.rig.clips); this.bones = this.rig.bones; const by = Object.fromEntries(uniq.map(b => [b.userData.name || b.name, b])); this.anim = new Animator(this.bank.names.map(n => by[n]), this.bank); this.obj.add(this.rig.root); this.scale = D.scale || 1; this.obj.scale.setScalar(this.scale); this.r = (D.r || 2) * this.scale; this.h = (D.h || 5) * this.scale;
     this.parts = {}; for (const p of D.parts || []) this.parts[p.id] = { ...p, max: p.hp ? Math.round(p.hp * this.run.bossHpK) : 0, hp: p.hp ? Math.round(p.hp * this.run.bossHpK) : 0, broken: false };
   }
@@ -65,7 +66,7 @@ export class Boss {
     if (host || this.dash || this.hop) this.#go(dt); else this.#follow(dt);
     if (!this.move && this.st !== 'spawn' && this.st !== 'dead') { const v = Math.hypot(this.vx, this.vz); if (this.stunT > 0) this.play('stun', { fade: .12 }); else if (this.said) { if (v > .6 && this.bank.clips.move && this.said !== 'move') this.said = null; } else this.play(v > .35 && this.bank.clips.move ? 'move' : 'idle', { fade: .25, speed: v > .35 ? clamp(v / (this.def.speed || 4), .5, 1.8) : 1 }); }
     const e = this.move && this.anim.low.top; if (e && this.move.def.clip && e.clip.name === this.move.def.clip) { e.held = true; e.t = this.move.t * (this.move.def.rate || 1); }
-    this.anim.update(dt); this.anim.apply(); this.obj.position.copy(this.pos); this.obj.rotation.y = this.yaw; this.mat.userData.u.kbFlash.value = this.flash * .55; this.obj.updateMatrixWorld(true); if (this.move?.def.pose) call(this.move.def.pose, this.move.c, this.move.t, dt); if (this.def.tick) call(this.def.tick, this, dt, this.actx);
+    this.anim.update(dt); this.anim.apply(); this.obj.position.copy(this.pos); this.obj.rotation.y = this.yaw; this.mat.userData.u.kbFlash.value = this.flash * this.glare * .55; this.obj.updateMatrixWorld(true); if (this.move?.def.pose) call(this.move.def.pose, this.move.c, this.move.t, dt); if (this.def.tick) call(this.def.tick, this, dt, this.actx);
   }
   #go(k) {
     const w = this.run.world, still = this.move || this.stunT > 0 || this.st === 'spawn' || this.dead; const q = still ? 10 : this.def.accel || 5; this.vx = damp(this.vx, still ? 0 : this.wx, q, k); this.vz = damp(this.vz, still ? 0 : this.wz, q, k); let dx = this.vx * k, dz = this.vz * k; if (this.dash) { const t = Math.min(k, this.dash.t); dx += this.dash.vx * t; dz += this.dash.vz * t; if ((this.dash.t -= k) <= 0) this.dash = null; }

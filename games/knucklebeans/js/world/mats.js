@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { facet, facetUniforms } from '../core/facet.js';
 
-export const U = { wFocus: { value: new THREE.Vector3(0, 0, -8) }, wUp: { value: new THREE.Vector3(0, 1, 0) }, wWind: { value: 1 }, kbTime: facetUniforms.kbTime };
+export const U = { wFocus: { value: new THREE.Vector3(0, 0, -8) }, eFocus: { value: new THREE.Vector3(0, 0, -.1) }, wUp: { value: new THREE.Vector3(0, 1, 0) }, wWind: { value: 1 }, kbTime: facetUniforms.kbTime };
 
 const SEE = `
 { vec3 wP = -vViewPosition; float wL = length(wFocus); vec3 wD = wFocus / wL; float wT = dot(wP, wD);
@@ -30,6 +30,12 @@ export function mat({ see = true, sway = 0, tone = .016, patch, key = '', ...o }
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>' + TONE.replace('TONE', tone.toFixed(4)));
     if (patch) patch(s);
   } });
+}
+
+/** the same holes for bosses and tall enemies, so they never hide your own bean (not in films: there the focus lies in the lens). only: a condition in the shader */
+export function seeThrough(s, only = 'true') {
+  s.uniforms.wFocus = U.eFocus; s.uniforms.wUp = U.wUp;
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 wFocus, wUp;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (' + only + ')' + SEE);
 }
 
 /** a plain copy of a model's geometry: real positions in the space of its file, colours, uv */

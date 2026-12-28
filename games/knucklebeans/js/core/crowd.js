@@ -1,6 +1,7 @@
 // Draws any number of enemies of one kind in one go: their clips are stored in a texture, the graphics card bends the models. When one is beaten it bursts into its own faces.
 import * as THREE from 'three';
 import { facet } from './facet.js';
+import { seeThrough } from '../world/mats.js';
 import { ClipBank, FPS } from './anim.js';
 
 const HEAD = `
@@ -30,6 +31,7 @@ function patch(u, depth) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + HEAD);
     if (!depth) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', MAIN + 'vec3 objectNormal = kbN;').replace('#include <begin_vertex>', 'vec3 transformed = kbP + iA.xyz; vI = iD; vHurt = iC.x;');
     else s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', MAIN + 'vec3 transformed = kbP + iA.xyz;');
+    if (!depth) seeThrough(s, 'vI.z > 2.3');
     if (!depth) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vI; varying float vHurt;')
       .replace('#include <opaque_fragment>', `float st = vI.x; float fr = 1. - saturate(dot(normal, normalize(vViewPosition)));
 if (vI.y > .5) { float l = dot(outgoingLight, vec3(.3, .55, .15)); outgoingLight = mix(outgoingLight, vec3(1.5, .92, .22) * (l * 1.25 + .06) + vec3(1., .7, .2) * fr * fr * .8, .8); }
