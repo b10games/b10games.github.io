@@ -51,7 +51,7 @@ def gate(s): return join(root([(0, 0, -1.2), (.05, 0, .6), (-.4, .1, 2.8), (.1, 
 P.gate(BACK, gate)
 
 # ------------------------------------------------------------------ what stands there
-for n_, x, y, s, r_ in (('tree_twig_a', 17.5, -26, 1.15, .45), ('tree_twig_c', -17, -27, 1.1, .45), ('tree_twig_b', 26.5, -22, 1.2, .35), ('tree_twig_a', 33, 9, 1.1, .45), ('tree_twig_c', -35.5, 3, 1.15, .45), ('tree_twig_b', -26, 29, .8, .35), ('tree_twig_b', -8, -38, 1.1, .35), ('tree_twig_a', 40, -4, .95, .45), ('sap_a', 24, -13.5, 1.25, .8), ('sap_a', -23, -5.5, 1.2, .8), ('sap_a', -38, -12, 1.3, .8), ('sap_a', 34, 20, 1.0, .8), ('acorn_a', 14.5, -36, 1.5, .55), ('acorn_a', -28, -25.5, 1.7, .55), ('acorn_a', 26.5, 3, 1.4, .55), ('log_b', -13, -20.5, 1.1, .7)): P.stand(n_, x, y, s=s, solid=r_)
+for n_, x, y, s, r_ in (('tree_twig_a', 17.5, -26, 1.15, .45), ('tree_twig_c', -17, -27, 1.1, .45), ('tree_twig_b', 26.5, -22, 1.2, .35), ('tree_twig_a', 33, 9, 1.1, .45), ('tree_twig_c', -35.5, 3, 1.15, .45), ('tree_twig_b', -26, 29, .8, .35), ('tree_twig_b', -8, -38, 1.1, .35), ('sap_a', 24, -13.5, 1.25, .8), ('sap_a', -23, -5.5, 1.2, .8), ('sap_a', -38, -12, 1.3, .8), ('sap_a', 34, 20, 1.0, .8), ('acorn_a', 14.5, -36, 1.5, .55), ('acorn_a', -28, -25.5, 1.7, .55), ('acorn_a', 26.5, 3, 1.4, .55), ('log_b', -13, -20.5, 1.1, .7)): P.stand(n_, x, y, s=s, solid=r_)
 for mid in CRACK:
     for m in mid[1:-1]: q.random() < .6 and math.hypot(*m) < 44 and not P.taken(m.x, m.y, 1) and P.stand('sap_b', m.x + q.uniform(-1.6, 1.6), m.y + q.uniform(-1.6, 1.6), s=q.uniform(.6, 1.0))
 def pick(q, x, y, e): g = q.random(); return 'soft_leaves_a' if g < .42 else 'soft_leaves_b' if g < .62 else 'grass_h' if g < .93 else 'acorn_a'
@@ -60,4 +60,6 @@ g = T.build(); split(g, (VOID,)); P.add(g, 'ground'); P.data.update(boss=[bx, -b
 def mist(co): return smooth((-8 - co.z) / 44) * .85, (.94, .62, .50)
 
 
-P.build(T, ('scenery', 'leaves', 'skirt'), reach=8, opts={'ground': dict(ao=.58, gain=.94), 'leaves': dict(ao=.45), 'skirt': dict(fade=mist, ao=.5)}); P.save('heartwood'); export('world_heartwood')
+H = 15.5; S = Place(); S.add(join(*[tube([(x, 0, 0), (x * .96, 0, -H)], .055, 4, BK_L, cap0=False, cap1=False) for x in (-1.0, 1.0)], box((2.7, .75, .16), (0, 0, -H), .05, jit=.03, seed=2, col=HW_L), *[loft([R((x, 0, -H - .16), .13), R((x, 0, -H - .02), .16), R((x, 0, -H + .22), .10)], 6, BK, flat=True) for x in (-.96, .96)], mound(.42, .5, 3, AUT[0], 7, 1, (1.0, 0, -H + .9))), 'swing')          # a swing that hangs from the bough in the east
+sx, sy = polar(97, 38.5); P.data['moving'] = {'swing': dict(at=[round(sx, 2), round(T.z(sx, sy) + H + 1.0, 2), round(-sy, 2)], yaw=1.2, swing=[.17, .02, .62])}; P.add(tube([(sx, sy, H + 1.0), (sx, sy, H + 5)], .16, 5, BK))
+P.build(T, ('scenery', 'leaves', 'skirt'), reach=8, opts={'ground': dict(ao=.58, gain=.94), 'leaves': dict(ao=.45), 'skirt': dict(fade=mist, ao=.5)}); S.build(reach=3, hide=()); P.save('heartwood'); export('world_heartwood')

@@ -48,7 +48,7 @@ const heart = { value: new THREE.Vector2() }, sap = (o, key) => mat({ ...o, key:
 
 // ------------------------------------------------------------------ light, mist, smoke, spray, fireflies: flat pieces that fade
 const FACE = { p: [-1, 0, 0, 1, 0, 0, 1, .22, 0, -1, .22, 0, 1, .7, 0, -1, .7, 0, 1, 1, 0, -1, 1, 0], i: [0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5, 5, 4, 6, 5, 6, 7] }, FAN = n => { const p = [0, 0, 0], i = []; for (let k = 0; k < n; k++) { const a = k / n * 6.2832, r = k % 2 ? .86 : 1; p.push(Math.sin(a) * r, 1, Math.cos(a) * r); i.push(0, k + 1, (k + 1) % n + 1); } return { p, i }; };
-const cards = (L, r, n, shape, vert, u = {}, blending) => { const o = L.sky.quads(n, shape, 'void main() { gl_FragColor = vec4(vC, vK * uA); }', 'uniform vec3 uC; uniform float uA;' + vert, { uC: { value: C('#fff') }, uA: { value: 1 }, ...u }, blending); r.group.add(o); o.renderOrder = 4; return o; };
+const cards = (L, r, n, shape, vert, u = {}, blending) => { const o = L.sky.quads(n, shape, 'void main() { gl_FragColor = vec4(vC, vK * uA); }', 'uniform vec3 uC; uniform float uA;' + vert, { uC: { value: C('#fff') }, uA: { value: 1 }, ...u }, blending); r.group.add(o); o.renderOrder = 4; (L.cards ||= []).push(o); return o; };
 const EYE = 'vec3 R = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), U = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);', OUT = 'gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.); }';
 /** beams that fall through the leaves: from a ring around the middle up towards the sun */
 const shafts = (L, r, n, color, pow, sun, [r0, r1] = [10, 48], w = 2.2, len = 44) => cards(L, r, n, FACE, `uniform vec3 uS; void main() { float a = (seed.x + seed.y * .013) * 6.2832, d = mix(${glsl(r0)}, ${glsl(r1)}, sqrt(seed.y)); vec3 b = vec3(sin(a) * d, -1., cos(a) * d), e = (modelMatrix * vec4(b, 1.)).xyz - cameraPosition, X = normalize(cross(uS, e)); float y = position.y, g = ${glsl(w)} * (.35 + 1.1 * seed.z);
@@ -62,8 +62,51 @@ const spray = (L, r, at, color) => cards(L, r, 16 * at.length, FAN(7), `uniform 
   vC = uC; vK = smoothstep(0., .15, t) * smoothstep(1., .3, t) * (1. - .7 * position.y); ${OUT}`, { uC: { value: C(color) }, uA: { value: .5 }, uP: { value: at.map(v => new THREE.Vector3(...v)) } });
 const flies = (L, r, n, color, [x, z, w, d]) => cards(L, r, n, { p: [0, 1, 0, .8, 0, 0, 0, -1, 0, -.8, 0, 0], i: [0, 1, 2, 0, 2, 3] }, `void main() { ${EYE} float t = kbTime * (.25 + .3 * seed.w), k = smoothstep(.1, .9, sin(kbTime * (1. + seed.y) + seed.x * 40.)); vec3 p = vec3(${glsl(x)} + (seed.x - .5) * ${glsl(w)} + sin(t + seed.z * 20.) * 2.4, .5 + seed.y * 3.4 + sin(t * 1.7 + seed.x * 9.) * .5, ${glsl(z)} + (seed.z - .5) * ${glsl(d)} + cos(t * .9 + seed.y * 20.) * 2.4); p += (R * position.x + U * position.y) * (.045 + .04 * seed.w) * (.4 + .6 * k); vC = uC * (.35 + 2.6 * k); vK = .25 + .75 * k; ${OUT}`, { uC: { value: C(color) } });
 
+// ------------------------------------------------------------------ the bridges: boards on roots with mushrooms as lamps, then paper lanterns, slabs of the temple, thick planks of the world tree
+/** geometry in world coordinates for Bridge.skin(): every piece has its own number in uv.x */
+function deck(b, i, LOOK) {
+  const pos = [], col = [], uv = [], c = new THREE.Color(), rnd = (k, s = 0) => { const v = Math.sin(k * 91.7 + s * 47.3 + i * 13.1) * 9631.7; return v - Math.floor(v); }, M = b.len / 24, w = b.half + .7; let id = 0;
+  /** a point on the way: t along (0..24), u metres beside the middle, y metres above it */
+  const P = (t, u, y = 0) => { const k = Math.max(0, Math.min(23, Math.floor(t))), f = t - k, p = b.pts[k], q = b.pts[k + 1], m = b.side(k), n = b.side(k + 1); return [p.x + (q.x - p.x) * f + (m.x + (n.x - m.x) * f) * u, p.y + (q.y - p.y) * f + y, p.z + (q.z - p.z) * f + (m.z + (n.z - m.z) * f) * u]; };
+  const tri = (hex, kind, dark, ...v) => { c.set(hex).multiplyScalar(dark); for (const q of v) { pos.push(...q); col.push(c.r, c.g, c.b, kind); uv.push((id + .5) / 256, .5); } };
+  const kind = (t, k) => i + (rnd(k, 5) < Math.max(0, Math.min(1, (t / 24 - .30) / .40)) ? 1 : 0), ring = (t, u, y, r, n = 6, a0 = 0, star = 1) => Array.from({ length: n }, (_, j) => { const a = j / n * 6.2832 + a0, q = r * (j % 2 ? star : 1); return P(t + Math.sin(a) * q / M, u + Math.cos(a) * q, y); });
+  /** rings from below to above, closed at the top; cols: [colour, material] of every band */
+  const body = (R, cols, d = 1) => { const n = R[0].length; for (let j = 0; j < R.length - 1; j++) for (let a = 0; a < n; a++) { const e = (a + 1) % n, [h, m] = cols[Math.min(j, cols.length - 1)], g = d * (.93 + .1 * ((a * 7 + j * 3) % 5) / 4); tri(h, m, g, R[j][a], R[j][e], R[j + 1][e]); tri(h, m, g, R[j][a], R[j + 1][e], R[j + 1][a]); } const T = R[R.length - 1], [h, m] = cols[cols.length - 1]; for (let a = 1; a < n - 1; a++) tri(h, m, d, T[0], T[a], T[a + 1]); };
+  /** a board or slab: its corners seen from above, a bevel, `h` thick; mark: a second colour inside of its border */
+  const slab = (pts, L, top, h, k, mark) => {
+    const n = pts.length, mt = pts.reduce((s, p) => s + p[0], 0) / n, mu = pts.reduce((s, p) => s + p[1], 0) / n, to = (p, f) => [p[0] + (mt - p[0]) * f, p[1] + (mu - p[1]) * f], e = .94 + .12 * rnd(k, 7), y = (rnd(k, 8) - .5) * .05, A = pts.map(p => P(...to(p, .035), y)), B = pts.map(p => P(...p, y - .07)), D = pts.map((p, j) => P(...to(p, .06), y - h * (.85 + .3 * rnd(k * 9 + j, 2)))), C_ = pts.map(p => P(...to(p, .20), y + .004)), T = P(mt, mu, y);
+    for (let a = 0; a < n; a++) { const q = (a + 1) % n; if (mark) { tri(top, 1, e, A[a], A[q], C_[q]); tri(top, 1, e, A[a], C_[q], C_[a]); tri(mark, 1, e, C_[a], C_[q], T); } else tri(top, 1, e, A[a], A[q], T); tri(top, 1, e * .86, B[a], B[q], A[q]); tri(top, 1, e * .86, B[a], A[q], A[a]); tri(L.side, 1, e * .92, D[a], D[q], B[q]); tri(L.side, 1, e * .92, D[a], B[q], B[a]); tri(L.low, 1, e * .8, D[q], D[a], P(mt, mu, y - h)); } id++;
+  };
+  for (let r = 0; r < 24; r++) {
+    const j = kind(r + .5, r * 5), L = LOOK[j], pick = k => L.top[Math.floor(rnd(k, 4) * 2.45)];
+    if (j === 2) { const S = r % 2 ? [-w, -w * .30 + rnd(r, 1) * .5, w * .36 + rnd(r, 2) * .5, w] : [-w, -.4 + rnd(r, 3) * .9, w]; for (let s = 0; s < S.length - 1; s++) { const a = S[s] + .03, e = S[s + 1] - .03, k = r * 5 + s, o = s ? 0 : -rnd(k, 8) * .3, o2 = s < S.length - 2 ? 0 : rnd(k, 9) * .3; slab([[r + .012, a + o], [r + .012, e + o2], [r + .988, e + o2 * .4], [r + .988, a + o * .4]], L, pick(k), .55, k, rnd(k, 12) < .22 && L.top[1]); } continue; }
+    const n = j === 3 ? 2 : 3; for (let s = 0; s < n; s++) { const k = r * 5 + s, a = r + s / n + .014, e = r + (s + 1) / n - .014, q = (rnd(k, 10) - .5) * .10, o = -w - rnd(k, 8) * .55, o2 = w + rnd(k, 9) * .55; slab([[a - q * (s > 0), o], [a + q * (s > 0), o2], [e + q * .5 * (s < n - 1), o2 - .12], [e - q * .5 * (s < n - 1), o + .12]], L, pick(k), j === 3 ? .42 : .24, k, j === 3 && L.top[1]); }
+  }
+  for (const s of [-1, 1]) for (let r = 0; r < 24; r += 2) {              // what runs along both sides: roots, or blocks of stone
+    const k = 300 + r * 2 + s, j = kind(r + 1, k), L = LOOK[j]; if (j === 2) { for (const d of [.5, 1.5]) if (rnd(k, d) < .8) body([ring(r + d, s * (w + .02), -.15, .36, 4, .785), ring(r + d, s * (w + .02), .34 + .2 * rnd(k, d + 2), .31, 4, .785), ring(r + d, s * (w + .02), .42 + .2 * rnd(k, d + 2), .22, 4, .785)], [[L.side, 1], [L.rail[1], 1]]); id++; continue; }
+    const at = t => s * (w + .10 + .16 * Math.sin(t * 1.9 + s)), y = t => .10 + .13 * Math.sin(t * 1.3 + s * 2), R = [0, .5, 1, 1.5, 2.04].map(d => { const t = Math.min(24, r + d), q = .26 + .07 * Math.sin(t * 2.7 + s), n = 6; return Array.from({ length: n }, (_, a) => { const g = a / n * 6.2832 * -1; return P(t, at(t) + Math.cos(g) * q, y(t) + Math.sin(g) * q); }); });
+    for (let m = 0; m < 4; m++) for (let a = 0; a < 6; a++) { const e = (a + 1) % 6, up = a === 4 || a === 5 || a === 3 && m % 2, h = up ? (j === 3 ? L.rail[1] : L.top[2]) : L.side, g = .92 + .05 * ((a + m) % 3); tri(h, 1, g, R[m][a], R[m + 1][e], R[m][e]); tri(h, 1, g, R[m][a], R[m + 1][a], R[m + 1][e]); } id++;
+  }
+  for (let r = 1; r < 24; r += 3.2) for (const s of [-1, 1]) {            // lamps
+    const k = 400 + Math.round(r * 4) + s, t = r + (s > 0 ? 1.4 : 0) + rnd(k) * .3, j = kind(t, k), L = LOOK[j], u = s * (w + .18), h = 1.1 + .5 * rnd(k, 1), [a, e] = L.rail; if (t > 23.6) continue;
+    if (j === 0) { body([ring(t, u, -.2, .20, 5), ring(t, u, .25, .13, 5), ring(t, u, h, .10, 5)], [[e, 1]]); body([ring(t, u, h - .04, .16, 8), ring(t, u, h - .10, .50, 8), ring(t, u, h + .05, .54, 8), ring(t, u, h + .30, .36, 8, .1), ring(t, u, h + .44, .10, 8)], [[L.glow, .4], [L.glow, .4], [a, 1], [a, .9]]); }
+    if (j === 1) { const v = u - s * .55; body([ring(t, u, -.2, .17, 5), ring(t, u + s * .10, 1.0, .11, 5), ring(t, u, 2.0, .09, 5), ring(t, v, 2.45, .05, 5)], [[e, 1]]); body([ring(t, v, 1.42, .10, 6), ring(t, v, 1.56, .24, 6), ring(t, v, 1.92, .25, 6), ring(t, v, 2.12, .13, 6), ring(t, v, 2.2, .10, 6)], [[a, .4], [L.glow, .3], [a, .4], [e, 1]]); }
+    if (j === 2) { body([ring(t, u, -.2, .42, 4, .785), ring(t, u, .3, .38, 4, .785), ring(t, u, .32, .26, 4, .785), ring(t, u, h, .22, 4, .785), ring(t, u, h + .03, .34, 4, .785), ring(t, u, h + .2, .34, 4, .785)], [[L.side, 1], [L.side, 1], [e, 1], [L.side, 1], [e, 1]]); body([ring(t, u, h + .2, .12, 10), ring(t, u, h + .52, .46, 10, 0, .55), ring(t, u, h + .40, .16, 10), ring(t, u, h + .66, .10, 10)], [[a, 1], [a, .9], [L.glow, .3]]); }
+    if (j === 3) { body([ring(t, u, -.2, .20, 5), ring(t, u + s * .12, .7, .13, 5), ring(t, u, h + .3, .07, 5)], [[L.side, 1]]); body([ring(t, u, h, .22, 7), ring(t, u, h + .16, .52, 7, 0, .85), ring(t, u, h + .52, .42, 7, .3), ring(t, u, h + .86, .10, 7)], [[a, 1], [a, 1], [e, 1]]); const v = u - s * .42; body([ring(t, v, h - .30, .02, 5), ring(t, v, h - .14, .13, 5), ring(t, v, h + .14, .03, 5)], [[L.glow, .3]]); } id++;
+  }
+  for (let k = 0; k < 16; k++) {                                        // and some things that hang in the air beside it
+    const t = 2 + rnd(k, 31) * 20, u = (k % 2 ? 1 : -1) * (6 + rnd(k, 32) * 7), y = -3.4 + rnd(k, 33) * 4.6, z = .5 + rnd(k, 34) * .9, j = kind(t, k + 700), L = LOOK[j], [a, e] = L.rail;
+    if (j === 0) { body([ring(t, u, y - z * 1.3, z * .05, 6), ring(t, u, y - z * .5, z * .45, 6, .3), ring(t, u, y - z * .06, z * .62, 6), ring(t, u, y, z * .56, 6)], [[L.low, 1], [L.side, 1], [L.top[2], 1]]); body([ring(t, u, y, z * .13, 5), ring(t, u, y + z * .7, z * .10, 5)], [[e, 1]]); body([ring(t, u, y + z * .66, z * .12, 7), ring(t, u, y + z * .62, z * .46, 7), ring(t, u, y + z * .74, z * .48, 7), ring(t, u, y + z * 1.02, z * .22, 7), ring(t, u, y + z * 1.1, z * .04, 7)], [[L.glow, .4], [e, 1], [a, 1]]); }
+    else if (j === 1) body([ring(t, u, y - z * .8, z * .12, 6), ring(t, u, y - z * .55, z * .42, 6), ring(t, u, y + z * .1, z * .46, 6), ring(t, u, y + z * .4, z * .2, 6), ring(t, u, y + z * .5, z * .16, 6)], [[a, .4], [L.glow, .3], [a, .4], [e, 1]]);
+    else if (j === 2) body([ring(t, u, y - z * 1.6, z * .06, 6), ring(t, u, y - z * .5, z * .55, 6, .4), ring(t, u, y - .04, z * .72, 6), ring(t, u, y, z * .64, 6)], [[L.low, 1], [L.side, 1], [L.top[k % 3], 1]]);
+    else body([ring(t, u, y - z * .3, z * .3, 7), ring(t, u, y, z * .75, 7, 0, .84), ring(t, u, y + z * .4, z * .55, 7, .3), ring(t, u, y + z * .75, z * .1, 7)], [[a, 1], [a, 1], [e, 1]]); id++;
+  }
+  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); G.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return G;
+}
+
 let night = 1;
 export default {
+  deck,
   material(name, X, r) {
     if (r.id === 'lantern') {
       if (/^lantern/.test(name)) return once('lantern', lantern);
@@ -88,6 +131,7 @@ export default {
     if (r.id === 'thornwater') { spray(L, r, data.falls.map(([x, z]) => [x, 0, z]), '#f4fffb'); shafts(L, r, 12, '#fff3c0', .07, M.sun, [26, 50], 2.6, 40); }
     if (r.id === 'heartwood') { LEAF.value.set(...M.sun).normalize(); heart.value.set(c.x + data.boss[0], c.z + data.boss[1]); shafts(L, r, 14, '#ffc48a', .10, M.sun, [16, 50], 2.6, 46); }
   },
+  quality(L, q) { for (const o of L.cards || []) o.visible = q > 0; if (L.regions[1].mirror) L.regions[1].mirror.children.forEach(o => { o.visible = q > 0 || !/^scenery/.test(o.name); }); },
   update(L, dt) {
     const f = L.engine.focus, on = L.world.region === 1 && L.regions[1].group.visible && f.y < PONDY.value + .3 && Math.hypot((f.x - POND.value.x) / POND.value.z, (f.z - POND.value.y) / POND.value.w) < 1; FOOT.value.set(f.x, f.z, Math.min(1, Math.max(0, FOOT.value.z + (on ? 3 : -3) * dt)));
     const boss = L.map.moods[L.world.now] === undefined; night += ((boss ? .12 : 1) - night) * Math.min(1, dt * 2.5); lampOn.value = night;

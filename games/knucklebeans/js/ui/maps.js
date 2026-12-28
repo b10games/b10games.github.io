@@ -46,8 +46,8 @@ export class WheelScreen {
   leave() { clearTimeout(this.t); this.name = ''; }
   /** the wheel has stopped: s = seconds until the last picture */
   win(id, s = 1.75) {
-    const M = mapOf(id), long = M.name.length > 12, word = () => wordSvg(M.name, { color: M.colors[0], color2: M.colors[1], depth: 16, wild: 1.2 }); this.word.innerHTML = word(); this.word.classList.toggle('long', long);
-    fill(this.card, cut(h('div.wc', { style: { '--m': M.colors[0] } }, h('span.pic', img(M.id, M.name))), { c: [26, 12, 34, 14], b: 8, w: 6, drop: 12, planes: 0, seed: 'won' + M.id }), h('span.nm', { html: word() }), h('span.tx', M.text)); this.card.classList.toggle('long', long); this.el.classList.add('won'); this.t = setTimeout(() => this.el.classList.add('last'), s * 1000);
+    const M = mapOf(id), long = M.name.length > 12, word = id => wordSvg(M.name, { color: M.colors[0], color2: M.colors[1], depth: 16, wild: 1.2, id }); this.word.innerHTML = word('w'); this.word.classList.toggle('long', long);
+    fill(this.card, cut(h('div.wc', { style: { '--m': M.colors[0] } }, h('span.pic', img(M.id, M.name))), { c: [26, 12, 34, 14], b: 8, w: 6, drop: 12, planes: 0, seed: 'won' + M.id }), h('span.nm', { html: word('c') }), h('span.tx', M.text)); this.card.classList.toggle('long', long); this.el.classList.add('won'); this.t = setTimeout(() => this.el.classList.add('last'), s * 1000);
   }
   esc() { this.ui.sfx('ui_click'); this.ui.act('skipWheel'); }
   key(e) { if (e.repeat || !['Space', 'Enter'].includes(e.code)) return false; this.esc(); return true; }

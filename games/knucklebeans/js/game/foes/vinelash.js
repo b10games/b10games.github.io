@@ -15,11 +15,11 @@ export default {
     lash: { clip: 'lash', dur: 2, range: REACH - .3, cd: 1.6, aim: .8, armor: true, at: [
       [.04, a => { a.warn({ arc: 250, r: REACH }, .84); a.sfx('vl_creak'); }],
       [.82, a => { a.sfx('swing_l', { pitch: 1.2 }); a.once = new Set(); a.fx.slash({ at: a.pt(0, 0, .4), yaw: a.f.yaw, r: REACH, w: .9, from: FROM, to: TO, color: '#d8ff4a', core: '#ffffff', life: .4 }); }],
-      ...Array.from({ length: 7 }, (_, i) => [T0 + (T1 - T0) * (i + .5) / 7, a => { const w = FROM + (TO - FROM) * (i + .5) / 7; a.hurt({ arc: 46, r: REACH, yaw: a.f.yaw + w / 57.3 }, 14, { kb: 7, up: 4, y1: .75, once: a.once }); if (i % 2) a.fx.puff({ at: new THREE.Vector3(a.f.pos.x + Math.sin(a.f.yaw + w / 57.3) * 3.6, a.f.pos.y + .1, a.f.pos.z + Math.cos(a.f.yaw + w / 57.3) * 3.6), n: 2, color: '#d9c79a', size: .22, life: .4, up: .8, spread: .5 }); }])] },
+      ...Array.from({ length: 7 }, (_, i) => [T0 + (T1 - T0) * (i + .5) / 7, a => { const w = FROM + (TO - FROM) * (i + .5) / 7; a.hurt({ arc: 46, r: REACH, yaw: a.f.yaw + w / 57.3 }, 13, { kb: 7, up: 4, y1: .75, once: a.once }); if (i % 2) a.fx.puff({ at: new THREE.Vector3(a.f.pos.x + Math.sin(a.f.yaw + w / 57.3) * 3.6, a.f.pos.y + .1, a.f.pos.z + Math.cos(a.f.yaw + w / 57.3) * 3.6), n: 2, color: '#d9c79a', size: .22, life: .4, up: .8, spread: .5 }); }])] },
     crack: { clip: 'crack', dur: 2.6, range: 5, cd: 2, aim: .2, armor: true, at: [
       [.04, a => { a.warn({ line: 5.3, w: 1.15 }, .82); a.sfx('vl_creak', { pitch: 1.3 }); }],
       [.80, a => a.sfx('swing_m', { pitch: 1.3 })],
-      [.86, a => { const p = a.pt(4.6); a.hurt({ line: 5.3, w: 1.15 }, 17, { kb: 5, up: 4 }); a.sfx('vl_crack'); a.shake(.25, .2); a.fx.crack({ at: p, r: 1, color: '#3a2a30', life: 2 }); a.fx.shards({ at: p, n: 8, colors: EARTH, speed: 4, up: 5, size: .13, life: .7 }); a.fx.ring({ at: p, r: 1.3, color: '#e8ffa0', life: .35, kind: 'dust' }); a.f.weakT = 1.25; a.f.weakX = 1.5; }],
+      [.86, a => { const p = a.pt(4.6); a.hurt({ line: 5.3, w: 1.15 }, 15, { kb: 5, up: 4 }); a.sfx('vl_crack'); a.shake(.25, .2); a.fx.crack({ at: p, r: 1, color: '#3a2a30', life: 2 }); a.fx.shards({ at: p, n: 8, colors: EARTH, speed: 4, up: 5, size: .13, life: .7 }); a.fx.ring({ at: p, r: 1.3, color: '#e8ffa0', life: .35, kind: 'dust' }); a.f.weakT = 1.25; a.f.weakX = 1.5; }],
       [1.34, a => a.sfx('vl_creak', { pitch: .8, vol: .7 })], [1.74, a => a.sfx('vl_creak', { pitch: .9, vol: .7 })],
       [2.12, a => { a.sfx('boing', { pitch: .9, vol: .6 }); a.fx.shards({ at: a.pt(4.4), n: 5, colors: EARTH, speed: 3, up: 5, size: .11, life: .6 }); }]] },
     dive: { clip: 'dive', dur: 2.75, cd: 3, armor: true, at: [
@@ -29,7 +29,7 @@ export default {
       [.70, a => { a.f.pos.copy(a.to); a.warn({ circle: UNDER }, UP - .70, { at: a.to }); a.sfx('vl_dig', { pitch: 1.3, vol: .7 }); }],
       ...[.75, .95, 1.15, 1.35].map(t => [t, a => a.fx.puff({ at: a.to, n: 4, color: '#c9a57a', size: .3, life: .5, up: 1, spread: 1.1 })]),
       [1.45, a => a.clip('spawn', { loop: false, fade: 0 })],
-      [UP, a => { a.f.ghosted = false; a.hurt({ circle: UNDER, at: a.to }, 16, { kb: 6, up: 9 }); a.sfx('e_slam', { pitch: 1.25, vol: .8 }); a.shake(.3, .25); a.fx.ring({ at: a.to, r: UNDER * 1.3, color: '#e8d0a0', life: .45, kind: 'dust' }); a.fx.shards({ at: a.to, n: 13, colors: EARTH, speed: 5.5, up: 7, size: .17, life: .9 }); a.f.weakT = 1; a.f.weakX = 1.5; }]],
+      [UP, a => { a.f.ghosted = false; a.hurt({ circle: UNDER, at: a.to }, 14, { kb: 6, up: 9 }); a.sfx('e_slam', { pitch: 1.25, vol: .8 }); a.shake(.3, .25); a.fx.ring({ at: a.to, r: UNDER * 1.3, color: '#e8d0a0', life: .45, kind: 'dust' }); a.fx.shards({ at: a.to, n: 13, colors: EARTH, speed: 5.5, up: 7, size: .17, life: .9 }); a.f.weakT = 1; a.f.weakX = 1.5; }]],
       end(a) { a.f.ghosted = false; } },
   },
   think(f, dt, H) {

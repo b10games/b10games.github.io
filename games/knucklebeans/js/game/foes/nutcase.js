@@ -36,6 +36,7 @@ export default {
       [0, a => { a.f.st = 'idle'; }], [.12, a => { a.guard(360, 1.4); a.sfx('nc_clack'); a.fx.puff({ at: a.f.pos, n: 4, color: '#d9c79a', size: .18, life: .4, up: .8, spread: .6 }); }],
       [1.5, a => { a.f.weakT = 1; a.f.weakX = 1.5; a.sfx('nc_tock', { vol: .3, pitch: 1.5 }); }], [2.14, a => a.sfx('boing', { vol: .4, pitch: 1.3 })]] },
   },
+  onBlock(f, a) { a?.sfx('nc_tock', { pitch: 1.4, vol: .5 }); },
   think(f, dt, H) {
     const d = f.d, b = H.target(f); if (!b) { H.wander(f, .6); return; } const dist = H.dist(f); d.side ??= H.rand() < .5 ? -1 : 1; d.wait = (d.wait ?? .6 + H.rand() * 2) - dt;
     if (dist < 2.6 && H.ready(f, 'shut')) { H.attack(f, 'shut'); f.cds.shut += 4 + H.rand() * 3; return; }

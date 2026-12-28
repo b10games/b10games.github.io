@@ -1,7 +1,7 @@
 // Leafwing: a leaf that fell off its tree and did not want to land. Sways about like one, sails up and drops down on you.
 // When it has had enough of that, it rolls itself up into a bud - and bursts: eight leaves, eight directions, and gaps between them. Hit the bud before it opens.
 import * as THREE from 'three';
-const LEAF = ['#d2f53a', '#fff27a', '#ff5a4a', '#3a1452'], LAND = 1.4, FLY = .64, N = 8, FAR = 6.5, two = v => Math.round(v * 100) / 100, tip = (a, side, up, back) => () => a.pt(-back, side, up); let geo = null;
+const LEAF = ['#d2f53a', '#fff27a', '#ff5a4a', '#3a1452'], LAND = 1.5, FLY = .56, N = 8, FAR = 6.5, two = v => Math.round(v * 100) / 100, tip = (a, side, up, back) => () => a.pt(-back, side, up); let geo = null;
 /** one leaf, folded along its middle, seen from both sides */
 function leaf(a) {
   if (!geo) {
@@ -40,7 +40,7 @@ export default {
     if (d.wait === undefined) { d.wait = .5 + H.rand() * 2; d.n = 0; d.t = H.rand() * 6; } d.t += dt;
     if ((d.wait -= dt) <= 0 && r < 7) {
       if (d.n > 1 && r > 2.2) { d.n = 0; d.wait = 1 + H.rand(); H.attack(f, 'hang', { y: two(f.yaw) }); return; }
-      const n = H.busy.get(b) || 0, v = b.vel || f.def; if (n < H.run.tokens) { H.busy.set(b, n + 1); d.n++; d.wait = 1 + H.rand() * 2; H.attack(f, 'swoop', { x: two(b.pos.x + (v.x || 0) * .35), z: two(b.pos.z + (v.z || 0) * .35) }); return; }
+      const n = H.busy.get(b) || 0, v = b.vel || f.def, k = d.n % 2 ? .95 : .3; if (n < H.run.tokens) { H.busy.set(b, n + 1); d.n++; d.wait = .9 + H.rand() * 1.8; H.attack(f, 'swoop', { x: two(b.pos.x + (v.x || 0) * k), z: two(b.pos.z + (v.z || 0) * k) }); return; }
     }
     H.chase(f, { stop: 4.4, keep: 2.8, strafe: Math.sin(d.t * 2.1) * 1.3, speed: .7 + .3 * Math.abs(Math.cos(d.t * 2.1)) }); // sways from side to side
   },

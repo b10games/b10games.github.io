@@ -7,7 +7,7 @@
 import { UI } from '../js/ui/ui.js'; import { makeApp, SCENES } from './uimock.mjs';
 const bg = n => { const u = window.KB_BG?.[n]; document.getElementById('bg').style.backgroundImage = u ? `url(${u})` : ''; };
 const app = window.app = makeApp(), ui = window.ui = app.ui = new UI(app); await document.fonts.load('20px Knuckle'); await document.fonts.load('20px Signika');
-window.scene = async n => { const s = SCENES[n]; for (const w of [...ui.wins]) { ui.shut(w, true); w.el.classList.remove('on', 'bye'); } ui.build.hide(); ui.notes.list.replaceChildren(); app.reset(); ui.set({ me: app.me, party: null, friends: app.friendList }); bg(s.bg || 'game'); await s.go(ui, app); return s.wait || 500; };
+window.scene = async n => { const s = SCENES[n]; for (const w of [...ui.wins]) { ui.shut(w, true); w.el.classList.remove('on', 'bye'); } ui.build.hide(); ui.notes.list.replaceChildren(); app.reset(); ui.set({ me: app.me, party: null, friends: app.friendList, map: 'climb', mapLoad: false, won: null }); bg(s.bg || 'game'); await s.go(ui, app); return s.wait || 500; };
 if (!window.KB_BG) { const p = document.createElement('select'); p.id = 'pick'; for (const n in SCENES) p.append(new Option(n)); p.onchange = () => { window.scene(p.value); p.blur(); }; document.body.append(p); const n = new URLSearchParams(location.search).get('s') || 'lobby'; p.value = n; window.scene(n); }
 window.ready = true;
 </script></html>

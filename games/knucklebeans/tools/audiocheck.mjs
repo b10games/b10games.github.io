@@ -1,5 +1,6 @@
 // Measures the sound, since a test cannot listen.
 //   tools/slot.sh node tools/audiocheck.mjs [--out folder] [--only sfx|music|cost] [--sec 24]
+//   tools/slot.sh node tools/audiocheck.mjs --files audio/show.js,game/bosses/bigcroak.js        only the sounds that these files bring with them (all: every enemy and boss, and the film)
 // Every effect and every track (at intensity 0, .5, 1) goes through the whole mixer in an OfflineAudioContext.
 // Prints peak, rms, loudest 50 ms (dB), length, brightness (spectral centroid), start jump; draws overview.png.
 import { page, close } from './lib.mjs'; import fs from 'node:fs'; import path from 'node:path'; import { execSync } from 'node:child_process';
@@ -33,9 +34,10 @@ await p.evaluate(async () => {
     for (let i = 0; i < end; i += Math.max(512, end / 200 | 0)) spectrum(L, i).forEach((e, k) => { num += e * k * sr / 1024; den += e; });
     return { peak: +peak.toFixed(3), rms: db(Math.sqrt(sum / (end || 1))), top: db(top), len: +(end / sr).toFixed(2), hz: Math.round(num / (den || 1)), jump: +Math.max(...[0, 1, 2, 3].map(i => Math.abs(L[i] - (L[i - 1] || 0)))).toFixed(3), nan };
   };
-  const shots = {};
+  const shots = {}, more = {};
+  window.bring = async f => { const m = await import('../js/' + f), s = m.SHOW || m.default?.sounds || {}; Object.assign(more, s); return Object.keys(s); };
   window.effect = async name => {
-    const off = new OfflineAudioContext(2, SR * 5, SR), a = new A.Sound(off);
+    const off = new OfflineAudioContext(2, SR * 5, SR), a = new A.Sound(off); a.add(more);
     a.sfx(name);
     const buf = await off.startRendering();
     shots[name] = buf.getChannelData(0).slice();
@@ -96,6 +98,12 @@ const bad = [], row = (n, m) => `${n.padEnd(14)} ${String(m.peak).padStart(5)} $
 const check = (n, m) => { if (m.peak >= .95) bad.push(n + ' clips ' + m.peak); if (m.peak < .01) bad.push(n + ' is silent'); if (m.nan) bad.push(n + ' has NaN'); if (m.jump > .05) bad.push(n + ' clicks at the start ' + m.jump); };
 const head = 'name            peak    rms    top   len     hz   jump';
 fs.mkdirSync(out, { recursive: true });
+const files = arg('files', ''); if (files) {
+  const js = path.join(path.dirname(new URL(import.meta.url).pathname), '../js'), l = files === 'all' ? ['audio/show.js', ...['game/foes', 'game/bosses'].flatMap(d => fs.readdirSync(path.join(js, d)).map(f => d + '/' + f))] : files.split(','); console.log(head);
+  for (const f of l) { const t = await p.evaluate(f => window.bring(f), f).catch(e => { bad.push(f + ': ' + String(e.message).slice(0, 200)); return []; }), text = fs.readFileSync(path.join(js, f), 'utf8'), own = new Set(t); if (t.length) console.log('-- ' + f); for (let i = 0; i < t.length; i += 4) for (const [n, m] of await p.evaluate(l => Promise.all(l.map(async n => [n, await window.effect(n)])), t.slice(i, i + 4))) { console.log(row(n, m)); check(n, m); }
+    const all = new Set([...await p.evaluate(async () => Object.keys((await import('../js/audio/sounds.js')).SOUNDS)), ...own, ...await p.evaluate(async () => Object.keys((await import('../js/audio/show.js')).SHOW))]); for (const n of new Set([...text.matchAll(/sfx\('([a-z_0-9]+)'/g)].map(m => m[1]))) if (!all.has(n) && !(n.endsWith('_') && [...all].some(x => x.startsWith(n)))) bad.push(f + ' plays ' + n + ', which does not exist'); }
+  console.log(bad.length ? 'PROBLEMS:\n' + bad.join('\n') : 'no problems'); await close(); process.exit(bad.length ? 1 : 0);
+}
 try {
   const all = await p.evaluate(async () => Object.keys((await import('../js/audio/sounds.js')).SOUNDS));
   for (const n of SFX) if (!all.includes(n)) bad.push('missing sound ' + n);

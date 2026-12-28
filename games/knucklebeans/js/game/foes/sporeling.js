@@ -10,11 +10,11 @@ export default {
   },
   attacks: {
     butt: { clip: 'butt', dur: 1.42, range: 2.8, cd: 1.5, aim: .3, at: [
-      [.02, a => a.warn({ line: 3.1, w: 1.05 }, .5)],
+      [.02, a => a.warn({ line: 3.1, w: 1.15 }, .5)],
       [.46, a => { a.data.hit = new Set(); a.dash(2.4, .14); a.sfx('e_nip'); }],
       [.62, a => { a.f.weakT = .45; a.f.weakX = 1.5; a.fx.puff({ at: a.pt(.4, 0, .1), n: 5, color: DUST, size: .16, life: .45, up: 1.2, spread: .5 }); }],
       [1.07, a => a.sfx('sp_pop', { vol: .6 })]],
-      tick(a, t) { if (t > .48 && t < .63) a.hurt({ circle: .6, ahead: .2 }, 7, { kb: 3.5, once: a.data.hit }); } },
+      tick(a, t) { if (t > .48 && t < .63) a.hurt({ circle: .64, ahead: .2 }, 7, { kb: 3.5, once: a.data.hit }); } },
   },
   /** every machine: a small cloud stays where it stood. Six at the most: a new one takes the place of the oldest */
   onFall(f, run) {
@@ -23,8 +23,8 @@ export default {
     for (const t of [0, .5, 1, 1.5]) run.after(t, () => { if (!z.off) run.fx.puff({ at: z.at, n: t ? 3 : 7, color: CLOUD, size: .32, life: .8, up: .7, spread: r * .8 }); });
   },
   think(f, dt, H) {
-    const d = f.d; d.wait = (d.wait ?? .4 + H.rand() * 1.6) - dt * (H.near(f, 6).length > 2 ? 1 : .55);
-    if (d.wait <= 0 && H.tryAttack(f, 'butt')) { d.wait = .9 + H.rand() * 1.7; return; }
+    const d = f.d; d.wait = (d.wait ?? .3 + H.rand() * 1.4) - dt * (H.near(f, 6).length > 2 ? 1 : .55);
+    if (d.wait <= 0 && H.tryAttack(f, 'butt')) { d.wait = .8 + H.rand() * 1.6; return; }
     if (d.wait <= 0) H.chase(f, { stop: 1.9, strafe: .15 }); else H.chase(f, { stop: 3.5, keep: 2.4, strafe: Math.floor(H.run.time / 7) % 2 ? .95 : -.95 });
   },
 };
