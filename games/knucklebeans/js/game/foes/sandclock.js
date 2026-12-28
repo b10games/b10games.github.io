@@ -36,7 +36,7 @@ export default {
       [.95, a => { a.sfx('bell', { vol: .55, pitch: 1.5 }); a.fx.ring({ at: a.f.pos, r: WIDE, color: SAND, life: .7, kind: 'glow' }); a.fx.light({ at: a.pt(0, 0, 1.6), color: SAND, power: 4, r: 9, life: .5 }); hurry(a); }],
       ...[1.14, 1.33, 1.52, 1.71].map((t, i) => [t, a => a.sfx('tick', { vol: .45, pitch: 1.5 + i * .1 })]), [1.95, a => { a.f.weakT = .5; a.f.weakX = 1.4; }]] },
     hours: { clip: 'hours', dur: 3, range: 10.5, cd: 5, aim: .8, armor: true, at: [
-      [0, a => { a.w = a.warn({ line: 11, w: .9 }, FIRE[0]); a.sfx('e_warn', { vol: .5, pitch: 1.2 }); }], [.5, a => a.sfx('e_cast', { vol: .5, pitch: 1.2 })], [.72, a => { a.w = null; }],
+      [0, a => { a.w = a.warn({ line: 11, w: .9 }, FIRE[0], { hold: .8 }); a.sfx('e_warn', { vol: .5, pitch: 1.2 }); }], [.5, a => a.sfx('e_cast', { vol: .5, pitch: 1.2 })], [.72, a => { a.w = null; }],
       ...FIRE.map((t, i) => [t, a => { const from = a.pt(1.6, 0, 1.75); a.shoot({ from, to: a.pt(11.5, 0, .55), speed: 18, r: .4, dmg: 8, kb: 3, life: .62, color: SAND, model: tablet(a), spin: 16, onEnd: p => a.fx.hit({ at: p, size: .7, color: SAND, kind: 'stone' }) }); a.fx.hit({ at: from, size: .6, color: SAND, kind: 'light' }); a.sfx('e_shoot', { vol: .5, pitch: 1 + i * .09 }); a.sfx('tick', { vol: .5, pitch: 1 + i * .1 }); }]),
       [1.85, a => { a.f.weakT = .8; a.f.weakX = 1.5; }], [2.6, a => a.sfx('glint', { vol: .4 })]],
       tick(a, t, dt) { aim(a, t < .55 ? 2.6 : 0, dt); } },

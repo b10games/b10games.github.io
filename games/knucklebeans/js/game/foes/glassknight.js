@@ -11,18 +11,18 @@ export default {
   colors: GLASS,
   sfx: { hurt: 'hit_glass', die: 'shatter_l' },
   attacks: {
-    charge: { clip: 'charge', dur: 4.1, range: 11, min: 3.4, cd: 6, aim: .1, armor: true, at: [
-      [0, a => { a.once = new Set(); a.warn({ line: 10.6, w: 1.1 }, .99); a.sfx('e_warn', { pitch: .9 }); a.guard(110, .98); }],
-      [.30, a => a.sfx('e_shield', { vol: .35, pitch: 1.5 })],
-      ...[.56, .82].map(t => [t, a => { a.sfx('step', { vol: .8, pitch: .6 }); a.fx.shards({ at: a.pt(-.8, -.15, .1), n: 5, colors: [ICE, '#a9b8f0'], speed: 3, up: 2.5, size: .09, life: .5, dir: a.f.yaw + Math.PI, spread: .5 }); ice(a, -.8, 2, -.15); }]),
-      [.94, a => a.fx.hit({ at: a.pt(2.2, -.4, 1.45), size: .9, color: LIGHT, kind: 'light' })],
-      [1.0, a => { a.dash(8.2, .48); a.sfx('e_charge'); a.sfx('swing_l', { pitch: 1.2 }); a.tr = a.fx.trail({ base: () => a.pt(1.9, -.38, 1.36), tip: () => a.pt(1.9, -.38, 1.58), color: '#63e79a', core: LIGHT, life: .22, width: 1 }); a.tr2 = a.fx.trail({ base: () => a.pt(0, .1, .03), tip: () => a.pt(0, .22, .06), color: ICE, core: '#ffffff', life: .9, width: 1 }); }],
-      ...Array.from({ length: 13 }, (_, i) => [1.01 + i * .04, a => { a.hurt({ line: 2.5, w: .9 }, 17, { kb: 11, up: 5, once: a.once }); if (i % 2) ice(a, -.3, 2, .15); }]),
-      [1.50, a => { a.tr?.stop(); a.tr2?.stop(); a.sfx('hit_glass', { pitch: .7 }); a.sfx('clang', { vol: .7, pitch: .8 }); a.shake(.3, .2); const at = a.pt(2.4, -.4, .1); a.fx.hit({ at, size: 1.3, kind: 'steel' }); a.fx.shards({ at, n: 9, colors: [ICE, '#8f9be6'], speed: 3.5, up: 5, size: .12, life: .7 }); a.fx.crack({ at, r: 1.1, color: '#4a4f8f', life: 4 }); }],
-      [1.54, a => a.sfx('boing', { vol: .6, pitch: .8 })],
-      [1.84, a => { a.f.weakT = 1.65; a.f.weakX = 1.6; a.sfx('land', { pitch: .8 }); a.sfx('hit_glass', { vol: .5, pitch: 1.1 }); ice(a, 0, 6); }],
-      ...[2.96, 3.28].map(t => [t, a => a.sfx('e_shield', { vol: .4, pitch: 1.9 })]),
-      [3.42, a => { a.sfx('boing', { vol: .5, pitch: 1.3 }); const at = a.pt(2.2, -.4, .1); a.fx.shards({ at, n: 6, colors: [ICE, '#8f9be6'], speed: 2.5, up: 5, size: .11, life: .6 }); }]],
+    charge: { clip: 'charge', dur: 4.4, range: 11, min: 3.4, cd: 9, aim: .1, armor: true, at: [
+      [0, a => { a.once = new Set(); a.warn({ line: 10.6, w: 1.1 }, 1.29); a.sfx('e_warn', { pitch: .9 }); a.guard(110, 1.28); }],
+      [.30, a => a.sfx('e_shield', { vol: .35, pitch: 1.5 })], [.55, a => { a.sfx('glint', { vol: .5, pitch: .8 }); a.fx.hit({ at: a.pt(2.2, -.4, 1.45), size: .55, color: LIGHT, kind: 'light' }); }],
+      ...[.86, 1.12].map(t => [t, a => { a.sfx('step', { vol: .8, pitch: .6 }); a.fx.shards({ at: a.pt(-.8, -.15, .1), n: 5, colors: [ICE, '#a9b8f0'], speed: 3, up: 2.5, size: .09, life: .5, dir: a.f.yaw + Math.PI, spread: .5 }); ice(a, -.8, 2, -.15); }]),
+      [1.24, a => a.fx.hit({ at: a.pt(2.2, -.4, 1.45), size: .9, color: LIGHT, kind: 'light' })],
+      [1.30, a => { a.dash(8.2, .48); a.sfx('e_charge'); a.sfx('swing_l', { pitch: 1.2 }); a.tr = a.fx.trail({ base: () => a.pt(1.9, -.38, 1.36), tip: () => a.pt(1.9, -.38, 1.58), color: '#63e79a', core: LIGHT, life: .22, width: 1 }); a.tr2 = a.fx.trail({ base: () => a.pt(0, .1, .03), tip: () => a.pt(0, .22, .06), color: ICE, core: '#ffffff', life: .9, width: 1 }); }],
+      ...Array.from({ length: 13 }, (_, i) => [1.31 + i * .04, a => { a.hurt({ line: 2.5, w: .9 }, 15, { kb: 11, up: 5, once: a.once }); if (i % 2) ice(a, -.3, 2, .15); }]),
+      [1.80, a => { a.tr?.stop(); a.tr2?.stop(); a.sfx('hit_glass', { pitch: .7 }); a.sfx('clang', { vol: .7, pitch: .8 }); a.shake(.3, .2); const at = a.pt(2.4, -.4, .1); a.fx.hit({ at, size: 1.3, kind: 'steel' }); a.fx.shards({ at, n: 9, colors: [ICE, '#8f9be6'], speed: 3.5, up: 5, size: .12, life: .7 }); a.fx.crack({ at, r: 1.1, color: '#4a4f8f', life: 4 }); }],
+      [1.84, a => a.sfx('boing', { vol: .6, pitch: .8 })],
+      [2.14, a => { a.f.weakT = 1.65; a.f.weakX = 1.6; a.sfx('land', { pitch: .8 }); a.sfx('hit_glass', { vol: .5, pitch: 1.1 }); ice(a, 0, 6); }],
+      ...[3.26, 3.58].map(t => [t, a => a.sfx('e_shield', { vol: .4, pitch: 1.9 })]),
+      [3.72, a => { a.sfx('boing', { vol: .5, pitch: 1.3 }); const at = a.pt(2.2, -.4, .1); a.fx.shards({ at, n: 6, colors: [ICE, '#8f9be6'], speed: 2.5, up: 5, size: .11, life: .6 }); }]],
       end(a) { a.tr?.stop(); a.tr2?.stop(); a.guard(0, 0); } },
     // left, right, and one long step straight ahead
     poke: { clip: 'poke', dur: 3, range: 3.6, cd: 2.6, aim: .2, armor: true, at: [
@@ -56,8 +56,8 @@ export default {
     if (d.vain && dist > 2.2) { d.vain = false; H.attack(f, 'admire'); return; }
     if (d.wait <= 0) {
       const go = dist < 2.7 && H.ready(f, 'dazzle') && H.rand() < .6 ? 'dazzle' : dist < 3.9 ? 'poke' : dist < 10 ? 'charge' : null;
-      if (go === 'charge' && H.near(f, 16).some(g => g.type === f.type && g.move && g.atk === 'charge' && g.move.t < 1.6)) d.wait = .5 + H.rand();
-      else if (go && H.tryAttack(f, go)) { d.wait = 1.4 + H.rand() * 1.6; d.vain = go !== 'charge' && H.rand() < .4; return; }
+      if (go === 'charge' && H.near(f, 16).some(g => g.type === f.type && g.move && g.atk === 'charge' && g.move.t < 1.9)) d.wait = .5 + H.rand();
+      else if (go && H.tryAttack(f, go)) { d.wait = (go === 'charge' ? 2.4 : 1.4) + H.rand() * 1.8; d.vain = go !== 'charge' && H.rand() < .4; return; }
     }
     H.chase(f, { stop: 6, keep: d.wait > 0 ? 3.6 : 0, strafe: d.side * .7 });
   },

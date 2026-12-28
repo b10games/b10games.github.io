@@ -29,11 +29,11 @@ export default {
         a.sfx('quake_s'); a.sfx('clang', { vol: .5, pitch: .7 }); a.shake(.32, .3); }],
       [1.18, a => hat(a, 1)], [2.2, a => a.sfx('boing', { vol: .3, pitch: 1.4 })]],
       tick(a, t, dt) { aim(a, t < .62 ? 2.4 : 0, dt); } },
-    crack: { clip: 'crack', dur: 2.8, range: 10, min: 4.2, cd: 6, aim: .6, armor: true, at: [
+    crack: { clip: 'crack', dur: 2.8, range: 10, min: 4.2, cd: 8.5, aim: .6, armor: true, at: [
       [0, a => { a.w = a.warn({ line: 10.4, w: 1.5 }, 1.25); a.sfx('e_warn', { vol: .5, pitch: .9 }); }], [.44, a => { a.w = null; a.sfx('hit_stone', { vol: .7 }); a.fx.shards({ at: a.pt(1.1, -.24, .1), n: 5, colors: MARBLE, speed: 2.5, up: 3, size: .09, life: .5 }); }],
       ...[.62, .86].map((t, i) => [t, a => { a.sfx('hit_metal', { vol: .8, pitch: 1 + i * .15 }); a.fx.hit({ at: a.pt(.3, -.24, 2.45), size: .6 + i * .2, color: LIGHT, kind: 'metal' }); a.fx.crack({ at: a.pt(1.1, -.1, .05), yaw: a.f.yaw, len: 1.4 + i * 1.8, w: .3, color: '#4b2f7d', glow: '#ff8fc4', life: 1 }); }]),
       [1.25, a => { a.once = new Set(); a.sfx('clang', { pitch: .8 }); a.sfx('quake_l', { vol: .7, pitch: 1.2 }); a.shake(.3, .35); a.fx.hit({ at: a.pt(.3, -.24, 2.4), size: 1.3, color: LIGHT, kind: 'metal' }); a.fx.crack({ at: a.pt(1, 0, .05), yaw: a.f.yaw, len: 9.6, w: .8, color: '#4b2f7d', glow: '#ff5aa6', life: 1.8 }); }],
-      ...[1.27, 1.34, 1.41].map((t, i) => [t, a => { const s = 3.2, h = .6 + i * 3.2; a.hurt({ line: s + .2, w: 1.5, ahead: h }, 16, { kb: 5, up: 7, once: a.once }); a.fx.spikes({ at: a.pt(h + .5, 0, 0), yaw: a.f.yaw, len: s, n: 5, h: 1.2 - i * .12, color: '#d9c6ff', glow: '#ff8fc4', life: .7, kind: 'crystal' }); a.fx.shards({ at: a.pt(h + 1.6, 0, .2), n: 5, colors: MARBLE, speed: 4, up: 5, size: .13, life: .7 }); }]),
+      ...[1.27, 1.34, 1.41].map((t, i) => [t, a => { const s = 3.2, h = .6 + i * 3.2; a.hurt({ line: s + .2, w: 1.5, ahead: h }, 14, { kb: 5, up: 7, once: a.once }); a.fx.spikes({ at: a.pt(h + .5, 0, 0), yaw: a.f.yaw, len: s, n: 5, h: 1.2 - i * .12, color: '#d9c6ff', glow: '#ff8fc4', life: .7, kind: 'crystal' }); a.fx.shards({ at: a.pt(h + 1.6, 0, .2), n: 5, colors: MARBLE, speed: 4, up: 5, size: .13, life: .7 }); }]),
       [1.5, a => { a.f.weakT = .85; a.f.weakX = 1.4; }], [2.1, a => a.sfx('hit_stone', { vol: .4, pitch: 1.4 })]],
       tick(a, t, dt) { aim(a, t < .42 ? 2 : 0, dt); } },
   },

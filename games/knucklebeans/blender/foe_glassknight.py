@@ -87,7 +87,10 @@ def P(hips=(0, 0, 0), hr=(0, 0, 0), waist=(0, 0, 0), chest=(0, 0, 0), head=(0, 0
 def stuck(rx, x=0, y0=-2.40): return (x, y0 + 2.33 * sin(rad(rx)) - GRIP.y, -2.33 * cos(rad(rx)) - GRIP.z, rx, 0, 0)       # the hand on a lance whose tip is in the ground
 REST = P(); T0 = (0, 0, 0); UP = (0, 0, -.06)
 FEET = {'footL': still, 'footR': still}
-def go(name, dur, keys, R=None, L=None, FL=None, FR=None, **k):
+def go(name, dur, keys, R=None, L=None, FL=None, FR=None, hold=None, **k):
+    if hold:                                # hold = (when, how long): stays in this pose for a while, everything after it comes later
+        t0, d = hold; z = lambda q: [(c[0] + d if c[0] > t0 else c[0], *c[1:]) for c in q] if isinstance(q, list) else q and (lambda t: q(t if t <= t0 else max(t0, t - d)))
+        keys, R, L, FL, FR = z(keys), z(R), z(L), z(FL), z(FR); fn = k.get('add'); k['add'] = fn and (lambda t, *q: fn(t if t <= t0 else max(t0, t - d), *q))
     f = lambda q, d: path(q) if isinstance(q, list) else q or d
     rig.act(name, dur, keys, feet={'footL': f(FL, still), 'footR': f(FR, still), 'handR': f(R, lambda t: UP), 'handL': f(L, still)}, **k)
 
@@ -102,12 +105,12 @@ go('move', D, [(0, P((0, -.02, -.02), (3, 0, 7), (-5, 0, -4), (0, 0, -5), (3, 0,
 # looks into his own mirror: chin up, left side, right side - and then sees that somebody is watching
 go('admire', 2.5, [(0, REST), (.34, P((.02, .04, -.04), (0, 4, 6), (-6, -4, 4), (-2, 0, 6), (-4, 0, 44)), 'out'), (.62, {'head': (-16, 10, 50)}), (.95, {'head': (-14, -14, 40), 'waist': (-9, -4, 6)}), (1.28, {'head': (6, 12, 48), 'waist': (-4, -4, 4)}), (1.42, {'head': (-20, 6, 46)}, 'snap'), (1.62, {'head': (-14, 0, 44)}), (1.76, {**P((0, .02, .04), (0, 0, 0), (-10, 0, 0), (-6, 0, 0), (-8, 0, -6))}, 'snap'), (2.0, P((0, 0, -.10), (4, 0, 0), (4, 0, 0), (0, 0, 0), (4, 0, 0))), (2.5, REST)],
    L=[(0, T0), (.34, (.06, -.20, .66, 6, 0, -128), 'out'), (.95, (.04, -.20, .70, 2, 6, -134)), (1.62, (.06, -.20, .66, 6, -4, -126)), (1.72, (.08, -.22, .70, 10, 0, -120)), (1.92, (-.10, -.16, .10, 0, 0, 0), 'in'), (2.1, (-.06, -.10, .04)), (2.5, T0)], R=[(0, UP), (1.7, UP), (1.78, (0, 0, .02, -8)), (1.92, UP), (2.5, UP)])
-# lowers the lance (- .3), scrapes his foot like a bull, flies off on one leg (1.0 - 1.48); the tip bites into the ground, he goes over it (1.62) and sits down hard (1.86); tugs it out again (- 3.45)
+# lowers the lance (- .3), scrapes his foot like a bull, flies off on one leg (1.0 - 1.48); the tip bites into the ground, he goes over it (1.62) and sits down hard (1.86); tugs it out again (- 3.45). Times without the .3 s in which he takes aim
 AIM = P((0, .16, -.20), (4, 0, -10), (8, 0, -6), (2, 0, -4), (-6, 0, 18))
 FLY = P((0, -.20, -.16), (30, 0, -4), (12, 0, 0), (4, 0, 0), (-34, 0, 4))
 SIT = P((0, .06, -.96), (-12, 0, 0), (6, 0, 0), (4, 0, 0), (10, 0, 0))
 wob = lambda t, a=6: a * math.exp(-2.6 * (t - 1.86)) * cos((t - 1.86) * 21)
-go('charge', 4.1, [(0, REST), (.12, P((0, .02, .03), (0, 0, 4), (-6, 0, 4), (0, 0, 0), (-4, 0, 0))), (.34, AIM, 'out'), (.46, {'hips': {'l': (0, .10, -.17), 'r': (6, 0, -10)}}), (.58, {'hips': {'l': (0, .20, -.21), 'r': (3, 0, -10)}}), (.70, {'hips': {'l': (0, .12, -.17), 'r': (6, 0, -10)}}), (.84, {'hips': {'l': (0, .28, -.25), 'r': (2, 0, -12)}, 'waist': (12, 0, -10), 'head': (-10, 0, 22)}), (.98, {'hips': {'l': (0, .30, -.26), 'r': (2, 0, -12)}}),
+go('charge', 4.4, hold=(.46, .30), keys=[(0, REST), (.12, P((0, .02, .03), (0, 0, 4), (-6, 0, 4), (0, 0, 0), (-4, 0, 0))), (.34, AIM, 'out'), (.46, {'hips': {'l': (0, .10, -.17), 'r': (6, 0, -10)}}), (.58, {'hips': {'l': (0, .20, -.21), 'r': (3, 0, -10)}}), (.70, {'hips': {'l': (0, .12, -.17), 'r': (6, 0, -10)}}), (.84, {'hips': {'l': (0, .28, -.25), 'r': (2, 0, -12)}, 'waist': (12, 0, -10), 'head': (-10, 0, 22)}), (.98, {'hips': {'l': (0, .30, -.26), 'r': (2, 0, -12)}}),
     (1.06, FLY, 'snap'), (1.48, P((0, -.24, -.18), (33, 0, -4), (12, 0, 0), (4, 0, 0), (-36, 0, 4))), (1.54, P((0, -.42, -.10), (24, 0, 0), (26, 0, 0), (8, 0, 0), (-10, 0, 0)), 'lin'), (1.66, P((0, -.86, .56), (52, 0, 6), (20, 0, 0), (6, 0, 0), (-20, 0, 10)), 'out'), (1.86, SIT, 'in'), (1.94, P((0, .06, -.88), (-6, 0, 0), (12, 0, 0), (6, 0, 0), (26, 0, 0)), 'out'), (2.06, SIT),
     (2.16, {'head': (4, 16, 10)}), (2.28, {'head': (18, -4, -8)}), (2.40, {'head': (4, -16, -10)}), (2.50, {'head': (14, 6, 6)}), (2.56, P((0, .02, -.92), (4, 0, 0), (16, 0, 0), (6, 0, 0), (4, 0, 0))), (2.80, P((0, -.05, -.16), (6, 0, 0), (12, 0, 0), (6, 0, 0), (8, 0, 0)), 'out'), (2.98, P((0, .26, -.30), (-12, 0, 0), (-12, 0, 0), (-6, 0, 0), (12, 0, 0)), 'out'), (3.10, P((0, -.02, -.12), (6, 0, 0), (12, 0, 0), (4, 0, 0), (4, 0, 0))), (3.30, P((0, .36, -.36), (-18, 0, 0), (-14, 0, 0), (-8, 0, 0), (16, 0, 0)), 'out'),
     (3.44, P((0, .62, -.10), (-20, 0, 0), (-16, 0, 0), (-6, 0, 0), (6, 0, 0)), 'snap'), (3.66, P((0, .46, -.10), (10, 0, 0), (12, 0, 0), (2, 0, 0), (-4, 0, 0))), (3.88, P((0, .12, .02), (-4, 0, 0), (-6, 0, 0), (-4, 0, 0), (-12, 0, 0))), (4.1, REST)],
