@@ -4,22 +4,20 @@ import { cut, wordSvg } from './cut.js';
 import { icon, beanFace } from './symbols.js';
 import { form, upgrade, kindColor } from './data.js';
 
-const TEXT = { weapon: ['CHOOSE YOUR WEAPON', 'It grows with you: at level 10 and 20 it becomes something else.'], upgrade: ['LEVEL UP', 'Double-click to choose'], chest: ['A GILDED CHEST', 'Double-click to choose'] };
+const TEXT = { weapon: ['CHOOSE YOUR WEAPON', 'It grows with you: at level 10 and 20 it becomes something else.'], upgrade: ['LEVEL UP', 'Choose one'], chest: ['A GILDED CHEST', 'Choose one'] };
 /** ms: a blow that was meant for an enemy must not choose a power-up (level up or chest). For this long a choice does nothing - and nothing on the screen says so (that is on purpose) */
 const CALM = 3000;
-/** power-ups and paths need two clicks (or the same key twice) on the same one, this close together (ms). o keeps the first one */
-export const twice = (o, i) => { const t = performance.now(), yes = o.tap?.i === i && t - o.tap.t < 600; o.tap = yes ? null : { i, t }; return yes; };
 /** the row that shows who in the party has already chosen */
 export const partyRow = l => !l?.length ? null : h('div.who', l.map(p => h('span.p' + (p.done ? '.done' : ''), beanFace(p.color), h('b', p.name || 'Bean'), p.done ? icon('check') : h('i.dots', h('i'), h('i'), h('i')))));
 
 export class Cards {
   constructor(ui) { this.ui = ui; this.head = h('div.chead'); this.row = h('div.crow'); this.foot = h('div.cfoot'); this.party = h('div.cparty'); this.el = h('div.win.cards', h('div.dark'), this.head, this.row, this.foot, this.party); ui.el.append(this.el); }
   show(o = {}) {
-    const ui = this.ui, T = TEXT[o.kind] || TEXT.upgrade; clearTimeout(this.gone); this.o = { ...o }; this.picked = null; this.sel = -1; this.el.classList.remove('bye', 'chosen'); this.el.dataset.kind = o.kind || 'upgrade'; this.tap = null; this.calm = o.kind === 'weapon' ? 0 : performance.now() + CALM;
+    const ui = this.ui, T = TEXT[o.kind] || TEXT.upgrade; clearTimeout(this.gone); this.o = { ...o }; this.picked = null; this.sel = -1; this.el.classList.remove('bye', 'chosen'); this.el.dataset.kind = o.kind || 'upgrade'; this.calm = o.kind === 'weapon' ? 0 : performance.now() + CALM;
     fill(this.head, h('div.w.fitw', { html: wordSvg(o.title || T[0], { color: '#f6efe2', color2: '#ffc83d', wild: 1.2 }) }), h('p', o.sub ?? T[1])); this.#deal(); this.#foot(); this.#clock(o.time); this.#party(); ui.raise(this); ui.sfx('card_show');
     return new Promise(r => this.done = r);
   }
-  set(o = {}) { if (!this.o) return; Object.assign(this.o, o); if (o.cards && this.picked == null) { this.sel = -1; this.tap = null; this.ui.sfx('reroll'); this.#deal(); } if ('rerolls' in o) this.#foot(); if ('time' in o) this.#clock(o.time); if (o.party) this.#party(); }
+  set(o = {}) { if (!this.o) return; Object.assign(this.o, o); if (o.cards && this.picked == null) { this.sel = -1; this.ui.sfx('reroll'); this.#deal(); } if ('rerolls' in o) this.#foot(); if ('time' in o) this.#clock(o.time); if (o.party) this.#party(); }
   hide() {
     if (!this.o) return; this.ui.shut(this); this.el.classList.add('on', 'bye'); clearInterval(this.t); const left = this.picked == null ? 0 : Math.max(60, 620 - (performance.now() - this.at)); this.o = null; this.done?.(null); this.done = null;
     this.gone = setTimeout(() => { this.el.classList.remove('on', 'bye', 'chosen'); this.ui.unmount(this.el); this.row.replaceChildren(); }, left);
@@ -54,6 +52,6 @@ export class Cards {
   esc() { }
   /** now: the time is up, or the party goes on: this choice does not wait for anything */
   pick(i, now) {
-    if (this.picked != null || !this.cards?.[i] || !now && performance.now() < this.calm) return; if (!now && this.o?.kind !== 'weapon' && !twice(this, i)) { this.#hover(i); return; } this.picked = i; this.at = performance.now(); this.el.classList.add('chosen'); this.cards.forEach((c, k) => { c.classList.remove('sel'); c.classList.add(k === i ? 'picked' : 'drop'); }); const box = this.row.getBoundingClientRect(), r = this.cards[i].getBoundingClientRect(); this.cards[i].style.setProperty('--dx', (box.left + box.width / 2 - r.left - r.width / 2).toFixed(0) + 'px'); this.ui.sfx('card_pick'); const d = this.done; this.done = null; d?.({ i, id: this.cards[i].id_ });
+    if (this.picked != null || !this.cards?.[i] || !now && performance.now() < this.calm) return; this.picked = i; this.at = performance.now(); this.el.classList.add('chosen'); this.cards.forEach((c, k) => { c.classList.remove('sel'); c.classList.add(k === i ? 'picked' : 'drop'); }); const box = this.row.getBoundingClientRect(), r = this.cards[i].getBoundingClientRect(); this.cards[i].style.setProperty('--dx', (box.left + box.width / 2 - r.left - r.width / 2).toFixed(0) + 'px'); this.ui.sfx('card_pick'); const d = this.done; this.done = null; d?.({ i, id: this.cards[i].id_ });
   }
 }
