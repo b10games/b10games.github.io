@@ -6,7 +6,7 @@ import { form, WEAPONS, modelOf } from './data.js';
 
 export class Codex {
   constructor(ui) { this.ui = ui; this.w = null; this.f = 'base'; this.list = h('nav.wlist'); this.tree = h('div.tree'); this.info = h('div.cinfo'); this.el = h('section.scr.codex', h('div.dim'), this.list, this.tree, this.info); ui.el.append(this.el); }
-  ids() { const k = Object.keys(this.ui.app.weapons || {}); return k.length ? k : WEAPONS; }
+  ids() { const k = Object.keys(this.ui.app.weapons || {}), at = id => (WEAPONS.indexOf(id) + 99) % 99; return k.length ? k.sort((a, b) => at(a) - at(b)) : WEAPONS; }
   known(id, f) { return this.ui.known(modelOf(id, f)); }
   enter() { if (!this.w) this.w = this.ids()[0]; this.draw(); }
   leave() { this.ui.unmount(this.el); this.info.replaceChildren(); this.tree.replaceChildren(); }
@@ -21,7 +21,7 @@ export class Codex {
   }
   #info() {
     this.ui.unmount(this.info); const f = form(this.ui, this.w, this.f), on = this.known(this.w, this.f), s = this.ui.app.stats?.weapons?.[this.w] || {};
-    fill(this.info, slab('div.ci' + (on ? '' : '.dark'), { c: [30, 14, 36, 12], b: 6, w: 6, planes: 2, z: { y: 330, amp: 24, step: 42, end: -14 } }, h('div.art', { style: { '--w1': f.c1, '--w2': f.c2 } }, this.ui.mount(h('div.view3d'), { ...f.model, spin: true, dark: !on })), f.path && h('span.path', { style: { '--w1': f.c1, '--w2': f.c2 } }, icon(f.emblem), f.path), h('h2', on ? f.name : '???'), h('p', on ? f.text : this.f === 'base' ? 'Choose this weapon once in a run to learn about it.' : 'Reach this form in a run to uncover it.'), on && h('div.lns', f.lines.map(l => h('div.ln', key(l[0]), h('span', l[1])))), this.f === 'base' && on && h('div.fsts', h('span', 'Runs', h('b', num(s.runs))), h('span', 'Wins', h('b', num(s.wins))))));
+    fill(this.info, slab('div.ci' + (on ? '' : '.dark'), { c: [30, 14, 36, 12], b: 6, w: 6, planes: 2, z: { y: 270, amp: 24, step: 42, end: -14 } }, h('div.art', { style: { '--w1': f.c1, '--w2': f.c2 } }, this.ui.mount(h('div.view3d'), { ...f.model, spin: true, dark: !on })), f.path && h('span.path', { style: { '--w1': f.c1, '--w2': f.c2 } }, icon(f.emblem), f.path), h('h2', on ? f.name : '???'), h('p', on ? f.text : this.f === 'base' ? 'Choose this weapon once in a run to learn about it.' : 'Reach this form in a run to uncover it.'), on && h('div.lns', f.lines.map(l => h('div.ln', key(l[0]), h('span', l[1])))), this.f === 'base' && on && h('div.fsts', h('span', 'Runs', h('b', num(s.runs))), h('span', 'Wins', h('b', num(s.wins))))));
   }
 }
 
