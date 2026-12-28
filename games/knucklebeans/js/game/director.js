@@ -5,8 +5,8 @@ import { clamp, pick } from '../core/util.js';
 
 // times in seconds. level: how high the beans should be when; crowd: enemies alive at the same time (by minutes of a normal game)
 export const MODES = {
-  normal: { id: 'normal', name: 'Normal', total: 1200, champ: [[135], [420, 480], [720, 780], [930]], boss: [225, 525, 825, 990], rest: 70, level: [[0, 1], [60, 3], [180, 5.4], [480, 10], [900, 20], [1200, 27]], first: 8, bossHp: [1, 1, 1, 1] },
-  quick: { id: 'quick', name: 'Quick Game', total: 600, champ: [[72], [205], [325], [430]], boss: [115, 240, 370, 450], rest: 35, level: [[0, 1], [30, 3], [90, 5.4], [240, 10], [435, 20], [600, 26]], first: 5, bossHp: [.47, .55, .6, .6] },
+  normal: { id: 'normal', name: 'Normal', total: 1200, champ: [[135], [420, 480], [720, 780], [930]], boss: [225, 525, 825, 990], rest: 70, level: [[0, 1], [60, 3], [180, 5.4], [480, 10], [900, 20], [1200, 27]], first: 8, bossHp: [.84, 1.9, 1.5, 1] },
+  quick: { id: 'quick', name: 'Quick Game', total: 600, champ: [[72], [205], [325], [430]], boss: [115, 240, 370, 450], rest: 35, level: [[0, 1], [30, 3], [90, 5.4], [240, 10], [435, 20], [600, 26]], first: 5, bossHp: [.42, .72, .75, .6] },
 };
 // [enemy, how often, from which second in the region]
 const MENU = [
@@ -15,7 +15,7 @@ const MENU = [
   [['glazewing', 7, 0], ['glassknight', 4, 20], ['fusewick', 4, 45], ['frostweaver', 2, 75], ['chipper', 3, 0], ['scuttler', 2, 0]],
   [['chiselguard', 4, 0], ['glassknight', 3, 0], ['fusewick', 3, 0], ['chipper', 5, 0], ['glazewing', 4, 0], ['sandclock', .8, 20], ['pricklefist', 2, 0], ['grumpstump', 1, 10]],
 ];
-const SWARM = [['chipper', 'burrgle'], ['chipper', 'sandfin', 'scuttler'], ['glazewing', 'fusewick'], ['chipper', 'glazewing']], CHAMP = [['grumpstump', 'burrgle', 'beakon'], ['pricklefist', 'scuttler', 'totemite'], ['glassknight', 'frostweaver', 'fusewick'], ['chiselguard', 'pricklefist']];
+const BESIDE = [['chipper'], ['chipper', 'scuttler'], ['fusewick', 'chipper'], ['chipper']], SWARM = [['chipper', 'burrgle'], ['chipper', 'sandfin', 'scuttler'], ['glazewing', 'fusewick'], ['chipper', 'glazewing']], CHAMP = [['grumpstump', 'burrgle', 'beakon'], ['pricklefist', 'scuttler', 'totemite'], ['glassknight', 'frostweaver', 'fusewick'], ['chiselguard', 'pricklefist']];
 const line = (l, t) => { for (let i = 1; i < l.length; i++) if (t <= l[i][0]) return l[i - 1][1] + (l[i][1] - l[i - 1][1]) * (t - l[i - 1][0]) / (l[i][0] - l[i - 1][0]); return l[l.length - 1][1]; };
 
 export class Director {
@@ -37,11 +37,15 @@ export class Director {
   // ---------- the crowd ----------
   want() { const m = this.minutes, n = this.run.beans.size, k = this.phase === 'boss' ? (this.run.region === 3 ? .16 : .24) : this.phase === 'gate' ? .15 : 1; return Math.min(96, (7 + 3.6 * m + .07 * m * m) * (1 + .3 * (n - 1)) * k); }
   crowd(dt, inR) {
-    const r = this.run, F = r.foes; if ((this.wait -= dt) > 0) return; const want = this.want(), have = F.alive; if (have >= want) { this.wait = .5; return; } this.wait = clamp(1.7 - this.minutes * .06, .55, 1.7) * (have < want * .4 ? .45 : 1);
+    const r = this.run, F = r.foes; if ((this.wait -= dt) > 0) return;
+    if (this.phase === 'boss') { // small waves with quiet in between: the boss is the fight
+      if (F.alive > 1) { this.wait = 1; return; } const type = this.type(inR); this.wait = r.region === 3 ? 20 : 15; if (type) this.group(type, Math.round(clamp(this.want(), 3, 9 + 3 * r.beans.size)), 10, 17); return;
+    }
+    const want = this.want(), have = F.alive; if (have >= want) { this.wait = .5; return; } this.wait = clamp(1.7 - this.minutes * .06, .55, 1.7) * (have < want * .4 ? .45 : 1);
     const type = this.type(inR); if (!type) return; const D = FOES[type], n = D.size === 's' ? Math.round(clamp((want - have) * .5, 2, 4 + this.minutes * .35)) : D.size === 'm' ? (this.minutes > 8 ? 2 : 1) + (Math.random() < .3 ? 1 : 0) : 1; this.group(type, n);
   }
   type(inR) {
-    if (this.phase === 'boss') { const s = SWARM[this.run.region].filter(t => FOES[t]); if (s.length) return pick(s); } // beside a boss there are only small ones
+    if (this.phase === 'boss') { const s = BESIDE[this.run.region].filter(t => FOES[t]); if (s.length) return pick(s); } // beside a boss there are only small ones
     const l = MENU[this.run.region].filter(m => FOES[m[0]] && inR >= m[2] * (this.M.id === 'quick' ? .5 : 1)); if (!l.length) return FOES.chipper ? 'chipper' : Object.keys(FOES)[0]; const F = this.run.foes.list; let sum = 0; const w = l.map(m => { const D = FOES[m[0]], have = F.filter(f => f.type === m[0] && !f.dead).length, top = D.max || (D.size === 'l' ? 1 + this.minutes / 5 : D.size === 'm' ? 4 + this.minutes : 99), v = have >= top ? 0 : m[1]; sum += v; return v; }); if (!sum) return l[0][0]; let x = Math.random() * sum, i = 0; while (i < w.length - 1 && (x -= w[i]) > 0) i++; return l[i][0];
   }
   group(type, n, min = 9, max = 19) { const r = this.run, b = pick(r.prey.length ? r.prey : [r.me]); if (!b) return; const c = r.world.spots(1, b.pos, min, max)[0]; for (const p of n > 1 ? r.world.spots(n, c, 0, 1.6 + n * .35) : [c]) r.foes.spawn(type, p.x, p.z); }
@@ -51,7 +55,7 @@ export class Director {
   }
   // ---------- bosses ----------
   boss() {
-    const r = this.run, id = ['doodledoom', 'totempest', 'prism', 'king'][r.region]; this.phase = 'boss'; for (const f of r.foes.list) if (!f.dead && !f.champ && Math.random() < .75) r.foes.apply(f, { dmg: 1e9 }); if (!BOSSES[id]) { console.warn('no boss', id); this.beaten(); return; }
+    const r = this.run, id = ['doodledoom', 'totempest', 'prism', 'king'][r.region]; this.phase = 'boss'; this.wait = 10; for (const f of r.foes.list) if (!f.dead && !f.champ) r.foes.apply(f, { dmg: 1e9 }); if (!BOSSES[id]) { console.warn('no boss', id); this.beaten(); return; }
     const at = r.world.regions[r.region].bossSpot; r.tell({ t: 'bo', id, x: at.x, z: at.z, k: r.bossHpK }); r.startBoss(id, at);
   }
   /** the boss of this region is gone */
