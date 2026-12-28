@@ -16,7 +16,7 @@
 <canvas id="c" tabindex="0"></canvas>
 <noscript>Knucklebeans needs JavaScript.</noscript>
 <div id="old" hidden></div>
-<script data-page="56f216ed">
+<script data-page="6e71a781">
 // A browser may keep files for ten minutes, and would then mix old and new ones after an update. files.json
 // (written by tools/stamp.mjs) says which version of every file is the newest: ask for exactly those.
 (async page => {
@@ -30,7 +30,12 @@
   for (const f in V) if (f.endsWith('.js')) map['./' + f] = './' + at(f);
   add('script', { type: 'importmap' }, JSON.stringify({ imports: map }));
   for (const f in V) if (f.endsWith('.js')) add('link', { rel: 'modulepreload', href: at(f) });
-  add('script', { type: 'module', src: at('js/main.js'), onerror() { say('Could not load the game. Check your connection, then reload the page.'); } });
+  add('script', { type: 'module', src: at('js/main.js'), onerror() {
+    // (one file did not come: try again by itself, twice, before we bother anybody. js/main.js forgets the count when the game is ready)
+    let n = 2; try { n = +(sessionStorage.kb_try || 0); sessionStorage.kb_try = n + 1; } catch (e) { /* (no storage) */ }
+    if (n < 2) { say('One moment, trying again ...'); setTimeout(() => location.reload(), 700 + 1800 * n); return; }
+    try { delete sessionStorage.kb_try; } catch (e) { /* (no storage) */ } say('Could not load the game. Check your connection, then reload the page.');
+  } });
 })(document.currentScript.dataset.page);
 </script>
 <script src="/account.js" defer></script>

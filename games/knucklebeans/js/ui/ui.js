@@ -99,7 +99,7 @@ export class UI {
   constructor(app = {}) {
     this.app = app; this.state = { me: {}, party: null, friends: { state: 'load', list: [] } }; this.screen = null; this.wins = []; setGlyphs(GLYPHS);
     const newest = f => { const v = globalThis.KB_FILES?.[f]; return v ? '?v=' + v : ''; };
-    for (const f of ['ui', 'menu', 'run']) if (!document.querySelector(`link[href*="css/${f}.css"]`)) document.head.append(h('link', { rel: 'stylesheet', href: new URL(`../../css/${f}.css`, import.meta.url).href + newest(`css/${f}.css`) }));
+    for (const f of ['ui', 'menu', 'run']) if (!document.querySelector(`link[href*="css/${f}.css"]`)) { const url = new URL(`../../css/${f}.css`, import.meta.url).href + newest(`css/${f}.css`), l = document.createElement('link'); let n = 0; l.rel = 'stylesheet'; l.onerror = () => { if (n++ < 3) setTimeout(() => { l.href = url + (url.includes('?') ? '&' : '?') + 'again=' + n; }, 400 * 3 ** n); }; l.href = url; document.head.append(l); }
     this.el = h('div#ui'); document.body.append(this.el); fit(); addEventListener('resize', fit); loadAtlas(newest);
     this.hud = new Hud(this); this.coach = new Coach(this); this.top = new Top(this); this.lobby = new Lobby(this); this.locker = new Locker(this); this.codex = new Codex(this); this.stats = new Stats(this);
     this.build = new Build(this); this.cards = new Cards(this); this.evolve = new Evolve(this); this.results = new Results(this);

@@ -82,7 +82,11 @@ const dress = (e, n, tags) => {
 /** an icon element; tags help to find something fitting while there is no picture yet */
 export function icon(n, tags) { const e = document.createElement('i'); dress(e, n, tags); if (!atlas && !I[n]) wait.push([new WeakRef(e), n]); return e; }
 export async function loadAtlas(newest = () => '') {
-  try { const { ICONS } = await import('./icons.js'); atlas = { cols: ICONS.cols, rows: ICONS.rows, url: new URL('../../assets/' + ICONS.src, import.meta.url).href + newest('assets/' + ICONS.src), at: new Map(ICONS.names.map((n, i) => [n, i])) }; } catch (e) { return; }
+  try {
+    const { ICONS } = await import('./icons.js'), base = new URL('../../assets/' + ICONS.src, import.meta.url).href + newest('assets/' + ICONS.src), comes = src => new Promise(r => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = src; });
+    let url = base; for (let n = 1; n < 4 && !await comes(url); n++) { await new Promise(r => setTimeout(r, 400 * 3 ** n)); url = base + (base.includes('?') ? '&' : '?') + 'again=' + n; }
+    atlas = { cols: ICONS.cols, rows: ICONS.rows, url, at: new Map(ICONS.names.map((n, i) => [n, i])) };
+  } catch (e) { return; }
   for (const [r, n] of wait.splice(0)) { const e = r.deref(); if (e && atlas.at.has(n)) dress(e, n); }
 }
 /** a small portrait of a bean in its colour */
