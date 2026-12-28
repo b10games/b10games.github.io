@@ -34,7 +34,7 @@ export async function step(sec, o = {}) {
   const dt = o.dt || 1 / 60, end = clock.now + sec * 1000 - .5; let n = 0;
   while (clock.now < end) {
     clock.now += dt * 1000; const due = []; for (const [id, t] of timers) if (t.at <= clock.now) due.push([id, t]); due.sort((a, b) => a[1].at - b[1].at || a[0] - b[0]); for (const [id, t] of due) { if (!timers.has(id)) continue; if (t.every) t.at += t.every; else timers.delete(id); t.f(); }
-    for (const A of o.only || apps) { const R = A.run; if (R && !R.over) { const on = typeof o.bots === 'function' ? o.bots(A) : o.bots; if (on && !A.paused) { if (A.bot?.run !== R) A.bot = new Bot(R, { skill: o.skill ?? A.skill ?? .7 }); A.bot.update(dt); } else if (!A.hands) for (const k of ['up', 'back', 'left', 'right', 'attack', 'use', 'jump', 'dodge', 'power', 'sig', 'ult']) R.input.down[k] = false; } o.each?.(A, dt); }
+    for (const A of o.only || apps) { const R = A.run; if (R && !R.over) { const on = typeof o.bots === 'function' ? o.bots(A) : o.bots; if (on && !A.paused) { if (A.bot?.run !== R) A.bot = new Bot(R, { skill: o.skill ?? A.skill ?? .7, lazy: +(process.env.KB_LAZY || 0) }); A.bot.update(dt); } else if (!A.hands) for (const k of ['up', 'back', 'left', 'right', 'attack', 'use', 'jump', 'dodge', 'power', 'sig', 'ult']) R.input.down[k] = false; } o.each?.(A, dt); }
     for (const f of rafs.splice(0)) f(clock.now); await flush(); n++; if (o.until && o.until()) return true;
   }
   return false;

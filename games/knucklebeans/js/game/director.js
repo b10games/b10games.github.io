@@ -5,7 +5,7 @@ import { clamp, pick } from '../core/util.js';
 
 // times in seconds. level: how high the beans should be when; crowd: enemies alive at the same time (by minutes of a normal game)
 export const MODES = {
-  normal: { id: 'normal', name: 'Normal', total: 1200, champ: [[135], [420, 480], [720, 780], [930]], boss: [225, 525, 825, 990], rest: 70, level: [[0, 1], [60, 3], [180, 5.4], [480, 10], [900, 20], [1200, 27]], first: 8, bossHp: [.84, 1.9, 2.2, 1] },
+  normal: { id: 'normal', name: 'Normal', total: 1200, champ: [[135], [420, 480], [720, 780], [930]], boss: [225, 525, 825, 990], rest: 70, level: [[0, 1], [60, 3], [180, 5.4], [480, 10], [900, 20], [1200, 27]], first: 8, bossHp: [.84, 2.1, 2.7, 1] },
   quick: { id: 'quick', name: 'Quick Game', total: 600, champ: [[72], [205], [325], [430]], boss: [115, 240, 370, 450], rest: 35, level: [[0, 1], [30, 3], [90, 5.4], [240, 10], [435, 20], [600, 26]], first: 5, bossHp: [.42, .72, .9, .6] },
 };
 // [enemy, how often, from which second in the region]
@@ -24,7 +24,7 @@ export class Director {
   get minutes() { return this.run.time / this.M.total * 20; }
   get expected() { return line(this.M.level, this.run.time); }
   /** how strong enemies are now */
-  scale() { const r = this.run, m = Math.min(this.minutes, 24), n = r.beans.size; r.hpK = (1 + .30 * m + .034 * m * m) * (1 + .32 * (n - 1)) * (r.hard || 1); r.foeDmg = (.64 + .09 * m) * (1 + .12 * r.rage); r.bossHpK = this.M.bossHp[r.region] * (1 + .8 * (n - 1)) * (r.hard || 1); r.tokens = 2 + Math.floor(m / 4) + (r.rage > 2 ? 2 : 0); }
+  scale() { const r = this.run, m = Math.min(this.minutes, 24), n = r.beans.size; r.hpK = (1 + .30 * m + .034 * m * m) * (1 + .32 * (n - 1)) * (r.hard || 1); r.foeDmg = (.64 + .09 * m) * (1 + .12 * r.rage) * (this.phase === 'boss' ? 1 : 1 + .014 * Math.max(0, m - 8)); r.bossHpK = this.M.bossHp[r.region] * (1 + .8 * (n - 1)) * (r.hard || 1); r.tokens = 2 + Math.floor(m / 3.4) + (r.rage > 2 ? 2 : 0); }
   update(dt) {
     const r = this.run, t = r.time, R = r.region, inR = t - this.enterT; this.scale(); const over = t - this.M.total; if (over > 0) { const g = Math.floor(over / 10) + 1; if (g > r.rage) { r.setRage(g); } }
     if (this.phase === 'roam') {
