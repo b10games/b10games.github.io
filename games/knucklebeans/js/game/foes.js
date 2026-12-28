@@ -109,7 +109,7 @@ export class Foes {
   /** every machine: it bursts into its own faces */
   fall(f, by, yaw, force) {
     f.dead = true; f.hp = 0; this.halt(f); f.burst = .001; f.burstYaw = yaw; f.force = force; f.flash = .7; f.kx = f.kz = 0; const at = f.pos.clone(); at.y += f.h * .5; if (f.crown) { f.crown.removeFromParent(); f.crown = null; } f.aura?.stop?.(); const n = this.run.killsNow = (this.run.killsNow || 0) + 1;
-    if (n < 7) { this.run.fx.shards({ at, n: f.big ? 16 : 5, colors: f.def.colors, speed: 5 + force * .3, up: 4, size: f.big ? .22 : .13, life: .8, dir: yaw, spread: .75 }); this.run.fx.puff({ at, n: f.big ? 9 : 3, color: '#efe3c8', size: .3 * f.scale, life: .5, up: 1, spread: f.r }); this.run.sfx(f.def.sfx?.die || 'shatter_s', { at: f.pos, vol: n > 3 ? .4 : .8 }); }
+    if (n < 7) { this.run.fx.shards({ at, n: f.big ? 12 : 3.75, colors: f.def.colors, speed: 5 + force * .3, up: 4, size: f.big ? .22 : .13, life: .8, dir: yaw, spread: .75 }); this.run.fx.puff({ at, n: f.big ? 6.75 : 2.25, color: '#efe3c8', size: .3 * f.scale, life: .5, up: 1, spread: f.r }); this.run.sfx(f.def.sfx?.die || 'shatter_s', { at: f.pos, vol: n > 3 ? .4 : .8 }); }
     const b = this.run.beans.get(by); if (b?.local) { b.count.kills++; if (f.champ) b.count.champions++; if (b.form.on?.kill) call(b.form.on.kill, b.fctx, f); b.fire('kill', f); } else if (b) b.count.kills++;
   }
   // ---------- champions ----------

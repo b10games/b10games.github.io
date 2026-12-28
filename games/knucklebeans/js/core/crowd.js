@@ -21,7 +21,7 @@ if (iC.y > 0.) {
   float t = iC.y, r = cen.w; vec3 c = kbTurn((kbK4 * vec4(cen.xyz, 1.)).xyz * iB.x, iA.w), o = normalize(vec3(c.x, (c.y - iD.z * .45) * .8, c.z) + vec3(fract(r * 7.1) - .5, .2, fract(r * 3.7) - .5) * .6 * iD.z);
   vec3 ax = normalize(vec3(fract(r * 13.7) - .5, fract(r * 5.3) - .5, fract(r * 9.1) - .5) + .01); float sp = (.7 + 1.1 * fract(r * 17.3)) * (1.6 + iD.z * 1.1);
   vec3 v = o * sp + vec3(sin(iC.z), .0, cos(iC.z)) * iC.w * (.35 + .9 * fract(r * 23.1)); v.y += 2.2 + 2.6 * fract(r * 11.9);
-  float air = 1.2 + fract(r * 29.) * .4, k = 1. - smoothstep(.55 * air, air, t); vec3 q = c + v * t * (1. - .25 * t); q.y = c.y + v.y * t - 11. * t * t; float land = step(q.y, .05); q.y = max(q.y, .05);
+  float air = 1.2 + fract(r * 29.) * .4, k = (1. - smoothstep(.55 * air, air, t)) * step(.25, fract(r * 41.3)); /* one face in four is left out: a calmer burst */ vec3 q = c + v * t * (1. - .25 * t); q.y = c.y + v.y * t - 11. * t * t; float land = step(q.y, .05); q.y = max(q.y, .05);
   kbP = q + kbSpin(kbP - c, ax, (6. + 14. * fract(r * 31.)) * t * (1. - land * .3)) * k * (1. + .35 * k);
 }
 `;
