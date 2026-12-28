@@ -5,13 +5,15 @@ import { icon, beanFace } from './symbols.js';
 import { form, upgrade, kindColor } from './data.js';
 
 const TEXT = { weapon: ['CHOOSE YOUR WEAPON', 'It grows with you: at level 10 and 20 it becomes something else.'], upgrade: ['LEVEL UP', 'Choose one'], chest: ['A GILDED CHEST', 'Choose one'] };
+/** ms: a blow that was meant for an enemy must not choose a level-up card. For this long a choice does nothing - and nothing on the screen says so (that is on purpose) */
+const CALM = 3000;
 /** the row that shows who in the party has already chosen */
 export const partyRow = l => !l?.length ? null : h('div.who', l.map(p => h('span.p' + (p.done ? '.done' : ''), beanFace(p.color), h('b', p.name || 'Bean'), p.done ? icon('check') : h('i.dots', h('i'), h('i'), h('i')))));
 
 export class Cards {
   constructor(ui) { this.ui = ui; this.head = h('div.chead'); this.row = h('div.crow'); this.foot = h('div.cfoot'); this.party = h('div.cparty'); this.el = h('div.win.cards', h('div.dark'), this.head, this.row, this.foot, this.party); ui.el.append(this.el); }
   show(o = {}) {
-    const ui = this.ui, T = TEXT[o.kind] || TEXT.upgrade; clearTimeout(this.gone); this.o = { ...o }; this.picked = null; this.sel = -1; this.el.classList.remove('bye', 'chosen'); this.el.dataset.kind = o.kind || 'upgrade';
+    const ui = this.ui, T = TEXT[o.kind] || TEXT.upgrade; clearTimeout(this.gone); this.o = { ...o }; this.picked = null; this.sel = -1; this.el.classList.remove('bye', 'chosen'); this.el.dataset.kind = o.kind || 'upgrade'; this.calm = (o.kind || 'upgrade') === 'upgrade' ? performance.now() + CALM : 0;
     fill(this.head, h('div.w.fitw', { html: wordSvg(o.title || T[0], { color: '#f6efe2', color2: '#ffc83d', wild: 1.2 }) }), h('p', o.sub ?? T[1])); this.#deal(); this.#foot(); this.#clock(o.time); this.#party(); ui.raise(this); ui.sfx('card_show');
     return new Promise(r => this.done = r);
   }
@@ -38,7 +40,7 @@ export class Cards {
   #reroll() { if (this.picked != null) return; if (!(this.o.rerolls > 0)) { this.ui.sfx('ui_error'); return; } this.ui.act('reroll'); }
   #clock(t) {
     clearInterval(this.t); this.end = t > 0 ? performance.now() + t * 1000 : 0; this.all = t; if (this.tbox) this.tbox.style.display = this.end ? '' : 'none'; if (!this.end) return;
-    const step = () => { const l = Math.max(0, (this.end - performance.now()) / 1000), s = Math.ceil(l); this.time.firstChild.style.transform = `scaleX(${clamp(l / this.all)})`; if (this.secs.textContent !== String(s)) { this.secs.textContent = s; if (s <= 5 && s > 0 && this.picked == null) this.ui.sfx('ui_count'); this.tbox.classList.toggle('hot', s <= 5); } if (l <= 0) { clearInterval(this.t); if (this.picked == null) this.pick(Math.max(0, this.sel)); } }; this.t = setInterval(step, 100); step();
+    const step = () => { const l = Math.max(0, (this.end - performance.now()) / 1000), s = Math.ceil(l); this.time.firstChild.style.transform = `scaleX(${clamp(l / this.all)})`; if (this.secs.textContent !== String(s)) { this.secs.textContent = s; if (s <= 5 && s > 0 && this.picked == null) this.ui.sfx('ui_count'); this.tbox.classList.toggle('hot', s <= 5); } if (l <= 0) { clearInterval(this.t); if (this.picked == null) this.pick(Math.max(0, this.sel), true); } }; this.t = setInterval(step, 100); step();
   }
   #party() { fill(this.party, partyRow(this.o.party)); }
   #hover(i) { if (this.picked != null || this.sel === i) return; this.sel = i; this.cards.forEach((c, k) => c.classList.toggle('sel', k === i)); if (i >= 0) this.ui.sfx('card_hover'); }
@@ -47,7 +49,8 @@ export class Cards {
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { this.#hover(((this.sel < 0 ? (e.code === 'ArrowRight' ? -1 : 0) : this.sel) + (e.code === 'ArrowRight' ? 1 : this.cards.length - 1)) % this.cards.length); return true; } if ((e.code === 'Enter' || e.code === 'Space') && this.sel >= 0) { this.pick(this.sel); return true; } return false;
   }
   esc() { }
-  pick(i) {
-    if (this.picked != null || !this.cards?.[i]) return; this.picked = i; this.at = performance.now(); this.el.classList.add('chosen'); this.cards.forEach((c, k) => { c.classList.remove('sel'); c.classList.add(k === i ? 'picked' : 'drop'); }); const box = this.row.getBoundingClientRect(), r = this.cards[i].getBoundingClientRect(); this.cards[i].style.setProperty('--dx', (box.left + box.width / 2 - r.left - r.width / 2).toFixed(0) + 'px'); this.ui.sfx('card_pick'); const d = this.done; this.done = null; d?.({ i, id: this.cards[i].id_ });
+  /** now: the time is up, or the party goes on: this choice does not wait for anything */
+  pick(i, now) {
+    if (this.picked != null || !this.cards?.[i] || !now && performance.now() < this.calm) return; this.picked = i; this.at = performance.now(); this.el.classList.add('chosen'); this.cards.forEach((c, k) => { c.classList.remove('sel'); c.classList.add(k === i ? 'picked' : 'drop'); }); const box = this.row.getBoundingClientRect(), r = this.cards[i].getBoundingClientRect(); this.cards[i].style.setProperty('--dx', (box.left + box.width / 2 - r.left - r.width / 2).toFixed(0) + 'px'); this.ui.sfx('card_pick'); const d = this.done; this.done = null; d?.({ i, id: this.cards[i].id_ });
   }
 }

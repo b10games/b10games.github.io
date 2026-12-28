@@ -268,6 +268,8 @@ Every form must play differently, not just look different. Names are fixed, deta
 About 45 (`js/game/upgrades.js`), four rarities, up to three steps each; every one changes *how it plays*, not only a number: elements (ember, frost, static, twister, aftershock), flow (echo strike, grand finale, running start,
 domino, clean cut), movement (razor roll, last second, bean bounce, left behind), survival (shell, thorns, sip of life, second wind, warm soup), helpers (shard halo, little buddy, old friend, falling stars), risk and luck (glass bean, cornered, wild card, lucky pebble).
 
+When the level-up cards come, nobody can choose for the first 3 seconds (`CALM` in `js/ui/cards.js`): a blow meant for an enemy must not pick a card. The player must not see it: no clock, no grey cards, no sound. Weapons, evolutions and chests can be chosen at once; when the time in a party runs out, the choice is made anyway.
+
 ## 7. Enemies
 | Region | id | What |
 |---|---|---|
