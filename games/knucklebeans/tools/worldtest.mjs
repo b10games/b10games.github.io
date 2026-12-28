@@ -7,12 +7,14 @@ await p.waitForFunction(() => window.ready); console.log('load ms', await p.eval
 for (let r = 0; r < 4; r++) {
   if (only && !only.includes(r)) continue;
   const o = await p.evaluate(async r => {
-    const W = window.W, R = W.regions[r], G = W.ground, T = window.THREE, V = T.Vector3; W.setRegion(r); const out = { name: R.name }, rnd = n => (Math.random() - .5) * 2 * n, spot = (rad = .6) => { for (;;) { const x = R.center.x + rnd(R.radius + 4), z = R.center.z + rnd(R.radius + 4); if (W.free(x, z, rad)) return new V(x, 0, z); } };
+    const W = window.W, R = W.regions[r], G = W.ground, T = window.THREE, V = T.Vector3; W.setRegion(r); W.land.stand(false); const out = { name: R.name }, rnd = n => (Math.random() - .5) * 2 * n, spot = (rad = .6) => { for (;;) { const x = R.center.x + rnd(R.radius + 4), z = R.center.z + rnd(R.radius + 4); if (W.free(x, z, rad)) return new V(x, 0, z); } };
     // ways: 500 walkers per target, small and big ones
     const wait = async b => { W.flow.time = -1e9; W.flow.left = 0; W.flow.busy = false; for (let i = 0; i < 400; i++) { W.flow.update(b); if (!W.flow.busy) break; } W.flow.time = 1e12; };
     out.lost = []; out.slow = 0; for (const rad of [.4, .4, .8, 1.3, 2.4]) {
       const target = rad === .4 ? spot() : R.bossSpot.clone(); await wait([target]); let n = 0;
       for (let k = 0; k < (rad === .4 ? 500 : 200); k++) { const q = spot(rad), s = q.clone(), d = {}; let t = 0, L = q.distanceTo(target); W.push(q, rad); for (; t < 60; t += 1 / 30) { if (Math.hypot(q.x - target.x, q.z - target.z) < rad + 1) break; W.flow.dir(q.x, q.z, d, rad); W.move(q, d.x * 5 / 30, d.z * 5 / 30, rad); } if (t >= 60) { n++; if (out.lost.length < 12) out.lost.push([rad, +(s.x - R.center.x).toFixed(1), +(s.z - R.center.z).toFixed(1), +(q.x - R.center.x).toFixed(1), +(q.z - R.center.z).toFixed(1)]); } else out.slow = Math.max(out.slow, t * 5 / (L + 2)); } out['lost' + rad] = n; }
+    // the figure that sleeps in the last region stands in the way until its fight begins: everybody has to find the way round it
+    out.figure = 0; if (r === 3 && W.map.sky.figure?.solid) { W.land.stand(true); const target = R.entry.clone(); await wait([target]); for (let k = 0; k < 200; k++) { const rad = k % 2 ? .5 : 1.3, q = spot(rad), d = {}; let t = 0; for (; t < 60; t += 1 / 30) { if (Math.hypot(q.x - target.x, q.z - target.z) < rad + 1) break; W.flow.dir(q.x, q.z, d, rad); W.move(q, d.x * 5 / 30, d.z * 5 / 30, rad); } if (t >= 60) out.figure++; } W.land.stand(false); }
     W.flow.time = -1e9;
     // walls: thrown anywhere, pushed back to free ground
     out.stuck = 0; out.far = 0; for (let k = 0; k < 6000; k++) { const q = new V(R.center.x + rnd(60), 0, R.center.z + rnd(60)), a = q.clone(), rad = .3 + Math.random() * .9; for (let j = 0; j < 40; j++) W.push(q, rad); const d = G.at(q.x, q.z); if (d < rad - .25) out.stuck++; if (Math.hypot(q.x - a.x, q.z - a.z) > 30) out.far++; }
@@ -26,7 +28,7 @@ for (let r = 0; r < 4; r++) {
     const s = W.spots(40, R.entry, 10, 24); out.spots = s.length === 40 && s.every(q => W.free(q.x, q.z, .5)); return out;
   }, r);
   console.log(o.name); say(!(o['lost0.4'] + o['lost0.8'] + o['lost1.3']), 'walkers that did not arrive: small', o['lost0.4'], 'middle', o['lost0.8'], o['lost1.3'], 'boss', o['lost2.4'], '| longest way', o.slow.toFixed(1), 'x the straight line', o.lost.length ? JSON.stringify(o.lost) : '');
-  say(!o.stuck, 'thrown anywhere, not free after 40 frames of push:', o.stuck, 'moved more than 30 m:', o.far); say(!o.escaped, 'escaped with 75 m/s:', o.escaped); say(o.err < .03 && !o.none, 'height error', (o.err || 0).toFixed(4), 'no floor', o.none);
+  if (o.figure) say(false, 'do not find the way round the sleeping figure:', o.figure); say(!o.stuck, 'thrown anywhere, not free after 40 frames of push:', o.stuck, 'moved more than 30 m:', o.far); say(!o.escaped, 'escaped with 75 m/s:', o.escaped); say(o.err < .03 && !o.none, 'height error', (o.err || 0).toFixed(4), 'no floor', o.none);
   say(o.free >= 65, 'free ground', o.free + ' %', '| over 20 degrees:', o.steep + ' %', '| highest step per metre', o.step); say(o.boss && o.entry && o.spots, 'boss spot 16 m free', o.boss, 'entry free', o.entry, 'spots', o.spots);
 }
 const o = await p.evaluate(async () => {

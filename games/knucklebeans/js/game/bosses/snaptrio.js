@@ -18,19 +18,19 @@ const WHO = {
 const awake = (b, id) => !b.parts[id]?.broken, all = b => IDS.every(i => awake(b, i)), none = b => !IDS.some(i => awake(b, i));
 
 // ---------- tools ----------
-const out = (b, x, y, z, o = new V3()) => { const s = Math.sin(b.yaw), c = Math.cos(b.yaw); return o.set(b.pos.x + x * c + z * s, b.pos.y + y, b.pos.z - x * s + z * c); };
-const into = (b, p, o) => { const s = Math.sin(b.yaw), c = Math.cos(b.yaw), x = p.x - b.pos.x, z = p.z - b.pos.z; return o.set(x * c - z * s, p.y - b.pos.y, x * s + z * c); };
-const alive = r => [...r.beans.values()].filter(q => q.hp > 0 && q.act !== 'down' && q.act !== 'out');
+export const out = (b, x, y, z, o = new V3()) => { const s = Math.sin(b.yaw), c = Math.cos(b.yaw); return o.set(b.pos.x + x * c + z * s, b.pos.y + y, b.pos.z - x * s + z * c); };
+export const into = (b, p, o) => { const s = Math.sin(b.yaw), c = Math.cos(b.yaw), x = p.x - b.pos.x, z = p.z - b.pos.z; return o.set(x * c - z * s, p.y - b.pos.y, x * s + z * c); };
+export const alive = r => [...r.beans.values()].filter(q => q.hp > 0 && q.act !== 'down' && q.act !== 'out');
 /** where the bean is that this attack is meant for (never further than the necks reach) */
 function aim(a, o = new V3(), ahead = 0) {
   const b = a.f, q = a.run.beans.get(a.data.id) || b.data.beans[0], p = q && q.hp > 0 ? q.pos : null; o.set(p ? p.x + (q.vel?.x || 0) * ahead : a.data.x ?? b.pos.x, 0, p ? p.z + (q.vel?.z || 0) * ahead : a.data.z ?? b.pos.z + 6);
   const dx = o.x - b.pos.x, dz = o.z - b.pos.z, l = Math.hypot(dx, dz); if (l > REACH) o.set(b.pos.x + dx / l * REACH, 0, b.pos.z + dz / l * REACH); o.y = a.ground(o.x, o.z); return o;
 }
 function say(a, id, text, o) { const h = a.f.data.h[id]; a.fx.num({ at: A.copy(h.p).setY(h.p.y + (id === 'si' ? 2.9 : 2.1)), text, kind: 'info', size: 1.7, life: 1.15, top: '#ffffff', color: WHO[id].col, ...o }); a.sfx('sn_talk_' + id, { at: h.p, vol: .7 }); }
-const hint = (a, key, text, sub, o) => { const d = a.f.data; if (d[key]) return; d[key] = true; a.run.announce(text, { sub, color: '#fff3b0', color2: PINK, time: 2.2, ...o }); };
+export const hint = (a, key, text, sub, o) => { const d = a.f.data; if (d[key]) return; d[key] = true; a.run.announce(text, { sub, color: '#fff3b0', color2: PINK, time: 2.2, ...o }); };
 const crumbs = (a, at, r, n = 12) => { a.fx.crack({ at, r: r * 1.1, color: '#5b4a3a', life: 1.6 }); a.fx.ring({ at, r: r * 1.35, color: '#e2d3a8', kind: 'dust', life: .4 }); a.fx.shards({ at, n, colors: SOIL, speed: 6, up: 6, size: .2, life: .9, r: r * .4 }); };
 const fluff = (a, at, id, n = 12, k = 1) => a.fx.shards({ at, n, colors: WHO[id].skin, speed: 6 * k, up: 6 * k, size: .24, life: 1.3, grav: 7, r: .7 });
-function film(a, cam, dur) { const r = a.run, b = a.f; r.film = dur; for (const q of r.beans.values()) { q.stopMove(true); q.inv = Math.max(q.inv, dur + .8); } r.shots.clear(); r.cam.play(cam, dur, b.pos, b.yaw); }
+export function film(a, cam, dur) { const r = a.run, b = a.f; r.film = dur; for (const q of r.beans.values()) { q.stopMove(true); q.inv = Math.max(q.inv, dur + .8); } r.shots.clear(); r.cam.play(cam, dur, b.pos, b.yaw); }
 let star = null;
 function stars(a, h, on) {
   if (on && !h.stars) { if (!star) { const t = [], p = (i, r) => { const w = i / 8 * TAU; return [Math.sin(w) * r, Math.cos(w) * r, 0]; }; for (let i = 0; i < 8; i++) for (const s of [1, -1]) { const u = p(i, i % 2 ? .11 : .3), v = p(i + 1, i % 2 ? .3 : .11), m = [0, 0, .08 * s]; t.push(s > 0 ? [m, v, u, i % 2 ? '#ffe45c' : '#fff3b0', .3] : [m, u, v, i % 2 ? '#ffe45c' : '#fff3b0', .3]); } star = build(t); }
@@ -56,7 +56,7 @@ function rest(b, d, h, i) {
 }
 const asleep = (b, d, h) => { const w = h.w, W = WHO[h.id], left = SLEEP - h.dn, tw = left < 2.4 && d.open < .3 ? (1 - left / 2.4) * .22 : 0; out(b, W.down[0], 0, W.down[2], w.p); w.p.y = b.run.world.groundY(w.p.x, w.p.z) + W.down[1] + Math.sin(d.time * 1.6 + W.lie) * .07 + Math.abs(Math.sin(d.time * 21)) * tw; out(b, W.down[0] * 2.4, -.6, W.down[2] * 2.4, w.at); Object.assign(w, { w: 7, z: .42, r: 5, low: .7, roll: W.lie + Math.sin(d.time * 30) * tw * .5, jaw: .32 + .14 * Math.sin(d.time * 1.6), lid: 1, brow: -.6, flare: -.7, puff: 0, tongue: 1 }); };
 /** one bone of a neck or a leg from p to q; `side` is the axis around which it bends */
-function stick(o, p, q, len, side, thick = 1) {
+export function stick(o, p, q, len, side, thick = 1) {
   C.subVectors(q, p); const l = C.length() || .01; C.divideScalar(l); D.crossVectors(side, C).normalize(); E.crossVectors(C, D); o.position.copy(p); o.quaternion.setFromRotationMatrix(m0.makeBasis(E, C, D)); o.scale.set(thick, l / len, thick);
 }
 const PT = Array.from({ length: 19 }, () => new V3()), LEN = new Float32Array(19), KN = Array.from({ length: N + 1 }, () => new V3());

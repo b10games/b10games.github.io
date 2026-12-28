@@ -22,7 +22,7 @@ export default {
       [.86, a => { const p = a.pt(4.6); a.hurt({ line: 5.3, w: 1.15 }, 15, { kb: 5, up: 4 }); a.sfx('vl_crack'); a.shake(.25, .2); a.fx.crack({ at: p, r: 1, color: '#3a2a30', life: 2 }); a.fx.shards({ at: p, n: 8, colors: EARTH, speed: 4, up: 5, size: .13, life: .7 }); a.fx.ring({ at: p, r: 1.3, color: '#e8ffa0', life: .35, kind: 'dust' }); a.f.weakT = 1.25; a.f.weakX = 1.5; }],
       [1.34, a => a.sfx('vl_creak', { pitch: .8, vol: .7 })], [1.74, a => a.sfx('vl_creak', { pitch: .9, vol: .7 })],
       [2.12, a => { a.sfx('boing', { pitch: .9, vol: .6 }); a.fx.shards({ at: a.pt(4.4), n: 5, colors: EARTH, speed: 3, up: 5, size: .11, life: .6 }); }]] },
-    dive: { clip: 'dive', dur: 2.75, cd: 3, armor: true, at: [
+    dive: { clip: 'dive', dur: 2.75, cd: 4.5, armor: true, at: [
       [0, a => { const d = a.data; if (d.x === undefined) { const p = a.pt(3); d.x = p.x; d.z = p.z; } a.to = new THREE.Vector3(d.x, a.ground(d.x, d.z), d.z); a.sfx('vl_dig'); }],
       ...[.3, .45, .6].map(t => [t, a => a.fx.shards({ at: a.f.pos, n: 5, colors: EARTH, speed: 3.4, up: 5, size: .14, life: .6 })]),
       [.56, a => { a.f.ghosted = true; }],
@@ -36,6 +36,6 @@ export default {
     const d = f.d, b = H.target(f); if (!b) return; const dist = H.dist(f); H.face(f, b, 3.5); if ((d.wait = (d.wait ?? .7) - dt) > 0) return;
     if (dist < REACH && (d.n ?? 0) < 4) { const l = d.last === 'lash' ? ['crack', 'lash'] : ['lash', 'crack']; for (const n of l) if (H.tryAttack(f, n)) { d.last = n; d.n = (d.n ?? 0) + 1; d.wait = .5 + H.rand() * .8; return; } return; }
     if (!H.ready(f, 'dive') || (H.busy.get(b) || 0) >= H.run.tokens) return; const p = new THREE.Vector3(), v = b.vel || f.def, y = H.rand() * 6.28, r = H.rand() * 1.6; p.set(b.pos.x + (v.x || 0) * .4 + Math.sin(y) * r, 0, b.pos.z + (v.z || 0) * .4 + Math.cos(y) * r); H.run.world.push(p, f.r + .2);
-    H.busy.set(b, (H.busy.get(b) || 0) + 1); d.n = 0; d.wait = .8 + H.rand(); H.attack(f, 'dive', { x: two(p.x), z: two(p.z) });
+    H.busy.set(b, (H.busy.get(b) || 0) + 1); d.n = 0; d.wait = .1 + H.rand() * .3; H.attack(f, 'dive', { x: two(p.x), z: two(p.z) });
   },
 };
