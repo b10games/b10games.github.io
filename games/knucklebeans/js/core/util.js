@@ -13,3 +13,7 @@ export const shuffle = (list, r = Math.random) => { const a = list.slice(); for 
 export const mmss = s => { s = Math.max(0, Math.ceil(s)); return (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0'); };
 /** a value that swings after its target like a spring */
 export class Spring { constructor(k = 180, d = 14, x = 0) { this.k = k; this.d = d; this.x = x; this.v = 0; this.to = x; } step(dt) { dt = Math.min(dt, .04); for (let i = 0; i < 2; i++) { const h = dt / 2; this.v += ((this.to - this.x) * this.k - this.v * this.d) * h; this.x += this.v * h; } return this.x; } kick(v) { this.v += v; } }
+/** tries something over the net a few times before it gives up: f(0), f(1), f(2) */
+export async function again(f, n = 3) { for (let i = 0; ; i++) try { return await f(i); } catch (e) { if (i >= n - 1) throw e; await new Promise(r => setTimeout(r, 500 * 3 ** i)); } }
+/** a module; a second try asks for it under another name, because browsers can remember a failed one */
+export const later = i => i ? '?again=' + i : '';

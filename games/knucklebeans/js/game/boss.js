@@ -4,12 +4,12 @@ import { assets } from '../core/assets.js';
 import { facet } from '../core/facet.js';
 import { ClipBank, Animator } from '../core/anim.js';
 import { FoeCtx, MoveRun, call, inShape } from './moves.js';
-import { clamp, damp, dampAngle } from '../core/util.js';
+import { again, clamp, damp, dampAngle, later } from '../core/util.js';
 
 const V3 = THREE.Vector3, P = new V3(), banks = {};
 export const BOSSES = {}, BOSS_IDS = ['doodledoom', 'totempest', 'prism', 'king'];
 export async function loadBoss(id) {
-  if (BOSSES[id]) return BOSSES[id]; try { const m = (await import('./bosses/' + id + '.js')).default, files = [m.model || 'b_' + id, ...(m.forms || []).map(f => f.model), ...(m.files || [])].filter(Boolean); await Promise.all([...new Set(files)].map(f => assets.load(f))); BOSSES[id] = m; return m; } catch (e) { console.warn('boss', id, String(e).slice(0, 200)); return null; }
+  if (BOSSES[id]) return BOSSES[id]; try { const m = (await again(i => import('./bosses/' + id + '.js' + later(i)))).default, files = [m.model || 'b_' + id, ...(m.forms || []).map(f => f.model), ...(m.files || [])].filter(Boolean); await Promise.all([...new Set(files)].map(f => assets.load(f))); BOSSES[id] = m; return m; } catch (e) { console.warn('boss', id, String(e).slice(0, 200)); return null; }
 }
 
 export class Boss {

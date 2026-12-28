@@ -3,14 +3,14 @@ import * as THREE from 'three';
 import { assets } from '../core/assets.js';
 import { Crowd } from '../core/crowd.js';
 import { FoeCtx, MoveRun, call } from './moves.js';
-import { angle, clamp, damp, dampAngle, turnTo, TAU } from '../core/util.js';
+import { again, angle, clamp, damp, dampAngle, later, turnTo, TAU } from '../core/util.js';
 import { propOf } from './helpers.js';
 
 const V3 = THREE.Vector3, out = { x: 0, z: 0 }, CELL = 3;
 export const FOES = {};                 // all enemy files that are loaded
 export const FOE_IDS = ['chipper', 'burrgle', 'beakon', 'grumpstump', 'scuttler', 'sandfin', 'totemite', 'pricklefist', 'glazewing', 'glassknight', 'fusewick', 'frostweaver', 'chiselguard', 'sandclock', 'totemask'];
 export async function loadFoe(id) {
-  if (FOES[id]) return FOES[id]; try { const [m] = await Promise.all([import('./foes/' + id + '.js'), assets.load('f_' + id)]); FOES[id] = m.default; return m.default; } catch (e) { console.warn('enemy', id, String(e).slice(0, 160)); return null; }
+  if (FOES[id]) return FOES[id]; try { const [m] = await Promise.all([again(i => import('./foes/' + id + '.js' + later(i))), assets.load('f_' + id)]); FOES[id] = m.default; return m.default; } catch (e) { console.warn('enemy', id, String(e).slice(0, 160)); return null; }
 }
 export const TRICKS = ['split', 'shield', 'fire', 'haste', 'frost'], TRICK_NAME = { split: 'Splitting', shield: 'Shielded', fire: 'Burning', haste: 'Frantic', frost: 'Freezing' };
 

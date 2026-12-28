@@ -216,7 +216,7 @@ function shellTick(b, dt, a) {
 }
 
 const statue = {
-  model: 'b_king1', hp: 4700, r: 5, h: 26, body: false, music: 'king1', moves: STATUE,
+  model: 'b_king1', hp: 4200, r: 5, h: 26, body: false, music: 'king1', moves: STATUE,
   parts: [{ id: 'clampR', name: 'Right clamp', bone: 'clampR', at: [0, .9, 0], r: 2.4, hp: 800 }, { id: 'clampL', name: 'Left clamp', bone: 'clampL', at: [0, .9, 0], r: 2.4, hp: 800 }, ...[...'LR'].map(s => ({ id: 'hand' + s, bone: 'hand' + s, at: [0, 3.2, 0], r: 2.7, weak: .6 })), { id: 'crown', bone: 'head', at: [0, 2.2, 2.4], r: 3.2, weak: 2, on: b => b.stunT > 0 || b.atk === 'bow' && b.move?.t > 1.1 }],
   intro: { clip: 'intro', dur: 6.6, cam: [[0, { at: [0, 9, 74], look: [0, 13, 0], fov: 44 }], [1.9, { at: [5, 16, 30], look: [0, 20, 3], fov: 40 }], [3.1, { at: [3, 19, 21], look: [0, 21, 3], fov: 40 }], [3.4, { at: [-15, 2.2, 40], look: [0, 12, 4], fov: 58 }, 'cut'], [4.5, { at: [-13, 2.6, 37], look: [0, 13, 4], fov: 60 }], [6.6, { at: [0, 9, 62], look: [0, 12, 0], fov: 56 }]],
     at: [[1.35, a => a.sfx('king_wake')], [2.6, a => { a.sfx('king_step'); a.fx.shards({ at: a.pt(5, 0, 19), n: 24, colors: MARBLE, speed: 5, up: 1, size: .4, life: 2 }); }], [4.33, a => { for (const x of [-13, 13]) impact(a, spot(a, a.f.pos.x + x, a.f.pos.z + 13), 5); a.run.cam.shake(1, .7); }], [4.5, a => a.sfx('king_roar')]] },
@@ -285,7 +285,7 @@ function pieces(b, H, n) {
   const t = H.target(b)?.pos || b.pos; for (let i = 0; i < 40 && L.length < n; i++) { const w = H.rand() * TAU, k = 6 + H.rand() * 12, r = 3 + H.rand() * 1.2, x = t.x + Math.sin(w) * k, z = t.z + Math.cos(w) * k; if (ok(x, z, r)) L.push([x, z, r]); } return L.map(q => q.map(v => Math.round(v * 100) / 100));
 }
 const knight = {
-  model: 'b_king2', hp: 5200, r: 2, h: 10, speed: 3.04, accel: 4, music: 'king2', camera: .42, moves: KNIGHT, body: true, parts: [], phases: [.5], colors: [ROSE, GOLD, IVORY],
+  model: 'b_king2', hp: 4600, r: 2, h: 10, speed: 3.04, accel: 4, music: 'king2', camera: .42, moves: KNIGHT, body: true, parts: [], phases: [.5], colors: [ROSE, GOLD, IVORY],
   intro: { clip: 'intro', dur: 5.6, cam: [[0, { at: [3.6, 1.5, 9], look: [0, 2.6, 0], fov: 42 }], [1.9, { at: [2.2, 2, 7], look: [0, 4.2, .4], fov: 40 }], [3, { at: [-3.4, 1.2, 9.5], look: [0, 5.8, 0], fov: 50 }], [4.3, { at: [-6, 1.6, 15], look: [0, 5.6, 0], fov: 54 }], [5.6, { at: [0, 5.5, 23], look: [0, 4.6, 0], fov: 56 }]],
     at: [[1.45, a => a.sfx('king_wake', { pitch: 1.2 })], [3, a => { a.sfx('king_step'); a.shake(.3, .3); }], [3.6, a => { a.sfx('hit_metal', { pitch: .6 }); a.fx.shards({ at: a.pt(2.5, -1), n: 16, colors: MARBLE, speed: 6, up: 6, size: .22, life: 1 }); }], [4.32, a => ribbon(a)], [4.4, a => { cut(a, -95, 95); a.fx.ring({ at: a.pt(), r: 16, color: '#efe2c8', kind: 'dust', life: .8 }); a.fx.wave({ at: a.pt(2), yaw: a.f.yaw, len: 14, w: 14, h: 1.6, color: ROSE, core: '#ffffff', kind: 'light', life: .4 }); }], [4.7, a => { ribbon(a, false); a.sfx('king_roar', { vol: .6, pitch: 1.2 }); }]] },
   onEmpty: (b, H) => H.attack(b, 'phase'),
@@ -351,7 +351,7 @@ function fade(b, u, a) {
 }
 const FAREWELL = [[0, { at: [5, 2, 12.5], look: [0, 4.6, 0], fov: 46 }], [2.6, { at: [5.4, 1.6, 9.5], look: [0, 3.6, 0], fov: 44 }], [4.6, { at: [2.6, 1.5, 9.4], look: [0, 3.4, 0], fov: 42 }], [6.3, { at: [1.4, 2, 7], look: [0, 4.3, 0], fov: 38 }], [7.6, { at: [-3.6, 1.3, 7.4], look: [-1.2, 1.6, 1], fov: 42 }], [8.6, { at: [-4, 1.6, 9], look: [-.6, 2.4, 0], fov: 44 }], [10.4, { at: [0, 2.2, 11.5], look: [0, 3.4, 0], fov: 44 }], [12.7, { at: [0, 2, 12.5], look: [0, 3.8, 0], fov: 44 }], [14.6, { at: [0, 3, 18], look: [0, 10, 0], fov: 50 }]];
 const soul = {
-  model: 'b_king3', hp: 4000, r: 1.9, h: 9.5, speed: 7, accel: 7, music: 'king3', camera: .42, moves: HEART, body: true, colors: [ROSE, PINK, IVORY], parts: [{ id: 'heart', bone: 'heart', r: 1.7, weak: 2.2, on: b => b.stunT > 0 }],
+  model: 'b_king3', hp: 3600, r: 1.9, h: 9.5, speed: 7, accel: 7, music: 'king3', camera: .42, moves: HEART, body: true, colors: [ROSE, PINK, IVORY], parts: [{ id: 'heart', bone: 'heart', r: 1.7, weak: 2.2, on: b => b.stunT > 0 }],
   intro: { clip: 'intro', dur: 3.4, cam: [[0, { at: [3.4, 3.4, 12.6], look: [0, 7.4, 0], fov: 50 }], [.9, { at: [2.4, 2.4, 9], look: [0, 6, 0], fov: 46 }], [2.1, { at: [-2.2, 3, 8], look: [0, 6.2, 0], fov: 44 }], [3.4, { at: [0, 5, 19], look: [0, 4.6, 0], fov: 56 }]], at: [[0, a => { heart(a, a.f.pos.x - 7, a.f.pos.z + 5); }], [.8, a => { a.sfx('king_step'); a.shake(.4, .3); a.fx.ring({ at: a.pt(), r: 8, color: '#efe2c8', kind: 'dust', life: .5 }); }], [2.6, a => { a.sfx('king_roar', { pitch: 1.4 }); a.shake(.7, .7); a.fx.ring({ at: a.pt(), r: 20, color: ROSE, kind: 'glow', life: .7 }); }]] },
   outro: { clip: 'die', dur: 14.6, get cam() { return clear(FAREWELL); },
     at: [[0, a => { a.sfx('king_crack'); a.f.data.rings.forEach(q => { q.max = 0; }); }], [.9, a => { a.sfx('king_step'); a.shake(.3, .3); }], [1.95, a => { a.sfx('king_fall'); a.shake(.4, .4); a.fx.puff({ at: a.pt(1), n: 8, color: '#efe2c8', size: .7, spread: 2.5, up: .8, life: 1 }); }], [3.3, a => a.sfx('king_step', { vol: .6, pitch: .8 })], [7.05, a => { a.sfx('hit_metal', { pitch: .8, vol: .7 }); a.fx.shards({ at: a.pt(3.2, .85), n: 6, colors: [GOLD, '#fff0b8'], speed: 3, up: 2, size: .1, life: .7 }); }],

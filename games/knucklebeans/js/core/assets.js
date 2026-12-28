@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { facet } from './facet.js';
+import { again } from './util.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map(), wait = new Map();
 const base = new URL('../../assets/', import.meta.url).href;
@@ -18,7 +19,7 @@ export const assets = {
   get: n => files.get(n),
   load(name) {
     if (files.has(name)) return Promise.resolve(files.get(name));
-    if (!wait.has(name)) wait.set(name, loader.loadAsync(base + name + '.glb' + newest('assets/' + name + '.glb')).then(g => { g.scene.traverse(o => { if (o.isMesh && !o.geometry.attributes.normal) o.geometry.computeVertexNormals(); }); g.scene.updateMatrixWorld(true); files.set(name, g); wait.delete(name); return g; }, e => { wait.delete(name); throw e; }));
+    if (!wait.has(name)) wait.set(name, again(() => loader.loadAsync(base + name + '.glb' + newest('assets/' + name + '.glb'))).then(g => { g.scene.traverse(o => { if (o.isMesh && !o.geometry.attributes.normal) o.geometry.computeVertexNormals(); }); g.scene.updateMatrixWorld(true); files.set(name, g); wait.delete(name); return g; }, e => { wait.delete(name); throw e; }));
     return wait.get(name);
   },
   find(file, name) { const g = files.get(file); let r = null; if (g) g.scene.traverse(o => { if (!r && real(o) === name) r = o; }); return r; },

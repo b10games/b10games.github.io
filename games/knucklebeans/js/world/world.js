@@ -9,6 +9,7 @@ import { deck, GLOW } from './deck.js';
 import { build } from './region.js';
 import { assets } from '../core/assets.js';
 import { Sky } from './sky.js';
+import { again, later } from '../core/util.js';
 
 const V = THREE.Vector3, way = {};
 
@@ -22,7 +23,7 @@ export class World {
   async load(progress = () => {}) {
     this.ground.areas.length = this.ground.solids.length = this.ground.tiles.length = 0;
     await Promise.all([assets.load('world_props'), this.sky.load()]);
-    for (const r of this.regions) { const [d] = await Promise.all([import(`./${r.id}.js`), assets.load('world_' + r.id)]); build(this, r, d.default); progress((r.i + 1) / 5); await 0; }
+    for (const r of this.regions) { const [d] = await Promise.all([again(i => import(`./${r.id}.js${later(i)}`)), assets.load('world_' + r.id)]); build(this, r, d.default); progress((r.i + 1) / 5); await 0; }
     this.bridges = BRIDGES.map((q, i) => { const b = new Bridge(this.ground, q); b.skin(deck(b, i), GLOW[i + 1]); this.group.add(b.mesh); b.onDone = () => this.flow.map(b.line, 8); return b; });
     this.ground.build(); this.flow = new Flow(this.ground); for (const r of this.regions) for (const p of [r.center, r.entry, r.bossSpot]) p.y = this.groundY(p.x, p.z);
     this.setRegion(0); progress(1);

@@ -5,7 +5,7 @@ import { assets } from './core/assets.js';
 import { Input } from './core/input.js';
 import { Stage } from './core/stage.js';
 import { save, beanLevel } from './core/save.js';
-import { clamp } from './core/util.js';
+import { again, clamp, later } from './core/util.js';
 import { UI } from './ui/ui.js';
 import { World } from './world/world.js';
 import { Fx } from './fx/fx.js';
@@ -32,14 +32,14 @@ class App {
   // ---------- loading ----------
   async load() {
     const ui = this.ui; let done = 0; const parts = 8, step = t => ui.load(++done / parts, t); ui.load(.03, 'Waking up the beans'); assets.load('things');
-    try { const m = await import('./audio/audio.js'); this.audio = m.audio || new m.Audio(); this.audio.volume?.(this.settings); } catch (e) { console.warn('no sound', e.message); }
+    try { const m = await again(i => import('./audio/audio.js' + later(i))); this.audio = m.audio || new m.Audio(); this.audio.volume?.(this.settings); } catch (e) { console.warn('no sound', e.message); }
     await assets.load('bean'); beanBank(); await assets.load('things'); step('Carving the land'); this.world = new World(this.engine); await this.world.load(k => ui.load((1 + k * 3) / parts)); done = 4; this.world.quality(this.settings.quality);
     this.fx = new Fx(this.engine.scene, { groundAt: (x, z) => this.world.groundY(x, z), camera: this.engine.camera }); this.fx.quality = this.settings.quality; step('Sharpening things'); await Promise.all(WEAPONS.map(id => this.#weapon(id))); this.weaponIds = WEAPONS.filter(id => this.weapons[id]); step('Teaching manners to enemies');
-    await Promise.all(FOE_IDS.slice(0, 4).map(loadFoe)); step('Setting the table'); try { const m = await import('./game/looks.js'); this.cos = m; await m.load?.(); this.looks = m.LOOKS || []; Object.assign(this.look, m.full(this.look)); } catch (e) { this.cos = null; } try { const m = await import('./world/lobby.js'); this.place = new m.LobbyPlace(this); await this.place.load(); } catch (e) { console.warn('no lobby', e.message); this.place = null; } step('Ready');
+    await Promise.all(FOE_IDS.slice(0, 4).map(loadFoe)); step('Setting the table'); try { const m = await again(i => import('./game/looks.js' + later(i))); this.cos = m; await m.load?.(); this.looks = m.LOOKS || []; Object.assign(this.look, m.full(this.look)); } catch (e) { this.cos = null; } try { const m = await again(i => import('./world/lobby.js' + later(i))); this.place = new m.LobbyPlace(this); await this.place.load(); } catch (e) { console.warn('no lobby', e.message); this.place = null; } step('Ready');
     this.rest = this.#later(); this.last = performance.now(); requestAnimationFrame(this.tick); this.toLobby(); this.ready = true;
     if (Q.get('mode')) this.play(Q.get('mode'), { quick: Q.has('fast') }); else if (Q.get('join')) this.#comeIn(cleanCode(Q.get('join')));
   }
-  async #weapon(id) { try { const m = (await import(`./game/weapons/${id}.js`)).default; await loadWeapon(id); this.weapons[id] = m; } catch (e) { if (!/Failed to fetch|404|Importing/.test(String(e.message))) console.error('weapon', id, e); } }
+  async #weapon(id) { try { const m = (await again(i => import(`./game/weapons/${id}.js${later(i)}`))).default; await loadWeapon(id); this.weapons[id] = m; } catch (e) { if (!/Failed to fetch|404|Importing/.test(String(e.message))) console.error('weapon', id, e); } }
   /** the other regions come while the player looks at the lobby */
   async #later() { for (const id of FOE_IDS.slice(4)) await loadFoe(id); for (const id of BOSS_IDS) await loadBoss(id); }
   // ---------- lobby ----------
