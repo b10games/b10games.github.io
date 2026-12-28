@@ -270,7 +270,7 @@ def hour():
 
 # ------------------------------------------------------------------ what they call
 def wisp():
-    m = Model('wisp'); m.add(spike((0, 0, -.10), (0, .12, .36), .165, 6, (0, -.10, 0), 4, C('#9dfff0', 'glow'), C('#d9ccff', 'glow'), at=.6, full=.42)); m.add(loft([R((0, 0, -.20), .02), R((0, 0, -.16), .10), R((0, 0, -.08), .16)], 6, C('#9dfff0', 'glow'), flat=True))
+    m = Model('wisp'); m.add(spike((0, 0, -.10), (0, .12, .36), .165, 6, (0, -.10, 0), 4, C('#74ead9', 'soft'), C('#bfa9ff', 'soft'), at=.6, full=.42)); m.add(loft([R((0, 0, -.20), .02), R((0, 0, -.16), .10), R((0, 0, -.08), .16)], 6, C('#74ead9', 'soft'), flat=True))
     face(m, -.140, .03, .72, False)
     return m.build(ground=False)
 
@@ -291,7 +291,7 @@ def wheel():
 
 def moon():
     """full, sleepy and heavy. Radius 1, origin in the middle"""
-    m = Model('moon'); L, D, S = C('#fff3c4', 'soft'), C('#e6cf96', 'soft'), C('#7f6a5c'); rs = [(-1, .16), (-.86, .52), (-.58, .82), (-.2, .985), (.2, .985), (.58, .82), (.86, .52), (1, .16)]
+    m = Model('moon'); L, D, S = C('#f1d892', 'soft'), C('#cda968', 'soft'), C('#54424c'); rs = [(-1, .16), (-.86, .52), (-.58, .82), (-.2, .985), (.2, .985), (.58, .82), (.86, .52), (1, .16)]
     p = loft([R((0, 0, z), r, turn=(13 if i % 2 else 0)) for i, (z, r) in enumerate(rs)], 12, L, stagger=True); seas = [V((.62, -.60, .52)), V((-.78, -.35, -.42)), V((.3, .85, .3)), V((-.5, .6, .55)), V((.85, .1, -.35))]; m.add(p.paint(D, lambda c, q: any((c.normalized() - s.normalized()).length < .42 for s in seas)))
     on = lambda x, z: (x, -(max(0, 1 - x * x - z * z) ** .5) * .985, z); arch = lambda x0, z0, w, h: [on(x0 + w * q, z0 - h * (1 - q * q)) for q in (-1, -.5, 0, .5, 1)]
     for x in (-1, 1): m.add(tube(arch(x * .36, .22, .17, .13), [.030, .050, .056, .050, .030], 5, S))
@@ -312,7 +312,7 @@ def clock():
 
 def hands():
     """the two hands of the big clock, pointing forward, lying flat"""
-    for n, l, w in (('minute', .86, .060), ('hour', .56, .085)): m = Model(n); m.add(plate([(-w * .5, .14), (w * .5, .14), (w * .5, -l * .55), (w * 1.5, -l * .62), (0, -l), (-w * 1.5, -l * .62), (-w * .5, -l * .55)], .04, .008, TIME if n == 'minute' else BRASS_L).rot(-90, 0, 0)); m.build(ground=False)
+    for n, l, w in (('minute', .86, .060), ('hour', .56, .085)): m = Model(n); m.add(plate([(-w * .5, .14), (w * .5, .14), (w * .5, -l * .55), (w * 1.5, -l * .62), (0, -l), (-w * 1.5, -l * .62), (-w * .5, -l * .55)], .04, .008, C('#5ccfe8', 'soft') if n == 'minute' else BRASS_L).rot(-90, 0, 0)); m.build(ground=False)
 
 
 

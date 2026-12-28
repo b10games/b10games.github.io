@@ -5,8 +5,8 @@ import { clamp, pick } from '../core/util.js';
 
 // times in seconds. level: how high the beans should be when; crowd: enemies alive at the same time (by minutes of a normal game)
 export const MODES = {
-  normal: { id: 'normal', name: 'Normal', total: 1200, champ: [[135], [420, 480], [720, 780], [930]], boss: [225, 525, 825, 990], rest: 70, level: [[0, 1], [60, 3], [180, 5.4], [480, 10], [900, 20], [1200, 27]], first: 8, bossHp: [.84, 1.9, 1.5, 1] },
-  quick: { id: 'quick', name: 'Quick Game', total: 600, champ: [[72], [205], [325], [430]], boss: [115, 240, 370, 450], rest: 35, level: [[0, 1], [30, 3], [90, 5.4], [240, 10], [435, 20], [600, 26]], first: 5, bossHp: [.42, .72, .75, .6] },
+  normal: { id: 'normal', name: 'Normal', total: 1200, champ: [[135], [420, 480], [720, 780], [930]], boss: [225, 525, 825, 990], rest: 70, level: [[0, 1], [60, 3], [180, 5.4], [480, 10], [900, 20], [1200, 27]], first: 8, bossHp: [.84, 1.9, 2.2, 1] },
+  quick: { id: 'quick', name: 'Quick Game', total: 600, champ: [[72], [205], [325], [430]], boss: [115, 240, 370, 450], rest: 35, level: [[0, 1], [30, 3], [90, 5.4], [240, 10], [435, 20], [600, 26]], first: 5, bossHp: [.42, .72, .9, .6] },
 };
 // [enemy, how often, from which second in the region]
 const MENU = [

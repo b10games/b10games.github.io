@@ -76,7 +76,7 @@ HIGH = {'R': (-.14, -.26, 1.50), 'L': 'grip', 'W': (0, 122, 0), 'lean': (-20, 0,
 
 # ================================================================== Long Harvest
 REST = lambda yaw=0: upright(.645, yaw)
-stand('scythe_idle', 3.0, REST()); TRAIL = ((-.54, .18, .70), (-160, 10, -90)); run('scythe_run', *TRAIL)
+stand('scythe_idle', 3.0, REST()); TRAIL = ((-.54, .04, .72), (165, 64, -90)); run('scythe_run', *TRAIL)
 B.clip('scythe_1', .68, mowL(.24, .42, .68, REST(40), deep=.10, z=.66, p=(14, -2, 12)))
 B.clip('scythe_2', .68, mowR(.24, .42, .68, REST(-60), z=.76, p=(20, -2, 16), one=True))
 B.clip('scythe_3', .98, whirl(.20, .42, .68, .98, REST(40)))
@@ -95,7 +95,7 @@ B.clip('scythe_power', .92, [        # Reel In: throw the hook out, then lean ba
 
 # ================================================================== Wisplight: one hand, long and low, and a scoop that lets the lights out
 RESTA = lambda yaw=0: upright(.735, yaw, look=70, L=(.44, -.34, .66), lean=(1, 3, -8), head=(4, 0, 8))
-stand('scythe_a_idle', 3.6, RESTA(), 2.2, .016, {'L': lambda t: (.44 + .02 * S(t / 3.6, 1, .2), -.34, .66 + .045 * S(t / 3.6, 1, .05))}); run('scythe_a_run', (-.55, .16, .72), (-158, 13, -90), 15)
+stand('scythe_a_idle', 3.6, RESTA(), 2.2, .016, {'L': lambda t: (.44 + .02 * S(t / 3.6, 1, .2), -.34, .66 + .045 * S(t / 3.6, 1, .05))}); run('scythe_a_run', (-.55, .04, .78), (163, 66, -90), 15)
 B.clip('scythe_a_1', .66, mowL(.23, .40, .66, RESTA(40), z=.60, p=(6, -4, 24), one=True, deep=.12))
 B.clip('scythe_a_2', .66, mowR(.23, .40, .66, RESTA(-60), z=.66, p=(6, -3, 26), one=True, deep=.08))
 B.clip('scythe_a_3', .96, [        # from the grass up to the stars
@@ -138,7 +138,7 @@ B.clip('scythe_a1_ult', 3.3, [        # leads the parade
 
 # ================================================================== Last Harvest: quiet, low, and then one cut
 RESTL = lambda yaw=0: {'R': (-.54, .06, .66), 'L': (.44, -.46, .66), 'W': (-150 + yaw, -3, -90), 'lean': (13, 0, -18), 'head': (-8, 0, 14), 'hips': (0, 0, -.08), 'hipr': (0, 0, -6), **LEFT, **Z0}
-stand('scythe_a2_idle', 3.2, RESTL(), 1.4, .010); run('scythe_a2_run', (-.56, .14, .62), (-164, -2, -90), 24, 7, 2, -12)
+stand('scythe_a2_idle', 3.2, {**RESTL(), 'R': (-.55, .0, .90), 'W': (-166, 70, 82), 'lean': (6, 0, -12), 'head': (-4, 0, 9), 'hips': (0, 0, -.04)}, 1.4, .010); run('scythe_a2_run', (-.56, .04, .92), (-163, 64, 86), 22, 7, 3, -12)        # the claws stand out at its side like one dark wing
 B.clip('scythe_a2_1', .48, mowL(.16, .28, .48, {**RESTL(360), 'W': (210, -3, 90)}, z=.70, p=(6, -2, 8), one=True, lead=.075))
 B.clip('scythe_a2_2', .48, mowR(.16, .28, .48, {**RESTL(), 'W': (-150, -3, 270)}, z=.74, p=(8, -2, 10), one=True, lead=.075))
 B.clip('scythe_a2_3', .64, whirl(.10, .28, .42, .64, {**RESTL(360), 'W': (210, -3, 90)}, z=.62, deep=.14))
@@ -188,7 +188,7 @@ B.clip('scythe_b1_ult', 3.7, [        # Full Moon: rises with it, comes down wit
 
 # ================================================================== Hourcutter: tick, tock
 RESTH = lambda yaw=0: upright(.885, yaw, (-.55, -.22), L=(.48, -.04, .50))
-stand('scythe_b2_idle', 4.0, RESTH(), 0, .006, None, 5); run('scythe_b2_run', (-.54, .18, .74), (-160, 9, -90))
+stand('scythe_b2_idle', 4.0, RESTH(), 0, .006, None, 5); run('scythe_b2_run', (-.54, .02, .93), (166, 68, -90))
 
 
 def ticks(d, t0, step, dur, cut, end, z=.76):
