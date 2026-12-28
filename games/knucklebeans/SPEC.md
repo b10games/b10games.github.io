@@ -350,3 +350,27 @@ Regions are open places (radius about 45-55 m) with a few landmarks and obstacle
 
 ## 13. Party
 PeerJS (WebRTC) like Bean Dungeons: the leader's browser runs the enemies; every bean is moved by its own player; every machine finds its own hits and sends them to the leader. Codes like `BEAN42`, link `?join=BEAN42`, and friends of the site account (`/account.js`) can press Join.
+
+## 14. State of the game, tests and releases
+**Version 1 is on the site (28 December 2026).** Everything above is built: 4 regions, 14 enemies + the Totemask, 4 bosses, 6 weapons with 7 forms each, 48 upgrades, normal game (20 min) and Quick Game (10 min), lobby, locker, party of four.
+
+**Tests** (from `games/knucklebeans`; browser tests go through `tools/slot.sh`, at most two at a time)
+| What | Command |
+|---|---|
+| Whole games with a robot, no browser | `node tools/balance.mjs --mode normal --runs 3 --weapon axes --form b,b1` (`KB_LAZY=.4` plays more like a person) |
+| Playing together, no browser | `node tools/online.mjs --test basic,pause,choice,late,down,leave,end` and `--test boss --boss king`, `--n 4 --lag 120`, `--test long` |
+| Every screen and button | `tools/slot.sh node tools/uitest.mjs` |
+| World, sound | `tools/slot.sh node tools/worldtest.mjs`, `tools/slot.sh node tools/audiocheck.mjs` |
+| Pictures | `tools/play.mjs`, `tools/film.mjs`, `tools/party.mjs`, `tools/uishot.mjs`, `tools/worldshot.mjs` |
+
+With 120 ms of delay `online.mjs` reports enemies about 0.9 m apart: that is the delay itself, not a fault. A single difference that is gone at the next check is a message that was still on its way.
+
+**Release:** `node tools/stamp.mjs`, `node tools/stamp.mjs --check`, commit, move `main` forward. Without a new stamp browsers keep old files.
+
+**Balance:** robots that play well win about 2 of 3 games, robots that play like people a little under half. Most games are lost to the King or to Doodledoom.
+
+**Not measured or not built**
+- Frame rate on a real graphics card and the sound by ear: only checked with numbers.
+- Invitations between friends with accounts go through the shared account service and have not been tried against the real one from the test machine; joining with a code has.
+- If the leader leaves, the run is over for everybody (no change of host).
+- Idea for later: harder "Crown" levels after a win (`r.hard` in `director.js` is already there for it).
