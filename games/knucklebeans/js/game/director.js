@@ -5,8 +5,8 @@ import { clamp, pick } from '../core/util.js';
 
 // times in seconds. level: how high the beans should be when; crowd: enemies alive at the same time (by minutes of a normal game)
 export const MODES = {
-  normal: { id: 'normal', name: 'Normal', total: 1200, champ: [[135], [420, 480], [720, 780], [930]], boss: [225, 525, 825, 990], rest: 70, level: [[0, 1], [60, 3], [180, 5.4], [480, 10], [900, 20], [1200, 27]], first: 8, bossHp: 1 },
-  quick: { id: 'quick', name: 'Quick Game', total: 600, champ: [[72], [205], [325], [430]], boss: [115, 240, 370, 450], rest: 35, level: [[0, 1], [30, 3], [90, 5.4], [240, 10], [435, 20], [600, 26]], first: 5, bossHp: .62 },
+  normal: { id: 'normal', name: 'Normal', total: 1200, champ: [[135], [420, 480], [720, 780], [930]], boss: [225, 525, 825, 990], rest: 70, level: [[0, 1], [60, 3], [180, 5.4], [480, 10], [900, 20], [1200, 27]], first: 8, bossHp: [1, 1, 1, 1] },
+  quick: { id: 'quick', name: 'Quick Game', total: 600, champ: [[72], [205], [325], [430]], boss: [115, 240, 370, 450], rest: 35, level: [[0, 1], [30, 3], [90, 5.4], [240, 10], [435, 20], [600, 26]], first: 5, bossHp: [.47, .55, .6, .6] },
 };
 // [enemy, how often, from which second in the region]
 const MENU = [
@@ -24,7 +24,7 @@ export class Director {
   get minutes() { return this.run.time / this.M.total * 20; }
   get expected() { return line(this.M.level, this.run.time); }
   /** how strong enemies are now */
-  scale() { const r = this.run, m = Math.min(this.minutes, 24), n = r.beans.size; r.hpK = (1 + .30 * m + .034 * m * m) * (1 + .32 * (n - 1)) * (r.hard || 1); r.foeDmg = (.64 + .09 * m) * (1 + .12 * r.rage); r.bossHpK = this.M.bossHp * (1 + .8 * (n - 1)) * (r.hard || 1); r.tokens = 2 + Math.floor(m / 4) + (r.rage > 2 ? 2 : 0); }
+  scale() { const r = this.run, m = Math.min(this.minutes, 24), n = r.beans.size; r.hpK = (1 + .30 * m + .034 * m * m) * (1 + .32 * (n - 1)) * (r.hard || 1); r.foeDmg = (.64 + .09 * m) * (1 + .12 * r.rage); r.bossHpK = this.M.bossHp[r.region] * (1 + .8 * (n - 1)) * (r.hard || 1); r.tokens = 2 + Math.floor(m / 4) + (r.rage > 2 ? 2 : 0); }
   update(dt) {
     const r = this.run, t = r.time, R = r.region, inR = t - this.enterT; this.scale(); const over = t - this.M.total; if (over > 0) { const g = Math.floor(over / 10) + 1; if (g > r.rage) { r.setRage(g); } }
     if (this.phase === 'roam') {
@@ -41,6 +41,7 @@ export class Director {
     const type = this.type(inR); if (!type) return; const D = FOES[type], n = D.size === 's' ? Math.round(clamp((want - have) * .5, 2, 4 + this.minutes * .35)) : D.size === 'm' ? (this.minutes > 8 ? 2 : 1) + (Math.random() < .3 ? 1 : 0) : 1; this.group(type, n);
   }
   type(inR) {
+    if (this.phase === 'boss') { const s = SWARM[this.run.region].filter(t => FOES[t]); if (s.length) return pick(s); } // beside a boss there are only small ones
     const l = MENU[this.run.region].filter(m => FOES[m[0]] && inR >= m[2] * (this.M.id === 'quick' ? .5 : 1)); if (!l.length) return FOES.chipper ? 'chipper' : Object.keys(FOES)[0]; const F = this.run.foes.list; let sum = 0; const w = l.map(m => { const D = FOES[m[0]], have = F.filter(f => f.type === m[0] && !f.dead).length, top = D.max || (D.size === 'l' ? 1 + this.minutes / 5 : D.size === 'm' ? 4 + this.minutes : 99), v = have >= top ? 0 : m[1]; sum += v; return v; }); if (!sum) return l[0][0]; let x = Math.random() * sum, i = 0; while (i < w.length - 1 && (x -= w[i]) > 0) i++; return l[i][0];
   }
   group(type, n, min = 9, max = 19) { const r = this.run, b = pick(r.prey.length ? r.prey : [r.me]); if (!b) return; const c = r.world.spots(1, b.pos, min, max)[0]; for (const p of n > 1 ? r.world.spots(n, c, 0, 1.6 + n * .35) : [c]) r.foes.spawn(type, p.x, p.z); }
