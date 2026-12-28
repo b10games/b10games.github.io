@@ -6,7 +6,7 @@ let chromium; try { ({ chromium } = req('playwright')); } catch (e) { ({ chromiu
 export const ROOT = process.env.KB_ROOT || path.resolve(here, '../../..'), VENDOR = process.env.KB_VENDOR || '/tmp/claude-0/s/796632787297/scratchpad/kb/vendor', BASE = 'http://localhost:8794/';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.glb': 'model/gltf-binary', '.woff2': 'font/woff2' };
 let browser = null;
-export async function getBrowser() { return browser || (browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] })); }
+export async function getBrowser() { return browser || (browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', ...(process.env.KB_ARGS || '').split(' ').filter(Boolean)] })); }
 export async function close() { if (browser) await browser.close(); browser = null; }
 const file = (r, f, root) => { if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: 'nf' }); return r.fulfill({ status: 200, contentType: MIME[path.extname(f).toLowerCase()] || 'application/octet-stream', body: fs.readFileSync(f), headers: { 'access-control-allow-origin': '*' } }); };
 /** o: w, h, dpr, init(fn), initArg, scripts [text], expose {name: fn} */
