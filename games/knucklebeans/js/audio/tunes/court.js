@@ -71,7 +71,7 @@ export const TRACKS = {
   },
   // The Abyss Throne: a sarabande in an empty ballroom, lit by things that live there
   court4: {
-    bpm: 72, gain: 1.38, beats: 3, key: 4, ins: { bass: 'co_deep', pad: 'co_tide', riff: 'co_harpsi', lead: 'co_glass', alt: 'co_glass' }, crash: 'L', turn: { D: '........x.x.', E: '..........xx' },
+    bpm: 70, gain: 1.39, beats: 3, key: 4, ins: { bass: 'co_deep', pad: 'co_tide', riff: 'co_harpsi', lead: 'co_glass', alt: 'co_glass' }, crash: 'L', turn: { D: '........x.x.', E: '..........xx' },
     riff: '0 . 1 2 3 . 2 . 1 . 2 .', bass: 'R - - - - - - - - - F .',
     beat: { D: 'x...o.......', E: '....x.....o.', H: '....x...o...', J: 'o...........' }, soft: { I: '....x.......', A: '..........o.' },
     A: sec('C#m G#7/C B F#/A# A E/G# F#m G#7', 'G#5 - - A5 G#5 - - - - - E5 - | F#5 - - G#5 F#5 - - - - - D#5 - | D#5 - - E5 D#5 - - - - - B4 - | C#5 - F#5 - - A#5 | C#6 - - - - - - B5 A5 - - - | B5 - - - - - - A5 G#5 - - - | A5 - - - - - - G#5 F#5 - - - | G#5 - - - - .'),
@@ -101,7 +101,7 @@ export const TRACKS = {
   },
   // Old Gloom: five beats, so nobody knows where he comes from; the bell is his lamp; C is the lullaby he sings to his lunch
   court_boss3: {
-    bpm: 168, gain: 0.92, beats: 5, key: 6, ins: { bass: 'co_deep', pad: 'co_tide', riff: 'co_bell', lead: 'co_gamba', alt: 'co_gamba' }, crash: 'L', turn: { D: 'x...........x...x...', E: '......x...x...x...xx' },
+    bpm: 164, gain: 0.93, beats: 5, key: 6, ins: { bass: 'co_deep', pad: 'co_tide', riff: 'co_bell', lead: 'co_gamba', alt: 'co_gamba' }, crash: 'L', turn: { D: 'x...........x...x...', E: '......x...x...x...xx' },
     riff: '. . 4 . . . . 3 . .', bass: 'R - . R . F - . O .',
     beat: { F: 'x.....x.....x.......', G: '........x.......x...', H: 'x.o.x.o.x.o.x.o.x.o.', E: '..................o.', D: 'x...................' }, soft: { D: 'x...........o.......', I: '..x...x...x...x...x.' },
     A: sec('Ebm Ebm B B Abm Ebm F7 Bb7', 'Bb4 - - B4 Bb4 - F#4 - Eb4 - | Eb5 - - D5 Eb5 - Bb4 - - . | B4 - - C#5 B4 - F#4 - D#4 - | F#5 - - E5 D#5 - B4 - - . | Eb5 - - F5 Eb5 - B4 - Ab4 - | Bb4 - Eb5 - F#5 - Bb5 - - . | A4 - C5 - Eb5 - F5 - - . | D5 - F5 - Ab5 - F5 - D5 -'),
@@ -111,7 +111,7 @@ export const TRACKS = {
   },
   // Empress Octavia, Audience: an overture with a stiff neck; the theme rises, she does not
   court_king1: {
-    bpm: 72, gain: 1.18, key: 3, ins: { bass: 'co_deep', pad: 'co_tide', riff: 'co_harpsi', lead: 'co_gamba', alt: 'co_gamba' }, crash: 'L', turn: { D: '........x..xx.xx', J: '............x...' },
+    bpm: 74, gain: 1.18, key: 3, ins: { bass: 'co_deep', pad: 'co_tide', riff: 'co_harpsi', lead: 'co_gamba', alt: 'co_gamba' }, crash: 'L', turn: { D: '........x..xx.xx', J: '............x...' },
     riff: '0 . . 2 3 . . 2 1 . . 2 4 . 3 2', bass: 'R - - - - - - R F - - - - - . O',
     beat: { D: 'x......xx.......', E: '...........xx...', M: '....x.......x..o', H: '....x.......x...', J: 'o...............' }, soft: { D: 'x...............', I: '....x.......x...' },
     A: sec('Cm G7/B Cm Fm Eb Bb/D Cm G7', 'C5 - - B4 C5 - - - Eb5 - - - - - . D5 | D5 - - C5 D5 - - - F5 - - - - - . Eb5 | Eb5 - - D5 Eb5 - - - G5 - - - - - . F5 | F5 - - G5 Ab5 - - - C6 - - - Ab5 - - - | Bb5 - - - G5 - - F5 Eb5 - - - G5 - - - | F5 - - - D5 - - Eb5 F5 - - - Bb5 - - - | Eb5 - - - C5 - - - G5 - - F5 Eb5 - - - | D5 - - - B4 - - - G5 - - - F5 - - -'),

@@ -38,12 +38,12 @@ def patches(T, RIM, n, cols, seed, ok, size=(1.3, 3.8)):
 
 
 def off_ways(ways, w): return lambda x, y, r: min((V((x, y)) - p).length for l in ways for p in l) > w + r
-def mound(r, h, seed, cols, n=11, lobes=3, at=(0, 0, 0), tilt=(0, 0), dome=1.0):
-    """a full, jagged cloud of leaves with smaller ones that lean on it. cols: main, light, dark; at: the middle of its underside"""
+def mound(r, h, seed, cols, n=11, lobes=3, at=(0, 0, 0), tilt=(0, 0), dome=1.0, foot=True):
+    """a full, jagged cloud of leaves with smaller ones that lean on it. cols: main, light, dark; at: the middle of its underside; foot: it can be seen from below"""
     q = random.Random(seed); a, b, c = cols
     def lump(r, h, n):
         S = [1 + q.uniform(-.14, .14) for _ in range(n)]; t = q.uniform(0, 60); T = [1 + (v - 1) * .6 for v in S]
-        return loft([R((0, 0, -.16 * h), r * .50, col=c, turn=t), R((0, 0, 0), r * .92, turn=t, shape=S), R((0, 0, .20 * h), r * 1.0, col=a, turn=t + 6, shape=S, zig=.10 * h), R((0, 0, .56 * h * dome), r * .80, col=b, turn=t + 12, shape=T, zig=.09 * h), R((0, 0, .86 * h), r * .42, turn=t + 18), R((0, 0, h), 0)], n, a, flat=True)
+        return loft(([R((0, 0, -.16 * h), r * .50, col=c, turn=t), R((0, 0, 0), r * .92, turn=t, shape=S)] if foot else []) + [R((0, 0, .20 * h if foot else -.05 * h), r * 1.0, col=a, turn=t + 6, shape=S, zig=.10 * h), R((0, 0, .56 * h * dome), r * .80, col=b, turn=t + 12, shape=T, zig=.09 * h), R((0, 0, .86 * h), r * .42, turn=t + 18), R((0, 0, h), 0)], n, a, flat=True, cap0=foot)
     P = [lump(r, h, n)]; t = q.uniform(0, 360)
     for i in range(lobes): w = rad(t + i * 360 / lobes + q.uniform(-22, 22)); k = q.uniform(.46, .62); P.append(lump(r * k, h * q.uniform(.55, .75), max(6, n - 4)).rot(q.uniform(-10, 10), q.uniform(-10, 10), 0).move(cos(w) * r * .74, sin(w) * r * .74, q.uniform(-.12, .22) * h))
     return join(*P).rot(tilt[0], tilt[1], 0).move(at)
@@ -226,18 +226,18 @@ LAMP, LAMP2, LAMP3, FRAME = C('#ffb64d', 'soft'), C('#ff8a3c', 'soft'), C('#ffe2
 def paper(kind):
     """a paper lantern; it hangs from the origin"""
     top = tube([(0, 0, 0), (0, 0, -.16)], .012, 3, FRAME, cap0=False, cap1=False)
-    if kind == 'a': return join(top, loft([R((0, 0, -.14), .20, col=FRAME), R((0, 0, -.24), .22, col=LAMP), R((0, 0, -.44), .39, col=LAMP3), R((0, 0, -.78), .39, col=LAMP), R((0, 0, -.98), .20, col=FRAME), R((0, 0, -1.08), .06)], 7, LAMP, flat=True), spike((0, 0, -1.05), (0, 0, -1.42), .05, 3, col=LAMP2, segs=1))
-    if kind == 'b': return join(top, loft([R((0, 0, -.12), .20, col=FRAME), R((0, 0, -.20), .19, col=LAMP2), R((0, 0, -.42), .28), R((0, 0, -.62), .20, col=LAMP), R((0, 0, -.84), .30, col=LAMP2), R((0, 0, -1.06), .20, col=LAMP), R((0, 0, -1.26), .27, col=FRAME), R((0, 0, -1.38), .10)], 6, LAMP2, flat=True), spike((0, 0, -1.36), (0, 0, -1.8), .04, 3, col=AMB_L, segs=1))
-    if kind == 'c': return join(top, loft([R((0, 0, -.12), .05, col=FRAME), R((0, 0, -.2), .14, col=LAMP), R((0, 0, -.56), .42, col=LAMP3), R((0, 0, -.64), .42, col=LAMP2), R((0, 0, -1.0), .12, col=FRAME), R((0, 0, -1.1), 0)], 5, LAMP, flat=True))
-    return join(top, loft([R((0, 0, -.08), .05, col=FRAME, sq=4), R((0, 0, -.30), .34, sq=4), R((0, 0, -.36), .30, sq=4), R((0, 0, -.37), .22, col=LAMP3, sq=4), R((0, 0, -.82), .18, sq=4), R((0, 0, -.83), .24, col=FRAME, sq=4), R((0, 0, -.90), .20, sq=4)], 4, FRAME, flat=True), *[box((.03, .03, .5), (x, y, -.6), .01, col=FRAME) for x in (-.15, .15) for y in (-.15, .15)])
+    if kind == 'a': return join(top, loft([R((0, 0, -.14), .22, col=FRAME), R((0, 0, -.26), .23, col=LAMP), R((0, 0, -.46), .40, col=LAMP3), R((0, 0, -.80), .39, col=LAMP), R((0, 0, -1.0), .20, col=FRAME), R((0, 0, -1.40), 0)], 6, LAMP, flat=True))
+    if kind == 'b': return join(top, loft([R((0, 0, -.14), .20, col=LAMP2), R((0, 0, -.42), .29), R((0, 0, -.62), .20, col=LAMP), R((0, 0, -.84), .30, col=LAMP2), R((0, 0, -1.06), .20, col=LAMP), R((0, 0, -1.28), .27, col=FRAME), R((0, 0, -1.72), 0)], 5, LAMP2, flat=True))
+    if kind == 'c': return join(top, loft([R((0, 0, -.14), .10, col=LAMP), R((0, 0, -.56), .42, col=LAMP3), R((0, 0, -.64), .42, col=LAMP2), R((0, 0, -1.1), 0, col=FRAME)], 5, LAMP, flat=True, cap0=False))
+    return join(top, loft([R((0, 0, -.08), .05, col=FRAME, sq=4), R((0, 0, -.30), .34, sq=4), R((0, 0, -.36), .24, col=LAMP3, sq=4), R((0, 0, -.82), .19, sq=4), R((0, 0, -.83), .24, col=FRAME, sq=4), R((0, 0, -.92), .16, sq=4)], 4, FRAME, flat=True))
 
 
 def fungi(kind):
     """thin mushrooms that shine blue in the dark"""
-    r = random.Random(ord(kind)); P = []; N = dict(a=6, b=4)[kind]; k = dict(a=1.0, b=.5)[kind]
+    r = random.Random(ord(kind)); P = []; N, k = dict(a=(6, 1.0), b=(4, .5))[kind]
     for i in range(N):
-        a = i * 2.4 + r.uniform(-.3, .3); d = (.12 + .13 * i ** .8) * k * 1.4; h = (1.35 - .16 * i) * k * r.uniform(.8, 1.15); w = .30 * k * r.uniform(.75, 1.2); x, y = cos(a) * d, sin(a) * d; b = (cos(a) * .16 * h, sin(a) * .16 * h)
-        P += [stem(h, .055 * k + .02, ('#6fa8c8', '#4a7a9c', '#2f5a78'), i + 3, 5, b, 1.5, sink=.06).move(x, y, 0), cap(w, w * 1.15, ('#4f9fd0', BLU, C('#8fe6ff', 'soft'), BLU_L, BLU), 7, i + 5, BELL, (-b[1] * 60, b[0] * 60), wave=.06, zig=0).move(x + b[0], y + b[1], h)]
+        a = i * 2.4 + r.uniform(-.3, .3); d = (.12 + .13 * i ** .8) * k * 1.4; h = (1.35 - .16 * i) * k * r.uniform(.8, 1.15); w = .32 * k * r.uniform(.75, 1.2); x, y = cos(a) * d, sin(a) * d; b = (cos(a) * .16 * h, sin(a) * .16 * h); n = 6 if k > .6 and i < 4 else 5; t = r.uniform(0, 60)
+        P += [loft([R((x, y, -.05), .085 * k + .02), R((x + b[0], y + b[1], h + w * .3), .05 * k + .01)], 4, '#5a92b8', cap0=False, cap1=False), loft([R((0, 0, w * .10), w * .3, col=BLU_L, turn=t), R((0, 0, 0), w, col='#7fd4f4', turn=t), R((0, 0, w * .50), w * .72, col=BLU, turn=t + 9), R((0, 0, w * 1.15), 0)], n, BLU, flat=True, cap0=False).rot(-b[1] * 60, b[0] * 60, 0).move(x + b[0], y + b[1], h)]
     return join(*P)
 
 
@@ -338,6 +338,22 @@ def bastion(w, d, h, seed=1, cols=(SAN, SAN_L, SAN_D, S_DARK), turf=None, tiers=
     return join(*P)
 
 
+def hanging(kind):
+    """a vine that hangs over the edge of a wall: the edge is at the origin, the wall behind it at +Y, it hangs 4 m down"""
+    c, f = dict(a=(('#5fae64', '#a4dc84'), MAG), b=(('#4a9a60', '#86c878'), MAG_L), c=(('#5fae64', '#a4dc84'), YEL))[kind]; q = random.Random(ord(kind)); T, F = [], []
+    for j, (x, l) in enumerate(((0, 4.0), (-.62, 2.7), (.55, 1.9))):
+        L = arc([(x * .5, 1.0, .25), (x * .8, .1, .32), (x, -.32, -.2), (x + .18, -.34, -l * .5), (x - .05, -.24, -l)], .55); n = len(L)
+        for i in range(1, n):
+            p = L[i]; w = .40 * (1.15 - .55 * i / n) * q.uniform(.85, 1.2)
+            for g in (-1, 1): d = V((g * w * 1.15, -.16 - .10 * q.random(), -.50 * w)); u = V((g * .18 * w, -.05, .42 * w)); T += [(p, p + d * .55 + u, p + d, i % 2) if g > 0 else (p + d * .55 + u, p, p + d, i % 2), (p, p + d, p + d * .55 - u, i % 2) if g > 0 else (p + d, p, p + d * .55 - u, i % 2)]
+            if (i + j) % 3 == 1:
+                o = p + V((q.uniform(-.1, .1), -.26, .05)); r_ = q.uniform(.24, .34); t = q.uniform(0, 1.2)
+                for k in range(5): a = t + 1.2566 * k; A, B, D = [o + V((cos(a + e) * r_ * m, -z * r_, sin(a + e) * r_ * m)) for e, m, z in ((0, .9, .25), (.63, 1.15, .1), (1.2566, .30, .0))]; F += [(o, A, B, 0), (o, B, D, 0)]
+                F.append((o + V((-.09, -.08, -.06)), o + V((.09, -.08, -.06)), o + V((0, -.09, .10)), 1))
+    return join(_leaf(T, c), _leaf(F, (f, YEL if f != YEL else ORG_)))
+
+
+ORG_ = '#ff8a3c'
 def ruin(kind):
     """a column of the temple: whole, broken, lying"""
     q = random.Random(ord(kind) * 3); FL = [1.05, .90] * 5; IVY = ('#4f8f5c', '#7fb06a')
@@ -404,9 +420,10 @@ OWN = {
     'mossy_a': lambda: mossy('a'), 'mossy_b': lambda: mossy('b'), 'mossy_c': lambda: mossy('c'), 'log_a': lambda: log('a'), 'log_b': lambda: log('b'),
     # 2
     'lantern_a': lambda: paper('a'), 'lantern_b': lambda: paper('b'), 'lantern_c': lambda: paper('c'), 'lantern_d': lambda: paper('d'), 'fungi_a': lambda: fungi('a'), 'fungi_b': lambda: fungi('b'), 'toro': toro,
-    'soft_fern_n': lambda: join(*[frond(1.2 * k, .27, i * 45 + 9, ('#1f5a60', '#2f7a78', '#57a89c'), 7, 1.0, .82) for i, k in enumerate((1, .85, 1.1, .8, 1, .9, 1.1, .85))]), 'grass_n': lambda: blades(13, ['#2f7a78', '#4a9c90'], 7, .55), 'mossy_n': lambda: mossy('a', ('#5f6b8c', SH_L, '#5aa89a', '#3f4668')), 'mossy_nb': lambda: mossy('b', ('#5f6b8c', SH_L, '#5aa89a', '#3f4668')), 'soft_broad_n': lambda: join(*[blade_leaf(.85 * k, .28, i * 72, ('#2f7f80', '#256a70', '#5fb0a4'), 1.0, .8) for i, k in enumerate((1, .8, 1.1, .9, 1))]),
+    'soft_fern_n': lambda: join(*[frond(1.2 * k, .34, i * 51 + 9, ('#1f5a60', '#2f7a78', '#57a89c'), 5, 1.3, 1.0) for i, k in enumerate((1, .85, 1.1, .8, 1, .9, 1.1))]), 'grass_n': lambda: blades(13, ['#2f7a78', '#4a9c90'], 5, .60), 'mossy_n': lambda: mossy('a', ('#5f6b8c', SH_L, '#5aa89a', '#3f4668')), 'mossy_nb': lambda: mossy('b', ('#5f6b8c', SH_L, '#5aa89a', '#3f4668')), 'soft_broad_n': lambda: join(*[blade_leaf(.85 * k, .28, i * 72, ('#2f7f80', '#256a70', '#5fb0a4'), 1.0, .8) for i, k in enumerate((1, .8, 1.1, .9, 1))]),
     # 3
     'tree_bloom_a': lambda: bloom('a'), 'tree_bloom_b': lambda: bloom('b'), 'tree_bloom_c': lambda: bloom('c'), 'ruin_a': lambda: ruin('a'), 'big_ruin_b': lambda: ruin('b'), 'big_ruin_c': lambda: ruin('c'),
+    'soft_vine_a': lambda: hanging('a'), 'soft_vine_b': lambda: hanging('b'), 'soft_vine_c': lambda: hanging('c'),
     'flower_m': lambda: star(11, MAG, YEL, 4, .5), 'flower_y': lambda: star(14, YEL, '#ff8a3c', 4, .45), 'grass_r': lambda: blades(17, ['#6fae5c', '#94c86a'], 7, .55), 'block_r': lambda: boulder((1.1, .95, .75), 19, SAN, SAN_L, SAN_D, 14, .7), 'big_block_s': lambda: join(box((2.3, 1.9, 1.5), (0, 0, .55), .16, (.95, .95), .06, 4, SAN).cut((0, 0, .95), (.10, -.06, 1), SAN_L), box((1.2, 1.1, .8), (1.65, -.7, .25), .1, (.95, .95), .05, 6, SAN_D).rot(0, 0, 20)),
     # 4
     'tree_twig_a': lambda: twig('a'), 'tree_twig_b': lambda: twig('b'), 'tree_twig_c': lambda: twig('c'), 'soft_leaves_a': lambda: leaves('a'), 'soft_leaves_b': lambda: leaves('b'), 'acorn_a': acorn, 'sap_a': lambda: sapling('a'), 'sap_b': lambda: sapling('b'), 'grass_h': lambda: blades(21, ['#c9803f', '#e8a850'], 6, .45),

@@ -53,8 +53,8 @@ MIST = (('#6fae98', '#8ecbab', '#4f8f80'), ('#7fb8a4', '#a0d4b6', '#629c8c'), ('
 def mist_tree(x, y, r_, z, seed, k):
     """a grey-green trunk whose boughs carry clouds of leaves"""
     c = (('#7d9a8a', '#93b09c', '#637f74'), ('#8ba89a', '#a0baa8', '#738f84'), ('#9fb8aa', '#b2c8b6', '#8aa498'))[k]; Q = random.Random(seed); l = (Q.uniform(-5, 5), Q.uniform(-5, 5)); P.add(trunk(x, y, r_, -30, z, seed, c, None, 9, 50, l, 0, rows=4, taper=.55), 'skirt')
-    for i in range(3 - k): b = rad(i * 100 + seed * 47); z1 = z * Q.uniform(.42, .85); L = Q.uniform(9, 15); t = (z1 + 30) / (z + 30); o = V((x + l[0] * t, y + l[1] * t, z1)); e = o + V((sin(b) * L, cos(b) * L, L * .42)); P.add(root([o, o.lerp(e, .5) + V((0, 0, L * .12)), e], [r_ * .38, r_ * .25, r_ * .12], seed + i, c, None, 5), 'skirt'); P.add(mound(Q.uniform(6.5, 9), Q.uniform(6, 8), seed * 3 + i, MIST[k], 9, 1, e - V((0, 0, 2.5))), 'skirt')
-    P.add(mound(Q.uniform(11, 14), Q.uniform(10, 13), seed * 5, MIST[k], 10, 2, (x + l[0], y + l[1], z - 7)), 'skirt')
+    for i in range(3 - k): b = rad(i * 100 + seed * 47); z1 = z * Q.uniform(.42, .85); L = Q.uniform(9, 15); t = (z1 + 30) / (z + 30); o = V((x + l[0] * t, y + l[1] * t, z1)); e = o + V((sin(b) * L, cos(b) * L, L * .42)); P.add(root([o, o.lerp(e, .5) + V((0, 0, L * .12)), e], [r_ * .38, r_ * .25, r_ * .12], seed + i, c, None, 5), 'skirt'); P.add(mound(Q.uniform(6.5, 9), Q.uniform(6, 8), seed * 3 + i, MIST[k], 8, 1, e - V((0, 0, 2.5))), 'skirt')
+    P.add(mound(Q.uniform(11, 14), Q.uniform(10, 13), seed * 5, MIST[k], 10, 1, (x + l[0], y + l[1], z - 7)), 'skirt')
 
 
 FOG = {'a': ('#f4dcc4', '#e6a08c', '#cf8078', '#f0dcc8', '#d8b8a4'), 'b': ('#f2e2c4', '#e8bf84', '#d09c68', '#f0dcc4', '#d8bc9c'), 'c': ('#ece0ea', '#bfaed4', '#9c8cb8', '#e6dcea', '#c4b4cc'), 'd': ('#e2f0dc', '#8fcab4', '#6fae9c', '#dcf0e0', '#a8ccb8')}
@@ -68,7 +68,7 @@ def giant(x, y, h, cr, seed, k, more=1):
 for a, d, h, cr, k, m in ((-96, 66, 25, 11.5, 'a', 2), (-66, 74, 34, 13, 'c', 2), (-118, 80, 30, 12, 'b', 1), (-50, 62, 19, 8, 'b', 1), (63, 66, 24, 10.5, 'a', 2), (72, 92, 40, 14, 'd', 2), (78, 63, 22, 10, 'b', 1), (100, 78, 33, 13, 'c', 2), (122, 66, 24, 10, 'a', 1), (-134, 70, 17, 8, 'd', 1), (-80, 98, 44, 15, 'd', 1), (88, 100, 44, 15, 'a', 1)): giant(*polar(a, d), h, cr, int(a) + 200, k, m)
 for i, (a, d, r_, z, k) in enumerate(((-82, 60, 3.4, 50, 0), (-107, 73, 4.2, 58, 1), (-44, 82, 3.6, 56, 1), (-126, 92, 4.4, 60, 2), (-58, 96, 4.4, 62, 2), (68, 72, 4.0, 58, 1), (90, 66, 3.6, 52, 0), (112, 88, 4.6, 62, 2), (132, 78, 3.4, 52, 1), (228, 82, 3.4, 52, 1), (56, 98, 4.0, 58, 2), (-34, 106, 3.8, 58, 2))): mist_tree(*polar(a, d), r_, z, i + 60, k)
 for i in range(44):                 # low woods that close the view between them
-    a = q.uniform(34, 138) if i % 2 else q.uniform(-138, -38); k = i % 3; d = (57, 68, 82)[k] + q.uniform(-3, 5); w = q.uniform(7, 10) + k * 2.5; P.add(mound(w, w * q.uniform(.75, 1.15) + k * 2, i + 300, MIST[k], 9, 1, (*polar(a, d), q.uniform(-4, -1) + k), (q.uniform(-5, 5), q.uniform(-5, 5))), 'skirt')
+    a = q.uniform(34, 138) if i % 2 else q.uniform(-138, -38); k = i % 3; d = (57, 68, 82)[k] + q.uniform(-3, 5); w = q.uniform(7, 10) + k * 2.5; P.add(mound(w, w * q.uniform(.75, 1.15) + k * 2, i + 300, MIST[k], 9, 1, (*polar(a, d), q.uniform(-4, -1) + k), (q.uniform(-5, 5), q.uniform(-5, 5)), foot=False), 'skirt')
 P.add(skirt(RIM, T.z, [(-.42, .45, .1, .30, '#4f9a78'), (-.62, -.05, .2, .22, '#2f6f5c'), (-1.7, .22, .35, .30, '#7d6249'), (-2.0, -.12, .3, .12, '#4b3a34'), (-3.5, .35, .7, .45, '#94775a'), (-3.9, -.15, .6, .2, '#4b3a34'), (-7.2, .55, 1.1, .55, '#75604f'), (-7.7, -.2, .8, .3, '#43383a'), (-14, .8, 1.6, .7, '#5d6a62'), (-24, 1.4, 2.6, .9, '#557a70'), (-42, 2.4, 4, 1.4, '#5f8f84')], 6), 'skirt')
 def low(i, n): return q.uniform(126, 238) if i < n else q.uniform(-34, 20)
 for i in range(40):                 # roots that hang out of the earth

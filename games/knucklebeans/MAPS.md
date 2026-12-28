@@ -112,6 +112,15 @@ Test: `tools/film.mjs --foe sporeling --do think --view game`, and a fight in a 
 - *Emberworks*: hammers on anvils as drums, low brass, marching 4/4, bellows as breath; the forge works in the rhythm.
 - *Neon Heights*: synth bass, arpeggios, clap and hat, 100-128 bpm; `neon_boss2` is a dance track with exactly 128 bpm (the boss dances to it).
 
+## 8. Choosing a map: the MAP button, the window and the wheel
+- **MAP** (`js/ui/maps.js`, `mapButton`) is directly above PLAY / READY in the lobby and shows the picture and the name of the chosen map. It opens the window (`Maps`): one card per map with a clear picture, dark cards "Coming soon" for the maps in `SOON` (`js/maps/index.js`), **RANDOMIZE** last. Alone or as the leader of a party a click chooses; a guest only looks. The choice is `App.setMap(id)`: it is saved, told to the party (`info.map`), and `App.follow()` loads the map while the lobby stays usable and then moves the lobby there.
+- **Pictures**: `assets/maps/<id>.webp` (800 x 520), taken in the real world of the map: `tools/slot.sh node tools/mappics.mjs <id>`; the camera stands in `VIEW` of that file. Make the picture again when the world of the map has changed.
+- **RANDOMIZE** (`App.spin` -> `App.film`): the leader's machine draws the map and a seed and sends `{ t:'wheel', map, seed }`; everybody in the lobby sees the same film, `WheelFilm` in `js/world/wheel.js`. The bean of the leader rubs its gloves, jumps, hangs on a handle until the wheel gives way, is thrown around and lands next to its friends, who cheer (alone: nobody else is there). The map loads during the film. SKIP goes to the result, once more to the lobby. When the film ends the leader's machine chooses the map like a click would.
+  - The wheel is real physics, calculated before the film begins (`spin(speed)`: angle and pointer 240 times a second, the time of every tick), so that all machines see the same and the sounds are exact. Which field is under the pointer is arranged by colouring the fields after that.
+  - Times are the constants `RUB, GO, HANG, SLAM, FREE, DROP`; the tune `wheel` is written for them (the gallop begins when the wheel gives way), sounds are in `js/audio/show.js`.
+  - Model: `blender/wheel.py` (stage, wheel, emblem `em_<map>` per map, audience), `blender/anim_wheel.py` (clips `wheel_*`). A new map needs its emblem there.
+- **Tests**: `tools/slot.sh node tools/maptest.mjs [--shots dir]` clicks through everything in the real game · `node tools/online.mjs --map tangle --test map` (leader, guest, late guest) · `tools/uitest.mjs` · `tools/slot.sh node tools/wheelshot.mjs --friends 2 --map tangle --from 0 --every .5 --out X.jpg` (contact sheet of the film; `--times 0,.5,w-.1,w1`: w = the moment when it stops).
+
 ---
 # TANGLEWILD (`tangle`)
 **Story**: The King once threw a seed away because it was not straight. It fell into the valley and grew, crooked and happy, for a hundred years. Now it has a queen, and she has decided that nothing will ever be cut again: not trees, not stone, not beans. What stands still for too long is overgrown.

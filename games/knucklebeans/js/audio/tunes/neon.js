@@ -19,7 +19,7 @@ export const INST = {
   ne_ping: [1.5, .6, .28, (S, f) => { S.fm({ dur: 1.5, f, ratio: 2, index: 1.5, end: 0, a: .002, curve: 2.8 }); S.tone({ dur: .4, f: f * 4, vol: .12, a: .001, curve: 3 }); }],
   ne_haze: [1.5, .8, .15, (S, f) => { blow(S, f, .3, 0, (w, s) => { const b = .52 + .16 * Math.sin(T * 10 / 9 * s); let v = 0, g = 1; for (let k = 1; k < 7; k++, g *= b) v += g * Math.sin(k * w); return v; }); S.tone({ dur: L, f: ph(f * 1.007), wave: 'saw', lp: f * 3, vol: .4, a: .3, hold: L }); }, true],
   ne_stab: [.45, .08, .19, (S, f) => { S.tone({ dur: .45, f, wave: 'saw', lp: f * 9, lpTo: f * 2, vol: .6, a: .003, curve: 2 }); S.tone({ dur: .45, f: f * 1.004, wave: 'square', lp: f * 5, lpTo: f * 2, vol: .3, a: .003, curve: 2 }); }],
-  ne_vox: [1.5, .1, .3, (S, f) => { const F = ph(f); S.voice({ dur: L, path: [[0, F], [1, F]], form: [[f * 1.2 + 260, 2.4, 1], [f * 2 + 700, 4, .7], [3100, 5, .2]], rough: 0, breath: .03, a: .018, hold: L }); S.noise({ dur: .02, type: 'hp', f: 5000, vol: .12 }); }, true],
+  ne_vox: [1.5, .1, .27, (S, f) => { const F = ph(f); S.voice({ dur: L, path: [[0, F], [1, F]], form: [[f * 1.2 + 260, 2.4, 1], [f * 2 + 700, 4, .7], [3100, 5, .2]], rough: 0, breath: .03, a: .018, hold: L }); S.noise({ dur: .02, type: 'hp', f: 5000, vol: .12 }); }, true],
 };
 // 0 kick · 1 clap · 2 hat, shut · 3 hat, open · 4 snare · 5 a coin · 6 zap · 7 sweep up into the next part · 8 data ticks · 9 splash with a drop
 export const DRUMS = {
@@ -100,8 +100,8 @@ export const TRACKS = {
   },
   // Redline: no brakes; in B he shifts up, half a step every two bars
   neon_boss3: {
-    bpm: 126, gain: 1.03, key: -5, ins: { bass: 'ne_growl', pad: 'ne_haze', riff: 'ne_arp', lead: 'ne_wave', alt: 'ne_arp' }, crash: '9', turn: { 6: 'x..x..x..x..xxxx', 7: 'x...............' },
-    riff: '0 . . 3 . . 2 . . 3 . . 4 . 3 .', bass: 'R R O R R O R R O R R O R R F O',
+    bpm: 126, gain: 1.11, key: -5, ins: { bass: 'ne_growl', pad: 'ne_haze', riff: 'ne_arp', lead: 'ne_wave', alt: 'ne_arp' }, crash: '9', turn: { 6: 'x..x..x..x..xxxx', 7: 'x...............' },
+    riff: '0 . . 3 . . 2 . . 3 . . 4 . 3 .', bass: 'R . O R . O R . O R . O R . F O',
     beat: { 0: 'x.....x.x.x.....', 4: '....x.......x...', 2: 'x.x.x.x.x.x.x.x.', 3: '..............x.' }, soft: { 2: 'x.o.x.o.x.o.x.o.', 8: '...x..x....x..x.' },
     A: sec('Em Em C D Em Em F B7', 'E5 - . B5 - . F#6 . E6 - - . B5 . . . | G5 - - . E5 . G5 . B5 - - - - - . . | C5 - . G5 - . D6 . C6 - - . G5 . . . | A5 - - . F#5 . A5 . D6 - - - - - . . | E6 - - D6 B5 - G5 - | B5 - - A5 G5 - E5 - | A5 - - G5 F5 - C5 - | D#5 - F#5 - A5 - B5 -'),
     B: sec('Em Em Fm Fm F#m F#m G B7', 'E5 . E5 G5 . E5 B5 . | G5 . G5 B5 . G5 E6 . | F5 . F5 Ab5 . F5 C6 . | Ab5 . Ab5 C6 . Ab5 F6 . | F#5 . F#5 A5 . F#5 C#6 . | A5 . A5 C#6 . A5 F#6 . | G5 - B5 - D6 - - . | D#6 - - - B5 - A5 -', { riff: '0 0 . 0 0 . 2 . 0 0 . 0 0 . 3 .', beat: { 0: 'x...x...x...x...', 4: '....x.......x...', 2: 'xoxoxoxoxoxoxoxo', 8: '..x...x...x...x.' } }),
@@ -110,9 +110,9 @@ export const TRACKS = {
   },
   // The Admin, the Screen: he logs you off, slowly, from very high up; C is the scan
   neon_king1: {
-    bpm: 103, gain: 1.24, key: 4, ins: { bass: 'ne_growl', pad: 'ne_haze', riff: 'ne_ping', lead: 'ne_vox', alt: 'ne_ping' }, crash: '9', turn: { 6: '........x...x.xx', 7: 'x...............' },
+    bpm: 103, gain: 1.16, key: 4, ins: { bass: 'ne_growl', pad: 'ne_haze', riff: 'ne_ping', lead: 'ne_vox', alt: 'ne_ping' }, crash: '9', turn: { 6: '........x...x.xx', 7: 'x...............' },
     riff: '0 . . . 2 . . . 3 . . . 2 . . .', bass: 'R - - - - - . . R - - . F - - .',
-    beat: { 0: 'x.....x.........', 4: '........x.......', 2: 'x.x.x.x.x.x.x.x.', 8: '...x..x....x..x.', 6: '..............x.' }, soft: { 8: 'x.....x.x.....x.', 0: 'x...............' },
+    beat: { 0: 'x.....x.........', 4: '........x.......', 2: 'x.x.x.x.x.x.x.x.', 8: '...x..x....x..x.', 6: '..............x.' }, soft: { 8: 'x.....x.x.....x.', 0: 'x.......x.......' },
     A: sec('C#m A F#m G#7 C#m A D G#7', 'C#6 - - - - - D#6 . G#5 - - - C#5 - - - | A4 - - - C#5 - E5 - | F#5 - - - - - G#5 . C#5 - - - F#4 - - - | C5 - - - D#5 - F#5 - | C#6 - - - - - D#6 . G#5 - - - C#5 - - - | E5 - - - A5 - C#6 - | D6 - - - - - E6 . A5 - - - D5 - - - | G#5 - - - F#5 - D#5 -'),
     B: sec('A B C#m C#m A B G# G#', 'E5 - - - C#5 - A4 - | F#5 - - - D#5 - B4 - | G#5 - - - E5 - C#5 - | G#4 - - - - - - . | A5 - - - E5 - C#5 - | B5 - - - F#5 - D#5 - | C6 - - - G#5 - D#5 - | C5 - D#5 - G#5 - - .', { ins: { lead: 'ne_wave', alt: 'ne_wave' }, riff: '0 . 2 . 3 . 2 . 4 . 3 . 2 . 3 .', beat: { 0: 'x...x...x...x...', 1: '....x.......x...', 2: '..x...x...x...x.', 8: 'x..x..x..x..x..x' } }),
     C: sec('C#m D C#m D C#m D D#dim7 G#7', 'G#5 . G#5 . . . G#5 . | A5 . A5 . . . A5 . | C#6 . C#6 . . . C#6 . | D6 . D6 . . . D6 . | C#6 - G#5 - E5 - C#5 - | D6 - A5 - F#5 - D5 - | D#6 - C6 - A5 - F#5 - | F#5 - D#5 - C5 - G#4 -', { riff: '. . . . . . . . 3 . . . 4 . . .', bass: 'R . R . . . R . R . R . . . R .', beat: { 0: 'x.x...x.x.x...x.', 4: '....x.......x...', 8: 'xxxxxxxxxxxxxxxx' } }),

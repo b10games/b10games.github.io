@@ -34,33 +34,33 @@ TRK = []
 for a0, a1, n in ((OUT + 13.5, BACK - 13.5, 8), (BACK + 13.5, OUT - 13.5 + 360, 15)):
     for i in range(n + 1):
         a = a0 + (a1 - a0) * i / n + (q.uniform(-2, 2) if 0 < i < n else 0); r_ = q.uniform(2.3, 3.3); x, y = polar(a, P.edge(a) + 1.3 + r_ * 1.12); TRK.append((a, x, y, r_))
-        P.add(trunk(x, y, r_, -2, q.uniform(40, 48), len(TRK) + 11, NIGHT, NMOSS, 10, q.uniform(30, 70), (q.uniform(-2, 2), q.uniform(-2, 2)), 4, 1.05, .74, 5, (a + 118, a - 118, a + 62, a - 62)))
+        P.add(trunk(x, y, r_, -2, q.uniform(40, 48), len(TRK) + 11, NIGHT, NMOSS, 10, q.uniform(30, 70), (q.uniform(-2, 2), q.uniform(-2, 2)), 3, 1.05, .74, 4, (a + 118, a - 118, a + 62)))
 def tree(a): return min(TRK, key=lambda t: abs((t[0] - a + 180) % 360 - 180))
 HAZE = ('#33507a', '#406a90', '#284468')
 for i in range(24):
     a = i * 15 + q.uniform(-5, 5); d = q.uniform(64, 90); x, y = polar(a, d); r_ = q.uniform(2.6, 4.4); P.add(trunk(x, y, r_, -34, 46, i + 90, HAZE, None, 8, 40, (q.uniform(-4, 4), q.uniform(-4, 4)), 0, rows=3, taper=.7), 'skirt')
 for i in range(17):                 # their crowns, seen from the other regions
-    a = i * 21.2 + q.uniform(-6, 6); d = q.uniform(56, 82); P.add(mound(q.uniform(13, 18), q.uniform(9, 13), i + 1200, ('#3a7a80', '#4f9896', '#2c6470'), 10, 2, (*polar(a, d), q.uniform(33, 44)), (q.uniform(-6, 6), q.uniform(-6, 6))), 'skirt')
+    a = i * 21.2 + q.uniform(-6, 6); d = q.uniform(56, 82); P.add(mound(q.uniform(13, 18), q.uniform(9, 13), i + 1200, ('#3a7a80', '#4f9896', '#2c6470'), 9, 1, (*polar(a, d), q.uniform(33, 44)), (q.uniform(-6, 6), q.uniform(-6, 6))), 'skirt')
 LV = ('#1f5f62', '#2f7f78', '#154552')
 for i, (a, x, y, r_) in enumerate(TRK):           # leaves far above; open to the north-east, where the light comes from
     for k in range(2):
         b, z = a + q.uniform(-8, 8), q.uniform(25, 38); d = q.uniform(36, 50)
         if abs((b - 39 + 180) % 360 - 180) < 26 and k: continue
-        P.add(mound(q.uniform(6, 9), q.uniform(4.5, 6.5), i * 7 + k, LV, 10, 1 + k, (*polar(b, d), z - 1), (q.uniform(-8, 8), q.uniform(-8, 8)))); P.add(root([(x, y, z - 4), (*polar(b, (d + 52) / 2), z - 1), (*polar(b, d), z + .5)], [r_ * .4, r_ * .26, r_ * .12], i + k, NIGHT, None, 5))
+        P.add(mound(q.uniform(6, 9), q.uniform(4.5, 6.5), i * 7 + k, LV, 9, 1, (*polar(b, d), z - 1), (q.uniform(-8, 8), q.uniform(-8, 8))), 'cliffs'); P.add(root([(x, y, z - 4), (*polar(b, (d + 52) / 2), z - 1), (*polar(b, d), z + .5)], [r_ * .4, r_ * .26, r_ * .12], i + k, NIGHT, None, 5), 'cliffs')
 for x, y, r_ in ((33, -13, 2.0), (-15, -35.5, 1.8), (34.5, 21, 1.9)): P.add(trunk(x, y, r_, T.z(x, y) - .3, 44, int(x) + 200, NIGHT, NMOSS, 9, 60, (q.uniform(-3, 3), q.uniform(-3, 3)), 6, .75, .72, 5)); P.circle(x, y, r_ * 1.28); T.around(x, y, r_ * 1.5, 10, 1.2)
 P.add(skirt(RIM, T.z, [(-.5, .4, .1, .22, SH_D), (-.6, -.1, .2, .2, DK_D), (-4.2, .3, .7, .3, '#33406a'), (-5, -.2, .7, .2, DK_D), (-12, .5, 1.4, .5, '#2c3c64'), (-22, 1.0, 2.2, .8, '#28486a'), (-40, 2, 4, 1.4, '#28506c')], 6), 'skirt')
 for i in range(30): a = q.uniform(0, 360); E = P.edge(a) + 2; l = q.uniform(4, 13); P.add(root([(*polar(a, E), .1), (*polar(a + 1, E + 1.6), -.8), (*polar(a + q.uniform(-2, 3), E + 1.5), -l * .5), (*polar(a + q.uniform(-3, 4), E + 1.1), -l)], [.4, .42, .26, .05], i + 40, NIGHT, NMOSS, 5), 'skirt')
 
 # ------------------------------------------------------------------ huts, bridges and lanterns up there
 HUTS = [(t, z) for t, z in ((tree(-6), 11.5), (tree(-52), 9.5), (tree(-84), 13.5), (tree(-118), 9.0), (tree(62), 12.0), (tree(92), 8.8), (tree(196), 11.0))]; C_ = []
-for i, ((a, x, y, r_), z) in enumerate(HUTS): u = V((-sin(rad(a)), -cos(rad(a)))); c = V((x, y)) + u * (r_ + 1.5); C_.append(V((c.x, c.y, z))); P.add(hut(i + 3, NIGHT, (('#3f8a86', '#58a89a', SH), ('#c9683f', '#ff9a5a', '#8a4040'), ('#7a5f9c', '#a088c0', '#4f3f74'))[i % 3], face=q.uniform(-25, 25)).rot(0, 0, -a).move(c.x, c.y, z))
-for i, j, s in ((0, 1, 1.6), (1, 2, 1.8), (2, 3, 2.0), (4, 5, 1.7)): d = (C_[j] - C_[i]); d.z = 0; d.normalize(); P.add(span(C_[i] + d * 2.7, C_[j] - d * 2.7, s, 1.2, NIGHT))
+for i, ((a, x, y, r_), z) in enumerate(HUTS): u = V((-sin(rad(a)), -cos(rad(a)))); c = V((x, y)) + u * (r_ + 1.5); C_.append(V((c.x, c.y, z))); P.add(hut(i + 3, NIGHT, (('#3f8a86', '#58a89a', SH), ('#c9683f', '#ff9a5a', '#8a4040'), ('#7a5f9c', '#a088c0', '#4f3f74'))[i % 3], face=q.uniform(-25, 25)).rot(0, 0, -a).move(c.x, c.y, z), 'cliffs')
+for i, j, s in ((0, 1, 1.6), (1, 2, 1.8), (2, 3, 2.0), (4, 5, 1.7)): d = (C_[j] - C_[i]); d.z = 0; d.normalize(); P.add(span(C_[i] + d * 2.7, C_[j] - d * 2.7, s, 1.2, NIGHT), 'cliffs')
 def string(a0, z0, a1, z1, sag, gap=3.3, s=(1.1, 1.8)):
-    t0, t1 = tree(a0), tree(a1); A, B = [V((t[1] - sin(rad(t[0])) * t[3], t[2] - cos(rad(t[0])) * t[3], z)) for t, z in ((t0, z0), (t1, z1))]; P.add(rope(A, B, sag, .045, DK_D, 10)); n = max(2, round((B - A).length / gap))
+    t0, t1 = tree(a0), tree(a1); A, B = [V((t[1] - sin(rad(t[0])) * t[3], t[2] - cos(rad(t[0])) * t[3], z)) for t, z in ((t0, z0), (t1, z1))]; P.add(rope(A, B, sag, .045, DK_D, 8), 'ropes'); n = max(2, round((B - A).length / gap))
     for k in range(n): t = (k + .5) / n; p = A.lerp(B, t) - V((0, 0, sag * 4 * t * (1 - t))); P.prop('lantern_' + q.choice('aaabbcd'), p.x, p.y, p.z, q.uniform(0, 360), q.uniform(*s), 1, P.model('lantern_a'), 0)
 for k in ((-72, 13, -8, 14, 2.6), (44, 13, 110, 12, 2.4), (128, 12, 205, 13, 3.0), (214, 12, 268, 13, 2.6), (-104, 15, -34, 14, 2.6), (58, 17, -62, 17, 3.6, 4.2), (84, 18, 232, 18, 3.8, 4.6), (15, 15, 70, 15, 2.2), (-90, 18, 200, 17, 3.2, 4.4)): string(*k)
 for i in range(40):                 # and some on long ropes out of the dark
-    a, d = q.uniform(0, 360), q.uniform(25, 45); x, y = polar(a, d); z = q.uniform(6.5, 13); P.add(rope((x, y, z + q.uniform(12, 18)), (x, y, z), 0, .03, DK_D, 1)); P.prop('lantern_' + q.choice('abbcdd'), x, y, z, q.uniform(0, 360), q.uniform(1.0, 2.1), 1, P.model('lantern_b'), 0)
+    a, d = q.uniform(0, 360), q.uniform(25, 45); x, y = polar(a, d); z = q.uniform(6.5, 13); P.add(rope((x, y, z + q.uniform(12, 18)), (x, y, z), 0, .03, DK_D, 1), 'ropes'); P.prop('lantern_' + q.choice('abbcdd'), x, y, z, q.uniform(0, 360), q.uniform(1.0, 2.1), 1, P.model('lantern_b'), 0)
 
 # ------------------------------------------------------------------ the shrine
 def shrine():
@@ -80,15 +80,15 @@ for a in (BACK, OUT): P.gate(a, gate)
 # ------------------------------------------------------------------ on the ground
 for i in range(34):                 # roots that creep over the floor from the trunks
     a = q.uniform(0, 360); E = P.edge(a); l = q.uniform(4, 8); k = q.uniform(-5, 5)
-    if P.free_way(a, 13) and not one(inside, POOL, *polar(a + k, E - l * .7)): r_ = q.uniform(.34, .55); pts = [polar(a, E + 2), polar(a + k * .2, E - l * .3), polar(a + k, E - l * .7), polar(a + k * 2, E - l)]; P.add(root([(x, y, T.z(x, y) + dz) for (x, y), dz in zip(pts, (.5, .02, -.12, -.5))], [r_ * 1.7, r_, r_ * .7, r_ * .3], i + 700, NIGHT, NMOSS, 6))
+    if P.free_way(a, 13) and not one(inside, POOL, *polar(a + k, E - l * .7)): r_ = q.uniform(.34, .55); pts = [polar(a, E + 2), polar(a + k * .2, E - l * .3), polar(a + k, E - l * .7), polar(a + k * 2, E - l)]; P.add(root([(x, y, T.z(x, y) + dz) for (x, y), dz in zip(pts, (.5, .02, -.12, -.5))], [r_ * 1.7, r_, r_ * .7, r_ * .3], i + 700, NIGHT, NMOSS, 5), 'low')
 def snail():
     """sleeps with its house on its back, and the house is a lantern; it looks to -Y"""
     b, l, d = '#7a78a8', '#a3a0cc', '#55527f'; S_ = [1.0, .94] * 5
-    A = [loft([R((0, 2.9, .10), .12, .10, col=d), R((0, 2.0, .26), .55, .30, col=b), R((0, .8, .42), .92, .52), R((0, -.6, .46), .98, .58), R((0, -1.6, .62), .82, .70, col=l), R((0, -2.35, .95), .74, .78), R((0, -2.85, 1.0), .52, .58), R((0, -3.1, .98), .2, .26)], 10, b, side=(1, 0, 0), flat=True, jit=.02), loft([R((0, 3.0, .02), .2, .05, col=d), R((0, 1.8, .06), 1.15, .10), R((0, -.6, .08), 1.35, .12), R((0, -2.2, .10), .95, .12), R((0, -2.8, .12), .3, .08)], 8, l, side=(1, 0, 0), flat=True)]
+    A = [loft([R((0, 2.9, .10), .12, .10, col=d), R((0, 2.0, .26), .55, .30, col=b), R((0, .8, .42), .92, .52), R((0, -.6, .46), .98, .58), R((0, -1.6, .62), .82, .70, col=l), R((0, -2.35, .95), .74, .78), R((0, -2.85, 1.0), .52, .58), R((0, -3.1, .98), .2, .26)], 10, b, side=(1, 0, 0), jit=.02), loft([R((0, 3.0, .02), .2, .05, col=d), R((0, 1.8, .06), 1.15, .10), R((0, -.6, .08), 1.35, .12), R((0, -2.2, .10), .95, .12), R((0, -2.8, .12), .3, .08)], 8, l, side=(1, 0, 0))]
     for s in (-1, 1): A += [tube([(s * .30, -2.45, 1.5), (s * .46, -2.65, 2.15), (s * .62, -2.75, 2.5)], [.13, .10, .09], 5, l), loft([R((s * .64, -2.76, 2.42), .10), R((s * .66, -2.78, 2.56), .21), R((s * .66, -2.78, 2.72), .19, col=b), R((s * .66, -2.78, 2.84), .05)], 7, l, flat=True), box((.30, .05, .05), (s * .66, -2.985, 2.55), .015, col='#2c2850').rot(0, s * 9, 0, (s * .66, -2.9, 2.55)), tube([(s * .18, -2.95, .82), (s * .30, -3.25, .62)], [.07, .03], 4, l)]
     A.append(box((.42, .05, .05), (0, -3.06, .78), .015, col='#2c2850'))
     c = V((0, .55, 1.95)); n = 12                    # the shell: a wheel of paper with ribs, a spiral on each side
-    A.append(loft([R(c - V((1.02, 0, 0)), .55, col=LAMP2), R(c - V((.86, 0, 0)), 1.25, col=LAMP), R(c - V((.42, 0, 0)), 1.68, col=LAMP3), R(c + V((.42, 0, 0)), 1.68, col=LAMP), R(c + V((.86, 0, 0)), 1.25, col=LAMP2), R(c + V((1.02, 0, 0)), .55)], n, LAMP, side=(0, 1, 0), flat=True))
+    A.append(loft([R(c - V((1.02, 0, 0)), .55, col=LAMP2), R(c - V((.86, 0, 0)), 1.25, col=LAMP), R(c - V((.42, 0, 0)), 1.68, col=LAMP3), R(c + V((.42, 0, 0)), 1.68, col=LAMP), R(c + V((.86, 0, 0)), 1.25, col=LAMP2), R(c + V((1.02, 0, 0)), .55)], n, LAMP, side=(0, 1, 0)))
     for i in range(n): a = rad(i * 30 + 15); u = V((0, cos(a), sin(a))); A.append(tube([c + u * .62 - V((1.06, 0, 0)), c + u * 1.30 - V((.90, 0, 0)), c + u * 1.74 - V((.42, 0, 0)), c + u * 1.74 + V((.42, 0, 0)), c + u * 1.30 + V((.90, 0, 0)), c + u * .62 + V((1.06, 0, 0))], .055, 4, FRAME))
     for s in (-1, 1): A.append(tube([c + V((s * (1.12 - .14 * t / 11), cos(rad(t * 62)) * (.10 + .125 * t), sin(rad(t * 62)) * (.10 + .125 * t))) for t in range(12)], [.10 - .004 * t for t in range(12)], 4, FRAME))
     A += [bunch(((0, 0, .42, .06, .22, .18, 'peach', DOME, .02), (.22, .1, .28, .05, .16, .12, 'coral', DOME, .02))).move(.1, .5, 3.66), cap(.5, .24, ('#4f9fd0', BLU, C('#8fe6ff', 'soft'), BLU_L, BLU), 7, 3, FLAT).move(-.7, 1.6, .9)]; return join(*A)
@@ -114,4 +114,4 @@ g = T.build(); P.add(split(g, (POND,)), 'floor_ice'); P.add(g, 'ground'); P.data
 def mist(co): d = math.hypot(co.x, co.y); return max(smooth((-3 - co.z) / 26) * .9, smooth((d - 56) / 46) * .62), (.075, .22, .33)
 
 
-P.build(T, reach=8, opts={'ground': dict(ao=.55, gain=.95), 'floor_ice': dict(ao=.3), 'skirt': dict(fade=mist, ao=.5)}); P.save('lantern'); export('world_lantern')
+P.build(T, ('scenery', 'cliffs', 'low', 'ropes', 'skirt'), reach=8, opts={'ground': dict(ao=.55, gain=.95), 'floor_ice': dict(ao=.3), 'skirt': dict(fade=mist, ao=.5)}); P.save('lantern'); export('world_lantern')

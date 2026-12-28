@@ -1,6 +1,6 @@
 // Thornroll: looks like a harmless bush, runs a little, stands still a little. Then it rolls through you, turns on the spot and rolls again - and where it rolled, brambles grow: do not step on them.
 const LEN = 6.4, DUST = '#cbb58a', puff = (a, n = 4) => a.fx.puff({ at: a.pt(-.45, 0, .1), n, color: DUST, size: .18, life: .5, up: 1, spread: .5 });
-const bramble = a => { const at = a.pt(-.4), r = .66; a.zone({ at, r, life: 2.6, dps: 9, look: false }); a.fx.decal({ at, r: r * 1.15, kind: 'scorch', color: '#4a1030', color2: '#a8264a', life: 2.6 }); a.fx.spikes({ at, r: .52, n: 4, h: .85, w: .24, color: '#8c1a3e', core: '#fff0c8', life: 2.4, kind: 'wood' }); };
+const bramble = a => { const at = a.pt(-.4), r = .66; a.zone({ at, r, life: 2.6, dps: 6, look: false }); a.fx.decal({ at, r: r * 1.15, kind: 'scorch', color: '#4a1030', color2: '#a8264a', life: 2.6 }); a.fx.spikes({ at, r: .52, n: 4, h: .85, w: .24, color: '#8c1a3e', core: '#fff0c8', life: 2.4, kind: 'wood' }); };
 const roll = next => ({ clip: 'roll', loop: true, fade: 0, dur: .86, armor: true, at: [
   [0, a => { a.once = new Set(); a.dash(LEN, .82); a.sfx('e_roll', { pitch: 1.15 }); a.sfx('tr_rustle', { vol: .7 }); }],
   ...Array.from({ length: 11 }, (_, i) => [.04 + i * .075, a => { a.hurt({ circle: .75 }, 8, { kb: 6, up: 2, once: a.once }); if (i % 2) bramble(a); }])],

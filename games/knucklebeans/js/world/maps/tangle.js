@@ -112,10 +112,10 @@ export default {
       if (/^lantern/.test(name)) return once('lantern', lantern);
       if (name === 'floor_ice') return once('pond', pond);
       if (name === 'ground') return once('l0', () => lit({ see: false }, 0));
-      if (/^(scenery|skirt|toro|fungi|mossy)/.test(name)) return once('l1', () => lit({}, 1));
+      if (/^(scenery|cliffs|low|skirt|toro|mossy)/.test(name)) return once('l1', () => lit({}, 1));
       if (/^(soft|grass)/.test(name)) return once('l2', () => lit({ sway: .13, double: true }, 2));
     }
-    if (r.id === 'thornwater') { if (/^tree_bloom/.test(name)) return once('bloom', bloom); if (/^water/.test(name)) return once('water3', () => water([.86, 1, .97], 't3')); if (name === 'vines') return once('vines', () => mat({ double: true, key: 'vines' })); }
+    if (r.id === 'thornwater') { if (/^tree_bloom/.test(name)) return once('bloom', bloom); if (/^water/.test(name)) return once('water3', () => water([.86, 1, .97], 't3')); }
     if (r.id === 'puffcap' && /^water/.test(name)) return once('water1', () => water([.80, 1, .92], 't1'));
     if (r.id === 'heartwood') { if (name === 'leaves') return once('leaves', leaves); if (name === 'ground') return once('sap0', () => sap({ see: false }, 0)); if (/^(sap|scenery)/.test(name)) return once('sap1', () => sap({}, 1)); }
     if (/^soft_/.test(name)) return once('soft', () => mat({ sway: .13, double: true, key: 'd' })); if (/^(tree_fern|bush_broad|tree_curl)/.test(name)) return once('fern', () => mat({ sway: .03, double: true, key: 'd' }));
@@ -126,7 +126,8 @@ export default {
     if (r.id === 'lantern') {
       data.lamps.forEach((l, i) => { if (i < LAMPS) lamps.value[i].set(c.x + l[0], c.y + l[1], c.z + l[2], l[3]); }); const [x, z, w, d] = data.pond; POND.value.set(c.x + x, c.z + z, w, d); PONDY.value = c.y + data.mirror;
       shafts(L, r, 16, '#8fd0ff', .11, M.sun, [4, 34], 2.6, 50); mist(L, r, 16, '#5fb8c8', .20, [22, 50], .2, 10); flies(L, r, 70, '#e6ff9a', [x, z, w * 2.3, d * 2.2]);
-      for (const m of r.many) if (/^lantern/.test(m.name)) m.castShadow = false; r.mirror.traverse(o => { if (o.isMesh) o.material = once(/^lantern/.test(o.name) ? 'p1' : 'p0', () => below(/^lantern/.test(o.name) ? 1 : 0)); });
+      for (const m of [...r.many, ...r.group.children]) if (/^(lantern|fungi|cliffs|low|ropes|soft)/.test(m.name)) m.castShadow = false;
+      r.mirror.traverse(o => { if (!o.isMesh) return; const l = /^lantern/.test(o.name) ? 1 : 0; o.material = once('p' + l, () => below(l)); if (!l) return; const a = o.instanceMatrix.array, keep = []; for (let k = 0; k < o.count; k++) if (a[k * 16 + 12] < 4) keep.push(k); o.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(keep.flatMap(k => [...a.slice(k * 16, k * 16 + 16)])), 16); o.count = keep.length; });      // only the ones over there can be seen in the pond
     }
     if (r.id === 'thornwater') { spray(L, r, data.falls.map(([x, z]) => [x, 0, z]), '#f4fffb'); shafts(L, r, 12, '#fff3c0', .07, M.sun, [26, 50], 2.6, 40); }
     if (r.id === 'heartwood') { LEAF.value.set(...M.sun).normalize(); heart.value.set(c.x + data.boss[0], c.z + data.boss[1]); shafts(L, r, 14, '#ffc48a', .10, M.sun, [16, 50], 2.6, 46); }

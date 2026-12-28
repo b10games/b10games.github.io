@@ -61,7 +61,7 @@ export const TRACKS = {
   },
   // Dragonbone Ridge: a horn in the red wind, for somebody who was very big
   ember3: {
-    bpm: 88, gain: 1.13, key: -2, ins: { bass: 'em_tuba', pad: 'em_stokers', riff: 'em_tongs', lead: 'em_horn', alt: 'em_low' }, crash: 'X', turn: { T: '........x...x.xx' },
+    bpm: 91, gain: 1.12, key: -2, ins: { bass: 'em_tuba', pad: 'em_stokers', riff: 'em_tongs', lead: 'em_horn', alt: 'em_low' }, crash: 'X', turn: { T: '........x...x.xx' },
     riff: '0 . . 2 . . 3 . . 2 . . 1 . 2 .', bass: 'R - - - - - . . R - - - F - - .',
     beat: { T: 'x.....x.........', U: '..............x.', S: '............o...', O: '........o.......' }, soft: { R: 'x...........o...', W: '....o...o.......' },
     A: sec('Gm Gm Eb F Gm Bb Cm D', 'G4 - - - - - G4 - D5 - - - - - - Eb5 | D5 - - - Bb4 - G4 - | Bb4 - - Bb4 Eb5 - - G5 | F5 - - - C5 - A4 - | G5 - - G5 D6 - - C6 | Bb5 - - - F5 - D5 - | Eb5 - - D5 C5 - Eb5 - | D5 - - - - - . .'),

@@ -8,8 +8,8 @@ export class Engine {
 }
 export class Stage { mount() {} clear() {} update() {} }
 /** the film of the wheel (js/world/wheel.js): only its times */
-export class WheelFilm { constructor(app) { this.app = app; } async load() {} open(o) { this.o = o; this.on = true; this.T = 0; this.won = this.ended = false; } close() { this.on = false; } skip() { this.T = Math.max(this.T, this.T < 11.5 ? 11.5 : 15.1); }
-  update(dt) { if (!this.on) return; this.T += dt; if (this.T >= 11.5 && !this.won) { this.won = true; this.onWin?.(this.o.map); } if (this.T >= 15.5 && !this.ended) { this.ended = true; this.onEnd?.(); } } }
+export class WheelFilm { constructor(app) { this.app = app; } async load() {} open(o) { this.o = o; this.on = true; this.T = 0; this.won = this.ended = false; } close() { this.on = false; } skip() { this.T = Math.max(this.T, this.T < 11.5 ? 11.5 : 15.8); }
+  update(dt) { if (!this.on) return; this.T += dt; if (this.T >= 11.5 && !this.won) { this.won = true; this.onWin?.(this.o.map); } if (this.T >= 16.2 && !this.ended) { this.ended = true; this.onEnd?.(); } } }
 export class Fx { constructor() { return new Proxy(this, { get: (t, k) => k in t ? t[k] : k === 'then' ? undefined : () => nothing('fx'), set: (t, k, v) => (t[k] = v, true) }); } }
 export const audio = new Proxy({}, { get: (t, k) => k === 'then' ? undefined : () => undefined });
 /** answers cards after a moment, like a player. ui.pick(kind, cards) may choose; ui.wait = seconds */

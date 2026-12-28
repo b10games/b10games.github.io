@@ -23,13 +23,13 @@ export default {
     nc_giggle: [.2, S => { for (let k = 0; k < 5; k++) S.tone({ t: k * .075, dur: .055, f: 760 + (k % 2) * 160 - k * 22, to: 620 + (k % 2) * 160, wave: 'tri', vol: .8 - k * .1 }); }, { tonal: true }],
   },
   attacks: {
-    throw: { clip: 'throw', dur: 1.6, range: 11, min: 3.4, cd: 2.2, aim: .5, at: [
+    throw: { clip: 'throw', dur: 1.6, range: 11, min: 3.4, cd: 3, aim: .5, at: [
       [0, a => {
         const d = a.data, f = a.f; if (d.x === undefined) { const p = f.target?.pos || a.pt(6); d.x = p.x; d.z = p.z; } a.to = new V3(d.x, a.ground(d.x, d.z), d.z); const y = f.yaw = Math.atan2(d.x - f.pos.x, d.z - f.pos.z), x = d.x + Math.sin(y) * HOPS, z = d.z + Math.cos(y) * HOPS; a.to2 = new V3(x, a.ground(x, z), z);
         a.warn({ circle: LAND }, .66 + FLY, { at: a.to }); a.warn({ circle: LAND * .85 }, .66 + FLY + HOP, { at: a.to2 }); a.sfx('nc_giggle', { vol: .7 });
       }],
       [.56, a => a.sfx('swing_s', { pitch: .8 })],
-      [.66, a => { a.once = new Set(); a.go = true; const from = a.pt(.5, -.35, 1.25), { to, to2 } = a; fly(a, from, to, FLY, () => { crash(a, to, LAND, 9); fly(a, to.clone().setY(to.y + .15), to2, HOP, () => { crash(a, to2, LAND * .85, 8); a.fx.shards({ at: to2, n: 7, colors: NUT, speed: 4, up: 4, size: .11, life: .7 }); }); }); }]],
+      [.66, a => { a.once = new Set(); a.go = true; const from = a.pt(.5, -.35, 1.25), { to, to2 } = a; fly(a, from, to, FLY, () => { crash(a, to, LAND, 7); fly(a, to.clone().setY(to.y + .15), to2, HOP, () => { crash(a, to2, LAND * .85, 6); a.fx.shards({ at: to2, n: 7, colors: NUT, speed: 4, up: 4, size: .11, life: .7 }); }); }); }]],
       end(a) { if (!a.go) a.warns.forEach(w => w.stop()); } },
     // not an attack: `st` goes back, so that it takes no turn away from the others
     shut: { clip: 'shut', dur: 2.7, armor: true, at: [
@@ -42,7 +42,7 @@ export default {
     if (dist < 2.6 && H.ready(f, 'shut')) { H.attack(f, 'shut'); f.cds.shut += 4 + H.rand() * 3; return; }
     if (d.wait <= 0 && dist > 3.4 && dist < 11 && (H.busy.get(b) || 0) < H.run.tokens) {
       if (Math.abs(H.angle(f)) > .5) { H.face(f, b, 9); return; }
-      d.wait = 2.2 + H.rand() * 2; d.n = (d.n ?? (H.rand() * 2 | 0)) + 1; H.busy.set(b, (H.busy.get(b) || 0) + 1); if (H.rand() < .4) d.side = -d.side; const v = b.vel || f.def, k = d.n % 2 ? .9 : 0; H.attack(f, 'throw', { x: two(b.pos.x + (v.x || 0) * k), z: two(b.pos.z + (v.z || 0) * k) }); return;
+      d.wait = 3 + H.rand() * 2.4; d.n = (d.n ?? (H.rand() * 2 | 0)) + 1; H.busy.set(b, (H.busy.get(b) || 0) + 1); if (H.rand() < .4) d.side = -d.side; const v = b.vel || f.def, k = d.n % 2 ? .9 : 0; H.attack(f, 'throw', { x: two(b.pos.x + (v.x || 0) * k), z: two(b.pos.z + (v.z || 0) * k) }); return;
     }
     if (dist < 4.5) H.flee(f, 1.15); else H.chase(f, { stop: 7.5, keep: 5.5, strafe: d.side * .5 });
   },

@@ -2,6 +2,7 @@
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib'))
 from kb import *
 import kb
+from boss_king_kit import skin
 
 G0, G1, G2, G3 = '#0f302c', '#1b4c40', '#33785a', '#9fd45c'
 CR0, CR1, CR2, CR3, CR4 = '#430a22', '#7c1434', '#b62249', '#e4566f', '#ffc4b4'
@@ -95,12 +96,12 @@ class Q:
     wood, wood2, dash, mask, dark, vine, leaf, leaf2, leaf3, rose, rose2, rose3, rose4 = '#efe4d3', '#cdb9a8', '#6b5557', '#fff8ec', '#2f1c33', '#4a2c48', G0, G1, G2, CR1, CR2, CR3, CR4
     lime, gold, dry = G3, C('#ffc83d', 'gold'), False
 class W:
-    wood, wood2, dash, mask, dark, vine, leaf, leaf2, leaf3, rose, rose2, rose3, rose4 = '#a58f86', '#7d6663', '#4a3438', '#f1e2cc', '#3a2530', '#5a4044', '#4c3a2c', '#7a5a34', '#a87f42', '#5a2a2c', '#8c4636', '#c97a4a', '#e8b878'
-    lime, gold, dry = '#d8a850', C('#d89c3a', 'gold'), True
+    wood, wood2, dash, mask, dark, vine, leaf, leaf2, leaf3, rose, rose2, rose3, rose4 = '#a58f86', '#7d6663', '#4a3438', '#f1e2cc', '#3a2530', '#5a4044', '#46342c', '#6d4f36', '#94703f', '#5a2628', '#8f4034', '#cc7446', '#ecbd7c'
+    lime, gold, dry, glow = '#d8a850', C('#d89c3a', 'gold'), True, C('#ffb52e', 'glow')
 
 ARMS = dict(armL1=((.60, .02, 6.42), (1.10, .08, 5.25)), armL2=((1.10, .08, 5.25), (1.44, -.12, 4.08)), handL=((1.44, -.12, 4.08), (1.52, -.20, 3.62)))
 def body_bones():
-    b = [stick('root', None, (0, 0, 0), 1), stick('hips', 'root', (0, 0, 4.3), .6), stick('spine', 'hips', (0, 0, 4.9), .8), stick('chest', 'spine', (0, 0, 5.7), .9), stick('neck', 'chest', (0, .02, 6.6), .45), stick('head', 'neck', (0, -.02, 7.05), .9), stick('crown', 'head', (0, .05, 7.95), .5), stick('collar', 'chest', (0, .22, 6.35), .5)]
+    b = [stick('root', None, (0, 0, 0), 1), stick('hips', 'root', (0, 0, 4.3), .6), stick('spine', 'hips', (0, 0, 4.9), .8), stick('chest', 'spine', (0, 0, 5.7), .9), stick('neck', 'chest', (0, .02, 6.6), .45), stick('head', 'neck', (0, -.02, 7.05), .9), stick('crown', 'head', (0, .05, 7.95), .5), stick('eyes', 'head', (0, -.45, 7.58), .2), stick('collar', 'chest', (0, .22, 6.35), .5)]
     up = dict(armL1='chest', armL2='armL1', handL='armL2')
     for n, (h, t) in ARMS.items(): b += [(n, up[n], V(h), V(t)), (swap_lr(n), swap_lr(up[n]), V((-h[0], h[1], h[2])), V((-t[0], t[1], t[2])))]
     return b
@@ -120,12 +121,23 @@ def torso(m, S):
             if c.z < z1 or nx is None: k = clamp01((c.z - (z1 - .3)) / .6) if nx else 0; return {a: 1 - k, nx[0]: k} if nx else {a: 1}
         return {'neck': 1}
     r = random.Random(3); t = loft([R((0, .02, 4.05), .46, .36), R((0, 0, 4.42), .56, .43), R((0, -.02, 4.95), .29, .24), R((0, -.04, 5.42), .42, .32), R((0, -.07, 5.95), .60, .40), R((0, 0, 6.34), .66, .33), R((0, .02, 6.58), .36, .23), R((0, .02, 6.76), .165, .16), R((0, 0, 7.12), .15, .15)], 10, S.wood, jit=.015, seed=2)
-    t.paint(S.wood2, lambda c, n: r.random() < .16).paint(S.dash, lambda c, n: r.random() < .08); m.add(t, w)
-    m.add(ring(.345, .055, 10, 4, S.gold, ry=.075).move(0, -.02, 4.92), 'spine')
-    cor = 7 if not S.dry else 5
-    for i in range(cor):        # a bodice of leaves
-        a = (i - (cor - 1) / 2) * (360 / cor if not S.dry else 58) + 0; c = i == cor // 2; k = 1 - .10 * (i % 2)
-        m.add(petal([(0, -.27, 4.86), (0, -.43, 5.36), (0, -.565, 5.86), (0, -.72, 6.18 * (1 if k == 1 else .985))], [.13, .22, .25, 0], S.rose2 if c else S.leaf3, front=(0, 1, 0), back=[S.rose2, S.rose3] * 2 if c else [S.leaf2, S.leaf3, S.leaf3, S.leaf2], tip=S.rose4 if c else S.lime, at=2, zig=.05, cup=.34, t=.05, rib=.03).map(lambda p: V((p.x * 1.22, p.y * .92, p.z))).rot(0, 0, a), 'chest' if S.dry and i % 2 else w)
+    t.paint(S.wood2, lambda c, n: r.random() < .16).paint(S.dash, lambda c, n: r.random() < .08).zigzag((0, 0, 6.50), (0, 0, 1), .5, .05, 11, below=S.rose).zigzag((0, 0, 6.42), (0, 0, 1), .6, .05, 11, below=S.leaf)
+    if S.dry:                   # the hole where her heart sits, golden cracks run away from it
+        t.patch((0, -.5, 5.82), (0, -1, 0), [(.02, .44), (.13, .22), (.33, .26), (.24, .02), (.30, -.20), (.10, -.20), (-.02, -.42), (-.13, -.20), (-.33, -.22), (-.22, .02), (-.30, .24), (-.10, .22)], '#1b0c14', depth=.6)
+        for i, q in enumerate(([(.22, -1, 5.96), (.36, -1, 6.16), (.34, -1, 6.42)], [(-.24, -1, 5.72), (-.40, -1, 5.56), (-.36, -1, 5.30)], [(.0, -1, 5.42), (.09, -1, 5.16), (-.02, -1, 4.92), (.06, -1, 4.62)], [(-.22, -1, 6.02), (-.40, -1, 6.20), (-.30, -1, 6.46)])): m.add(skin(t, q, .085, S.glow, off=.014, seed=i, step=.12), w)
+    m.add(t, w); m.add(ring(.345, .055, 10, 4, S.gold, ry=.075).move(0, -.02, 4.92), 'spine')
+    oval = lambda k: lambda p: V((p.x * k * (.84 if S.dry else 1), p.y * (.92 if S.dry else 1), p.z))
+    for i in range(9):          # the breastplate: dark leaves up to the collar bones, with red tips
+        a = (i - 4) * 40
+        if S.dry and i in (4, 7, 2): continue
+        m.add(petal([(0, -.42, 5.30), (0, -.53, 5.74), (0, -.485, 6.14), (0, -.33, 6.50)], [.10, .23, .20, 0], S.leaf, front=(0, 1, 0), back=[S.leaf, S.leaf2, S.leaf2, S.leaf] if i % 2 else [S.leaf2, S.leaf3, S.leaf3, S.leaf2], tip=S.rose2, at=2, zig=.045, cup=.30, t=.04, rib=.02).rot(0, 0, a).map(oval(1.34)), 'chest')
+    for i in range(7):          # below it a belt of leaves, in front a red one
+        a = (i - 3) * 360 / 7; c = i == 3
+        if S.dry and c: continue
+        m.add(petal([(0, -.27, 4.86), (0, -.41, 5.24), (0, -.52, 5.58), (0, -.60, 5.86 if c else 5.76)], [.13, .22, .21, 0], S.rose2 if c else S.leaf3, front=(0, 1, 0), back=[S.rose2, S.rose3] * 2 if c else [S.leaf2, S.leaf3, S.leaf3, S.leaf2], tip=S.rose4 if c else S.lime, at=2, zig=.05, cup=.34, t=.05, rib=.03).rot(0, 0, a).map(oval(1.2)), w)
+    for i in range(10):         # the neckline: a ruff of small petals that runs into the great collar
+        if S.dry and i % 3 == 1: continue
+        a = i * 36 + 18; m.add(petal([(0, -.20, 6.60), (0, -.37, 6.57), (0, -.55, 6.40 - .03 * (i % 2))], [.09, .15, 0], S.rose3, front=(0, 0, -1), back=S.rose2 if i % 2 else S.rose3, tip=S.rose4, at=1, zig=.03, cup=.3, t=.03, n=3).rot(0, 0, a).map(oval(1.32)), 'chest')
     return w
 
 
@@ -135,11 +147,16 @@ def clamp01(x): return max(0, min(1, x))
 def head(m, S):
     m.add(loft([R((0, .06, 7.0), .15), R((0, .08, 7.2), .28, .28), R((0, .10, 7.55), .38, .38), R((0, .10, 7.86), .33, .36), R((0, .10, 8.05), .14, .18)], 9, S.dark), 'head')
     k = loft([R((0, -.30, 6.97), .05, .05), R((0, -.27, 7.10), .17, .19), R((0, -.18, 7.34), .33, .30), R((0, -.14, 7.62), .39, .33), R((0, -.12, 7.86), .34, .28), R((0, -.10, 8.02), .17, .14)], 12, S.mask, start=0).cut((0, -.16, 0), (0, -1, 0), keep='pos')
-    m.add(k.paint('#e8d3bd' if S.dry else '#f3ddcc', lambda c, n: abs(n.x) > .72), 'head')
+    k.paint('#e8d3bd' if S.dry else '#f3ddcc', lambda c, n: abs(n.x) > .72)
+    if S.dry:                   # a piece of the mask is gone
+        k.patch((.27, -.36, 7.60), (.5, -1, .06), [(-.07, .40), (.10, .30), (.30, .34), (.34, -.02), (.26, -.30), (.10, -.22), (.02, -.44), (-.08, -.20), (-.20, -.14), (-.12, .02), (-.21, .12), (-.10, .20)], S.dark, depth=.6)
+        for i, q in enumerate(([(-.05, -1, 7.98), (-.13, -1, 7.80), (-.08, -1, 7.66)], [(.18, -1, 7.24), (.10, -1, 7.12), (.12, -1, 7.02)], [(-.30, -1, 7.42), (-.24, -1, 7.28), (-.30, -1, 7.16), (-.20, -1, 7.06)])): m.add(skin(k, q, .05, S.glow, off=.012, seed=i + 5, step=.07), 'head')
+    m.add(k, 'head')
     m.add(hull([V(p) for p in ((-.045, -.44, 7.66), (.045, -.44, 7.66), (0, -.505, 7.62), (0, -.575, 7.36), (-.06, -.47, 7.33), (.06, -.47, 7.33), (0, -.47, 7.29))], S.mask), 'head')
     for s in (1, -1):           # slanted eyes in dark paint, a red tear, golden leaves for brows
         e = lambda o, y, c, t=.05: plate([(s * x, z) for x, z in o], t, .012, c).rot(0, 0, s * 20).move((s * .175, y, 7.555))
-        m.add(e([(-.13, -.045), (-.02, .055), (.11, .085), (.21, .15), (.13, -.01), (.0, -.06)], -.432, S.rose), 'head'); m.add(e([(-.095, -.02), (-.01, .025), (.10, .06), (.05, -.012), (-.02, -.035)], -.462, EYE), 'head')
+        (not S.dry or s < 0) and m.add(e([(-.13, -.045), (-.02, .055), (.11, .085), (.21, .15), (.13, -.01), (.0, -.06)], -.432, S.rose), 'head'); m.add(e([(-.095, -.02), (-.01, .025), (.10, .06), (.05, -.012), (-.02, -.035)], -.462, EYE).scale(*((1.25, 1, 1.5) if S.dry and s > 0 else (1, 1, 1)), about=(s * .19, -.462, 7.58)), 'eyes')
+        if S.dry and s > 0: continue
         m.add(plate([(s * x, z) for x, z in ((-.02, .02), (.03, .0), (.02, -.20), (0, -.30), (-.018, -.14))], .04, .008, S.rose2).rot(8, 0, s * 26).move((s * .20, -.425, 7.47)), 'head')
         m.add(spike((s * .05, -.46, 7.70), (s * .50, -.18, 7.98), .055, 4, bend=(0, -.05, .05), segs=3, col=S.gold, full=.9, flat=.6), 'head')
     m.add(plate([(-.10, .012), (-.03, .034), (0, .016), (.03, .034), (.10, .012), (0, -.045)], .05, .01, S.rose2).move((0, -.468, 7.205)), 'head'); m.add(gem(.06, .12, 6, col=C('#c8ff7a', 'glow')).rot(90, 0, 0).move((0, -.46, 7.80)), 'head')
@@ -175,6 +192,7 @@ def arms(m, S, both=True, side_only=None):
     k = [('armL1', *U), ('armL2', *F)]
     p = tube([U[0] + V((-.12, 0, .02)), U[0], U[0].lerp(U[1], .5), U[0].lerp(U[1], .92), F[0].lerp(F[1], .10), F[0].lerp(F[1], .5), F[1]], [.13, .185, .15, .125, .15, .12, .085], 7, S.wood, jit=.01)
     p.paint(S.wood2, lambda c, n: r.random() < .18).paint(S.dash, lambda c, n: r.random() < .09); add(p, along(k, .3))
+    if S.dry: [add(skin(p, q, .06, S.glow, off=.012, seed=9 + i, step=.12), along(k, .3)) for i, q in enumerate(([(.72, -1, 6.1), (.86, -1, 5.86), (.88, -1, 5.62)], [(1.18, -1, 4.96), (1.22, -1, 4.76), (1.32, -1, 4.52)]))]
     pts = [U[0].lerp(U[1], i / 7) if i < 7 else F[0].lerp(F[1], (i - 7) / 8) for i in range(15)]; rr = lambda i: .19 - .006 * i
     add(tube([p + V((sin(i * 1.25) * rr(i), cos(i * 1.25) * rr(i), 0)) for i, p in enumerate(pts)], [.02] + [.04] * 13 + [.0], 3, S.vine), along(k, .3))
     palm = H[0]; d = (H[1] - H[0]).normalized(); add(hull([palm + V(q) for q in ((-.07, -.05, .03), (.07, .05, .03), (-.05, .07, .02), (.05, -.08, .02), (-.03, -.12, -.22), (.05, .0, -.24), (.02, .09, -.20))], S.wood2), 'handL')

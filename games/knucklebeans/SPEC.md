@@ -380,4 +380,4 @@ With 120 ms of delay `online.mjs` reports enemies about 0.9 m apart: that is the
 - Idea for later: harder "Crown" levels after a win (`r.hard` in `director.js` is already there for it).
 
 ## 15. Maps
-The game has several maps; everything in this file is true for all of them, the names of regions, enemies and bosses in it belong to map 1 (`climb`). How a map is made, and what the others are like: `MAPS.md`. The map a player chose is in the save (`map`), in a party the leader's map counts.
+The game has several maps; everything in this file is true for all of them, the names of regions, enemies and bosses in it belong to map 1 (`climb`). How a map is made, and what the others are like: `MAPS.md`. The map a player chose is in the save (`map`), in a party the leader's map counts. The MAP button, the window with the pictures and the film of the wheel: `MAPS.md` 8.

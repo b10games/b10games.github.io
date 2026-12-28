@@ -46,17 +46,17 @@ STONE, STONE2, TURF = (SAN, SAN_L, S3, S4), ('#bfae8c', '#d2c39c', '#8f8060', '#
 def way(a): return min(abs((a - c + 180) % 360 - 180) for c in (BACK, OUT))
 def hang(x, y, u, w, d, h, seed, n=2):
     """vines that hang over the front of a wall"""
-    Q = random.Random(seed); t = V((u.y, -u.x))
-    for j in range(n): o = V((x, y)) + u * (d * .5) + t * w * (Q.uniform(-.42, .42)); l = h * Q.uniform(.35, .9); P.add(vine([(o.x - u.x * 1.2, o.y - u.y * 1.2, h + .7), (o.x + u.x * .35, o.y + u.y * .35, h + .3), (o.x + u.x * .5 + t.x * .4, o.y + u.y * .5 + t.y * .4, h - l * .5), (o.x + u.x * .3, o.y + u.y * .3, h - l)], .13, seed * 5 + j, ('#5fae64', '#a4dc84') if j % 2 else ('#4a9a60', '#86c878'), 11 + int(l * 2.2), 1.05, (MAG, MAG_L, YEL)[(j + seed) % 3], False), 'vines')
+    Q = random.Random(seed); t = V((u.y, -u.x)); a = math.degrees(math.atan2(u.x, -u.y))
+    for j in range(n): o = V((x, y)) + u * (d * .5 + .12) + t * w * ((j + .5) / n - .5 + Q.uniform(-.12, .12)) * .86; s = Q.uniform(.95, 1.35); k = 'soft_vine_' + 'abcab'[(j + seed) % 5]; P.prop(k, o.x, o.y, h + .05, a, s, min(1.5, max(.45, h * Q.uniform(.45, .85) / 4 / s)), P.model(k), 0)
 def tree(x, y, z, h, r_, seed, cols=('#5fa36c', '#93c97f', '#437f5c')):
     Q = random.Random(seed); P.add(root([(x, y, z - .6), (x + Q.uniform(-.8, .8), y + Q.uniform(-.8, .8), z + h * .5), (x + Q.uniform(-1, 1), y + Q.uniform(-1, 1), z + h)], [r_ * .20, r_ * .14, r_ * .10], seed, BARK1, None, 7)); P.add(mound(r_, r_ * 1.05, seed + 5, cols, 11, 3, (x, y, z + h - r_ * .3), (Q.uniform(-6, 6), Q.uniform(-6, 6))))
 
 
 WALLS = ((-44, 11, 7.5, 0), (-29, 8.5, 5.5, 1), (12, 11, 6.5, 1), (28, 13, 10.5, 0), (45, 12, 8.0, 1), (81, 12, 11.0, 1), (97, 13, 8.0, 0), (112, 11, 10.0, 1), (143, 12, 9.0, 1), (158, 9, 5.0, 0), (186, 10, 5.5, 1), (194, 7, 3.6, 0), (222, 9, 5.0, 0), (236, 13, 8.5, 1), (252, 13, 11.5, 0), (268, 13, 8.5, 1), (283, 12, 11.0, 1))
 for i, (a, w, h, rl) in enumerate(WALLS):
-    d = q.uniform(5.2, 6.6); D = P.edge(a) + 1.3 + d * .5; x, y = polar(a, D); u = V((-sin(rad(a)), -cos(rad(a)))); P.add(bastion(w, d, h, i + 3, STONE if i % 2 else STONE2, TURF, 2 if h > 6 else 1, (ROSE, ROSE_L, YEL) if rl else None).rot(0, 0, -a + q.uniform(-4, 4)).move(x, y, -.3)); hang(x, y, u, w, d, h, i + 20, 3 if h > 7 else 2); t = V((u.y, -u.x)); [P.add(mound(q.uniform(1.0, 1.8), q.uniform(1.0, 1.7), i * 7 + j, (('#5fa36c', '#93c97f', '#437f5c'), (MAG_L, '#ffd0e2', MAG))[(i + j) % 5 == 0], 8, 1, (x + u.x * d * .30 + t.x * w * e, y + u.y * d * .30 + t.y * w * e, h - .1))) for j, e in enumerate((-.34, .02, .33)) if q.random() < .75]
+    d = q.uniform(5.2, 6.6); D = P.edge(a) + 1.3 + d * .5; x, y = polar(a, D); u = V((-sin(rad(a)), -cos(rad(a)))); P.add(bastion(w, d, h, i + 3, STONE if i % 2 else STONE2, TURF, 2 if h > 6 else 1, (ROSE, ROSE_L, YEL) if rl else None).rot(0, 0, -a + q.uniform(-4, 4)).move(x, y, -.3)); hang(x, y, u, w, d, h, i + 20, 4 if h > 7 else 3); t = V((u.y, -u.x)); [P.add(mound(q.uniform(1.0, 1.8), q.uniform(1.0, 1.7), i * 7 + j, (('#5fa36c', '#93c97f', '#437f5c'), (MAG_L, '#ffd0e2', MAG))[(i + j) % 5 == 0], 8, 1, (x + u.x * d * .30 + t.x * w * e, y + u.y * d * .30 + t.y * w * e, h - .1))) for j, e in enumerate((-.34, .02, .33)) if q.random() < .75]
     if h > 6:                      # a second row behind it, higher
-        h2 = h + q.uniform(3.5, 6.5); x2, y2 = polar(a + q.uniform(-4, 4), D + 6.2); P.add(bastion(w * .82, 6.4, h2, i + 60, STONE2 if i % 2 else STONE, TURF, 2).rot(0, 0, -a + q.uniform(-7, 7)).move(x2, y2, -.3)); hang(x2, y2, u, w * .8, 6.4, h2, i + 90, 1)
+        h2 = h + q.uniform(3.5, 6.5); x2, y2 = polar(a + q.uniform(-4, 4), D + 6.2); P.add(bastion(w * .82, 6.4, h2, i + 60, STONE2 if i % 2 else STONE, TURF, 2).rot(0, 0, -a + q.uniform(-7, 7)).move(x2, y2, -.3)); hang(x2, y2, u, w * .8, 6.4, h2, i + 90, 2)
         i % 3 or tree(x2, y2, h2, q.uniform(4, 6), q.uniform(4.2, 5.4), i + 700); i % 3 == 1 and tree(x + u.x * -1, y + u.y * -1, h, q.uniform(2.6, 4), q.uniform(2.8, 3.6), i + 800, (MAG_L, '#ffd0e2', MAG) if i % 2 else ('#5fa36c', '#93c97f', '#437f5c'))
     elif i % 2: tree(x - u.x, y - u.y, h, 2.8, 2.8, i + 900)
 for a in FALLS:                   # where the water comes over the wall: a high wall with a stone lip between two pillars
@@ -70,7 +70,7 @@ JUN = (('#5fa06e', '#8fc47f', '#447f62'), ('#79b088', '#a4d09a', '#5c967c'), ('#
 for i in range(40):                 # the forest all around, paler the farther it is
     a = i * 9 + q.uniform(-4, 4); k = i % 3; w_ = abs((a - OUT + 180) % 360 - 180)
     if w_ < 17 or abs((a - BACK + 180) % 360 - 180) < 14: continue
-    d = (62, 74, 90)[k] + q.uniform(-3, 5); r_ = q.uniform(7, 10) + 3 * k; z = q.uniform(-5, 2) + 4 * k; P.add(mound(r_, r_ * q.uniform(.8, 1.15), i + 1300, JUN[k], 9, 2, (*polar(a, d), z), (q.uniform(-6, 6), q.uniform(-6, 6))), 'skirt'); i % 4 or P.add(root([(*polar(a, d), z - 30), (*polar(a, d), z + 1)], [2.2, 1.6], i, ('#7d8a78', '#93a08c', '#66745f'), None, 6), 'skirt')
+    d = (62, 74, 90)[k] + q.uniform(-3, 5); r_ = q.uniform(7, 10) + 3 * k; z = q.uniform(-5, 2) + 4 * k; P.add(mound(r_, r_ * q.uniform(.8, 1.15), i + 1300, JUN[k], 9, 1, (*polar(a, d), z), (q.uniform(-6, 6), q.uniform(-6, 6)), foot=False), 'skirt'); i % 4 or P.add(root([(*polar(a, d), z - 30), (*polar(a, d), z + 1)], [2.2, 1.6], i, ('#7d8a78', '#93a08c', '#66745f'), None, 6), 'skirt')
 P.add(skirt(RIM, T.z, [(-.5, .3, .1, .15, G3), (-.7, -.1, .2, .1, S4), (-3.4, .3, .6, .2, S1), (-3.9, -.3, .5, .1, S4), (-7.5, .4, .9, .3, S3), (-8.1, -.3, .5, .1, S4), (-15, .9, 1.6, .5, '#8f8a6c'), (-24, 1.2, 2.4, .8, '#6f8f78'), (-42, 2, 4, 1.4, '#7fa890')], 6), 'skirt')
 for i in range(24): a = q.uniform(150, 260) if i < 14 else q.uniform(-30, 12); E = P.edge(a) + 1.6; l = q.uniform(3, 10); P.add(vine([(*polar(a, E - .6), .4), (*polar(a + .6, E + .5), 0), (*polar(a + 1, E + .7), -l * .5), (*polar(a + .4, E + .5), -l)], .10, i + 40, IVY, 7 + int(l), .6, MAG if i % 3 == 0 else None), 'skirt')
 
@@ -115,4 +115,4 @@ P.add(T.build(), 'ground'); P.data.update(boss=[bx, -by], entry=[ENTRY.x, -ENTRY
 def mist(co): d = math.hypot(co.x, co.y); return max(smooth((-4 - co.z) / 28) * .88, smooth((d - 60) / 60) * .6), (.80, .92, .82)
 
 
-P.build(T, ('scenery', 'vines', 'cliffs', 'skirt'), reach=8, opts={'ground': dict(ao=.60, gain=.93), 'water': dict(ao=.2), 'skirt': dict(fade=mist, ao=.45)}); P.save('thornwater'); export('world_thornwater')
+P.build(T, ('scenery', 'cliffs', 'skirt'), reach=8, opts={'ground': dict(ao=.60, gain=.93), 'water': dict(ao=.2), 'skirt': dict(fade=mist, ao=.45)}); P.save('thornwater'); export('world_thornwater')
