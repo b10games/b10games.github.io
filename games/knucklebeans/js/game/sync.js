@@ -51,7 +51,7 @@ export class Sync {
   }
   #hits(l, from) {
     const R = this.run, b = R.beans.get(from); if (!b || !Array.isArray(l)) return; let n = 0;
-    for (const e of l) { const f = R.foes.get(e?.[0]), h = e?.[1]; if (!f || f.dead || !h) continue; for (const k of NUM) h[k] = Number.isFinite(h[k]) ? h[k] : 0; if (h.dmg < 0 || h.dmg > 1e7) continue; h.by = from; b.count.dmg += h.dmg; f.flash = Math.max(f.flash, h.dmg > f.max * .02 ? .8 : .3); f.sqv = (f.sqv || 0) + 2; if (n++ < 4 && h.dmg > f.max * .03) R.fx.hit({ at: f.pos.clone().setY(f.pos.y + Math.min(f.h * .6, 2.2)), size: .8, kind: 'steel' }); R.foes.apply(f, h); }
+    for (const e of l) { const f = R.foes.get(e?.[0]), h = e?.[1]; if (!f || f.dead || !h) continue; for (const k of NUM) h[k] = Number.isFinite(h[k]) ? h[k] : 0; if (h.dmg < 0 || h.dmg > 1e7) continue; h.by = from; if (!R.over) b.count.dmg += h.dmg; f.flash = Math.max(f.flash, h.dmg > f.max * .02 ? .8 : .3); f.sqv = (f.sqv || 0) + 2; if (n++ < 4 && h.dmg > f.max * .03) R.fx.hit({ at: f.pos.clone().setY(f.pos.y + Math.min(f.h * .6, 2.2)), size: .8, kind: 'steel' }); R.foes.apply(f, h); }
   }
   #do(S, q) { S.act(q); }
   act(q) {
@@ -87,7 +87,7 @@ export class Sync {
       case 'rv': { const p = R.beans.get(q.b); if (p) R.revive(p, q.k); break; }
       case 'ot': { const p = R.beans.get(q.b); if (p) p.goOut(); break; }
       case 'fz': R.frozen = !!q.on; break;
-      case 'fi': for (const s of q.s || []) { const p = R.beans.get(s[0]); if (p && !p.local) Object.assign(p.count, { kills: s[3], dmg: s[4], lifts: s[5], downs: s[6] }); else if (p) p.count.lifts = Math.max(p.count.lifts, s[5]); } R.bossesDown = Math.max(R.bossesDown, q.d | 0); R.champions = q.m | 0; R.end(!!q.w); break;
+      case 'fi': for (const s of q.s || []) { const p = R.beans.get(s[0]); if (p) Object.assign(p.count, { kills: s[3], dmg: s[4], lifts: Math.max(s[5], p.local ? p.count.lifts : 0), downs: s[6] }); } R.bossesDown = Math.max(R.bossesDown, q.d | 0); R.champions = q.m | 0; R.end(!!q.w); break;
       case 'jn': { const p = R.join(q.p); if (q.k) R.dress(p, q.k); p.pos.set(q.x, R.ground(q.x, q.z), q.z); p.arrive(); R.announce(p.name + ' is here!', { color: p.color, time: 1.4 }); break; }
       case 'lf': { const p = R.beans.get(q.i); if (p && !p.local) { R.announce(p.name + ' left', { color: '#c7cbe8', time: 1.4 }); R.leave(q.i); } break; }
       // bosses

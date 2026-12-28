@@ -30,7 +30,7 @@ export function strike(run, b, shape, o, c) {
     if (shown++ < 9) { const p = f.boss && f.part ? f.partPos(f.part, at) : at.set(f.pos.x - dir.x * f.r * .5, f.pos.y + Math.min(f.h * .6, 2.2), f.pos.z - dir.z * f.r * .5); if (!o.soft) run.fx.hit({ at: p, dir: Math.atan2(dir.x, dir.z), size: (big ? 1.5 : 1) * (.8 + Math.min(1, f.r)), kind: crit ? 'crit' : o.kind || 'steel' }); if (run.showNumbers) run.num(p.setY(f.boss ? p.y + .6 : f.pos.y + f.h + .25), d, crit ? 'crit' : d > f.max * .5 && !f.boss ? 'big' : 'hit'); if (!o.soft && shown < 5) run.fx.shards({ at: p, n: crit ? 7 : 3, colors: f.def.colors, speed: 5, up: 2.5, size: .1, life: .5, dir, spread: .5 }); }
     loud = loud || f; f.hp -= run.host ? 0 : d; if (run.host) run.foes.apply(f, out); else { run.foes.guess(f, out); run.out.hit(f, out); }
   }
-  b.count.dmg += all; if (loud) {
+  if (!run.over) b.count.dmg += all; if (loud) {
     if (!o.soft) { run.sfx(crits ? 'hit_crit' : big ? 'hit_heavy' : h0.x > 1.2 ? 'hit_mid' : 'hit_soft', { at: loud.pos, vol: main ? .9 : .45, pitch: .94 + Math.random() * .12 }); const m = loud.def.sfx?.hurt; if (m && !crits) run.sfx(m, { at: loud.pos, vol: main ? .6 : .3, pitch: .9 + Math.random() * .2 }); }
     if (main) { const st = o.stop ?? .05; b.stop = Math.max(b.stop, st * (crits ? 1.25 : 1)); run.hitCount(list.length); b.fightT = 4; if (sure) b.umem.sure = false; if (big) run.cam.shake(Math.min(.35, .14 + h0.x * .04), .18); }
   }
