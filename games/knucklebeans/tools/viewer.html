@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { assets } from '../js/core/assets.js';
 import { facet, makeEnv, facetUniforms } from '../js/core/facet.js';
 import { MOODS } from '../js/core/palette.js';
+window.KB_DEV = ['tangle', 'court', 'ember', 'neon']; await import('../js/maps/index.js');
 const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.NeutralToneMapping;
 const VIEWS = { front: [0, .12, 1], side: [1, .1, 0], back: [0, .15, -1], q: [.72, .42, .8], qb: [-.75, .5, -.8], top: [0, 1, .02], left: [-1, .1, 0], low: [.5, -.05, .9], game: [.25, .62, -.95] };
 function scene(moodName) {

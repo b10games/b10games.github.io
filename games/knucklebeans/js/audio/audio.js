@@ -62,7 +62,7 @@ export class Sound {
 
   add(map) {
     for (const name in map) {
-      this.sounds[name] = map[name]; this.bank.delete(name);
+      const v = map[name]; this.sounds[name] = Array.isArray(v) ? (S, o) => { S.level = v[0]; Object.assign(S, v[2]); v[1](S, o); } : v; this.bank.delete(name); // [loudness, recipe, { tonal, heavy }] or only a recipe
       if (this.ctx) this.todo.unshift(this.#job(name));
     }
   }

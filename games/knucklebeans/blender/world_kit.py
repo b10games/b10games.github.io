@@ -360,11 +360,21 @@ class Place:
         print('  props', n, 'solids', len(d['solids']))
 
 
+NOGROUND = ('grass', 'flower', 'reed', 'tuft', 'soft')       # small, bend, no shadow on the ground
+
+
+def props(lib, file):
+    """writes a library of props { name: function } to assets/<file>.glb: one object each, standing on z = 0"""
+    for name, fn in lib.items():
+        soft = name.startswith(NOGROUND); g = bmesh.new(); bmesh.ops.create_grid(g, x_segments=1, y_segments=1, size=60); bake({name: fn().bm}, [] if soft else [g], ao=.45 if soft else .62, reach=.3 if soft else 2.2, rays=24)
+    export(file)
+
+
 class Region(Place):
     """What all regions share. ways: directions (degrees from north to the east) of the bridges, 48 m from the middle, with the height of the floor there."""
 
-    def __init__(self, seed, ways, r=46, dents=(), wob=(2.2, 1.0)):
-        super().__init__(); self.q = random.Random(seed); self.seed, self.ways, self.r, self.dents, self.wob, self.models = seed, ways, r, dents, wob, {}; self.dir = {a: V((sin(rad(a)), cos(rad(a)))) for a, _ in ways}
+    def __init__(self, seed, ways, r=46, dents=(), wob=(2.2, 1.0), lib=None):
+        super().__init__(); self.lib = lib or {}; self.q = random.Random(seed); self.seed, self.ways, self.r, self.dents, self.wob, self.models = seed, ways, r, dents, wob, {}; self.dir = {a: V((sin(rad(a)), cos(rad(a)))) for a, _ in ways}
 
     def edge(self, a):
         """how far one can walk in a direction"""
@@ -390,7 +400,7 @@ class Region(Place):
 
     def model(self, name):
         from world_props import LIB
-        return self.models.get(name) or self.models.setdefault(name, LIB[name]())
+        return self.models.get(name) or self.models.setdefault(name, (self.lib.get(name) or LIB[name])())
 
     def stand(self, name, x, y, turn=None, s=1, sy=1, solid=0, sink=0, z=None):
         self.prop(name, x, y, (self.T.z(x, y) if z is None else z) - sink, self.q.uniform(0, 360) if turn is None else turn, s, sy, self.model(name), solid)

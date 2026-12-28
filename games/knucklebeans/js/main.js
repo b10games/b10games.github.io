@@ -48,7 +48,7 @@ class App {
   has(id) { return this.world.has(id) && !!this.casts.get(id)?.done; }
   /** gets everything of a map: its land, its enemies, its bosses. It comes while the player looks at the lobby; asked again it is the same promise */
   need(id, progress) {
-    let c = this.casts.get(id); if (!c) { const M = mapOf(id), only = globalThis.KB_ONLY; this.casts.set(id, c = {}); c.wait = (async () => { await this.audio.tunes?.(M.tunes); for (const f of only || foesOf(M)) await loadFoe(f); for (const b of only || M.bosses) await loadBoss(b); c.done = true; })(); } return Promise.all([this.world.load(id, progress), c.wait]);
+    let c = this.casts.get(id); if (!c) { const M = mapOf(id), only = globalThis.KB_ONLY; this.casts.set(id, c = {}); c.wait = (async () => { await this.audio.tunes?.(M.tunes); for (const [l, load] of [[foesOf(M), loadFoe], [M.bosses, loadBoss]]) for (const i of only || l) { const D = await load(i); if (D?.sounds) this.audio.add(D.sounds); } c.done = true; })(); } return Promise.all([this.world.load(id, progress), c.wait]);
   }
   /** play this map next; only the leader of a party can say so */
   setMap(id) { if (!this.team.leader) return; this.data.map = mapOf(id).id; save.write(); this.team.info(); this.follow(); }

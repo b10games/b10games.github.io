@@ -1,4 +1,4 @@
-// Map 1: up the mountain to the Unfinished King. A map file is only data (SPEC.md 15 says what every field means).
+// Map 1: up the mountain to the Unfinished King. A map file is only data (MAPS.md 2 says what every field means).
 export default {
   id: 'climb', name: 'KING\'S CLIMB', text: 'Up the mountain, to the King who never gets done.', colors: ['#ffc83d', '#c3502c', '#2b2160'],
   props: 'world_props', bounds: [-72, -506, 160, 72], seat: [30, 44, -483], lobby: [-3, 3.5, 66, 5.2],

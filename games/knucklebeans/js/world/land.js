@@ -19,6 +19,9 @@ import { again, later } from '../core/util.js';
 
 const V = THREE.Vector3, breathe = () => new Promise(r => setTimeout(r)), KEEP = new Set(['world_props', 'world_far']);
 
+/** where a bridge begins and ends: 48 m from the middle of both regions */
+const ends = (a, b) => { const d = b.clone().sub(a).setY(0).setLength(48); return { from: [a.x + d.x, a.y, a.z + d.z], to: [b.x - d.x, b.y, b.z - d.z] }; };
+
 export class Land {
   constructor(world, map) {
     this.world = world; this.engine = world.engine; this.map = map; this.files = new Set(); this.done = false; this.group = new THREE.Group(); this.group.name = map.id; this.group.visible = false; world.group.add(this.group);
@@ -34,12 +37,14 @@ export class Land {
     const M = this.map; await Promise.all([this.file('world_props'), this.file(M.props), this.sky.load(), M.code && again(i => import(`./maps/${M.id}.js${later(i)}`)).then(m => { this.code = m.default; })]);
     const K = this.code || {}; await Promise.all((K.files || []).map(f => this.file(f))); await K.load?.(this);
     for (const r of this.regions) { const [d] = await Promise.all([again(i => import(`./${r.id}.js${later(i)}`)), this.file('world_' + r.id)]); await breathe(); build(this, r, d.default); K.build?.(this, r, d.default); progress((r.i + 1) / 5); await breathe(); }
-    const looks = M.regions.map(r => r.deck); this.bridges = M.bridges.map((q, i) => { const b = new Bridge(this.ground, q); b.skin((K.deck || deck)(b, i, looks), looks[i + 1].glow); this.group.add(b.mesh); b.onDone = () => this.flow.map(b.line, 8); return b; });
+    const looks = M.regions.map(r => r.deck); this.bridges = M.bridges.map((q, i) => { const b = new Bridge(this.ground, q.from ? q : { ...q, ...ends(this.regions[i].center, this.regions[i + 1].center) }); b.skin((K.deck || deck)(b, i, looks), looks[i + 1].glow); this.group.add(b.mesh); b.onDone = () => this.flow.map(b.line, 8); return b; });
     await breathe(); this.ground.build(); await breathe(); this.flow = new Flow(this.ground); for (const r of this.regions) for (const p of [r.center, r.entry, r.bossSpot]) p.y = Math.max(this.ground.y(p.x, p.z), r.center.y - 40); K.ready?.(this); this.done = true; progress(1); return this;
   }
   quality(q) { this.sky.q = q; for (const r of this.regions) for (const m of r.many || []) if (m.userData.soft) m.count = Math.round(m.userData.all * [.3, .6, 1, 1][q]); this.code?.quality?.(this, q); }
   update(dt, camera, t) { this.sky.update(dt, camera, t); for (const b of this.bridges) b.update(dt); for (const r of this.regions) if (r.group.visible) for (const m of r.moving) m(dt); this.code?.update?.(this, dt, camera, t); }
   lobby(on) { this.code?.lobby?.(this, on); }
+  /** the far figure stands in the last region until its fight begins: sky.figure.solid = its radius */
+  stand(on) { const r = this.map.sky.figure?.solid, G = this.ground, p = this.throne.pos; if (!r || !!this.stone === on) return; if (on) G.solids.push(this.stone = { x: p.x, z: p.z, r }); else { G.solids.splice(G.solids.indexOf(this.stone), 1); this.stone = null; } G.build([p.x, p.z], r + 8); this.flow.map([p.x, p.z], r + 9); }
   /** this map is not needed any more */
   drop() { this.world.group.remove(this.group); const seen = new Set(); this.group.traverse(o => { if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); } if (o.isInstancedMesh) o.dispose(); }); for (const f of this.files) if (!KEEP.has(f)) assets.drop(f); }
 }

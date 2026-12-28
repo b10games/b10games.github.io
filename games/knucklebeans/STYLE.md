@@ -51,6 +51,8 @@ Regions
 | 3 Glasspeak (dusk) | violet to teal, aurora | `#eaf3ff` `#bcd9f7` | `#4a4f8f` `#2c2f63` | ice `#7fd0ff` | pink `#ff74d8` |
 | 4 The Unfinished Throne (night) | moonlight, stars, clouds below | `#efe9dd` `#cfc6d8` | `#8d86a8` `#3b3a66` | gold `#f5b83d`, navy `#1c2453` | rose `#ff4d8d` |
 
+The colours of the other maps stand in `MAPS.md`.
+
 ## Budgets (triangles)
 Bean 900-1500 · small enemy 400-900 · big enemy 900-2000 · boss 4000-9000 (the King up to 14000) · weapon 250-900, final forms up to 1600 ·
 prop 20-600 · landmark up to 4000 · one region in all (ground + scenery, instances not counted twice) up to 60000.

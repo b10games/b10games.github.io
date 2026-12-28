@@ -22,8 +22,7 @@ export class Sky {
     } }); m.fog = false; m.userData.far = u.wFar.value; return m;
   }
   async load() {
-    const S = this.S, W = this.w, F = n => { let m = null; (S.far && assets.find(S.far, n) || assets.find('world_far', n))?.traverse(o => { if (o.isMesh && !m) m = o; }); return m && plain(m); }; await Promise.all(['world_far', S.far, S.figure?.file].filter(Boolean).map(f => W.file(f)));
-    if (S.figure) this.#figure(S.figure, F); if (S.clouds) this.#clouds(F); if (S.sea) this.#sea(); if (S.stars) this.#stars(); if (S.aurora) this.#aurora(); if (S.air) this.#air(); if (S.birds) this.#birds();
+    const S = this.S, W = this.w, F = n => { let m = null; (S.far && assets.find(S.far, n) || assets.find('world_far', n))?.traverse(o => { if (o.isMesh && !m) m = o; }); return m && plain(m); }; await Promise.all(['world_far', S.far].filter(Boolean).map(f => W.file(f))); if (S.figure && await W.file(S.figure.file).then(() => true, () => console.warn('no figure', S.figure.file))) this.#figure(S.figure, F); if (S.clouds) this.#clouds(F); if (S.sea) this.#sea(); if (S.stars) this.#stars(); if (S.aurora) this.#aurora(); if (S.air) this.#air(); if (S.birds) this.#birds();
     if (S.moon !== undefined) { this.moon = new THREE.Mesh(F('moon'), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true })); this.moon.frustumCulled = false; this.moon.renderOrder = -5; this.g.add(this.moon); }
   }
   /** the last boss as a giant far away: a rig with the clips sleep, eyes, head, stand, and a mesh called *eyes */
@@ -80,7 +79,7 @@ export class Sky {
   setKing(s) { this.state = s; }
   update(dt, camera, goal) {
     const W = this.w, S = this.S, R = W.regions, t = this.t += Math.abs(goal - this.t) > 1.2 ? goal - this.t : (goal - this.t) * Math.min(1, dt * 1.8), i = Math.min(2, Math.floor(t)), f = t - i, mid = this.mid ||= new V(), E = W.engine; mid.copy(R[i].center).lerp(R[i + 1].center, f);
-    if (S.figure) this.#show(S.figure, dt, t, mid);
+    if (this.king) this.#show(S.figure, dt, t, mid);
     // clouds and light of the night
     if (this.sea) { const a = S.sea[i], b = S.sea[i + 1]; this.sea.position.set(mid.x, mid.y - 31, mid.z); this.sea.material.color.setRGB(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f); }
     if (this.clouds) { this.clouds.position.copy(mid); this.clouds.rotation.y = facetUniforms.kbTime.value * .0016; this.cMat.userData.far.set(at(S.clouds, t), mid.y - 40, 40, .3); }

@@ -8,18 +8,18 @@ const tune = (name, level, fn, flags) => def(name, level, fn, { tonal: true, ...
 const big = { heavy: true };
 
 /** a row of notes (midi) */
-const run = (S, notes, step, kind = 'bell', vol = .5, dur = .5, t = 0) => notes.forEach((m, i) => {
+export const run = (S, notes, step, kind = 'bell', vol = .5, dur = .5, t = 0) => notes.forEach((m, i) => {
   const at = t + i * step;
   if (kind === 'bell') S.bell(at, hz(m), vol, dur);
   else if (kind === 'pluck') { S.pluck({ t: at, f: hz(m), dur, vol, bright: .7 }); S.tone({ t: at, dur: dur * .4, f: hz(m), vol: vol * .4 }); }
   else if (kind === 'brass') for (const det of [.995, 1.005]) S.tone({ t: at, dur, f: hz(m) * det, wave: 'saw', vol: vol * .5, a: .02, hold: dur * .4, lp: 900, lpTo: 3200 });
   else S.tone({ t: at, dur, f: hz(m), wave: kind, vol, a: .004 });
 });
-const chord = (S, notes, t, dur, vol) => { for (const m of notes) for (const det of [.996, 1.004]) S.tone({ t, dur, f: hz(m) * det, wave: 'tri', vol: vol * .5, a: .03, hold: dur * .3 }); };
-const boom = (S, t, f, len, vol = 1) => { S.thump({ t, f, to: 45, dur: len, vol, drive: 2 }); S.noise({ t, dur: len * .7, type: 'lp', f: 900, to: 120, vol: vol * .8, q: .7 }); };
-const rumble = (S, t, len, f = 160, vol = .8) => { S.noise({ t, dur: len, type: 'lp', f, to: f * .5, vol, a: len * .2, hold: len * .3 }); S.tone({ t, dur: len, f: 55, to: 42, vib: .08, rate: 11, vol: vol * .6, a: len * .2, hold: len * .3 }); };
-const zap = (S, t, len, vol) => { for (let k = 0, x = t; x < t + len; k++, x += S.rand(.008, .025)) S.noise({ t: x, dur: S.rand(.006, .02), f: S.rand(1500, 7000), q: 2.5, vol: vol * (1 - (x - t) / len * .7) }); };
-const chain = (S, t, n, step, vol) => { for (let k = 0; k < n; k++) { const at = t + k * step * S.rand(.8, 1.2); S.ring(at, S.rand(900, 1700), vol, .07); S.click(at, vol * .6, 4000); } };
+export const chord = (S, notes, t, dur, vol) => { for (const m of notes) for (const det of [.996, 1.004]) S.tone({ t, dur, f: hz(m) * det, wave: 'tri', vol: vol * .5, a: .03, hold: dur * .3 }); };
+export const boom = (S, t, f, len, vol = 1) => { S.thump({ t, f, to: 45, dur: len, vol, drive: 2 }); S.noise({ t, dur: len * .7, type: 'lp', f: 900, to: 120, vol: vol * .8, q: .7 }); };
+export const rumble = (S, t, len, f = 160, vol = .8) => { S.noise({ t, dur: len, type: 'lp', f, to: f * .5, vol, a: len * .2, hold: len * .3 }); S.tone({ t, dur: len, f: 55, to: 42, vib: .08, rate: 11, vol: vol * .6, a: len * .2, hold: len * .3 }); };
+export const zap = (S, t, len, vol) => { for (let k = 0, x = t; x < t + len; k++, x += S.rand(.008, .025)) S.noise({ t: x, dur: S.rand(.006, .02), f: S.rand(1500, 7000), q: 2.5, vol: vol * (1 - (x - t) / len * .7) }); };
+export const chain = (S, t, n, step, vol) => { for (let k = 0; k < n; k++) { const at = t + k * step * S.rand(.8, 1.2); S.ring(at, S.rand(900, 1700), vol, .07); S.click(at, vol * .6, 4000); } };
 
 // ---------- interface ----------
 tune('ui_hover', .18, S => S.tone({ dur: .05, f: hz(88), wave: 'tri' }));

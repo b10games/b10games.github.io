@@ -143,7 +143,7 @@ export class Run {
   bossPhase(b, n) { this.cam.shake(.5, .5); this.sfx('boss_phase', { at: b.pos }); this.fx.ring({ at: b.pos, r: 12, color: b.def.colors?.[0] || '#fff', life: .7, kind: 'dust' }); if (this.host) for (let i = 0; i < this.beans.size; i++) { const a = n * 2 + i * Math.PI * 2 / this.beans.size; this.pickups.drop('heart', b.pos.x + Math.sin(a) * 5, b.pos.z + Math.cos(a) * 5); } }
   bossGone(b) {
     const at = b.pos.clone(), last = b.type === this.map.bosses[3]; b.gone(); this.foes.list.splice(this.foes.list.indexOf(b), 1); this.foes.ids.delete('boss'); this.boss = null; this.film = 0; this.cam.extraTo = 0; this.bossesDown++; for (const q of this.beans.values()) { q.inv = 1; q.count.bosses++; if (q.act === 'out') this.revive(q, .5); else if (q.act === 'down') this.revive(q, .5); else if (q.local) q.heal(q.maxHp * .45); }
-    if (!this.host) return; if (last) { this.director.beaten(); return; } this.pickups.burst(at.setY(at.y + 1.5), 30 + this.region * 40, true); this.pickups.drop('chest', at.x, at.z); this.director.beaten();
+    if (this.world.now !== this.world.regions[this.region].mood) this.world.mood(this.region, 2.5); if (!this.host) return; if (last) { this.director.beaten(); return; } this.pickups.burst(at.setY(at.y + 1.5), 30 + this.region * 40, true); this.pickups.drop('chest', at.x, at.z); this.director.beaten();
   }
   setRage(n) { this.rage = n; this.tell({ t: 'ra', n }); this.raged(n); }
   raged(n) { this.rage = n; if (n === 1) { const [t, s] = this.map.words.rage; this.announce('OVERTIME', { sub: t, color: '#ff5a5a', color2: '#ffb62e' }); this.sfx(s); } if (this.boss) this.boss.haste = 1 + Math.min(.6, .05 * n); }

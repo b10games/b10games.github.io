@@ -204,9 +204,4 @@ LIB = {
     'lamp': lamp, 'block_a': lambda: cut_stone('a'), 'block_b': lambda: cut_stone('b'), 'block_c': lambda: cut_stone('c'), 'tuft_n': lambda: tuft(13, ['#5e6bb0', '#8b93d6'], 6, .5, .7), 'flower_n': lambda: flower(8, C('#ff8cb6', 'soft'), LIT, 3),
     'stone_a': lambda: stone('a'), 'stone_b': lambda: stone('b'), 'stone_c': lambda: stone('c'),
 }
-NOGROUND = ('grass', 'flower', 'reed', 'tuft')
-
-if __name__ == '__main__':
-    for name, fn in LIB.items():
-        soft = name.startswith(NOGROUND); g = bmesh.new(); bmesh.ops.create_grid(g, x_segments=1, y_segments=1, size=60); bake({name: fn().bm}, [] if soft else [g], ao=.45 if soft else .62, reach=.3 if soft else 2.2, rays=24)
-    export('world_props')
+if __name__ == '__main__': props(LIB, 'world_props')

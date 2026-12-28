@@ -39,7 +39,7 @@ export class World {
   }
   show(on) { this.group.visible = on; }
   /** the figure far away: 'sleep' 'eyes' 'head' 'stand' 'gone' */
-  king(state) { this.kingState = state; this.sky.setKing(state); }
+  king(state) { this.kingState = state; this.sky.setKing(state); this.land.stand(state !== 'gone'); }
   quality(q) { this.q = q; for (const e of this.lands.values()) if (e.land.done) e.land.quality(q); }
   // --- what bodies need
   groundY(x, z) { const y = this.ground.y(x, z); return y > -1e8 ? y : this.regions[this.region].center.y - 40; }

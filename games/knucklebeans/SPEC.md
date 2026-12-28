@@ -378,3 +378,6 @@ With 120 ms of delay `online.mjs` reports enemies about 0.9 m apart: that is the
 - Parties were tried between two real browser pages with the PeerJS library and a PeerJS server on the test machine, not with the public PeerJS server. Invitations between friends with accounts have not been tried against the real account service either.
 - If the leader leaves, the run is over for everybody (no change of host).
 - Idea for later: harder "Crown" levels after a win (`r.hard` in `director.js` is already there for it).
+
+## 15. Maps
+The game has several maps; everything in this file is true for all of them, the names of regions, enemies and bosses in it belong to map 1 (`climb`). How a map is made, and what the others are like: `MAPS.md`. The map a player chose is in the save (`map`), in a party the leader's map counts.
