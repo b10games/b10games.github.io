@@ -4,18 +4,18 @@ import { cut, wordSvg, zigzag, rng, P, tone, mix } from './cut.js';
 import { icon } from './symbols.js';
 import { form, children, lines } from './data.js';
 import { title } from './hud.js';
-import { partyRow } from './cards.js';
+import { partyRow, twice } from './cards.js';
 
 const ZIG = (() => { const r = rng(23); return zigzag([0, -40], [0, 1120], 118, 74, r).map((p, i) => [p[0] + (i % 2 ? 0 : -(r() * 40)) + 26, p[1]]); })();       // the crack, in a field 1080 high, around x = 0
 
 export class Evolve {
   constructor(ui) { this.ui = ui; this.stage = h('div.st'); this.top = h('div.etop'); this.foot = h('div.cparty'); this.el = h('div.win.evolve', this.stage, this.top, this.foot); ui.el.append(this.el); }
   show(o = {}) {
-    const ui = this.ui; clearTimeout(this.gone); this.o = o; this.picked = null; this.sel = -1; this.el.className = 'win evolve'; const from = form(ui, o.weapon, o.form || 'base'), opts = children(o.form || 'base').map(k => form(ui, o.weapon, k)); this.opts = opts; if (opts[1]?.f.length > 1) opts[1] = { ...opts[1], c2: mix(opts[1].c2, '#1d1640', .5) };          // two forms of one path: the right one is the darker one
+    const ui = this.ui; clearTimeout(this.gone); this.o = o; this.picked = null; this.tap = null; this.sel = -1; this.el.className = 'win evolve'; const from = form(ui, o.weapon, o.form || 'base'), opts = children(o.form || 'base').map(k => form(ui, o.weapon, k)); this.opts = opts; if (opts[1]?.f.length > 1) opts[1] = { ...opts[1], c2: mix(opts[1].c2, '#1d1640', .5) };          // two forms of one path: the right one is the darker one
     this.halves = opts.map((f, i) => this.#half(f, i)); this.core = h('div.core', ui.mount(h('div.view3d'), { ...from.model, spin: true, zoom: 1.1 }), h('div.cracks', { html: cracks() }), h('b', from.name));
     this.line = h('div.rift', { html: `<svg viewBox="-200 0 400 1080" preserveAspectRatio="xMidYMid slice"><polyline class="r1" points="${P(ZIG)}"/><polyline class="r2" points="${P(ZIG)}"/></svg>` });
     fill(this.stage, h('div.burst', { html: burst(opts) }), this.halves, this.line, this.core, h('div.eflash'));
-    fill(this.top, slab('div.eplate', { c: [0, 0, 70, 62], b: 6, w: 5, planes: 2, drop: 9 }, h('span.chip', { style: { '--k0': '#ffc83d' } }, 'LEVEL ' + (o.level || 10)), h('div.w', { html: wordSvg(o.level === 20 ? 'FINAL FORM' : 'CHOOSE A PATH', { color: '#f6efe2', color2: '#ffc83d', wild: 1.2 }) }), this.tbox = h('div.tbox', icon('clock'), this.time = h('span.time', h('i.f')), this.secs = h('b.secs')))); this.#party(); this.#clock(o.time); ui.raise(this); ui.sfx('evolve_start'); void this.el.offsetWidth; this.el.classList.add('s1');
+    fill(this.top, slab('div.eplate', { c: [0, 0, 70, 62], b: 6, w: 5, planes: 2, drop: 9 }, h('span.chip', { style: { '--k0': '#ffc83d' } }, 'LEVEL ' + (o.level || 10)), h('div.w', { html: wordSvg(o.level === 20 ? 'FINAL FORM' : 'CHOOSE A PATH', { color: '#f6efe2', color2: '#ffc83d', wild: 1.2 }) }), h('p', 'Double-click to choose'), this.tbox = h('div.tbox', icon('clock'), this.time = h('span.time', h('i.f')), this.secs = h('b.secs')))); this.#party(); this.#clock(o.time); ui.raise(this); ui.sfx('evolve_start'); void this.el.offsetWidth; this.el.classList.add('s1');
     this.open = setTimeout(() => { this.el.classList.add('s2'); }, 1050); return new Promise(r => this.done = r);
   }
   set(o = {}) { if (!this.o) return; Object.assign(this.o, o); if (o.party) this.#party(); if ('time' in o) this.#clock(o.time); }
@@ -26,11 +26,11 @@ export class Evolve {
   }
   #hover(i) { if (this.picked != null || this.sel === i) return; this.sel = i; this.el.dataset.sel = i; this.ui.sfx('card_hover'); }
   #party() { fill(this.foot, partyRow(this.o.party)); }
-  #clock(t) { clearInterval(this.t); this.end = t > 0 ? performance.now() + t * 1000 : 0; this.tbox.style.display = this.end ? '' : 'none'; if (!this.end) return; const step = () => { const l = Math.max(0, (this.end - performance.now()) / 1000), s = String(Math.ceil(l)); this.time.firstChild.style.transform = `scaleX(${clamp(l / t)})`; if (this.secs.textContent !== s) { this.secs.textContent = s; this.tbox.classList.toggle('hot', l <= 5); } if (l <= 0) { clearInterval(this.t); if (this.picked == null) this.pick(Math.max(0, this.sel)); } }; this.t = setInterval(step, 100); step(); }
-  key(e) { const n = /^(Digit|Numpad)([12])$/.exec(e.code); if (n) { this.pick(+n[2] - 1); return true; } if (e.code === 'ArrowLeft') { this.#hover(0); return true; } if (e.code === 'ArrowRight') { this.#hover(1); return true; } if (e.code === 'Enter' && this.sel >= 0) { this.pick(this.sel); return true; } return false; }
+  #clock(t) { clearInterval(this.t); this.end = t > 0 ? performance.now() + t * 1000 : 0; this.tbox.style.display = this.end ? '' : 'none'; if (!this.end) return; const step = () => { const l = Math.max(0, (this.end - performance.now()) / 1000), s = String(Math.ceil(l)); this.time.firstChild.style.transform = `scaleX(${clamp(l / t)})`; if (this.secs.textContent !== s) { this.secs.textContent = s; this.tbox.classList.toggle('hot', l <= 5); } if (l <= 0) { clearInterval(this.t); if (this.picked == null) this.pick(Math.max(0, this.sel), true); } }; this.t = setInterval(step, 100); step(); }
+  key(e) { if (e.repeat) return true; const n = /^(Digit|Numpad)([12])$/.exec(e.code); if (n) { this.pick(+n[2] - 1); return true; } if (e.code === 'ArrowLeft') { this.#hover(0); return true; } if (e.code === 'ArrowRight') { this.#hover(1); return true; } if (e.code === 'Enter' && this.sel >= 0) { this.pick(this.sel); return true; } return false; }
   esc() { }
-  pick(i) {
-    if (this.picked != null || !this.opts?.[i]) return; this.picked = i; clearInterval(this.t); clearTimeout(this.open); const f = this.opts[i], q = f.f.length === 1 ? 'Q' : 'R', l = f.lines.find(x => x[0] === q); this.el.dataset.sel = i; this.el.classList.add('s1', 's2', 'done', 'win' + i); this.at = performance.now(); this.ui.sfx('evolve_pick'); setTimeout(() => this.ui.sfx('evolve_done'), 520);
+  pick(i, now) {
+    if (this.picked != null || !this.opts?.[i]) return; if (!now && !twice(this, i)) { this.#hover(i); return; } this.picked = i; clearInterval(this.t); clearTimeout(this.open); const f = this.opts[i], q = f.f.length === 1 ? 'Q' : 'R', l = f.lines.find(x => x[0] === q); this.el.dataset.sel = i; this.el.classList.add('s1', 's2', 'done', 'win' + i); this.at = performance.now(); this.ui.sfx('evolve_pick'); setTimeout(() => this.ui.sfx('evolve_done'), 520);
     this.stage.append(h('div.pay', h('div.w.fitw' + (lines(f.name).length > 1 ? '.two' : ''), { html: title(f.name, { color: tone(f.c1, .35), color2: f.c1, ink: tone(f.c2, -.75), wild: 1.7, depth: 20, bevel: 7 }) }), l && cut(h('div.got', key(q), h('div', h('em', q === 'Q' ? 'SIGNATURE MOVE UNLOCKED' : 'ULTIMATE UNLOCKED'), h('span', l[1]))), { c: [20, 10, 26, 10], b: 6, w: 4, planes: 1, drop: 8 }))); const d = this.done; this.done = null; d?.(f.f);
   }
   async hide() { if (!this.o) return; if (this.picked != null) await sleep(Math.max(0, 2300 - (performance.now() - this.at))); if (!this.o) return; this.ui.shut(this); this.#clean(true); }

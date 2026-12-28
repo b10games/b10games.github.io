@@ -26,13 +26,13 @@ export function strike(run, b, shape, o, c) {
     // push: away from the bean (or towards the middle of the shape)
     dir.set(f.pos.x - O.x, 0, f.pos.z - O.z); if (shape.line !== undefined || shape.arc !== undefined) { const l = dir.length() || 1; dir.divideScalar(l); dir.x += O.sin * .9; dir.z += O.cos * .9; } if (o.pull) dir.negate(); const l = Math.hypot(dir.x, dir.z) || 1, kb = o.pull ? Math.min(o.pull, l * 6) : h.kb * S.kb; dir.x /= l; dir.z /= l;
     const out = { dmg: d, by: b.id, crit, kx: dir.x * kb, kz: dir.z * kb, up: o.up || 0, stun: h.stun, burn: 0, frost: 0, shock: o.shock || 0, weak: o.weak || 0, part: f.boss ? f.part?.id : undefined, bowl: S.bowl ? d * S.bowl : 0, burnX: S.burnX }; if (o.pull) out.pull = 1; out.burn = (o.burn || 0) + (main ? S.burn : 0); out.frost = (o.frost || 0) + (main ? S.frost : 0);
-    all += d; f.flash = Math.max(f.flash, o.soft ? .3 : 1); if (!o.soft) f.sqv = (f.sqv || 0) + (big ? 3.6 : 2.2); const st = o.stop ?? .05; if (st > 0) f.stop = Math.max(f.stop, st * 1.35);
+    all += d; if (c?.kind === 'ult') f.ultAt = run.clock; f.flash = Math.max(f.flash, o.soft ? .3 : 1); if (!o.soft) f.sqv = (f.sqv || 0) + (big ? 3.6 : 2.2); const st = o.stop ?? .05; if (st > 0) f.stop = Math.max(f.stop, st * 1.35);
     if (shown++ < 9) { const p = f.boss && f.part ? f.partPos(f.part, at) : at.set(f.pos.x - dir.x * f.r * .5, f.pos.y + Math.min(f.h * .6, 2.2), f.pos.z - dir.z * f.r * .5); if (!o.soft) run.fx.hit({ at: p, dir: Math.atan2(dir.x, dir.z), size: (big ? 1.5 : 1) * (.8 + Math.min(1, f.r)), kind: crit ? 'crit' : o.kind || 'steel' }); if (run.showNumbers) run.num(p.setY(f.boss ? p.y + .6 : f.pos.y + f.h + .25), d, crit ? 'crit' : d > f.max * .5 && !f.boss ? 'big' : 'hit'); if (!o.soft && shown < 5) run.fx.shards({ at: p, n: crit ? 7 : 3, colors: f.def.colors, speed: 5, up: 2.5, size: .1, life: .5, dir, spread: .5 }); }
     loud = loud || f; f.hp -= run.host ? 0 : d; if (run.host) run.foes.apply(f, out); else { run.foes.guess(f, out); run.out.hit(f, out); }
   }
   if (!run.over) b.count.dmg += all; if (loud) {
     if (!o.soft) { run.sfx(crits ? 'hit_crit' : big ? 'hit_heavy' : h0.x > 1.2 ? 'hit_mid' : 'hit_soft', { at: loud.pos, vol: main ? .9 : .45, pitch: .94 + Math.random() * .12 }); const m = loud.def.sfx?.hurt; if (m && !crits) run.sfx(m, { at: loud.pos, vol: main ? .6 : .3, pitch: .9 + Math.random() * .2 }); }
-    if (main) { const st = o.stop ?? .05; b.stop = Math.max(b.stop, st * (crits ? 1.25 : 1)); run.hitCount(list.length); b.fightT = 4; if (sure) b.umem.sure = false; if (big) run.cam.shake(Math.min(.35, .14 + h0.x * .04), .18); }
+    if (main) { const st = o.stop ?? .05; b.stop = Math.max(b.stop, st * (crits ? 1.25 : 1)); run.hitCount(list.length, c?.kind === 'ult'); b.fightT = 4; if (sure) b.umem.sure = false; if (big) run.cam.shake(Math.min(.35, .14 + h0.x * .04), .18); }
   }
   if (main) { if (F.on?.hit) for (const f of list) call(F.on.hit, c || b.fctx, f, { tag, x: h0.x, combo: c?.combo || 0, crit: crits > 0 }); b.fire('strike', list, { ...o, tag, x: h0.x }, O, shape); for (const f of list) b.fire('hit', f, o); }
   return list;

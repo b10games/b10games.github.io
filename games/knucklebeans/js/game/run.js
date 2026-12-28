@@ -87,8 +87,9 @@ export class Run {
   bossSend(b, name, d) { this.tell({ t: 'bx', n: name, d }); this.bossGot(name, d); }
   bossGot(name, d) { const b = this.boss; if (b) call(b.def.on?.[name], b, d, b.actx); }
   // ---------- feedback for the own bean ----------
-  hitCount(n) { this.combo += n; this.comboT = this.comboMax = 2.6; this.bestCombo = Math.max(this.bestCombo, this.combo); this.#charge(n * .1); }
-  #charge(k) { const b = this.me, U = b.form.ult; if (!U || b.dead) return; const a = b.charge; b.charge = Math.min(1, b.charge + k * b.stats.charge / (U.charge || 40)); if (a < 1 && b.charge >= 1) { this.sfx('ui_ready'); this.fx.ring({ at: b.pos, r: 2.4, color: b.form.colors?.[2] || '#ffd23f', life: .5, kind: 'glow' }); } }
+  hitCount(n, ult) { this.combo += n; this.comboT = this.comboMax = 2.6; this.bestCombo = Math.max(this.bestCombo, this.combo); if (!ult) this.#charge(n * .1); }
+  /** never by the ultimate itself: not while it runs, and not by what it hits afterwards (combat.js marks those: ultAt) */
+  #charge(k) { const b = this.me, U = b.form.ult; if (!U || b.dead || b.move?.kind === 'ult') return; const a = b.charge; b.charge = Math.min(1, b.charge + k * b.stats.charge / (U.charge || 40)); if (a < 1 && b.charge >= 1) { this.sfx('ui_ready'); this.fx.ring({ at: b.pos, r: 2.4, color: b.form.colors?.[2] || '#ffd23f', life: .5, kind: 'glow' }); } }
   perfect(b) { this.fx.ring({ at: b.pos, r: 2.2, color: '#d9ccff', life: .4, kind: 'glow' }); this.fx.ghost(b.model.obj, { color: '#b9a4ff', life: .4 }); this.fx.num({ at: tmp.copy(b.pos).setY(b.pos.y + 2), text: 'PERFECT', kind: 'info' }); this.sfx('time_slow', { at: b.pos, vol: .5 }); this.cam.punch(-1.4); if (!this.net.active) this.slowmo(.35, .28); }
   slowmo(k, s) { this.slow = k; this.slowT = s; }
   beanHurt(b, dmg, yaw, big) { const k = clamp(dmg / b.maxHp * 2.6, .18, 1); this.ui?.hud?.hurt?.(k, yaw === null ? null : angle(this.cam.yaw - yaw)); this.cam.shake(.16 + k * .4, .25); this.sfx(big ? 'hit_heavy' : 'hurt', { at: b.pos }); this.sfx('hurt', { at: b.pos }); this.fx.shards({ at: tmp.copy(b.pos).setY(b.pos.y + .9), n: 6, color: b.model.look.body, speed: 4, up: 3, size: .09, life: .5 }); if (b.hp > 0 && b.hp / b.maxHp < .3) this.sfx('lowhp'); }
@@ -104,7 +105,7 @@ export class Run {
   checkEnd() { if (!this.host || this.over || !this.live) return; for (const b of this.beans.values()) if (!b.dead || !this.net.active && !b.lives) return; this.finish(false); }
   // ---------- enemies fall, levels rise ----------
   /** every machine: shards fly, the ultimate charges */
-  fell(f, by) { this.kills++; this.pickups.burst(f.pos, f.def.xp * (f.champ ? 16 : 1) * (f.small ? .5 : 1), !!f.champ || f.big); this.#charge(by === this.me.id ? (f.champ ? 6 : f.big ? 2 : 1) : .35); }
+  fell(f, by) { this.kills++; this.pickups.burst(f.pos, f.def.xp * (f.champ ? 16 : 1) * (f.small ? .5 : 1), !!f.champ || f.big); if (!(this.clock - f.ultAt < 1.5)) this.#charge(by === this.me.id ? (f.champ ? 6 : f.big ? 2 : 1) : .35); }
   onKill(f, by) { this.fell(f, by); if (f.champ) { this.champions++; if (!this.net.active) this.slowmo(.4, .35); } this.director.loot(f); if (this.kills >= this.mode.first && !this.asked && this.live) { this.asked = true; this.choose({ kind: 'weapon' }); } }
   gain(x) { if (this.over) return; const k = clamp(1 + (this.director.expected - this.level) * .17, .22, 2.2) * [...this.beans.values()].reduce((s, b) => s + b.stats.xp, 0) / this.beans.size; this.xp += x * k; while (this.xp >= xpNeed(this.level) && this.level < 40) { this.xp -= xpNeed(this.level); this.level++; this.tell({ t: 'lv', l: this.level }); this.levelUp(); this.choose(FORM_AT.includes(this.level) ? { kind: 'evolve', level: this.level } : { kind: 'upgrade' }); } }
   levelUp() { for (const b of this.beans.values()) { b.recalc(); if (b.dead) continue; if (b.local) b.heal(b.maxHp * .06); this.fx.pillar({ at: b.pos, r: .8, h: 6, color: '#7ff0cf', life: .6 }); this.fx.ring({ at: b.pos, r: 3.2, color: '#7ff0cf', life: .5, kind: 'glow' }); b.model.sq.kick(4); } this.sfx('levelup'); }
