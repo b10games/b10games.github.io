@@ -23,7 +23,7 @@ export class Settings {
     fill(this.el, h('div.dark'), slab('div.sheet', { c: [38, 16, 44, 14], b: 7, w: 6, planes: 2, drop: 10, z: { y: 104, amp: 20, step: 40, end: -12 } }, h('div.sh', h('h2', 'SETTINGS'), btn('', { icon: 'close', cls: 'sq small', title: 'Close', on: () => this.esc() })), h('div.cols',
       h('div.c', h('h3', icon('screen'), 'PICTURE'), row('Graphics', choice(['LOW', 'MEDIUM', 'HIGH', 'ULTRA'], s.quality ?? 2, set('quality'))), row('Full screen', toggle(full, v => { ui.sfx('ui_click'); try { v ? document.documentElement.requestFullscreen() : document.exitFullscreen(); } catch (e) { /* not allowed here */ } })), row('Screen shake', slider(s.shake ?? 1, 0, 1, quiet('shake'), pc)), row('Damage numbers', toggle(s.numbers ?? true, set('numbers'))), row('Names over beans', toggle(s.names ?? true, set('names'))),
         h('h3', icon('sound'), 'SOUND'), row('Everything', slider(s.master ?? .8, 0, 1, quiet('master'), pc)), row('Music', slider(s.music ?? .7, 0, 1, quiet('music'), pc)), row('Effects', slider(s.sfx ?? 1, 0, 1, quiet('sfx'), pc)),
-        h('h3', icon('mouse'), 'MOUSE'), row('Speed', slider(s.mouse ?? 1, .2, 3, quiet('mouse'), v => v.toFixed(1))), row('Turn up and down around', toggle(s.invert ?? false, set('invert')))),
+        h('h3', icon('mouse'), 'MOUSE'), row('Speed', slider(s.mouse ?? 1, .2, 3, quiet('mouse'), v => v.toFixed(1))), row('Turn up and down around', toggle(s.invert ?? false, set('invert'))), row('Tips while you play', toggle(s.tips ?? true, set('tips')))),
       h('div.c.k', h('h3', icon('fists'), 'KEYS'), keyList(KEYS))))); ui.raise(this);
   }
   esc() { this.ui.sfx('ui_close'); this.ui.shut(this); this.el.replaceChildren(); }

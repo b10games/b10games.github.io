@@ -59,7 +59,7 @@
    act.join(code)                  -> Promise<true | 'There is no party with that code.'>
    act.friends()                   the friends list is being looked at: load it again               act.inviteFriend(name)   act.rename(name)
    act.resume()                    pause is over        act.leaveRun()    act.reroll()    act.note()
-   act.setting(key, value)         keep and use it; keys = those of app.settings
+   act.setting(key, value)         keep and use it; keys = those of app.settings        act.taught()   a lesson of the first runs was learned
    act.tryLook(cat, id)            show it on the bean (id null = back to what is worn)       act.equip(cat, id)    act.buy(cat, id) -> Promise<true | 'Not enough Glints.'>
    act.quit()                      back to the B10GAMES page
 
@@ -91,6 +91,7 @@ import { Evolve } from './evolve.js';
 import { Results } from './results.js';
 import { Settings, Pause, Help } from './menus.js';
 import { Note } from './note.js';
+import { Coach } from './coach.js';
 
 const MENUS = ['lobby', 'locker', 'codex', 'stats'];
 
@@ -100,7 +101,7 @@ export class UI {
     const newest = f => { const v = globalThis.KB_FILES?.[f]; return v ? '?v=' + v : ''; };
     for (const f of ['ui', 'menu', 'run']) if (!document.querySelector(`link[href*="css/${f}.css"]`)) document.head.append(h('link', { rel: 'stylesheet', href: new URL(`../../css/${f}.css`, import.meta.url).href + newest(`css/${f}.css`) }));
     this.el = h('div#ui'); document.body.append(this.el); fit(); addEventListener('resize', fit); loadAtlas(newest);
-    this.hud = new Hud(this); this.top = new Top(this); this.lobby = new Lobby(this); this.locker = new Locker(this); this.codex = new Codex(this); this.stats = new Stats(this);
+    this.hud = new Hud(this); this.coach = new Coach(this); this.top = new Top(this); this.lobby = new Lobby(this); this.locker = new Locker(this); this.codex = new Codex(this); this.stats = new Stats(this);
     this.build = new Build(this); this.cards = new Cards(this); this.evolve = new Evolve(this); this.results = new Results(this);
     this.pause = new Pause(this); this.party = new Party(this); this.settings = new Settings(this); this.help = new Help(this); this.notes = new Note(this); this.loading = new Loading(this);
     this.screens = { loading: this.loading, lobby: this.lobby, locker: this.locker, codex: this.codex, stats: this.stats, run: this.hud };
