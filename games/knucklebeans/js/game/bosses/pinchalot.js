@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { assets } from '../../core/assets.js';
 import { RAD, TAU, angle, clamp, damp, easeOut, lerp, smooth } from '../../core/util.js';
-import { boom, chain, rumble } from '../../audio/sounds.js';
+import { boom, chain, chord, rumble } from '../../audio/sounds.js';
 import { build, dust, follow, hostOf, inStep, mark, r2, seeThrough, spot, surge, surges } from './doodledoom.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, A = new V3(), B = new V3(), C = new V3(), Qa = new Q4(), Qb = new Q4(), M4 = new THREE.Matrix4(), UP = new V3(0, 1, 0), ONE = new V3(1, 1, 1);
@@ -29,6 +29,8 @@ function mode(b, n) {
   for (const k of ORDER) b.parts[k].show = d.house?.n === k;
 }
 const wear = (b, h) => { b.data.house = h; b.bones.shell.add(h.g); };
+/** he has house n on his back, at once (the first one, and in tests) */
+export function dress(b, a, n) { b.data.house?.g.removeFromParent(); b.data.idx = ORDER.indexOf(n); b.mend(n); wear(b, make(a, n)); mode(b, 'home'); }
 /** the house he wears bursts */
 function burst(b, a) {
   const d = b.data, h = d.house; if (!h) return; const K = HOUSE[h.n], at = a.pt(-K.back, 0, K.up); d.house = null; d.idx = ORDER.indexOf(h.n) + 1; h.g.removeFromParent(); mode(b, 'nude'); d.nudeT = 0;
@@ -229,7 +231,7 @@ export default {
   onPhase(b, n, a) { const h = b.data.house; if (a.host && h && ORDER.indexOf(h.n) < n) { a.run.tell({ t: 'bp', p: h.n }); b.break(h.n); } },
   onPartBreak(b, id, a) { if (b.data.house?.n === id) burst(b, a); },
   tick(b, dt, a) {
-    const d = b.data, T = b.run.clock; if (!d.told) { Object.assign(d, { told: {}, surges: [], home: b.pos.clone(), idx: 0, tilt: 0, soft: 1 }); wear(b, make(a, 'ship')); mode(b, 'home'); }
+    const d = b.data, T = b.run.clock; if (!d.told) { Object.assign(d, { told: {}, surges: [], home: b.pos.clone(), tilt: 0, soft: 1 }); dress(b, a, 'ship'); }
     houseTick(b, dt, a); wornTick(b, dt, a); surges(b, dt, a); arrowTick(b, dt); seeThrough(b, !!b.film);
     if (a.host && d.then && !b.dead && !(b.stunT > 0)) { const n = d.then; d.then = null; hostOf(a).attack(b, n[0], n[1]); }
     d.lean = b.move?.def === MOVES.broadside ? d.tilt : damp(d.lean || 0, 0, 9, dt); b.obj.rotation.z = d.lean; if (d.lean) b.obj.position.y += Math.abs(Math.sin(d.lean)) * .35;
@@ -242,7 +244,7 @@ export default {
   gone(b, a) { seeThrough(b, false); drop(b, a); },
 
   intro: { clip: 'intro', dur: 5.4, cam: [[0, { at: [5.2, 2.6, 8.4], look: [0, 1.9, -2], fov: 40 }], [1.05, { at: [3.6, 1.9, 7.4], look: [0, 1.8, -1.2], fov: 38 }], [1.1, { at: [.9, 1.9, 6.4], look: [0, 1.75, 0], fov: 36 }, 'cut'], [2.3, { at: [.5, 1.9, 5.9], look: [.1, 1.8, 0], fov: 36 }], [3.05, { at: [.2, 2.0, 5.7], look: [0, 1.9, 0], fov: 38 }], [3.2, { at: [-1.6, .8, 9.6], look: [0, 2.4, 0], fov: 46 }, 'cut'], [4.3, { at: [-2.6, 1.0, 10.4], look: [0, 3.4, 0], fov: 50 }], [5.4, { at: [0, 5.6, 16], look: [0, 2.6, 0], fov: 50 }]],
-    at: [[.62, a => { a.sfx('pc_creak'); a.shake(.15, .3); dust(a, a.pt(1), 3, 8); }], [1.16, a => a.sfx('pc_pop', { vol: .7, pitch: 1.2 })], [1.58, a => a.sfx('pc_blink')], [2.12, a => a.sfx('pc_blink', { pitch: 1.1 })], [2.40, a => a.sfx('pc_pop', { vol: .6 })], [2.84, a => a.sfx('pc_clonk')], [3.12, a => { a.sfx('pc_pop', { pitch: .8 }); a.sfx('pc_creak', { pitch: .8 }); }], [3.6, a => { a.sfx('pc_fanfare'); a.shake(.5, .5); a.fx.ring({ at: a.pt(), r: 7, color: '#f7ead0', life: .6, kind: 'dust' }); a.fx.puff({ at: a.pt(), n: 18, color: '#f7ead0', size: .8, spread: 4, life: 1 }); }], [3.8, a => a.sfx('pc_ha', { vol: 1.2 })], [4.12, a => a.sfx('pc_clack', { vol: 1.2 })], [4.4, a => a.sfx('pc_hm', { pitch: 1.4 })], [4.84, a => a.sfx('pc_clack', { pitch: 1.3 })]] },
+    at: [[.62, a => { a.sfx('pc_creak'); a.shake(.15, .3); dust(a, a.pt(1), 3, 8); }], [1.16, a => a.sfx('pc_pop', { vol: .7, pitch: 1.2 })], [1.58, a => a.sfx('pc_blink')], [2.12, a => a.sfx('pc_blink', { pitch: 1.1 })], [2.40, a => a.sfx('pc_pop', { vol: .6 })], [2.84, a => a.sfx('pc_clonk')], [3.12, a => { a.sfx('pc_pop', { pitch: .8 }); a.sfx('pc_creak', { pitch: .8 }); }], [3.6, a => { a.sfx('pc_fanfare'); a.shake(.5, .5); a.fx.ring({ at: a.pt(), r: 7, color: '#f7ead0', life: .6, kind: 'dust' }); a.fx.puff({ at: a.pt(), n: 16, color: '#f7ead0', size: .42, spread: 4, up: .6, life: .8 }); }], [3.8, a => a.sfx('pc_ha', { vol: 1.2 })], [4.12, a => a.sfx('pc_clack', { vol: 1.2 })], [4.4, a => a.sfx('pc_hm', { pitch: 1.4 })], [4.84, a => a.sfx('pc_clack', { pitch: 1.3 })]] },
   // beaten and naked. Then something falls down that fits
   outro: { clip: 'die', dur: 5.6, cam: [[0, { at: [3.4, 2.2, 9.4], look: [0, 1.9, 0], fov: 42 }], [1.1, { at: [3.0, 1.6, 7.6], look: [.6, 1.3, 0], fov: 42 }], [2.3, { at: [3.2, 1.8, 7.8], look: [.8, 1.7, 0], fov: 42 }], [3.1, { at: [1.8, 1.7, 8.2], look: [0, 1.9, 0], fov: 42 }], [4.5, { at: [1.0, 1.7, 7.8], look: [0, 2.4, 0], fov: 42 }], [5.6, { at: [.6, 2.4, 8.4], look: [0, 1.8, -3], fov: 42 }]],
     at: [[0, a => { const b = a.f; b.data.then = null; if (b.data.house) burst(b, a); drop(b, a); b.obj.rotation.z = 0; }], [.1, a => a.sfx('pc_oh')], [.55, a => { a.sfx('pc_plump'); a.shake(.6, .35); dust(a, a.pt(), 3.4, 14); }], [.95, a => a.sfx('pc_fall', { pitch: 1.5, vol: .7 })],
@@ -267,16 +269,16 @@ export default {
     pc_love: [.5, S => { S.voice({ dur: .6, path: [[0, 220], [.4, 340], [1, 260]], form: [[520, 6, 1], [1000, 8, .5]], rough: .05, breath: .3, vol: .9, a: .06, hold: .5 }); }],
     pc_steam: [.6, S => { S.noise({ dur: .6, f: 3200, to: 5200, q: 1.2, vol: 1, a: .06, hold: .35 }); S.tone({ dur: .5, f: 900, to: 1700, vib: .04, rate: 24, vol: .25, a: .1 }); }],
     // armour, wood and stone
-    pc_clack: [.6, S => { S.ping(0, 1900, .12, .8); S.ping(.012, 2700, .09, .5); S.knock(0, 520, .8); S.click(0, 3200, .6); }],
-    pc_clonk: [.6, S => { S.ping(0, 1350, .22, .9); S.ping(.01, 2130, .16, .5); S.knock(0, 330, .7); S.ping(.16, 1500, .12, .3); }],
+    pc_clack: [.6, S => { S.ping(0, 1900, .8, .12); S.ping(.012, 2700, .5, .09); S.knock(0, 520, .8); S.click(0, .6, 3200); }],
+    pc_clonk: [.6, S => { S.ping(0, 1350, .9, .22); S.ping(.01, 2130, .5, .16); S.knock(0, 330, .7); S.ping(.16, 1500, .3, .12); }],
     pc_blink: [.4, S => { S.tone({ dur: .05, f: 760, to: 1150, vol: .8, a: .003 }); S.tone({ t: .08, dur: .05, f: 900, to: 1300, vol: .6, a: .003 }); }],
-    pc_step: [.35, S => { S.thump({ f: 130, to: 62, dur: .12, vol: .9 }); S.knock(.02, 230, .5); S.ping(.03, 2300, .05, .18); S.noise({ t: .02, dur: .09, f: 500, to: 260, q: 1.5, vol: .3 }); }],
-    pc_tap: [.3, S => { S.click(0, 1900, .8); S.knock(0, 640, .5); S.click(.05, 2300, .5); }],
+    pc_step: [.35, S => { S.thump({ f: 130, to: 62, dur: .12, vol: .9 }); S.knock(.02, 230, .5); S.ping(.03, 2300, .18, .05); S.noise({ t: .02, dur: .09, f: 500, to: 260, q: 1.5, vol: .3 }); }],
+    pc_tap: [.3, S => { S.click(0, .8, 1900); S.knock(0, 640, .5); S.click(.05, .5, 2300); }],
     pc_paw: [.5, S => { S.noise({ dur: .2, f: 700, to: 320, q: .9, vol: 1, a: .03 }); S.thump({ f: 120, to: 60, dur: .1, vol: .5 }); }],
     pc_creak: [.6, S => { S.voice({ dur: .5, path: [[0, 58], [.5, 84], [1, 66]], form: [[420, 9, 1], [980, 11, .7], [1900, 12, .3]], rough: .75, rate: 13, vol: 1, a: .05, hold: .5 }); S.knock(.42, 300, .4); }],
-    pc_charge: [.8, S => { for (let k = 0; k < 9; k++) { S.thump({ t: k * .062, f: 150, to: 70, dur: .07, vol: .8 }); S.click(k * .062, 1500, .3); } S.whoosh(.02, .6, 300, 1500, 600, .8); }],
-    pc_stab: [.7, S => { S.whoosh(0, .16, 700, 3000, 1600, .9); S.ping(.03, 2600, .1, .35); }],
-    pc_slam: [1, S => { boom(S, 0, 130, .5); S.noise({ dur: .12, f: 1200, to: 300, q: .6, vol: .9 }); S.ping(.01, 900, .16, .3); S.grains({ t: .06, dur: .4, n: 10, lo: 300, hi: 1200, kind: 'stone', vol: .4 }); }, { heavy: true }],
+    pc_charge: [.8, S => { for (let k = 0; k < 9; k++) { S.thump({ t: k * .062, f: 150, to: 70, dur: .07, vol: .8 }); S.click(k * .062, .3, 1500); } S.whoosh(.02, .6, 300, 1500, 600, .8); }],
+    pc_stab: [.7, S => { S.whoosh(0, .16, 700, 3000, 1600, .9); S.ping(.03, 2600, .35, .1); }],
+    pc_slam: [1, S => { boom(S, 0, 130, .5); S.noise({ dur: .12, f: 1200, to: 300, q: .6, vol: .9 }); S.ping(.01, 900, .3, .16); S.grains({ t: .06, dur: .4, n: 10, lo: 300, hi: 1200, kind: 'stone', vol: .4 }); }, { heavy: true }],
     pc_tug: [.4, S => { S.noise({ dur: .14, f: 420, to: 760, q: 2, vol: .8, a: .03 }); S.voice({ dur: .15, path: [[0, 180], [1, 250]], form: [[420, 6, 1], [1200, 8, .4]], rough: .4, vol: .6, a: .02 }); }],
     pc_pop: [.8, S => { S.tone({ dur: .09, f: 240, to: 820, bend: .5, vol: 1, a: .003 }); S.noise({ dur: .03, f: 1600, q: 1, vol: .5 }); S.thump({ f: 200, to: 90, dur: .08, vol: .5 }); }],
     pc_hop: [.6, S => { S.tone({ dur: .24, f: 180, to: 620, bend: .7, vib: .06, rate: 18, vol: .9, a: .006 }); }],
@@ -294,19 +296,19 @@ export default {
     pc_gun: [1, S => { boom(S, 0, 190, .45); S.noise({ dur: .16, f: 2200, to: 380, q: .5, vol: 1 }); S.whoosh(.05, .4, 900, 500, 260, .4); }, { heavy: true }],
     pc_land: [.8, S => { boom(S, 0, 140, .35); S.noise({ dur: .14, f: 900, to: 260, q: .7, vol: .8 }); S.grains({ t: .03, dur: .3, n: 6, lo: 260, hi: 900, kind: 'stone', vol: .4 }); }, { heavy: true }],
     // the tower
-    pc_twang: [.6, S => { for (let k = 0; k < 6; k++) { const t = k * .035; S.pluck(t, 190 + 23 * k, .22, .7); S.whoosh(t + .02, .26, 900, 3400, 2200, .28); } }],
+    pc_twang: [.6, S => { for (let k = 0; k < 6; k++) { const t = k * .035; S.pluck({ t: t, f: 190 + 23 * k, dur: .22, vol: .7 }); S.whoosh(t + .02, .26, 900, 3400, 2200, .28); } }],
     pc_rain: [.8, S => { for (let k = 0; k < 12; k++) { const t = S.rand(0, .16); S.knock(t, S.rand(260, 620), .55); S.noise({ t, dur: .04, f: S.rand(900, 2200), q: 1, vol: .4 }); } S.thump({ f: 150, to: 70, dur: .14, vol: .7 }); }],
-    pc_ratchet: [.5, S => { for (const t of [0, .05]) { S.knock(t, 420, .8); S.ping(t, 1700, .05, .4); } chain(S, .02, .16, .4); }],
-    pc_bridge: [1, S => { boom(S, 0, 110, .7); S.noise({ dur: .14, f: 1000, to: 260, q: .5, vol: 1 }); for (const [t, f] of [[0, 170], [.05, 230], [.13, 150]]) S.knock(t, f, 1); chain(S, .1, .5, .4); }, { heavy: true }],
-    pc_spin: [.8, S => { S.noise({ dur: 3.3, f: 300, to: 700, q: 1.4, vol: .8, a: .4, hold: 2.3 }); S.tone({ dur: 3.3, f: 60, to: 120, wave: 'saw', vib: .3, rate: 7.5, lp: 420, vol: .6, a: .4, hold: 2.3 }); for (let k = 0; k < 24; k++) S.click(.3 + k * .12, 900 + 80 * (k % 3), .22); }],
+    pc_ratchet: [.5, S => { for (const t of [0, .05]) { S.knock(t, 420, .8); S.ping(t, 1700, .4, .05); } chain(S, .02, 3, .04, .4); }],
+    pc_bridge: [1, S => { boom(S, 0, 110, .7); S.noise({ dur: .14, f: 1000, to: 260, q: .5, vol: 1 }); for (const [t, f] of [[0, 170], [.05, 230], [.13, 150]]) S.knock(t, f, 1); chain(S, .1, 8, .05, .4); }, { heavy: true }],
+    pc_spin: [.8, S => { S.noise({ dur: 3.3, f: 300, to: 700, q: 1.4, vol: .8, a: .4, hold: 2.3 }); S.tone({ dur: 3.3, f: 60, to: 120, wave: 'saw', vib: .3, rate: 7.5, lp: 420, vol: .6, a: .4, hold: 2.3 }); for (let k = 0; k < 24; k++) S.click(.3 + k * .12, .22, 900 + 80 * (k % 3)); }],
     // the chest
-    pc_coin: [.5, S => { S.ping(0, 2637, .3, .8); S.ping(.05, 3520, .4, .7); }, { tonal: true }],
-    pc_jingle: [.5, S => { for (let k = 0; k < 12; k++) S.ping(k * .07 + S.rand(0, .03), S.rand(2100, 4200), .12, .5); }],
-    pc_jackpot: [.9, S => { S.thump({ f: 190, to: 70, dur: .14, vol: .9 }); for (let k = 0; k < 14; k++) S.ping(.01 + k * .03, S.rand(1900, 4400), .18, .5); S.whoosh(0, .35, 500, 1800, 900, .6); }],
-    pc_snap: [1, S => { S.knock(0, 210, 1); S.knock(.012, 330, .9); S.ping(.01, 1500, .2, .5); S.thump({ f: 170, to: 60, dur: .2, vol: 1, drive: 1.7 }); S.noise({ dur: .05, f: 1600, to: 500, q: .7, vol: .8 }); }, { heavy: true }],
-    pc_shine: [.7, S => { S.chord ? S.chord(0, [523, 659, 784, 1047], 1.8, .5) : [523, 659, 784, 1047].forEach((f, i) => S.tone({ t: i * .03, dur: 1.8, f, vib: .01, rate: 5, vol: .3, a: .15, hold: 1 })); for (let k = 0; k < 12; k++) S.bell(k * .13, S.rand(2000, 3600), .12, .4); }, { tonal: true }],
+    pc_coin: [.5, S => { S.ping(0, 2637, .8, .3); S.ping(.05, 3520, .7, .4); }, { tonal: true }],
+    pc_jingle: [.5, S => { for (let k = 0; k < 12; k++) S.ping(k * .07 + S.rand(0, .03), S.rand(2100, 4200), .5, .12); }],
+    pc_jackpot: [.9, S => { S.thump({ f: 190, to: 70, dur: .14, vol: .9 }); for (let k = 0; k < 14; k++) S.ping(.01 + k * .03, S.rand(1900, 4400), .5, .18); S.whoosh(0, .35, 500, 1800, 900, .6); }],
+    pc_snap: [1, S => { S.knock(0, 210, 1); S.knock(.012, 330, .9); S.ping(.01, 1500, .5, .2); S.thump({ f: 170, to: 60, dur: .2, vol: 1, drive: 1.7 }); S.noise({ dur: .05, f: 1600, to: 500, q: .7, vol: .8 }); }, { heavy: true }],
+    pc_shine: [.7, S => { chord(S, [72, 76, 79, 84], 0, 1.8, .7); for (let k = 0; k < 12; k++) S.bell(k * .13, S.rand(2000, 3600), .12, .4); }, { tonal: true }],
     pc_clap: [1, S => { S.noise({ dur: .06, f: 1900, to: 600, q: .6, vol: 1 }); S.thump({ f: 220, to: 60, dur: .26, vol: 1, drive: 2 }); S.knock(0, 420, .8); S.whoosh(.04, .5, 1100, 500, 240, .5); }, { heavy: true }],
-    pc_clink: [.7, S => { S.bell(0, 1760, .4, .8); S.ping(0, 2900, .2, .5); S.ping(.05, 3700, .14, .3); }, { tonal: true }],
+    pc_clink: [.7, S => { S.bell(0, 1760, .4, .8); S.ping(0, 2900, .5, .2); S.ping(.05, 3700, .3, .14); }, { tonal: true }],
     pc_fanfare: [.7, S => { for (const [t, f, d] of [[0, 392, .13], [.15, 523, .13], [.30, 659, .13], [.45, 784, .6]]) for (const k of [1, 1.004, 2]) S.tone({ t, dur: d, f: f * k, wave: 'saw', lp: 2600, vol: k === 2 ? .12 : .28, a: .02, hold: d * .6 }); }, { tonal: true }],
   },
 };

@@ -49,10 +49,10 @@ rig.bind(m.build(ao=.62, reach=.40, ground=False))
 
 # ------------------------------------------------------------------ clips
 S = lambda u, k=1, o=0: sin(2 * pi * (u * k + o)); T = (0, 0, 0)
-def be(z=0, rx=0, ry=0, rz=0, w=1, h=1, x=0, y=0): return {'bell': {'l': (x, y, z), 'r': (rx, ry, rz), 's': (w, w, h)}}
-def hem(w=1, z=0): return {'hem': {'s': (w, w, 1 + z), 'r': T}}
+def be(z=0, rx=0, ry=0, rz=0, w=1, h=1, x=0, y=0): return {'bell': {'l': (x, y, z), 'r': (rx, ry, rz), 's': (w, h, w)}}
+def hem(w=1, z=0): return {'hem': {'s': (w, 1 + z, w), 'r': T}}
 def legs(out=0, twist=0, c=None): c = out if c is None else c; return {'t%d%s' % (i, n): (out * k * sin(rad(SPOTS[i])), -out * k * cos(rad(SPOTS[i])), twist * (j + 1)) for i in range(5) for j, n in enumerate('abc') for k in (1 if j == 0 else .5 if j == 1 else c / (out or 1) * .4,)}
-def ey(h=1, z=0): return {'eyes': {'s': (1, 1, h), 'l': (0, 0, z)}}
+def ey(h=1, z=0): return {'eyes': {'s': (1, h, 1), 'l': (0, 0, z)}}
 REST = {**be(), **hem(), 'clap': T, 'crown': T, **legs(4), **ey()}
 D = 2.2                                                                # a stroke: quick together, slowly apart
 rig.act('idle', D, [(0, {**REST, **be(-.05, 0, 3)}), (.22, {**be(-.02, 0, 3, 0, .96, 1.07), **hem(.82, .10), **legs(-9)}, 'inout'), (.62, {**be(.10, 2, 0, 0, .98, 1.03), **hem(.90, .04), **legs(-3)}, 'out'), (1.32, {**be(.05, 0, -3, 0, 1.01, .99), **hem(1.04, -.02), **legs(10)}), (1.80, {**be(-.03, 0, -1, 0, 1.03, .97), **hem(1.08, -.04), **legs(13), **ey(1)}), (1.92, ey(.2)), (2.02, ey(1))], loop=True)

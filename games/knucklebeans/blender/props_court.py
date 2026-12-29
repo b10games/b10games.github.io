@@ -8,7 +8,7 @@ REEF, REEF_D, REEF_L, REEF_V = '#648b9c', '#395f7a', '#8fb2b4', '#6a6ea2'
 MARB, MARB_L, MARB_D, MARB_F = '#d8d0c4', '#f5ebde', '#a3aebb', '#a3a3a0'
 PINK, PINK_L, PINK_D, PEACH, PEACH_L, PEACH_D, VIOL, VIOL_L, VIOL_D = '#ff7f9a', '#ffc4c8', '#cf4f7c', '#ffb06a', '#ffe0a8', '#d9784f', '#b06ad8', '#dcaaf0', '#8a56bc'
 AQUA, PEARL, WARM = C('#8ffff0', 'soft'), C('#e6c4d4', 'soft'), C('#ffd48a', 'glow')
-WEED, WEED_L, WEED_D, NACRE, NACRE_D, BRASS, DRIFT_, DRIFT_D = '#3f9a86', '#6cc49a', '#26706e', C('#ffe6da', 'satin'), C('#ff9aa8', 'satin'), C('#d8a94e', 'gold'), '#9a7a66', '#6b5058'
+WEED, WEED_L, WEED_D, NACRE, NACRE_D, BRASS, GOLD_, DRIFT_, DRIFT_D = '#3f9a86', '#6cc49a', '#26706e', C('#ffe6da', 'satin'), C('#ff9aa8', 'satin'), C('#d8a94e', 'gold'), C('#f0c86a', 'gold'), '#9a7a66', '#6b5058'
 
 
 def turned(d, tilt, a):
@@ -375,12 +375,33 @@ def sail(seed=1):
     q = random.Random(seed); o = [(-2.7, .1), (2.7, .1), (2.55, -1.6), (2.7, -3.1), (1.9, -2.7), (1.55, -4.6), (.9, -3.5), (.35, -5.2), (-.35, -3.9), (-1.0, -4.4), (-1.3, -2.6), (-2.1, -3.6), (-2.3, -1.9)]; return join(plate(o, .07, .02, CLOTH, CLOTH_D), plate([(-1.9, -.5), (-.9, -.45), (-1.0, -1.5), (-1.75, -1.4)], .10, .02, CLOTH_D), plate([(.7, -1.6), (1.6, -1.5), (1.5, -2.4), (.8, -2.5)], .10, .02, '#7f6a8a'), *[box((.12, .16, .3), (x, 0, .14), .02, col=WOOD_L) for x in (-2.4, -1.2, 0, 1.2, 2.4)])
 
 
+# ------------------------------------------------------------------ the court of the Empress
+def jelly(c, l, core):
+    """a jellyfish that works as a chandelier; the origin is the rim of its bell"""
+    g = BRASS; P = [loft([R((0, 0, -.05), 1.75, col=l), R((0, 0, .10), 2.05, col=c, zig=.10), R((0, 0, .75), 1.92, zig=.06), R((0, 0, 1.45), 1.38, col=l), R((0, 0, 1.95), .62), R((0, 0, 2.15), 0)], 12, c, flat=True), loft([R((0, 0, -.55), 0), R((0, 0, -.25), .55), R((0, 0, .15), .62)], 7, core, flat=True), ring(2.10, .09, 12, 4, g).move(0, 0, .12), loft([R((0, 0, 2.05), .26, col=g), R((0, 0, 2.3), .34), R((0, 0, 2.75), 0)], 6, g, flat=True)]
+    for i in range(6): a = i * pi / 3; e = V((cos(a), sin(a), 0)); P += [tube([e * 1.0 + V((0, 0, -.1)), e * 1.15 + V((0, 0, -1.2)), e * .95 + V((0, 0, -2.4)), e * 1.1 + V((0, 0, -3.8 - (i % 2)))], [.26, .22, .15, .02], 4, l if i % 2 else c), loft([R(e * 2.12 + V((0, 0, .02)), .02), R(e * 2.12 + V((0, 0, -.18)), .13), R(e * 2.12 + V((0, 0, -.42)), 0)], 5, C('#fff2dc', 'glow'), flat=True)]
+    return join(*P)
+
+
+def lord(kind):
+    """spectators in their boxes, all with a ruff"""
+    c, l, d = {'a': ('#f09a5c', '#ffe6c0', '#c0603f'), 'b': ('#4fb8b4', '#d8fff0', '#2f7f94'), 'c': ('#b06ad8', '#f0d4ff', '#7a44ac')}[kind]; w = {'a': .62, 'b': 1.0, 'c': .74}[kind]; h = {'a': 2.5, 'b': 1.8, 'c': 2.1}[kind]
+    P = [loft([R((0, 0, -.2), w * .85, col=d), R((0, 0, .35), w * 1.05, col=c), R((0, 0, h * .40), w * .80), R((0, 0, h * .46), w * .55)], 9, c, flat=True), loft([R((0, 0, h * .42), w * .5, col=MARB_L), R((0, 0, h * .46), w * 1.55, zig=.10), R((0, 0, h * .53), w * 1.45, zig=-.10), R((0, 0, h * .55), w * .5)], 16, MARB_L, flat=True)]
+    P += [loft([R((0, 0, h * .50), w * .55, col=l), R((0, -.06, h * .66), w * .86, w * .92), R((0, -.02, h * .72), w * .88, w * .92, col=c, zig=.05), R((0, .04, h * .88), w * .66), R((0, .05, h * 1.0), w * .16)], 10, c, flat=True), ring(w * .20, w * .10, 8, 4, d).rot(84, 0, 0).move(0, -w * .95, h * .62)]
+    P += [plate([(0, 0), (w * .9, w * .5), (w * .7, -w * .05), (w * .85, -w * .5), (w * .1, -w * .35)], .08, .02, d, l).scale(s, 1, 1).rot(0, 0, s * 24).move(s * w * .80, .05, h * .30) for s in (-1, 1)]
+    for s in (-1, 1): P += [chunk((w * .42, w * .20, w * .46), 10, 2, '#fffaf0', (s * w * .42, -w * .78, h * .76)), chunk((w * .20, w * .12, w * .24), 8, 1, INK, (s * w * .38, -w * .89, h * .75)), box((w * .52, w * .20, w * .16), (0, 0, 0), .03, col=c).rot(0, s * (14 if kind != 'b' else -10), 0).move(s * w * .43, -w * .80, h * .76 + w * .22)]
+    if kind == 'a': P += [chunk((w * .8, w * .8, w * .7), 12, k, '#f4f0ff', (x * w, y * w, z)) for k, (x, y, z) in enumerate(((0, .1, h * 1.0), (.62, .15, h * .86), (-.62, .15, h * .86), (.70, .2, h * .68), (-.70, .2, h * .68)))]
+    if kind == 'b': P += [spike((0, .1, h * .95), (.35, .3, h * 1.55), .16, 4, (.12, .1, 0), 3, PINK, PINK_L, .5, flat=.4), loft([R((0, 0, h * .93), w * .55, col=PINK_D), R((0, 0, h * 1.0), w * .5), R((0, 0, h * 1.02), w * .1)], 8, PINK, flat=True), fanplate(.75, (PINK_L, PINK_D), .06).rot(0, -24, 0).move(-w * 1.0, -w * .75, h * .24)]
+    if kind == 'c': P += [loft([R((0, 0, h * .93), w * .92, col=INK), R((0, 0, h * .96), w * .92), R((0, 0, h * .96), w * .56), R((0, 0, h * 1.03), w * .57, col=GOLD_), R((0, 0, h * 1.09), w * .57, col=INK), R((0, 0, h * 1.36), w * .64), R((0, 0, h * 1.36), w * .1)], 9, INK, flat=True).rot(0, 9, 0), ring(w * .30, .035, 9, 3, GOLD_).rot(90, 0, 0).move(w * .42, -w * .94, h * .76)]
+    return join(*P)
+
+
 CORALS = {'pink': (PINK, PINK_L, PINK_D), 'peach': (PEACH, PEACH_L, PEACH_D), 'viol': (VIOL, VIOL_L, VIOL_D), 'cream': ('#f2dcc0', '#fff6e4', '#c9a08c'), 'red': ('#e4506a', '#ff9f98', '#9c2f5c')}
 OWN = {
     'tree_horn_a': lambda: horn(3, 7.0, CORALS['peach']), 'tree_horn_b': lambda: horn(8, 4.6, CORALS['pink'], 2, 42, .068), 'tree_fan_a': lambda: fan(4, 6.0, CORALS['pink']), 'tree_fan_b': lambda: fan(9, 3.6, CORALS['viol'], 3),
     'tree_table_a': lambda: table(5, 5.6, CORALS['viol']), 'tree_table_b': lambda: table(12, 3.8, CORALS['peach']), 'tubes_a': lambda: tubes(4, 2.6, ('#f2c14e', '#fff0b8', '#b5793f')), 'rose_a': lambda: rose(6, 1.5, CORALS['pink']), 'brain_a': lambda: brain(3, 1.25, ('#c8a56a', '#e6cf98', '#a07a58')),
     'soft_anem_a': lambda: anemone(3, .62, (VIOL_D, VIOL_L, C('#fff0f6', 'satin'))), 'soft_anem_b': lambda: anemone(5, .5, (PEACH_D, PEACH, PEACH_L), 9), 'soft_fan': lambda: fan(21, 1.5, CORALS['red'], 3, 24, .05), 'soft_eel': lambda: eels(2), 'soft_star': lambda: star(.42, PEACH_D, PEACH_L), 'soft_shell': lambda: valve(.42, (PEACH, PINK, NACRE, NACRE_D, PEACH_L), 3, 62, .22, 2, (.0, .5, 1.0)).rot(-68, 0, 0).move(0, 0, .04),
     'grass_w': lambda: tuft(1, [WEED, WEED_L], 7, .75, .45, .07), 'grass_x': lambda: tuft(4, [WEED_D, WEED], 6, .55, .6, .07), 'reef_a': lambda: reefstone('a'), 'reef_b': lambda: reefstone('b'), 'reef_c': lambda: reefstone('c'),
-    'sway_kelp_a': lambda: kelp(3, 17), 'sway_kelp_b': lambda: kelp(8, 11, 3), 'soft_hang_sock_a': lambda: sock('#e4506a', '#fff0dc'), 'soft_hang_sock_b': lambda: sock('#4f86c8', '#ffd98a'), 'soft_hang_censer': lambda: lantern('g'), 'soft_hang_light': lambda: lantern('s'), 'soft_choir': chorister, 'cannon_a': cannon, 'barrel_a': barrel, 'crate_a': crate, 'chest_a': chest, 'chest_c': lambda: chest(0), 'soft_hang_sail': sail, 'x_clam': lambda: clam(0), 'x_clamtop': lambda: clam(1), 'x_ray': ray,
+    'sway_kelp_a': lambda: kelp(3, 17), 'sway_kelp_b': lambda: kelp(8, 11, 3), 'soft_hang_sock_a': lambda: sock('#e4506a', '#fff0dc'), 'soft_hang_sock_b': lambda: sock('#4f86c8', '#ffd98a'), 'soft_hang_censer': lambda: lantern('g'), 'soft_hang_light': lambda: lantern('s'), 'soft_choir': chorister, 'cannon_a': cannon, 'barrel_a': barrel, 'crate_a': crate, 'chest_a': chest, 'chest_c': lambda: chest(0), 'soft_hang_sail': sail, 'soft_jelly_a': lambda: jelly(C('#4fc8e8', 'soft'), C('#a8f6ff', 'soft'), C('#e0ffff', 'glow')), 'soft_jelly_b': lambda: jelly(C('#e070c8', 'soft'), C('#ffc0ec', 'soft'), C('#fff0fa', 'glow')), 'soft_lord_a': lambda: lord('a'), 'soft_lord_b': lambda: lord('b'), 'soft_lord_c': lambda: lord('c'), 'x_clam': lambda: clam(0), 'x_clamtop': lambda: clam(1), 'x_ray': ray,
 }
 if __name__ == '__main__': props(OWN, 'props_court')

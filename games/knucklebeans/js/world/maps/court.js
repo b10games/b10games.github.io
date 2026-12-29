@@ -4,15 +4,16 @@ import * as THREE from 'three';
 import { mat, plain } from '../mats.js';
 import { facetUniforms } from '../../core/facet.js';
 import { again, later } from '../../core/util.js';
+import { MOODS } from '../../core/palette.js';
 
 const V = THREE.Vector3, C = v => new THREE.Color(v), time = facetUniforms.kbTime;
 const LAMP = ['#ffbe6a', '#d2ff7a', '#6fffb0', '#6ff0ff', '#ff8fe0', '#ffd890'].map(C), GEMS = ['#ff4a6e', '#ffb52e', '#35e07a', '#35a8ff', '#9a62ff', '#ff7a35'].map(C);        // light of the lamps in the data of a region (candles, censers, ghosts, jellyfish, pearls) · panes of the rose window
-// web: [how bright the lines are, how dark it is between them, size of the net in metres, how fast it changes] · shafts: [how many, brightness, colour, width] · fish: [[colour, belly, fins], how many, size, height, brightness][]
+// web: [how bright the lines are, how dark it is between them, size of the net in metres, how fast it changes] · shafts: [how many, brightness, colour, width] · fish: [[colour, belly, fins], how many, size, height, brightness][] · ray: [height, radius, radians per second] · glimmer: [how many, 3 colours, brightness]
 const SEA = {
   coral: { web: [.68, .24, 3.8, .42], shafts: [30, .15, '#d8fff4', 2.6], fish: [[['#ffb52e', '#fff3c4', '#ff6f4a'], 34, .62, 6, 1], [['#ff7f9a', '#ffe0dc', '#b06ad8'], 26, .46, 3.4, 1], [['#4f8fe0', '#d8f6ff', '#ffd25e'], 30, .8, 10, 1]], ray: [10, 30, .085] },
   kelp: { web: [.60, .24, 4.6, .34], shafts: [26, .16, '#d8ff9a', 2.4], fish: [[['#cfe06a', '#f6ffd0', '#5fa04a'], 40, .55, 7, 1], [['#8fd0b0', '#e8fff0', '#3f8a7a'], 24, .9, 12, 1]], ray: [11, 33, -.075] },
-  wreck: { web: [.7, .10, 5.2, .28], shafts: [9, .10, '#9fc8ff', 3.0], fish: [[['#8fa8d8', '#dcefff', '#5f78b0'], 30, .5, 5, 1]] },
-  abyss: { web: [0, 0, 5, .2], fish: [[['#5fe6ff', '#e6ffff', '#2f8ad8'], 26, .42, 6, 1.7], [['#ff8fe0', '#ffe6fa', '#8a4fd8'], 22, .42, 9, 1.7]] },
+  wreck: { web: [.30, .12, 5.6, .24], shafts: [12, .11, '#9fc8ff', 3.4], fish: [[['#8fa8d8', '#dcefff', '#5f78b0'], 30, .5, 5, 1]] },
+  abyss: { web: [0, 0, 5, .2], fish: [[['#5fe6ff', '#e6ffff', '#2f8ad8'], 26, .42, 6, 1.7], [['#ff8fe0', '#ffe6fa', '#8a4fd8'], 22, .42, 9, 1.7]], glimmer: [150, ['#7ff6ff', '#ff8fe0', '#ffe2a0'], 1.8] },
 };
 
 // ------------------------------------------------------------------ light and sway on everything that stands down here
@@ -55,17 +56,34 @@ vec4 cRose() { vec3 d = cW - cRoseA.xyz; float l = dot(d.xz, cRoseB.xy); vec2 q 
   vec3 c = cPane[int(mod(i, 6.))] * smoothstep(e, -e, (abs(a - i) * .5235988 - w) * r) * smoothstep(1.9, 2.1, r) + cPane[int(mod(j + 3., 6.))] * smoothstep(.72 + e, .72 - e, length(q - 5.6 * vec2(sin(o), cos(o)))) + cPane[1] * smoothstep(1.4 + e, 1.4 - e, r); return vec4(c, smoothstep(10.5, 7.5, max(abs(q.x), abs(q.y)))); }
 `;
 
+// jellyfish pump and let their arms hang; the courtiers bob on their seats and never take their eyes off the bean
+const JELLY = `
+#ifdef USE_INSTANCING
+{ vec3 o = instanceMatrix[3].xyz; float a = kbTime * 1.5 + o.x * .7, w = sin(a), d = max(0., -position.y); transformed.xz *= 1. + .09 * w * smoothstep(1.3, -.1, position.y) * step(-.35, position.y); transformed.xz += d * vec2(.10 * sin(a * .6 - d * .9 + position.x), .10 * cos(a * .5 - d * .8 + position.z)); transformed.y += .30 * sin(a - 1.) + .10 * d * w; }
+#endif`, LORD = `
+#ifdef USE_INSTANCING
+{ vec3 o = instanceMatrix[3].xyz, b = cBean - (modelMatrix * instanceMatrix[3]).xyz; float a = atan(b.x, b.z) + .16 * sin(kbTime * .7 + o.x * 3.), c = cos(a), s = sin(a), t = kbTime * 2.1 + o.x * 5. + o.z; transformed.xz = mat2(c, -s, s, c) * transformed.xz; transformed.y += .07 * abs(sin(t)); transformed.xz += position.y * .035 * vec2(sin(t), cos(t * .7)); }
+#endif`;
+// mother-of-pearl: the colour depends on where one looks from
+const NACRE = `
+{ vec3 nV = normalize(cW - cameraPosition), nN = (vec4(normal, 0.) * viewMatrix).xyz; float nF = pow(1. - abs(dot(nV, nN)), 3.), nH = sin(dot(cW.xz, vec2(.13, .09)) + nV.x * 4. + nV.z * 3. + kbTime * .15) * .5 + .5;
+  outgoingLight += diffuseColor.rgb * mix(vec3(.25, .95, 1.), vec3(1., .45, .85), nH) * (.10 + .55 * nF); }
+`;
+// the arm out of the deep: it plays, slowly
+const ARM = `
+{ float h = max(0., position.y + 6.); transformed.xz += h * h * vec2(.0019 * sin(kbTime * .42 + h * .09), .0015 * cos(kbTime * .33 + h * .11)); }`;
+
 /** the look of the game under water. sway: metres that a point one metre above the ground moves; wave: radians per metre along it; floor: calm at flat angles */
 function wet(L, r, { sway = 0, wave = .5, speed = 1.1, floor = 0, move = '', key = '', patch, ...o } = {}) {
   const u = { cWeb: r.web, cArena: r.calm, cSun: { value: L.engine.sunDir }, cBean: { value: L.engine.focus } };
-  const n = r.lit.cLamp.value.length, rose = r.rose && (floor || sway); if (n) Object.assign(u, r.lit); if (rose) Object.assign(u, r.rose);
-  return mat({ see: !floor, ...o, key: 'sea' + n + (rose ? 'r' : '') + (sway ? sway + '_' + wave : '') + (floor ? 'f' : '') + key, patch: s => {
+  const n = r.lit.cLamp.value.length, nacre = floor && r.id === 'abyss', rose = r.rose && (floor || sway); if (n) Object.assign(u, r.lit); if (rose) Object.assign(u, r.rose);
+  return mat({ see: !floor, ...o, key: 'sea' + n + (rose ? 'r' : '') + (sway ? sway + '_' + wave : '') + (floor ? 'f' : '') + (nacre ? 'n' : '') + key, patch: s => {
     Object.assign(s.uniforms, u); if (!s.vertexShader.includes('uniform float kbTime')) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float kbTime;');
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 cBean; varying vec3 cW;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 cQ = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\ncQ = instanceMatrix * cQ;\n#endif\ncW = (modelMatrix * cQ).xyz;');
     if (move) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + move);
     if (sway) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + DRIFT.replace('SWAY', sway.toFixed(4)).replace('WAVE', wave.toFixed(3)).replace('SPEED', speed.toFixed(3)));
     s.fragmentShader = s.fragmentShader.replace('void main() {', NET + (n ? `uniform vec4 cLamp[${n}]; uniform vec3 cLampC[${n}]; uniform float cOn;` : '') + (rose ? ROSE : '') + 'void main() {\nfloat cLight = 1.; if (cWeb.x > 0.) cLight = 1. - cWeb.y + cWeb.x * cWaves();' + (rose ? ' vec4 cR = cRose(); cLight *= 1. - .55 * cR.w;' : '')).replace('#include <lights_fragment_begin>', LIT)
-      .replace('#include <opaque_fragment>', (rose ? 'outgoingLight += diffuseColor.rgb * cR.rgb * cRoseB.w;\n' : '') + (n ? lampGlsl(n) : '') + '#include <opaque_fragment>'); if (floor) s.fragmentShader = s.fragmentShader.replace('kbRim * kbRimPow', '.3 * kbRim * kbRimPow');
+      .replace('kbE * kbGlow', n ? 'kbE * kbGlow * cOn' : 'kbE * kbGlow').replace('#include <opaque_fragment>', (rose ? 'outgoingLight += diffuseColor.rgb * cR.rgb * cRoseB.w;\n' : '') + (nacre ? NACRE : '') + (n ? lampGlsl(n) : '') + '#include <opaque_fragment>'); if (floor) s.fragmentShader = s.fragmentShader.replace('kbRim * kbRimPow', '.3 * kbRim * kbRimPow');
     patch?.(s);
   } });
 }
@@ -136,6 +154,12 @@ function panes(L, r, [x, y, z, , ux, uz, rx, rz, k]) {
     fragmentShader: 'uniform vec2 uFar; varying vec3 vP, vC; varying vec2 vQ; void main() { float x = 1. - vQ.x * vQ.x, d = length(vP - cameraPosition); gl_FragColor = vec4(vC * .15 * x * x * smoothstep(0., .06, vQ.y) * pow(1. - vQ.y, .8) * smoothstep(2., 14., d) * (1. - .7 * smoothstep(uFar.x, uFar.y, d)), 1.); }' }));
   o.frustumCulled = false; o.renderOrder = 6; r.group.add(o); return o;
 }
+/** the living lights of the deep, all around a region: they drift, breathe and go out */
+function glimmer(L, r, [n, cols, k]) {
+  const o = L.sky.quads(n, { p: [0, 1, 0, -.62, 0, 0, .62, 0, 0, 0, -1, 0], i: [0, 1, 2, 2, 1, 3] }, 'void main() { gl_FragColor = vec4(vC * vK, 1.); }', `uniform vec3 uMid, uC[3]; uniform float uB; void main() { float a = seed.x * 6.2832 + kbTime * .006, d = 54. + 92. * seed.y, t = fract(seed.w * 7. + kbTime * (.05 + .05 * seed.z)); vec3 p = uMid + vec3(sin(a) * d, -34. + 58. * seed.z * seed.z + 3. * sin(kbTime * .2 + seed.w * 30.), cos(a) * d);
+    vec3 R = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), U = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); float g = smoothstep(0., .25, t) * smoothstep(1., .6, t) * (.10 + .26 * seed.w); vC = seed.w < .45 ? uC[0] : seed.w < .8 ? uC[1] : uC[2]; vK = uB; gl_Position = projectionMatrix * viewMatrix * vec4(p + (R * position.x + U * position.y) * g, 1.); }`, { uMid: { value: r.center }, uC: { value: cols.map(C) }, uB: { value: k }, uA: { value: 1 } });
+  r.group.parent.add(o); o.renderOrder = 4; return o;
+}
 /** eyes that look at the bean out of dark places and blink: [x, y, z, yaw, size][] */
 function eyes(L, r, at, color = '#fff2a8') {
   const p = [], q = [], ix = []; at.forEach(([x, y, z, a, s], j) => { for (const e of [-1, 1]) { const cx = x + Math.cos(a) * e * s * 1.15, cz = z - Math.sin(a) * e * s * 1.15, n = p.length / 3; for (const [i, k] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { p.push(cx + Math.cos(a) * i * s, y + k * s, cz - Math.sin(a) * i * s); q.push(i, k, j, a); } ix.push(n, n + 1, n + 2, n + 2, n + 1, n + 3); } });
@@ -157,20 +181,22 @@ function bubble(L, [x, y, z]) {
 
 export default {
   async load(L) {
-    L.haze = { uHaze: { value: L.engine.scene.fog.color }, uFar: { value: new THREE.Vector2(30, 200) } }; L.mats = new Map(); await Promise.all(L.regions.map(r => again(i => import(`../${r.id}.js${later(i)}`)).then(m => { r.data = m.default; })));
+    L.haze = { uHaze: { value: L.engine.scene.fog.color }, uFar: { value: new THREE.Vector2(30, 200) } }; L.mats = new Map(); L.on = 1; await Promise.all(L.regions.map(r => again(i => import(`../${r.id}.js${later(i)}`)).then(m => { r.data = m.default; })));
     for (const r of L.regions) { const { x, y, z } = r.center, { lamps = [], rose: q } = r.data; r.lit = { cLamp: { value: lamps.map(a => new THREE.Vector4(a[0] + x, a[1] + y, a[2] + z, a[3])) }, cLampC: { value: lamps.map(a => LAMP[a[4]]) }, cOn: { value: 1 } };
       if (q) r.rose = { cRoseA: { value: new THREE.Vector4(q[0] + x, q[1] + y, q[2] + z, q[3]) }, cRoseB: { value: new THREE.Vector4(q[4], q[5], q[8], 1.3) }, cRoseR: { value: new THREE.Vector2(q[6], q[7]) }, cPane: { value: GEMS } }; r.web = { value: new THREE.Vector4(...SEA[r.id].web) }; r.calm = { value: new THREE.Vector4(r.bossSpot.x, r.bossSpot.z, 22, .5) }; }
   },
   material(name, X, r, L) {
-    const k = /^(ground|floor)/.test(name) ? 'floor' : /^soft_hang/.test(name) ? 'hang' : /^soft_eel/.test(name) ? 'shy' : /^sway_kelp/.test(name) ? 'kelp' : /^(grass|soft|flower|reed)/.test(name) ? 'soft' : /^(tree|sway)/.test(name) ? 'tree' : 'solid', id = k + r.i; if (!L.mats.has(id)) L.mats.set(id, wet(L, r, { floor: { floor: 1 }, kelp: { sway: .085, wave: .34, speed: .75 }, soft: { sway: .20, wave: 1.3, speed: 1.5 }, tree: { sway: .012, wave: .3, speed: 1.0 }, hang: { move: HANG, key: 'hang' }, shy: { move: SHY, key: 'shy' }, solid: {} }[k])); return L.mats.get(id);
+    const k = /^(ground|floor)/.test(name) ? 'floor' : /^soft_hang/.test(name) ? 'hang' : /^soft_jelly/.test(name) ? 'jelly' : /^soft_lord/.test(name) ? 'lord' : /^soft_(eel|choir)/.test(name) ? 'shy' : name === 'arm' ? 'arm' : /^sway_kelp/.test(name) ? 'kelp' : /^(grass|soft|flower|reed)/.test(name) ? 'soft' : /^(tree|sway)/.test(name) ? 'tree' : 'solid', id = k + r.i; if (!L.mats.has(id)) L.mats.set(id, wet(L, r, { floor: { floor: 1 }, kelp: { sway: .085, wave: .34, speed: .75 }, soft: { sway: .20, wave: 1.3, speed: 1.5 }, tree: { sway: .012, wave: .3, speed: 1.0 }, hang: { move: HANG, key: 'hang' }, shy: { move: SHY, key: 'shy' }, arm: { move: ARM, key: 'arm' }, jelly: { move: JELLY, key: 'jelly' }, lord: { move: LORD, key: 'lord' }, solid: {} }[k])); return L.mats.get(id);
   },
   build(L, r, data) {
-    const S = SEA[r.id]; r.sea = []; if (S.shafts) r.sea.push(shafts(L, r, S.shafts)); (S.fish || []).forEach((f, j) => r.sea.push(shoal(L, r, f, j))); if (data.bubbles) r.sea.push(bubbles(L, r, data.bubbles)); if (data.clams) clams(L, r, data.clams); if (data.rose) r.sea.push(panes(L, r, data.rose)); if (data.eyes) r.sea.push(eyes(L, r, data.eyes)); if (S.ray) glider(L, r, S.ray); if (!r.i) L.top = surface(L, r, 34);
+    const S = SEA[r.id]; r.sea = []; if (S.shafts) r.sea.push(shafts(L, r, S.shafts)); (S.fish || []).forEach((f, j) => r.sea.push(shoal(L, r, f, j))); if (data.bubbles) r.sea.push(bubbles(L, r, data.bubbles)); if (data.clams) clams(L, r, data.clams); if (data.rose) r.sea.push(panes(L, r, data.rose)); if (data.eyes) r.sea.push(eyes(L, r, data.eyes)); if (S.ray) glider(L, r, S.ray); if (S.glimmer) r.sea.push(glimmer(L, r, S.glimmer)); if (!r.i) L.top = surface(L, r, 34);
   },
   ready(L) { L.bubble = bubble(L, L.map.lobby); },
   quality(L, q) { for (const r of L.regions) r.web.value.x = q ? SEA[r.id].web[0] : 0; },
   update(L, dt, camera, t) {
     const F = L.engine.scene.fog, f = L.engine.focus, far = 60 + L.engine.Q.reach; for (const r of L.regions) { const near = Math.hypot(f.x - r.center.x, f.z - r.center.z) < far; if (near !== r.cast) { r.cast = near; for (const o of r.casters ||= r.group.children.filter(o => o.castShadow)) o.castShadow = near; } }       // what is far from the bean throws no shadow
+    const m = MOODS[L.world.now], T = time.value; L.on += ((!m || L.map.moods[L.world.now] ? 1 : m.amb < .5 ? .05 : .7) - L.on) * Math.min(1, dt * 3);       // a boss can turn off the light
+    for (const r of L.regions) if (r.group.visible) { r.lit.cOn.value = L.on; r.data.lamps?.forEach(([x, , z, , , l], i) => { if (!l) return; const a = T * .95 + x * .55 + z * .35, v = r.lit.cLamp.value[i]; v.x = r.center.x + x + l * (.13 * Math.sin(a) + .05 * Math.sin(a * 2.1 + z)); v.z = r.center.z + z + l * .10 * Math.cos(a * .83 + z); }); }
     L.haze.uFar.value.set(F.near, F.far); for (const r of L.regions) for (const o of r.sea) o.visible = r.group.visible && Math.abs(t - r.i) < .8; L.top.material.uniforms.uA.value = Math.max(0, 1 - t * .72); L.top.visible = t < 1.35 && camera.position.y < L.regions[0].center.y + 30;
   },
   lobby(L, on) { if (L.bubble) L.bubble.visible = on; },
