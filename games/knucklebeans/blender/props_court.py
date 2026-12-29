@@ -248,10 +248,10 @@ def urn(seed=1, h=1.5, plant=(PINK, PINK_L, PINK_D), cols=(MARB, MARB_L, MARB_D)
     return join(*P)
 
 
-def planter(w, d, h=1.0): return join(slab(w * 1.06, d * 1.1, .5, -.3, MARB_D), slab(w, d, h, .1, MARB, .07), box((w * 1.10, d * 1.16, .22), (0, 0, h + .10), .06, col=MARB_L), *[fanplate(h * .62).move(0, s * d * .5, .20).rot(0, 0, 0 if s < 0 else 0) for s in (-1, 1)])
+def planter(w, d, h=1.0): return join(slab(w * 1.06, d * 1.1, .5, -.3, MARB_D), slab(w, d, h, .1, MARB, .07), box((w * 1.10, d * 1.16, .22), (0, 0, h + .10), .06, col=MARB_L), *[fanplate(h * .62).move(0, s * d * .5, .20) for s in (-1, 1)])
 def fanplate(r, cols=(MARB_L, MARB_D), t=.12, n=5):
     """a small carved scallop"""
-    o = [(-r * .16, 0), (r * .16, 0)] + [(sin(rad(a)) * r * k, cos(rad(a)) * r * k) for i, a in enumerate(range(62, -63, -31 // 2 - 1)) for k in ((1.0 if i % 2 == 0 else .84),)]; return plate(o, t, .02, *cols)
+    o = [(-r * .16, 0), (r * .16, 0)] + [(sin(rad(a)) * r * k, cos(rad(a)) * r * k) for i, a in enumerate((62, 46, 31, 15, 0, -15, -31, -46, -62)) for k in ((1.0 if i % 2 == 0 else .84),)]; return plate(o, t, .02, *cols)
 
 
 # ------------------------------------------------------------------ the Empress, in marble or cut out of coral
@@ -336,12 +336,27 @@ def can(c=C('#4fa8a8', 'satin'), l=C('#8fd8cc', 'satin')):
     return join(loft([R((0, 0, 0), .52, col=c), R((0, 0, .20), .55, col=l), R((0, 0, .36), .54, col=c), R((0, 0, .80), .46), R((0, 0, .86), .50, col=l), R((0, 0, .94), .50), R((0, 0, .90), .38, col='#2a4a5a')], 10, c, flat=True), tube([(-.42, 0, .25), (-.95, 0, .50), (-1.30, 0, .98)], [.15, .10, .08], 6, c), loft([R((0, 0, 0), .09, col=c), R((0, 0, .18), .26, col=l), R((0, 0, .22), .24)], 8, c).aim((-1, 0, .9), 0, (-1.28, 0, .94)), ring(.40, .055, 12, 5, l).rot(90, 0, 0).scale(1, 1, 1.15).move(.42, 0, .62))
 
 
+def chorister():
+    """an eel of the choir: a ruff around its neck, eyes closed, its mouth round"""
+    a, l = '#e2a25e', '#ffe9bc'; P = [tube([(0, 0, -.4), (0, .05, .5), (0, .02, 1.0), (0, -.06, 1.5)], [.17, .15, .16, .20], 6, a), loft([R((0, .02, 1.02), .16, col=MARB_L), R((0, 0, 1.10), .50, zig=.08), R((0, 0, 1.24), .46, zig=-.08), R((0, -.02, 1.26), .16)], 14, MARB_L, flat=True), chunk((.46, .70, .46), 18, 4, l, (0, -.26, 1.70)).paint(a, lambda c, n: n.z > .35 or c.y > -.1)]
+    P += [ring(.10, .045, 7, 4, '#c96a5a').rot(84, 0, 0).move(0, -.60, 1.62), chunk((.17, .05, .17), 7, 1, INK, (0, -.585, 1.62))] + [box((.13, .04, .035), (0, 0, 0), .01, col=INK).rot(0, s * 16, s * 30).move(s * .17, -.47, 1.80) for s in (-1, 1)]
+    return join(*P)
+
+
+def lantern(kind):
+    """hangs from the origin on its chain: 'g' a censer of the cathedral, 's' a lantern of a ship"""
+    gothic = kind == 'g'; glow, metal, L = (C('#e6ff9a', 'glow'), BRASS, 2.6) if gothic else (C('#9dffc0', 'glow'), C('#6f7f8f', 'metal'), 1.5); n = 6 if gothic else 5
+    P = [box((.07, .07, .34), (0, 0, -.2 - i * .42), .02, col=metal).rot(0, 0, 45 * (i % 2)) for i in range(int(L / .42))]
+    P += [loft([R((0, 0, -L + .12), .05), R((0, 0, -L - .10), .16), R((0, 0, -L - .34), .50, zig=.03), R((0, 0, -L - .42), .46)], n, metal, flat=True), loft([R((0, 0, -L - .40), .36), R((0, 0, -L - .74), .42), R((0, 0, -L - 1.12), .28)], n, glow, flat=True), loft([R((0, 0, -L - 1.08), .32), R((0, 0, -L - 1.20), .40), R((0, 0, -L - 1.36), .16), R((0, 0, -L - 1.70), 0)], n, metal, flat=True)]
+    return join(*P, *[tube([(cos(a) * .44, sin(a) * .44, -L - .38), (cos(a) * .50, sin(a) * .50, -L - .74), (cos(a) * .36, sin(a) * .36, -L - 1.14)], .035, 3, metal) for a in [2 * pi * (i + .5) / n for i in range(n)]])
+
+
 CORALS = {'pink': (PINK, PINK_L, PINK_D), 'peach': (PEACH, PEACH_L, PEACH_D), 'viol': (VIOL, VIOL_L, VIOL_D), 'cream': ('#f2dcc0', '#fff6e4', '#c9a08c'), 'red': ('#e4506a', '#ff9f98', '#9c2f5c')}
 OWN = {
     'tree_horn_a': lambda: horn(3, 7.0, CORALS['peach']), 'tree_horn_b': lambda: horn(8, 4.6, CORALS['pink'], 2, 42, .068), 'tree_fan_a': lambda: fan(4, 6.0, CORALS['pink']), 'tree_fan_b': lambda: fan(9, 3.6, CORALS['viol'], 3),
     'tree_table_a': lambda: table(5, 5.6, CORALS['viol']), 'tree_table_b': lambda: table(12, 3.8, CORALS['peach']), 'tubes_a': lambda: tubes(4, 2.6, ('#f2c14e', '#fff0b8', '#b5793f')), 'rose_a': lambda: rose(6, 1.5, CORALS['pink']), 'brain_a': lambda: brain(3, 1.25, ('#c8a56a', '#e6cf98', '#a07a58')),
     'soft_anem_a': lambda: anemone(3, .62, (VIOL_D, VIOL_L, C('#fff0f6', 'satin'))), 'soft_anem_b': lambda: anemone(5, .5, (PEACH_D, PEACH, PEACH_L), 9), 'soft_fan': lambda: fan(21, 1.5, CORALS['red'], 3, 24, .05), 'soft_eel': lambda: eels(2), 'soft_star': lambda: star(.42, PEACH_D, PEACH_L), 'soft_shell': lambda: valve(.42, (PEACH, PINK, NACRE, NACRE_D, PEACH_L), 3, 62, .22, 2, (.0, .5, 1.0)).rot(-68, 0, 0).move(0, 0, .04),
     'grass_w': lambda: tuft(1, [WEED, WEED_L], 7, .75, .45, .07), 'grass_x': lambda: tuft(4, [WEED_D, WEED], 6, .55, .6, .07), 'reef_a': lambda: reefstone('a'), 'reef_b': lambda: reefstone('b'), 'reef_c': lambda: reefstone('c'),
-    'sway_kelp_a': lambda: kelp(3, 17), 'sway_kelp_b': lambda: kelp(8, 11, 3), 'soft_hang_sock_a': lambda: sock('#e4506a', '#fff0dc'), 'soft_hang_sock_b': lambda: sock('#4f86c8', '#ffd98a'), 'x_clam': lambda: clam(0), 'x_clamtop': lambda: clam(1), 'x_ray': ray,
+    'sway_kelp_a': lambda: kelp(3, 17), 'sway_kelp_b': lambda: kelp(8, 11, 3), 'soft_hang_sock_a': lambda: sock('#e4506a', '#fff0dc'), 'soft_hang_sock_b': lambda: sock('#4f86c8', '#ffd98a'), 'soft_hang_censer': lambda: lantern('g'), 'soft_hang_light': lambda: lantern('s'), 'soft_choir': chorister, 'x_clam': lambda: clam(0), 'x_clamtop': lambda: clam(1), 'x_ray': ray,
 }
 if __name__ == '__main__': props(OWN, 'props_court')
