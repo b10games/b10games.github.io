@@ -14,7 +14,7 @@ function net(a) {
 function threads(a, dirs) {
   a.sfx('dw_thread'); a.once = new Set();
   for (const w of dirs) {
-    const y = a.data.y + w, s = Math.sin(y), c = Math.cos(y), from = a.pt(.9, w, 1.5), to = new V3(a.f.pos.x + s * FAR, a.f.pos.y + .7, a.f.pos.z + c * FAR); a.hurt({ line: FAR, w: .95, yaw: y }, 9, { pull: true, kb: 13, up: 3, slow: .5, once: a.once });
+    const y = a.data.y + w, s = Math.sin(y), c = Math.cos(y), from = a.pt(.9, w, 1.5), to = new V3(a.f.pos.x + s * FAR, a.f.pos.y + .7, a.f.pos.z + c * FAR); a.hurt({ line: FAR, w: .95, yaw: y }, 8, { pull: true, kb: 13, up: 3, slow: .5, once: a.once });
     a.fx.beam({ from, to, w: .09, color: '#ffffff', core: '#ffffff', life: .34 }); for (let k = 2; k < FAR; k += 1.7) a.fx.hit({ at: new V3(from.x + s * k, from.y - .08 * k, from.z + c * k), size: .34, color: DEW, kind: 'light' });
   }
 }
@@ -39,13 +39,13 @@ export default {
       [0, a => { const d = a.data; if (d.x === undefined) { const p = a.f.target?.pos || a.pt(5); d.x = p.x; d.z = p.z; } a.to = new V3(d.x, a.ground(d.x, d.z), d.z); a.warn({ circle: NET }, 1.5, { at: a.to }); a.sfx('dw_drop', { vol: .8, pitch: .8 }); }],
       [1.10, a => { a.from = a.pt(1, 0, 1.2); a.net = a.add(net(a)); a.net.position.copy(a.from); a.sfx('swing_m', { pitch: 1.3 }); }],
       [1.5, a => {
-        const at = a.to; cut(a); a.hurt({ circle: NET, at }, 12, { kb: 0, slow: .4 }); a.zone({ at, r: NET, life: 5.5, slow: .42, look: false }); a.fx.decal({ at, r: NET, kind: 'frost', color: '#ffffff', color2: '#ffb8d8', life: 5.5 }); a.fx.ring({ at, r: NET * 1.15, color: PINK, life: .4, kind: 'glow' });
+        const at = a.to; cut(a); a.hurt({ circle: NET, at }, 10, { kb: 0, slow: .4 }); a.zone({ at, r: NET, life: 5.5, slow: .42, look: false }); a.fx.decal({ at, r: NET, kind: 'frost', color: '#ffffff', color2: '#ffb8d8', life: 5.5 }); a.fx.ring({ at, r: NET * 1.15, color: PINK, life: .4, kind: 'glow' });
         a.fx.shards({ at, n: 8, colors: ['#ffffff', DEW, PINK], speed: 3.4, up: 4, size: .1, life: .7 }); a.sfx('splash', { at, vol: .6, pitch: 1.3 }); a.f.weakT = .8; a.f.weakX = 1.5; }]],
       tick(a, t) { if (!a.net) return; const u = Math.min(1, (t - 1.10) / .4); a.net.position.lerpVectors(a.from, a.to, u); a.net.position.y += Math.sin(u * Math.PI) * 1.3 + .12; a.net.scale.setScalar(.5 + (NET - .5) * u); a.net.rotation.y = t * 7; }, end: cut },
     twirl: { clip: 'twirl', dur: 2.4, range: 2.6, cd: 3.4, aim: 3.2, armor: true, at: [
       [0, a => { a.warn({ circle: SKIRT }, .80); a.sfx('e_warn', { vol: .6, pitch: 1.4 }); }],
       [.76, a => { a.sfx('wind_s', { pitch: 1.3 }); a.sfx('swing_l', { pitch: 1.4 }); }],
-      [.80, a => { a.hurt({ circle: SKIRT }, 16, { kb: 10, up: 4 }); for (const y of [0, 2.1, 4.2]) a.fx.slash({ at: a.pt(0, 0, .75), yaw: a.f.yaw + y, r: SKIRT, w: .8, from: 80, to: -80, color: PINK, core: '#ffffff', life: .4 }); a.fx.ring({ at: a.f.pos, r: SKIRT * 1.1, color: '#ffffff', life: .4, kind: 'glow' }); }],
+      [.80, a => { a.hurt({ circle: SKIRT }, 14, { kb: 10, up: 4 }); for (const y of [0, 2.1, 4.2]) a.fx.slash({ at: a.pt(0, 0, .75), yaw: a.f.yaw + y, r: SKIRT, w: .8, from: 80, to: -80, color: PINK, core: '#ffffff', life: .4 }); a.fx.ring({ at: a.f.pos, r: SKIRT * 1.1, color: '#ffffff', life: .4, kind: 'glow' }); }],
       [1.0, a => a.fx.shards({ at: a.pt(0, 0, .8), n: 8, colors: SILK, speed: 5, up: 2, size: .1, life: .5 })],
       [1.46, a => { a.f.weakT = .95; a.f.weakX = 1.5; }]] },
   },

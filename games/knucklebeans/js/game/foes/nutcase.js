@@ -29,7 +29,7 @@ export default {
         a.warn({ circle: LAND }, .66 + FLY, { at: a.to }); a.warn({ circle: LAND * .85 }, .66 + FLY + HOP, { at: a.to2 }); a.sfx('nc_giggle', { vol: .7 });
       }],
       [.56, a => a.sfx('swing_s', { pitch: .8 })],
-      [.66, a => { a.once = new Set(); a.go = true; const from = a.pt(.5, -.35, 1.25), { to, to2 } = a; fly(a, from, to, FLY, () => { crash(a, to, LAND, 7); fly(a, to.clone().setY(to.y + .15), to2, HOP, () => { crash(a, to2, LAND * .85, 6); a.fx.shards({ at: to2, n: 7, colors: NUT, speed: 4, up: 4, size: .11, life: .7 }); }); }); }]],
+      [.66, a => { a.once = new Set(); a.go = true; const from = a.pt(.5, -.35, 1.25), { to, to2 } = a; fly(a, from, to, FLY, () => { crash(a, to, LAND, 6); fly(a, to.clone().setY(to.y + .15), to2, HOP, () => { crash(a, to2, LAND * .85, 5); a.fx.shards({ at: to2, n: 7, colors: NUT, speed: 4, up: 4, size: .11, life: .7 }); }); }); }]],
       end(a) { if (!a.go) a.warns.forEach(w => w.stop()); } },
     // not an attack: `st` goes back, so that it takes no turn away from the others
     shut: { clip: 'shut', dur: 2.7, armor: true, at: [
