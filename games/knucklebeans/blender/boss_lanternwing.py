@@ -263,6 +263,6 @@ if __name__ == '__main__':
     arc = lambda r0, r1, z, a, n=9: [(sin(rad(-a + 2 * a * i / n)) * r0, cos(rad(-a + 2 * a * i / n)) * r0 - r0, z) for i in range(n + 1)] + [(sin(rad(a - 2 * a * i / n)) * r1, cos(rad(a - 2 * a * i / n)) * r1 - r1 + .34 * sin(pi * i / n) - .34, z) for i in range(1, n)]
     prop('crescent', join(*[badge([(x, z_, y) for x, y, z_ in arc(1.0, 1.15, 0, 62 - 6 * k)], c, h, .03).scale(1 - .16 * k) for k, (c, h) in enumerate((([PNK, PNK_L], .05), ([AMB_L, HOT], .09)))]).rot(90, 0, 0), ao=0)
     prop('firefly', join(gem(.17, .30, 5, col=HOT), *[pillow([(s * .06, 0, .08), (s * .34, .05, .30), (s * .44, .06, .12), (s * .22, .02, -.04)], [LIL], .02) for s in (1, -1)]), ao=0)
-    prop('skylamp', paper(.34, .62, AMB_L, HOT, AMB, seg=6, trim=RIB), ao=.2)
+    prop('skylamp', paper(.34, .62, PNK_L, AMB_L, HOT, cap=V3_, seg=6, trim=PNK), ao=.2)
     tm = [V((0, 0, .1)), V((.42, .02, .52)), V((.62, .02, .40)), V((.46, .02, .05)), V((.30, .02, -.10))]; prop('tinymoth', join(loft([R((0, 0, -.26), 0), R((0, 0, -.05), .08), R((0, 0, .14), .07), R((0, 0, .26), .10), R((0, 0, .38), .03)], 6, V3_, flat=True), *[pillow([(p.x * s, p.y, p.z) for p in tm], [AMB_L, PNK], .03) for s in (1, -1)], *[pillow([(s * .02, .02, .02), (s * .30, .03, -.10), (s * .26, .03, -.36), (s * .08, .02, -.22)], [PNK, PNK_L], .02) for s in (1, -1)]), ao=0)
     export('b_lanternwing_things', clips=False)

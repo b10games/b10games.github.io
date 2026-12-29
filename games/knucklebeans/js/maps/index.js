@@ -1,8 +1,9 @@
 // All maps, in the order in which they can be chosen. A map that is not ready is not in this list: tools open it with --map <id> (KB_DEV).
 import { MOODS } from '../core/palette.js';
 import climb from './climb.js';
+import tangle from './tangle.js';
 
-export const MAPS = [climb];
+export const MAPS = [climb, tangle];
 for (const id of globalThis.KB_DEV || []) if (!MAPS.some(m => m.id === id)) MAPS.push((await import(`./${id}.js`)).default);
 for (const m of MAPS) Object.assign(MOODS, m.moods);
 /** maps that are still being made: the chooser shows them, but they cannot be played yet */

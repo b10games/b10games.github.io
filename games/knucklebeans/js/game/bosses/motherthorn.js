@@ -84,7 +84,7 @@ function tick1(b, dt, a) {
 }
 /** an arm comes down along a line */
 function crash(a, q, yaw, dmg, w = 2) {
-  a.hurt({ line: 14, w }, dmg, { at: q.root, yaw, kb: 7, up: 5, y1: 2 }); dirOf(yaw, D); a.sfx('mt_slam', { at: P.copy(q.root).addScaledVector(D, 8) }); a.shake(.5, .35); a.fx.crack({ at: q.root, yaw, len: 14.5, w: 1.1, color: '#6a3a34', life: 1.8 });
+  a.hurt({ line: 14, w }, dmg, { at: q.root, yaw, kb: 7, up: 5, y1: 2 }); dirOf(yaw, D); a.sfx('mt_slam', { at: P.copy(q.root).addScaledVector(D, 8) }); a.shake(.5, .35); a.fx.crack({ at: q.root, yaw, len: 14.5, w: .5, color: '#6a3a34', life: 1.8 });
   for (const l of [3.5, 7, 10.5, 13.6]) { const p = q.root.clone().addScaledVector(D, l); a.fx.shards({ at: p, n: 6, colors: WOOD, speed: 6, up: 6, size: .22, life: .9, r: .8 }); a.fx.puff({ at: p, n: 3, color: '#f2dfc2', size: .6, up: 1.3, spread: 1.1, life: .6 }); }
 }
 const BUD = {
@@ -207,7 +207,7 @@ const QUEEN = {
   // the whips: far out, then close by, then straight ahead
   lash: { clip: 'lash', dur: 4.9, cd: 2, at: [[0, a => { mark(a, { arc: 200, r: 11.8, r0: 5 }, .92, { lock: .35 }); a.sfx('mt_whipup'); talk(a, 'lash', 'TWO WHIPS!', 'In, out, and to the side', { time: 2 }); }], [.92, a => { const b = a.f; a.hurt({ arc: 200, r: 11.8, r0: 5 }, 17, { kb: 7, up: 3 }); a.sfx('mt_whip'); a.fx.slash({ at: a.pt(0, 0, 1), yaw: b.yaw, r: 11, w: 4, from: -100, to: 100, color: ROSE, core: CREAM, kind: 'wind', life: .3 }); }],
     [.97, a => { a.warn({ circle: 6.2 }, .8, { at: a.f.pos }); a.sfx('mt_whipup', { pitch: 1.2 }); }], [1.77, a => { a.hurt({ circle: 6.2 }, 17, { at: a.f.pos, kb: 8, up: 4 }); a.sfx('mt_whip', { pitch: 1.15 }); a.fx.slash({ at: a.pt(0, 0, .9), yaw: a.f.yaw, r: 6, w: 2.6, from: 170, to: -170, color: ROSE, core: CREAM, kind: 'wind', life: .32 }); }],
-    [1.9, a => { mark(a, { line: 15, w: 3.2 }, .98, { lock: .4 }); a.sfx('mt_whipup', { pitch: .85 }); }], [2.88, a => { const b = a.f; a.hurt({ line: 15, w: 3.2 }, 22, { kb: 7, up: 6 }); a.sfx('mt_whip', { pitch: .8 }); a.sfx('mt_slam', { vol: .6 }); a.shake(.5, .3); a.fx.crack({ at: a.pt(2), yaw: b.yaw, len: 13, w: 1.6, color: '#6a3a34', life: 1.8 }); for (const l of [4, 8, 12, 14.6]) chips(a, a.pt(l), 1.1, 6); open(a, true); }], [4.15, a => open(a, false)]],
+    [1.9, a => { mark(a, { line: 15, w: 3.2 }, .98, { lock: .4 }); a.sfx('mt_whipup', { pitch: .85 }); }], [2.88, a => { const b = a.f; a.hurt({ line: 15, w: 3.2 }, 22, { kb: 7, up: 6 }); a.sfx('mt_whip', { pitch: .8 }); a.sfx('mt_slam', { vol: .6 }); a.shake(.5, .3); a.fx.crack({ at: a.pt(2), yaw: b.yaw, len: 13, w: .6, color: '#6a3a34', life: 1.8 }); for (const l of [4, 8, 12, 14.6]) chips(a, a.pt(l), 1.1, 6); open(a, true); }], [4.15, a => open(a, false)]],
     tick(a, t, dt) { follow(a, dt, [[0, .57], [1.95, 2.48]], 5); }, end: a => open(a, false), act(a, t, d, b) { const [L, R] = d.ropes; if (t > .3 && t < 1.25) round(b, R, t, .92, 1, 11.6, 1.75); if (t > 1.25 && t < 2.1) round(b, L, t, 1.77, -1, 6.4, 3.05); if (t > 2.35 && t < 4.15) { over(b, L, t, 2.88, .9); over(b, R, t, 2.88, -.9); } } },
   // three waves of thorns to jump over
   waves: { clip: 'waves', dur: 5, cd: 6, at: [[0, a => talk(a, 'waves', 'JUMP OVER THE THORNS!', 'Three times', { time: 1.8 })], ...slam2(1.05, 0), ...slam2(2.15, 1), ...slam2(3.25, 2)] },

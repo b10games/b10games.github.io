@@ -16,7 +16,7 @@ export default {
       end(a) { a.f.d.next = a.run_.cutShort ? null : 'run'; } },
     run: { clip: 'run', loop: true, fade: .06, dur: RUN, armor: true, at: [[0, a => { a.once = new Set(); a.dash(LEN, RUN); a.sfx('e_charge', { pitch: .8 }); a.dust = 0; }]],
       tick(a, t, dt) {
-        a.hurt({ circle: 1.05, ahead: .5 }, 20, { kb: 9, up: 5, once: a.once }); if ((a.dust -= dt) <= 0) { a.dust = .09; a.fx.puff({ at: a.pt(-.8, 0, .1), n: 4, color: DUST, size: .32, life: .5, up: 1, spread: 1 }); }
+        a.hurt({ circle: 1.05, ahead: .5 }, 17, { kb: 9, up: 5, once: a.once }); if ((a.dust -= dt) <= 0) { a.dust = .09; a.fx.puff({ at: a.pt(-.8, 0, .1), n: 4, color: DUST, size: .32, life: .5, up: 1, spread: 1 }); }
         const f = a.f, p = a.pt(f.r + .45); if (!a.host || a.bump || t < .1 || a.run.world.free(p.x, p.z, .3)) return; a.bump = true; a.after(0, () => { if (!f.dead && f.move?.c === a) { f.d.next = null; a.run.foes.attack(f, 'flip'); } });
       },
       end(a) { a.f.d.next = a.run_.cutShort ? null : 'skid'; } },
@@ -28,7 +28,7 @@ export default {
     snap: { clip: 'snap', dur: 1.6, range: 2.7, cd: 2.2, aim: .5, armor: true, at: [
       [.04, a => { a.warn({ arc: 120, r: 3.3 }, .70); a.sfx('e_warn', { pitch: .85, vol: .8 }); }],
       [.66, a => { a.dash(.7, .1); a.sfx('swing_m', { pitch: .8 }); }],
-      [.74, a => { a.hurt({ arc: 120, r: 3.3, ahead: -.4 }, 18, { kb: 8, up: 3 }); a.sfx('mb_snap'); a.shake(.2, .15); a.fx.hit({ at: a.pt(2, 0, .5), size: 1.4, color: '#ffe2a0', kind: 'light' }); a.f.weakT = .7; a.f.weakX = 1.3; }]] },
+      [.74, a => { a.hurt({ arc: 120, r: 3.3, ahead: -.4 }, 15, { kb: 8, up: 3 }); a.sfx('mb_snap'); a.shake(.2, .15); a.fx.hit({ at: a.pt(2, 0, .5), size: 1.4, color: '#ffe2a0', kind: 'light' }); a.f.weakT = .7; a.f.weakX = 1.3; }]] },
   },
   think(f, dt, H) {
     const d = f.d, dist = H.dist(f); if (d.next) { H.attack(f, d.next); d.next = null; return; }
