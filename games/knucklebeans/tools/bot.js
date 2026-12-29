@@ -1,4 +1,10 @@
 // A robot player for tests: runs to enemies, fights, steps out of danger, picks cards. Works in the browser and in Node.
+/** the way round things that stand in between, on a grid of one metre; null if there is none within 26 m */
+function route(W, from, to) {
+  const N = 26, S = N * 2 + 1, far = Math.hypot(to.x - from.x, to.z - from.z), k = Math.min(1, (N - 3) / (far || 1)), gx = Math.round((to.x - from.x) * k), gz = Math.round((to.z - from.z) * k), prev = new Int32Array(S * S).fill(-1), id = (x, z) => (z + N) * S + x + N, q = [[0, 0]], free = (x, z) => W.free(from.x + x, from.z + z, .5); prev[id(0, 0)] = id(0, 0); let best = null, bd = 1e9;
+  for (let i = 0; i < q.length; i++) { const [x, z] = q[i], d = Math.hypot(x - gx, z - gz); if (d < bd) { bd = d; best = [x, z]; if (d < 1.5) break; } for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const X = x + u, Z = z + v; if (Math.abs(X) > N || Math.abs(Z) > N || prev[id(X, Z)] >= 0 || !free(X, Z) || u && v && (!free(x + u, z) || !free(x, z + v))) continue; prev[id(X, Z)] = id(x, z); q.push([X, Z]); } }
+  if (!best || bd > far * k - 1.5) return null; const out = []; for (let c = id(...best); prev[c] !== c; c = prev[c]) out.push([from.x + c % S - N, from.z + Math.floor(c / S) - N]); return out.reverse();
+}
 export class Bot {
   /** o: { skill: 0..1 (how often it dodges in time), lazy: 0..1 (how much of the time it forgets to hit, like people do), pick(cards, choice) } */
   constructor(run, o = {}) { this.run = run; this.skill = o.skill ?? .6; this.t = 0; this.side = 1; this.react = 0; this.o = o; }
@@ -11,7 +17,8 @@ export class Bot {
     // danger: an attack that lands soon where we stand
     this.react -= dt; if (this.react <= 0) { this.react = .12; for (const f of run.foes.list) { if (!f.move || f.dead) continue; const w = f.move.c.warns?.length, near = Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < (f.boss ? 9 : 3.4); if (w && near && f.move.t > .18 && Math.random() < this.skill * .35 && me.dodges >= 1) { this.away = Math.atan2(me.pos.x - f.pos.x, me.pos.z - f.pos.z) + (Math.random() - .5) * 1.6; this.awayT = .3; I.set('dodge', true); I.down.dodge = false; break; } } }
     let a = null; if (this.awayT > 0) { this.awayT -= dt; a = this.away; } else if (goal) { const dx = goal.x - me.pos.x, dz = goal.z - me.pos.z, d = Math.hypot(dx, dz); a = Math.atan2(dx, dz); if (d < want) a = d < want * .6 ? a + Math.PI : null; else if (d < 9 && me.hp < me.maxHp * .35 && !friend && !chest) a += 2.2; }
-    if (this.last) { const m = Math.hypot(me.pos.x - this.last.x, me.pos.z - this.last.z); this.still = a !== null && m < dt * 1.2 ? (this.still || 0) + dt : 0; if (this.still > .7) { this.still = 0; this.dt = .8; this.side *= -1; } } this.last = me.pos.clone(); if (this.dt > 0) { this.dt -= dt; if (a !== null) a += this.side * 1.4; }
+    if (this.route && a !== null && !(this.awayT > 0)) { while (this.route.length && Math.hypot(this.route[0][0] - me.pos.x, this.route[0][1] - me.pos.z) < .7) this.route.shift(); if (!this.route.length || (this.routeT -= dt) < 0) this.route = null; else a = Math.atan2(this.route[0][0] - me.pos.x, this.route[0][1] - me.pos.z); }
+    if (this.last) { const m = Math.hypot(me.pos.x - this.last.x, me.pos.z - this.last.z); this.still = a !== null && m < dt * 1.2 ? (this.still || 0) + dt : 0; if (this.still > .7) { this.still = 0; this.route = goal && route(run.world, me.pos, goal); this.routeT = 7; if (!this.route) { this.dt = .8; this.side *= -1; } } } this.last = me.pos.clone(); if (this.dt > 0) { this.dt -= dt; if (a !== null) a += this.side * 1.4; }
     if (a !== null) { const r = a - cam.yaw, y = Math.cos(r), x = -Math.sin(r); if (y > .38) I.down.up = true; if (y < -.38) I.down.back = true; if (x > .38) I.down.right = true; if (x < -.38) I.down.left = true; cam.yaw += Math.atan2(Math.sin(a - cam.yaw), Math.cos(a - cam.yaw)) * Math.min(1, dt * 1.5); }
   }
 }

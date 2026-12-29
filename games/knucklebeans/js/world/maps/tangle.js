@@ -24,7 +24,13 @@ const SWING = `
 #endif`;
 const lantern = () => mat({ see: false, key: 'lantern', patch: s => { s.uniforms.tOn = lampOn; own(s, { begin: SWING, head: 'varying float vL; uniform float tOn;', color: 'diffuseColor.rgb *= kbK < .5 ? vL * (.12 + .88 * tOn) : 1.;' }); s.vertexShader = s.vertexShader.replace('varying vec3 vT;', 'varying vec3 vT; varying float vL;'); } });
 // what is mirrored is only drawn where the pond is: the line from the eye to it has to go through the water
-const POND = { value: new V4() }, PONDY = { value: 0 };
+const POND = { value: new V4() }, PONDY = { value: 0 }, POOL = new THREE.Box3(), SEEN = new THREE.Frustum(), PV = new THREE.Matrix4();
+/** puts the things on the far side of the pond (west of x) first: from the arena only those can be seen in it */
+const westFirst = (o, x) => {
+  const v = new THREE.Vector3(), order = (n, west) => { const l = [...Array(n).keys()], w = l.filter(west); o.userData.west = w.length; return [...w, ...l.filter(k => !west(k))]; }; o.updateMatrix();
+  if (o.isInstancedMesh) { const a = o.instanceMatrix.array, l = order(o.count, k => a[k * 16 + 12] < x), sort = q => q && new THREE.InstancedBufferAttribute(new Float32Array(l.flatMap(k => [...q.array.subarray(k * q.itemSize, (k + 1) * q.itemSize)])), q.itemSize); o.instanceMatrix = sort(o.instanceMatrix); o.instanceColor = sort(o.instanceColor); return; }
+  const g = o.geometry, I = g.index.array, P = g.attributes.position, l = order(I.length / 3, k => [0, 1, 2].some(c => v.fromBufferAttribute(P, I[k * 3 + c]).applyMatrix4(o.matrix).x < x)), G = o.geometry = new THREE.BufferGeometry(); G.attributes = g.attributes; G.setIndex(new THREE.BufferAttribute(new I.constructor(l.flatMap(k => [I[k * 3], I[k * 3 + 1], I[k * 3 + 2]])), 1)); G.boundingSphere = g.boundingSphere?.clone() || null; o.userData.west *= 3; o.userData.all = I.length;
+};
 const below = (swing) => mat({ see: false, key: 'pond' + swing, patch: s => { s.uniforms.tPond = POND; s.uniforms.tPondY = PONDY; s.uniforms.tOn = lampOn; own(s, { begin: swing ? SWING : '', head: 'uniform vec4 tPond; uniform float tPondY, tOn;' + (swing ? 'varying float vL;' : ''), color: '{ vec3 e = cameraPosition, q = mix(e, vT, (tPondY - e.y) / (vT.y - e.y)); if (length((q.xz - tPond.xy) / tPond.zw) > 1.) discard; }' + (swing ? 'diffuseColor.rgb *= kbK < .5 ? vL * (.12 + .88 * tOn) : 1.;' : '') }); if (swing) s.vertexShader = s.vertexShader.replace('varying vec3 vT;', 'varying vec3 vT; varying float vL;'); } });
 
 // the water itself: black, the flatter one looks the more of a mirror; rings run out from the feet of the bean
@@ -127,14 +133,20 @@ export default {
       data.lamps.forEach((l, i) => { if (i < LAMPS) lamps.value[i].set(c.x + l[0], c.y + l[1], c.z + l[2], l[3]); }); const [x, z, w, d] = data.pond; POND.value.set(c.x + x, c.z + z, w, d); PONDY.value = c.y + data.mirror;
       shafts(L, r, 16, '#8fd0ff', .11, M.sun, [4, 34], 2.6, 50); mist(L, r, 16, '#5fb8c8', .20, [22, 50], .2, 10); flies(L, r, 70, '#e6ff9a', [x, z, w * 2.3, d * 2.2]);
       for (const m of [...r.many, ...r.group.children]) if (/^(lantern|fungi|cliffs|low|ropes|soft)/.test(m.name)) m.castShadow = false;
-      r.mirror.traverse(o => { if (!o.isMesh) return; const l = /^lantern/.test(o.name) ? 1 : 0; o.material = once('p' + l, () => below(l)); if (!l) return; const a = o.instanceMatrix.array, keep = []; for (let k = 0; k < o.count; k++) if (a[k * 16 + 12] < 4) keep.push(k); o.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(keep.flatMap(k => [...a.slice(k * 16, k * 16 + 16)])), 16); o.count = keep.length; });      // only the ones over there can be seen in the pond
+      POOL.min.set(c.x + x - w, PONDY.value - .5, c.z + z - d); POOL.max.set(c.x + x + w, PONDY.value + .5, c.z + z + d);
+      for (const o of r.mirror.children) { const l = /^lantern/.test(o.name) ? 1 : 0; o.material = once('p' + l, () => below(l)); westFirst(o, x + w + .5); }
     }
     if (r.id === 'thornwater') { spray(L, r, data.falls.map(([x, z]) => [x, 0, z]), '#f4fffb'); shafts(L, r, 12, '#fff3c0', .07, M.sun, [26, 50], 2.6, 40); }
     if (r.id === 'heartwood') { LEAF.value.set(...M.sun).normalize(); heart.value.set(c.x + data.boss[0], c.z + data.boss[1]); shafts(L, r, 14, '#ffc48a', .10, M.sun, [16, 50], 2.6, 46); }
   },
-  quality(L, q) { for (const o of L.cards || []) o.visible = q > 0; if (L.regions[1].mirror) L.regions[1].mirror.children.forEach(o => { o.visible = q > 0 || !/^scenery/.test(o.name); }); },
-  update(L, dt) {
-    const f = L.engine.focus, on = L.world.region === 1 && L.regions[1].group.visible && f.y < PONDY.value + .3 && Math.hypot((f.x - POND.value.x) / POND.value.z, (f.z - POND.value.y) / POND.value.w) < 1; FOOT.value.set(f.x, f.z, Math.min(1, Math.max(0, FOOT.value.z + (on ? 3 : -3) * dt)));
+  quality(L, q) { for (const o of L.cards || []) o.visible = q > 0; },
+  update(L, dt, camera) {
+    const M = L.regions[1].mirror; if (M?.visible) {                    // nothing is mirrored while the pond is out of sight
+      camera.updateMatrixWorld(); const see = SEEN.setFromProjectionMatrix(PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(POOL), n = camera.position.x < POOL.max.x ? 'all' : 'west';
+      for (const o of M.children) { o.visible = see; if (o.isInstancedMesh) o.count = o.userData[n]; else o.geometry.setDrawRange(0, o.userData[n]); }
+    }
+    const f = L.engine.focus, far = 60 + L.engine.Q.reach; for (const r of L.regions) { const near = Math.hypot(f.x - r.center.x, f.z - r.center.z) < far; if (near !== r.cast) { r.cast = near; for (const o of r.casters ||= r.group.children.filter(o => o.castShadow)) o.castShadow = near; } }      // no shadows from regions too far away to be seen in the shadow map
+    const on = L.world.region === 1 && L.regions[1].group.visible && f.y < PONDY.value + .3 && Math.hypot((f.x - POND.value.x) / POND.value.z, (f.z - POND.value.y) / POND.value.w) < 1; FOOT.value.set(f.x, f.z, Math.min(1, Math.max(0, FOOT.value.z + (on ? 3 : -3) * dt)));
     const boss = L.map.moods[L.world.now] === undefined; night += ((boss ? .12 : 1) - night) * Math.min(1, dt * 2.5); lampOn.value = night;
   },
 };

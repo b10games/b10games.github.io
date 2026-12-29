@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { assets } from '../core/assets.js';
 import { facet, facetUniforms } from '../core/facet.js';
-import { plain } from './mats.js';
+import { plain, seeThrough } from './mats.js';
 
 const V = THREE.Vector3, C = v => new THREE.Color(v), rnd = (k, s = 0) => { const v = Math.sin(k * 127.1 + s * 311.7 + 1.3) * 43758.5; return v - Math.floor(v); };
 const at = (list, t) => { const i = Math.min(list.length - 2, Math.max(0, Math.floor(t))), k = Math.min(1, Math.max(0, t - i)); return list[i] + (list[i + 1] - list[i]) * k; };
@@ -14,11 +14,12 @@ const SHAPES = { leaf: { p: [0, 1, 0, .62, .1, .18, 0, -1, 0, -.62, .1, .18], i:
 
 export class Sky {
   constructor(land) { this.w = land; this.S = land.map.sky; this.g = new THREE.Group(); this.g.name = 'sky'; land.group.add(this.g); this.t = 0; this.eyes = 0; this.haze = { value: land.engine.scene.fog.color }; this.low = land.engine.skyU.low; }
-  /** the look of far things: haze instead of fog, and they sink into the mist at the bottom */
+  /** the look of far things: haze instead of fog, and they sink into the mist at the bottom. see: holes in front of the bean, that much larger than those in trees */
   far(o = {}) {
     const u = { wHaze: this.haze, wLow: this.low, wFar: { value: new THREE.Vector4(.4, -30, 50, 0) } }, m = facet({ ...o, key: 'far' + (o.key || ''), patch: s => {
       Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWy;').replace('#include <project_vertex>', '#include <project_vertex>\nvWy = (inverse(viewMatrix) * mvPosition).y;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWy; uniform vec3 wHaze, wLow; uniform vec4 wFar;').replace('#include <fog_fragment>', 'float wK = mix(wFar.x, 1., smoothstep(wFar.y + wFar.z, wFar.y, vWy)); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(wHaze, wLow, wFar.w), wK);');
+      if (o.see) seeThrough(s, 'true', o.see);
     } }); m.fog = false; m.userData.far = u.wFar.value; return m;
   }
   async load() {
@@ -27,7 +28,7 @@ export class Sky {
   }
   /** the last boss as a giant far away: a rig with the clips sleep, eyes, head, stand, and a mesh called *eyes */
   #figure(D, F) {
-    this.kingAt = new THREE.Group(); const mk = this.kMat = this.far({ key: 'k' }), k = assets.rigged(D.file, mk); this.eyeMat = new THREE.MeshBasicMaterial({ color: D.eyes, fog: false }); this.kingAt.add(k.root); this.king = k; this.mix = new THREE.AnimationMixer(k.root); this.act = {}; this.eye = [];
+    this.kingAt = new THREE.Group(); const mk = this.kMat = this.far({ key: 'k', see: D.solid ? 2.4 : 0 /* the bean can stand right behind it */ }), k = assets.rigged(D.file, mk); this.eyeMat = new THREE.MeshBasicMaterial({ color: D.eyes, fog: false }); this.kingAt.add(k.root); this.king = k; this.mix = new THREE.AnimationMixer(k.root); this.act = {}; this.eye = [];
     for (const m of k.meshes) { m.castShadow = m.receiveShadow = false; if ((m.userData.name || m.name || m.parent.name).includes('eyes') || (m.parent.userData.name || '').includes('eyes') || m.geometry.attributes.position.count < 400) { m.material = this.eyeMat; this.eye.push(m); } }
     for (const n of POSES) { if (!k.clips[n]) continue; const a = this.act[n] = this.mix.clipAction(k.clips[n]); a.play(); a.weight = n === 'sleep' ? 1 : 0; }
     this.mMat = this.far(); if (D.mount) { this.mount = new THREE.Mesh(F(D.mount), this.mMat); this.kingAt.add(this.mount); } this.g.add(this.kingAt);

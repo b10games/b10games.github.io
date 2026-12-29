@@ -3,10 +3,10 @@
 //   node tools/mappics.mjs climb --try '[{"r":0,"yaw":180}, ...]' --out sheet.jpg     looks for a good view
 import { page, close } from './lib.mjs'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
 const a = process.argv.slice(2), ids = a[0].split(','), arg = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, sharp = createRequire('/tmp/claude-0/s/796632787297/scratchpad/kb/vendor/package.json')('sharp'), W = 800, H = 520, dir = new URL('../assets/maps/', import.meta.url).pathname;
-// { r: region, at: [x, z], yaw, back, up, look, fov, t: seconds, bean, turn }
+// { r: region, at: [x, z], yaw, back, up, look (or eye: [x, y, z], aim: [x, y, z]), fov, t: seconds, bean, turn }
 const VIEW = {
   climb: { r: 0, at: [-3, 30], yaw: 171, back: 8, up: 1.9, look: 1.5, off: 1.8, fov: 38, turn: .4, t: 3 },
-  tangle: { r: 1, at: [-4, 14], yaw: 140, back: 8, up: 1.8, look: 2.6, off: 2, fov: 48, turn: .4, t: 3 },
+  tangle: { r: 0, eye: [-8.5, 2.2, 23], aim: [-28.2, 5.1, 9.4], at: [-16.4, 20.4], yaw: 237, fov: 50, turn: -.4, t: 3 },
 };
 const shots = async (id, list, w, h) => { const { p, errs } = await page('games/knucklebeans/tools/world.html?q=3&map=' + id, { w, h, map: id }); await p.waitForFunction(() => window.ready, null, { timeout: 90000 }); const out = []; for (const v of list) { await p.evaluate(v => window.view(v, v.t ?? 2), v); out.push(await p.screenshot({ type: 'png' })); } if (errs().length) console.log(errs().slice(0, 3).join('\n').slice(0, 800)); return out; };
 fs.mkdirSync(dir, { recursive: true });

@@ -32,10 +32,10 @@ export function mat({ see = true, sway = 0, tone = .016, patch, key = '', ...o }
   } });
 }
 
-/** the same holes for bosses and tall enemies, so they never hide your own bean (not in films: there the focus lies in the lens). only: a condition in the shader */
-export function seeThrough(s, only = 'true') {
+/** the same holes for bosses and tall enemies, so they never hide your own bean (not in films: there the focus lies in the lens). only: a condition in the shader; wide: how much larger the hole is */
+export function seeThrough(s, only = 'true', wide = 1) {
   s.uniforms.wFocus = U.eFocus; s.uniforms.wUp = U.wUp;
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 wFocus, wUp;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (' + only + ')' + SEE);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 wFocus, wUp;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (' + only + ')' + (wide === 1 ? SEE : SEE.replace('mix(1.0, 2.3,', wide.toFixed(2) + ' * mix(1.0, 2.3,')));
 }
 
 /** a plain copy of a model's geometry: real positions in the space of its file, colours, uv */

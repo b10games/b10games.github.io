@@ -43,7 +43,7 @@ export class MoveRun {
     if (this.over) return false; c.t = this.t; if (d.tick) call(d.tick, c, this.t, dt);
     if (this.t >= d.dur && !this.over) { this.#fire(1e9); this.stop(); } return !this.over;
   }
-  stop(cut = false) { if (this.over) return; this.over = true; this.cutShort = cut; if (this.def.end) call(this.def.end, this.c); this.c.done?.(cut); }
+  stop(cut = false) { if (this.over) return; this.over = true; this.cutShort = cut; if (this.def.end) call(this.def.end, this.c); const c = this.c, end = Object.getPrototypeOf(c)?.done || c.done; if (typeof end === 'function') call(() => end.call(c, cut)); /* from the class: a move may have used the name for something else */ }
 }
 /** content of others must never stop the game */
 export function call(fn, ...a) { try { return fn(...a); } catch (e) { const k = String(e && e.stack || e).split('\n').slice(0, 2).join('|'); if (!call.seen.has(k)) { call.seen.add(k); console.error('[move]', e); } } }
