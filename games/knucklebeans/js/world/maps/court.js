@@ -7,7 +7,7 @@ import { again, later } from '../../core/util.js';
 import { MOODS } from '../../core/palette.js';
 
 const V = THREE.Vector3, C = v => new THREE.Color(v), time = facetUniforms.kbTime;
-const LAMP = ['#ffbe6a', '#d2ff7a', '#6fffb0', '#6ff0ff', '#ff8fe0', '#ffd890'].map(C), GEMS = ['#ff4a6e', '#ffb52e', '#35e07a', '#35a8ff', '#9a62ff', '#ff7a35'].map(C);        // light of the lamps in the data of a region (candles, censers, ghosts, jellyfish, pearls) · panes of the rose window
+const LAMP = ['#ffbe6a', '#d2ff7a', '#6fffb0', '#6ff0ff', '#ff8fe0', '#ffd890', '#dfe9ff'].map(C), GEMS = ['#ff4a6e', '#ffb52e', '#35e07a', '#35a8ff', '#9a62ff', '#ff7a35'].map(C);        // light of the lamps in the data of a region (candles, censers, ghosts, jellyfish blue and pink, pearls, moonlight) · panes of the rose window
 // web: [how bright the lines are, how dark it is between them, size of the net in metres, how fast it changes] · shafts: [how many, brightness, colour, width] · fish: [[colour, belly, fins], how many, size, height, brightness][] · ray: [height, radius, radians per second] · glimmer: [how many, 3 colours, brightness]
 const SEA = {
   coral: { web: [.68, .24, 3.8, .42], shafts: [30, .15, '#d8fff4', 2.6], fish: [[['#ffb52e', '#fff3c4', '#ff6f4a'], 34, .62, 6, 1], [['#ff7f9a', '#ffe0dc', '#b06ad8'], 26, .46, 3.4, 1], [['#4f8fe0', '#d8f6ff', '#ffd25e'], 30, .8, 10, 1]], ray: [10, 30, .085] },

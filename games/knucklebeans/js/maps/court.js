@@ -16,8 +16,8 @@ export default {
   moods: {
     coral: { sun: [-.42, .82, .40], sunCol: '#fff4de', sunPow: 2.5, top: '#8ff4ea', mid: '#22a3c0', low: '#43bccb', ground: '#a8b49c', fog: '#3db4c6', fogNear: 26, fogFar: 195, amb: .92, rim: '#d8fff6', rimPow: .35, exposure: .98 },
     kelp:  { sun: [.50, .78, .38], sunCol: '#f8ffd6', sunPow: 2.6, top: '#a2ecae', mid: '#1c7470', low: '#2b877c', ground: '#6f9a86', fog: '#257d75', fogNear: 24, fogFar: 185, amb: .92, rim: '#dcffb8', rimPow: .5, exposure: 1.03 },
-    wreck: { sun: [-.52, .78, .34], sunCol: '#b4ccff', sunPow: 2.3, top: '#4a7fc0', mid: '#17386c', low: '#1e4478', ground: '#46608c', fog: '#1b3d70', fogNear: 22, fogFar: 170, amb: 1.0, rim: '#9fd0ff', rimPow: .6, exposure: 1.10 },
-    abyss: { sun: [.35, .85, .35], sunCol: '#c8b8ff', sunPow: 2.0, top: '#120c3a', mid: '#0a0a2e', low: '#1c1450', ground: '#3a3a86', fog: '#120f40', fogNear: 26, fogFar: 200, amb: 1.1, rim: '#7ff0ff', rimPow: .75, exposure: 1.16 },
+    wreck: { sun: [.40, .74, .56], sunCol: '#b4ccff', sunPow: 2.5, top: '#4a7fc0', mid: '#17386c', low: '#1e4478', ground: '#46608c', fog: '#1b3d70', fogNear: 22, fogFar: 170, amb: 1.0, rim: '#9fd0ff', rimPow: .6, exposure: 1.10 },
+    abyss: { sun: [.30, .84, .45], sunCol: '#cfc0ff', sunPow: 2.0, top: '#0d0c34', mid: '#14114a', low: '#33298a', ground: '#4a4696', fog: '#2a2276', fogNear: 30, fogFar: 230, amb: 1.1, rim: '#9fe8ff', rimPow: .65, exposure: 1.14 },
   },
   sky: {
     figure: { file: 'far_octavia', eyes: '#ff8fe0', far: [-60, -10, -620], lift: 6, size: 3, turn: .08, mount: 'pearl', until: 1.75 }, far: 'far_court',

@@ -29,8 +29,8 @@ function mode(b, n) {
   for (const k of ORDER) b.parts[k].show = d.house?.n === k;
 }
 const wear = (b, h) => { b.data.house = h; b.bones.shell.add(h.g); };
-/** he has house n on his back, at once (the first one, and in tests) */
-export function dress(b, a, n) { b.data.house?.g.removeFromParent(); b.data.idx = ORDER.indexOf(n); b.mend(n); wear(b, make(a, n)); mode(b, 'home'); }
+/** he has house n on his back, at once (the first one, and in tests); without n he has none left */
+export function dress(b, a, n) { b.data.house?.g.removeFromParent(); b.data.house = null; b.data.idx = n ? ORDER.indexOf(n) : 3; if (n) { b.mend(n); wear(b, make(a, n)); } mode(b, n ? 'home' : 'bare'); }
 /** the house he wears bursts */
 function burst(b, a) {
   const d = b.data, h = d.house; if (!h) return; const K = HOUSE[h.n], at = a.pt(-K.back, 0, K.up); d.house = null; d.idx = ORDER.indexOf(h.n) + 1; h.g.removeFromParent(); mode(b, 'nude'); d.nudeT = 0;
@@ -58,8 +58,13 @@ function aim(b, e, me, a) {
   let best = null; for (const k of [0, .35, -.35, .7, -.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2]) for (const l of [8.5, 6]) { if (best && l * (1 - Math.abs(k) * .2) <= best.v) continue; const x = e.at.x + Math.sin(y + k) * l, z = e.at.z + Math.cos(y + k) * l; if (Math.hypot(x - h.x, z - h.z) < WAY - 1.5 && w.free(x, z, 1.9)) best = { t: [r2(x), r2(z)], v: l * (1 - Math.abs(k) * .2) }; }
   return { t: best?.t || [r2(lerp(e.at.x, h.x, .7)), r2(lerp(e.at.z, h.z, .7))] };
 }
+/** where it comes to rest behind him when it has rolled over him */
+function beyond(b, e, a) {
+  const h = b.data.home, w = a.run.world; for (const l of [6.4, 5.4, 4.4]) for (const k of [0, .4, -.4, .8, -.8, 1.3, -1.3]) { const x = b.pos.x + Math.sin(e.dir + k) * l, z = b.pos.z + Math.cos(e.dir + k) * l; if (Math.hypot(x - h.x, z - h.z) < WAY - 1.5 && w.free(x, z, 1.9)) return [r2(x), r2(z)]; }
+  return [r2(e.from.x), r2(e.from.z)];
+}
 function rolls(b, q, a) {
-  const e = b.data.lie; if (!e || e.state !== 'lie') return; free(b, e); e.state = 'roll'; e.t = 0; e.rolls++; e.from = spot(a, ...q.f); e.to = spot(a, ...q.t); e.y0 = e.yaw; e.dir = Math.atan2(e.to.x - e.from.x, e.to.z - e.from.z); e.ax = new V3(Math.cos(e.dir), 0, -Math.sin(e.dir)); e.dur = .45 + .085 * e.from.distanceTo(e.to); e.sv = 6;
+  const e = b.data.lie; if (!e || e.state !== 'lie') return; free(b, e); e.state = 'roll'; e.t = 0; e.over = 0; e.rolls++; e.from = spot(a, ...q.f); e.to = spot(a, ...q.t); e.y0 = e.yaw; e.dir = Math.atan2(e.to.x - e.from.x, e.to.z - e.from.z); e.ax = new V3(Math.cos(e.dir), 0, -Math.sin(e.dir)); e.dur = .45 + .085 * e.from.distanceTo(e.to); e.sv = 6;
   a.sfx('pc_roll', { at: e.at }); a.shake(.3, .25); a.fx.ring({ at: e.at, r: 3.6, color: HOT, life: .4, kind: 'dust' }); a.fx.shards({ at: C.copy(e.at).setY(e.at.y + 1), n: 8, colors: HOUSE[e.n].colors, speed: 6, up: 4, size: .18 });
   if (a.host && b.move?.def === MOVES.don) b.data.then = ['plump'];
 }
@@ -67,8 +72,8 @@ function houseTick(b, dt, a) {
   const d = b.data, e = d.lie, T = b.run.clock; if (!e) return; e.t += dt; e.sv += (-e.sq * 190 - e.sv * 9) * dt; e.sq += e.sv * dt; let up = 0; e.q.setFromAxisAngle(UP, e.yaw);
   if (e.state === 'fall') { const u = clamp(e.t / 1.3); up = 34 * (1 - u * u); e.q.multiply(Qa.setFromAxisAngle(A.set(1, 0, .4).normalize(), (1 - u) * 1.1)); if (u >= 1) { stands(b, e, a); e.sv = -9; a.sfx('pc_thud', { at: e.at }); a.shake(.8, .4); a.hurt({ circle: 3 }, 12, { at: e.at, kb: 9, up: 5 }); a.fx.ring({ at: e.at, r: 6, color: '#f7ead0', life: .55, kind: 'dust' }); a.fx.puff({ at: e.at, n: 16, color: '#f7ead0', size: .7, spread: 3, life: .9 }); a.fx.crack({ at: e.at, len: 3.4, life: 1.4 }); hint(a, 'roll', 'HIT HIS NEW HOUSE!', 'It rolls away and he stays naked'); } }
   else if (e.state === 'roll') {
-    const u = clamp(e.t / e.dur), k = 1 - (1 - u) * (1 - u) * (1 - .35 * u), w = TAU * k; e.at.lerpVectors(e.from, e.to, k); e.at.y = a.ground(e.at.x, e.at.z); e.q.setFromAxisAngle(e.ax, w).multiply(Qa.setFromAxisAngle(UP, e.yaw)); up = Math.abs(Math.sin(w * 2)) * .55 + Math.abs(Math.sin(u * Math.PI * 3)) * .7 * (1 - u); if ((e.dT = (e.dT || 0) - dt) < 0) { e.dT = .07; a.fx.puff({ at: e.at, n: 2, color: '#f7ead0', size: .5, spread: 1.4, life: .6 }); }
-    if (a.host && !b.dead && d.mode === 'nude' && u < .92 && b.move?.def !== MOVES.bowled && Math.hypot(e.at.x - b.pos.x, e.at.z - b.pos.z) < 3.3) a.send('strike', { x: r2(e.at.x), z: r2(e.at.z) });
+    const u = clamp(e.t / e.dur), k = 1 - (1 - u) * (1 - u) * (1 - .35 * u), w = TAU * k; e.at.lerpVectors(e.from, e.to, k); e.at.y = a.ground(e.at.x, e.at.z); e.q.setFromAxisAngle(e.ax, w).multiply(Qa.setFromAxisAngle(UP, e.yaw)); up = Math.abs(Math.sin(w * 2)) * .55 + Math.abs(Math.sin(u * Math.PI * 3)) * .7 * (1 - u) + (e.over || 0) * Math.sin(Math.PI * Math.min(1, u * 1.7)); if ((e.dT = (e.dT || 0) - dt) < 0) { e.dT = .07; a.fx.puff({ at: e.at, n: 2, color: '#f7ead0', size: .5, spread: 1.4, life: .6 }); }
+    if (a.host && !b.dead && d.mode === 'nude' && u < .92 && b.move?.def !== MOVES.bowled && Math.hypot(e.at.x - b.pos.x, e.at.z - b.pos.z) < 3.3) a.send('strike', { x: r2(e.at.x), z: r2(e.at.z), t: beyond(b, e, a) });
     if (a.host) for (const f of a.run.foes.list) if (!f.boss && !f.dead && Math.hypot(f.pos.x - e.at.x, f.pos.z - e.at.z) < 2) a.run.foes.apply(f, { dmg: f.max * .7, kx: Math.sin(e.dir) * 9, kz: Math.cos(e.dir) * 9, up: 5 });
     if (u >= 1) { stands(b, e, a); e.sv = -5; a.sfx('pc_thud', { at: e.at, vol: .6, pitch: 1.3 }); a.fx.puff({ at: e.at, n: 7, color: '#f7ead0', size: .5, spread: 2, life: .6 }); }
   } else if (e.target && b.targets.includes(e.target)) { e.q.multiply(Qa.setFromAxisAngle(A.set(0, 0, 1), .02 * Math.sin(T * 2.2))); if ((e.gT = (e.gT ?? .3) - dt) < 0) { e.gT = .85; a.fx.ring({ at: e.at, r: 3.6, color: GOLD, life: .6, kind: 'glow' }); a.fx.puff({ at: C.copy(e.at).setY(e.at.y + 3.2), n: 3, color: HOT, size: .13, up: 1.6, spread: 1.4, life: .8 }); } }
@@ -94,7 +99,7 @@ function room(b, max) { const h = b.data.home, x = b.pos.x - h.x, z = b.pos.z - 
 const clawTip = (b, o = new V3()) => b.bones.bthumb.getWorldPosition(o);
 /** he turns until `off` (radians) from the line to his target; for the flank and the back */
 function turn(a, dt, off, rate) { const b = a.f, t = b.target; if (a.host && t && !t.dead) b.yaw += angle(Math.atan2(t.pos.x - b.pos.x, t.pos.z - b.pos.z) + off - b.yaw) * (1 - Math.exp(-rate * dt)); }
-function thump(a, at, r, dmg, o = {}) { a.hurt({ circle: r }, dmg, { at, kb: 7, up: 5.5, ...o }); a.fx.ring({ at, r: r * 1.5, color: '#f7ead0', life: .5, kind: 'dust' }); a.fx.puff({ at, n: 9, color: '#f7ead0', size: .5, spread: r * .8, life: .7 }); }
+function thump(a, at, r, dmg, o = {}) { a.hurt({ circle: r }, dmg, { at, kb: 7, up: 5.5, ...o }); a.fx.ring({ at, r: r * 1.5, color: '#f7ead0', life: .5, kind: 'dust' }); a.fx.puff({ at, n: 7, color: '#f7ead0', size: .36, spread: r * .8, life: .6 }); }
 const jab = (a, big) => { a.sfx('pc_stab', { pitch: big ? .8 : 1.1 + a.rand() * .1 }); a.fx.slash?.({ at: a.pt(1.6, big ? -.7 : .6, 1.4), yaw: a.f.yaw, r: 3.4, arc: 46, color: CREAM, life: .16 }); };
 /** a ball flies out of a gun into its circle */
 function shot(a, gun, to) { const h = a.f.data.house; if (!h?.guns || !to) return; const g = h.guns[gun], from = g.o.localToWorld(new V3(0, 0, .8)), dir = A.set(g.s, .1, 0).applyAxisAngle(UP, a.f.yaw).clone(), m = thing(a, 'ball'); m.scale.setScalar(1.15); g.out = .25; a.sfx('pc_gun', { pitch: .95 + a.rand() * .12 }); a.shake(.35, .2); a.fx.puff({ at: from, n: 9, color: '#ffffff', size: .55, spread: .5, dir, speed: 6, life: .8 }); a.fx.light({ at: from, color: '#ffd27a', r: 7, life: .15 }); a.shoot({ from, to, arc: 1.5, speed: Math.max(3, Math.hypot(to.x - from.x, to.z - from.z) / .65), r: .1, dmg: 0, model: m, spin: 9, onEnd: () => { thump(a, to, 2.3, 17); a.sfx('pc_land', { at: to }); a.shake(.25, .2); a.fx.shards({ at: to, n: 6, colors: ['#f7ead0', '#34306a'], speed: 6, size: .2 }); } }); }
@@ -189,8 +194,8 @@ function mint(a, k) {
   for (const y of lanes(a, k)) { const o = new THREE.Group(), m = thing(a, 'coin'); o.rotation.order = 'YXZ'; o.rotation.y = y; m.rotation.y = Math.PI / 2; m.scale.setScalar(1.75); o.add(m); a.shoot({ from: new V3(b.pos.x + Math.sin(y) * 2.2, y0 + .8, b.pos.z + Math.cos(y) * 2.2), yaw: y, speed: 17, r: .62, dmg: 14, kb: 5, life: .8, pierce: true, model: o, spin: 17, onEnd: p => { a.fx.shards({ at: p, n: 5, colors: [GOLD, HOT], speed: 4, up: 4, size: .16, life: .7 }); } }); }
 }
 let SUN = null;
-/** rays of gold that lie over the ground like a fan, open to +z */
-function sun() { if (!SUN) { const t = [], n = 9; for (let i = 0; i < n; i++) { const y = (i / (n - 1) - .5) * 84 * RAD, r = i % 2 ? 11.6 : 13.6, w = i % 2 ? .055 : .10, p = (q, l, h) => [Math.sin(y + q) * l, h, Math.cos(y + q) * l], k = i % 2 ? HOT : GOLD, a0 = p(-w * .3, 1.2, 1.9), a1 = p(w * .3, 1.2, 1.9), b0 = p(-w, r * .85, .5), b1 = p(w, r * .85, .5), c = p(0, r, .12), u = p(0, r * .5, 1.5); t.push([a0, b0, u, k, .3], [a1, u, b1, k, .3], [b0, c, u, k, .3], [b1, u, c, k, .3], [a0, u, a1, k, .3], [b0, a0, b1, k, .3], [a0, a1, b1, k, .3], [b1, c, b0, k, .3]); } SUN = build(t); } return SUN; }
+/** rays of gold that lie on the ground like a fan, open to +z: nobody disappears behind them */
+function sun() { if (!SUN) { const t = [], n = 9; for (let i = 0; i < n; i++) { const y = (i / (n - 1) - .5) * 84 * RAD, r = i % 2 ? 11.4 : 13.6, w = i % 2 ? .045 : .075, p = (q, l, h) => [Math.sin(y + q) * l, h, Math.cos(y + q) * l], k = i % 2 ? '#ffe27a' : GOLD, a0 = p(-w * .4, 1.6, .10), a1 = p(w * .4, 1.6, .10), b0 = p(-w, r * .84, .08), b1 = p(w, r * .84, .08), c = p(0, r, .07), u = p(0, r * .5, .22); t.push([a0, b0, u, k, .4], [a1, u, b1, k, .4], [b0, c, u, k, .4], [b1, u, c, k, .4]); } SUN = build(t); } return SUN; }
 /** he is in: the house hangs on his back now */
 function enter(a) {
   const b = a.f, d = b.data, e = d.lie; if (!e || e.state !== 'lie') return; d.lie = null; free(b, e); e.h.g.updateMatrixWorld(true); const p = e.h.g.getWorldPosition(new V3()); e.h.g.removeFromParent(); a.remove(e.piv); b.mend(e.n); wear(b, e.h); mode(b, 'home'); b.obj.updateMatrixWorld(true); d.off = b.bones.shell.worldToLocal(p).clampLength(0, 2.5); d.fit = 1; a.sfx('pc_thud', { vol: .7, pitch: 1.2 }); a.shake(.35, .25); dust(a, a.pt(-1.5), 3, 12);
@@ -217,7 +222,7 @@ export default {
   on: {
     fall: falls, roll: rolls,
     aim(b, q, a) { const m = b.move?.c, d = b.data; d.at = q.p.map(p => spot(a, p[0], p[1])); d.at.forEach((at, i) => m?.warn({ circle: 2.3 }, 1.0 + .15 * (i % 3), { at })); },
-    strike(b, q, a) { const e = b.data.lie; if (!e || e.state !== 'roll') return; const y = e.dir + Math.PI; e.from.set(q.x, 0, q.z); e.to = spot(a, q.x + Math.sin(y) * 2.6, q.z + Math.cos(y) * 2.6); e.t = 0; e.dur = .5; e.y0 = e.yaw; e.ax.negate(); a.sfx('pc_strike', { at: b.pos }); a.shake(.9, .5); a.fx.hit({ at: a.pt(0, 0, 2), size: 3, kind: 'light' }); a.fx.shards({ at: a.pt(0, 0, 2), n: 16, colors: [RED, CREAM, GOLD], speed: 9, up: 7, size: .2 }); a.fx.num({ at: a.pt(0, 0, 5.2), text: 'STRIKE!', kind: 'info' }); if (a.host) b.data.then = ['bowled']; },
+    strike(b, q, a) { const e = b.data.lie; if (!e || e.state !== 'roll') return; e.from.set(q.x, 0, q.z); e.to = spot(a, ...q.t); e.t = 0; e.over = 2.2; e.dur = .4 + .075 * e.from.distanceTo(e.to); e.y0 = e.yaw; e.dir = Math.atan2(e.to.x - q.x, e.to.z - q.z); e.ax.set(Math.cos(e.dir), 0, -Math.sin(e.dir)); a.sfx('pc_strike', { at: b.pos }); a.shake(.9, .5); a.fx.hit({ at: a.pt(0, 0, 2), size: 3, kind: 'light' }); a.fx.shards({ at: a.pt(0, 0, 2), n: 16, colors: [RED, CREAM, GOLD], speed: 9, up: 7, size: .2 }); a.fx.num({ at: a.pt(0, 0, 5.2), text: 'STRIKE!', kind: 'info' }); if (a.host) b.data.then = ['bowled']; },
   },
   think(b, dt, H) {
     const d = b.data, t = H.target(b); if (!t) return; if (d.next) { const n = d.next; d.next = null; H.attack(b, n[0], n[1]); return; }

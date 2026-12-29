@@ -4,7 +4,7 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from props_court import *
 BACK = -168.5; P = Region(64, [(BACK, 0)], 45, dents=((0, 26, 8.5),), wob=(.5, .2), lib=OWN); q = P.q; BOSS = V((0, 10)); bx, by = BOSS
 N1, N2, N3, N4, N5 = '#a39ed4', '#b8b3e0', '#7f7cba', '#64619f', '#4b4887'; AB, AB_L, AB_D, FOG = '#2f2c6a', '#4a4692', '#1d1a4c', '#17124a'; GDC, GD_L, PL, WINE, WINE_D = C('#f0c86a', 'gold'), C('#ffe9ae', 'gold'), '#f2e2ee', '#7a4a94', '#553470'; CY, PI = C('#7ff6ff', 'glow'), C('#ff8fe0', 'glow')
-SH_ = ('#5a4f9c', '#7a6cc0', '#ecd2f0', '#d59ae6', GDC)
+RIML = C('#ffc27e', 'soft'); SH_ = ('#6a5cb0', '#8a7ad0', '#f4dcf4', '#d59ae6', RIML)
 def height(x, y): return P.level(x, y, .12 * n2(x, y, 30, 3) * (1 - flat(math.hypot(x - bx, y - by), 22, 32)))
 
 
@@ -25,15 +25,19 @@ T.layer(circle(bx, by, 4.4, 24), GDC, None); T.layer(circle(bx, by, 4.05, 24), N
 P.add(skirt(RIM, T.z, [(-.5, .4, .0, .0, PL), (-1.3, .5, .02, .0, GDC), (-1.7, -.2, .1, .1, N3), (-5, .2, .6, .3, N5), (-11, .8, 1.6, .7, AB_L), (-18, 1.2, 2.4, 1.0, AB), (-40, 3, 5, 1.8, AB_D)], 6), 'skirt')
 
 # ------------------------------------------------------------------ the shell of the Empress, a cushion in it, the rock that carries it
-P.add(valve(21.5, SH_, 9, 66, .24, 5, (.0, .14, .30, .47, .64, .80, .92, 1.0)).scale(.86, 1, 1.30).rot(-13, 0, 0).move(0, 63.5, -3.2))
+big = valve(22.5, SH_, 10, 68, .24, 5, (.0, .14, .30, .47, .64, .80, .93, 1.0)); big.bm.normal_update()
+for u, c in ((.0, '#ffe9f8'), (.40, '#f9cdf0'), (.56, '#e6a6e8'), (.72, '#c884dc'), (.86, '#a869cc')): big.paint(c, lambda c_, n, u=u: n.y < -.1 and u < math.hypot(c_.x, c_.z) / 22.5 < .945)
+P.add(big.scale(.86, 1, 1.30).rot(-13, 0, 0).move(0, 63.5, -3.2))
+for i in range(-6, 7):                 # behind it a crown of spires, each with a light at its end
+    a = i * 13.5; h = 40 - abs(i) * 2.6 - (i % 2) * 6; b = V((sin(rad(a)) * 17, 71 + abs(i) * .4, -4)); t_ = V((sin(rad(a)) * h * .86, 73, 1 + cos(rad(a)) * h)); P.add(spike(b, t_, 2.5 - .10 * abs(i), 6, (sin(rad(a)) * 1.6, 0, -1.2), 5, (N5, N4)[i % 2], N3, .62, turn=20), 'skirt'); P.add(chunk((1.5, 1.5, 1.9), 12, i + 9, (C('#8ff6ff', 'glow'), C('#ffa6e8', 'glow'))[i % 2], t_), 'skirt')
 P.add(valve(25.5, SH_, 9, 76, .10, 6, (.0, .22, .45, .66, .85, 1.0)).rot(-86, 0, 0).scale(.70, -1, 1).move(0, 64.5, -1.6))
 P.add(loft([R((0, 51, -3.0), 9.4, 8.6, col=WINE_D), R((0, 51, -1.9), 11.2, 9.8, col=WINE, shape=[1.03, .97], zig=.12), R((0, 51, -.75), 10.2, 9.0, col=mix(WINE, '#ffffff', .10), shape=[.98, 1.02]), R((0, 51, -.45), 6.4, 5.6, col=WINE), R((0, 51, -.55), 0)], 16, WINE, flat=True))
 for a in range(0, 360, 45): e = V(polar(a + 22.5, 1)); P.add(join(chunk((1.0, 1.0, .9), 10, a, GDC), spike((0, 0, -.3), (0, 0, -2.0), .42, 5, col=GD_L, segs=1)).move(e.x * 11.0, 51 + e.y * 9.7, -1.7))
 P.add(loft([R((0, 58, -70), 30, 20, col=AB_D), R((0, 56, -34), 17, 13, col=AB), R((0, 55, -18), 12.5, 10, col=AB_L, zig=.8), R((0, 54, -8), 14, 11.5, col=N5, zig=.6), R((0, 54, -3.4), 12, 9.5)], 11, AB, flat=True), 'skirt')
-for s in (-1, 1): P.add(arm([(s * 12, 60, -30), (s * 19, 58, -16), (s * 19.5, 56, -5), (s * 18.6, 51, .6), (s * 19.6, 47.5, 3.2), (s * 21.4, 46.6, 2.4), (s * 21.0, 47.8, 1.0), (s * 20.0, 47.8, 1.8)], 3.0, .32, N4, N1, 7, 1.8, None, .7)); P.add(loft([R((0, 0, -.9), 0), R((0, 0, -.6), .62), R((0, 0, 0), .92), R((0, 0, .6), .62), R((0, 0, .9), 0)], 8, C('#ffd6ec', 'soft'), flat=True, stagger=True).move(s * 20.4, 47.2, 4.1))
+for s in (-1, 1): P.add(arm([(s * 14, 62, -34), (s * 26, 61, -18), (s * 28, 60, -4), (s * 25, 59, 7), (s * 24.5, 58, 14), (s * 28, 57, 19.5), (s * 32.5, 56.6, 19.6), (s * 33.6, 56.4, 16), (s * 31, 56.4, 13.9), (s * 29, 56.4, 15.6)], 4.2, .40, N4, N1, 8, 2.2, None, .7)); P.add(loft([R((0, 0, -1.7), 0), R((0, 0, -1.2), 1.2), R((0, 0, 0), 1.75), R((0, 0, 1.2), 1.2), R((0, 0, 1.7), 0)], 9, C('#ffd6ec', 'glow'), flat=True, stagger=True).move(s * 30.9, 55.6, 16.6))
 
 # ------------------------------------------------------------------ columns that are arms; between them a balustrade
-def roll(h, r, out=2.5, light=PI, col=N3, li=N1):
+def roll(h, r, out=2.5, light=PI, col=N4, li=N2):
     """twisted, with a band of light stone around it; it rolls up towards -Y and holds a pearl"""
     S = [1.10, .92]; p = [loft([R((0, 0, -.8), r * 1.9, col=AB_L), R((0, 0, .30), r * 1.75, col=GDC), R((0, 0, .50), r * 1.72, col=N5), R((0, 0, .95), r * 1.35, col=GDC), R((0, 0, 1.15), r * 1.32, col=N4), R((0, 0, 1.3), r * 1.02)], 12, N5, flat=True)]
     m = 7; H = h - out; s_ = loft([R((0, 0, 1.2 + (H - 1.2) * k / m), r * (1.04 - .24 * k / m), turn=k * 15, shape=S) for k in range(m + 1)], 12, col, flat=True); s_.paint(li, lambda c, n: ((math.atan2(c.y, c.x) / (2 * pi) * 2 - c.z * .145) % 1) < .42); p.append(s_)
@@ -54,11 +58,11 @@ def loge():
     p = [valve(4.3, SH_, 5, 80, .20, 5, (.0, .3, .62, .86, 1.0)).rot(-92, 0, 0).scale(1, -1, 1).move(0, 1.7, 0), valve(5.0, SH_, 6, 60, .26, 6, (.0, .28, .55, .80, 1.0)).rot(-4, 0, 0).move(0, 1.9, -.2), arm([(0, 6.0, -13), (0, 4.0, -7.5), (0, 1.6, -4.0), (0, .2, -1.4), (0, -.2, -.5)], 1.5, .9, N4, N1, 7, 1.5, None, 1), ring(3.25, .10, 10, 4, GDC, a0=205, a1=335).move(0, 1.0, 1.15)]
     return join(*p, *[tube([(cos(rad(a)) * 3.25, 1.0 + sin(rad(a)) * 3.25, .1), (cos(rad(a)) * 3.25, 1.0 + sin(rad(a)) * 3.25, 1.15)], .07, 4, GDC) for a in (205, 231, 257, 283, 309, 335)])
 for i, a in enumerate((64, 88, 112, 248, 272, 296)):
-    x, y = polar(a, P.edge(a) + 2.9); z = 2.2 + .9 * (i % 3 == 1); place(loge(), -a, (x, y), z); M = Matrix.Rotation(rad(-a), 3, 'Z')
-    for j, (u, v) in enumerate(((-1.75, -.5), (0, -1.1), (1.75, -.5))): c = M @ V((u, v, 0)); P.stand('soft_lord_' + 'abc'[(j + i * 2) % 3], x + c.x, y + c.y, 0, q.uniform(.80, .96), z=z + .38)
+    x, y = polar(a, P.edge(a) + 3.6); z = 2.0 + 1.0 * (i % 3 == 1); place(loge().scale(1.32), -a, (x, y), z); M = Matrix.Rotation(rad(-a), 3, 'Z') * 1.32
+    for j, (u, v) in enumerate(((-1.75, -.5), (0, -1.1), (1.75, -.5))): c = M @ V((u, v, 0)); P.stand('soft_lord_' + 'abc'[(j + i * 2) % 3], x + c.x, y + c.y, 0, q.uniform(1.08, 1.26), z=z + .50)
 
 # ------------------------------------------------------------------ jellyfish above, pearls on their stands, music and a cake
-LAMPS = [[0, 41.5, 9, 24, 4]]
+LAMPS = [[0, 44, 13, 32, 5]]
 for i, (a, d, z) in enumerate(((62, 34, 9.6), (99, 31, 11.4), (138, 33, 9.8), (222, 33, 11.0), (261, 31, 9.6), (298, 34, 11.4))): x, y = polar(a, d); k = q.uniform(1.0, 1.3); P.stand('soft_jelly_' + 'ab'[i % 2], x, y, 0, k, z=z); LAMPS.append([x, y, z - 3.2, 16, 3 + i % 2])
 def pearlstand(): return join(loft([R((0, 0, -.2), .85, col=AB_L), R((0, 0, .18), .78, col=GDC), R((0, 0, .32), .40, col=N3), R((0, 0, .7), .20), R((0, 0, 1.15), .26, col=GDC), R((0, 0, 1.3), .5)], 10, N3, flat=True), *[valve(1.25, SH_, 3, 58, .30, 5 + k, (.0, .4, .75, 1.0)).rot(28 * s, 0, 0).move(0, .18 * -s, 1.2) for k, s in enumerate((1, -1))], loft([R((0, 0, -.58), 0), R((0, 0, -.38), .42), R((0, 0, 0), .60), R((0, 0, .38), .42), R((0, 0, .58), 0)], 8, C('#ffe6f4', 'glow'), flat=True, stagger=True).move(0, 0, 1.95))
 for a in (74, 121, 239, 286): x, y = polar(a, 27.4, bx, by); place(pearlstand(), 90 - a, (x, y)); P.circle(x, y, 1.0); LAMPS.append([x, y, 2.6, 7, 4])
@@ -69,14 +73,14 @@ place(join(*h_), 180 - 143 + 14, HARP); P.circle(*HARP, 3.3)
 CAKE = polar(238, 34); CT = 180 - 238 + 180 + 0; CT = 180 + 58; c_ = [box((6.2, 2.3, .16), (0, 0, 1.12), .04, col=PL)] + [plate([(-3.1, 1.1)] + [(-3.1 + 6.2 * k / 10, .18 if k % 2 else .42) for k in range(11)] + [(3.1, 1.1)], .10, .02, PL, GDC).move(0, s * 1.12, 0) for s in (-1, 1)] + [plate([(-1.12, 1.1)] + [(-1.12 + 2.24 * k / 4, .18 if k % 2 else .42) for k in range(5)] + [(1.12, 1.1)], .10, .02, PL, GDC).rot(0, 0, 90).move(s * 3.1, 0, 0) for s in (-1, 1)]
 for k, (r, z, h, a_, b_) in enumerate(((1.02, 1.2, .62, PINK, '#fff0f4'), (.76, 1.82, .54, '#fff0f4', PINK_L), (.52, 2.36, .48, VIOL, VIOL_L), (.30, 2.84, .40, '#fff0f4', PINK_L))): c_.append(loft([R((0, 0, z), r, col=a_), R((0, 0, z + h * .55), r, col=b_, zig=.08), R((0, 0, z + h), r), R((0, 0, z + h), .05)], 14, a_, flat=True))
 c_ += [loft([R((0, 0, 3.22), .26, col=GDC), R((0, 0, 3.36), .28)], 8, GDC, flat=True)] + [spike((cos(a) * .24, sin(a) * .24, 3.34), (cos(a) * .34, sin(a) * .34, 3.66), .08, 4, col=GD_L, segs=1) for a in [k * pi / 3 for k in range(6)]] + [join(loft([R((0, 0, 0), .10, col=GDC), R((0, 0, .06), .10, col=PL), R((0, 0, .26), .21), R((0, 0, .24), .15, col='#8a5a4a'), R((0, 0, .24), .02)], 8, PL, flat=True), loft([R((0, 0, -.01), .30), R((0, 0, .03), .32)], 8, GDC, flat=True)).move(x, y, 1.2) for x, y in ((-2.4, -.5), (-1.7, .5), (2.0, -.6), (2.6, .3))] + [box((.10, .02, .7), (0, 0, 0), .0, col=STEEL).rot(0, 78, 0).move(1.45, -.75, 1.25)]
-place(join(*c_), CT, CAKE); P.box(*CAKE, 3.3, 1.35, CT); ey = Matrix.Rotation(rad(CT), 3, 'Z') @ V((-1.6, -1.24, .62)); EYES = [[(CAKE[0] + ey.x, CAKE[1] + ey.y, ey.z), CT, .15]]
+place(join(*c_), CT, CAKE); P.box(*CAKE, 3.3, 1.35, CT); LAMPS.append([CAKE[0] + .8, CAKE[1] + 1.2, 4.6, 8, 5]); ey = Matrix.Rotation(rad(CT), 3, 'Z') @ V((-1.6, -1.24, .62)); EYES = [[(CAKE[0] + ey.x, CAKE[1] + ey.y, ey.z), CT, .15]]
 
 # ------------------------------------------------------------------ the way in, and what glows in the dark behind
 P.gate(BACK, lambda s: roll(9.5, .95, 2.0, (PI, CY)[s > 0]).rot(0, 0, 90))
 def tooth(x, y, r, h, seed, hz):
     Q = random.Random(seed); S = outline(7, seed, .26); lx, ly = Q.uniform(-.14, .14) * h, Q.uniform(-.14, .14) * h; m = lambda c: mix(c, FOG, hz); g = lambda z, f, c, k=0, zg=0: R((x + lx * k, y + ly * k, z), r * f, r * f * .85, col=m(c), shape=S, zig=zg * r)
     p = [loft([g(-44, 1.7, AB_D), g(-10, 1.2, AB), g(h * .34, .86, AB, .4), g(h * .38, .70, AB_L, .45, .12), g(h * .78, .36, N5, .8, .08), g(h, .03, N5, 1)], 7, m(AB), flat=True)]
-    for i in range(3 if seed % 3 == 0 else 0): a = Q.uniform(0, 6.28); z = h * Q.uniform(-.1, .5); b = V((x + cos(a) * r * .8, y + sin(a) * r * .7, z)); p.append(crystal(b, b + V((cos(a) * r * .5, sin(a) * r * .5, r * Q.uniform(.7, 1.2))), r * .22, 5, .6, .5, C(('#5fd8f0', '#e070c8')[i % 2], 'soft'), seed + i))
+    for i in range(3 if seed % 3 == 0 else 0): a = Q.uniform(0, 6.28); z = h * Q.uniform(-.1, .5); b = V((x + cos(a) * r * .8, y + sin(a) * r * .7, z)); k_ = i % 2; e_ = crystal(b, b + V((cos(a) * r * .5, sin(a) * r * .5, r * Q.uniform(.7, 1.2))), r * .22, 5, .6, .5, C(('#2f9fc8', '#a8409c')[k_], 'soft'), seed + i); e_.bm.normal_update(); p.append(e_.paint(C(('#8ff0ff', '#ffa0e6')[k_], 'soft'), lambda c, n: n.x + n.z * .6 > .1))
     return join(*p)
 for i in range(34):
     a = 40 + i * 280 / 33 + q.uniform(-3, 3); d = q.uniform(64, 116)
@@ -84,10 +88,11 @@ for i in range(34):
 for i, (a, d, h) in enumerate(((22, 88, -8), (-20, 96, -4), (34, 78, -10), (-34, 80, -12), (6, 124, 2), (-8, 116, -2))): P.add(tooth(*polar(a, d), 8, h, i + 90, .2), 'skirt')        # in front of the Empress it goes down
 def ruin(at, turn, k, hz, seed):
     """a wall of the drowned palace: three high windows, light in them, two towers with roofs like shells"""
-    m = lambda c: mix(c, FOG, hz); Q = random.Random(seed); p = [box((26, 3, 46), (0, 0, -13), .3, col=m(N5)), box((28, 4, 1.4), (0, 0, 10.4), .2, col=m(N3))]
+    m = lambda c: mix(c, FOG, hz); Q = random.Random(seed); p = [box((26, 3, 46), (0, 0, -13), .3, col=m(N4)), box((28, 4, 1.4), (0, 0, 10.4), .2, col=m(N1)), *[box((.9, 1.0, 1.7), (x * 2.9, -1.2, 11.7), .15, col=m(N3)) for x in range(-4, 5)]]
     for x in (-8, 0, 8): p.append(plate([(x - 2.1, -4), (x + 2.1, -4), (x + 2.1, 4.5), (x + 1.3, 6.4), (x, 7.4), (x - 1.3, 6.4), (x - 2.1, 4.5)], .5, .1, C(('#ffd48a', '#8fe8ff', '#ffb0e6')[Q.randrange(3)], 'soft'), m(N2)).move(0, -1.6, 0)); p += [box((.35, .3, 11), (x + s * .7, -1.95, 1.2), .05, col=m(N5)) for s in (-1, 1)]
-    for s, h in ((-1, 22), (1, 15)): p += [loft([R((s * 15, 0, -36), 5.2, col=m(AB_L)), R((s * 15, 0, h - 5), 3.6, col=m(N4)), R((s * 15, 0, h - 1), 4.4, col=m(N3)), R((s * 15, 0, h), 4.4)], 8, m(N5), flat=True), loft([R((s * 15, 0, h), 4.9, col=m(WINE), shape=[1.06, .94]), R((s * 15, 0, h + 5), 3.1, col=m(WINE_D), zig=.5), R((s * 15, 0, h + 12), .1)], 8, m(WINE), flat=True), plate([(-.7, 0), (.7, 0), (.7, 2.6), (0, 3.6), (-.7, 2.6)], .4, .08, C('#ffd48a', 'soft'), m(N2)).move(s * 15, -3.9, h - 9)]
+    for s, h in ((-1, 22), (1, 15)): p += [loft([R((s * 15, 0, -36), 5.2, col=m(N4)), R((s * 15, 0, h - 5), 3.6, col=m(N2)), R((s * 15, 0, h - 1), 4.4, col=m(N1)), R((s * 15, 0, h), 4.4)], 8, m(N4), flat=True), loft([R((s * 15, 0, h), 4.9, col=m(WINE), shape=[1.06, .94]), R((s * 15, 0, h + 5), 3.1, col=m(WINE_D), zig=.5), R((s * 15, 0, h + 12), .1)], 8, m(WINE), flat=True), plate([(-.7, 0), (.7, 0), (.7, 2.6), (0, 3.6), (-.7, 2.6)], .4, .08, C('#ffd48a', 'soft'), m(N2)).move(s * 15, -3.9, h - 9)]
     return join(*p).scale(k).rot(0, 0, turn).move(*at)
+for i, (a, d, z, k) in enumerate(((36, 118, 20, 6.5), (-30, 128, 30, 7.5), (66, 150, 34, 8), (-62, 132, 18, 6), (12, 170, 46, 9), (106, 140, 26, 7), (-104, 146, 34, 8))): P.stand('soft_jelly_' + 'ab'[i % 2], *polar(a, d), 0, k, z=z)       # others of their kind, further out and much bigger
 for i, (a, d, k) in enumerate(((76, 86, 1.25), (118, 96, 1.4), (152, 84, 1.1), (228, 88, 1.2), (262, 98, 1.45), (290, 84, 1.1))): P.add(ruin((*polar(a, d), -6), -a, k, .20, i), 'skirt')
 P.scatter(26, lambda x, y, near: near * (y < 20), lambda q, x, y, e: q.choices(('soft_shell', 'soft_star', 'soft_anem_a'), (4, 4, 5))[0], [l['poly'] for l in T.L[-26:]])
 gx = lambda v: [round(c, 2) for c in (v[0], v[2], -v[1])]
