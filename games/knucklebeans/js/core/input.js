@@ -11,12 +11,17 @@ export class Input {
     addEventListener('mouseup', e => this.set(e.button === 2 ? 'power' : e.button === 1 ? 'ping' : 'attack', false));
     addEventListener('mousemove', e => { if (this.locked && this.on && Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) { this.dx += e.movementX; this.dy += e.movementY; } });
     addEventListener('wheel', e => { if (this.on) this.wheel += Math.sign(e.deltaY); }, { passive: true }); addEventListener('contextmenu', e => { if (this.on || e.target === this.el) e.preventDefault(); });
-    addEventListener('blur', () => this.clear()); document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === this.el; if (!this.locked) this.clear(); this.onLock?.(this.locked); });
+    addEventListener('blur', () => this.clear()); document.addEventListener('pointerlockchange', () => this.#changed());
   }
   set(a, v) { if (v && !this.down[a]) this.when[a] = this.now; this.down[a] = v; }
   clear() { this.down = {}; this.when = {}; this.dx = this.dy = this.wheel = 0; }
-  lock() { if (this.locked || !this.el.requestPointerLock) return; try { const p = this.el.requestPointerLock(); p?.catch?.(() => {}); } catch (e) { /* the browser says no: the next click tries again */ } }
-  unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
+  /** the game takes the mouse (lock) or gives it back (unlock). The browser answers a little later, so the last wish counts: two choices of cards can follow each other at once */
+  lock() { this.wish = true; if (this.locked || !this.el.requestPointerLock) return; try { const p = this.el.requestPointerLock(); p?.catch?.(() => {}); } catch (e) { /* the browser says no: the next click tries again */ } }
+  unlock() { this.wish = false; if (document.pointerLockElement) { this.mine = true; document.exitPointerLock(); } }
+  #changed() {
+    const on = this.locked = document.pointerLockElement === this.el, mine = this.mine; if (!on) { this.clear(); this.mine = false; }
+    if (on !== this.wish && (on || mine)) { if (on) this.unlock(); else this.lock(); } else if (on || this.wish) this.onLock?.(on);      // overtaken by a new wish: ask again; free although the game wants it: the player has taken it away
+  }
   held(a) { return this.on && !!this.down[a]; }
   /** pushed within the last `keep` seconds and not used yet */
   press(a, keep = .22) { if (!this.on || this.when[a] === undefined || this.now - this.when[a] > keep) return false; delete this.when[a]; return true; }

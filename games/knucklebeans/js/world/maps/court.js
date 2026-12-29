@@ -8,21 +8,21 @@ import { facetUniforms } from '../../core/facet.js';
 const V = THREE.Vector3, C = v => new THREE.Color(v), time = facetUniforms.kbTime;
 // web: [how bright the lines are, how dark it is between them, size of the net in metres, how fast it changes] · shafts: [how many, brightness, colour, width] · fish: [[colour, belly, fins], how many, size, height, brightness][]
 const SEA = {
-  coral: { web: [2.1, .30, 3.4, .55], shafts: [30, .20, '#d8fff4', 2.6], fish: [[['#ffb52e', '#fff3c4', '#ff6f4a'], 34, .62, 6, 1], [['#ff7f9a', '#ffe0dc', '#b06ad8'], 26, .46, 3.4, 1], [['#4f8fe0', '#d8f6ff', '#ffd25e'], 30, .8, 10, 1]], ray: [9, 34, '#ffffff'] },
-  kelp: { web: [1.5, .26, 4.2, .42], shafts: [22, .17, '#d8ff9a', 2.2], fish: [[['#cfe06a', '#f6ffd0', '#5fa04a'], 40, .55, 7, 1], [['#8fd0b0', '#e8fff0', '#3f8a7a'], 24, .9, 12, 1]], ray: [11, 30, '#d8ffe0'] },
+  coral: { web: [.68, .24, 3.8, .42], shafts: [30, .15, '#d8fff4', 2.6], fish: [[['#ffb52e', '#fff3c4', '#ff6f4a'], 34, .62, 6, 1], [['#ff7f9a', '#ffe0dc', '#b06ad8'], 26, .46, 3.4, 1], [['#4f8fe0', '#d8f6ff', '#ffd25e'], 30, .8, 10, 1]], ray: [10, 30, .085] },
+  kelp: { web: [1.5, .26, 4.2, .42], shafts: [22, .17, '#d8ff9a', 2.2], fish: [[['#cfe06a', '#f6ffd0', '#5fa04a'], 40, .55, 7, 1], [['#8fd0b0', '#e8fff0', '#3f8a7a'], 24, .9, 12, 1]], ray: [11, 33, -.075] },
   wreck: { web: [.7, .10, 5.2, .28], shafts: [9, .10, '#9fc8ff', 3.0], fish: [[['#8fa8d8', '#dcefff', '#5f78b0'], 30, .5, 5, 1]] },
   abyss: { web: [0, 0, 5, .2], fish: [[['#5fe6ff', '#e6ffff', '#2f8ad8'], 26, .42, 6, 1.7], [['#ff8fe0', '#ffe6fa', '#8a4fd8'], 22, .42, 9, 1.7]] },
 };
 
 // ------------------------------------------------------------------ light and sway on everything that stands down here
 const NET = `
-varying vec2 cP; uniform vec4 cWeb;
+varying vec3 cW; uniform vec4 cWeb, cArena; uniform vec3 cSun;
 vec2 cHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 /** 0 on the borders between moving cells: a net of straight lines */
 float cNet(vec2 p, float t) { vec2 n = floor(p), f = p - n; float a = 9., b = 9.; for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) { vec2 g = vec2(float(i), float(j)), r = g + .5 + .44 * sin(t + 6.2831 * cHash(n + g)) - f; float d = dot(r, r); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return b - a; }
 float cLine(float d, float w, float e) { return mix(smoothstep(w + e, w - e, d), w * 1.4, smoothstep(.25, 1.1, e)); }
-float cWaves() { vec2 p = cP / cWeb.z; float t = kbTime * cWeb.w, a = cNet(p, t), b = cNet(p * .62 + vec2(7.3, -t * .21), t * .8 + 4.), e = fwidth(a) * .8 + .012, m = .35 + 1.1 * smoothstep(-.4, .9, sin(p.x * .23 + t * .5) + sin(p.y * .19 - t * .37 + p.x * .11));
-  return (cLine(a, .10, e) * .8 + cLine(a, .30, e) * .22 + cLine(b, .07, fwidth(b) * .8 + .012) * .55) * m; }
+float cWaves() { vec2 p = (cW.xz - cW.y * cSun.xz / max(.2, cSun.y)) / cWeb.z; float t = kbTime * cWeb.w, a = cNet(p, t), b = cNet(p * .62 + vec2(7.3, -t * .21), t * .8 + 4.), e = fwidth(a) * .8 + .012, m = .35 + 1.1 * smoothstep(-.4, .9, sin(p.x * .23 + t * .5) + sin(p.y * .19 - t * .37 + p.x * .11));
+  return (cLine(a, .10, e) * .8 + cLine(a, .30, e) * .22 + cLine(b, .07, fwidth(b) * .8 + .012) * .55) * m * mix(cArena.w, 1., smoothstep(cArena.z - 4., cArena.z + 4., distance(cW.xz, cArena.xy))); }
 `;
 const LIT = THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*;)/, 'directLight.color *= $1 directLight.color *= cLight;');
 // long things bend like something that hangs in slow water: a wave runs up along them
@@ -33,14 +33,25 @@ const DRIFT = `
 #endif
 `;
 
+// what hangs swings around its rope; an eel pulls its head in as soon as a bean comes near
+const HANG = `
+#ifdef USE_INSTANCING
+{ vec3 o = instanceMatrix[3].xyz; float a = kbTime * .95 + o.x * .55 + o.z * .35; transformed.xz -= transformed.y * vec2(.13 * sin(a) + .05 * sin(a * 2.1 + o.z), .10 * cos(a * .83 + o.z)); }
+#endif`, SHY = `
+#ifdef USE_INSTANCING
+{ vec3 o = (modelMatrix * instanceMatrix[3]).xyz; float h = max(0., position.y), a = kbTime * 1.3 + o.x + position.x * 3.; transformed.xz += h * h * vec2(.10 * sin(a), .08 * cos(a * .9)); transformed.y -= 1.5 * smoothstep(5.6, 3.8, distance(o.xz, cBean.xz) + position.x * .7); }
+#endif`, FLAP = `
+{ float w = abs(position.x); transformed.y += sin(kbTime * 1.5 - w * .8) * pow(w * .36, 1.7) * .95 + .10 * sin(kbTime * 1.5 + 2.); transformed.x += sin(kbTime * 1.1 + position.z * .8) * .12 * max(0., -1.2 - position.z); }`;
+
 /** the look of the game under water. sway: metres that a point one metre above the ground moves; wave: radians per metre along it; floor: calm at flat angles */
-function wet(L, r, { sway = 0, wave = .5, speed = 1.1, floor = 0, key = '', patch, ...o } = {}) {
-  const u = { cWeb: r.web, cSun: { value: L.engine.sunDir } };
+function wet(L, r, { sway = 0, wave = .5, speed = 1.1, floor = 0, move = '', key = '', patch, ...o } = {}) {
+  const u = { cWeb: r.web, cArena: r.calm, cSun: { value: L.engine.sunDir }, cBean: { value: L.engine.focus } };
   return mat({ see: !floor, ...o, key: 'sea' + (sway ? sway + '_' + wave : '') + (floor ? 'f' : '') + key, patch: s => {
     Object.assign(s.uniforms, u); if (!s.vertexShader.includes('uniform float kbTime')) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float kbTime;');
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 cSun; varying vec2 cP;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 cW = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\ncW = instanceMatrix * cW;\n#endif\ncW = modelMatrix * cW; cP = cW.xz - cW.y * cSun.xz / max(.2, cSun.y);');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 cBean; varying vec3 cW;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 cQ = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\ncQ = instanceMatrix * cQ;\n#endif\ncW = (modelMatrix * cQ).xyz;');
+    if (move) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + move);
     if (sway) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + DRIFT.replace('SWAY', sway.toFixed(4)).replace('WAVE', wave.toFixed(3)).replace('SPEED', speed.toFixed(3)));
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>').replace('void main() {', NET + 'void main() {\nfloat cLight = 1.; if (cWeb.x > 0.) cLight = 1. - cWeb.y + cWeb.x * cWaves();').replace('#include <lights_fragment_begin>', LIT); if (floor) s.fragmentShader = s.fragmentShader.replace('kbRim * kbRimPow', '.3 * kbRim * kbRimPow');
+    s.fragmentShader = s.fragmentShader.replace('void main() {', NET + 'void main() {\nfloat cLight = 1.; if (cWeb.x > 0.) cLight = 1. - cWeb.y + cWeb.x * cWaves();').replace('#include <lights_fragment_begin>', LIT); if (floor) s.fragmentShader = s.fragmentShader.replace('kbRim * kbRimPow', '.3 * kbRim * kbRimPow');
     patch?.(s);
   } });
 }
@@ -59,14 +70,14 @@ function shafts(L, r, [n, k, col, w]) {
 
 /** the surface far above, seen from below: every facet is either a window to the sky or a mirror */
 function surface(L, r, h) {
-  const R = [0]; for (let x = 7, s = 7; x < 560; s *= 1.075, x += s) R.push(x); const n = 54, p = [], ix = [], rnd = k => { const v = Math.sin(k * 127.1 + 3.1) * 43758.5; return v - Math.floor(v) - .5; };
+  const R = [0]; for (let x = 5, s = 5; x < 560; s *= 1.068, x += s) R.push(x); const n = 72, p = [], ix = [], rnd = k => { const v = Math.sin(k * 127.1 + 3.1) * 43758.5; return v - Math.floor(v) - .5; };
   R.forEach((d, j) => { for (let i = 0; i < n; i++) { const a = (i + (j % 2) * .5 + rnd(j * n + i) * .4) / n * 6.2832, e = d + rnd(j * n + i + .5) * Math.min(6, d * .08); p.push(Math.sin(a) * e, 0, Math.cos(a) * e); } });
   for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n, c = a + n, d = b + n; j % 2 ? ix.push(a, c, b, b, c, d) : ix.push(a, c, d, a, d, b); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix);
   const S = L.engine.skyU, m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { kbTime: time, uTop: S.top, uMid: S.mid, uLow: S.low, uSun: { value: L.engine.sunDir }, uA: { value: 1 } },
     vertexShader: 'uniform float kbTime; varying vec3 vP; void main() { vP = (modelMatrix * vec4(position, 1.)).xyz; vec2 q = vP.xz; vP.y += 1.1 * sin(q.x * .13 + kbTime * .8) + .9 * sin(q.y * .17 - kbTime * .7 + q.x * .05) + .8 * sin((q.x + q.y) * .23 + kbTime * 1.3) + .6 * sin((q.x - q.y) * .31 - kbTime * 1.1); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }',
     fragmentShader: `varying vec3 vP; uniform vec3 uTop, uMid, uLow, uSun; uniform float uA, kbTime; void main() { vec3 n = normalize(cross(dFdx(vP), dFdy(vP))); if (n.y > 0.) n = -n; vec3 v = vP - cameraPosition; float d = length(v); v /= d; vec3 w = refract(v, n, 1.12); float open = step(.001, dot(w, w)), k = fract(sin(dot(floor(n * 40.), vec3(12.9, 78.2, 37.7))) * 437.5);
-      vec3 c = mix(mix(uLow, uMid, .55 + .35 * k), mix(uTop, vec3(1.), .30 + .25 * k), open); c += vec3(1., 1., .92) * open * (pow(max(0., dot(w, uSun)), 40.) * 2.2 + pow(max(0., dot(w, uSun)), 6.) * .3); gl_FragColor = vec4(c, uA * (1. - smoothstep(150., 470., d))); }` });
+      vec3 c = mix(mix(uLow, uMid, .55 + .35 * k), mix(uMid, uTop, .62 + .5 * k), open); c += vec3(1., 1., .92) * open * (pow(max(0., dot(w, uSun)), 40.) * 2.2 + pow(max(0., dot(w, uSun)), 6.) * .3); gl_FragColor = vec4(c, uA * (1. - smoothstep(150., 470., d))); }` });
   const o = new THREE.Mesh(g, m); o.position.y = h; o.frustumCulled = false; o.renderOrder = -900; r.group.add(o); return o;
 }
 
@@ -82,6 +93,25 @@ function shoal(L, r, [cols, n, size, h, k], j) {
   o.geometry.setAttribute('tone', new THREE.Float32BufferAttribute(FISH.t, 1)); o.material.transparent = false; o.material.depthWrite = true; r.group.parent.add(o); return o;
 }
 
+/** bubbles that rise from places: at = [x, y, z, how many][] */
+const RING = (() => { const p = [], i = []; for (let k = 0; k < 8; k++) { const a = k / 8 * 6.2832, c = Math.cos(a), s = Math.sin(a), q = k * 2, w = (k + 1) % 8 * 2; p.push(c, s, 0, c * .78, s * .78, 0); i.push(q, w, q + 1, q + 1, w, w + 1); } p.push(-.50, .22, 0, -.22, .50, 0, -.14, .30, 0, -.32, .12, 0); i.push(16, 17, 18, 16, 18, 19); return { p, i }; })();
+function bubbles(L, r, at, color = '#e8fffb') {
+  const o = L.sky.quads(at.reduce((n, a) => n + a[3], 0), RING, 'void main() { gl_FragColor = vec4(vC, vK); }', `uniform vec4 uAt[${at.length}]; uniform vec3 uMid, uC; void main() { float k = seed.x * ${at.reduce((n, a) => n + a[3], 0)}.; vec3 b = uAt[0].xyz; ${at.map((a, i) => i ? `if (k > ${at.slice(0, i).reduce((n, q) => n + q[3], 0)}.) b = uAt[${i}].xyz;` : '').join(' ')}
+    float t = fract(seed.y + kbTime * (.10 + .07 * seed.z)), h = 11. * t * (.7 + .6 * seed.w), g = (.06 + .13 * seed.w * seed.w + .05 * t) * smoothstep(0., .05, t) * smoothstep(1., .92, t); vec3 R = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), U = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+    vec3 p = uMid + b + vec3((seed.z - .5) * .5 + sin(h * 1.3 + seed.w * 20.) * .22 * t, h, (seed.w - .5) * .5 + cos(h * 1.1 + seed.z * 20.) * .22 * t); vC = uC; vK = .9; gl_Position = projectionMatrix * viewMatrix * vec4(p + (R * position.x * (1. + .12 * sin(h * 5.)) + U * position.y) * g, 1.); }`, { uAt: { value: at.map(a => new THREE.Vector4(...a)) }, uMid: { value: r.center }, uC: { value: C(color) }, uA: { value: 1 } });
+  r.group.parent.add(o); o.renderOrder = 5; return o;
+}
+const mesh = (L, name) => { let m = null; L.find(name).traverse(o => { if (o.isMesh && !m) m = o; }); return plain(m); }, actor = (L, r, name, o) => { const m = new THREE.Mesh(mesh(L, name), wet(L, r, o)); m.name = name; m.castShadow = m.receiveShadow = true; return m; };
+/** giant clams that open slowly and snap shut */
+function clams(L, r, at) {
+  for (const [x, y, z, turn, s] of at) { const g = new THREE.Group(), low = actor(L, r, 'x_clam'), top = actor(L, r, 'x_clamtop'); g.position.set(x, y, z); g.rotation.set(-.10, turn, 0, 'YXZ'); g.scale.setScalar(s); g.add(low, top); r.group.add(g); let t = x * 3; r.moving.push(dt => { t += dt; const k = t * .16 % 1; top.rotation.x = -.10 - .62 * (k < .8 ? Math.sin(Math.min(1, k * 2.2) * 1.5708) : 1 - Math.min(1, (k - .8) * 14)); }); }
+}
+/** a ray that glides around the region, its shadow runs over the ground */
+function glider(L, r, [h, d, v]) {
+  const m = actor(L, r, 'x_ray', { move: FLAP, key: 'ray' }), way = a => [Math.sin(a) * d * (1 + .22 * Math.sin(a * 2)), h + 1.8 * Math.sin(a * 3), Math.cos(a) * d]; let a = r.i * 2 + 2.2; m.scale.setScalar(1.35); r.group.add(m);
+  r.moving.push(dt => { a += v * dt; const p = way(a), q = way(a + Math.sign(v) * .04); m.position.set(...p); m.rotation.set(-Math.atan2(q[1] - p[1], Math.hypot(q[0] - p[0], q[2] - p[2])), Math.atan2(q[0] - p[0], q[2] - p[2]), -Math.sign(v) * (.16 + .10 * Math.sin(a * 2)), 'YXZ'); });
+}
+
 /** the great bubble around the isle of the lobby */
 function bubble(L, [x, y, z]) {
   const g = new THREE.IcosahedronGeometry(1, 5), m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { kbTime: time, uSun: { value: L.engine.sunDir } },
@@ -92,13 +122,15 @@ function bubble(L, [x, y, z]) {
 }
 
 export default {
-  load(L) { L.haze = { uHaze: { value: L.engine.scene.fog.color }, uFar: { value: new THREE.Vector2(30, 200) } }; L.mats = new Map(); for (const r of L.regions) r.web = { value: new THREE.Vector4(...SEA[r.id].web) }; },
+  load(L) { L.haze = { uHaze: { value: L.engine.scene.fog.color }, uFar: { value: new THREE.Vector2(30, 200) } }; L.mats = new Map(); for (const r of L.regions) { r.web = { value: new THREE.Vector4(...SEA[r.id].web) }; r.calm = { value: new THREE.Vector4(r.bossSpot.x, r.bossSpot.z, 22, .5) }; } },
   material(name, X, r, L) {
-    const k = /^(ground|floor)/.test(name) ? 'floor' : /^sway_kelp/.test(name) ? 'kelp' : /^(grass|soft|flower|reed)/.test(name) ? 'soft' : /^(tree|sway)/.test(name) ? 'tree' : 'solid', id = k + r.i; if (!L.mats.has(id)) L.mats.set(id, wet(L, r, { floor: { floor: 1 }, kelp: { sway: .085, wave: .34, speed: .75 }, soft: { sway: .20, wave: 1.3, speed: 1.5 }, tree: { sway: .012, wave: .3, speed: 1.0 }, solid: {} }[k])); return L.mats.get(id);
+    const k = /^(ground|floor)/.test(name) ? 'floor' : /^soft_hang/.test(name) ? 'hang' : /^soft_eel/.test(name) ? 'shy' : /^sway_kelp/.test(name) ? 'kelp' : /^(grass|soft|flower|reed)/.test(name) ? 'soft' : /^(tree|sway)/.test(name) ? 'tree' : 'solid', id = k + r.i; if (!L.mats.has(id)) L.mats.set(id, wet(L, r, { floor: { floor: 1 }, kelp: { sway: .085, wave: .34, speed: .75 }, soft: { sway: .20, wave: 1.3, speed: 1.5 }, tree: { sway: .012, wave: .3, speed: 1.0 }, hang: { move: HANG, key: 'hang' }, shy: { move: SHY, key: 'shy' }, solid: {} }[k])); return L.mats.get(id);
   },
-  build(L, r) { const S = SEA[r.id]; r.sea = []; if (S.shafts) r.sea.push(shafts(L, r, S.shafts)); (S.fish || []).forEach((f, j) => r.sea.push(shoal(L, r, f, j))); if (!r.i) L.top = surface(L, r, 34); },
+  build(L, r, data) {
+    const S = SEA[r.id]; r.sea = []; if (S.shafts) r.sea.push(shafts(L, r, S.shafts)); (S.fish || []).forEach((f, j) => r.sea.push(shoal(L, r, f, j))); if (data.bubbles) r.sea.push(bubbles(L, r, data.bubbles)); if (data.clams) clams(L, r, data.clams); if (S.ray) glider(L, r, S.ray); if (!r.i) L.top = surface(L, r, 34);
+  },
   ready(L) { L.bubble = bubble(L, L.map.lobby); },
   quality(L, q) { for (const r of L.regions) r.web.value.x = q ? SEA[r.id].web[0] : 0; },
-  update(L, dt, camera, t) { const F = L.engine.scene.fog; L.haze.uFar.value.set(F.near, F.far); for (const r of L.regions) for (const o of r.sea) o.visible = r.group.visible && Math.abs(t - r.i) < .8; L.top.material.uniforms.uA.value = Math.max(0, 1 - t * .55); L.top.visible = t < 1.8; },
+  update(L, dt, camera, t) { const F = L.engine.scene.fog; L.haze.uFar.value.set(F.near, F.far); for (const r of L.regions) for (const o of r.sea) o.visible = r.group.visible && Math.abs(t - r.i) < .8; L.top.material.uniforms.uA.value = Math.max(0, 1 - t * .55); L.top.visible = t < 1.8 && camera.position.y < L.regions[0].center.y + 30; },
   lobby(L, on) { if (L.bubble) L.bubble.visible = on; },
 };

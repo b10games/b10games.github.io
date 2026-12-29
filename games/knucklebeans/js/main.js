@@ -25,7 +25,7 @@ class App {
   constructor() {
     const d = save.load(); this.version = VERSION; this.data = d; if (Q.get('map')) d.map = Q.get('map'); this.settings = d.settings; if (this.settings.quality === null) this.settings.quality = guess(); this.stats = d.stats; this.taught = d.taught; this.known = new Set(d.known); this.owned = new Set(d.owned); this.look = d.look; this.looks = []; this.weapons = {}; this.weaponIds = []; this.upgrades = UPGRADES; this.audio = SILENT; this.run = null; this.crowds = {}; this.casts = new Map(); this.busy = false; if (!d.key) { d.key = Math.random().toString(36).slice(2, 14); save.write(); }
     this.act = this.#actions(); this.engine = new Engine(document.getElementById('c'), { quality: this.settings.quality }); this.stage = new Stage(); this.input = new Input(this.engine.canvas); this.input.sens = this.settings.mouse; this.input.invert = this.settings.invert; this.ui = new UI(this); this.team = new Together(this); this.ui.show('loading'); this.tick = this.tick.bind(this); this.last = performance.now(); this.slow = 0;
-    this.input.onLock = on => { if (!on && this.run && !this.run.over && !this.ui.open && this.run.live && !this.unlocking) this.pause(true); this.unlocking = false; }; this.input.onStart = () => this.run && this.pause(!this.paused);
+    this.input.onLock = on => { if (!on && this.run && !this.run.over && !this.ui.open && this.run.live) this.pause(true); }; this.input.onStart = () => this.run && this.pause(!this.paused);
     addEventListener('keydown', e => { if (e.code === 'Escape' && this.run && !this.run.over && !this.ui.open) this.pause(true); if (e.code === 'Tab' && this.run && this.run.live) { e.preventDefault(); if (!e.repeat && !this.ui.open) this.ui.build.show(this.run.build()); } }); addEventListener('keyup', e => { if (e.code === 'Tab') this.ui.build.hide(); }); addEventListener('pagehide', () => { if (this.run) this.team.left(this.run); this.team.leave(); });
     this.beat = new Beat(() => { const n = performance.now(); let dt = Math.min(.25, (n - this.last) / 1000); this.last = n; for (; dt > 0 && this.run; dt -= .05) this.run.update(Math.min(.05, dt)); this.team.update(.033); });
     document.addEventListener('visibilitychange', () => { this.last = performance.now(); if (document.hidden && this.run && !this.run.over) this.pause(true); this.beat.set(document.hidden && !!this.run?.sync); }); addEventListener('pointerdown', () => this.audio.start?.(), { capture: true }); addEventListener('keydown', () => this.audio.start?.(), { capture: true });
@@ -97,7 +97,7 @@ class App {
   /** what a look (ids) means in colours and models */
   wear(look = this.look) { return this.cos?.wear?.(look) || {}; }
   /** true: the mouse turns the camera; false: the mouse is free for cards and menus */
-  mouse(on) { if (on) { this.input.clear(); if (this.run && !this.run.over) this.input.lock(); } else { if (document.pointerLockElement) this.unlocking = true; this.input.unlock(); this.input.clear(); } }
+  mouse(on) { this.input.clear(); if (!on) this.input.unlock(); else if (this.run && !this.run.over) this.input.lock(); }
   /** a form was played: it shows up in the codex */
   played(w, f) { const id = f === 'base' ? w : w + '_' + f; this.audio.sfx('ui_equip'); if (!this.known.has(id)) { this.known.add(id); this.data.known = [...this.known]; save.write(); } const s = this.stats.weapons[w] = this.stats.weapons[w] || { runs: 0, wins: 0, best: null }; if (f === 'base') s.runs++; else s.best = id; }
   pause(on) {
