@@ -3,12 +3,12 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from foe_kit_a import *
 
-GREEN, GREEN_D, GREEN_L = '#2f7566', '#1f5250', '#4f9d80'
-VIOLET, VIOLET_D, VIOLET_L = '#54398a', '#35245f', '#7d57b4'
-PALE, PALE_D = '#e2dfb4', '#b9bf94'
+GREEN, GREEN_D, GREEN_L = '#3d8f74', '#2b6b60', '#68b88c'
+VIOLET, VIOLET_D, VIOLET_L = '#75418c', '#4c2a66', '#a466b0'
+PALE, PALE_D = '#f0e8b8', '#c9cc94'
 MOUTH, MOUTH_D, TONGUE = '#5a1f4a', '#2a0f2c', '#b04a7c'
-TOOTH, TOOTH_D, GILT = C('#fbf3d8', 'satin'), '#cdbb88', C('#ffc83d', 'gold')
-FIN, FIN_D, FIN_E = '#7d57b4', '#472f78', '#c56ba6'
+TOOTH, TOOTH_T, TOOTH_D, GILT = C('#fbf3d8', 'satin'), C('#b9ad86', 'soft'), '#cdbb88', C('#ffc83d', 'gold')
+FIN_D, FIN_E = '#5d3080', '#d977a4'
 LAMP, LAMP_C, CAP = C('#ffc04a', 'glow'), C('#ffe9a6', 'hot'), '#3a2a5e'
 MAST, MAST_D, RAG, RAG_D = '#9a6d4c', '#5f4034', '#efe6cf', '#4fb3a4'
 
@@ -54,7 +54,7 @@ def web(rays, col, edge, t=.05, notch=.3, bone=None):
 
 def tooth(at, d, l, r, col=TOOTH, seed=1, lean=.12):
     q = random.Random(seed); at, d = V(at), V(d).normalized(); b = V((q.uniform(-1, 1), q.uniform(-1, 1), q.uniform(-.3, .3))) * l * lean
-    return loft([R(at - d * .12, r * 1.05, r * .85, turn=q.uniform(0, 90), col=TOOTH_D if col is TOOTH else col), R(at + d * l * .2, r, r * .8, turn=q.uniform(0, 90), col=col), R(at + d * l * .62 + b, r * .55, r * .45), R(at + d * l + b * .4, 0)], 4, col)
+    return loft([R(at - d * .12, r * 1.05, r * .85, turn=q.uniform(0, 90), col=TOOTH_D if col is TOOTH else col), R(at + d * l * .2, r, r * .8, turn=q.uniform(0, 90), col=col), R(at + d * l * .55 + b, r * .6, r * .5, col=TOOTH_T if col is TOOTH else col), R(at + d * l + b * .4, 0)], 4, col)
 
 
 def on_path(pts, u):
@@ -84,7 +84,7 @@ bones = [('root', None, (0, 0, 0), (0, 0, 1)), ('body', 'root', (0, .8, 3.2), (0
          ('dors', 'body', (0, .6, 5.7), (0, 1.3, 7.1)), ('tail1', 'body', (0, 2.6, 3.1), (0, 4.0, 3.05)), ('tail2', 'tail1', (0, 4.0, 3.05), (0, 5.4, 3.0)), ('tail3', 'tail2', (0, 5.4, 3.0), (0, 7.6, 3.2)),
          ('mast', 'body', (.95, 1.5, 4.9), (1.75, 2.6, 7.2)), ('rag', 'mast', (1.62, 2.42, 6.8), (2.3, 3.7, 6.5))]
 for s, S in ((1, 'L'), (-1, 'R')):
-    bones += [('brow' + S, 'head', (s * .95, -2.55, 4.95), (s * 1.6, -2.4, 4.7)), ('eye' + S, 'head', (s * .93, -2.55, 4.42), (s * 1.02, -2.95, 4.45)), ('lid' + S, 'head', (s * .93, -2.50, 4.42), (s * .93, -2.55, 4.85)),
+    bones += [('brow' + S, 'head', (s * 1.0, -2.6, 4.9), (s * 1.7, -2.4, 4.6)), ('eye' + S, 'head', (s * 1.0, -2.56, 4.36), (s * 1.12, -3.0, 4.4)), ('lid' + S, 'head', (s * 1.0, -2.50, 4.36), (s * 1.0, -2.55, 4.85)),
               ('fin' + S + '1', 'body', (s * 2.1, .7, 2.0), (s * 3.3, 1.3, 1.75)), ('fin' + S + '2', 'fin' + S + '1', (s * 3.3, 1.3, 1.75), (s * 4.7, 2.1, 1.45))]
 SOFT = dict(rod2=(1.5, .28, 0, 30), rod3=(1.7, .25, 0, 34), rod4=(1.9, .25, 0, 38), lure=(.62, .10, 0, 70), beard=(1.3, .3, 0, 60), rag=(1.4, .25, 0, 50), finL2=(1.6, .4, 0, 30), finR2=(1.7, .4, 0, 30), tail3=(2.2, .4, 0, 30))
 rig = Puppet(bones, 'rig', SOFT)
@@ -109,7 +109,7 @@ def skin(i, k, h):
     if i < 4 and k > 3: return MOUTH if k == 4 else MOUTH_D
     if i == 4 and k > 3: return MOUTH_D
     if k > 3: return PALE if k == 5 or h else PALE_D
-    if k == 3: return (GREEN_D if h else GREEN) if i < 4 else (PALE_D if h else GREEN_D)
+    if k == 3: return (GREEN_D if h else GREEN) if i < 4 else (PALE if h else GREEN_D)
     if k == 2: return GREEN if (i + h) % 3 else GREEN_L
     if k == 1: return VIOLET if h or i < 2 else GREEN
     return VIOLET_D if (i + h) % 2 else VIOLET
@@ -133,8 +133,8 @@ JAW = [(-.10, [(0, 1.70), (1.50, 1.86), (2.24, 2.22), (2.60, 2.18), (2.54, 1.42)
 def chin(i, k, h):
     if k < 2: return MOUTH_D if k == 0 or i > 2 else MOUTH
     if k == 2: return VIOLET_L if h else VIOLET
-    if k == 3: return GREEN if h else GREEN_L
-    if k == 4: return PALE_D if h else GREEN_D
+    if k == 3: return PALE_D if h else GREEN_L
+    if k == 4: return PALE if h or i % 2 else PALE_D
     return PALE
 
 
@@ -158,13 +158,13 @@ for name, path_, up, n, bone in (('low', low, 1, 8, 'jaw'), ('up', upp, -1, 8, '
 for at, d, l in (((1.30, -3.95, 2.25), (.75, -.5, .55), .62), ((-1.92, -3.0, 1.95), (-.9, -.25, .5), .55), ((-.42, -4.48, 2.30), (-.2, -.9, .45), .5)): m.add(tooth(at, d, l, .13, TOOTH, 5), 'jaw')      # these grew where they wanted
 
 # the eyes: tiny, wet and sorry
-ball = blob(.27, sub=1, jit=0, flat=0, col=C('#e9fff2', 'soft')); join(ball, loft([R((0, -.215, 0), .165, .185, turn=8), R((0, -.30, 0), .10, .12, turn=8)], 6, '#16203a', side=(1, 0, 0))); join(ball, tile([(-.02, .03), (.07, .04), (.08, .12), (0, .11)], 0, 0, C('#ffffff', 'glow')).move(-.02, -.31, 0))
-sock = loft([R((0, .16, 0), .30, .30), R((0, -.10, 0), .44, .40, col=VIOLET_L), R((0, -.16, 0), .30, .29, col=VIOLET_D), R((0, .0, 0), .28, .27)], 7, VIOLET_D, side=(1, 0, 0), cap1=True)
-bag = hull([(-.34, -.10, -.26), (.40, -.06, -.36), (-.28, -.20, -.30), (.34, -.16, -.40), (-.10, -.22, -.44), (.18, -.20, -.52), (-.2, .1, -.5), (.4, .12, -.55)], VIOLET_L).paint(VIOLET, lambda c, n: n.z < -.2)
-lid = hull([(-.33, -.27, .10), (.33, -.27, -.02), (-.36, .05, .06), (.38, .05, -.06), (-.28, -.10, .36), (.30, -.08, .30), (0, -.30, .22), (.02, .02, .36)], VIOLET).paint(VIOLET_L, lambda c, n: n.y < -.5)
-brow = hull([(-.52, -.26, .30), (-.46, -.12, .60), (-.56, .16, .34), (.62, -.16, -.12), (.70, .02, .14), (.62, .22, -.06), (.05, -.36, .24), (.10, -.18, .52), (.0, .2, .3)], GREEN_L).paint(GREEN, lambda c, n: n.z < .1)
-AT = (.93, -2.55, 4.42)
-for part, bone in ((ball, 'eyeL'), (sock, 'head'), (bag, 'head'), (lid, 'lidL'), (brow, 'browL')): m.both(part.rot(-6, 0, 16).move(AT), bone)
+ball = blob(.36, sub=1, jit=0, flat=0, col=C('#d8f2e2', 'soft')); join(ball, loft([R((0, -.27, -.02), .21, .24, turn=8), R((0, -.385, -.02), .13, .155, turn=8)], 6, '#141c34', side=(1, 0, 0)), tile([(-.02, .02), (.09, .03), (.10, .14), (0, .13)], 0, 0, C('#ffffff', 'glow')).move(-.03, -.40, 0))
+sock = loft([R((0, .16, 0), .40, .40), R((0, -.10, 0), .56, .52, col=VIOLET_L), R((0, -.19, 0), .40, .38, col=VIOLET_D), R((0, .0, 0), .36, .35)], 7, VIOLET_D, side=(1, 0, 0), cap1=True)
+bag = hull([(-.40, -.14, -.34), (.52, -.10, -.48), (-.34, -.28, -.40), (.44, -.24, -.54), (-.14, -.32, -.58), (.22, -.30, -.70), (-.26, .1, -.64), (.52, .12, -.74)], VIOLET_L).paint(VIOLET, lambda c, n: n.z < -.2)
+lid = hull([(-.42, -.36, .16), (.44, -.34, -.04), (-.46, .06, .10), (.50, .06, -.06), (-.36, -.14, .48), (.40, -.10, .40), (0, -.41, .28), (.02, .02, .48)], VIOLET).paint(VIOLET_L, lambda c, n: n.y < -.5)
+brow = hull([(-.60, -.34, .42), (-.52, -.16, .80), (-.64, .20, .46), (.80, -.20, -.16), (.90, .02, .16), (.80, .28, -.08), (.08, -.46, .32), (.14, -.24, .68), (.0, .24, .4)], GREEN_L).paint(GREEN, lambda c, n: n.z < .1)
+AT = (1.0, -2.56, 4.36)
+for part, bone in ((ball, 'eyeL'), (sock, 'head'), (bag, 'head'), (lid, 'lidL'), (brow, 'browL')): m.both(part.rot(-6, 0, 20).move(AT), bone)
 for s in (1, -1): m.add(loft([R((s * .34, -3.36, 3.86), .10, .06), R((s * .32, -3.44, 3.84), .13, .08, col=VIOLET_D), R((s * .32, -3.38, 3.84), .06, .04)], 5, VIOLET_L), 'head')      # nostrils
 
 # the rod: six joints like a good old fishing rod, and the lamp
@@ -187,5 +187,5 @@ m.add(web([[(1.10, 2.10, 6.5), (1.45, 2.95, 6.1), (1.85, 3.75, 5.75)], [(1.60, 2
 for at, d, r in (((1.75, .1, 5.05), (.7, -.2, .75), .34), ((1.95, .55, 4.75), (.85, .2, .5), .24), ((-1.3, 2.0, 4.75), (-.6, .3, .8), .3), ((-1.55, 1.6, 4.55), (-.8, 0, .6), .2)): m.add(crystal(at, V(at) + V(d) * r * 2.4, r, 5, .3, 1.0, GREEN_L, 3, tipcol=PALE_D), SPINE)
 body = m.build(ao=.6, reach=1.9, rays=30, vary=.04, light=.08); rig.bind(body)
 
-if __name__ == '__main__':
-    import boss_oldgloom_anim
+rig.act('idle', 3.6, [(0, {'body': (0, 0, 0)}), (3.6, {'body': (0, 0, 0)})], loop=True)
+export('b_oldgloom', [rig.obj, body])

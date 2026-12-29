@@ -15,7 +15,7 @@ export default {
   bridges: [{ bow: 4, half: 3.2 }, { bow: -4, half: 3.2 }, { bow: 4, half: 3.2 }],
   moods: {
     coral: { sun: [-.42, .82, .40], sunCol: '#fff4de', sunPow: 2.5, top: '#8ff4ea', mid: '#22a3c0', low: '#43bccb', ground: '#a8b49c', fog: '#3db4c6', fogNear: 26, fogFar: 195, amb: .92, rim: '#d8fff6', rimPow: .35, exposure: .98 },
-    kelp:  { sun: [.30, .88, .30], sunCol: '#e6ffb0', sunPow: 2.4, top: '#7fd890', mid: '#1f8074', low: '#0f5660', ground: '#4f9a80', fog: '#1f7a74', fogNear: 24, fogFar: 190, amb: 1.0, rim: '#d0ff9a', rimPow: .5, exposure: 1.04 },
+    kelp:  { sun: [.58, .80, -.16], sunCol: '#f0ffbe', sunPow: 2.6, top: '#a4ec8c', mid: '#1f7c6c', low: '#2c8a78', ground: '#6a9a78', fog: '#26806f', fogNear: 24, fogFar: 185, amb: .92, rim: '#dcffa6', rimPow: .5, exposure: 1.02 },
     wreck: { sun: [-.40, .82, -.30], sunCol: '#a8c8ff', sunPow: 2.1, top: '#2f5f9a', mid: '#183a70', low: '#0f2350', ground: '#3a5080', fog: '#1a3a6c', fogNear: 22, fogFar: 175, amb: 1.05, rim: '#8fc4ff', rimPow: .6, exposure: 1.12 },
     abyss: { sun: [.35, .85, .35], sunCol: '#c8b8ff', sunPow: 2.0, top: '#120c3a', mid: '#0a0a2e', low: '#1c1450', ground: '#3a3a86', fog: '#120f40', fogNear: 26, fogFar: 200, amb: 1.1, rim: '#7ff0ff', rimPow: .75, exposure: 1.16 },
   },

@@ -50,7 +50,7 @@ export function hurtBeans(run, f, shape, dmg, o) {
 const M4 = new THREE.Matrix4(), QT = new THREE.Quaternion(), UP = new THREE.Vector3(0, 0, 1), SC = new THREE.Vector3(), COL = new THREE.Color();
 export class Shots {
   constructor(run, mat) {
-    this.run = run; this.list = []; const g = new THREE.OctahedronGeometry(1, 0).toNonIndexed(); g.scale(.62, .62, 1.25); const n = g.attributes.position.count, col = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const z = g.attributes.position.getZ(i), v = z > 0 ? 1 : .55; col.set([v, v, v, .3], i * 4); } g.setAttribute('color', new THREE.BufferAttribute(col, 4)); g.computeVertexNormals();
+    this.run = run; this.list = []; const g = new THREE.OctahedronGeometry(1, 0); g.scale(.62, .62, 1.25); const n = g.attributes.position.count, col = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const z = g.attributes.position.getZ(i), v = z > 0 ? 1 : .55; col.set([v, v, v, .3], i * 4); } g.setAttribute('color', new THREE.BufferAttribute(col, 4)); g.computeVertexNormals();
     this.mesh = new THREE.InstancedMesh(g, mat, 160); this.mesh.setColorAt(0, COL.set('#fff')); this.mesh.frustumCulled = false; this.mesh.count = 0; run.scene.add(this.mesh);
   }
   /** o: { from, dir | to | yaw, speed, r, dmg, life, color, size, arc, homing, model, kb, slow, onEnd(pos) } */
