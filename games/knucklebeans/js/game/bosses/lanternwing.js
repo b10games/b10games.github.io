@@ -152,11 +152,11 @@ export default {
   },
 
   think(b, dt, H) {
-    const d = b.data, t = H.target(b); if (!t || !d.lamps) return; if (d.next) { const n = d.next; d.next = null; H.attack(b, n[0], n[1]); return; }
+    const d = b.data, t = H.target(b); if (!t || !d.lamps) return; d.born = d.born ?? b.run.clock; if (d.next) { const n = d.next; d.next = null; H.attack(b, n[0], n[1]); return; }
     const g = H.dist(b), n = b.phase, m = H.beans().length;
     if ((d.glance -= dt) < 0 && d.lamps.every(q => q.state !== 'on')) { d.glance = d.known ? 21 : 10; const q = d.lamps.filter(q => q.state === 'off').sort((p, q) => Math.hypot(p.at.x - t.pos.x, p.at.z - t.pos.z) - Math.hypot(q.at.x - t.pos.x, q.at.z - t.pos.z))[0]; if (q) { d.wait = Math.max(d.wait ?? 0, .95); b.actx.send('flick', { i: q.i }); } }
     if ((d.wait = (d.wait ?? 1) - dt) > 0) { H.chase(b, { stop: 3.4, turn: 3.2 }); return; }
-    if (!choose(b, H, [['whirl', g < 4.2 ? 2 : 0], ['gust', g < 9 ? 1.6 : .3], ['swoop', g > 2.6 ? 2 : .7, { n: 1 + n }], ['fans', 1.7, () => ({ y: r2(Math.atan2(t.pos.x - b.pos.x, t.pos.z - b.pos.z)) })], ['lamps', 1.6, () => ({ p: around(b, H, 5 + n * 2 + Math.min(2, m - 1), 3.4, 9) })], ['moon', b.t > 5 ? 1.4 : 0], ['cloak', n ? 1.9 : 0]])) H.chase(b, { stop: 3.4, turn: 3.2 });
+    if (!choose(b, H, [['whirl', g < 4.2 ? 2 : 0], ['gust', g < 9 ? 1.6 : .3], ['swoop', g > 2.6 ? 2 : .7, { n: 1 + n }], ['fans', 1.7, () => ({ y: r2(Math.atan2(t.pos.x - b.pos.x, t.pos.z - b.pos.z)) })], ['lamps', 1.6, () => ({ p: around(b, H, 5 + n * 2 + Math.min(2, m - 1), 3.4, 9) })], ['moon', b.run.clock - d.born > 7 ? 1.5 : 0], ['cloak', n ? 1.9 : 0]])) H.chase(b, { stop: 3.4, turn: 3.2 });
   },
   onPhase(b, n, a) { if (a.host) b.data.next = [n === 1 ? 'rage' : 'dim']; },
   tick(b, dt, a) {
@@ -165,7 +165,7 @@ export default {
     d.stars.forEach((o, i) => { o.visible = dizzy; if (!dizzy) return; const w = T * 3.4 + i * TAU / 3, p = ride(b, 'head', A.set(0, 5.1, 0), A); o.position.set(p.x + Math.sin(w) * 1.15, p.y + .5 + .15 * Math.sin(T * 6 + i * 2), p.z + Math.cos(w) * 1.15); o.rotation.y = w + Math.PI / 2; o.scale.set(.62 * (.35 + .65 * Math.abs(Math.sin(T * 13 + i))), .62, .62); });
     const P = d.peek; if (P) { P.t += dt; const k = smooth(clamp(P.t / .16)) * smooth(clamp((1.15 - P.t) / .16)); if (P.t > 1.15 || b.dead || M && P.t > .25) d.peek = null; else if (!(b.stunT > 0)) { look(b, clamp(angle(Math.atan2(P.q.at.x - b.pos.x, P.q.at.z - b.pos.z) - b.yaw), -1.3, 1.3) * k); starry(b, k, T); } if (P.t < dt * 1.5) a.sfx('ll_ooh', { vol: .55, pitch: 1.12 }); }
     if (a.host && !b.dead && b.st !== 'spawn' && !(b.stunT > 0)) { if (d.wish.length && !SACRED.has(M)) { const i = d.wish.shift(); d.then = null; if (d.lamps[i].state === 'on') hostOf(a).attack(b, 'lure', { i }); } else if (d.then) { const n = d.then; d.then = null; hostOf(a).attack(b, n[0], n[1]); } }
-    if ((d.glowT -= dt) < 0 && (b.phase > 1 && !b.dead || b.st === 'spawn' && b.film?.t < 2)) { d.glowT = .34; a.fx.light({ at: B.set(b.pos.x, a.ground(b.pos.x, b.pos.z) + .7, b.pos.z), color: '#ff9e5c', r: 15, power: 1.1, life: .95 }); }
+    if ((d.glowT -= dt) < 0 && (b.phase > 1 && !b.dead || b.st === 'spawn' && b.film?.t < 2)) { d.glowT = .34; a.fx.light({ at: B.set(b.pos.x, a.ground(b.pos.x, b.pos.z) + 2.4, b.pos.z), color: '#ffa0b4', r: 18, power: 1.5, life: .95 }); }
   },
   gone(b, a) { seeThrough(b, false); for (const q of b.data.lamps || []) { q.block.free(); const i = b.targets.indexOf(q.target); if (i >= 0) b.targets.splice(i, 1); if (b.dead) a.run.after(45, () => q.g.removeFromParent()); else q.g.removeFromParent(); } },
 
@@ -193,7 +193,7 @@ export default {
     ll_gust: [1, S => { S.noise({ dur: .75, f: 520, to: 1500, q: .6, vol: 1, a: .03, hold: .25 }); rumble(S, 0, .7, 240, .7); S.thump({ f: 150, to: 60, dur: .22, vol: .8 }); S.grains({ t: .08, dur: .6, n: 14, lo: 2400, hi: 6200, kind: 'glass', vol: .22 }); }, { heavy: true }],
     ll_fan: [.6, S => { for (let k = 0; k < 7; k++) { S.knock(k * .014, 900 + k * 90, .55); S.noise({ t: k * .014, dur: .014, f: 2600 + k * 160, q: 1.4, vol: .6 }); } S.noise({ t: .1, dur: .07, f: 1700, to: 900, q: .8, vol: .5 }); }],
     ll_ray: [.8, S => { S.tone({ dur: .34, f: 1960, to: 620, wave: 'tri', vol: .5, a: .004 }); S.whoosh(0, .3, 1500, 4600, 1800, .8, 1); for (const [t, f] of [[0, 1568], [.03, 2093], [.06, 2637]]) S.bell(t, f, .3, .35); }],
-    ll_giggle: [.55, S => { for (const [t, f] of [[0, 620], [.11, 700], [.22, 660], [.33, 780]]) S.voice({ t, dur: .1, path: [[0, f], [.4, f * 1.12], [1, f * .85]], form: [[760, 6, 1], [1750, 8, .5]], rough: .05, rate: 20, breath: .25, vol: 1, a: .012, hold: .3 }); }],
+    ll_giggle: [.36, S => { for (const [t, f] of [[0, 620], [.11, 700], [.22, 660], [.33, 780]]) S.voice({ t, dur: .1, path: [[0, f], [.4, f * 1.12], [1, f * .85]], form: [[760, 6, 1], [1750, 8, .5]], rough: .05, rate: 20, breath: .25, vol: 1, a: .012, hold: .3 }); }],
     ll_toss: [.6, S => { for (let k = 0; k < 6; k++) S.pluck({ t: k * .035, f: [784, 988, 1175, 1318, 1568, 1976][k], dur: .4, vol: .5, bright: .7 }); S.whoosh(0, .4, 500, 1800, 700, .6, .9); }],
     ll_pop: [1, S => { boom(S, 0, 190, .4, .9); for (let k = 0; k < 6; k++) { S.noise({ t: k * .022, dur: .12, f: 1500 - k * 120, to: 500, q: .8, vol: .5 }); S.bell(.03 + k * .03, 1047 * (1 + k * .19), .22, .4); } }, { heavy: true }],
     ll_moon: [.6, S => { [659, 988, 988, 740, 1109, 1109, 784, 1175, 1175, 988, 1480, 1976].forEach((f, k) => { S.bell(k * .235, f, k % 3 ? .3 : .55, .7); if (k % 3 === 0) S.tone({ t: k * .235, dur: .6, f: f / 2, wave: 'tri', vol: .3, a: .02 }); }); }, { tonal: true }],
@@ -203,15 +203,15 @@ export default {
     ll_fly: [.6, S => { S.tone({ dur: .26, f: 520, to: 1500, wave: 'saw', vib: .1, rate: 40, lp: 3200, vol: .45, a: .004 }); S.whoosh(0, .22, 900, 3000, 1400, .6, 1); S.bell(.01, 1760, .3, .25); }],
     ll_whirl: [.95, S => { for (let k = 0; k < 3; k++) S.whoosh(k * .15, .24, 380, 1900 - k * 200, 420, 1, .9); rumble(S, 0, .5, 220, .5); }, { heavy: true }],
     ll_ooh: [.75, S => { S.voice({ dur: .75, path: [[0, 430], [.25, 700], [.7, 640], [1, 520]], form: [[430, 7, 1], [860, 8, .5], [2300, 9, .1]], rough: .03, rate: 6, breath: .18, vol: 1, a: .06, hold: .5 }); S.bell(.05, 1319, .22, .8); S.bell(.16, 1976, .2, .8); }],
-    ll_gasp: [.6, S => { S.noise({ dur: .2, f: 1300, to: 3000, q: 1.6, vol: .8, a: .07 }); S.voice({ t: .1, dur: .2, path: [[0, 620], [1, 860]], form: [[820, 6, 1], [1500, 8, .5]], rough: .05, rate: 20, breath: .5, vol: .9, a: .02, hold: .4 }); }],
-    ll_hmph: [.6, S => { S.voice({ dur: .26, path: [[0, 430], [.25, 520], [1, 300]], form: [[340, 6, 1], [1100, 9, .3]], rough: .12, rate: 24, breath: .3, vol: 1, a: .015, hold: .3 }); S.noise({ t: .22, dur: .16, f: 1500, to: 700, q: 1.4, vol: .4, a: .03 }); }],
-    ll_ahem: [.6, S => { for (const [t, d, f] of [[0, .1, 470], [.16, .16, 420]]) S.voice({ t, dur: d, path: [[0, f], [.4, f * 1.1], [1, f * .8]], form: [[640, 5, 1], [1250, 7, .4]], rough: .35, rate: 30, breath: .3, vol: 1, a: .008, hold: .3 }); }],
-    ll_sigh: [.6, S => { S.voice({ dur: .95, path: [[0, 700], [.2, 760], [1, 380]], form: [[620, 6, 1], [1150, 8, .5]], rough: .03, rate: 6, breath: .45, vol: 1, a: .06, hold: .35 }); }],
-    ll_cry: [.95, S => { S.voice({ dur: .8, path: [[0, 520], [.12, 940], [.6, 860], [1, 560]], form: [[850, 5, 1], [1600, 7, .7], [2900, 9, .3]], rough: .22, rate: 32, breath: .15, vol: 1, a: .012, hold: .5 }); S.noise({ dur: .5, f: 2400, to: 900, q: .9, vol: .35 }); }, { heavy: true }],
-    ll_bonk: [1, S => { S.knock(0, 240, 1); S.knock(.012, 420, .8); S.thump({ f: 210, to: 80, dur: .2, vol: 1 }); S.tone({ t: .04, dur: .5, f: 330, to: 150, vib: .3, rate: 17, vol: .5 }); S.noise({ dur: .09, f: 2000, to: 700, q: .7, vol: .8 }); S.grains({ t: .05, dur: .6, n: 14, lo: 1500, hi: 5200, kind: 'glass', vol: .5 }); }, { heavy: true }],
+    ll_gasp: [.45, S => { S.noise({ dur: .2, f: 1300, to: 3000, q: 1.6, vol: .8, a: .07 }); S.voice({ t: .1, dur: .2, path: [[0, 620], [1, 860]], form: [[820, 6, 1], [1500, 8, .5]], rough: .05, rate: 20, breath: .5, vol: .9, a: .02, hold: .4 }); }],
+    ll_hmph: [.45, S => { S.voice({ dur: .26, path: [[0, 430], [.25, 520], [1, 300]], form: [[340, 6, 1], [1100, 9, .3]], rough: .12, rate: 24, breath: .3, vol: 1, a: .015, hold: .3 }); S.noise({ t: .22, dur: .16, f: 1500, to: 700, q: 1.4, vol: .4, a: .03 }); }],
+    ll_ahem: [.5, S => { for (const [t, d, f] of [[0, .1, 470], [.16, .16, 420]]) S.voice({ t, dur: d, path: [[0, f], [.4, f * 1.1], [1, f * .8]], form: [[640, 5, 1], [1250, 7, .4]], rough: .35, rate: 30, breath: .3, vol: 1, a: .008, hold: .3 }); }],
+    ll_sigh: [.42, S => { S.voice({ dur: .95, path: [[0, 700], [.2, 760], [1, 380]], form: [[620, 6, 1], [1150, 8, .5]], rough: .03, rate: 6, breath: .45, vol: 1, a: .06, hold: .35 }); }],
+    ll_cry: [.62, S => { S.voice({ dur: .8, path: [[0, 520], [.12, 940], [.6, 860], [1, 560]], form: [[850, 5, 1], [1600, 7, .7], [2900, 9, .3]], rough: .22, rate: 32, breath: .15, vol: 1, a: .012, hold: .5 }); S.noise({ dur: .5, f: 2400, to: 900, q: .9, vol: .35 }); }, { heavy: true }],
+    ll_bonk: [1, S => { boom(S, 0, 230, .3, 1); S.knock(0, 300, 1); S.knock(.012, 520, 1); S.bell(.01, 392, .8, .8); S.tone({ t: .04, dur: .55, f: 420, to: 170, vib: .3, rate: 17, vol: .9 }); S.noise({ dur: .09, f: 2000, to: 700, q: .7, vol: .8 }); S.grains({ t: .05, dur: .6, n: 14, lo: 1500, hi: 5200, kind: 'glass', vol: .5 }); }, { heavy: true }],
     ll_thud: [.8, S => { S.thump({ f: 130, to: 50, dur: .25, vol: 1 }); S.noise({ dur: .22, f: 700, to: 260, q: .7, vol: .7 }); for (let k = 0; k < 4; k++) S.noise({ t: .08 + k * .05, dur: .03, f: 1400 - k * 150, q: 1.2, vol: .3 }); }],
     ll_dizzy: [.4, S => { for (let k = 0; k < 5; k++) S.tone({ t: k * .2, dur: .17, f: k % 2 ? 1245 : 1568, to: k % 2 ? 1480 : 1319, vib: .04, rate: 22, vol: .6, a: .02 }); }, { tonal: true }],
-    ll_tap: [.6, S => { S.ring(0, 1150, .7, .22); S.knock(0, 520, .6); S.noise({ t: .01, dur: .09, f: 4200, to: 2400, q: 1.6, vol: .5 }); }],
+    ll_tap: [.9, S => { S.bell(0, 1175, 1, .3); S.ring(0, 1150, .9, .22); S.knock(0, 520, 1); S.thump({ f: 260, to: 140, dur: .07, vol: .8 }); S.noise({ t: .01, dur: .09, f: 4200, to: 2400, q: 1.6, vol: .5 }); }],
     ll_spark: [.5, S => { for (const t of [0, .09, .2, .26, .46, .52, .58, .8]) { S.click(t, .7, 3600); S.noise({ t, dur: .03, f: S.rand(3000, 5600), q: 1.6, vol: .5 }); } S.tone({ dur: .9, f: 392, to: 440, wave: 'tri', vol: .18, a: .1, vib: .02, rate: 9 }); }],
     ll_fire: [.9, S => { S.noise({ dur: .5, f: 420, to: 1500, q: .7, vol: .9, a: .04 }); S.thump({ f: 140, to: 70, dur: .2, vol: .6 }); for (const [t, f] of [[.05, 523], [.1, 659], [.15, 784], [.2, 1047]]) S.bell(t, f, .4, .9); }],
     ll_puff: [.5, S => { S.noise({ dur: .3, f: 1200, to: 320, q: .8, vol: 1, a: .01 }); S.tone({ dur: .2, f: 420, to: 180, vol: .3 }); }],

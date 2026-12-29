@@ -65,19 +65,31 @@ export function facet(opts = {}) {
   return m;
 }
 
+/** the light room of a mood: its sky colours, half grey and brighter towards the sun, and three bright cards (direction, width, height, power, colour) */
+function room(mood) {
+  const C = k => new THREE.Color(mood[k]), V = (x, y, z) => new THREE.Vector3(x, y, z).normalize(), top = C('top'), mid = C('mid'), low = C('low'), gr = C('ground'), gray = new THREE.Color(), sun = V(...mood.sun);
+  return { cards: [[sun, 4, 4, 5, mood.sunCol], [V(-sun.x, .25, -sun.z), 7, 2.4, 1.9, mood.rim], [V(sun.z, .5, -sun.x), 2.5, 4, 1.5, '#ffffff']], tone(v, c) {
+    const y = v.y; if (y > .35) c.copy(mid).lerp(top, Math.min(1, (y - .35) / .5)); else if (y > 0) c.copy(low).lerp(mid, y / .35); else c.copy(low).lerp(gr, Math.min(1, -y / .25));
+    const lum = c.r * .3 + c.g * .55 + c.b * .15; c.lerp(gray.setRGB(lum * 1.02, lum * .96, lum * 1.12), .5); const s = Math.max(0, v.dot(sun)); return c.multiplyScalar(.85 + .5 * s * s + (y < 0 ? -.25 : 0)); } };
+}
+const LIGHT = new WeakMap();
+/** what the light room gives a face that looks up and one that looks down: the light of the simple material */
+export function roomLight(mood) {
+  let L = LIGHT.get(mood); if (L) return L; const R = room(mood), v = new THREE.Vector3(), c = new THREE.Color(), n = 1500, sum = [0, 0]; L = { sky: new THREE.Color(0, 0, 0), gnd: new THREE.Color(0, 0, 0) };
+  const cards = R.cards.map(([z, w, h, pow, tone]) => { const x = new THREE.Vector3(0, 1, 0).cross(z).normalize(); return { z, x, y: z.clone().cross(x), w: w / 16, h: h / 16, c: new THREE.Color(tone).multiplyScalar(pow) }; });      // they stand 8 m away
+  for (let i = 0; i < n; i++) {
+    const y = 1 - 2 * (i + .5) / n, r = Math.sqrt(1 - y * y), f = i * 2.399963, w = Math.abs(y), o = y > 0 ? L.sky : L.gnd; v.set(Math.cos(f) * r, y, Math.sin(f) * r);
+    const k = cards.find(k => { const q = v.dot(k.z); return q > 0 && Math.abs(v.dot(k.x)) < k.w * q && Math.abs(v.dot(k.y)) < k.h * q; }); if (k) c.copy(k.c); else R.tone(v, c); o.add(c.multiplyScalar(w)); sum[y > 0 ? 0 : 1] += w;
+  }
+  L.sky.multiplyScalar(1 / sum[0]); L.gnd.multiplyScalar(1 / sum[1]); LIGHT.set(mood, L); return L;
+}
+
 /** a small light room made of the mood's sky colours: gives every facet its own tone, also in the shade */
 export function makeEnv(renderer, mood) {
-  const sc = new THREE.Scene(), g = new THREE.IcosahedronGeometry(10, 3), top = new THREE.Color(mood.top), mid = new THREE.Color(mood.mid), low = new THREE.Color(mood.low), gr = new THREE.Color(mood.ground), c = new THREE.Color(), gray = new THREE.Color();
-  const p = g.attributes.position, col = new Float32Array(p.count * 3), v = new THREE.Vector3(), sun = new THREE.Vector3(...mood.sun).normalize();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).normalize(); const y = v.y;
-    if (y > .35) c.copy(mid).lerp(top, Math.min(1, (y - .35) / .5)); else if (y > 0) c.copy(low).lerp(mid, y / .35); else c.copy(low).lerp(gr, Math.min(1, -y / .25));
-    const lum = c.r * .3 + c.g * .55 + c.b * .15; c.lerp(gray.setRGB(lum * 1.02, lum * .96, lum * 1.12), .5);
-    const s = Math.max(0, v.dot(sun)); c.multiplyScalar(.85 + .5 * s * s + (y < 0 ? -.25 : 0)); c.toArray(col, i * 3);
-  }
+  const sc = new THREE.Scene(), g = new THREE.IcosahedronGeometry(10, 3), R = room(mood), c = new THREE.Color(), p = g.attributes.position, col = new Float32Array(p.count * 3), v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) R.tone(v.fromBufferAttribute(p, i).normalize(), c).toArray(col, i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); sc.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-  const card = (dir, w, h, pow, tone) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(tone).multiplyScalar(pow), side: THREE.DoubleSide })); q.position.copy(dir).multiplyScalar(8); q.lookAt(0, 0, 0); sc.add(q); };
-  card(sun, 4, 4, 5, mood.sunCol); card(new THREE.Vector3(-sun.x, .25, -sun.z).normalize(), 7, 2.4, 1.9, mood.rim); card(new THREE.Vector3(sun.z, .5, -sun.x).normalize(), 2.5, 4, 1.5, '#ffffff');
+  for (const [dir, w, h, pow, tone] of R.cards) { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(tone).multiplyScalar(pow), side: THREE.DoubleSide })); q.position.copy(dir).multiplyScalar(8); q.lookAt(0, 0, 0); sc.add(q); }
   const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromScene(sc, .02); pm.dispose(); sc.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
   return rt;
 }

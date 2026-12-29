@@ -178,11 +178,11 @@ export default {
     hop(b, q, a) { const h = b.data.hop = spot(a, q.x, q.z), m = b.move?.c; m?.warn({ circle: 3 }, 1.13, { at: h }); },
   },
   think(b, dt, H) {
-    const d = b.data, t = H.target(b); if (!t) return; if (d.next) { const n = d.next; d.next = null; H.attack(b, n[0], n[1]); return; }
+    const d = b.data, t = H.target(b); if (!t) return; d.born = d.born ?? b.run.clock; if (d.next) { const n = d.next; d.next = null; H.attack(b, n[0], n[1]); return; }
     const g = H.dist(b), w = Math.abs(H.angle(b)), n = b.phase; if ((d.wait = (d.wait ?? 1) - dt) > 0) { H.chase(b, { stop: 3.8, turn: w > 2 ? 2 : 3 }); return; }
     const s = Math.sin(b.yaw), c = Math.cos(b.yaw), bait = d.balls.some(e => { if (e.state || e.grow < .6) return false; const x = e.at.x - b.pos.x, z = e.at.z - b.pos.z, tx = t.pos.x - b.pos.x, tz = t.pos.z - b.pos.z, l = Math.hypot(tx, tz) || 1, f = (x * tx + z * tz) / l; return f > 2.6 && f < l && Math.abs(x * tz - z * tx) / l < 1.6; });
     if (!choose(b, H, [['kick', w > 2 && g < 6.2 ? 9 : 0], ['slap', g < 5.6 && w < 1.1 ? 3 : 0], ['tongue', w > 2.2 ? 0 : bait ? 9 : n && g > 5 ? 1 : g > 4.5 ? 3.4 : .9], ['tongue2', n && w < 2 && g > 4.5 ? 3 : 0], ['flop', g > 5 ? 2.4 : 1.4, () => HERE(t)], ['hops', n ? 2 : 0], ['croak', 1.5, () => ({ y: r2(Math.atan2(t.pos.x - b.pos.x, t.pos.z - b.pos.z) + (H.rand() - .5) * .9), s: H.rand() < .5 ? 1 : -1 })],
-      ['cough', n < 2 ? 1.4 : 0, () => ({ p: around(b, H, 3 + Math.min(2, H.beans().length - 1), 4.4, 7) })], ['smoke', n > 1 ? 1.6 : 0, () => ({ p: around(b, H, 3 + Math.min(2, H.beans().length - 1), 4.4, 8) })], ['gulp', b.t > 6 && g > 3 ? 1.5 : 0]])) H.chase(b, { stop: 4, turn: 3 });
+      ['cough', n < 2 ? 1.4 : 0, () => ({ p: around(b, H, 3 + Math.min(2, H.beans().length - 1), 4.4, 7) })], ['smoke', n > 1 ? 1.6 : 0, () => ({ p: around(b, H, 3 + Math.min(2, H.beans().length - 1), 4.4, 8) })], ['gulp', b.run.clock - d.born > 7 && g > 3 ? 1.5 : 0]])) H.chase(b, { stop: 4, turn: 3 });
   },
   onPhase(b, n, a) { if (a.host) b.data.next = n === 1 ? ['rage'] : ['smoke', { p: around(b, hostOf(a), 5, 5, 9) }]; },
   tick(b, dt, a) {

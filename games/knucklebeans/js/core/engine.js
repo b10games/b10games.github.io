@@ -1,7 +1,7 @@
 // Renderer, light, sky, glow and quality levels.
 import * as THREE from 'three';
 import { MOODS } from './palette.js';
-import { facetUniforms, facetOptions, makeEnv } from './facet.js';
+import { facetUniforms, facetOptions, makeEnv, roomLight } from './facet.js';
 
 // res = most pixels per css pixel, msaa samples, shadow map size and radius, glow steps, ao = shade in corners at screen level
 export const QUALITY = [
@@ -67,7 +67,7 @@ export class Engine {
   mood(a, b = a, k = 0) {
     const A = MOODS[a], B = MOODS[b] || A, C = (o, n) => o.set(A[n]).lerp(tmp.set(B[n]), k), N = n => A[n] + (B[n] - A[n]) * k, tmp = new THREE.Color(), key = `${a}|${b}|${Math.round(k * 5)}`;
     C(this.skyU.top.value, 'top'); C(this.skyU.mid.value, 'mid'); C(this.skyU.low.value, 'low'); C(this.skyU.sunCol.value, 'sunCol'); C(this.sun.color, 'sunCol'); this.sun.intensity = N('sunPow'); C(this.scene.fog.color, 'fog'); this.scene.fog.near = N('fogNear'); this.scene.fog.far = N('fogFar');
-    this.sunDir.set(...A.sun).lerp(new THREE.Vector3(...B.sun), k).normalize(); this.skyU.sun.value.copy(this.sunDir); C(facetUniforms.kbRim.value, 'rim'); facetUniforms.kbRimPow.value = N('rimPow'); for (const [u, n] of [[facetUniforms.kbSky.value, 'mid'], [facetUniforms.kbGnd.value, 'ground']]) { C(u, n); const l = u.r * .3 + u.g * .55 + u.b * .15; u.lerp(tmp.setRGB(l * 1.02, l * .96, l * 1.12), .5).multiplyScalar(.89 * N('amb')); } this.exposure = N('exposure'); this.scene.environmentIntensity = N('amb');
+    this.sunDir.set(...A.sun).lerp(new THREE.Vector3(...B.sun), k).normalize(); this.skyU.sun.value.copy(this.sunDir); C(facetUniforms.kbRim.value, 'rim'); facetUniforms.kbRimPow.value = N('rimPow'); const la = roomLight(A), lb = roomLight(B); facetUniforms.kbSky.value.copy(la.sky).lerp(lb.sky, k).multiplyScalar(N('amb')); facetUniforms.kbGnd.value.copy(la.gnd).lerp(lb.gnd, k).multiplyScalar(N('amb')); this.exposure = N('exposure'); this.scene.environmentIntensity = N('amb');
     if (key !== this.envKey) { this.envKey = key; const mix = {}; for (const n in A) mix[n] = Array.isArray(A[n]) ? this.sunDir.toArray() : typeof A[n] === 'string' ? '#' + C(new THREE.Color(), n).getHexString() : N(n); const old = this.env; this.env = makeEnv(this.r, mix); this.scene.environment = this.env.texture; old?.dispose(); }
   }
   #draw(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.post, this.cam2); }
