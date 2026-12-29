@@ -159,7 +159,7 @@ export default {
   async load(L) {
     L.haze = { uHaze: { value: L.engine.scene.fog.color }, uFar: { value: new THREE.Vector2(30, 200) } }; L.mats = new Map(); await Promise.all(L.regions.map(r => again(i => import(`../${r.id}.js${later(i)}`)).then(m => { r.data = m.default; })));
     for (const r of L.regions) { const { x, y, z } = r.center, { lamps = [], rose: q } = r.data; r.lit = { cLamp: { value: lamps.map(a => new THREE.Vector4(a[0] + x, a[1] + y, a[2] + z, a[3])) }, cLampC: { value: lamps.map(a => LAMP[a[4]]) }, cOn: { value: 1 } };
-      if (q) r.rose = { cRoseA: { value: new THREE.Vector4(q[0] + x, q[1] + y, q[2] + z, q[3]) }, cRoseB: { value: new THREE.Vector4(q[4], q[5], q[8], 1.5) }, cRoseR: { value: new THREE.Vector2(q[6], q[7]) }, cPane: { value: GEMS } }; r.web = { value: new THREE.Vector4(...SEA[r.id].web) }; r.calm = { value: new THREE.Vector4(r.bossSpot.x, r.bossSpot.z, 22, .5) }; }
+      if (q) r.rose = { cRoseA: { value: new THREE.Vector4(q[0] + x, q[1] + y, q[2] + z, q[3]) }, cRoseB: { value: new THREE.Vector4(q[4], q[5], q[8], 1.3) }, cRoseR: { value: new THREE.Vector2(q[6], q[7]) }, cPane: { value: GEMS } }; r.web = { value: new THREE.Vector4(...SEA[r.id].web) }; r.calm = { value: new THREE.Vector4(r.bossSpot.x, r.bossSpot.z, 22, .5) }; }
   },
   material(name, X, r, L) {
     const k = /^(ground|floor)/.test(name) ? 'floor' : /^soft_hang/.test(name) ? 'hang' : /^soft_eel/.test(name) ? 'shy' : /^sway_kelp/.test(name) ? 'kelp' : /^(grass|soft|flower|reed)/.test(name) ? 'soft' : /^(tree|sway)/.test(name) ? 'tree' : 'solid', id = k + r.i; if (!L.mats.has(id)) L.mats.set(id, wet(L, r, { floor: { floor: 1 }, kelp: { sway: .085, wave: .34, speed: .75 }, soft: { sway: .20, wave: 1.3, speed: 1.5 }, tree: { sway: .012, wave: .3, speed: 1.0 }, hang: { move: HANG, key: 'hang' }, shy: { move: SHY, key: 'shy' }, solid: {} }[k])); return L.mats.get(id);
@@ -171,7 +171,7 @@ export default {
   quality(L, q) { for (const r of L.regions) r.web.value.x = q ? SEA[r.id].web[0] : 0; },
   update(L, dt, camera, t) {
     const F = L.engine.scene.fog, f = L.engine.focus, far = 60 + L.engine.Q.reach; for (const r of L.regions) { const near = Math.hypot(f.x - r.center.x, f.z - r.center.z) < far; if (near !== r.cast) { r.cast = near; for (const o of r.casters ||= r.group.children.filter(o => o.castShadow)) o.castShadow = near; } }       // what is far from the bean throws no shadow
-    L.haze.uFar.value.set(F.near, F.far); for (const r of L.regions) for (const o of r.sea) o.visible = r.group.visible && Math.abs(t - r.i) < .8; L.top.material.uniforms.uA.value = Math.max(0, 1 - t * .55); L.top.visible = t < 1.8 && camera.position.y < L.regions[0].center.y + 30;
+    L.haze.uFar.value.set(F.near, F.far); for (const r of L.regions) for (const o of r.sea) o.visible = r.group.visible && Math.abs(t - r.i) < .8; L.top.material.uniforms.uA.value = Math.max(0, 1 - t * .72); L.top.visible = t < 1.35 && camera.position.y < L.regions[0].center.y + 30;
   },
   lobby(L, on) { if (L.bubble) L.bubble.visible = on; },
 };

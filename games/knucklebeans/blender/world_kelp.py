@@ -2,7 +2,7 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from props_court import *
 BACK, OUT = -155.8, -26.6; P = Region(42, [(OUT, 0), (BACK, 0)], 46, lib=OWN); q = P.q; BOSS = V((2, 4)); bx, by = BOSS; AX = 22
-S1, S2, S3, S4, S5 = '#8fae9a', '#b4ceb2', '#6c958a', '#4b726e', '#335a5c'; MOSS, MOSS_L, FOG = '#5c8f4c', '#8ab65c', '#2a8274'; PAT, PAT_L, PAT_D = C('#5f9c86', 'metal'), C('#a6d6ac', 'metal'), C('#3f7470', 'metal')
+S1, S2, S3, S4, S5 = '#a0aa97', '#c6cdb4', '#7b918b', '#4f6f70', '#37595f'; MOSS, MOSS_L, FOG = '#4b7a56', '#7aa35f', '#2a8078'; PAT, PAT_L, PAT_D = C('#5f9c86', 'metal'), C('#a6d6ac', 'metal'), C('#3f7470', 'metal')
 GEMS = [C(c, 'glow') for c in ('#ff5f7f', '#ffc04a', '#4fe08a', '#4fb8ff', '#a87aff', '#ff8a4a')]; FLAME, WAX = C('#ffd98a', 'hot'), '#f0e6c8'
 ux, uy = polar(AX, 1); px, py = uy, -ux
 def hall(s, t): return (bx + px * s + ux * t, by + py * s + uy * t)          # metres to the right of the middle of the nave, and along it
@@ -17,13 +17,13 @@ def place(p, turn, at, z=None, obj='scenery'): return P.add(p.rot(0, 0, turn).mo
 # ------------------------------------------------------------------ the floor: a carpet of pale stone down the nave, moss, and the rose once more under our feet
 for i, (x, y, r, c) in enumerate(((-36, -4, 9, S5), (-34, 26, 7, MOSS), (36, 4, 9, S5), (33, -28, 9, MOSS), (-4, -40, 7, S5), (-30, -28, 8, MOSS), (4, 38, 6, S5), (42, 14, 6, MOSS), (-42, 12, 6, MOSS), (20, -36, 6, S5))): T.layer(jag(circle(x, y, r, 14, 0, r * .18, i + 3), r * .12, i + 40), c, .08)
 for l, w, s in ((curve([polar(BACK, 52), polar(BACK, 40), hall(0, -30), hall(0, -17)], 2.4), 6.2, 3), (curve([hall(-13, 14), hall(-20.5, 17.6), polar(OUT, 42), polar(OUT, 52)], 2.4), 5.6, 8), (curve([hall(0, 17), hall(0, 39)], 2.4), 7.4, 5), (curve([hall(17, 0), hall(27, 1), hall(35, 3.6)], 2.4), 4.4, 6), (curve([hall(-17, -5), hall(-27, -7)], 2.4), 4.2, 9)):
-    T.layer(strip(l, w, .16, s), S3, .14, .16, S5); T.layer(strip(l, w - 1.3, .2, s), '#7a9f8c', .14)
-T.layer(circle(bx, by, 20.4, 44), S5, .14); T.layer(circle(bx, by, 19.6, 44), '#7a9f8c', .14, .10, S5); T.layer(circle(bx, by, 18.4, 44), S4, .14); T.layer(circle(bx, by, 17.9, 44), '#66897c', .14)
+    T.layer(strip(l, w, .16, s), S3, .14, .16, S5); T.layer(strip(l, w - 1.3, .2, s), '#809b8f', .14)
+T.layer(circle(bx, by, 20.4, 44), S5, .14); T.layer(circle(bx, by, 19.6, 44), '#809b8f', .14, .10, S5); T.layer(circle(bx, by, 18.4, 44), S4, .14); T.layer(circle(bx, by, 17.9, 44), '#6b8784', .14)
 W = lambda a, L: [V(polar(a + AX + u, r, bx, by)) for u, r in L]
 for i in range(12):
-    a = i * 30; T.layer(W(a, ((-1.5, 5.4), (-11, 10.4), (0, 13.0), (11, 10.4), (1.5, 5.4))), S4, None); T.layer(W(a, ((-1.6, 6.6), (-8.4, 10.3), (0, 12.1), (8.4, 10.3), (1.6, 6.6))), ('#86ab95', '#769c8c')[i % 2], None)
-    T.layer(W(a + 15, [(math.degrees(math.atan2(sin(rad(k * 45)) * 1.9, 15.1 + cos(rad(k * 45)) * 1.9)), math.hypot(15.1 + cos(rad(k * 45)) * 1.9, sin(rad(k * 45)) * 1.9)) for k in range(8)]), ('#769c8c', '#86ab95')[i % 2], None)
-T.layer(circle(bx, by, 4.6, 12, .5), S4, None); T.layer(circle(bx, by, 4.0, 12, .5), '#7a9f8c', None); T.layer([V(polar(i * 30 + AX, 3.4 if i % 2 else 1.5, bx, by)) for i in range(12)], '#94b8a0', None)
+    a = i * 30; T.layer(W(a, ((-1.5, 5.4), (-11, 10.4), (0, 13.0), (11, 10.4), (1.5, 5.4))), S4, None); T.layer(W(a, ((-1.6, 6.6), (-8.4, 10.3), (0, 12.1), (8.4, 10.3), (1.6, 6.6))), ('#8fab9c', '#7d9a92')[i % 2], None)
+    T.layer(W(a + 15, [(math.degrees(math.atan2(sin(rad(k * 45)) * 1.9, 15.1 + cos(rad(k * 45)) * 1.9)), math.hypot(15.1 + cos(rad(k * 45)) * 1.9, sin(rad(k * 45)) * 1.9)) for k in range(8)]), ('#7d9a92', '#8fab9c')[i % 2], None)
+T.layer(circle(bx, by, 4.6, 12, .5), S4, None); T.layer(circle(bx, by, 4.0, 12, .5), '#809b8f', None); T.layer([V(polar(i * 30 + AX, 3.4 if i % 2 else 1.5, bx, by)) for i in range(12)], '#a4b9a8', None)
 P.add(skirt(RIM, T.z, [(-.6, .3, .1, .1, S3), (-4, .2, .8, .3, S4), (-10, .6, 1.4, .5, S5), (-38, 2, 4, 1.2, '#1f4a50')], 6), 'skirt')
 
 # ------------------------------------------------------------------ gothic stones
@@ -85,7 +85,7 @@ for s in (-1, 1):
         if k < 5: st = STATE[s][k]; m = hall(s * 23.5, t + 4.2); place(bay(st, k * 2 + (s < 0)).move(0, 0, 0), 90 - AX, m, 9.27 + T.z(*m) * 0)
     for k in ((3, 4) if s < 0 else (0, 4)): at = hall(s * 32.3, ROW[k]); place(buttress(k + 3), (0 if s < 0 else 180) - AX, at); P.circle(*at, 1.3); T.around(*at, 1.3)
 for a, w, h, s in SIDE: place(wallbit(w, h, s, s % 4 != 3), -a, polar(a, P.edge(a) + .9), -.1)
-for i, (s, t, l, a) in enumerate(((-31.5, -13.5, 3.6, 20), (-27.6, -17.8, 2.2, 70))):       # the head of the broken pier
+for i, (s, t, l, a) in enumerate(((-27.4, -12.2, 3.6, -22), (-41.5, -17.5, 2.4, 60))):       # the head of the broken pier
     at = hall(s, t); place(loft([R((-l / 2, 0, .78), .95, col=S2, shape=F, zig=.2 * i), R((l / 2 - .2, 0, .78), .93, col=S1, shape=F), R((l / 2, 0, .78), .6)], 16, S1, side=(0, 0, 1)), a, at); P.box(*at, l / 2, .95, a)
 
 # ------------------------------------------------------------------ the front with the rose window
@@ -120,18 +120,18 @@ for i in range(-6, 7):
     h = 5.6 + (1.05 * abs(i) if abs(i) > 2 else 5.4 - 1.5 * abs(i)) + .4 * (i % 2); r = .34 + .05 * (h - 5); x, y, a, b = i * .93, .5 - .25 * (abs(i) < 3), (PAT, PAT_L) if i % 2 else (BRASS, C('#ffdf96', 'gold')), 3.8; c, l = a; PIPES.append((x, y, b + h))
     O += [loft([R((x, y, b), r * .35, col=l), R((x, y, b + 1.0), r, col=c), R((x, y, b + h * .62), r), R((x, y, b + h * .62), r * 1.12, col=l), R((x, y, b + h * .66), r * 1.12), R((x, y, b + h * .66), r, col=c), R((x, y, b + h - .3), r), R((x, y, b + h), r * 1.3, col=l), R((x, y, b + h), r * 1.0), R((x, y, b + h - .5), r * .7, col='#21443f')], 8, c, flat=True), plate([(-r * .6, 0), (r * .6, 0), (0, r * 1.5)], .12, .02, '#21443f').move(x, y - r * .92, b + 1.1)]
 O += [join(box((.5, 3.0, 11 - 3 * (s > 0)), (s * 6.5, .5, 5.6 - 1.5 * (s > 0)), .1, col=S2), spike((s * 6.5, .5, 11 - 3 * (s > 0)), (s * 6.5, .5, 14.4 - 3 * (s > 0)), .7, 4, col=S3, segs=2)) for s in (-1, 1)] + [disc(1.5, .4, (-5.2, -1.2, 4.0), CORALS['pink'], 9, 3), disc(1.0, .35, (-4.4, -1.4, 4.5), CORALS['peach'], 9, 4), disc(1.2, .35, (5.4, -1.1, 4.0), CORALS['viol'], 9, 5)]
-place(join(*O), OT, ORG, T.z(*ORG) - .1); P.box(*ORG, 6.7, 2.6, OT); P.circle(*hall(37.8, 4), 1.2); M = Matrix.Rotation(rad(OT), 3, 'Z'); BUB = [[M @ V((x, y, z)) + V((*ORG, 0)), 4] for x, y, z in PIPES]
-CH = hall(37.5, -13.5); CT = -AX - 66; Cc = [box((6.8 - .8 * k, 1.2, .55 * (k + 1)), (0, k * 1.15, .275 * (k + 1) - .05), .08, col=('#75685a', '#87786a', '#75685a')[k]) for k in range(3)]; place(join(*Cc), CT, CH); M2 = Matrix.Rotation(rad(CT), 3, 'Z')
+place(join(*O), OT, ORG, T.z(*ORG) - .1); P.box(*ORG, 6.7, 2.6, OT); P.circle(*hall(37.8, 4), 1.2); P.circle(*hall(44.4, -2.6), 1.5); P.circle(*hall(44.4, 0), 1.6); M = Matrix.Rotation(rad(OT), 3, 'Z'); BUB = [[M @ V((x, y, z)) + V((*ORG, 0)), 4] for x, y, z in PIPES]
+CH = hall(36.6, -12.7); CT = -AX - 66; Cc = [box((6.8 - .8 * k, 1.2, .55 * (k + 1)), (0, k * 1.15, .275 * (k + 1) - .05), .08, col=('#75685a', '#87786a', '#75685a')[k]) for k in range(3)]; place(join(*Cc), CT, CH); M2 = Matrix.Rotation(rad(CT), 3, 'Z')
 for k in range(3):
     for i in range(5 - k % 2): v = M2 @ V(((i - (4 - k % 2) / 2) * (1.35 - .12 * k), k * 1.15 + .05, 0)); P.stand('soft_choir', CH[0] + v.x, CH[1] + v.y, CT, q.uniform(.86, 1.08), z=T.z(*CH) + .5 + .55 * k)
-c_ = M2 @ V((0, 1.0, 0)); P.box(CH[0] + c_.x, CH[1] + c_.y, 3.5, 1.9, CT); v = M2 @ V((0, -3.4, 0)); LEC = (CH[0] + v.x, CH[1] + v.y)
+c_ = M2 @ V((0, 1.0, 0)); P.box(CH[0] + c_.x, CH[1] + c_.y, 3.5, 1.9, CT); v = M2 @ V((0, -2.0, 0)); LEC = (CH[0] + v.x, CH[1] + v.y)
 place(join(loft([R((0, 0, -.1), .55, col=S3), R((0, 0, .12), .5), R((0, 0, .2), .13, col=BRASS), R((0, 0, 1.1), .10), R((0, 0, 1.25), .22)], 8, S3, flat=True), box((1.5, .10, 1.05), (0, 0, 0), .03, col='#75685a').rot(-58, 0, 0).move(0, .05, 1.42), *[plate([(0, 0), (s * .68, .05), (s * .66, .92), (0, .86)][::s], .07, .02, '#fff6dc').rot(-58, 0, 0).move(0, .02, 1.22) for s in (-1, 1)]), CT + 180, LEC); P.circle(*LEC, .5)
 
 # ------------------------------------------------------------------ the bell and the tower it fell from
-BELL = hall(-36.0, -7.0); BT = 62; R0 = 2.7; H = 4.7
+BELL = hall(-36.4, -5.0); BT = 24; R0 = 2.7; H = 4.7
 b_ = loft([R((0, 0, H * .78), R0 * .30, col='#27504c'), R((0, 0, H * .45), R0 * .54), R((0, 0, H * .08), R0 * .86, col=PAT_L), R((0, 0, 0), R0 * .95), R((0, 0, .02), R0 * 1.06, col=BRASS), R((0, 0, H * .07), R0 * 1.02, col=PAT), R((0, 0, H * .22), R0 * .82), R((0, 0, H * .24), R0 * .83, col=BRASS), R((0, 0, H * .29), R0 * .78, col=PAT), R((0, 0, H * .52), R0 * .63), R((0, 0, H * .78), R0 * .57, col=PAT_L), R((0, 0, H * .83), R0 * .55, col=PAT), R((0, 0, H * .95), R0 * .40), R((0, 0, H), R0 * .16)], 14, PAT, flat=True)
 bell = join(b_, ring(.52, .17, 8, 5, PAT_D).rot(90, 0, 0).move(0, 0, H + .42), tube([(0, 0, H * .72), (.5, .2, H * .2), (.9, .4, -.9)], [.10, .10, .13], 5, PAT_D), chunk((1.0, 1.0, 1.1), 14, 3, PAT_D, (.98, .45, -1.2)), *[plate([(-.55, 0), (.55, 0), (.42, 1.0), (.16, .62), (0, 1.25), (-.16, .62), (-.42, 1.0)], .10, .02, BRASS).rot(12, 0, 0).move(0, -R0 * .74, H * .40).rot(0, 0, i * 60) for i in range(6)])
-place(bell.rot(-76, 0, 0).move(0, -1.8, R0 * .80), BT, BELL, -.25); P.box(*BELL, 2.8, 2.7, BT); P.circle(*(V(BELL) + V((sin(rad(BT)), -cos(rad(BT)))) * 3.4), 1.0); place(chunk((7.4, 6.6, .9), 16, 3, S5, boxy=.2), BT, BELL, -.2)
+place(bell.rot(-76, 0, 0).move(0, -1.8, R0 * .80), BT, BELL, -.25); P.box(*BELL, 2.8, 2.7, BT); P.circle(*(V(BELL) + V((sin(rad(BT)), -cos(rad(BT)))) * 2.9), .6); place(chunk((7.4, 6.6, .9), 16, 3, S5, boxy=.2), BT, BELL, -.2)
 a = -74; TW = polar(a, P.edge(a) + 3.2); W4 = lambda w, L: plate([(x * w, z) for x, z in L], .9, .08, S1, S2)
 place(join(box((8.6, 7.6, 6), (0, 0, -1), .4, col=S4), box((7.6, 6.8, 11), (0, 0, 6.5), .25, (.94, .94), col=S1), box((8.2, 7.4, .6), (0, 0, 12), .15, col=S2), lancet(1.5, 4.6, S5).move(-1.6, -3.36, 4.6), lancet(1.5, 4.6, GEMS[2]).move(1.6, -3.36, 4.6), *[box((1.3, 1.3, 7.2), (s * 2.9, f * 2.5, 15.8), .14, (.86, .86), col=S1) for s, f in ((-1, 1), (1, 1), (-1, -1))], box((1.3, 1.3, 2.6), (2.9, -2.5, 13.4), .14, col=S1), stones([(x, z + 17.6) for x, z in pointed(4.6, 3.2, 3)], .8, 1.2, (S1, S2), .02, 3).move(0, 2.5, 0), stones([(x, z + 17.6) for x, z in pointed(4.2, 3.0, 3)], .8, 1.2, (S2, S1), .02, 4).rot(0, 0, 90).move(-2.9, 0, 0), box((7.4, .5, .5), (0, 0, 0), .06, col=DRIFT_D).rot(0, 32, 8).move(1.4, -.6, 15.6), tube(bow([(2.0, -.8, 14.9), (2.3, -1.6, 12.4), (2.2, -3.6, 11.6), (2.3, -4.0, 8.0)], 1), [.11] * len(bow([(2.0, -.8, 14.9), (2.3, -1.6, 12.4), (2.2, -3.6, 11.6), (2.3, -4.0, 8.0)], 1)), 5, '#a48c62')), -a, TW, -.2)
 
@@ -144,24 +144,24 @@ def saint():
     return join(*p, tube([(1.55, -.5, 2.1), (1.55, -.5, 5.6)], [.09, .08], 5, BRASS), ring(.42, .09, 9, 4, BRASS, a0=-60, a1=230).rot(90, 0, 0).move(1.55, -.5, 6.0), *[spike((s * 1.2, .1, z), (s * (1.75 + .1 * k), .15, z + .3), .20, 4, col=S3, segs=1) for s in (-1, 1) for k, z in enumerate((3.4, 4.3))], star(.36, PINK, PINK_L).rot(70, 0, 0).move(.3, -1.18, 4.42), tuft(3, [MOSS, MOSS_L], 6, .7, .3, .08).move(-.3, -.2, 6.55))
 SAINT = hall(-15.5, -33.5); place(saint(), 34, SAINT); P.circle(*SAINT, 1.75); T.around(*SAINT, 1.75)
 for x, y, h in ((-1.5, -1.6, .7), (-.6, -2.0, 1.1), (.4, -1.9, .5), (1.4, -1.6, .9)): v = Matrix.Rotation(rad(34), 3, 'Z') @ V((x, y, 0)); place(candle(h), 0, (SAINT[0] + v.x, SAINT[1] + v.y))
-RACK = hall(33.5, 21.0); RT = -AX - 40; r_ = [box((5.4 - .5 * k, .55, .14), (0, .55 * k, .75 + .62 * k), .03, col=PAT_D) for k in range(3)] + [box((.14, 1.9, .14), (s * 2.2, .5, .5), .02, col=PAT_D).rot(-30, 0, 0) for s in (-1, 1)] + [box((.14, .14, 2.2), (s * 2.1, 1.1, 1.0), .02, col=PAT_D) for s in (-1, 1)]
+RACK = hall(35.2, 21.8); RT = -AX - 40; r_ = [box((5.4 - .5 * k, .55, .14), (0, .55 * k, .75 + .62 * k), .03, col=PAT_D) for k in range(3)] + [box((.14, 1.9, .14), (s * 2.2, .5, .5), .02, col=PAT_D).rot(-30, 0, 0) for s in (-1, 1)] + [box((.14, .14, 2.2), (s * 2.1, 1.1, 1.0), .02, col=PAT_D) for s in (-1, 1)]
 for k in range(3):
     for i in range(6 - k): r_.append(candle(q.uniform(.35, .95), .17).move((i - (5 - k) / 2) * .86 + q.uniform(-.1, .1), .55 * k, .82 + .62 * k))
 place(join(*r_), RT, RACK); P.box(*(V(RACK) + V((-sin(rad(RT)), cos(rad(RT)))) * .5), 2.8, 1.0, RT)
 def bench(): return join(box((5.0, .85, .16), (0, 0, .82), .04, col='#87786a'), box((5.0, .14, 1.0), (0, .46, 1.35), .04, col='#75685a').rot(-8, 0, 0), *[plate([(-.5, 0), (.62, 0), (.66, 1.9), (.44, 2.05), (.34, .9), (-.42, .9)], .16, .03, '#87786a', '#5f5548').rot(0, 0, 90).move(s * 2.5, 0, 0) for s in (-1, 1)])
-for s, t, r, roll in ((11.0, -34.5, 14, 0), (18.6, -31.5, -20, 90), (12.5, -39.5, 6, 0)): at = hall(s, t); b = bench(); place(b if not roll else b.rot(roll, 0, 0).move(0, .3, .75), -AX + r, at); P.box(*at, 2.7, .75, -AX + r)
-at = hall(11.8, -34.4); place(join(loft([R((0, 0, .90), .52, col=INK), R((0, 0, .96), .52), R((0, 0, .96), .32), R((0, 0, 1.08), .33, col='#e4506a'), R((0, 0, 1.18), .33, col=INK), R((0, 0, 1.55), .36), R((0, 0, 1.56), .1)], 10, INK, flat=True), tube([(-1.2, .3, 0), (-1.5, .1, 1.5), (-1.55, .08, 1.8)], [.04, .04, .05], 4, DRIFT_)), -AX + 14, at)         # someone comes back for the hat
+for s, t, r, roll in ((11.0, -34.5, 10, 0), (17.0, -33.6, -4, 90), (12.0, -37.0, 6, 0)): at = hall(s, t); b = bench(); place(b if not roll else b.rot(roll, 0, 0).move(0, .3, .75), -AX + r, at); P.box(*at, 2.7, .75, -AX + r)
+at = hall(11.8, -34.4); place(join(loft([R((0, 0, .90), .52, col=INK), R((0, 0, .96), .52), R((0, 0, .96), .32), R((0, 0, 1.08), .33, col='#e4506a'), R((0, 0, 1.18), .33, col=INK), R((0, 0, 1.55), .36), R((0, 0, 1.56), .1)], 10, INK, flat=True), tube([(-1.2, .3, 0), (-1.5, .1, 1.5), (-1.55, .08, 1.8)], [.04, .04, .05], 4, DRIFT_)), -AX + 10, at)         # someone comes back for the hat
 
 # ------------------------------------------------------------------ the way on, weed, and what stands behind in the haze
 def post(s):
     A = pointed(10.4, 6.4, 5); return join(box((3.1, 3.1, 2.0), (0, 0, .5), .35, col=S4), box((2.4, 2.4, 6.0), (0, 0, 4.2), .24, (.88, .88), col=S1), box((2.8, 2.8, .5), (0, 0, 7.2), .12, col=S2), lancet(1.0, 3.0, GLOW_).move(0, -1.12, 3.0), stones([(x + 5.7, z + 6.6) for x, z in A[:5]], 1.0, 1.5, (S1, S2, S3), .03, 4), loft([R((0, 0, 7.4), 1.30, turn=22.5, col=S1), R((0, 0, 9.4), 1.05, turn=22.5, col=S2), R((0, 0, 9.4), 1.35, turn=22.5), R((0, 0, 9.8), 1.25, turn=22.5, col=S3), R((0, 0, 14.2), .05, turn=22.5)], 8, S1, flat=True), *crockets((-1.1, 0, 10.2), (-.1, 0, 13.8), 4, -1, .22), *crockets((1.1, 0, 10.2), (.1, 0, 13.8), 4, 1, .22), chunk((.7, .7, .7), 10, 2, GLOW_, (0, 0, 14.5)))
-GLOW_ = C('#e6ff9a', 'glow'); P.gate(OUT, post); LAMPS = [[*hall(33.5, 20.4), 2.6, 9, 0], [SAINT[0] + .9, SAINT[1] - 1.6, 1.6, 6, 0], [*polar(OUT - 6.8, 44.6), 4.5, 9, 1], [*polar(OUT + 6.8, 44.6), 4.5, 9, 1], [*hall(37.6, 4), 3.0, 8, 0]]
+GLOW_ = C('#e6ff9a', 'glow'); P.gate(OUT, post); LAMPS = [[*hall(34.8, 21.0), 2.6, 9, 0], [SAINT[0] + .9, SAINT[1] - 1.6, 1.6, 6, 0], [*polar(OUT - 6.8, 44.6), 4.5, 9, 1], [*polar(OUT + 6.8, 44.6), 4.5, 9, 1], [*hall(37.6, 4), 3.0, 8, 0]]
 for s in (-1, 1):
     for k in range(5): STATE[s][k] == 'gable' and P.stand('soft_hang_censer', *hall(s * 23.5, ROW[k] + 4.2), 0, 1.0, z=15.3); STATE[s][k] == 'gable' and k in (1, 3) and LAMPS.append([*hall(s * 23.5, ROW[k] + 4.2), 7.0, 11, 1])
-for s, t, k in ((-38, 14, 1.0), (-41, 20, .8), (-33, -26, .9), (30, -28.5, .95), (39, 14.5, .9), (-40, -18, .8), (31, 29, .8)): P.stand('sway_kelp_a', *hall(s, t), s=k, z=-.2); P.circle(*hall(s, t), .8 * k)
 for i in range(52):
     a = i * 360 / 52 + q.uniform(-2, 2)
     if P.free_way(a, 11) and not (8 < a < 36): d = P.edge(a) + q.uniform(2.6, 5.5); P.stand('sway_kelp_a' if i % 3 else 'sway_kelp_b', *polar(a, d), s=q.uniform(1.0, 1.5), z=-q.uniform(4, 8))
+for a, k in ((-62.5, .9), (-51, .75), (-85, 1.0), (-97.5, .8), (-109, .9), (-132, .75), (52.5, .8), (64.5, 1.0), (117, .85), (128.5, .9), (140, .7)): P.stand('sway_kelp_a', *polar(a, P.edge(a) + .5), s=k, z=-.3)
 def trunk(x, y, h, seed, hz):
     """giant kelp far behind: a stalk with leaves in two rows"""
     Q = random.Random(seed); m = lambda c: mix(c, FOG, hz); c0 = lambda z: V((x + sin(z * .09 + seed) * 2.2, y + cos(z * .08 + seed) * 2.0, z)); p = [loft([R(c0(-34 + (h + 34) * i / 6), 1.0 - .13 * i, col=m('#2f6a4a')) for i in range(7)], 5, m('#2f6a4a'), flat=True)]
@@ -177,6 +177,6 @@ for i in range(6): a = 86 + i * 7.5; c = polar(a, 84 + 3 * sin(i)); d = polar(a 
 AVOID = [l['poly'] for l in T.L[10:20]] + [circle(bx, by, 20.8, 30)]
 P.scatter(300, lambda x, y, near: near * .8 + max(0, n2(x, y, 9, 13)) * .5, lambda q, x, y, e: q.choices(('grass_w', 'grass_x', 'reef_b', 'soft_anem_b', 'soft_fan', 'soft_star', 'soft_shell'), (30, 34, 12, 6, 7, 3, 4))[0], AVOID)
 gx = lambda v: [round(c, 2) for c in (v[0], v[2], -v[1])]
-P.data.update(boss=[bx, -by], entry=[-14, 35], bubbles=[[*gx(p), n] for p, n in BUB], rose=[*gx((*FRONT, RZ)), RR, round(-ux, 4), round(uy, 4), round(px, 4), round(-py, 4), .60], lamps=[[*gx((x, y, z)), r, k] for x, y, z, r, k in LAMPS], eyes=[[*gx((BELL[0] + .3, BELL[1] - .2, 2.0)), round(rad(BT), 3), .30]])
+P.data.update(boss=[bx, -by], entry=[-14, 35], bubbles=[[*gx(p), n] for p, n in BUB], rose=[*gx((*FRONT, RZ)), RR, round(-ux, 4), round(uy, 4), round(px, 4), round(-py, 4), .54], lamps=[[*gx((x, y, z)), r, k] for x, y, z, r, k in LAMPS], eyes=[[*gx((BELL[0] + .3, BELL[1] - .2, 2.0)), round(rad(BT), 3), .30]])
 P.add(T.build(), 'ground')
 P.build(T, opts={'ground': dict(ao=.62, gain=1), 'skirt': dict(fade=lambda co: (smooth((-4 - co.z) / 28) * .82, (.08, .34, .32)), ao=.45)}); P.save('kelp'); export('world_kelp')

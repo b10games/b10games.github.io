@@ -351,12 +351,36 @@ def lantern(kind):
     return join(*P, *[tube([(cos(a) * .44, sin(a) * .44, -L - .38), (cos(a) * .50, sin(a) * .50, -L - .74), (cos(a) * .36, sin(a) * .36, -L - 1.14)], .035, 3, metal) for a in [2 * pi * (i + .5) / n for i in range(n)]])
 
 
+# ------------------------------------------------------------------ what lies around where ships sank
+WOOD, WOOD_L, WOOD_D, IRON, IRON_L, CLOTH, CLOTH_D = '#6f5a58', '#8d7263', '#4d424e', C('#4f5f78', 'metal'), C('#7f93ae', 'metal'), '#93a1b8', '#6b7a98'
+def cannon():
+    """on its little wagon, looks to -Y"""
+    P = [loft([R((0, 1.25, 1.0), .05, col=IRON_L), R((0, 1.12, 1.0), .16), R((0, .98, 1.0), .14, col=IRON), R((0, .90, 1.0), .36), R((0, .74, 1.0), .40, col=IRON_L), R((0, .66, 1.0), .36, col=IRON), R((0, -.10, 1.02), .32, col=IRON_L), R((0, -.20, 1.02), .32, col=IRON), R((0, -1.45, 1.06), .24, col=IRON_L), R((0, -1.52, 1.06), .33), R((0, -1.76, 1.06), .31), R((0, -1.76, 1.06), .18, col=INK), R((0, -1.3, 1.05), .16)], 8, IRON)]
+    P += [plate([(-.75, .28), (1.05, .28), (1.05, .62), (.62, .62), (.62, .86), (.14, .86), (.14, 1.06), (-.42, 1.06), (-.75, .8)], .16, .03, WOOD, WOOD_L).rot(0, 0, 90).move(s * .42, 0, 0) for s in (-1, 1)] + [box((1.0, .16, .16), (0, y, .34), .02, col=WOOD_D) for y in (-.5, .75)]
+    return join(*P, *[loft([R((s * .56, y, .27), .27, col=WOOD_L), R((s * .72, y, .27), .27)], 8, WOOD_D) for s in (-1, 1) for y in (-.5, .75)])
+
+
+def barrel(): return loft([R((0, 0, 0), .42, col=WOOD_D), R((0, 0, .16), .50, col=IRON), R((0, 0, .27), .54, col=WOOD), R((0, 0, .62), .60, col=WOOD_L), R((0, 0, .98), .54, col=IRON), R((0, 0, 1.09), .50, col=WOOD_D), R((0, 0, 1.25), .42), R((0, 0, 1.25), .36, col=WOOD), R((0, 0, 1.19), .34)], 9, WOOD, flat=True)
+def crate(): return join(box((1.12, 1.12, 1.12), (0, 0, .58), .03, col=WOOD), *[box((1.24, 1.24, .17), (0, 0, z), .03, col=WOOD_L) for z in (.10, 1.08)], *[box((.17, .17, .9), (x * .54, y * .54, .58), .02, col=WOOD_L) for x in (-1, 1) for y in (-1, 1)], *[box((.15, .06, 1.12), (0, 0, 0), .02, col=WOOD_D).rot(0, 42, 0).move(0, -.58, .58).rot(0, 0, a) for a in (0, 90, 180)])
+def chest(full=1):
+    """a treasure chest that nobody closed"""
+    b = C('#c9a35a', 'gold'); P = [box((1.7, 1.05, .80), (0, 0, .42), .05, (1.06, 1.08), col=WOOD)] + [box((.16, 1.16, .84), (x, 0, .43), .02, (1.06, 1.08), col=b) for x in (-.6, .6)] + [box((1.86, 1.2, .10), (0, 0, .82), .02, col=b), box((.30, .10, .34), (0, -.60, .72), .02, col=b)]
+    lid = plate([(-.60, 0), (.60, 0), (.54, .28), (.32, .48), (0, .56), (-.32, .48), (-.54, .28)], 1.84, .04, WOOD_L, b).rot(0, 0, 90); P.append(lid.move(0, -.60, 0).rot(-74 if full else -16, 0, 0).move(0, .60, .88))
+    if full: P += [chunk((1.45, .9, .62), 26, 5, C('#ffd45e', 'gold'), (0, 0, .92)), gem(.17, None, 6, (.36, -.22, 1.24), C('#ff5f7f', 'gem')), gem(.14, None, 6, (-.30, -.10, 1.28), C('#5fc4ff', 'gem')), loft([R((-.5, .1, 1.14), .15), R((-.5, .1, 1.18), .24), R((-.5, .1, 1.40), .27), R((-.5, .1, 1.38), .2)], 7, C('#ffe9a8', 'gold'), flat=True).rot(0, 18, 0)]
+    return join(*P)
+
+
+def sail(seed=1):
+    """what is left of a sail; hangs from its upper edge"""
+    q = random.Random(seed); o = [(-2.7, .1), (2.7, .1), (2.55, -1.6), (2.7, -3.1), (1.9, -2.7), (1.55, -4.6), (.9, -3.5), (.35, -5.2), (-.35, -3.9), (-1.0, -4.4), (-1.3, -2.6), (-2.1, -3.6), (-2.3, -1.9)]; return join(plate(o, .07, .02, CLOTH, CLOTH_D), plate([(-1.9, -.5), (-.9, -.45), (-1.0, -1.5), (-1.75, -1.4)], .10, .02, CLOTH_D), plate([(.7, -1.6), (1.6, -1.5), (1.5, -2.4), (.8, -2.5)], .10, .02, '#7f6a8a'), *[box((.12, .16, .3), (x, 0, .14), .02, col=WOOD_L) for x in (-2.4, -1.2, 0, 1.2, 2.4)])
+
+
 CORALS = {'pink': (PINK, PINK_L, PINK_D), 'peach': (PEACH, PEACH_L, PEACH_D), 'viol': (VIOL, VIOL_L, VIOL_D), 'cream': ('#f2dcc0', '#fff6e4', '#c9a08c'), 'red': ('#e4506a', '#ff9f98', '#9c2f5c')}
 OWN = {
     'tree_horn_a': lambda: horn(3, 7.0, CORALS['peach']), 'tree_horn_b': lambda: horn(8, 4.6, CORALS['pink'], 2, 42, .068), 'tree_fan_a': lambda: fan(4, 6.0, CORALS['pink']), 'tree_fan_b': lambda: fan(9, 3.6, CORALS['viol'], 3),
     'tree_table_a': lambda: table(5, 5.6, CORALS['viol']), 'tree_table_b': lambda: table(12, 3.8, CORALS['peach']), 'tubes_a': lambda: tubes(4, 2.6, ('#f2c14e', '#fff0b8', '#b5793f')), 'rose_a': lambda: rose(6, 1.5, CORALS['pink']), 'brain_a': lambda: brain(3, 1.25, ('#c8a56a', '#e6cf98', '#a07a58')),
     'soft_anem_a': lambda: anemone(3, .62, (VIOL_D, VIOL_L, C('#fff0f6', 'satin'))), 'soft_anem_b': lambda: anemone(5, .5, (PEACH_D, PEACH, PEACH_L), 9), 'soft_fan': lambda: fan(21, 1.5, CORALS['red'], 3, 24, .05), 'soft_eel': lambda: eels(2), 'soft_star': lambda: star(.42, PEACH_D, PEACH_L), 'soft_shell': lambda: valve(.42, (PEACH, PINK, NACRE, NACRE_D, PEACH_L), 3, 62, .22, 2, (.0, .5, 1.0)).rot(-68, 0, 0).move(0, 0, .04),
     'grass_w': lambda: tuft(1, [WEED, WEED_L], 7, .75, .45, .07), 'grass_x': lambda: tuft(4, [WEED_D, WEED], 6, .55, .6, .07), 'reef_a': lambda: reefstone('a'), 'reef_b': lambda: reefstone('b'), 'reef_c': lambda: reefstone('c'),
-    'sway_kelp_a': lambda: kelp(3, 17), 'sway_kelp_b': lambda: kelp(8, 11, 3), 'soft_hang_sock_a': lambda: sock('#e4506a', '#fff0dc'), 'soft_hang_sock_b': lambda: sock('#4f86c8', '#ffd98a'), 'soft_hang_censer': lambda: lantern('g'), 'soft_hang_light': lambda: lantern('s'), 'soft_choir': chorister, 'x_clam': lambda: clam(0), 'x_clamtop': lambda: clam(1), 'x_ray': ray,
+    'sway_kelp_a': lambda: kelp(3, 17), 'sway_kelp_b': lambda: kelp(8, 11, 3), 'soft_hang_sock_a': lambda: sock('#e4506a', '#fff0dc'), 'soft_hang_sock_b': lambda: sock('#4f86c8', '#ffd98a'), 'soft_hang_censer': lambda: lantern('g'), 'soft_hang_light': lambda: lantern('s'), 'soft_choir': chorister, 'cannon_a': cannon, 'barrel_a': barrel, 'crate_a': crate, 'chest_a': chest, 'chest_c': lambda: chest(0), 'soft_hang_sail': sail, 'x_clam': lambda: clam(0), 'x_clamtop': lambda: clam(1), 'x_ray': ray,
 }
 if __name__ == '__main__': props(OWN, 'props_court')
