@@ -13,7 +13,7 @@ const SEA = {
   coral: { web: [.68, .24, 3.8, .42], shafts: [30, .15, '#d8fff4', 2.6], fish: [[['#ffb52e', '#fff3c4', '#ff6f4a'], 34, .62, 6, 1], [['#ff7f9a', '#ffe0dc', '#b06ad8'], 26, .46, 3.4, 1], [['#4f8fe0', '#d8f6ff', '#ffd25e'], 30, .8, 10, 1]], ray: [10, 30, .085] },
   kelp: { web: [.60, .24, 4.6, .34], shafts: [26, .16, '#d8ff9a', 2.4], fish: [[['#cfe06a', '#f6ffd0', '#5fa04a'], 40, .55, 7, 1], [['#8fd0b0', '#e8fff0', '#3f8a7a'], 24, .9, 12, 1]], ray: [11, 33, -.075] },
   wreck: { web: [.30, .12, 5.6, .24], shafts: [12, .11, '#9fc8ff', 3.4], fish: [[['#8fa8d8', '#dcefff', '#5f78b0'], 30, .5, 5, 1]] },
-  abyss: { web: [0, 0, 5, .2], fish: [[['#5fe6ff', '#e6ffff', '#2f8ad8'], 26, .42, 6, 1.7], [['#ff8fe0', '#ffe6fa', '#8a4fd8'], 22, .42, 9, 1.7]], glimmer: [150, ['#7ff6ff', '#ff8fe0', '#ffe2a0'], 1.8] },
+  abyss: { web: [0, 0, 5, .2], shafts: [7, .07, '#b9a8ff', 4.6], fish: [[['#5fe6ff', '#e6ffff', '#2f8ad8'], 26, .42, 6, 1.7], [['#ff8fe0', '#ffe6fa', '#8a4fd8'], 22, .42, 9, 1.7]], glimmer: [150, ['#7ff6ff', '#ff8fe0', '#ffe2a0'], 1.8] },
 };
 
 // ------------------------------------------------------------------ light and sway on everything that stands down here

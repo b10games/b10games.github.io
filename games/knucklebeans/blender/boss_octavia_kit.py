@@ -2,7 +2,7 @@
 blades and a crown of gold and coral. Measures of the bust: metres of form 1, the origin is the middle of her neck, she looks to -Y."""
 from foe_kit_a import *
 
-VIOLET, PLUM, ORCHID, LILAC = '#7a3fa8', '#48205f', '#a862cc', '#d7a8ea'
+VIOLET, PLUM, ORCHID, LILAC = '#7a3fa8', '#48205f', '#b46ed8', '#dcb0ee'
 WINE, WINE_D, WINE_L = '#a3224f', '#6c1540', '#d2486c'
 PEARL, PEARL_S, ROUGE = C('#fff0f6', 'satin'), '#dcc4e0', '#f29ab4'
 GOLD, GOLD_D, CORAL, CORAL_L = C('#f0c86a', 'gold'), C('#c08a3c', 'gold'), '#ff6a5e', '#ffa288'
@@ -89,19 +89,19 @@ EYE, CROWN, SIPHON = V((1.36, -1.28, 3.22)), V((0, 1.75, 10.35)), V((0, -2.05, 1
 def ball(lod=0):
     """an eye, looking to -Y, its middle at the origin: -> white, iris with the long flat pupil of an octopus"""
     n = 8 if lod else 9
-    w = loft([R((0, -1.04, 0), .30, side=(1, 0, 0)) if False else R((0, -1.0, 0), .42), R((0, -.72, 0), .82, turn=20), R((0, -.2, 0), 1.06), R((0, .4, 0), .9, turn=20)], n, WHITE, cap1=False)
-    i = loft([R((0, -.92, 0), .60, .56), R((0, -1.10, 0), .50, .46, turn=22), R((0, -1.16, 0), .34, .3)], 7, IRIS, cap0=False)
-    return w, join(i, hull([(-.42, -1.13, .02), (.42, -1.13, .02), (-.24, -1.15, .16), (.24, -1.15, .16), (-.24, -1.15, -.13), (.24, -1.15, -.13), (-.2, -1.24, 0), (.2, -1.24, 0)], SLIT))
+    w = loft([R((0, -.96, 0), .40), R((0, -.70, 0), .80, turn=20), R((0, -.2, 0), 1.04), R((0, .4, 0), .9, turn=20)], n, WHITE, cap1=False)
+    i = loft([R((0, -.80, 0), .66, .60), R((0, -1.02, 0), .56, .50, turn=22), R((0, -1.09, 0), .38, .33)], 7, IRIS, cap0=False)
+    return w, join(i, hull([(-.46, -1.02, .02), (.46, -1.02, .02), (-.26, -1.06, .16), (.26, -1.06, .16), (-.26, -1.06, -.13), (.26, -1.06, -.13), (-.2, -1.14, 0), (.2, -1.14, 0)], SLIT))
 def lid(s, lod=0):
     """the upper lid with its long lashes, closed at 0 degrees; it turns around X at the middle of the eye"""
-    rows = [(a, [(cos(rad(w)) * 1.16 * cos(rad(a)), -sin(rad(w)) * 1.16 * cos(rad(a)), 1.16 * sin(rad(a))) for w in (-6, 24, 54, 90, 126, 156, 186)]) for a in ((-6, 30, 66, 88) if not lod else (-6, 40, 86))]
+    rows = [(a, [(cos(rad(w)) * 1.25 * cos(rad(a)), -sin(rad(w)) * 1.25 * cos(rad(a)), 1.25 * sin(rad(a))) for w in (-6, 24, 54, 90, 126, 156, 186)]) for a in ((-6, 30, 66, 88) if not lod else (-6, 40, 86))]
     bm = bmesh.new(); lay = bm.faces.layers.int.new('c'); G = [[bm.verts.new(p) for p in r] for _, r in rows]
     for i, (a, b) in enumerate(zip(G, G[1:])):
         for k in range(len(a) - 1):
             for q, c in (([a[k], a[k + 1], b[k]], 0), ([a[k + 1], b[k + 1], b[k]], 1)): f = bm.faces.new(q); f[lay] = kb._paint_id(PLUM if i == 0 and c == 0 else WINE if i == 0 else VIOLET); f.normal_update(); f.normal.dot(f.calc_center_median()) < 0 and f.normal_flip()
     p = Part(bm, None)
     if not lod:
-        for k, (w, l) in enumerate(((150, .62), (128, .74), (104, .66), (76, .5))): a = rad(w if s < 0 else 180 - w); d = V((cos(a), -sin(a), -.10)); join(p, spike(d * 1.06, d * (1.16 + l) + V((0, 0, .30 + .1 * k)), .13, 4, (0, 0, -.16), 2, INK, flat=.6))
+        for k, (w, l) in enumerate(((150, .62), (128, .74), (104, .66), (76, .5))): a = rad(w if s < 0 else 180 - w); d = V((cos(a), -sin(a), -.10)); join(p, spike(d * 1.14, d * (1.25 + l) + V((0, 0, .30 + .1 * k)), .13, 4, (0, 0, -.16), 2, INK, flat=.6))
     return p
 def brow(s):
     return plate([(-.80, -.10), (-.42, .20), (.10, .34), (.66, .22), (1.06, -.12), (.62, .06), (.10, .16), (-.40, .02)] if s > 0 else [(.80, -.10), (.42, .20), (-.10, .34), (-.66, .22), (-1.06, -.12), (-.62, .06), (-.10, .16), (.40, .02)], .16, .03, WINE_D)
@@ -129,14 +129,14 @@ def collar(lod=0, n=11):
     """the standing collar: a fan of pearl blades behind her head"""
     P = []
     for i in range(n):
-        t = i / (n - 1) * 2 - 1; a = t * 112; l = (5.9 if i % 2 == 0 else 4.7) * (1 - .10 * abs(t)); w = .92 if i % 2 == 0 else .74
-        o = [(-w * .45, 1.7), (w * .45, 1.7), (w, l * .72), (0, l), (-w, l * .72)]; b = plate(o, .30, .08, PEARL if i % 2 == 0 else LILAC, GOLD if i % 2 == 0 else PEARL_S)
-        if not lod and i % 2 == 0: join(b, plate([(0, 2.3), (w * .34, l * .62), (0, l * .80), (-w * .34, l * .62)], .10, .02, WINE).move(0, -.18, 0))
-        P.append(b.rot(0, a, 0).rot(-13 - 7 * (1 - abs(t)), 0, 0).move(0, 1.35 + .35 * (i % 2), .35))
+        t = i / (n - 1) * 2 - 1; big = i % 2 == 0; l = (9.0 if big else 7.2) * (1 - .13 * abs(t)); w = 1.34 if big else 1.05
+        b = plate([(-w * .34, 1.6), (w * .34, 1.6), (w, l * .74), (0, l), (-w, l * .74)], .30, .10, PEARL if big else LILAC, GOLD if big else PEARL_S)
+        if big and not lod: join(b, plate([(0, 2.6), (w * .42, l * .66), (0, l * .84), (-w * .42, l * .66)], .10, .02, WINE).move(0, -.18, 0))
+        P.append(b.rot(0, t * 104, 0).rot(-15 + 6 * abs(t), 0, 0).move(0, 1.7 + (0 if big else .4), .9))
     return join(*P)
 def hair(s, lod=0):
     """arms, rolled up like the curls of a wig; one side"""
-    P = [spiral(1.25, 1.35, .52, .13, 8 if lod else 12, side=s).rot(0, 0, s * 14).move(s * 1.85, -.35, 5.0), spiral(.95, 1.25, .42, .11, 7 if lod else 10, ORCHID, LILAC, s).rot(0, 0, s * 22).move(s * 2.35, .05, 2.75)]
+    P = [spiral(1.35, 1.3, .68, .16, 8 if lod else 12, side=s).rot(0, 0, s * 14).move(s * 1.85, -.35, 5.0), spiral(1.0, 1.2, .52, .13, 7 if lod else 10, ORCHID, LILAC, s).rot(0, 0, s * 22).move(s * 2.35, .05, 2.75)]
     return P[:1] if lod else P
 
 
@@ -164,7 +164,7 @@ def use(rig): _RIG[:] = [rig]; return rig
 
 def bodice(m, at, k, bone='chest'):
     """shoulders, breast and the narrow waist, 4.2 long below the neck"""
-    at = V(at); p = loft([R((0, .1, -4.4), 1.35, 1.15, col=WINE_D), R((0, .05, -3.6), 1.45, 1.2, col=WINE), R((0, -.1, -2.5), 2.05, 1.6), R((0, -.15, -1.4), 2.6, 1.75, zig=.25), R((0, .1, -.55), 2.35, 1.35, col=VIOLET), R((0, .1, .25), 1.15, 1.05, col=PEARL_S)], 10, WINE, cap0=False, cap1=False)
+    at = V(at); p = loft([R((0, .3, -5.4), 1.9, 1.7, col=WINE_D), R((0, .1, -4.3), 1.40, 1.2, col=WINE_D), R((0, .05, -3.6), 1.45, 1.2, col=WINE), R((0, -.1, -2.5), 2.05, 1.6), R((0, -.15, -1.4), 2.6, 1.75, zig=.25), R((0, .1, -.55), 2.35, 1.35, col=VIOLET), R((0, .1, .25), 1.15, 1.05, col=PEARL_S)], 10, WINE, cap0=False, cap1=False)
     join(p, plate([(-1.25, -.75), (0, -.35), (1.25, -.75), (.55, -2.6), (0, -4.5), (-.55, -2.6)], .24, .08, PEARL, GOLD).rot(-4, 0, 0).move(0, -1.78, 0), gem(.36, .4, 6, col=C('#ff4d8d', 'gem')).aim((0, -1, 0), at=(0, -2.02, -1.35)))
     for s in (1, -1): join(p, loft([R((s * 1.9, .1, -.35), .7, col=WINE_D), R((s * 2.6, .1, -.75), 1.25, col=WINE, zig=.2), R((s * 3.15, .1, -1.25), 1.05, col=WINE_L), R((s * 3.35, .1, -1.6), .5, col=GOLD)], 8, WINE, cap0=False, cap1=True))
     m.add(p.scale(k).move(at), bone)
